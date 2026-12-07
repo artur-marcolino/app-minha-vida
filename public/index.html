@@ -3105,24 +3105,34 @@ function zNeedForAgent(ag,rec,target){
  }
  return mats;
 }
+function zFmtDateBR(iso){
+ const t=Date.parse(iso);if(isNaN(t))return '';
+ return new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+function zBannerCard(b,s,alvoId){
+ const ags=(b.agentesS||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+ const wps=(b.motoresS||[]).map(id=>ZD.wpMap[id]).filter(Boolean);
+ const want=alvoId===b.id;
+ return `<div class="zzz-bcard${s.st==='breve'?' next':''}">
+  <div class="zzz-bhead"><div><b>${esc(b.titulo)}</b><div class="meta">${esc(b.fase)} · v${esc(b.versao||'3.4')} · ${s.st==='breve'?'Início: '+zFmtDateBR(b.inicio):'Fim: '+zFmtDateBR(b.fim)}</div></div>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="zzz-cd" data-zcd="${esc(s.st==='breve'?b.inicio:b.fim)}" data-zmode="${s.st}">${esc(s.lbl)}</span>
+  <button type="button" class="btn sm${want?' pri':''}" data-act="zbwant" data-id="${esc(b.id)}">${want?'Quero ✓':'Quero'}</button></div></div>
+  <div class="zzz-bfeat">
+   ${ags.map(a=>`<button type="button" class="zzz-bitem" data-act="zag" data-id="${a.id}">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div><div class="zzz-nm">${esc(a.nome)}</div><div class="zzz-sub"><span class="zzz-dot" style="--ec:${ZEL_COL[a.el]}"></span>${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</div></div></button>`).join('')}
+   ${wps.map(w=>`<button type="button" class="zzz-bitem" data-act="zwp" data-id="${w.id}">${zImg(w.icone,w.nome,'sm','#f2a83b',ZRK_COL[w.rank])}<div><div class="zzz-nm">${esc(w.nome)}</div><div class="zzz-sub">Motor ${w.rank} · ${esc(ZD.dados.especialidades[w.esp]?.nome||'')}</div></div></button>`).join('')}
+  </div>
+  ${b.nota?`<p class="meta" style="margin:0">${esc(b.nota)}</p>`:''}
+ </div>`;
+}
 function zRenderBanners(onlyActive){
- const now=Date.now(),list=ZD.banners.map(b=>({b,s:zBannerStatus(b,now)}));
+ const now=Date.now(),list=ZD.banners.map(b=>({b,s:zBannerStatus(b,now)})),alvo=zCfg().gacha?.alvo||'';
  const active=list.filter(x=>x.s.st==='ativo');
  const next=list.filter(x=>x.s.st==='breve');
- const show=onlyActive?active:active.concat(next);
- if(!show.length)return empty('Nenhum banner cadastrado em banners.json para esta data.','sleepy');
- return `<div class="zzz-ban">${show.map(({b,s})=>{
-  const ags=(b.agentesS||[]).map(id=>ZD.agMap[id]).filter(Boolean);
-  const wps=(b.motoresS||[]).map(id=>ZD.wpMap[id]).filter(Boolean);
-  return `<div class="zzz-bcard${s.st==='breve'?' next':''}">
-   <div class="zzz-bhead"><div><b>${esc(b.titulo)}</b><div class="meta">${esc(b.fase)} · v${esc(b.versao||'3.4')}</div></div>
-   <span class="zzz-cd" data-zcd="${esc(s.st==='breve'?b.inicio:b.fim)}" data-zmode="${s.st}">${esc(s.lbl)}</span></div>
-   <div class="zzz-bfeat">
-    ${ags.map(a=>`<button type="button" class="zzz-bitem" data-act="zag" data-id="${a.id}">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div><div class="zzz-nm">${esc(a.nome)}</div><div class="zzz-sub"><span class="zzz-dot" style="--ec:${ZEL_COL[a.el]}"></span>${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</div></div></button>`).join('')}
-    ${wps.map(w=>`<button type="button" class="zzz-bitem" data-act="zwp" data-id="${w.id}">${zImg(w.icone,w.nome,'sm','#f2a83b',ZRK_COL[w.rank])}<div><div class="zzz-nm">${esc(w.nome)}</div><div class="zzz-sub">Motor ${w.rank} · ${esc(ZD.dados.especialidades[w.esp]?.nome||'')}</div></div></button>`).join('')}
-   </div>
-   ${b.nota?`<p class="meta" style="margin:0">${esc(b.nota)}</p>`:''}
-  </div>`}).join('')}</div>`;
+ if(onlyActive)return active.length?`<div class="zzz-ban">${active.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`:empty('Nenhum banner ativo cadastrado para hoje.','sleepy');
+ let h='';
+ if(active.length)h+=`<h3 style="margin-top:0">Em andamento</h3><div class="zzz-ban">${active.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`;
+ if(next.length)h+=`<h3 style="margin-top:14px">Próxima fase</h3><div class="zzz-ban">${next.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`;
+ return h||empty('Nenhum banner cadastrado em banners.json para esta data.','sleepy');
 }
 function zStartTick(){
  clearInterval(zTick);
@@ -3959,6 +3969,7 @@ document.addEventListener('click',e=>{
  if(a==='zcsv'){zExportCSV();return}
  if(a==='zprint'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80);return}
  if(a==='zsync'){zSyncNow();return}
+ if(a==='zbwant'){const c=zCfg(true);c.gacha=c.gacha||{};c.gacha.alvo=c.gacha.alvo===id?'':id;save('zzz');render();toast(c.gacha.alvo?'Banner marcado como objetivo':'Objetivo de banner removido');return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
