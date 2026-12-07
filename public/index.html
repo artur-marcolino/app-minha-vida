@@ -3408,7 +3408,7 @@ function zRelatorioView(){
     <div class="fig"><div class="k">Nível médio</div><div class="v">${avgLv}</div></div>
    </div>
    ${rows.length?`<div class="zzz-twrap"><table class="zzz-tbl"><thead><tr>
-    <th>Agente</th><th>Rank</th><th>Atributo / Esp.</th><th>Nível</th><th>Status IK</th><th>Mind.</th><th>Núcleo</th><th>Habilidades</th><th>Motor</th>
+    <th>Agente</th><th>Rank</th><th>Atributo / Esp.</th><th>Nível</th><th>Status IK</th><th>Mind.</th><th>Núcleo</th><th>Habilidades</th><th>Motor</th><th>Discos</th>
    </tr></thead><tbody>${rows.map(x=>`<tr>
     <td><div class="agcell">${zImg(x.a.icone,x.a.nome,'sm',ZEL_COL[x.a.el],ZRK_COL[x.a.rank])}<b>${esc(x.a.nome)}</b></div></td>
     <td><span class="zzz-rk" style="--rk:${ZRK_COL[x.a.rank]}">${x.a.rank}</span></td>
@@ -3419,6 +3419,7 @@ function zRelatorioView(){
     <td>${x.core}</td>
     <td>${esc(x.skStr)}</td>
     <td>${esc(x.wpNome)}${x.wpLv?` <span class="meta">Nv.${x.wpLv} R${x.wpRef}</span>`:''}</td>
+    <td>${x.discos?`${esc(x.discos)} <span class="zzz-badge ${x.r.dst==='pronto'?'cap':''}">${x.r.dst==='pronto'?'pronto':'em and.'}</span>`:'—'}</td>
    </tr>`).join('')}</tbody></table></div>`
    :empty('Nenhum agente marcado como possuído ainda. Marque seus agentes na aba Agentes para gerar o relatório.')}
   </section>
@@ -3657,7 +3658,7 @@ function zAgCard(a,rec,cap){
    <div class="zzz-sub"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp||elNm)} · ${esc(espNm)}</div>
   </div></div>
   <div class="zzz-tags">
-   ${own?`<span class="zzz-badge">Nv. ${lv}</span><span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto IK':'Falta p/ '+cap.nivelMax}</span><span class="zzz-badge">M${rec.mind||0}</span><span class="zzz-badge">Núcleo ${ZCORE[rec.core||0]}</span>${wp?`<span class="zzz-badge" title="${esc(wp.nome)}">${esc(wp.nome.slice(0,18))}${wp.nome.length>18?'…':''}</span>`:''}`
+   ${own?`<span class="zzz-badge">Nv. ${lv}</span><span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto IK':'Falta p/ '+cap.nivelMax}</span><span class="zzz-badge">M${rec.mind||0}</span><span class="zzz-badge">Núcleo ${ZCORE[rec.core||0]}</span>${rec.d4||rec.d2?`<span class="zzz-badge ${rec.dst==='pronto'?'cap':''}">Discos ${rec.dst==='pronto'?'prontos':'em andamento'}</span>`:''}${wp?`<span class="zzz-badge" title="${esc(wp.nome)}">${esc(wp.nome.slice(0,18))}${wp.nome.length>18?'…':''}</span>`:''}`
    :'<span class="zzz-badge">Não possuo</span>'}
   </div>
  </button>`;
@@ -3769,6 +3770,16 @@ function zOpenAg(aid){
      <label>Nível do motor (1–60)<input type="number" name="wlv" min="1" max="60" value="${rec.wlv||1}"></label>
      <label>Refinamento (1–5)<input type="number" name="wref" min="1" max="5" value="${rec.wref||1}"></label>
     </div>
+   </div>
+   <div class="zzz-fsec">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Discos (Drive Discs · 4 + 2)</b>
+     <div class="seg" style="width:auto"><label><input type="radio" name="dst" value="andamento"${rec.dst!=='pronto'?' checked':''}>Em andamento</label><label><input type="radio" name="dst" value="pronto"${rec.dst==='pronto'?' checked':''}>Pronto</label></div>
+    </div>
+    ${(()=>{const ds=ZD.dados.discos||[],opt=sel=>`<option value="0">— Nenhum —</option>`+ds.map(d=>`<option value="${d.id}"${Number(sel)===d.id?' selected':''}>${esc(d.nome)}</option>`).join('');
+     const curIcons=[rec.d4,rec.d2].map(id=>ZD.dsMap[id]).filter(Boolean);
+     return `${curIcons.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${curIcons.map((d,idx)=>`<div class="zzz-mat" style="padding:5px 8px">${d.icone?`<img src="/zzz/img/${esc(d.icone)}" alt="">`:''}<span><b>${idx===0?'4×':'2×'}</b> ${esc(d.nome)}</span></div>`).join('')}</div>`:''}
+     <div class="two"><label>Em uso · 4 peças<select name="d4">${opt(rec.d4)}</select></label><label>Em uso · 2 peças<select name="d2">${opt(rec.d2)}</select></label></div>
+     <div class="two"><label>Objetivo · 4 peças<select name="d4g">${opt(rec.d4g)}</select></label><label>Objetivo · 2 peças<select name="d2g">${opt(rec.d2g)}</select></label></div>`})()}
    </div>
    ${rec.owned&&matEntries.length?`<details><summary>Materiais para evoluir até o teto (Nv. ${cap.nivelMax}, Hab. 11, Núcleo F)</summary><div class="zzz-mats" style="margin-top:8px">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div>${f?`<div class="meta" style="font-size:11.5px">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
   </div>
@@ -4202,9 +4213,11 @@ document.addEventListener('submit',e=>{
   const wid=parseInt(fd.get('wid'))||0;
   const wlv=Math.max(1,Math.min(60,parseInt(fd.get('wlv'))||1));
   const wref=Math.max(1,Math.min(5,parseInt(fd.get('wref'))||1));
+  const d4=parseInt(fd.get('d4'))||0,d2=parseInt(fd.get('d2'))||0,d4g=parseInt(fd.get('d4g'))||0,d2g=parseInt(fd.get('d2g'))||0;
+  const dst=fd.get('dst')==='pronto'?'pronto':'andamento';
   let rec=zAgRec(aid);
   if(!rec){rec={id:'ag:'+aid,tipo:'ag',aid};S.zzz.push(rec)}
-  Object.assign(rec,{owned:own,lv,promo,mind,core,sk,wid,wlv,wref});
+  Object.assign(rec,{owned:own,lv,promo,mind,core,sk,wid,wlv,wref,d4,d2,d4g,d2g,dst});
   if(own&&wid){let wr=zWpRec(wid);if(!wr){wr={id:'wp:'+wid,tipo:'wp',wid,owned:true,lv:wlv,ref:wref,qty:1};S.zzz.push(wr)}else{wr.owned=true;if(wlv>(wr.lv||0))wr.lv=wlv;if(wref>(wr.ref||0))wr.ref=wref}}
   save('zzz');closeLayer();render();toast((ZD.agMap[aid]?.nome||'Agente')+' salvo');return}
  if(f.dataset.form==='zwp'){
