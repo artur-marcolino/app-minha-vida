@@ -3403,6 +3403,92 @@ async function zSyncNow(){
   toast(c.syncErr);
  }
 }
+function zSinaisView(){
+ const cfg=zCfg(),g=cfg.gacha||{poly:0,tapes:0,pity:0,guar:false,interKnotPass:false,alvo:''};
+ const poly=Math.max(0,Number(g.poly)||0),tapes=Math.max(0,Number(g.tapes)||0),pity=Math.max(0,Math.min(89,Number(g.pity)||0));
+ const pullsNow=Math.floor(poly/160)+tapes;
+ const toSoft=Math.max(0,74-pity),toHard=Math.max(0,90-pity),toGuar=g.guar?toHard:toHard+90;
+ const alvoB=ZD.banners.find(b=>b.id===g.alvo)||ZD.banners.find(b=>zBannerStatus(b,Date.now()).st==='ativo')||null;
+ let prevHtml='';
+ if(alvoB){
+  const fimMs=Date.parse(alvoB.fim),daysLeft=Math.max(0,Math.ceil((fimMs-Date.now())/864e5));
+  const dailyPoly=g.interKnotPass?150:60;
+  const extraPulls=Math.floor((daysLeft*dailyPoly)/160);
+  const totalEnd=pullsNow+extraPulls;
+  const okHard=totalEnd>=toHard,okGuar=totalEnd>=toGuar;
+  prevHtml=`<div class="zzz-ikbar" style="margin-top:12px;margin-bottom:0">
+   <div style="flex:1">
+    <b>Objetivo: ${esc(alvoB.titulo)}</b> <span class="meta">(${esc(alvoB.fase)} · ${daysLeft} ${pl(daysLeft,'dia')} até o fim)</span>
+    <div class="meta" style="margin-top:4px">Com ${dailyPoly} Polychromes/dia (${g.interKnotPass?'diárias + Inter-Knot Membership':'só diárias'}), você acumula ~<b>+${extraPulls} tiros</b> → total previsto: <b>${totalEnd} tiros</b>.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+     <span class="zzz-badge ${okHard?'cap':'below'}">${okHard?'Chega ao pity de 90 até o fim':'Faltam '+Math.max(0,toHard-totalEnd)+' tiros p/ pity 90'}</span>
+     <span class="zzz-badge ${okGuar?'cap':'below'}">${okGuar?'Garantido até o fim':'Faltam '+Math.max(0,toGuar-totalEnd)+' tiros p/ garantido'}</span>
+    </div>
+   </div>
+  </div>`;
+ }
+ const wish=(Array.isArray(cfg.wish)?cfg.wish:[]).slice().sort((a,b)=>(a.prio||2)-(b.prio||2));
+ const PRIO_LBL={1:'Alta',2:'Média',3:'Baixa'};
+ return `<div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Planejador de tiros (Signal Search)</h2><div class="x"><span class="meta">160 Polychromes = 1 tiro · Pity S = 90</span></div></div>
+   <div class="figs sm" style="margin-bottom:14px">
+    <div class="fig"><div class="k">Tiros agora</div><div class="v" style="color:var(--amber)">${pullsNow}</div></div>
+    <div class="fig"><div class="k">Pity atual</div><div class="v">${pity}<span class="of">/ 90</span></div></div>
+    <div class="fig"><div class="k">Falta p/ pity 90</div><div class="v">${toHard}</div></div>
+    <div class="fig"><div class="k">Falta p/ soft (74)</div><div class="v">${toSoft}</div></div>
+    <div class="fig"><div class="k">${g.guar?'Garantido (100%)':'Pior caso (50/50)'}</div><div class="v">${toGuar}</div></div>
+   </div>
+   <form data-form="zgacha" style="display:grid;gap:10px">
+    <div class="two">
+     <label>Polychromes<input type="number" name="poly" min="0" max="999999" value="${poly}"></label>
+     <label>Encrypted Master Tapes<input type="number" name="tapes" min="0" max="9999" value="${tapes}"></label>
+    </div>
+    <div class="two">
+     <label>Pity atual (0–89)<input type="number" name="pity" min="0" max="89" value="${pity}"></label>
+     <label>Banner objetivo<select name="alvo"><option value="">— Escolher banner —</option>${ZD.banners.map(b=>`<option value="${esc(b.id)}"${g.alvo===b.id?' selected':''}>${esc(b.fase)} · ${esc(b.titulo)}</option>`).join('')}</select></label>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+     <label class="inl"><input type="checkbox" class="ck" name="guar" ${g.guar?'checked':''} style="--c:var(--amber)"> Próximo S é garantido</label>
+     <label class="inl"><input type="checkbox" class="ck" name="pass" ${g.interKnotPass?'checked':''} style="--c:var(--amber)"> Inter-Knot Membership (+90/dia)</label>
+     <button type="submit" class="btn pri sm" style="margin-left:auto">Atualizar plano</button>
+    </div>
+   </form>
+   ${prevHtml}
+  </section>
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Lista de desejos</h2><div class="x"><button type="button" class="btn sm pri" data-act="zwishadd">${ic('plus')}Adicionar</button></div></div>
+   ${wish.length?wish.map(w=>{
+    const item=w.tipo==='wp'?ZD.wpMap[w.itemId]:ZD.agMap[w.itemId];
+    if(!item)return '';
+    const owned=w.tipo==='wp'?zWpRec(w.itemId)?.owned:zAgRec(w.itemId)?.owned;
+    const col=w.tipo==='wp'?ZRK_COL[item.rank]:ZEL_COL[item.el];
+    return `<div class="row">
+     ${zImg(item.icone,item.nome,'sm',col,ZRK_COL[item.rank])}
+     <div class="grow" style="min-width:0"><button type="button" class="link" data-act="${w.tipo==='wp'?'zwp':'zag'}" data-id="${item.id}"><span class="ttl">${esc(item.nome)}</span></button>
+      <div class="meta">${w.tipo==='wp'?'Motor':'Agente'} ${item.rank}${w.nota?' · '+esc(w.nota):''}</div></div>
+     <span class="chip ${w.prio===1?'late':w.prio===2?'due':''}">${PRIO_LBL[w.prio||2]}</span>
+     ${owned?'<span class="chip ok">Já possuo</span>':''}
+     <button type="button" class="btn sm icon danger" data-act="zwishdel" data-id="${esc(w.id)}" aria-label="Remover">${ic('x')}</button>
+    </div>`;
+   }).join(''):empty('Adicione os agentes e motores que você quer puxar com a prioridade de cada um.')}
+  </section>
+ </div>`;
+}
+function zOpenWishDlg(){
+ const ags=ZD.dados.agentes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ const wps=ZD.dados.motores.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ $('#layer').innerHTML=sheet(`
+  <h2>Adicionar à lista de desejos</h2>
+  <label>Agente ou Motor<select name="alvo" required>
+   <optgroup label="Agentes">${ags.map(a=>`<option value="ag:${a.id}">[${a.rank}] ${esc(a.nome)}</option>`).join('')}</optgroup>
+   <optgroup label="Motores">${wps.map(w=>`<option value="wp:${w.id}">[${w.rank}] ${esc(w.nome)}</option>`).join('')}</optgroup>
+  </select></label>
+  <fieldset><legend>Prioridade</legend><div class="seg"><label><input type="radio" name="prio" value="1" checked>Alta</label><label><input type="radio" name="prio" value="2">Média</label><label><input type="radio" name="prio" value="3">Baixa</label></div></fieldset>
+  <label>Observação (opcional)<input type="text" name="nota" maxlength="60" placeholder="Ex.: M0 + assinatura, reprise…"></label>
+  <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Adicionar</button></div>
+ `,'Lista de desejos','form','data-form="zwish"');
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -3594,8 +3680,8 @@ V.zzz=()=>{
  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
- const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['relatorio','Relatório']];
- const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
+ const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['sinais','Sinais e Desejos'],['relatorio','Relatório']];
+ const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='sinais'?zSinaisView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
  return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="zsync" ${zUi.syncing?'disabled':''}>${ic('sync')}${zUi.syncing?'Sincronizando…':'Sincronizar HoYoLAB'}</button><button type="button" class="btn sm no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
   <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
   ${body}
@@ -3957,6 +4043,8 @@ document.addEventListener('click',e=>{
  if(a==='zprint'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80);return}
  if(a==='zsync'){zSyncNow();return}
  if(a==='zbwant'){const c=zCfg(true);c.gacha=c.gacha||{};c.gacha.alvo=c.gacha.alvo===id?'':id;save('zzz');render();toast(c.gacha.alvo?'Banner marcado como objetivo':'Objetivo de banner removido');return}
+ if(a==='zwishadd'){zOpenWishDlg();return}
+ if(a==='zwishdel'){const c=zCfg(true);c.wish=Array.isArray(c.wish)?c.wish:[];const i=c.wish.findIndex(x=>x.id===id);if(i>=0){const [old]=c.wish.splice(i,1);save('zzz');render();toast('Removido da lista de desejos',()=>{c.wish.splice(i,0,old);save('zzz');render()})}return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -4001,6 +4089,18 @@ document.addEventListener('submit',e=>{
   if(tm){Object.assign(tm,{nome,ags,bb,alvos})}else{tm={id:'tm:'+uid(),tipo:'tm',nome,ags,bb,alvos};S.zzz.push(tm)}
   zUi.teamSel=tm.id;zUi.farmDays=7;
   save('zzz');closeLayer();render();toast(tid?'Equipe atualizada':'Equipe '+nome+' criada');return}
+ if(f.dataset.form==='zgacha'){
+  const fd=new FormData(f),c=zCfg(true);
+  c.gacha=Object.assign({},c.gacha,{poly:Math.max(0,parseInt(fd.get('poly'))||0),tapes:Math.max(0,parseInt(fd.get('tapes'))||0),pity:Math.max(0,Math.min(89,parseInt(fd.get('pity'))||0)),guar:!!fd.get('guar'),interKnotPass:!!fd.get('pass'),alvo:String(fd.get('alvo')||'')});
+  save('zzz');render();toast('Planejador de tiros atualizado');return}
+ if(f.dataset.form==='zwish'){
+  const fd=new FormData(f),c=zCfg(true);c.wish=Array.isArray(c.wish)?c.wish:[];
+  const [tipo,rawId]=String(fd.get('alvo')||'').split(':'),itemId=Number(rawId);
+  if(!itemId)return;
+  const prio=Math.max(1,Math.min(3,parseInt(fd.get('prio'))||2)),nota=String(fd.get('nota')||'').trim().slice(0,60);
+  const ex=c.wish.find(x=>x.tipo===tipo&&x.itemId===itemId);
+  if(ex){ex.prio=prio;ex.nota=nota}else c.wish.push({id:uid(),tipo,itemId,prio,nota});
+  save('zzz');closeLayer();render();toast('Adicionado à lista de desejos');return}
  if(f.dataset.form==='ng'){
   const d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim().replace(/\s+/g,' ').slice(0,40),color=GCOL.some(c=>c[0]===d.color)?d.color:'lav',gid=f.dataset.id;
   if(!name){toast('Dê um nome ao grupo');const el=f.querySelector('#ng-name');el&&el.focus();return}
