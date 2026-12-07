@@ -1,0 +1,19 @@
+# dependências e estado local do wrangler (banco D1 de teste, caches)
+node_modules/
+.wrangler/
+
+# segredos: NUNCA vão para o git (veja docs/OPERACAO.md, seção Segredos)
+secrets/
+.dev.vars
+.env
+*.env
+config.env
+
+# saídas das ferramentas de teste
+tools/dev/shots/
+tools/dev/simdata.json
+tools/dev/edge-*/
+
+# sistema
+Thumbs.db
+.DS_Store

@@ -1,0 +1,41 @@
+Minha Vida · servidor da Pluggy (Open Finance)
+================================================
+
+O que é: um programa pequeno que roda no seu PC, dentro do app do Claude.
+Ele busca na Pluggy o saldo, a fatura e os lançamentos do seu Banco XP e
+entrega para o app Minha Vida. Ele SÓ LÊ: não faz PIX, não paga nada e não
+muda nada no banco nem na Pluggy.
+
+Como ligar
+----------
+1. Abra o config.env (nesta pasta) no Bloco de Notas e preencha:
+   - PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET: no painel da Pluggy
+     (dashboard.pluggy.ai), na sua Application.
+   - PLUGGY_ITEM_IDS: o id da conexão (item) do Banco XP na sua Pluggy.
+     Se tiver mais de uma conexão, separe por vírgula.
+   Salve. Esse arquivo fica só no seu PC: não mande para ninguém.
+
+2. O app do Claude precisa saber deste servidor. Em
+   claude_desktop_config.json, dentro de "mcpServers":
+     "pluggy": {
+       "command": "node",
+       "args": ["C:\\Users\\Pichau\\minha-vida-pluggy\\server.mjs"]
+     }
+   (O Claude pode fazer isso por você se você autorizar.)
+
+3. Feche e abra o app do Claude de novo.
+
+4. Abra o Minha Vida no app do Claude do PC, vá em Finanças e toque em
+   "Sincronizar". Permita o acesso no aviso do Claude.
+
+Depois disso
+------------
+- Cada vez que você abrir o Minha Vida no PC, ele sincroniza sozinho
+  (se a última vez foi há mais de 3 horas). O botão Sincronizar força na hora.
+- Tudo o que entra fica salvo na sua conta e aparece no celular.
+- Fatura do cartão, aplicações e resgates entram como "Transferências"
+  e não contam como gasto (as compras do cartão já contam).
+- Lançamento que você apagar no app não volta na próxima sincronização.
+- Só entram lançamentos já compensados; os pendentes aparecem quando compensarem.
+
+Se der erro, a mensagem aparece no card "Banco" em Finanças.

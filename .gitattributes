@@ -1,0 +1,5 @@
+# Texto sempre com fim de linha LF (o código é escrito por node e o wrangler publica como está).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,0 +1,14 @@
+{
+  "name": "minha-vida-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/check.mjs",
+    "dev": "node tools/build.mjs && wrangler dev --port 8787 --ip 127.0.0.1",
+    "deploy": "node tools/build.mjs && node tools/check.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

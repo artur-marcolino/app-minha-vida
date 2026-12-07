@@ -1,0 +1,23 @@
+# Variáveis para rodar o servidor no computador (npx wrangler dev).
+# Copie para .dev.vars e preencha. O .dev.vars fica fora do git e NUNCA vai para a nuvem.
+# Na nuvem, os mesmos nomes são "secrets" do Worker:  npx wrangler secret put NOME
+# Detalhes de onde tirar cada valor: docs/OPERACAO.md, seção Segredos.
+
+# Login com Google e Google Agenda (Google Cloud → APIs e serviços → Credenciais → cliente OAuth "Aplicativo da Web")
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Open Finance pela Pluggy (dashboard.pluggy.ai → Applications). Sem estes três, o app funciona sem banco.
+PLUGGY_CLIENT_ID=
+PLUGGY_CLIENT_SECRET=
+# Id da conexão (item) do banco na Pluggy. Mais de uma: separe por vírgula.
+PLUGGY_ITEM_IDS=
+
+# Segredo do endereço de aviso da Pluggy: /hooks/pluggy/<HOOK_SECRET> (20 a 200 caracteres de A-Z a-z 0-9 _ -)
+HOOK_SECRET=
+
+# 1 = libera /auth/dev (entrar sem Google), e só em localhost/127.0.0.1. NUNCA crie este secret na nuvem.
+DEV_LOGIN=1
+
+# Opcional: outro endereço da API da Pluggy (padrão https://api.pluggy.ai)
+# PLUGGY_API=

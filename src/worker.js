@@ -1,0 +1,321 @@
+// Minha Vida · servidor (Cloudflare Worker)
+// Serve o app (pasta public/) e uma API pequena:
+//   /auth/*            login com Google (a primeira conta que entra vira a dona do app; outras são recusadas)
+//   /api/me            quem está logado e o que está conectado
+//   /api/docs[/:mod]   seus dados (tarefas, notas, finanças...) no banco D1
+//   /api/tool/gcal/*   Google Agenda (listar, criar, editar, excluir eventos)
+//   /api/bank/sync     Open Finance pela Pluggy (somente leitura): busca, categoriza e grava no D1
+//   /api/rates         CDI, Selic, IPCA e projeções do mercado (Banco Central), para a previsão dos investimentos
+//   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
+// E sozinho, a cada 4 horas (cron), sincroniza o banco.
+import { HttpError } from './http.js';
+import { pcfg, contas, syncBank, rates } from './bank.js';
+
+const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
+const TZ = 'America/Sao_Paulo';
+const MODS = new Set(['notes', 'events', 'tasks', 'tx', 'bills', 'habits', 'decks', 'cards', 'revlog', 'hist', 'bank', 'prefs']);
+const SESSION_DAYS = 180;
+const DAY = 864e5;
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname.startsWith('/auth/')) return await auth(req, env, url);
+      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname.startsWith('/hooks/')) return await hook(req, env, url, ctx);
+      return env.ASSETS.fetch(req);
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message } }, e.status);
+      console.error('erro', e && e.stack || e);
+      return json({ error: { code: 'server_error', message: 'Erro no servidor. Tente de novo.' } }, 500);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(syncBank(env, { reason: 'cron' }).then(r => console.log('banco (agendado)', JSON.stringify({ ...r, added: r.added?.length || 0 })), e => console.error('banco (agendado)', e.message)));
+  },
+};
+
+/* ---------- aviso da Pluggy ---------- */
+async function hook(req, env, url, ctx) {
+  const m = url.pathname.match(/^\/hooks\/pluggy\/([A-Za-z0-9_-]{20,200})$/);
+  const a = enc.encode(m ? m[1] : ''), b = enc.encode(env.HOOK_SECRET || '');
+  if (!m || req.method !== 'POST' || !env.HOOK_SECRET || a.byteLength !== b.byteLength || !crypto.subtle.timingSafeEqual(a, b)) throw new HttpError(404, 'not_found', 'Página não encontrada.');
+  const ev = await req.json().catch(() => ({})) || {};
+  let items = [];
+  try { items = pcfg(env).items; } catch { /* banco não configurado */ }
+  if (ev.itemId && items.includes(ev.itemId)) {
+    ctx.waitUntil(syncBank(env, { reason: 'webhook:' + str(ev.event, 40) }).then(r => console.log('banco (aviso)', ev.event, JSON.stringify({ ...r, added: r.added?.length || 0 })), e => console.error('banco (aviso)', e.message)));
+  }
+  return json({ ok: true });
+}
+
+/* ---------- helpers ---------- */
+const enc = new TextEncoder();
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+async function sha(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function json(obj, status = 200, headers = []) {
+  const h = new Headers([['content-type', 'application/json; charset=utf-8'], ['cache-control', 'no-store'], ...headers]);
+  return new Response(JSON.stringify(obj), { status, headers: h });
+}
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+const cookie = (name, value, maxAge, path = '/') => `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+function redirect(to, setCookies = []) {
+  const h = new Headers([['Location', to], ['cache-control', 'no-store']]);
+  for (const c of setCookies) h.append('Set-Cookie', c);
+  return new Response(null, { status: 302, headers: h });
+}
+function jwtPayload(t) {
+  try {
+    const p = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p), c => c.charCodeAt(0))));
+  } catch { return {}; }
+}
+const str = (v, max) => String(v ?? '').slice(0, max);
+const isLocal = url => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+
+/* ---------- login com Google ---------- */
+async function auth(req, env, url) {
+  const p = url.pathname, redirectUri = url.origin + '/auth/callback';
+
+  if (p === '/auth/login') {
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(500, 'not_configured', 'O login com Google ainda não foi configurado no servidor.');
+    const state = rand(24), verifier = rand(48);
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(verifier))));
+    const q = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', scope: SCOPES,
+      access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
+      code_challenge: challenge, code_challenge_method: 'S256',
+    });
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth')]);
+  }
+
+  if (p === '/auth/callback') {
+    const clear = cookie('mv_oa', '', 0, '/auth');
+    if (url.searchParams.get('error')) return redirect('/?erro=cancelado', [clear]);
+    const [state, verifier] = (cookies(req).mv_oa || '').split('.');
+    if (!state || state !== url.searchParams.get('state')) return redirect('/?erro=sessao', [clear]);
+    const tok = await googleToken(env, { grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: redirectUri, code_verifier: verifier });
+    const id = jwtPayload(tok.id_token);
+    if (!id.email || id.email_verified === false) return redirect('/?erro=conta', [clear]);
+    const email = String(id.email).toLowerCase();
+    let owner = await env.DB.prepare('SELECT email FROM owner WHERE id = 1').first();
+    if (!owner) {
+      await env.DB.prepare('INSERT INTO owner (id, email, name, created) VALUES (1, ?, ?, ?)').bind(email, str(id.name, 120), Date.now()).run();
+      owner = { email };
+    }
+    if (owner.email !== email) return redirect('/?erro=acesso', [clear]);
+    const cal = String(tok.scope || '').includes('calendar.events') ? 1 : 0;
+    await env.DB.prepare('UPDATE owner SET name = ?, access_token = ?, access_exp = ?, refresh_token = COALESCE(?, refresh_token), calendar = ? WHERE id = 1')
+      .bind(str(id.name, 120), tok.access_token || null, Date.now() + ((tok.expires_in || 3600) - 120) * 1000, tok.refresh_token || null, cal).run();
+    return redirect('/', [clear, await newSession(env, req)]);
+  }
+
+  if (p === '/auth/logout') {
+    const s = cookies(req).mv_s;
+    if (s) await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(await sha(s)).run();
+    return redirect('/', [cookie('mv_s', '', 0)]);
+  }
+
+  // Só no computador, para testar sem Google (precisa de DEV_LOGIN=1 no .dev.vars, que não vai para a nuvem).
+  if (p === '/auth/dev' && env.DEV_LOGIN === '1' && isLocal(url)) {
+    const owner = await env.DB.prepare('SELECT email FROM owner WHERE id = 1').first();
+    if (!owner) await env.DB.prepare('INSERT INTO owner (id, email, name, created) VALUES (1, ?, ?, ?)').bind('teste@local', 'Teste', Date.now()).run();
+    return redirect('/', [await newSession(env, req)]);
+  }
+
+  throw new HttpError(404, 'not_found', 'Página não encontrada.');
+}
+
+async function newSession(env, req) {
+  const s = rand(32), now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions (hash, created, expires, ua) VALUES (?, ?, ?, ?)')
+    .bind(await sha(s), now, now + SESSION_DAYS * DAY, str(req.headers.get('user-agent'), 200)).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now).run();
+  return cookie('mv_s', s, SESSION_DAYS * 86400);
+}
+
+async function session(req, env) {
+  const s = cookies(req).mv_s;
+  if (!s) return null;
+  const hash = await sha(s);
+  const row = await env.DB.prepare('SELECT expires FROM sessions WHERE hash = ?').bind(hash).first();
+  if (!row || row.expires < Date.now()) return null;
+  if (row.expires - Date.now() < (SESSION_DAYS - 30) * DAY) await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(Date.now() + SESSION_DAYS * DAY, hash).run();
+  return { hash };
+}
+
+/* ---------- API ---------- */
+async function api(req, env, url) {
+  const m = req.method;
+  if (m !== 'GET' && m !== 'HEAD') {
+    const o = req.headers.get('origin');
+    if (o && o !== url.origin) throw new HttpError(403, 'forbidden', 'Origem não permitida.');
+  }
+  if (!(await session(req, env))) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
+  const p = url.pathname;
+
+  if (p === '/api/me' && m === 'GET') {
+    const o = await env.DB.prepare('SELECT email, name, calendar, refresh_token IS NOT NULL AS rt FROM owner WHERE id = 1').first();
+    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS) });
+  }
+
+  if (p === '/api/docs' && m === 'GET') {
+    const { results } = await env.DB.prepare('SELECT mod, data, rev FROM docs').all();
+    const docs = {}, revs = {};
+    for (const r of results || []) { try { docs[r.mod] = JSON.parse(r.data); revs[r.mod] = r.rev; } catch { /* ignora doc corrompido */ } }
+    return json({ docs, revs });
+  }
+
+  const d = p.match(/^\/api\/docs\/([a-z]+)$/);
+  if (d && m === 'PUT') {
+    if (!MODS.has(d[1])) throw new HttpError(400, 'bad_request', 'Módulo desconhecido.');
+    const body = await req.text();
+    if (body.length > 1_900_000) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
+    let obj; try { obj = JSON.parse(body); } catch { throw new HttpError(400, 'bad_request', 'Dados inválidos.'); }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new HttpError(400, 'bad_request', 'Dados inválidos.');
+    const at = Number(obj.at) || Date.now(), mod = d[1];
+    const baseHdr = req.headers.get('x-base-rev');
+    if (baseHdr == null) { // sem versão: o último a gravar vence (apps antigos)
+      const r = await env.DB.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(mod) DO UPDATE SET data = excluded.data, at = excluded.at, rev = docs.rev + 1 RETURNING rev').bind(mod, body, at).first();
+      return json({ ok: true, at, rev: r?.rev ?? null });
+    }
+    const base = Number(baseHdr) || 0;
+    const r = base > 0
+      ? await env.DB.prepare('UPDATE docs SET data = ?, at = ?, rev = rev + 1 WHERE mod = ? AND rev = ? RETURNING rev').bind(body, at, mod, base).first()
+      : await env.DB.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(mod) DO NOTHING RETURNING rev').bind(mod, body, at).first();
+    if (r) return json({ ok: true, at, rev: r.rev });
+    // Outro aparelho (ou a sincronização do banco) gravou antes: devolve o que está lá para o app juntar.
+    const cur = await env.DB.prepare('SELECT data, rev FROM docs WHERE mod = ?').bind(mod).first();
+    let doc = null; try { doc = cur ? JSON.parse(cur.data) : null; } catch { doc = null; }
+    return json({ error: { code: 'conflict', message: 'Estes dados mudaram em outro lugar.' }, doc, rev: cur ? cur.rev : 0 }, 409);
+  }
+
+  if (p === '/api/rates' && m === 'GET') return json(await rates(env));
+
+  if (p === '/api/bank/sync' && m === 'POST') {
+    const r = await syncBank(env, { reason: 'manual' });
+    return json({ ok: true, added: r.added || [], skipped: !!r.skipped, busy: !!r.busy, at: r.at || Date.now() });
+  }
+
+  const t = p.match(/^\/api\/tool\/(gcal|bank)\/([a-z_]+)$/);
+  if (t && m === 'POST') {
+    const args = await req.json().catch(() => ({})) || {};
+    return json(t[1] === 'gcal' ? await gcalTool(env, t[2], args) : await bankTool(env, t[2], args));
+  }
+
+  throw new HttpError(404, 'not_found', 'Rota desconhecida.');
+}
+
+/* ---------- Google Agenda ---------- */
+async function googleToken(env, params) {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HttpError(502, j.error === 'invalid_grant' ? 'invalid_grant' : 'google_error', 'O Google recusou: ' + (j.error_description || j.error || r.status));
+  return j;
+}
+
+async function gAccess(env) {
+  const o = await env.DB.prepare('SELECT refresh_token, access_token, access_exp, calendar FROM owner WHERE id = 1').first();
+  if (!o || !o.refresh_token || !o.calendar) throw new HttpError(403, 'needs_reauth', 'Conecte sua agenda do Google.');
+  if (o.access_token && o.access_exp > Date.now()) return o.access_token;
+  let tok;
+  try { tok = await googleToken(env, { grant_type: 'refresh_token', refresh_token: o.refresh_token }); }
+  catch (e) {
+    if (e.code === 'invalid_grant') {
+      await env.DB.prepare('UPDATE owner SET refresh_token = NULL, access_token = NULL WHERE id = 1').run();
+      throw new HttpError(403, 'needs_reauth', 'O Google desconectou sua agenda. Conecte de novo.');
+    }
+    throw e;
+  }
+  await env.DB.prepare('UPDATE owner SET access_token = ?, access_exp = ? WHERE id = 1').bind(tok.access_token, Date.now() + ((tok.expires_in || 3600) - 120) * 1000).run();
+  return tok.access_token;
+}
+
+async function gcal(env, method, path, body, query) {
+  const token = await gAccess(env);
+  const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events' + path);
+  for (const [k, v] of Object.entries(query || {})) if (v != null && v !== '') u.searchParams.set(k, v);
+  const r = await fetch(u, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 204) return {};
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    await env.DB.prepare('UPDATE owner SET access_token = NULL WHERE id = 1').run();
+    throw new HttpError(403, 'needs_reauth', 'O Google pediu para conectar a agenda de novo.');
+  }
+  if (r.status === 403 && /insufficient|scope/i.test(JSON.stringify(j))) throw new HttpError(403, 'needs_reauth', 'Falta permissão para a agenda. Conecte de novo e marque a agenda.');
+  if (!r.ok) throw new HttpError(400, 'tool_error', str(j.error?.message || ('O Google respondeu ' + r.status), 200));
+  return j;
+}
+
+const LOCAL_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+const rfc = s => { if (!LOCAL_DT.test(String(s || ''))) throw new HttpError(400, 'bad_request', 'Data inválida.'); return s.slice(0, 16) + ':00-03:00'; };
+const evId = s => { s = String(s || ''); if (!/^[A-Za-z0-9_\-@.]{1,1024}$/.test(s)) throw new HttpError(400, 'bad_request', 'Evento inválido.'); return '/' + encodeURIComponent(s); };
+const sendUpdates = lvl => lvl === 'ALL' ? 'all' : lvl === 'NONE' ? 'none' : undefined;
+
+async function gcalTool(env, tool, a) {
+  if (tool === 'list_events') {
+    const items = []; let pageToken;
+    for (let i = 0; i < 5; i++) {
+      const j = await gcal(env, 'GET', '', null, { timeMin: rfc(a.startTime), timeMax: rfc(a.endTime), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeZone: TZ, pageToken });
+      items.push(...(j.items || []));
+      pageToken = j.nextPageToken;
+      if (!pageToken) break;
+    }
+    return {
+      events: items.map(e => ({
+        id: e.id, status: e.status, summary: e.summary, description: e.description, location: e.location, htmlLink: e.htmlLink,
+        start: e.start, end: e.end, organizer: e.organizer ? { self: !!e.organizer.self } : undefined,
+        attendees: (e.attendees || []).map(x => ({ self: !!x.self, resource: !!x.resource })),
+        recurringEventId: e.recurringEventId,
+        conferenceUrl: e.hangoutLink || e.conferenceData?.entryPoints?.find(x => x.entryPointType === 'video')?.uri,
+      })),
+    };
+  }
+  const when = (ev, allDay) => {
+    if (a.startTime == null) return;
+    rfc(a.startTime); rfc(a.endTime);
+    if (allDay) { ev.start = { date: a.startTime.slice(0, 10), dateTime: null, timeZone: null }; ev.end = { date: a.endTime.slice(0, 10), dateTime: null, timeZone: null }; }
+    else { ev.start = { dateTime: a.startTime.slice(0, 16) + ':00', timeZone: TZ, date: null }; ev.end = { dateTime: a.endTime.slice(0, 16) + ':00', timeZone: TZ, date: null }; }
+  };
+  if (tool === 'create_event') {
+    const ev = { summary: str(a.summary, 300) || '(sem título)' };
+    if (a.description) ev.description = str(a.description, 8000);
+    when(ev, !!a.allDay);
+    if (!ev.start) throw new HttpError(400, 'bad_request', 'Falta a data.');
+    for (const k of ['start', 'end']) for (const f of Object.keys(ev[k])) if (ev[k][f] === null) delete ev[k][f];
+    const j = await gcal(env, 'POST', '', ev);
+    return { id: j.id };
+  }
+  if (tool === 'update_event') {
+    const ev = {};
+    if (a.summary != null) ev.summary = str(a.summary, 300);
+    if (a.location != null) ev.location = str(a.location, 500);
+    if (a.description != null) ev.description = str(a.description, 8000);
+    when(ev, !!a.allDay);
+    const j = await gcal(env, 'PATCH', evId(a.eventId), ev, { sendUpdates: sendUpdates(a.notificationLevel) });
+    return { id: j.id };
+  }
+  if (tool === 'delete_event') {
+    await gcal(env, 'DELETE', evId(a.eventId), null, { sendUpdates: sendUpdates(a.notificationLevel) });
+    return { ok: true };
+  }
+  throw new HttpError(404, 'not_found', 'Ferramenta desconhecida.');
+}
+
+/* ---------- Banco: Pluggy (somente leitura) ---------- */
+async function bankTool(env, tool) {
+  if (tool === 'contas') return contas(pcfg(env));
+  throw new HttpError(404, 'not_found', 'Ferramenta desconhecida. Recarregue o app para usar a versão nova.');
+}

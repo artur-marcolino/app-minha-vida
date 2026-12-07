@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "minha-vida",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/auth/*", "/hooks/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "minha-vida", "database_id": "d144a37c-0c29-4653-935d-e9d3a73127fb" }
+  ],
+  "triggers": { "crons": ["17 */4 * * *"] },
+  "observability": { "enabled": true }
+}
