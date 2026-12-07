@@ -32,6 +32,9 @@ Nenhum segredo fica no código nem no git.
 | `HOOK_SECRET` | Parte secreta do endereço de aviso `/hooks/pluggy/<HOOK_SECRET>` | Gerado por nós: 20 a 200 caracteres `A-Z a-z 0-9 _ -` |
 | `DEV_LOGIN` | `1` libera `/auth/dev` em localhost | **Só no `.dev.vars`. Nunca na nuvem.** |
 | `PLUGGY_API` | (opcional) outro endereço da API | Padrão `https://api.pluggy.ai` |
+| `HOYOLAB_LTUID` | ID da conta HoYoLAB (`ltuid_v2`) para sincronizar o ZZZ | Cookies de `hoyolab.com` (DevTools → Application → Cookies) |
+| `HOYOLAB_LTOKEN` | Token de sessão HoYoLAB (`ltoken_v2`) — trate como senha | Mesmo lugar (trocar quando expirar) |
+| `ZZZ_UID` | Sua UID de Zenless Zone Zero (10 dígitos global) | Perfil dentro do jogo ou Battle Chronicle |
 
 **Ver quais existem na nuvem** (mostra só os nomes):
 
@@ -163,6 +166,7 @@ O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js`
 - `cdp.mjs`: um driver mínimo do DevTools Protocol;
 - `gen-data.cjs`: 900 cards simulados, 2 baralhos e 120 dias de histórico;
 - `teste-estudos.mjs`: um roteiro que passa por estatísticas, ajuste do FSRS, escrever a resposta, desfazer, recomeçar e a tela de celular.
+- `teste-zzz.mjs`: roteiro completo do hub ZZZ (catálogo, edição de agentes/discos/motores, equipes/sinergia/rotina de farm para Tarefas, planejador de tiros, relatório, quadro em Hoje, Ctrl K e celular 390 px).
 
 1. Gere os dados simulados:
 
@@ -196,6 +200,37 @@ Remove-Item -Recurse -Force tools\dev\edge-perfil
 ```
 
 Use o `cdp.mjs` para escrever outros roteiros. Funções declaradas com `function` no app são acessíveis pelo `c.js(...)` (ex.: `sOpen('id')`, `wNow()`); já `const`/`let` de dentro do bloco do app (`S`, `ui`, `FW`) não são.
+
+## Zenless Zone Zero (ZZZ): como atualizar a cada versão nova do jogo
+
+A cada nova versão (~6 semanas) ou virada de fase de banner (~3 semanas), siga este passo a passo:
+
+1. **Atualizar catálogo, custos e imagens automaticamente** (baixa apenas imagens novas):
+   ```powershell
+   node tools/zzz-dados.mjs
+   ```
+   O script lê a versão `live` em `https://static.nanoka.cc/manifest.json` (Hakushin), cruza traduções em português de `EnkaNetwork/API-docs/store/zzz/locs.json`, gera `public/zzz/dados.json` e salva somente as imagens novas em `public/zzz/img/` (`.webp`, ícones ≤ 128 px, retratos ≤ 512 px).
+
+2. **Atualizar `public/zzz/banners.json`** (a cada fase / versão):
+   - Substitua ou adicione as entradas das Fases 1 e 2 com `inicio`, `fim` (padrão `14:59:00-05:00` no servidor América), `agentesS`, `agentesA` e `motoresS` (IDs presentes em `public/zzz/dados.json`).
+
+3. **Atualizar `public/zzz/motores-obtencao.json`** (somente para os 2–4 motores novos da versão):
+   - Adicione `id → { "cat": "...", "texto": "...", "detalhe": "..." }` para cada motor recém-lançado.
+
+4. **Conferir `public/zzz/farm.json` e `public/zzz/regras.json`** (raramente mudam):
+   - Se entrar chefe semanal novo na Caça Notória (`1100xx`), adicione o nome dele em `farm.json` → `chefes`.
+
+5. **Validar e publicar:**
+   ```powershell
+   npm run build
+   npm run check
+   ```
+   - Suba `const V = 'mv-vN'` em `public/sw.js` e rode `npm run deploy`.
+
+### Se a sincronização da HoYoLAB parar
+- **Cookie expirado (`-100` / `10001`):** copie `ltuid_v2` e `ltoken_v2` atualizados em `hoyolab.com` e atualize os secrets com `npx wrangler secret put HOYOLAB_LTOKEN` (e `.dev.vars` local).
+- **Perfil privado (`10102`):** ative a visibilidade pública do Battle Chronicle do ZZZ na HoYoLAB.
+- **Mudança de salt do cabeçalho `DS`:** confira `DS_SALT` em `github.com/seriaati/genshin.py` (`genshin/constants.py`) e atualize `DS_SALT_OVERSEAS` em `src/zzz.js`.
 
 ## Pluggy (Open Finance)
 

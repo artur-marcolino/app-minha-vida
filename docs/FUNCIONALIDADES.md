@@ -5,8 +5,8 @@ Cada tela, o que ela faz e onde está no código. Todo o código do app está em
 ## Estrutura comum
 
 - **Navegação:**
-  - Rotas por `location.hash`, definidas em `ROUTES`: `#hoje`, `#agenda`, `#tarefas`, `#notas`, `#financas`, `#habitos`, `#estudos`.
-  - Cada rota tem uma cor de destaque (royal, azure, crimson, lav, gold, cyan, mint).
+  - Rotas por `location.hash`, definidas em `ROUTES`: `#hoje`, `#agenda`, `#tarefas`, `#notas`, `#financas`, `#habitos`, `#estudos`, `#zzz`.
+  - Cada rota tem uma cor de destaque (royal, azure, crimson, lav, gold, cyan, mint, amber).
 - **Computador:**
   - barra lateral de vidro com as rotas e os atalhos (Backup, Instalar, Mascote e ajustes);
   - **paleta de comandos** em Ctrl/⌘ K (`cmdk()`): busca itens, cria tarefas e pula para telas e ações;
@@ -34,7 +34,8 @@ Resumo do dia em grade (`.dgrid`):
 - tarefas de hoje e atrasadas;
 - hábitos do dia (`hToday(true)`);
 - contas a vencer e dinheiro do mês;
-- notas fixadas.
+- notas fixadas;
+- quadro resumo de **Zenless Zone Zero** (`zTodayCard`): bateria atual e hora em que enche, banner acabando e próxima atividade de farm do dia.
 
 No computador, as áreas da grade são `"ag tk" / "hb dn" / "nt nt"`. No celular, a ordem do HTML é a ordem de leitura.
 
@@ -222,6 +223,37 @@ Abas: **Visão geral** (baralhos e números do dia), **Cards** (navegador) e **E
 - **Quando adota:** só se o erro melhorar (`fEval`, RMSE por faixas). Aí grava `hist._w` e refaz estabilidade e dificuldade dos cards com histórico completo (`hRecalc`).
 - **Volta atrás:** Desfazer (`sOptUndo`) e "Voltar ao padrão" (`sOptReset`).
 - **Ponto de partida:** o histórico começou na v13 (2026-12-06). As revisões anteriores não contam.
+
+## Zenless Zone Zero (ZZZ) (`V.zzz`)
+
+Hub completo para gerenciamento da conta de Zenless Zone Zero (`#zzz`, cor de destaque `amber` `#f28c38`). Os dados estáticos do jogo ficam em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`) e o progresso da conta no documento `zzz`.
+
+Abas internas:
+- **Visão geral (`zVisao`):**
+  - nível de conta **Inter-Knot** (1–60), patente de Proxy e teto de nível máximo de agente/motor (`zCapInfo`);
+  - painel **Bateria e semana** (`zBatWeekCard`): bateria atual (da HoYoLAB ou calculada a 1 ponto a cada 6 min, máx. 240), atalhos −40/−60/+60 Café, hora exata em que enche, contagens regressivas do reset diário, semanal/Caça Notória (com marcador de 3 lutas grátis/semana), Shiyu Defense e Deadly Assault;
+  - **Banners atual e próxima fase** (`zRenderBanners`) com contagem regressiva ao vivo e botão "Quero" vinculado ao planejador de tiros;
+  - resumo rápido dos agentes abaixo do teto do Inter-Knot.
+- **Agentes (`zAgentesView`, `zOpenAg`):**
+  - catálogo completo (65 agentes na v3.4) com ícone e retrato `.webp` locais (fallback neutro com iniciais e cor do atributo), filtros por posse, abaixo do teto IK, raridade, atributo e especialidade;
+  - indicador visual por agente se está no nível máximo para o Inter-Knot atual (`No teto IK` ou `Falta p/ X`);
+  - folha de edição completa: posse, nível (1–60), promoção (0–5), Mindscape (0–6), 5 habilidades (1–12), Núcleo/Core (A–F), motor equipado (nível e refinamento), conjunto de Discos 4+2 em uso, objetivo e status (`pronto` / `em andamento`), e prévia dos materiais necessários até o teto.
+- **Motores (`zMotoresView`, `zOpenWp`):**
+  - catálogo completo (106 W-Engines na v3.4) com ícone, ATQ, sub-atributo, passiva, **forma de obtenção** (`motores-obtencao.json`) e cadastro manual de posse, nível, refinamento e quantidade.
+- **Equipes e Farm (`zEquipesView`, `zOpenTeamForm`, `zBuildFarmPlan`):**
+  - criador de equipes de até 3 agentes + Bangboo e metas configuráveis (nível, habilidades, núcleo, motor);
+  - **Sinergia da equipe:** verifica automaticamente a Habilidade Adicional de cada agente (`zCheckAdditional`, dados da Hakushin) e mostra o Bangboo escolhido;
+  - **Meu inventário (`zOpenInvDlg`):** cadastro manual de materiais possuídos, descontado automaticamente do cálculo;
+  - cálculo de materiais faltantes agrupado por desafio (`farm.json`), rotina de farm distribuída por dia (240 ou 300 bateria com Café) e envio direto para **Tarefas** (Hoje ou próximos 7 dias, com Desfazer).
+- **Sinais e Desejos (`zSinaisView`, `zOpenWishDlg`):**
+  - planejador de tiros (Polychromes, Encrypted Master Tapes, pity atual, 50/50 garantido, Inter-Knot Membership) com projeção até o fim do banner objetivo;
+  - lista de desejos de agentes e motores com prioridade (Alta, Média, Baixa);
+  - importação de histórico de sinais via link `authkey` (`POST /api/zzz/gacha` no Worker).
+- **Relatório (`zRelatorioView`, `zExportCSV`):**
+  - resumo da conta e tabela de todos os agentes possuídos com exportação em **CSV** (UTF-8 com BOM, separador `;`) e impressão/PDF via `window.print` (`@media print` dedicado).
+- **Sincronização HoYoLAB (`zSyncNow`):**
+  - botão no cabeçalho chama `MV.zzzSync()` → `POST /api/zzz/sync` (`src/zzz.js`) e também roda 1× por dia no cron; se a HoYoLAB recusar, o aviso aparece na aba e a edição manual continua funcionando normalmente.
+- **Paleta Ctrl/⌘ K:** atalhos para Equipes e Farm, Sincronizar HoYoLAB e busca direta por qualquer agente do catálogo.
 
 ## Ajustes e conta
 
