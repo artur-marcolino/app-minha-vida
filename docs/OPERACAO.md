@@ -1,0 +1,303 @@
+# Operação
+
+Tudo o que é preciso para manter, publicar, testar e, se for o caso, remontar o app do zero.
+
+## Serviços e contas
+
+| Serviço | Para quê | Onde |
+|---|---|---|
+| **Cloudflare** | Worker `minha-vida`, banco D1 `minha-vida`, cron, logs | dash.cloudflare.com → Workers & Pages. O endereço `minha-vida.minha-vida-app.workers.dev` usa o subdomínio `minha-vida-app` da conta. |
+| **Google Cloud** | Login (OAuth) e a API do Google Agenda | Projeto `minha-vida-516822`: APIs e serviços → Credenciais / Tela de consentimento. |
+| **Pluggy** | Open Finance, somente leitura | dashboard.pluggy.ai (Application com Client ID e Secret, e os webhooks); meu.pluggy.ai (a conexão com o banco, o *item*). |
+| **BrasilAPI / Banco Central** | CDI, Selic, IPCA, Boletim Focus | Públicas, sem conta. |
+| **GitHub** | Este repositório (privado) | github.com/artur-marcolino/app-minha-vida |
+
+Todas as contas são do dono do app. Quem assumir a manutenção precisa de acesso à conta Cloudflare (ou de um token de API com permissão de Workers e D1). Para mexer no login, precisa também do projeto Google.
+
+## Segredos
+
+Nenhum segredo fica no código nem no git.
+
+- **Na nuvem:** são *secrets* do Worker.
+- **No computador:** ficam em `.dev.vars` (modelo em `.dev.vars.example`).
+- **Cópias de referência no PC do dono:** ficam em `secrets/` (fora do git): `google.json`, `hook-secret.txt` e `endereco-aviso-pluggy.txt`.
+
+| Nome | O que é | De onde vem |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | Id do cliente OAuth (não é secreto, mas fica junto) | Google Cloud → Credenciais → cliente OAuth "Aplicativo da Web" |
+| `GOOGLE_CLIENT_SECRET` | Segredo do cliente OAuth | Mesmo lugar (dá para gerar um novo e desativar o antigo) |
+| `PLUGGY_CLIENT_ID` | Id da Application na Pluggy | dashboard.pluggy.ai → Applications |
+| `PLUGGY_CLIENT_SECRET` | Segredo da Application | Mesmo lugar |
+| `PLUGGY_ITEM_IDS` | Id(s) da conexão com o banco, separados por vírgula | Meu Pluggy / dashboard, na conexão |
+| `HOOK_SECRET` | Parte secreta do endereço de aviso `/hooks/pluggy/<HOOK_SECRET>` | Gerado por nós: 20 a 200 caracteres `A-Z a-z 0-9 _ -` |
+| `DEV_LOGIN` | `1` libera `/auth/dev` em localhost | **Só no `.dev.vars`. Nunca na nuvem.** |
+| `PLUGGY_API` | (opcional) outro endereço da API | Padrão `https://api.pluggy.ai` |
+
+**Ver quais existem na nuvem** (mostra só os nomes):
+
+```powershell
+npx wrangler secret list
+```
+
+**Criar ou trocar um** (o valor é pedido no terminal e não aparece no histórico):
+
+```powershell
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+### Trocar um segredo (rotação)
+
+- **Google:**
+  1. Gere um novo segredo no cliente OAuth.
+  2. Grave-o com `wrangler secret put GOOGLE_CLIENT_SECRET` e atualize o `.dev.vars`.
+  3. Desative o segredo antigo no Google.
+  - As sessões continuam valendo. O refresh token da agenda continua válido, porque é do mesmo cliente.
+- **Pluggy:**
+  1. Gere um novo segredo na Application.
+  2. Grave-o com `wrangler secret put PLUGGY_CLIENT_SECRET` e atualize o `.dev.vars`.
+  3. Atualize também o `extras/pluggy-mcp/config.env`, se o servidor local ainda for usado.
+- **`HOOK_SECRET`:**
+  1. Gere um valor aleatório novo.
+  2. Grave-o com `wrangler secret put HOOK_SECRET`.
+  3. **No dashboard da Pluggy, troque o endereço dos 3 webhooks** (`item/updated`, `transactions/created`, `item/error`) para `https://minha-vida.minha-vida-app.workers.dev/hooks/pluggy/<novo>`.
+  4. Atualize `secrets/hook-secret.txt` e `secrets/endereco-aviso-pluggy.txt`.
+  - A API da Pluggy recusou (403) gerenciar webhooks por código para esta Application, então a troca é feita à mão no dashboard.
+- **Derrubar todos os aparelhos conectados:** `DELETE FROM sessions` (veja [Consultas úteis](DADOS.md#tabelas-do-d1)).
+
+## Desenvolvimento no computador
+
+1. Instale as dependências:
+
+```powershell
+npm install
+```
+
+2. Crie o `.dev.vars` a partir do modelo. Para testar sem Google, basta `DEV_LOGIN=1`; para testar o banco, preencha também os campos `PLUGGY_*`.
+
+```powershell
+copy .dev.vars.example .dev.vars
+```
+
+3. Crie as tabelas no banco local (fica em `.wrangler/`):
+
+```powershell
+npx wrangler d1 migrations apply minha-vida --local
+```
+
+4. Rode o servidor (faz o build e roda o wrangler em http://127.0.0.1:8787):
+
+```powershell
+npm run dev
+```
+
+5. Entre em http://127.0.0.1:8787/auth/dev.
+6. A cada mudança em `src/app.html`, rode `npm run build` e recarregue a página. O wrangler recarrega o `worker.js` sozinho.
+
+**Dicas:**
+- **Service worker atrapalhando:** no DevTools, em Application → Service Workers, marque "Bypass for network", ou teste numa janela anônima.
+- **Porta 8787 ocupada por um `wrangler dev` antigo**, possivelmente com variáveis velhas: feche o processo antes.
+
+```powershell
+Get-NetTCPConnection -LocalPort 8787 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess }
+```
+
+- **Login com Google no local:** o endereço `http://127.0.0.1:8787/auth/callback` precisa estar cadastrado como URI de redirecionamento no cliente OAuth. Para o dia a dia, o `/auth/dev` basta.
+- **Banco de teste:** é separado do da nuvem. Para começar do zero, apague `.wrangler/state` e rode as migrações de novo.
+
+## Publicar
+
+**Checklist:**
+
+1. As mudanças estão em `src/app.html` e/ou `src/*.js`, e não em `public/index.html`.
+2. Suba a versão do service worker em `public/sw.js`: `const V = 'mv-v13'` → `'mv-v14'`.
+3. Publique (o comando faz `build` + `check` + `wrangler deploy`):
+
+```powershell
+npm run deploy
+```
+
+4. Confira no ar:
+   - abra https://minha-vida.minha-vida-app.workers.dev;
+   - na primeira visita depois da publicação, o service worker novo entra e o app atualiza na próxima abertura.
+5. Se mudou o esquema do banco:
+   - crie `migrations/000N_nome.sql`;
+   - teste com `--local`;
+   - aplique na nuvem:
+
+```powershell
+npx wrangler d1 migrations apply minha-vida --remote
+```
+
+6. Faça o commit e o push no GitHub.
+
+**Voltar uma versão:**
+- Pelo Cloudflare: liste as versões e volte para a anterior, que é instantâneo. Depois volte o código no git e publique de novo para os dois ficarem iguais.
+
+```powershell
+npx wrangler deployments list
+```
+
+```powershell
+npx wrangler rollback
+```
+
+- **O D1 não volta junto.** Se a versão nova gravou dados num formato novo, confira antes de voltar.
+
+## Testes
+
+### Conferência rápida (sempre)
+
+```powershell
+npm run build
+```
+
+```powershell
+npm run check
+```
+
+O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js` e `src/*.js`, e acusa erro de sintaxe e acento corrompido.
+
+### Ponta a ponta com navegador (Estudos)
+
+`tools/dev/` tem as ferramentas usadas nos testes:
+- `cdp.mjs`: um driver mínimo do DevTools Protocol;
+- `gen-data.cjs`: 900 cards simulados, 2 baralhos e 120 dias de histórico;
+- `teste-estudos.mjs`: um roteiro que passa por estatísticas, ajuste do FSRS, escrever a resposta, desfazer, recomeçar e a tela de celular.
+
+1. Gere os dados simulados:
+
+```powershell
+node tools/dev/gen-data.cjs
+```
+
+2. Em outro terminal, rode o servidor local com `DEV_LOGIN=1`:
+
+```powershell
+npm run dev
+```
+
+3. Abra o Edge sem janela, com um perfil descartável. `--disable-extensions --disable-sync` são obrigatórios: sem eles, o Edge entra na conta Microsoft do PC e sincroniza as extensões do dono para o perfil de teste.
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --remote-debugging-port=9333 --user-data-dir="$PWD\tools\dev\edge-perfil" --no-first-run --disable-extensions --disable-sync --disable-gpu --hide-scrollbars about:blank
+```
+
+4. Rode o roteiro. Ele **substitui** os baralhos, cards e histórico do banco **local**. As capturas vão para `tools/dev/shots/`.
+
+```powershell
+node tools/dev/teste-estudos.mjs
+```
+
+5. No fim, feche o Edge e apague o perfil:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*edge-perfil*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+Remove-Item -Recurse -Force tools\dev\edge-perfil
+```
+
+Use o `cdp.mjs` para escrever outros roteiros. Funções declaradas com `function` no app são acessíveis pelo `c.js(...)` (ex.: `sOpen('id')`, `wNow()`); já `const`/`let` de dentro do bloco do app (`S`, `ui`, `FW`) não são.
+
+## Pluggy (Open Finance)
+
+- **Como funciona:** o servidor lê as contas, lançamentos, faturas e investimentos dos *items* em `PLUGGY_ITEM_IDS`, **somente leitura**.
+- **Quando sincroniza:**
+  - **cron** a cada 4 h, no minuto 17;
+  - **aviso** da Pluggy em `/hooks/pluggy/<HOOK_SECRET>`;
+  - botão **Sincronizar** no app.
+- **Webhooks:** foram cadastrados à mão no dashboard da Pluggy: `item/updated`, `transactions/created` e `item/error`, todos no mesmo endereço. Para conferir quais estão cadastrados, faça um `GET https://api.pluggy.ai/webhooks` com a API key (obtida em `POST /auth` com Client ID e Secret).
+- **A conexão com o banco pede login de novo** (status `LOGIN_ERROR`/`OUTDATED`, ou erro no card Banco): o dono reconecta pelo Meu Pluggy. O id do *item* normalmente não muda. Se mudar, atualize o `PLUGGY_ITEM_IDS`.
+- **Forçar uma sincronização** mesmo sem novidade na Pluggy: apague a marca (`DELETE FROM kv WHERE k = 'src'`) e toque em Sincronizar. Ela busca a partir de `bank.last − 10 dias`.
+- **Forçar uma busca completa** (90 dias, refazendo as categorias dos lançamentos do banco que não foram corrigidos à mão): tire o `v` do doc `bank` e apague a marca. Depois sincronize.
+
+```powershell
+npx wrangler d1 execute minha-vida --remote --command "UPDATE docs SET data = json_remove(data, '$.v'), rev = rev + 1 WHERE mod = 'bank'; DELETE FROM kv WHERE k = 'src'"
+```
+
+- **CPU no plano grátis:**
+  - limite de 10 ms por execução;
+  - uma sincronização sem novidade gasta ~4 ms, e uma com dados novos ~17 ms;
+  - a Cloudflare tem aceitado até aqui;
+  - se aparecer o erro 1102 ou "Exceeded CPU" nos logs, as opções são o plano pago (Workers Paid) ou dividir o trabalho.
+- **Servidor MCP local** (`extras/pluggy-mcp/`): é a versão 1, de quando o app rodava como *artifact* dentro do Claude Desktop. Não é necessário para o PWA. Instruções em `extras/pluggy-mcp/LEIA-ME.txt`; as credenciais vão num `config.env` local, fora do git.
+
+## Google (login e agenda)
+
+- **Tela de consentimento:**
+  - está **"Em produção"** e **não verificada**;
+  - no login aparece "O Google não verificou este app": clique em Avançado → Acessar. É esperado para uso pessoal;
+  - verificar o app exigiria passar pela revisão do Google (o escopo `calendar.events` é sensível).
+- **URIs de redirecionamento** do cliente OAuth: precisa estar cadastrado pelo menos `https://minha-vida.minha-vida-app.workers.dev/auth/callback`. Se o endereço do app mudar (domínio próprio, outro subdomínio), cadastre o novo **antes** de publicar.
+- **A agenda parou** ("Conecte sua agenda"):
+  - o refresh token foi revogado ou expirou (o servidor apaga quando recebe `invalid_grant`);
+  - basta sair e entrar de novo, ou tocar em "Conectar";
+  - tokens emitidos enquanto o projeto estava em "Teste" expiravam em 7 dias. Depois da publicação, não expiram mais.
+- **Trocar a conta dona:**
+  1. Rode `DELETE FROM owner; DELETE FROM sessions;` no D1 remoto.
+  2. A próxima conta que entrar vira a dona.
+  - Os dados (`docs`) continuam lá.
+
+## Monitoramento
+
+- **Logs ao vivo:**
+
+```powershell
+npx wrangler tail
+```
+
+- **Histórico de logs:** no painel da Cloudflare, Workers → `minha-vida` → Logs (a observabilidade está ligada no `wrangler.jsonc`). O cron registra `banco (agendado)` e os avisos `banco (aviso)`.
+- **Estado da sincronização:**
+
+```powershell
+npx wrangler d1 execute minha-vida --remote --command "SELECT k, v, datetime(at/1000,'unixepoch') FROM kv"
+```
+
+- **Tamanho dos documentos** (o limite de gravação é 1,9 MB por doc): veja a consulta em [DADOS.md](DADOS.md#tabelas-do-d1).
+
+## Problemas comuns
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| Publiquei e o celular continua com o app antigo | `V` do `sw.js` não mudou, ou o app não foi reaberto | Suba o `V`, publique, feche e abra o app duas vezes |
+| `npm run build` diz "Troca falhou (0 ocorrências)" | Um trecho que o build troca mudou em `src/app.html` | Ajuste a troca correspondente em `tools/build.mjs` |
+| Acentos viraram `Ã©` ou `�` | O arquivo foi salvo em ANSI ou com BOM (PowerShell `Set-Content`) | Reverta pelo git. Edite só com editor ou node, em UTF-8 sem BOM |
+| "Não salvou na conta; salvo neste aparelho" | Erro do servidor ao gravar | Veja `wrangler tail`. Se for 413, o doc passou de 1,9 MB |
+| "Dados grandes demais para salvar" | Doc acima de 1,9 MB (o mais provável é `hist` ou `cards`) | Rode a poda (`hTrim`) ou divida o módulo |
+| Login volta para `/?erro=acesso` | A conta não é a dona | Entre com a conta dona (ou troque a dona, acima) |
+| Login volta para `/?erro=sessao` | O cookie do OAuth expirou (mais de 10 min) ou foi bloqueado | Tente de novo. Confira se os cookies estão liberados |
+| Card Banco com erro da Pluggy | Credenciais trocadas, conexão pedindo login ou *item* errado | Veja a mensagem. Confira os secrets e o Meu Pluggy |
+| Banco não atualiza sozinho | Cron parado, webhooks fora ou nada novo na Pluggy | `wrangler tail` na hora do cron (minuto 17); `SELECT * FROM kv` |
+| Previsão de investimentos sem Focus | O BC recusou a nuvem e o navegador também não conseguiu | Tente de novo. O app usa o CDI de hoje como reserva |
+| Dados diferentes entre celular e PC | Fila offline num dos aparelhos | Abra o app com internet nos dois. A fila sobe e o merge junta |
+
+## Remontar do zero (outra conta Cloudflare ou outro dono)
+
+1. **Código:**
+
+```powershell
+git clone https://github.com/artur-marcolino/app-minha-vida.git
+cd app-minha-vida
+npm install
+npx wrangler login
+```
+
+2. **Banco:** crie o banco, copie o `database_id` que o comando mostra para o `wrangler.jsonc` e aplique as migrações.
+
+```powershell
+npx wrangler d1 create minha-vida
+```
+
+```powershell
+npx wrangler d1 migrations apply minha-vida --remote
+```
+
+3. **Google Cloud:**
+   1. Crie um projeto.
+   2. Ative a **Google Calendar API**.
+   3. Configure a tela de consentimento (externa; escopos `openid`, `email`, `profile`, `.../auth/calendar.events`).
+   4. Crie um cliente OAuth "Aplicativo da Web" com o URI `https://<seu-worker>.workers.dev/auth/callback`.
+   5. Publique a tela de consentimento ("Em produção") para o refresh token não expirar em 7 dias.
+4. **Secrets:** `npx wrangler secret put` para `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e, se houver banco, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` e `HOOK_SECRET`.
+5. **Publicar:** `npm run deploy`.
+6. **Primeiro login:** abra o endereço e entre com o Google. Essa conta vira a dona.
+7. **Dados:** restaure um backup JSON pelo app ("Backup dos dados" → Restaurar). Se houver um `.sql` do `d1 export`, importe com `wrangler d1 execute minha-vida --remote --file backup.sql` num banco vazio.
+8. **Pluggy** (opcional): cadastre os 3 webhooks no dashboard apontando para `/hooks/pluggy/<HOOK_SECRET>`.
