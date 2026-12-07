@@ -13,6 +13,6 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "minha-vida", "database_id": "d144a37c-0c29-4653-935d-e9d3a73127fb" }
   ],
-  "triggers": { "crons": ["17 */4 * * *"] },
+  "triggers": { "crons": ["17 */4 * * *", "47 */4 * * *"] },
   "observability": { "enabled": true }
 }

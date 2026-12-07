@@ -253,6 +253,12 @@
       docsP = null; docsAt = 0;
       return j;
     },
+    // só as notas (bateria, diárias, Membership): leve, para manter a bateria em dia sem a sincronização completa
+    async zzzNote() {
+      const j = await req('POST', '/api/zzz/note', {});
+      docsP = null; docsAt = 0;
+      return j;
+    },
     async zzzGacha(url) {
       await flush().catch(() => { });
       const j = await req('POST', '/api/zzz/gacha', { url });

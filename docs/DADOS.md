@@ -19,7 +19,7 @@ Criadas por `migrations/0001_init.sql` e `0002_revs_kv.sql`, aplicadas com `wran
 | `owner` | `id` (sempre 1), `email`, `name`, `created`, `access_token`, `access_exp`, `refresh_token`, `calendar` | A dona do app e os tokens do Google dela. `calendar = 1` quando o login concedeu `calendar.events`. |
 | `sessions` | `hash` (SHA-256 do cookie `mv_s`), `created`, `expires`, `ua` | Um aparelho conectado por linha. As expiradas são apagadas a cada login. |
 | `docs` | `mod` (chave), `data` (JSON), `at` (ms), `rev` (versão, +1 a cada gravação) | Os dados do app, um documento por módulo. |
-| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync` (última sincronização do banco e motivo), `src` (marca dos itens da Pluggy, para saber se mudou), `lock` (trava da sincronização), `rates` (taxas, cache de 12 h). |
+| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync` (última sincronização do banco e motivo), `src` (marca dos itens da Pluggy, para saber se mudou), `lock` (trava da sincronização), `rates` (taxas, cache de 12 h), `zzz_sync`/`zzz_lock` (sincronização do ZZZ) e `zzz_note` (última leitura leve das notas do ZZZ). |
 
 **Consultas úteis** (troque `--remote` por `--local` para o banco de teste):
 
@@ -168,9 +168,12 @@ O app lê esse doc com `bankFrom()`. Quem preenche o `bank` é o servidor, com `
 Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para funcionar nativamente com o merge de 3 vias (`merge3`) e com `casDoc` do Worker:
 ```js
 // 1) Configuração geral, bateria, inventário, gacha, desejos e histórico (id fixo 'cfg'):
-{ id: 'cfg', interKnot: 50, bat: 180, batAt: <ms>, cafe: true, nhWk?: '<ms>', nhDone?: 0..3,
-  syncAt?: <ms>, syncErr?: '', syncNote?: { bat, batMax, restoreSec, vit, vitMax, at },
-  gacha: { poly, tapes, pity, guar, interKnotPass, alvo },
+{ id: 'cfg', interKnot: 50, ikAt?: <ms>, bat: 180, batAt: <ms>, cafe: true, nhWk?: '<ms>', nhDone?: 0..3,
+  syncAt?: <ms>, syncErr?: '', activeDays?, reputation?, stats?: { conquistas, agentes, bangboos },
+  syncNote?: { bat, batMax, restoreSec, vit, vitMax, vhs, cardSign, bounty?, weekly?, survey?,
+              member?: { open, ate: <ms> }, at },
+  gacha: { poly, tapes, mono, stdTapes, boopon, pity, pityW, pityStd, pityBb, guar, guarW,
+           interKnotPass, memberAte?, alvo, syncAt? },
   wish: [{ id, tipo: 'ag' | 'wp', itemId, prio: 1 | 2 | 3, nota }],
   inv: { '<materialId>': <quantidade> },
   pulls: [{ id, tp: 2001 | 3001 | 1001 | 5001, rk: 'S' | 'A' | 'B', nm, tm, itemId }] }
@@ -179,16 +182,31 @@ Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para 
 { id: 'ag:<agentId>', tipo: 'ag', aid: <id>, owned: boolean, lv: 1..60, promo: 0..5, mind: 0..6,
   sk: [básico, esquiva, assistência, especial, cadeia], core: 0..6,
   wid: <motorId>, wlv: 1..60, wref: 1..5,
-  d4?: <suitId>, d2?: <suitId>, d4g?: <suitId>, d2g?: <suitId>, dst?: 'andamento' | 'pronto' }
+  d4?: <suitId>, d2?: <suitId>, d4g?: <suitId>, d2g?: <suitId>, dst?: 'andamento' | 'pronto',
+  src?: 'hoyolab', detAt?: <ms> }   // src: veio da conta (o app trava esses campos); detAt: última leitura de avatar/info
 
 // 3) Motor (W-Engine) no inventário:
-{ id: 'wp:<weaponId>', tipo: 'wp', wid: <id>, owned: boolean, lv: 1..60, ref: 1..5, qty: 1..20 }
+{ id: 'wp:<weaponId>', tipo: 'wp', wid: <id>, owned: boolean, lv: 1..60, ref: 1..5, qty: 1..20,
+  obt?: <cópias no histórico de sinais> }
 
-// 4) Equipe montada:
-{ id: 'tm:<uid>', tipo: 'tm', nome, ags: [<agentId>, ...], bb: <bangbooId>,
+// 4) Equipe montada (à mão, ou src: 'hoyolab' com id 'tm:hoyo:<ids>' vinda do Shiyu/Deadly Assault):
+{ id: 'tm:<uid>', tipo: 'tm', nome, ags: [<agentId>, ...], bb: <bangbooId>, src?: 'hoyolab',
   alvos: { lv: 1..60, sk: 1..12, core: 0..6, wlv: 1..60 } }
+
+// 5) Bangboo da conta (index da HoYoLAB):
+{ id: 'bb:<bangbooId>', tipo: 'bb', bid: <id>, owned: true, lv, star }
+
+// 6) Calendário lido da conta (só o servidor grava; id fixo 'cal'):
+{ id: 'cal', tipo: 'cal', at: <ms>,
+  banners: [{ id: 'hl:<inicio_ts>:<agenteS>', versao, fase, titulo, inicio, fim, agentesS, agentesA,
+              motoresS, wS, motoresA }],          // gacha_calendar, um cartão por agente S
+  nomes: { '<id>': 'nome' },                     // nomes que a HoYoLAB mandou (para itens fora do catálogo)
+  eventos: [{ id, nome, ini, fim, mono, got }],  // activity_calendar: Policromos de cada evento
+  temporadas: { shiyu: { ini, fim }, da: { ini, fim } } }  // index.challenge_schedule_list
 ```
-Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`). No `kv` do servidor, a sincronização usa as chaves `zzz_sync` e `zzz_lock`.
+
+**De onde vem cada campo do ZZZ (`syncZzz`):** `getGameRecordCard` (Inter-Knot), `index` (dias ativos, conquistas, Bangboos, temporadas), `note` (bateria, diárias, Membership), `avatar/basic` + `avatar/info` (agentes, até 20 detalhes por execução, em rodízio pelo `detAt`), `hadal_info_v2` e `hadal_mem_detail_v2` (times usados; tenta a temporada anterior se a atual estiver vazia), `cur_gacha_detail` (moedas, pity e `sup_lock_show` → garantia), `gacha_calendar` (banners), `activity_calendar` (eventos) e `gacha_record` (puxadas; os motores 12xxx/13xxx/14xxx do histórico viram `wp` com `obt`). Ficam manuais, porque a HoYoLAB não expõe: times salvos dentro do jogo, contador semanal da Caça Notória, inventário de materiais (precisaria do cookie `cookie_token_v2` para a calculadora), nível/refinamento de motores não equipados, preferências (café, banner objetivo, desejos, metas).
+Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`). `banners.json` e as datas de Shiyu/Deadly Assault em `regras.json` só são usados enquanto não houver `cal` sincronizado. No `kv` do servidor, a sincronização usa as chaves `zzz_sync`, `zzz_lock` e `zzz_note`.
 
 ## Chaves do navegador (localStorage)
 

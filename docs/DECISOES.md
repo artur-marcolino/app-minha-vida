@@ -16,6 +16,7 @@
 | 2026-12-06 | mv-v12 | **Cards "Digitar" tolerantes:** acento, alternativas, erro de digitação, tolerância por baralho. |
 | 2026-12-06 | mv-v13 | **Histórico de cada resposta** (`hist`), **ajuste do FSRS ao histórico**, **escrever a resposta** em qualquer card, **aba Estatísticas**. |
 | 2026-12-06 | — | **Código no GitHub** (este repositório) com a documentação de handover. |
+| 2026-12-07 | mv-v16 | **ZZZ sincronizado de verdade:** banners, eventos com Policromos, temporadas de Shiyu/Deadly Assault, Bangboos, garantia do 50/50, Inter-Knot Membership, diárias e motores do histórico passam a vir da conta; campos sincronizados ficam travados no app; cron próprio do ZZZ (minuto 47) e leitura leve da bateria (`/api/zzz/note`). Times salvos no jogo e inventário seguem manuais (a HoYoLAB não expõe; o inventário exigiria o cookie `cookie_token_v2`). |
 
 A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais atualizada. A versão oficial é esta, o PWA.
 

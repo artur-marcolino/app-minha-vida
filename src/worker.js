@@ -10,7 +10,10 @@
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { HttpError } from './http.js';
 import { pcfg, contas, syncBank, rates } from './bank.js';
-import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha } from './zzz.js';
+import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZzzNote } from './zzz.js';
+
+// Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
+const ZZZ_CRON = '47 */4 * * *';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
@@ -33,10 +36,11 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncBank(env, { reason: 'cron' }).then(r => console.log('banco (agendado)', JSON.stringify({ ...r, added: r.added?.length || 0 })), e => console.error('banco (agendado)', e.message)));
-    if (zzzConfigured(env)) {
-      ctx.waitUntil(syncZzz(env, { reason: 'cron' }).then(r => console.log('zzz (agendado)', JSON.stringify(r)), e => console.error('zzz (agendado)', e.message)));
+    if (event.cron === ZZZ_CRON) {
+      if (zzzConfigured(env)) ctx.waitUntil(syncZzz(env, { reason: 'cron' }).then(r => console.log('zzz (agendado)', JSON.stringify(r)), e => console.error('zzz (agendado)', e.message)));
+      return;
     }
+    ctx.waitUntil(syncBank(env, { reason: 'cron' }).then(r => console.log('banco (agendado)', JSON.stringify({ ...r, added: r.added?.length || 0 })), e => console.error('banco (agendado)', e.message)));
   },
 };
 
@@ -212,6 +216,11 @@ async function api(req, env, url) {
 
   if (p === '/api/zzz/sync' && m === 'POST') {
     const r = await syncZzz(env, { reason: 'manual' });
+    return json(r);
+  }
+
+  if (p === '/api/zzz/note' && m === 'POST') {
+    const r = await refreshZzzNote(env);
     return json(r);
   }
 

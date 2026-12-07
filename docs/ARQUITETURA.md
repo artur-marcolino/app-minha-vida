@@ -92,7 +92,7 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | `/auth/callback` | GET | Confere o `state`, troca o código por tokens, lê o e-mail do `id_token`. A primeira conta vira dona e as outras recebem `/?erro=acesso`. Guarda o access e refresh token na linha `owner` e cria a sessão. |
 | `/auth/logout` | GET | Apaga a sessão e o cookie. |
 | `/auth/dev` | GET | Só com `DEV_LOGIN=1` **e** host `localhost`/`127.0.0.1`. Entra sem Google (dona `teste@local`). |
-| `/api/me` | GET | `{email, name, calendar, bank}`. `calendar` diz se há refresh token com o escopo da agenda; `bank` diz se os 3 secrets da Pluggy existem. |
+| `/api/me` | GET | `{email, name, calendar, bank, zzz}`. `calendar` diz se há refresh token com o escopo da agenda; `bank` diz se os 3 secrets da Pluggy existem; `zzz` diz se os 3 secrets da HoYoLAB existem. |
 | `/api/docs` | GET | Todos os docs: `{docs: {mod: obj}, revs: {mod: n}}`. |
 | `/api/docs/:mod` | PUT | Grava um doc. `mod` precisa estar em `MODS`. Limite de 1,9 MB e o corpo tem de ser um objeto JSON. Com `x-base-rev`, a gravação é condicional (409 se mudou); sem ele, o último a gravar vence (compatibilidade). |
 | `/api/tool/gcal/:tool` | POST | `list_events`, `create_event`, `update_event`, `delete_event` na agenda `primary`, fuso `America/Sao_Paulo`. |
@@ -100,7 +100,12 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | `/api/bank/sync` | POST | Sincroniza o banco agora (veja abaixo). |
 | `/api/rates` | GET | CDI, Selic, IPCA e Focus (cache de 12 h em `kv.rates`). |
 | `/hooks/pluggy/<HOOK_SECRET>` | POST | Aviso da Pluggy. Compara o segredo em tempo constante. Se o `itemId` for um dos configurados, sincroniza em segundo plano. Qualquer outra coisa recebe 404. |
+| `/api/zzz/sync` | POST | Sincronização completa do ZZZ com a HoYoLAB (`syncZzz` em `src/zzz.js`, veja [DADOS.md](DADOS.md#zzz-zenless-zone-zero)). Intervalo mínimo de 30 s. |
+| `/api/zzz/note` | POST | Leitura leve só das notas (bateria, diárias, Inter-Knot Membership): 1 chamada à HoYoLAB, intervalo mínimo de 60 s em `kv.zzz_note`. O app chama sozinho ao abrir o hub ou a tela Hoje se a leitura tiver mais de 10 min. |
+| `/api/zzz/gacha-sync` | POST | Histórico completo de sinais pelo Battle Chronicle (sem authkey). |
+| `/api/zzz/gacha` | POST | Histórico de sinais por link `authkey` colado pelo usuário (só domínios `hoyoverse.com`/`mihoyo.com`). |
 | (cron `17 */4 * * *`) | — | `syncBank(env, {reason: 'cron'})`. |
+| (cron `47 */4 * * *`) | — | `syncZzz(env, {reason: 'cron'})`. Gatilho separado para o ZZZ ter o próprio limite de 50 subrequests (plano grátis), sem dividir com o banco. |
 
 **Proteções comuns a todas as rotas `/api/*`:**
 - Precisam de sessão válida (cookie `mv_s`). O D1 guarda só o **hash SHA-256** do cookie.

@@ -35,6 +35,26 @@
   3. Subir a versão do service worker em `public/sw.js` (`const V = 'mv-v13'` → `'mv-v14'`).
   4. Rodar `npm run deploy` e enviar a `main` ao GitHub (`git push`).
 
+## Sincronização ampliada (mv-v16, 2026-12-07)
+
+- **Passou a vir da conta (HoYoLAB):**
+  - banners atuais e da próxima fase com rank A e motores em destaque (`gacha_calendar`), no lugar do `banners.json`;
+  - fim real das temporadas de Shiyu Defense e Deadly Assault (`index.challenge_schedule_list`), no lugar das datas de `regras.json`;
+  - eventos com Policromos, quanto já foi pego e quanto falta (`activity_calendar`), somados na previsão de tiros;
+  - garantia do 50/50 do agente e do 75/25 do motor (`cur_gacha_detail.sup_lock_show`);
+  - Inter-Knot Membership ativa e data de fim (`note.member_card`);
+  - diárias: atividade x/400, raspadinha e locadora (`note`), com leitura leve automática a cada 10 min (`POST /api/zzz/note`);
+  - Bangboos da conta com nível e estrelas (`index.buddy_list`), marcados com ★ no formulário de equipe;
+  - motores obtidos no histórico de sinais (ids 12xxx/13xxx/14xxx), com o número de cópias;
+  - IK, agentes, Policromos, fitas e pity já vinham; agora os campos sincronizados ficam travados no app.
+- **Continua manual, e por quê:**
+  - **times salvos dentro do jogo:** a HoYoLAB não tem rota para eles (conferido em todos os endpoints do Battle Chronicle). Só os times usados no Shiyu Defense e no Deadly Assault aparecem, e a conta ainda não tem registros nesses modos;
+  - **contador semanal da Caça Notória:** a nota da HoYoLAB não traz;
+  - **inventário de materiais:** só pela calculadora (`nap_cultivate_tool`), que exige o cookie `cookie_token_v2`. Falta o dono pôr esse segredo e escrever o código;
+  - **nível e refinamento de motores não equipados**, café, banner objetivo, desejos e metas (são escolhas suas).
+- **Validado:** `syncZzz` contra a conta real com D1 em memória (30 subrequests) e `tools/dev/teste-zzz-sync.mjs` no Edge sem janela: 28/28 verificações, incluindo celular 390 px.
+- **Corrigido de quebra:** as datas-base de `regras.json` estavam erradas (Shiyu termina em 11/12 e Deadly Assault em 18/12); a reserva foi alinhada.
+
 ---
 
 ## Progresso das etapas
@@ -95,7 +115,7 @@
 
 ## Itens "A CONFERIR" e pendências
 
-- **A CONFERIR (`banners.json`):** lista de agentes A em destaque (`agentesA`) das fases 1 e 2 da versão 3.4 — mantida vazia (`[]`) para conferência no jogo.
-- **A CONFERIR (`regras.json`):** datas de referência da rotação quinzenal de Shiyu Defense (`2026-12-04`) e Deadly Assault (`2026-12-11`) — confirmar no jogo se não estão invertidas.
+- **Resolvido (`banners.json`):** os rank A em destaque vêm do calendário da conta desde a mv-v16.
+- **Resolvido (`regras.json`):** as temporadas vêm da conta desde a mv-v16; a reserva foi corrigida para Shiyu `2026-12-11` e Deadly Assault `2026-12-18`.
 - **A CONFERIR (`farm.json`):** rendimentos médios exatos por carta de 20 bateria no nível máximo do Clube HIA (25.000 Denny, 7.500 EXP, ~1,3 roxo / 3 azuis / 6 verdes) e nomes exatos dos chefes semanais `110009` a `110012`.
 - **Sincronização HoYoLAB validada ao vivo (v15):** testada com a conta real pelo Worker local (`agents: 15`, `detailed: 15` com habilidades/núcleo/motor/discos, `interKnot: 28`, bateria `note: true`, moedas/pity `cur_gacha_detail: true` com Polychromes, Monochromes, Fitas e Boopons, e 80 puxadas importadas automaticamente via `gacha_record` sem precisar de `authkey`; times de Shiyu Defense e Deadly Assault entram automaticamente via `hadal_info_v2` / `hadal_mem_detail_v2` assim que houver registros de temporada).

@@ -240,6 +240,11 @@ function parseCurGachaDetail(d) {
     if (k) out[k] = Math.max(0, Number(tk.ticket_cnt) || 0);
   }
   for (const b of Array.isArray(d.gacha_info_list) ? d.gacha_info_list : []) {
+    // sup_lock_show: a HoYoLAB mostra o "cadeado" quando o próximo S do canal é garantido (perdeu o 50/50 antes)
+    if (typeof b.sup_lock_show === 'boolean') {
+      if (b.gacha_type === 'GACHA_TYPE_CHARACTER_UP') out.guar = b.sup_lock_show;
+      else if (b.gacha_type === 'GACHA_TYPE_WEAPON_UP') out.guarW = b.sup_lock_show;
+    }
     const need = Number(b.more_s_need_cnt);
     if (!Number.isFinite(need)) continue;
     if (b.gacha_type === 'GACHA_TYPE_CHARACTER_UP') out.pity = Math.max(0, Math.min(89, 90 - need));
@@ -248,6 +253,114 @@ function parseCurGachaDetail(d) {
     else if (b.gacha_type === 'GACHA_TYPE_BANGBOO') out.pityBb = Math.max(0, Math.min(79, 80 - need));
   }
   return Object.keys(out).length ? out : null;
+}
+
+const tsIso = s => { const n = Number(s) || 0; return n > 0 ? new Date(n * 1000).toISOString() : ''; };
+
+/* Calendário de banners (gacha_calendar): um cartão por agente S, com os A e os motores da mesma janela */
+function parseGachaCalendar(d) {
+  if (!d || typeof d !== 'object') return null;
+  const av = Array.isArray(d.avatar_gacha_schedule_list) ? d.avatar_gacha_schedule_list : [];
+  const wp = Array.isArray(d.weapon_gacha_schedule_list) ? d.weapon_gacha_schedule_list : [];
+  if (!av.length) return null;
+  const starts = [...new Set(av.map(s => Number(s.start_ts) || 0).filter(Boolean))].sort((a, b) => a - b);
+  const nomes = {}, banners = [];
+  for (const s of av) {
+    const ini = Number(s.start_ts) || 0, fim = Number(s.end_ts) || 0;
+    if (!ini || !fim) continue;
+    const list = Array.isArray(s.avatar_list) ? s.avatar_list : [];
+    for (const a of list) if (Number(a.avatar_id) && a.avatar_name) nomes[Number(a.avatar_id)] = String(a.avatar_name).slice(0, 40);
+    const ids = rk => list.filter(a => a.rarity === rk).map(a => Number(a.avatar_id)).filter(Boolean);
+    const sIds = ids('S'), aIds = ids('A');
+    const w = wp.find(x => Number(x.start_ts) === ini && Number(x.end_ts) === fim);
+    const wl = Array.isArray(w?.weapon_list) ? w.weapon_list : [];
+    const wS = wl.filter(x => x.rarity === 'S').map(x => Number(x.weapon_id)).filter(Boolean);
+    const wA = wl.filter(x => x.rarity === 'A').map(x => Number(x.weapon_id)).filter(Boolean);
+    sIds.forEach((sid, i) => banners.push({
+      id: `hl:${ini}:${sid}`,
+      versao: String(s.version || '').replace(/^v/i, '').slice(0, 12),
+      fase: `Fase ${starts.indexOf(ini) + 1}`,
+      titulo: nomes[sid] || '',
+      inicio: tsIso(ini),
+      fim: tsIso(fim),
+      agentesS: [sid],
+      agentesA: aIds,
+      motoresS: wS[i] ? [wS[i]] : [],
+      wS,
+      motoresA: wA,
+    }));
+  }
+  return banners.length ? { banners, nomes } : null;
+}
+
+/* Eventos com Policromos (activity_calendar) */
+function parseActivities(d) {
+  const list = Array.isArray(d?.activity_list) ? d.activity_list : null;
+  if (!list) return null;
+  return list.map(e => ({
+    id: Number(e.activity_id) || 0,
+    nome: String(e.name || '').slice(0, 80),
+    ini: tsIso(e.start_ts),
+    fim: tsIso(e.end_ts),
+    mono: Math.max(0, Number(e.monochrome_cnt) || 0),
+    got: Math.max(0, Number(e.monochrome_got_cnt) || 0),
+  })).filter(e => e.id && e.fim);
+}
+
+/* Início e fim das temporadas (Shiyu Defense e Deadly Assault) direto da conta */
+function parseSeasons(indexRes) {
+  const out = {};
+  for (const ch of Array.isArray(indexRes?.challenge_schedule_list) ? indexRes.challenge_schedule_list : []) {
+    const k = ch.challenge_type === 'ChallengeTypeHadal' ? 'shiyu' : ch.challenge_type === 'ChallengeTypeMemBattle' ? 'da' : '';
+    if (k && Number(ch.end_ts)) out[k] = { ini: tsIso(ch.start_ts), fim: tsIso(ch.end_ts) };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/* Notas em tempo real (note): bateria, diárias e Inter-Knot Membership */
+function parseNote(n, now) {
+  if (!n || typeof n !== 'object') return null;
+  const e = n.energy || {};
+  const pair = (o, a, b) => (o && Number.isFinite(Number(o[a])) && Number.isFinite(Number(o[b])) ? { cur: Number(o[a]), max: Number(o[b]) } : null);
+  const mc = n.member_card;
+  return {
+    bat: Number(e.progress?.current ?? 0),
+    batMax: Number(e.progress?.max ?? 240),
+    restoreSec: Number(e.restore ?? 0),
+    vit: Number(n.vitality?.current ?? 0),
+    vitMax: Number(n.vitality?.max ?? 400),
+    vhs: String(n.vhs_sale?.sale_state || ''),
+    cardSign: String(n.card_sign || ''),
+    bounty: pair(n.bounty_commission, 'num', 'total'),
+    weekly: pair(n.weekly_task, 'cur_point', 'max_point'),
+    survey: pair(n.survey_points, 'num', 'total'),
+    member: mc && typeof mc === 'object' ? { open: !!mc.is_open, ate: mc.is_open && Number(mc.exp_time) > 0 ? now + Number(mc.exp_time) * 1000 : 0 } : null,
+    at: now,
+  };
+}
+
+function applyNote(cfg, ns, at) {
+  if (!ns) return;
+  cfg.bat = ns.bat;
+  cfg.batAt = at;
+  cfg.syncNote = ns;
+  if (ns.member) cfg.gacha = Object.assign({}, cfg.gacha || {}, { interKnotPass: ns.member.open, memberAte: ns.member.ate });
+}
+
+/* Motores obtidos no histórico de sinais: ids 12xxx (B), 13xxx (A) e 14xxx (S) */
+function applyPullDerived(cfg, items, byId) {
+  const cnt = {};
+  for (const p of Array.isArray(cfg.pulls) ? cfg.pulls : []) {
+    const id = Number(p?.itemId) || 0;
+    if (id >= 12000 && id < 15000) cnt[id] = (cnt[id] || 0) + 1;
+  }
+  for (const [k, n] of Object.entries(cnt)) {
+    const wid = Number(k);
+    let wr = byId.get('wp:' + wid);
+    if (!wr) { wr = { id: 'wp:' + wid, tipo: 'wp', wid, owned: true, lv: 1, ref: 1, qty: Math.min(20, n) }; items.push(wr); byId.set(wr.id, wr); }
+    wr.owned = true;
+    wr.obt = n;
+  }
 }
 
 async function fetchChronicleGacha(c, existingIds, maxPagesByType) {
@@ -282,7 +395,11 @@ async function fetchChronicleGacha(c, existingIds, maxPagesByType) {
   return fresh;
 }
 
-const GAP = { manual: 30e3, cron: 20 * 3600e3 };
+// O cron do ZZZ tem gatilho próprio a cada 4 h (wrangler.jsonc), então pode sincronizar em todas as rodadas
+const GAP = { manual: 30e3, cron: 3.5 * 3600e3 };
+// Orçamento de subrequests (plano grátis: 50 por execução): 9 em paralelo + 2 da temporada anterior
+// + até MAX_DETAIL de avatar/info + 5 páginas de sinais = 36 no pior caso
+const MAX_DETAIL = 20;
 
 export async function syncZzz(env, { reason = 'manual' } = {}) {
   const c = zzzCfg(env);
@@ -303,7 +420,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
   try {
     const qs = `role_id=${encodeURIComponent(c.uid)}&server=${encodeURIComponent(c.server)}`;
     const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
-    const [cardRes, indexRes, noteRes, basicRes, shiyuRes, daRes, gachaDetailRes] = await Promise.all([
+    const [cardRes, indexRes, noteRes, basicRes, shiyuRes, daRes, gachaDetailRes, calRes, actRes] = await Promise.all([
       hoyoReq(`${CARD_URL}?uid=${encodeURIComponent(c.ltuid)}`, c).catch(() => null),
       hoyoReq(`${RECORD_BASE}index?${qs}`, c),
       hoyoReq(`${RECORD_BASE}note?${qs}`, c).catch(() => null),
@@ -311,7 +428,13 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
       hoyoReq(`${RECORD_BASE}hadal_info_v2?${qs}&schedule_type=1`, c).catch(() => null),
       hoyoReq(`${RECORD_BASE}hadal_mem_detail_v2?${uqs}&schedule_type=1`, c).catch(() => null),
       hoyoReq(`${RECORD_BASE}cur_gacha_detail?${uqs}`, c).catch(() => null),
+      hoyoReq(`${RECORD_BASE}gacha_calendar?${uqs}`, c).catch(() => null),
+      hoyoReq(`${RECORD_BASE}activity_calendar?${uqs}`, c).catch(() => null),
     ]);
+    const cal = parseGachaCalendar(calRes);
+    const eventos = parseActivities(actRes);
+    const temporadas = parseSeasons(indexRes);
+    const buddies = Array.isArray(indexRes?.buddy_list) ? indexRes.buddy_list : null;
 
     // Se a temporada atual de Shiyu ou Deadly Assault não tiver times ainda, tenta a anterior
     let hoyoTeams = extractHoyoTeams(shiyuRes, daRes);
@@ -334,14 +457,33 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
     const basicList = Array.isArray(basicRes?.avatar_list) ? basicRes.avatar_list : [];
     const agentIds = basicList.map(a => Number(a.id)).filter(n => n > 0);
 
-    // Buscar detalhes (habilidades, núcleo, motor, discos) 1 agente por chamada (a HoYoLAB recusa múltiplos id_list[] juntos)
-    // Prioriza os de nível mais alto e limita a 28 chamadas para caber com folga no limite de subrequests do Workers
+    // Doc atual: ids de puxadas já salvas e quando cada agente teve o detalhe lido pela última vez
+    const curRow = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
+    let existingPullIds = new Set();
+    const prevAg = new Map();
+    try {
+      const parsedCur = curRow ? JSON.parse(curRow.data) : null;
+      const prevItems = Array.isArray(parsedCur?.items) ? parsedCur.items : [];
+      const prevCfg = prevItems.find(x => x.id === 'cfg');
+      existingPullIds = new Set((prevCfg?.pulls || []).map(p => String(p.id)));
+      for (const x of prevItems) if (x && x.tipo === 'ag') prevAg.set(Number(x.aid), x);
+    } catch { /* ignora */ }
+
+    // Buscar detalhes (habilidades, núcleo, motor, discos) 1 agente por chamada (a HoYoLAB recusa múltiplos id_list[] juntos).
+    // Ordem: nunca lidos, depois os que mudaram de nível/mindscape, depois os lidos há mais tempo (rodízio).
+    // Limite de MAX_DETAIL por execução para caber no limite de subrequests do Workers.
+    const prio = b => {
+      const r = prevAg.get(Number(b.id));
+      if (!r || !r.detAt || !Array.isArray(r.sk)) return [0, 0];
+      if (Number(r.lv) !== Number(b.level) || Number(r.mind || 0) !== Number(b.rank || 0)) return [1, r.detAt];
+      return [2, r.detAt];
+    };
     const sortedIds = basicList
-      .slice()
-      .sort((a, b) => (Number(b.level) || 0) - (Number(a.level) || 0))
-      .map(a => Number(a.id))
-      .filter(n => n > 0)
-      .slice(0, 28);
+      .filter(a => Number(a.id) > 0)
+      .map(a => ({ id: Number(a.id), p: prio(a), lv: Number(a.level) || 0 }))
+      .sort((a, b) => a.p[0] - b.p[0] || a.p[1] - b.p[1] || b.lv - a.lv)
+      .map(a => a.id)
+      .slice(0, MAX_DETAIL);
     const fullMap = new Map();
     for (let i = 0; i < sortedIds.length; i += 6) {
       const slice = sortedIds.slice(i, i + 6);
@@ -354,13 +496,6 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
     }
 
     // Buscar puxadas recentes direto pelo Battle Chronicle (sem precisar de authkey)
-    const curRow = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
-    let existingPullIds = new Set();
-    try {
-      const parsedCur = curRow ? JSON.parse(curRow.data) : null;
-      const prevCfg = (parsedCur?.items || []).find(x => x.id === 'cfg');
-      existingPullIds = new Set((prevCfg?.pulls || []).map(p => String(p.id)));
-    } catch { /* ignora */ }
     const freshPulls = await fetchChronicleGacha(c, existingPullIds, {
       GACHA_TYPE_CHARACTER_UP: 2,
       GACHA_TYPE_WEAPON_UP: 1,
@@ -368,21 +503,10 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
       GACHA_TYPE_BANGBOO: 1,
     });
 
-    // Bateria e notas em tempo real
-    const energy = noteRes?.energy || null;
-    const noteSummary = noteRes ? {
-      bat: Number(energy?.progress?.current ?? 0),
-      batMax: Number(energy?.progress?.max ?? 240),
-      restoreSec: Number(energy?.restore ?? 0),
-      vit: Number(noteRes?.vitality?.current ?? 0),
-      vitMax: Number(noteRes?.vitality?.max ?? 400),
-      vhs: String(noteRes?.vhs_sale?.sale_state || ''),
-      cardSign: String(noteRes?.card_sign || ''),
-      at: Date.now(),
-    } : null;
-
     // Gravar no doc 'zzz' preservando equipes manuais, inventário manual, lista de desejos, etc.
     const syncedAt = Date.now();
+    // Bateria, diárias e Inter-Knot Membership em tempo real
+    const noteSummary = parseNote(noteRes, syncedAt);
     let totalPulls = 0;
     await casDoc(env, 'zzz', cur => {
       const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
@@ -393,18 +517,37 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
         cfg = { id: 'cfg', interKnot: 50, uid: '', bat: 180, batAt: syncedAt, cafe: true, syncAt: 0, syncErr: '', gacha: { poly: 0, tapes: 0, pity: 0, guar: false, pityW: 0, guarW: false, alvo: '' }, wish: [], inv: {}, pulls: [] };
         items.push(cfg); byId.set('cfg', cfg);
       }
-      if (interKnot) cfg.interKnot = interKnot;
+      if (interKnot) { cfg.interKnot = interKnot; cfg.ikAt = syncedAt; }
       cfg.syncAt = syncedAt;
       cfg.syncErr = '';
-      cfg.activeDays = Number(indexRes?.stats?.active_days || cfg.activeDays || 0);
-      cfg.reputation = String(indexRes?.stats?.world_level_name || cfg.reputation || '');
-      if (noteSummary) {
-        cfg.bat = noteSummary.bat;
-        cfg.batAt = syncedAt;
-        cfg.syncNote = noteSummary;
-      }
+      const st = indexRes?.stats || {};
+      cfg.activeDays = Number(st.active_days || cfg.activeDays || 0);
+      cfg.reputation = String(st.world_level_name || cfg.reputation || '');
+      cfg.stats = { conquistas: Number(st.achievement_count) || 0, agentes: Number(st.avatar_num) || 0, bangboos: Number(st.buddy_num) || 0 };
+      applyNote(cfg, noteSummary, syncedAt);
       if (gachaCur) {
         cfg.gacha = Object.assign({}, cfg.gacha || {}, gachaCur, { syncAt: syncedAt });
+      }
+
+      // Calendário (banners, eventos com Policromos, temporadas): só troca o que veio nesta leitura
+      let calRec = byId.get('cal');
+      if (!calRec) { calRec = { id: 'cal', tipo: 'cal' }; items.push(calRec); byId.set('cal', calRec); }
+      if (cal) { calRec.banners = cal.banners; calRec.nomes = cal.nomes; }
+      if (eventos) calRec.eventos = eventos;
+      if (temporadas) calRec.temporadas = temporadas;
+      calRec.at = syncedAt;
+
+      // Bangboos da conta (nível e estrelas)
+      if (buddies) {
+        for (const b of buddies) {
+          const bid = Number(b?.id);
+          if (!bid) continue;
+          let br = byId.get('bb:' + bid);
+          if (!br) { br = { id: 'bb:' + bid, tipo: 'bb', bid }; items.push(br); byId.set(br.id, br); }
+          br.owned = true;
+          br.lv = Math.max(1, Number(b.level) || 1);
+          br.star = Math.max(0, Number(b.star) || 0);
+        }
       }
       if (freshPulls.length) {
         const merged = [...freshPulls, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
@@ -417,6 +560,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
         cfg.pulls = dedup.slice(0, 2000);
       }
       totalPulls = (cfg.pulls || []).length;
+      applyPullDerived(cfg, items, byId);
 
       // Sincronizar agentes e motores equipados
       for (const b of basicList) {
@@ -428,6 +572,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
         let rec = byId.get('ag:' + aid);
         if (!rec) { rec = { id: 'ag:' + aid, tipo: 'ag', aid }; items.push(rec); byId.set(rec.id, rec); }
         rec.owned = true;
+        rec.src = 'hoyolab';
         rec.lv = lv;
         rec.promo = promoForLv(lv - 1);
         rec.mind = mind;
@@ -435,6 +580,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
           const { sk, core } = parseSkills(full.skills);
           rec.sk = sk;
           rec.core = core;
+          rec.detAt = syncedAt;
           if (full.weapon && Number(full.weapon.id)) {
             const wid = Number(full.weapon.id), wlv = Number(full.weapon.level) || 1, wref = Number(full.weapon.star) || 1;
             rec.wid = wid; rec.wlv = wlv; rec.wref = wref;
@@ -477,6 +623,9 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
       gachaCur: !!gachaCur,
       pullsAdded: freshPulls.length,
       pullsTotal: totalPulls,
+      banners: cal ? cal.banners.length : 0,
+      eventos: eventos ? eventos.length : 0,
+      bangboos: buddies ? buddies.length : 0,
     };
   } catch (e) {
     await release(false);
@@ -593,6 +742,7 @@ export async function importZzzGacha(env, rawUrl) {
     dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
     cfg.pulls = dedup.slice(0, 2000);
     totalPulls = cfg.pulls.length;
+    applyPullDerived(cfg, items, new Map(items.map(x => [x.id, x])));
     // Calcular pity atual no Canal Exclusivo (2001)
     const ex = cfg.pulls.filter(p => Number(p.tp) === 2001);
     if (ex.length) {
@@ -647,8 +797,29 @@ export async function syncZzzChronicleGacha(env) {
     dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
     cfg.pulls = dedup.slice(0, 2000);
     total = cfg.pulls.length;
+    applyPullDerived(cfg, items, new Map(items.map(x => [x.id, x])));
     return { items, at: syncedAt };
   });
 
   return { ok: true, added: fresh.length, total, gachaCur: !!gachaCur, at: syncedAt };
+}
+
+/* ---------- Leitura leve só das notas (bateria, diárias, Membership): 1 chamada à HoYoLAB ---------- */
+export async function refreshZzzNote(env) {
+  const c = zzzCfg(env);
+  const now = Date.now();
+  const last = await env.DB.prepare("SELECT at FROM kv WHERE k = 'zzz_note'").first();
+  if (last && now - last.at < 60e3) return { ok: true, skipped: true, at: last.at };
+  await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_note', 'note', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(now).run();
+  const qs = `role_id=${encodeURIComponent(c.uid)}&server=${encodeURIComponent(c.server)}`;
+  const ns = parseNote(await hoyoReq(`${RECORD_BASE}note?${qs}`, c), now);
+  if (!ns) return { ok: false, at: now };
+  await casDoc(env, 'zzz', cur => {
+    const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
+    const cfg = items.find(x => x.id === 'cfg');
+    if (!cfg) return null; // sem a primeira sincronização completa não há o que atualizar
+    applyNote(cfg, ns, now);
+    return { items, at: now };
+  });
+  return { ok: true, at: now, bat: ns.bat, batMax: ns.batMax };
 }

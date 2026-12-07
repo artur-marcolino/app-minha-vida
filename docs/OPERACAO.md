@@ -166,7 +166,8 @@ O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js`
 - `cdp.mjs`: um driver mínimo do DevTools Protocol;
 - `gen-data.cjs`: 900 cards simulados, 2 baralhos e 120 dias de histórico;
 - `teste-estudos.mjs`: um roteiro que passa por estatísticas, ajuste do FSRS, escrever a resposta, desfazer, recomeçar e a tela de celular.
-- `teste-zzz.mjs`: roteiro completo do hub ZZZ (catálogo, edição de agentes/discos/motores, equipes/sinergia/rotina de farm para Tarefas, planejador de tiros, relatório, quadro em Hoje, Ctrl K e celular 390 px).
+- `teste-zzz.mjs`: roteiro completo do hub ZZZ (catálogo, edição de agentes/discos/motores, equipes/sinergia/rotina de farm para Tarefas, planejador de tiros, relatório, quadro em Hoje, Ctrl K e celular 390 px). Espera um banco local sem dados da HoYoLAB.
+- `teste-zzz-sync.mjs`: sincroniza o banco local com a conta real da HoYoLAB (segredos do `.dev.vars`) e confere tudo o que vem da conta: banners, eventos, temporadas, Bangboos, motores do histórico, bateria e diárias, planejador sem campos manuais, formulário de equipe com ★, agente travado e celular 390 px.
 
 1. Gere os dados simulados:
 
@@ -211,8 +212,7 @@ A cada nova versão (~6 semanas) ou virada de fase de banner (~3 semanas), siga 
    ```
    O script lê a versão `live` em `https://static.nanoka.cc/manifest.json` (Hakushin), cruza traduções em português de `EnkaNetwork/API-docs/store/zzz/locs.json`, gera `public/zzz/dados.json` e salva somente as imagens novas em `public/zzz/img/` (`.webp`, ícones ≤ 128 px, retratos ≤ 512 px).
 
-2. **Atualizar `public/zzz/banners.json`** (a cada fase / versão):
-   - Substitua ou adicione as entradas das Fases 1 e 2 com `inicio`, `fim` (padrão `14:59:00-05:00` no servidor América), `agentesS`, `agentesA` e `motoresS` (IDs presentes em `public/zzz/dados.json`).
+2. **`public/zzz/banners.json` virou reserva:** os banners vêm do calendário da conta (`gacha_calendar`) a cada sincronização. Só vale a pena editar o arquivo para escrever a `nota` de um agente (o app mostra a nota no cartão do banner da conta quando o agente S bate) ou se a HoYoLAB ficar fora do ar.
 
 3. **Atualizar `public/zzz/motores-obtencao.json`** (somente para os 2–4 motores novos da versão):
    - Adicione `id → { "cat": "...", "texto": "...", "detalhe": "..." }` para cada motor recém-lançado.
@@ -231,6 +231,9 @@ A cada nova versão (~6 semanas) ou virada de fase de banner (~3 semanas), siga 
 - **Cookie expirado (`-100` / `10001`):** copie `ltuid_v2` e `ltoken_v2` atualizados em `hoyolab.com` e atualize os secrets com `npx wrangler secret put HOYOLAB_LTOKEN` (e `.dev.vars` local).
 - **Perfil privado (`10102`):** ative a visibilidade pública do Battle Chronicle do ZZZ na HoYoLAB.
 - **Mudança de salt do cabeçalho `DS`:** confira `DS_SALT` em `github.com/seriaati/genshin.py` (`genshin/constants.py`) e atualize `DS_SALT_OVERSEAS` em `src/zzz.js`.
+- **Quando sincroniza:** cron próprio a cada 4 h no minuto 47 (`47 */4 * * *`, separado do banco para ter 50 subrequests só para ele), botão **Sincronizar HoYoLAB** e, para a bateria, a leitura leve `POST /api/zzz/note` ao abrir o hub ou Hoje. Uma sincronização completa gasta ~30 subrequests (9 em paralelo, até 2 da temporada anterior, até 20 `avatar/info` em rodízio e as páginas de sinais).
+- **Testar com a conta real no local:** com `npm run dev` e o Edge sem janela da seção de testes, rode `node tools/dev/teste-zzz-sync.mjs` (sincroniza o banco local e confere banners, eventos, Bangboos, motores, bateria, sinais, equipes, agente travado e celular). O `teste-zzz.mjs` antigo edita agentes à mão e espera um banco local **sem** dados sincronizados.
+- **Inventário de materiais automático (pendente):** a calculadora da HoYoLAB (`nap_cultivate_tool/user/item_list`) só responde com o cookie `cookie_token_v2`, que troca por um token próprio (`e_nap_token`). Para ligar, o dono precisa pôr esse cookie como segredo novo (`npx wrangler secret put HOYOLAB_COOKIE_TOKEN`) e o código ainda precisa ser escrito.
 
 ## Pluggy (Open Finance)
 
@@ -279,7 +282,7 @@ npx wrangler d1 execute minha-vida --remote --command "UPDATE docs SET data = js
 npx wrangler tail
 ```
 
-- **Histórico de logs:** no painel da Cloudflare, Workers → `minha-vida` → Logs (a observabilidade está ligada no `wrangler.jsonc`). O cron registra `banco (agendado)` e os avisos `banco (aviso)`.
+- **Histórico de logs:** no painel da Cloudflare, Workers → `minha-vida` → Logs (a observabilidade está ligada no `wrangler.jsonc`). O cron registra `banco (agendado)`, `zzz (agendado)` e os avisos `banco (aviso)`.
 - **Estado da sincronização:**
 
 ```powershell

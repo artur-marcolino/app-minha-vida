@@ -230,29 +230,31 @@ Hub completo para gerenciamento da conta de Zenless Zone Zero (`#zzz`, cor de de
 
 Abas internas:
 - **Visão geral (`zVisao`):**
-  - nível de conta **Inter-Knot** (1–60), patente de Proxy e teto de nível máximo de agente/motor (`zCapInfo`);
-  - painel **Bateria e semana** (`zBatWeekCard`): bateria atual (da HoYoLAB ou calculada a 1 ponto a cada 6 min, máx. 240), atalhos −40/−60/+60 Café, hora exata em que enche, contagens regressivas do reset diário, semanal/Caça Notória (com marcador de 3 lutas grátis/semana), Shiyu Defense e Deadly Assault;
-  - **Banners atual e próxima fase** (`zRenderBanners`) com contagem regressiva ao vivo e botão "Quero" vinculado ao planejador de tiros;
+  - nível de conta **Inter-Knot** (1–60), patente de Proxy e teto de nível máximo de agente/motor (`zCapInfo`); depois da primeira sincronização o IK fica só leitura ("da conta");
+  - painel **Bateria e semana** (`zBatWeekCard`): com a HoYoLAB ligada mostra a bateria da conta, o botão **Atualizar bateria** (`MV.zzzNote()`, lido sozinho a cada 10 min com o hub ou Hoje abertos) e as diárias (atividade x/400, raspadinha, locadora); sem a HoYoLAB volta ao modo manual (1 ponto a cada 6 min, atalhos −40/−60/+60 Café). Contagens regressivas do reset diário, semanal/Caça Notória (marcador manual de 3 lutas grátis/semana, a HoYoLAB não informa), Shiyu Defense e Deadly Assault (fim real da temporada lido da conta, com a regra de ciclo do `regras.json` como reserva);
+  - **Banners atual e próxima fase** (`zRenderBanners` + `zBanners`) vindos do calendário da conta (`gacha_calendar`, com os rank A e motores em destaque; `banners.json` só como reserva), contagem regressiva ao vivo e botão "Quero" vinculado ao planejador de tiros;
   - resumo rápido dos agentes abaixo do teto do Inter-Knot.
 - **Agentes (`zAgentesView`, `zOpenAg`):**
   - catálogo completo (65 agentes na v3.4) com ícone e retrato `.webp` locais (fallback neutro com iniciais e cor do atributo), filtros por posse, abaixo do teto IK, raridade, atributo e especialidade;
   - indicador visual por agente se está no nível máximo para o Inter-Knot atual (`No teto IK` ou `Falta p/ X`);
-  - folha de edição completa: posse, nível (1–60), promoção (0–5), Mindscape (0–6), 5 habilidades (1–12), Núcleo/Core (A–F), motor equipado (nível e refinamento), conjunto de Discos 4+2 em uso, objetivo e status (`pronto` / `em andamento`), e prévia dos materiais necessários até o teto.
+  - folha de edição completa: posse, nível (1–60), promoção (0–5), Mindscape (0–6), 5 habilidades (1–12), Núcleo/Core (A–F), motor equipado (nível e refinamento), conjunto de Discos 4+2 em uso, objetivo e status (`pronto` / `em andamento`), e prévia dos materiais necessários até o teto. Para agentes da conta (`src: 'hoyolab'`) os campos sincronizados ficam travados e só as metas de discos e o status são editáveis.
 - **Motores (`zMotoresView`, `zOpenWp`):**
-  - catálogo completo (106 W-Engines na v3.4) com ícone, ATQ, sub-atributo, passiva, **forma de obtenção** (`motores-obtencao.json`) e cadastro manual de posse, nível, refinamento e quantidade.
+  - catálogo completo (106 W-Engines na v3.4) com ícone, ATQ, sub-atributo, passiva, **forma de obtenção** (`motores-obtencao.json`) e cadastro manual de posse, nível, refinamento e quantidade. Os motores equipados e os que aparecem no histórico de sinais são marcados como seus sozinhos (com o número de cópias obtidas).
 - **Equipes e Farm (`zEquipesView`, `zOpenTeamForm`, `zBuildFarmPlan`):**
-  - criador de equipes de até 3 agentes + Bangboo e metas configuráveis (nível, habilidades, núcleo, motor);
+  - criador de equipes de até 3 agentes + Bangboo e metas configuráveis (nível, habilidades, núcleo, motor); agentes e Bangboos da conta aparecem primeiro, com ★ e nível;
+  - times usados no Shiyu Defense e no Deadly Assault entram sozinhos (selo HoYoLAB). Os times salvos dentro do jogo **não** vêm: a HoYoLAB não tem rota para eles;
   - **Sinergia da equipe:** verifica automaticamente a Habilidade Adicional de cada agente (`zCheckAdditional`, dados da Hakushin) e mostra o Bangboo escolhido;
   - **Meu inventário (`zOpenInvDlg`):** cadastro manual de materiais possuídos, descontado automaticamente do cálculo;
   - cálculo de materiais faltantes agrupado por desafio (`farm.json`), rotina de farm distribuída por dia (240 ou 300 bateria com Café) e envio direto para **Tarefas** (Hoje ou próximos 7 dias, com Desfazer).
 - **Sinais e Desejos (`zSinaisView`, `zOpenWishDlg`):**
-  - planejador de tiros (Polychromes, Encrypted Master Tapes, pity atual, 50/50 garantido, Inter-Knot Membership) com projeção até o fim do banner objetivo;
+  - planejador de tiros com Polychromes, fitas, pity, garantia do 50/50 (e 75/25 do motor) e Inter-Knot Membership (com data de fim) lidos da conta; o formulário manual só aparece antes da primeira sincronização. A projeção até o fim do banner objetivo soma 60/dia das diárias, 90/dia enquanto a Membership durar e os Policromos que faltam pegar nos eventos;
+  - quadro **Eventos com Policromos** (`activity_calendar`): quanto cada evento dá, quanto já foi pego e contagem regressiva;
   - lista de desejos de agentes e motores com prioridade (Alta, Média, Baixa);
   - importação de histórico de sinais via link `authkey` (`POST /api/zzz/gacha` no Worker).
 - **Relatório (`zRelatorioView`, `zExportCSV`):**
   - resumo da conta e tabela de todos os agentes possuídos com exportação em **CSV** (UTF-8 com BOM, separador `;`) e impressão/PDF via `window.print` (`@media print` dedicado).
 - **Sincronização HoYoLAB (`zSyncNow`):**
-  - botão no cabeçalho chama `MV.zzzSync()` → `POST /api/zzz/sync` (`src/zzz.js`) e também roda 1× por dia no cron; se a HoYoLAB recusar, o aviso aparece na aba e a edição manual continua funcionando normalmente.
+  - botão no cabeçalho chama `MV.zzzSync()` → `POST /api/zzz/sync` (`src/zzz.js`) e também roda a cada 4 h no cron próprio do ZZZ (minuto 47); se a HoYoLAB recusar, o aviso aparece na aba e a edição manual continua funcionando normalmente.
 - **Paleta Ctrl/⌘ K:** atalhos para Equipes e Farm, Sincronizar HoYoLAB e busca direta por qualquer agente do catálogo.
 
 ## Ajustes e conta
