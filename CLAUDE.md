@@ -25,5 +25,5 @@
 - **Uso:** o app é pessoal, de **um dono só**.
 - **Identidade visual:** é própria. Não copie a aparência de outros produtos.
 - **Ícones:** os ícones são SVG próprios. Nada de emoji na interface.
-- **Mascote:** não incorpore arte de personagens de terceiros.
+- **Mascote:** não incorpore arte de personagens de terceiros. Exceção autorizada pelo dono: imagens de agentes, motores, bangboos e materiais de Zenless Zone Zero ficam liberadas na aba ZZZ, para uso pessoal.
 - **Escrever a resposta (Estudos):** o dono pediu que **não** haja veredito automático; a nota é escolhida nos botões.
