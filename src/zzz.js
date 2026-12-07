@@ -152,6 +152,136 @@ function parseSkills(skills) {
   return { sk, core };
 }
 
+function extractHoyoTeams(shiyuRes, daRes) {
+  const out = [];
+  const seen = new Set();
+  const pushTeam = (nome, avatars, buddy) => {
+    const ags = (Array.isArray(avatars) ? avatars : []).map(a => Number(a?.id)).filter(n => n > 0).slice(0, 3);
+    if (!ags.length) return;
+    const key = ags.slice().sort((a, b) => a - b).join('-');
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      id: 'tm:hoyo:' + key,
+      tipo: 'tm',
+      src: 'hoyolab',
+      nome: String(nome || 'Equipe HoYoLAB').slice(0, 50),
+      ags,
+      bb: Number(buddy?.id || 0),
+    });
+  };
+  // Shiyu Defense (v1 ou v2)
+  if (shiyuRes && typeof shiyuRes === 'object') {
+    const ver = shiyuRes.hadal_ver;
+    const info = ver ? shiyuRes['hadal_info_' + ver] : shiyuRes;
+    if (info && typeof info === 'object') {
+      if (Array.isArray(info.all_floor_detail) && info.all_floor_detail.length) {
+        const floors = info.all_floor_detail.slice().sort((a, b) => (Number(b.layer_index) || 0) - (Number(a.layer_index) || 0));
+        const top = floors[0];
+        if (top?.node_1) pushTeam(`Shiyu ${top.layer_index || ''} · Lado 1`.trim(), top.node_1.avatars, top.node_1.buddy);
+        if (top?.node_2) pushTeam(`Shiyu ${top.layer_index || ''} · Lado 2`.trim(), top.node_2.avatars, top.node_2.buddy);
+      }
+      const l5 = info.fitfh_layer_detail?.layer_challenge_info_list || info.fifth_layer_detail?.layer_challenge_info_list || [];
+      l5.forEach((ly, i) => pushTeam(`Shiyu 5 · Time ${i + 1}`, ly.avatar_list, ly.buddy));
+      const l4 = info.fourth_layer_detail?.layer_challenge_info_list || [];
+      l4.forEach((ly, i) => pushTeam(`Shiyu 4 · Time ${i + 1}`, ly.avatar_list, ly.buddy));
+    }
+  }
+  // Deadly Assault
+  if (daRes && typeof daRes === 'object') {
+    const allDa = [...(Array.isArray(daRes.list) ? daRes.list : []), ...(Array.isArray(daRes.hard_list) ? daRes.hard_list : [])];
+    for (const ch of allDa) {
+      const bossNm = Array.isArray(ch.boss) ? ch.boss[0]?.name : ch.boss?.name;
+      pushTeam(bossNm ? `Deadly Assault · ${bossNm}` : 'Deadly Assault', ch.avatar_list, ch.buddy);
+    }
+  }
+  return out;
+}
+
+const CHRONICLE_GACHA_TYPES = [
+  { key: 'GACHA_TYPE_CHARACTER_UP', tp: 2001 },
+  { key: 'GACHA_TYPE_WEAPON_UP', tp: 3001 },
+  { key: 'GACHA_TYPE_PERMANENT', tp: 1001 },
+  { key: 'GACHA_TYPE_BANGBOO', tp: 5001 },
+  { key: 'GACHA_TYPE_CHARACTER_RETURN', tp: 2001 },
+  { key: 'GACHA_TYPE_WEAPON_RETURN', tp: 3001 },
+];
+
+function parseChroniclePull(it, tp) {
+  const id = String(it?.id || '');
+  if (!id) return null;
+  const d = it.date || {};
+  const p2 = n => String(Number(n) || 0).padStart(2, '0');
+  const tm = d.year ? `${d.year}-${p2(d.month)}-${p2(d.day)} ${p2(d.hour)}:${p2(d.minute)}:${p2(d.second)}` : '';
+  const rk = ['S', 'A', 'B'].includes(it.rarity) ? it.rarity : (Number(it.rank_type) === 4 ? 'S' : Number(it.rank_type) === 3 ? 'A' : 'B');
+  return {
+    id,
+    tp,
+    rk,
+    nm: String(it.item_name || it.name || '').slice(0, 60),
+    tm,
+    itemId: Number(it.item_id) || 0,
+    itemType: String(it.item_type || '').slice(0, 24),
+  };
+}
+
+function parseCurGachaDetail(d) {
+  if (!d || typeof d !== 'object') return null;
+  const ticketMap = {
+    GACHA_TICKET_TYPE_RECHARGE_MONOCHROME: 'mono',
+    GACHA_TICKET_TYPE_POLYCHROME: 'poly',
+    GACHA_TICKET_TYPE_ENCRYPTED_MASTER_TAPE: 'tapes',
+    GACHA_TICKET_TYPE_MASTER_TAPE: 'stdTapes',
+    GACHA_TICKET_TYPE_BOOPON: 'boopon',
+  };
+  const out = {};
+  for (const tk of Array.isArray(d.tickets) ? d.tickets : []) {
+    const k = ticketMap[tk.ticket_type];
+    if (k) out[k] = Math.max(0, Number(tk.ticket_cnt) || 0);
+  }
+  for (const b of Array.isArray(d.gacha_info_list) ? d.gacha_info_list : []) {
+    const need = Number(b.more_s_need_cnt);
+    if (!Number.isFinite(need)) continue;
+    if (b.gacha_type === 'GACHA_TYPE_CHARACTER_UP') out.pity = Math.max(0, Math.min(89, 90 - need));
+    else if (b.gacha_type === 'GACHA_TYPE_WEAPON_UP') out.pityW = Math.max(0, Math.min(79, 80 - need));
+    else if (b.gacha_type === 'GACHA_TYPE_PERMANENT') out.pityStd = Math.max(0, Math.min(89, 90 - need));
+    else if (b.gacha_type === 'GACHA_TYPE_BANGBOO') out.pityBb = Math.max(0, Math.min(79, 80 - need));
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+async function fetchChronicleGacha(c, existingIds, maxPagesByType) {
+  const fresh = [];
+  const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
+  for (const ch of CHRONICLE_GACHA_TYPES) {
+    const maxPages = maxPagesByType[ch.key] || 0;
+    if (!maxPages) continue;
+    let endId = '0';
+    for (let page = 0; page < maxPages; page++) {
+      let data;
+      try {
+        data = await hoyoReq(`${RECORD_BASE}gacha_record?${uqs}&gacha_type=${ch.key}&end_id=${encodeURIComponent(endId)}`, c);
+      } catch {
+        break;
+      }
+      const list = Array.isArray(data?.gacha_item_list) ? data.gacha_item_list : [];
+      if (!list.length) break;
+      let hitOld = false;
+      for (const it of list) {
+        const parsed = parseChroniclePull(it, ch.tp);
+        if (!parsed) continue;
+        if (existingIds.has(parsed.id)) { hitOld = true; continue; }
+        existingIds.add(parsed.id);
+        fresh.push(parsed);
+      }
+      if (hitOld || list.length < 10) break;
+      endId = String(list[list.length - 1].id || '0');
+      if (endId === '0') break;
+    }
+  }
+  return fresh;
+}
+
 const GAP = { manual: 30e3, cron: 20 * 3600e3 };
 
 export async function syncZzz(env, { reason = 'manual' } = {}) {
@@ -172,12 +302,28 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
 
   try {
     const qs = `role_id=${encodeURIComponent(c.uid)}&server=${encodeURIComponent(c.server)}`;
-    const [cardRes, indexRes, noteRes, basicRes] = await Promise.all([
+    const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
+    const [cardRes, indexRes, noteRes, basicRes, shiyuRes, daRes, gachaDetailRes] = await Promise.all([
       hoyoReq(`${CARD_URL}?uid=${encodeURIComponent(c.ltuid)}`, c).catch(() => null),
       hoyoReq(`${RECORD_BASE}index?${qs}`, c),
       hoyoReq(`${RECORD_BASE}note?${qs}`, c).catch(() => null),
       hoyoReq(`${RECORD_BASE}avatar/basic?${qs}`, c),
+      hoyoReq(`${RECORD_BASE}hadal_info_v2?${qs}&schedule_type=1`, c).catch(() => null),
+      hoyoReq(`${RECORD_BASE}hadal_mem_detail_v2?${uqs}&schedule_type=1`, c).catch(() => null),
+      hoyoReq(`${RECORD_BASE}cur_gacha_detail?${uqs}`, c).catch(() => null),
     ]);
+
+    // Se a temporada atual de Shiyu ou Deadly Assault não tiver times ainda, tenta a anterior
+    let hoyoTeams = extractHoyoTeams(shiyuRes, daRes);
+    if (!hoyoTeams.length) {
+      const [prevShiyu, prevDa] = await Promise.all([
+        hoyoReq(`${RECORD_BASE}hadal_info_v2?${qs}&schedule_type=2`, c).catch(() => null),
+        hoyoReq(`${RECORD_BASE}hadal_mem_detail_v2?${uqs}&schedule_type=2`, c).catch(() => null),
+      ]);
+      hoyoTeams = extractHoyoTeams(prevShiyu, prevDa);
+    }
+
+    const gachaCur = parseCurGachaDetail(gachaDetailRes);
 
     // Nível Inter-Knot via GameRecordCard (game_id === 8) ou fallback
     let interKnot = null;
@@ -188,34 +334,39 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
     const basicList = Array.isArray(basicRes?.avatar_list) ? basicRes.avatar_list : [];
     const agentIds = basicList.map(a => Number(a.id)).filter(n => n > 0);
 
-    // Buscar detalhes (habilidades, núcleo, motor, discos) em lotes de 8 agentes
+    // Buscar detalhes (habilidades, núcleo, motor, discos) 1 agente por chamada (a HoYoLAB recusa múltiplos id_list[] juntos)
+    // Prioriza os de nível mais alto e limita a 28 chamadas para caber com folga no limite de subrequests do Workers
+    const sortedIds = basicList
+      .slice()
+      .sort((a, b) => (Number(b.level) || 0) - (Number(a.level) || 0))
+      .map(a => Number(a.id))
+      .filter(n => n > 0)
+      .slice(0, 28);
     const fullMap = new Map();
-    for (let i = 0; i < agentIds.length; i += 8) {
-      const slice = agentIds.slice(i, i + 8);
-      const idParams = slice.map(id => `id_list[]=${id}`).join('&');
-      try {
-        const det = await hoyoReq(`${RECORD_BASE}avatar/info?${qs}&${idParams}`, c);
-        for (const av of det?.avatar_list || []) fullMap.set(Number(av.id), av);
-      } catch {
-        // Fallback: se o lote falhar, tenta os básicos sem interromper a sincronização
-      }
+    for (let i = 0; i < sortedIds.length; i += 6) {
+      const slice = sortedIds.slice(i, i + 6);
+      await Promise.all(slice.map(async id => {
+        try {
+          const det = await hoyoReq(`${RECORD_BASE}avatar/info?${qs}&id_list[]=${id}`, c);
+          for (const av of det?.avatar_list || []) fullMap.set(Number(av.id), av);
+        } catch { /* mantém dados básicos */ }
+      }));
     }
 
-    // Calculadora oficial opcional (primeiros 10 agentes com nível < 60 para economizar subrequests)
-    const calcMap = new Map();
-    const toCalc = basicList.filter(a => Number(a.level) < 60).slice(0, 10).map(a => ({
-      avatar_id: Number(a.id), is_teaser: false, teaser_need_weapon: false, teaser_sp_skill: false,
-    }));
-    if (toCalc.length) {
-      try {
-        const cr = await hoyoReq(`${CULTIVATE_BASE}user/batch_avatar_detail_v2?uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`, c, {
-          method: 'POST', body: { avatar_list: toCalc },
-        });
-        for (const item of cr?.list || []) {
-          if (item?.avatar?.id) calcMap.set(Number(item.avatar.id), item);
-        }
-      } catch { /* opcional: app usa cálculo local da Hakushin */ }
-    }
+    // Buscar puxadas recentes direto pelo Battle Chronicle (sem precisar de authkey)
+    const curRow = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
+    let existingPullIds = new Set();
+    try {
+      const parsedCur = curRow ? JSON.parse(curRow.data) : null;
+      const prevCfg = (parsedCur?.items || []).find(x => x.id === 'cfg');
+      existingPullIds = new Set((prevCfg?.pulls || []).map(p => String(p.id)));
+    } catch { /* ignora */ }
+    const freshPulls = await fetchChronicleGacha(c, existingPullIds, {
+      GACHA_TYPE_CHARACTER_UP: 2,
+      GACHA_TYPE_WEAPON_UP: 1,
+      GACHA_TYPE_PERMANENT: 1,
+      GACHA_TYPE_BANGBOO: 1,
+    });
 
     // Bateria e notas em tempo real
     const energy = noteRes?.energy || null;
@@ -230,8 +381,9 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
       at: Date.now(),
     } : null;
 
-    // Gravar no doc 'zzz' preservando equipes, inventário manual, lista de desejos, etc.
+    // Gravar no doc 'zzz' preservando equipes manuais, inventário manual, lista de desejos, etc.
     const syncedAt = Date.now();
+    let totalPulls = 0;
     await casDoc(env, 'zzz', cur => {
       const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
       const byId = new Map(items.map(x => [x.id, x]));
@@ -251,7 +403,22 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
         cfg.batAt = syncedAt;
         cfg.syncNote = noteSummary;
       }
+      if (gachaCur) {
+        cfg.gacha = Object.assign({}, cfg.gacha || {}, gachaCur, { syncAt: syncedAt });
+      }
+      if (freshPulls.length) {
+        const merged = [...freshPulls, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
+        const seenP = new Set(), dedup = [];
+        for (const p of merged) {
+          if (!p || !p.id || seenP.has(p.id)) continue;
+          seenP.add(p.id); dedup.push(p);
+        }
+        dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+        cfg.pulls = dedup.slice(0, 2000);
+      }
+      totalPulls = (cfg.pulls || []).length;
 
+      // Sincronizar agentes e motores equipados
       for (const b of basicList) {
         const aid = Number(b.id);
         if (!aid) continue;
@@ -262,7 +429,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
         if (!rec) { rec = { id: 'ag:' + aid, tipo: 'ag', aid }; items.push(rec); byId.set(rec.id, rec); }
         rec.owned = true;
         rec.lv = lv;
-        rec.promo = Math.max(rec.promo || 0, promoForLv(lv - 1));
+        rec.promo = promoForLv(lv - 1);
         rec.mind = mind;
         if (full) {
           const { sk, core } = parseSkills(full.skills);
@@ -279,14 +446,38 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
           if (ds.d4) rec.d4 = ds.d4;
           if (ds.d2) rec.d2 = ds.d2;
         }
-        if (calcMap.has(aid)) rec.calcAt = syncedAt;
+      }
+
+      // Sincronizar times de Shiyu Defense e Deadly Assault sem tocar nos times manuais
+      const capLv = (cfg.interKnot || 50) >= 50 ? 60 : (cfg.interKnot || 50) >= 40 ? 50 : (cfg.interKnot || 50) >= 30 ? 40 : (cfg.interKnot || 50) >= 20 ? 30 : 20;
+      for (const tm of hoyoTeams) {
+        const ex = byId.get(tm.id);
+        if (ex) {
+          ex.ags = tm.ags;
+          if (tm.bb) ex.bb = tm.bb;
+          ex.src = 'hoyolab';
+        } else {
+          const novo = { ...tm, alvos: { lv: capLv, sk: 11, core: 6, wlv: capLv } };
+          items.push(novo); byId.set(novo.id, novo);
+        }
       }
 
       return { items, at: syncedAt };
     });
 
     await release(true);
-    return { ok: true, at: syncedAt, agents: agentIds.length, detailed: fullMap.size, interKnot, note: !!noteSummary };
+    return {
+      ok: true,
+      at: syncedAt,
+      agents: agentIds.length,
+      detailed: fullMap.size,
+      interKnot,
+      note: !!noteSummary,
+      teams: hoyoTeams.length,
+      gachaCur: !!gachaCur,
+      pullsAdded: freshPulls.length,
+      pullsTotal: totalPulls,
+    };
   } catch (e) {
     await release(false);
     const msg = e?.message || 'Erro ao sincronizar com a HoYoLAB.';
@@ -413,4 +604,51 @@ export async function importZzzGacha(env, rawUrl) {
   });
 
   return { ok: true, added: fresh.length, total: totalPulls, pity: pityEx };
+}
+
+/* ---------- Histórico completo de Sinais direto pelo Battle Chronicle (sem authkey) ---------- */
+export async function syncZzzChronicleGacha(env) {
+  const c = zzzCfg(env);
+  const row = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
+  let existingIds = new Set();
+  try {
+    const cur = row ? JSON.parse(row.data) : null;
+    const cfg = (cur?.items || []).find(x => x.id === 'cfg');
+    existingIds = new Set((cfg?.pulls || []).map(p => String(p.id)));
+  } catch { /* ignora */ }
+
+  const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
+  const [gachaDetailRes, fresh] = await Promise.all([
+    hoyoReq(`${RECORD_BASE}cur_gacha_detail?${uqs}`, c).catch(() => null),
+    fetchChronicleGacha(c, existingIds, {
+      GACHA_TYPE_CHARACTER_UP: 12,
+      GACHA_TYPE_WEAPON_UP: 8,
+      GACHA_TYPE_PERMANENT: 8,
+      GACHA_TYPE_BANGBOO: 6,
+      GACHA_TYPE_CHARACTER_RETURN: 4,
+      GACHA_TYPE_WEAPON_RETURN: 4,
+    }),
+  ]);
+  const gachaCur = parseCurGachaDetail(gachaDetailRes);
+  const syncedAt = Date.now();
+  let total = 0;
+
+  await casDoc(env, 'zzz', cur => {
+    const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
+    let cfg = items.find(x => x.id === 'cfg');
+    if (!cfg) { cfg = { id: 'cfg', interKnot: 50, bat: 180, batAt: syncedAt, cafe: true, gacha: {}, wish: [], inv: {}, pulls: [] }; items.push(cfg); }
+    if (gachaCur) cfg.gacha = Object.assign({}, cfg.gacha || {}, gachaCur, { syncAt: syncedAt });
+    const merged = [...fresh, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
+    const seen = new Set(), dedup = [];
+    for (const p of merged) {
+      if (!p || !p.id || seen.has(p.id)) continue;
+      seen.add(p.id); dedup.push(p);
+    }
+    dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    cfg.pulls = dedup.slice(0, 2000);
+    total = cfg.pulls.length;
+    return { items, at: syncedAt };
+  });
+
+  return { ok: true, added: fresh.length, total, gachaCur: !!gachaCur, at: syncedAt };
 }

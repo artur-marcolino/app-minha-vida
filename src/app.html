@@ -2996,7 +2996,7 @@ const ZRK_COL={S:'#f2a83b',A:'#b87aff',B:'#6aa8ff'};
 const ZCORE=['—','A','B','C','D','E','F'];
 const ZSK_NM=['Básico','Esquiva','Assistência','Especial','Cadeia'];
 let ZD={st:'idle',dados:null,regras:null,banners:[],farm:null,obt:{},agMap:{},wpMap:{},bbMap:{},dsMap:{},err:''};
-let zUi={tab:'visao',q:'',own:'all',rk:'',el:'',esp:'',wq:'',wown:'all',wrk:'',wesp:'',wcat:'',teamSel:'',goalMode:'cap',farmDays:7,syncing:false};
+let zUi={tab:'visao',q:'',own:'all',rk:'',el:'',esp:'',wq:'',wown:'all',wrk:'',wesp:'',wcat:'',teamSel:'',goalMode:'cap',farmDays:7,syncing:false,pullFlt:''};
 let zTick=null;
 
 function zInit(force){
@@ -3316,7 +3316,7 @@ function zEquipesView(){
   const bb=tm.bb?ZD.bbMap[tm.bb]:null;
   const alv=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
   return `<div class="zzz-tcard${sel&&sel.id===tm.id?' sel':''}" data-act="ztmsel" data-id="${esc(tm.id)}">
-   <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(tm.nome)}</b><button type="button" class="btn sm" data-act="ztmedit" data-id="${esc(tm.id)}">Editar</button></div>
+   <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(tm.nome)}</b>${tm.src==='hoyolab'?'<span class="zzz-badge obt">HoYoLAB</span>':''}<button type="button" class="btn sm" data-act="ztmedit" data-id="${esc(tm.id)}">Editar</button></div>
    <div class="zzz-tslots">${ags.map(a=>{const rec=zAgRec(a.id),sy=zCheckAdditional(a,ags);return `<div class="zzz-tslot">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div style="min-width:0"><div class="zzz-nm">${esc(a.nome)}</div><div class="meta" style="font-size:11.5px">${rec?.owned?'Nv. '+(rec.lv||1):'Planejado'}${!sy.unknown?` · <span style="color:${sy.active?'var(--mint)':'var(--crimson)'}">${sy.active?'Adic. ativa':'Inativa'}</span>`:''}</div></div></div>`}).join('')||'<span class="meta">Sem agentes</span>'}</div>
    <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${bb?`<span style="display:inline-flex;align-items:center;gap:6px">${bb.icone?`<img src="/zzz/img/${esc(bb.icone)}" alt="${esc(bb.nome)}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">`:''}<b>${esc(bb.nome)}</b></span> · `:''}<span>Meta: Nv. ${alv.lv} · Hab. ${alv.sk} · Núcleo ${ZCORE[alv.core??6]}</span></div>
   </div>`}).join('')}</div>`:'';
@@ -3378,7 +3378,7 @@ function zEquipesView(){
   </div>`;
  }
  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-  <p class="meta" style="margin:0">Monte suas equipes de 3 agentes, escolha uma para ver tudo o que falta farmar e envie a rotina diária para <b>Tarefas</b>.</p>
+  <p class="meta" style="margin:0">Equipes usadas no Shiyu Defense e Deadly Assault entram automaticamente pela HoYoLAB; você também pode criar e editar times à mão para gerar a rotina de farm.</p>
   <button type="button" class="btn pri sm" data-act="ztmnew">${ic('plus')}Nova equipe</button>
  </div>
  ${teams.length?tcards+detail:sec('Suas equipes','',empty('Crie sua primeira equipe de 3 agentes para calcular os materiais faltantes e gerar a rotina de farm diária.'),'amber')}`;
@@ -3446,11 +3446,21 @@ async function zSyncNow(){
  zUi.syncing=true;render();
  try{
   const r=await MV.zzzSync();
+  if(!r.skipped&&!r.busy&&MV.zzzGachaSync&&(r.pullsTotal||0)<40){
+   try{await MV.zzzGachaSync()}catch(x){}
+  }
   await connect();
   zUi.syncing=false;render();
   if(r.skipped)toast('Sincronizado há menos de 30 s. Dados já estão recentes.');
   else if(r.busy)toast('Já há uma sincronização em andamento.');
-  else toast(`HoYoLAB sincronizada: ${r.agents||0} agentes${r.interKnot?' · Inter-Knot '+r.interKnot:''}`);
+  else{
+   const pts=[`${r.agents||0} agentes`];
+   if(r.interKnot)pts.push('IK '+r.interKnot);
+   if(r.teams)pts.push(r.teams+' '+pl(r.teams,'equipe'));
+   if(r.gachaCur)pts.push('policromos e pity');
+   if(r.pullsAdded)pts.push('+'+r.pullsAdded+' puxadas');
+   toast('HoYoLAB sincronizada: '+pts.join(' · '));
+  }
  }catch(e){
   zUi.syncing=false;
   const c=zCfg(true);c.syncErr=e?.message||'Não consegui sincronizar com a HoYoLAB.';c.syncErrAt=Date.now();
@@ -3458,10 +3468,25 @@ async function zSyncNow(){
   toast(c.syncErr);
  }
 }
+async function zGachaSyncNow(){
+ if(!window.MV||!MV.zzzGachaSync){toast('A sincronização precisa do app conectado ao servidor.');return}
+ if(zUi.gachaBusy)return;
+ zUi.gachaBusy=true;render();
+ try{
+  const r=await MV.zzzGachaSync();
+  await connect();
+  zUi.gachaBusy=false;render();
+  toast(`HoYoLAB: ${r.added} puxadas novas (total: ${r.total})${r.gachaCur?' · moedas e pity atualizados':''}`);
+ }catch(e){
+  zUi.gachaBusy=false;render();
+  toast(e?.message||'Não consegui puxar moedas e histórico da HoYoLAB.');
+ }
+}
 function zSinaisView(){
  const cfg=zCfg(),g=cfg.gacha||{poly:0,tapes:0,pity:0,guar:false,interKnotPass:false,alvo:''};
  const poly=Math.max(0,Number(g.poly)||0),tapes=Math.max(0,Number(g.tapes)||0),pity=Math.max(0,Math.min(89,Number(g.pity)||0));
- const pullsNow=Math.floor(poly/160)+tapes;
+ const mono=Math.max(0,Number(g.mono)||0),stdTapes=Math.max(0,Number(g.stdTapes)||0),boopon=Math.max(0,Number(g.boopon)||0);
+ const pullsNow=Math.floor((poly+mono)/160)+tapes;
  const toSoft=Math.max(0,74-pity),toHard=Math.max(0,90-pity),toGuar=g.guar?toHard:toHard+90;
  const alvoB=ZD.banners.find(b=>b.id===g.alvo)||ZD.banners.find(b=>zBannerStatus(b,Date.now()).st==='ativo')||null;
  let prevHtml='';
@@ -3484,15 +3509,28 @@ function zSinaisView(){
  }
  const wish=(Array.isArray(cfg.wish)?cfg.wish:[]).slice().sort((a,b)=>(a.prio||2)-(b.prio||2));
  const PRIO_LBL={1:'Alta',2:'Média',3:'Baixa'};
+ const pulls=Array.isArray(cfg.pulls)?cfg.pulls:[];
+ const chs=[[2001,'Exclusivo'],[3001,'Motor'],[1001,'Estável'],[5001,'Bangboo']];
+ const chName=tp=>(chs.find(x=>x[0]===Number(tp))||[0,'Outro'])[1];
+ const flt=zUi.pullFlt||(pulls.some(p=>p.rk==='S')?'S':'ag');
+ const shownPulls=pulls.filter(p=>{
+  if(flt==='S')return p.rk==='S';
+  if(flt==='ag')return !!ZD.agMap[p.itemId]||/avatar|agent|personag/i.test(p.itemType||'');
+  if(flt==='SA')return p.rk==='S'||p.rk==='A';
+  return true;
+ }).slice(0,80);
  return `<div class="fgrid">
   <section class="card fspan" style="--c:var(--amber)">
-   <div class="ch"><h2>Planejador de tiros (Signal Search)</h2><div class="x"><span class="meta">160 Polychromes = 1 tiro · Pity S = 90</span></div></div>
+   <div class="ch"><h2>Planejador de tiros (Signal Search)</h2><div class="x">
+    ${g.syncAt?`<span class="zzz-badge cap">HoYoLAB · ${relTime(g.syncAt)}</span>`:''}
+    <button type="button" class="btn sm pri" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Puxando…':'Puxar da HoYoLAB'}</button>
+   </div></div>
    <div class="figs sm" style="margin-bottom:14px">
-    <div class="fig"><div class="k">Tiros agora</div><div class="v" style="color:var(--amber)">${pullsNow}</div></div>
-    <div class="fig"><div class="k">Pity atual</div><div class="v">${pity}<span class="of">/ 90</span></div></div>
-    <div class="fig"><div class="k">Falta p/ pity 90</div><div class="v">${toHard}</div></div>
-    <div class="fig"><div class="k">Falta p/ soft (74)</div><div class="v">${toSoft}</div></div>
+    <div class="fig"><div class="k">Tiros disponíveis</div><div class="v" style="color:var(--amber)">${pullsNow}</div><div class="meta">${zFmtInt(poly)} Policromos${mono?' + '+zFmtInt(mono)+' Mono':''} · ${tapes} Fitas</div></div>
+    <div class="fig"><div class="k">Pity Agente</div><div class="v">${pity}<span class="of">/ 90</span></div><div class="meta">Falta ${toHard} (soft: ${toSoft})</div></div>
+    ${g.pityW!=null?`<div class="fig"><div class="k">Pity Motor</div><div class="v">${g.pityW}<span class="of">/ 80</span></div><div class="meta">Falta ${Math.max(0,80-(Number(g.pityW)||0))}</div></div>`:`<div class="fig"><div class="k">Falta p/ pity 90</div><div class="v">${toHard}</div></div>`}
     <div class="fig"><div class="k">${g.guar?'Garantido (100%)':'Pior caso (50/50)'}</div><div class="v">${toGuar}</div></div>
+    ${stdTapes||boopon?`<div class="fig"><div class="k">Outras fitas</div><div class="v" style="font-size:18px">${stdTapes} Est. · ${boopon} Boopon</div></div>`:''}
    </div>
    <form data-form="zgacha" style="display:grid;gap:10px">
     <div class="two">
@@ -3506,10 +3544,37 @@ function zSinaisView(){
     <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
      <label class="inl"><input type="checkbox" class="ck" name="guar" ${g.guar?'checked':''} style="--c:var(--amber)"> Próximo S é garantido</label>
      <label class="inl"><input type="checkbox" class="ck" name="pass" ${g.interKnotPass?'checked':''} style="--c:var(--amber)"> Inter-Knot Membership (+90/dia)</label>
-     <button type="submit" class="btn pri sm" style="margin-left:auto">Atualizar plano</button>
+     <button type="submit" class="btn sm" style="margin-left:auto">Salvar ajustes manuais</button>
     </div>
    </form>
    ${prevHtml}
+  </section>
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Histórico de personagens e sinais recebidos</h2><div class="x">
+    <span class="meta">${pulls.length} puxadas salvas</span>
+    <button type="button" class="btn sm" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Sincronizando…':'Atualizar histórico'}</button>
+   </div></div>
+   ${pulls.length?`<div class="figs sm" style="margin-bottom:12px">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),sCnt=arr.filter(p=>p.rk==='S').length,idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="fig"><div class="k">${lb}</div><div class="v" style="font-size:18px">${arr.length}<span class="of">${sCnt} S · pity ${pt}</span></div></div>`}).join('')}</div>
+   <div class="zzz-tabs" style="margin-bottom:10px">${[['S','Rank S ('+pulls.filter(p=>p.rk==='S').length+')'],['ag','Agentes'],['SA','Rank S e A'],['all','Todos']].map(([k,l])=>`<button type="button" data-act="zpullflt" data-v="${k}" aria-pressed="${flt===k}">${l}</button>`).join('')}</div>
+   ${shownPulls.length?`<div class="zzz-mats">${shownPulls.map(p=>{
+    const ag=ZD.agMap[p.itemId],wp=ZD.wpMap[p.itemId],bb=ZD.bbMap[p.itemId];
+    const icPath=ag?.icone||wp?.icone||bb?.icone||'';
+    const nome=ag?.nome||wp?.nome||bb?.nome||p.nm;
+    const rkCol=ZRK_COL[p.rk]||'#aab6ec';
+    return `<div class="zzz-mat" style="border-color:color-mix(in oklab,${rkCol} ${p.rk==='S'?'50%':'18%'},var(--line))">
+     ${icPath?`<img src="/zzz/img/${esc(icPath)}" alt="" style="object-fit:cover">`:`<span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>`}
+     <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(nome)}</b></div>
+      <div class="meta" style="font-size:11.5px">${chName(p.tp)}${p.tm?' · '+esc(p.tm.slice(0,16)):''}</div></div>
+     <span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>
+    </div>`;
+   }).join('')}</div>`:empty('Nenhuma puxada neste filtro.','sleepy')}`
+   :'<p class="meta" style="margin:0 0 10px">Toque em <b>Atualizar histórico</b> acima para puxar automaticamente seus personagens e sinais direto da HoYoLAB (sem precisar de link).</p>'}
+   <details style="margin-top:12px"><summary class="meta" style="cursor:pointer">Importar por link manual (authkey) — opcional</summary>
+    <form data-form="zgachaimp" class="qa" style="margin:8px 0 0">
+     <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
+     <button type="submit" class="btn sm" ${zUi.gachaBusy?'disabled':''}>Importar link</button>
+    </form>
+   </details>
   </section>
   <section class="card fspan" style="--c:var(--amber)">
    <div class="ch"><h2>Lista de desejos</h2><div class="x"><button type="button" class="btn sm pri" data-act="zwishadd">${ic('plus')}Adicionar</button></div></div>
@@ -3527,19 +3592,6 @@ function zSinaisView(){
      <button type="button" class="btn sm icon danger" data-act="zwishdel" data-id="${esc(w.id)}" aria-label="Remover">${ic('x')}</button>
     </div>`;
    }).join(''):empty('Adicione os agentes e motores que você quer puxar com a prioridade de cada um.')}
-  </section>
-  <section class="card fspan" style="--c:var(--amber)">
-   <div class="ch"><h2>Histórico de sinais (importar do jogo)</h2><div class="x"><span class="meta">${(cfg.pulls||[]).length} puxadas salvas</span></div></div>
-   <p class="meta" style="margin:0 0 10px">Cole o link do histórico de Signal Search (com <code>authkey</code>) para importar suas puxadas pelo servidor e calcular o pity automaticamente.</p>
-   <form data-form="zgachaimp" class="qa" style="margin:0 0 12px">
-    <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
-    <button type="submit" class="btn pri sm" ${zUi.gachaBusy?'disabled':''}>${zUi.gachaBusy?'Importando…':'Importar'}</button>
-   </form>
-   ${(()=>{const pulls=Array.isArray(cfg.pulls)?cfg.pulls:[];if(!pulls.length)return '<p class="meta" style="margin:0">Nenhuma puxada importada ainda.</p>';
-    const chs=[[2001,'Exclusivo'],[3001,'Motor'],[1001,'Estável'],[5001,'Bangboo']];
-    const sList=pulls.filter(p=>p.rk==='S').slice(0,12);
-    return `<div class="figs sm" style="margin-bottom:12px">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="fig"><div class="k">${lb}</div><div class="v" style="font-size:18px">${arr.length}<span class="of">tiros · pity ${pt}</span></div></div>`}).join('')}</div>
-    ${sList.length?`<div class="zzz-mats">${sList.map(p=>`<div class="zzz-mat"><span class="zzz-rk" style="--rk:${ZRK_COL.S}">S</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(p.nm)}</b></div><div class="meta" style="font-size:11.5px">${esc(p.tm)}</div></div></div>`).join('')}</div>`:''}`})()}
   </section>
  </div>`;
 }
@@ -4236,6 +4288,8 @@ document.addEventListener('click',e=>{
  if(a==='zcsv'){zExportCSV();return}
  if(a==='zprint'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80);return}
  if(a==='zsync'){zSyncNow();return}
+ if(a==='zgachasync'){zGachaSyncNow();return}
+ if(a==='zpullflt'){zUi.pullFlt=b.dataset.v;render();return}
  if(a==='zbwant'){const c=zCfg(true);c.gacha=c.gacha||{};c.gacha.alvo=c.gacha.alvo===id?'':id;save('zzz');render();toast(c.gacha.alvo?'Banner marcado como objetivo':'Objetivo de banner removido');return}
  if(a==='zwishadd'){zOpenWishDlg();return}
  if(a==='zwishdel'){const c=zCfg(true);c.wish=Array.isArray(c.wish)?c.wish:[];const i=c.wish.findIndex(x=>x.id===id);if(i>=0){const [old]=c.wish.splice(i,1);save('zzz');render();toast('Removido da lista de desejos',()=>{c.wish.splice(i,0,old);save('zzz');render()})}return}

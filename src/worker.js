@@ -10,7 +10,7 @@
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { HttpError } from './http.js';
 import { pcfg, contas, syncBank, rates } from './bank.js';
-import { zzzConfigured, syncZzz, importZzzGacha } from './zzz.js';
+import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha } from './zzz.js';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
@@ -218,6 +218,11 @@ async function api(req, env, url) {
   if (p === '/api/zzz/gacha' && m === 'POST') {
     const body = await req.json().catch(() => ({})) || {};
     const r = await importZzzGacha(env, body.url);
+    return json(r);
+  }
+
+  if (p === '/api/zzz/gacha-sync' && m === 'POST') {
+    const r = await syncZzzChronicleGacha(env);
     return json(r);
   }
 
