@@ -161,7 +161,7 @@ select option{background:#0c1433}
 .fstack{display:flex;flex-direction:column;gap:18px;min-width:0}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .cols.eq{align-items:stretch}
-@media (min-width:981px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"ag tk" "hb dn"}.dgrid.pin{grid-template-areas:"ag tk" "hb dn" "nt nt"}.dgrid.es{grid-template-areas:"ag tk" "hb dn" "es es"}.dgrid.es.pin{grid-template-areas:"ag tk" "hb dn" "es nt"}.h-es{grid-area:es}.h-ag{grid-area:ag}.h-hb{grid-area:hb}.h-tk{grid-area:tk}.h-dn{grid-area:dn}.h-nt{grid-area:nt}}
+@media (min-width:981px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"ag tk" "hb dn"}.dgrid.pin{grid-template-areas:"ag tk" "hb dn" "nt nt"}.dgrid.es{grid-template-areas:"ag tk" "hb dn" "es es"}.dgrid.es.pin{grid-template-areas:"ag tk" "hb dn" "es nt"}.h-es{grid-area:es}.h-ag{grid-area:ag}.h-hb{grid-area:hb}.h-tk{grid-area:tk}.h-dn{grid-area:dn}.h-nt{grid-area:nt}.h-zzz{grid-column:1/-1}}
 @media (min-width:981px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fstack>.card:last-child{flex:1}.bank{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}}
 .row .rt{display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
 .meta.up{color:var(--mint)}
@@ -1483,6 +1483,7 @@ V.hoje=()=>{
   ${sec(`Dinheiro em ${MES[d.getMonth()]}`,`<a class="btn sm" href="#financas">Abrir</a>`,`<div class="figs"><div class="fig"><div class="k">Saldo do mês</div><div class="v ${s.b<0?'neg':'in'}">${brl(s.b)}</div></div><div class="fig"><div class="k">${B.acc.length?'Nas suas contas':'Gastos'}</div><div class="v">${brl(B.acc.length?bank:s.o)}</div></div></div>${bills.length?`<h3>Contas a vencer</h3>${bills.map(b=>billRow(b,m)).join('')}`:'<p class="meta" style="margin:10px 0 0">Nenhuma conta nos próximos 7 dias.</p>'}`,'gold','h-dn')}
   ${S.decks.length?sec('Estudos',`<a class="btn sm" href="#estudos">Abrir</a>`,sToday(),'mint','h-es'):''}
   ${pin?sec('Nota fixada','',`<button class="link" data-act="opennote" data-id="${pin.id}" style="padding:0 10px"><span class="ttl">${esc(pin.title||'Sem título')}</span><div class="meta" style="white-space:pre-line;margin-top:4px">${esc(pin.body.slice(0,220))}</div></button>`,'lav','h-nt'):''}
+  ${zTodayCard()}
  </div></div>`;
 };
 V.agenda=()=>{
@@ -3641,6 +3642,29 @@ function zBatWeekCard(){
   </div>
  `,'amber','fspan');
 }
+function zTodayCard(){
+ if(ZD.st==='idle')zInit();
+ const now=Date.now(),bat=zBatteryState(now);
+ const active=ZD.st==='ok'?ZD.banners.map(b=>({b,s:zBannerStatus(b,now)})).filter(x=>x.s.st==='ativo').sort((a,b)=>a.s.ms-b.s.ms):[];
+ const soon=active[0]||null;
+ const teams=zTeams(),tm=teams[0]||null;
+ let farmTxt='Crie uma equipe no Hub ZZZ para ver a rotina de farm do dia.';
+ if(tm&&ZD.st==='ok'){
+  const plan=zBuildFarmPlan(zTeamMats(tm)),d1=plan.days[0];
+  if(d1&&d1.steps.length)farmTxt=`${tm.nome}: ${d1.steps.slice(0,2).map(st=>`${st.titulo} (${st.runs}×)`).join(' · ')}`;
+  else farmTxt=`${tm.nome}: metas já atingidas!`;
+ }else{
+  const ztk=S.tasks.find(x=>!x.done&&/^\[ZZZ/.test(x.title));
+  if(ztk)farmTxt=ztk.title;
+ }
+ return sec('Zenless Zone Zero',`<a class="btn sm" href="#zzz">Abrir hub</a>`,`
+  <div class="figs sm">
+   <div class="fig"><div class="k">Bateria</div><div class="v">${bat.cur}<span class="of">/ ${bat.max}</span></div><div class="meta">${esc(zFmtFullAt(bat.fullAt,now))}</div></div>
+   <div class="fig"><div class="k">Banner acabando</div><div class="v" style="font-size:18px;color:var(--amber)">${soon?esc(soon.b.titulo):'—'}</div><div class="meta">${soon?esc(soon.s.lbl):(ZD.st==='load'?'Carregando…':'Confira banners.json')}</div></div>
+   <div class="fig"><div class="k">Farm do dia</div><div class="meta" style="color:var(--ink);margin-top:4px">${esc(farmTxt)}</div></div>
+  </div>
+ `,'amber','h-zzz');
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -4019,7 +4043,8 @@ let ck={items:[],i:0};
 function cmdItems(q){
  const nq=norm(q.trim());
  const base=[['tasks','Nova tarefa','plus'],['events','Novo compromisso','plus'],['tx','Novo lançamento','plus'],['bills','Nova conta fixa','plus'],['habits','Novo hábito','plus']].map(([m,t,i])=>({t,i,run:()=>openForm(m)}));
- base.push({t:'Nova nota',i:'notas',run:newNote},{t:'Novo card de estudo',i:'estudos',run:()=>openCardForm()},{t:'Estudar agora',i:'estudos',sub:'Estudos',run:()=>{closeLayer();sOpen('all')}},{t:'Estatísticas de estudo',i:'trend',sub:'Estudos',run:()=>{closeLayer();ui.est='stats';if(route()!=='estudos')location.hash='estudos';else render()}},{t:'Importar cards',i:'imp',sub:'Estudos',run:()=>sImport()});
+ base.push({t:'Nova nota',i:'notas',run:newNote},{t:'Novo card de estudo',i:'estudos',run:()=>openCardForm()},{t:'Estudar agora',i:'estudos',sub:'Estudos',run:()=>{closeLayer();sOpen('all')}},{t:'Estatísticas de estudo',i:'trend',sub:'Estudos',run:()=>{closeLayer();ui.est='stats';if(route()!=='estudos')location.hash='estudos';else render()}},{t:'Importar cards',i:'imp',sub:'Estudos',run:()=>sImport()},{t:'Equipes e Farm (ZZZ)',i:'zzz',sub:'ZZZ',run:()=>{closeLayer();zUi.tab='equipes';if(route()!=='zzz')location.hash='zzz';else render()}},{t:'Sincronizar HoYoLAB (ZZZ)',i:'sync',sub:'ZZZ',run:()=>{closeLayer();if(route()!=='zzz')location.hash='zzz';zSyncNow()}});
+ if(ZD.st==='idle')zInit();
  if(mcp&&(MV.me()||{}).bank)base.push({t:'Sincronizar banco',i:'sync',run:()=>{closeLayer();pSync(true)}});
  base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Mascote e ajustes',i:'hoje',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
  const nav=ROUTES.map(([k,l])=>({t:'Ir para '+l,i:k,sub:'Área',run:()=>{closeLayer();location.hash=k}}));
@@ -4029,7 +4054,8 @@ function cmdItems(q){
   ...S.notes.filter(n=>norm(n.title+' '+n.body).includes(nq)).slice(0,4).map(n=>({t:n.title||'Sem título',i:'notas',sub:(ngOf(n)||{}).name||'Nota',run:()=>{closeLayer();openNote(n.id)}})),
   ...allEv().filter(e=>!e.pend&&norm(e.title).includes(nq)).slice(0,4).map(e=>({t:e.title,i:'agenda',sub:fdate(e.date)+(e.time?' · '+e.time:''),run:()=>{closeLayer();ui.sel=e.date;ui.cal=ym(e.date);if(route()!=='agenda')location.hash='agenda';else go(render)}})),
   ...S.tx.filter(x=>norm(x.desc).includes(nq)).slice(0,3).map(x=>({t:x.desc,i:'financas',sub:brl(x.amount)+' · '+fdate(x.date),run:()=>openForm('tx',x.id)})),
-  ...S.cards.filter(n=>norm(plain(n.f)+' '+plain(n.b)).includes(nq)).slice(0,3).map(n=>({t:trunc(plain(n.f),70),i:'estudos',sub:'Card · '+((deckOf(n)||{}).name||''),run:()=>openCardForm(n.id)}))];
+  ...S.cards.filter(n=>norm(plain(n.f)+' '+plain(n.b)).includes(nq)).slice(0,3).map(n=>({t:trunc(plain(n.f),70),i:'estudos',sub:'Card · '+((deckOf(n)||{}).name||''),run:()=>openCardForm(n.id)})),
+  ...(ZD.dados?.agentes||[]).filter(a=>norm(a.nome+' '+a.en).includes(nq)).slice(0,5).map(a=>({t:a.nome,i:'zzz',sub:`Agente ${a.rank} · ${ZD.dados.elementos[a.el]?.nome||''}`,run:()=>{closeLayer();zUi.tab='agentes';if(route()!=='zzz')location.hash='zzz';else render();setTimeout(()=>zOpenAg(a.id),40)}}))];
  return [{t:`Criar tarefa “${q.trim()}”`,i:'plus',sub:'Enter',run:()=>{S.tasks.push({id:uid(),title:q.trim(),due:'',prio:2,done:false});save('tasks');closeLayer();render();toast('Tarefa criada')}},...hits,...all.filter(x=>norm(x.t).includes(nq))].slice(0,14);
 }
 function cmdk(){
