@@ -303,3 +303,114 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
     throw e;
   }
 }
+
+/* ---------- Histórico de Sinais (Signal Search via link authkey) ---------- */
+const GACHA_ENDPOINTS = [
+  { tp: 2001, gt: 2, nome: 'Canal Exclusivo' },
+  { tp: 3001, gt: 3, nome: 'Canal de Motor' },
+  { tp: 1001, gt: 1, nome: 'Canal Estável' },
+  { tp: 5001, gt: 5, nome: 'Canal Bangboo' },
+];
+
+export async function importZzzGacha(env, rawUrl) {
+  let u;
+  try { u = new URL(String(rawUrl || '').trim()); } catch { throw new HttpError(400, 'invalid_url', 'Cole um link válido de histórico do ZZZ.'); }
+  if (u.protocol !== 'https:' || !/(^|\.)(hoyoverse|mihoyo)\.com$/i.test(u.hostname)) {
+    throw new HttpError(400, 'invalid_host', 'O link precisa ser do domínio oficial hoyoverse.com ou mihoyo.com.');
+  }
+  const authkey = u.searchParams.get('authkey');
+  if (!authkey) throw new HttpError(400, 'missing_authkey', 'Não encontrei o parâmetro authkey no link colado.');
+
+  const baseParams = {
+    authkey_ver: u.searchParams.get('authkey_ver') || '1',
+    sign_type: u.searchParams.get('sign_type') || '2',
+    auth_appid: u.searchParams.get('auth_appid') || 'webview_gacha',
+    game_biz: u.searchParams.get('game_biz') || 'nap_global',
+    lang: u.searchParams.get('lang') || 'en',
+    authkey,
+    size: '20',
+  };
+  const apiBase = u.hostname.includes('mihoyo.com')
+    ? 'https://public-operation-nap.mihoyo.com/common/gacha_record/api/getGachaLog'
+    : 'https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog';
+
+  // Ler IDs já salvos para parar a paginação assim que alcançar puxadas antigas
+  const row = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
+  let existingIds = new Set();
+  try {
+    const cur = row ? JSON.parse(row.data) : null;
+    const cfg = (cur?.items || []).find(x => x.id === 'cfg');
+    existingIds = new Set((cfg?.pulls || []).map(p => String(p.id)));
+  } catch { /* ignora */ }
+
+  const fresh = [];
+  for (const ch of GACHA_ENDPOINTS) {
+    let endId = '0';
+    for (let page = 0; page < 10; page++) {
+      const qs = new URLSearchParams({
+        ...baseParams,
+        gacha_type: String(ch.gt),
+        real_gacha_type: String(ch.tp),
+        page: String(page + 1),
+        end_id: endId,
+      });
+      const r = await fetch(`${apiBase}?${qs}`, { headers: { 'user-agent': 'Mozilla/5.0' } });
+      if (!r.ok) throw new HttpError(502, 'gacha_http', `HoYoverse respondeu HTTP ${r.status} ao ler o histórico.`);
+      const j = await r.json().catch(() => null);
+      if (!j || Number(j.retcode) !== 0) {
+        const rc = Number(j?.retcode);
+        if (rc === -101) throw new HttpError(400, 'authkey_expired', 'O link (authkey) expirou. Abra o histórico no jogo novamente para gerar um link novo.');
+        throw new HttpError(502, 'gacha_error', `HoYoverse recusou o histórico (código ${rc}: ${String(j?.message || '').slice(0, 100)}).`);
+      }
+      const list = j.data?.list || [];
+      if (!list.length) break;
+      let hitOld = false;
+      for (const it of list) {
+        const id = String(it.id || '');
+        if (!id) continue;
+        if (existingIds.has(id)) { hitOld = true; continue; }
+        existingIds.add(id);
+        const rkNum = Number(it.rank_type);
+        fresh.push({
+          id,
+          tp: ch.tp,
+          rk: rkNum === 4 ? 'S' : rkNum === 3 ? 'A' : 'B',
+          nm: String(it.name || '').slice(0, 60),
+          tm: String(it.time || '').slice(0, 19),
+          itemId: Number(it.item_id) || 0,
+        });
+      }
+      if (hitOld || list.length < 20) break;
+      endId = String(list[list.length - 1].id || '0');
+      await new Promise(res => setTimeout(res, 220));
+    }
+  }
+
+  let totalPulls = 0, pityEx = null;
+  await casDoc(env, 'zzz', cur => {
+    const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
+    let cfg = items.find(x => x.id === 'cfg');
+    if (!cfg) { cfg = { id: 'cfg', interKnot: 50, bat: 180, batAt: Date.now(), cafe: true, gacha: {}, wish: [], inv: {}, pulls: [] }; items.push(cfg); }
+    const merged = [...fresh, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
+    const seen = new Set();
+    const dedup = [];
+    for (const p of merged) {
+      if (!p || !p.id || seen.has(p.id)) continue;
+      seen.add(p.id);
+      dedup.push(p);
+    }
+    dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    cfg.pulls = dedup.slice(0, 2000);
+    totalPulls = cfg.pulls.length;
+    // Calcular pity atual no Canal Exclusivo (2001)
+    const ex = cfg.pulls.filter(p => Number(p.tp) === 2001);
+    if (ex.length) {
+      const idxS = ex.findIndex(p => p.rk === 'S');
+      pityEx = idxS < 0 ? Math.min(89, ex.length) : idxS;
+      cfg.gacha = Object.assign({}, cfg.gacha, { pity: pityEx });
+    }
+    return { items, at: Date.now() };
+  });
+
+  return { ok: true, added: fresh.length, total: totalPulls, pity: pityEx };
+}

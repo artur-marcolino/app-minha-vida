@@ -3537,6 +3537,19 @@ function zSinaisView(){
     </div>`;
    }).join(''):empty('Adicione os agentes e motores que você quer puxar com a prioridade de cada um.')}
   </section>
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Histórico de sinais (importar do jogo)</h2><div class="x"><span class="meta">${(cfg.pulls||[]).length} puxadas salvas</span></div></div>
+   <p class="meta" style="margin:0 0 10px">Cole o link do histórico de Signal Search (com <code>authkey</code>) para importar suas puxadas pelo servidor e calcular o pity automaticamente.</p>
+   <form data-form="zgachaimp" class="qa" style="margin:0 0 12px">
+    <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
+    <button type="submit" class="btn pri sm" ${zUi.gachaBusy?'disabled':''}>${zUi.gachaBusy?'Importando…':'Importar'}</button>
+   </form>
+   ${(()=>{const pulls=Array.isArray(cfg.pulls)?cfg.pulls:[];if(!pulls.length)return '<p class="meta" style="margin:0">Nenhuma puxada importada ainda.</p>';
+    const chs=[[2001,'Exclusivo'],[3001,'Motor'],[1001,'Estável'],[5001,'Bangboo']];
+    const sList=pulls.filter(p=>p.rk==='S').slice(0,12);
+    return `<div class="figs sm" style="margin-bottom:12px">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="fig"><div class="k">${lb}</div><div class="v" style="font-size:18px">${arr.length}<span class="of">tiros · pity ${pt}</span></div></div>`}).join('')}</div>
+    ${sList.length?`<div class="zzz-mats">${sList.map(p=>`<div class="zzz-mat"><span class="zzz-rk" style="--rk:${ZRK_COL.S}">S</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(p.nm)}</b></div><div class="meta" style="font-size:11.5px">${esc(p.tm)}</div></div></div>`).join('')}</div>`:''}`})()}
+  </section>
  </div>`;
 }
 function zOpenWishDlg(){
@@ -4305,6 +4318,13 @@ document.addEventListener('submit',e=>{
   const fd=new FormData(f),c=zCfg(true);c.inv=Object.assign({},c.inv||{});
   for(const[k,v]of fd.entries()){if(!k.startsWith('m_'))continue;const id=k.slice(2),n=Math.max(0,parseInt(v)||0);if(n>0)c.inv[id]=n;else delete c.inv[id]}
   save('zzz');closeLayer();render();toast('Inventário salvo; rotina de farm recalculada');return}
+ if(f.dataset.form==='zgachaimp'){
+  const url=String(new FormData(f).get('url')||'').trim();
+  if(!url)return;
+  if(!window.MV||!MV.zzzGacha){toast('A importação de histórico precisa do app conectado ao servidor.');return}
+  zUi.gachaBusy=true;render();
+  MV.zzzGacha(url).then(async r=>{await connect();zUi.gachaBusy=false;render();toast(`${r.added} puxadas novas importadas (total: ${r.total})`)}).catch(err=>{zUi.gachaBusy=false;render();toast(err?.message||'Não consegui importar o histórico de sinais.')});
+  return}
  if(f.dataset.form==='ng'){
   const d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim().replace(/\s+/g,' ').slice(0,40),color=GCOL.some(c=>c[0]===d.color)?d.color:'lav',gid=f.dataset.id;
   if(!name){toast('Dê um nome ao grupo');const el=f.querySelector('#ng-name');el&&el.focus();return}

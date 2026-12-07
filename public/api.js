@@ -253,6 +253,12 @@
       docsP = null; docsAt = 0;
       return j;
     },
+    async zzzGacha(url) {
+      await flush().catch(() => { });
+      const j = await req('POST', '/api/zzz/gacha', { url });
+      docsP = null; docsAt = 0;
+      return j;
+    },
     // CDI, Selic, IPCA e o Boletim Focus (Banco Central), para a previsão dos investimentos.
     // Primeiro pelo servidor; o que faltar (o BC às vezes recusa a nuvem), o navegador busca direto.
     async rates() {
