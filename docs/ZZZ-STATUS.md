@@ -13,7 +13,7 @@
 - [x] **Etapa 1:** script `tools/zzz-dados.mjs` + geração de `public/zzz/dados.json` (146,8 KB, versão 3.4) e `public/zzz/img/` (412 imagens `.webp`, 4,24 MB, 0 faltando).
 - [x] **Etapa 2:** arquivos manuais criados e validados em `public/zzz/` (`banners.json`, `motores-obtencao.json`, `farm.json`, `regras.json`).
 - [x] **Etapa 3:** aba `#zzz` (cor `--amber: #f28c38`), módulo `zzz` registrado em `MODS` (`src/app.html` e `src/worker.js`), catálogo de 65 agentes e 106 motores com imagens `.webp` e fallback neutro, cadastro manual completo, indicador de teto Inter-Knot e banners com contagem regressiva ao vivo.
-- [ ] **Etapa 4:** criador de equipes, cálculo de materiais faltantes e rotina de farm integrada às Tarefas.
+- [x] **Etapa 4:** criador de equipes de 3 agentes + Bangboo, metas de evolução configuráveis, cálculo de materiais faltantes agrupado por atividade (`farm.json`), rotina diária respeitando 240/300 bateria e envio para o módulo de Tarefas (hoje ou 7 dias, com Desfazer).
 - [ ] **Etapa 5:** relatório exportável (CSV e impressão/PDF via `window.print`).
 - [ ] **Etapa 6:** sincronização HoYoLAB pelo Worker (`/api/zzz/sync` + cron diário).
 - [ ] **Etapa 7:** melhorias adicionais (próximos banners, planejador de tiros, bateria/semana, inventário manual, discos 4+2, dicas de time/Bangboo, integração Hoje/Ctrl+K, histórico de sinais).

@@ -834,6 +834,21 @@ kbd{font:600 11px/1 Inter,system-ui,sans-serif;color:var(--ink3);border:.5px sol
 .zzz-mat{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:rgb(4 8 26/.4);border:.5px solid var(--line);font-size:13px}
 .zzz-mat img{width:30px;height:30px;object-fit:contain;flex:none;border-radius:7px;background:rgb(255 255 255/.05)}
 .zzz-mat .q{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zzz-tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;margin-bottom:16px}
+.zzz-tcard{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;border:.5px solid var(--line);background:rgb(4 8 26/.38);text-align:left;cursor:pointer;color:inherit;transition:border-color .15s,background .15s}
+.zzz-tcard:hover{background:rgb(255 255 255/.04)}
+.zzz-tcard.sel{border-color:color-mix(in oklab,var(--amber) 65%,transparent);background:linear-gradient(135deg,color-mix(in oklab,var(--amber) 14%,transparent),rgb(4 8 26/.48) 65%)}
+.zzz-tslots{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.zzz-tslot{display:flex;align-items:center;gap:7px;padding:5px 9px 5px 5px;border-radius:11px;background:rgb(255 255 255/.05);border:.5px solid var(--line);min-width:0;flex:1 1 110px}
+.zzz-tslot .zzz-nm{font-size:13px}
+.zzz-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.zzz-day{display:flex;flex-direction:column;gap:8px;padding:13px 14px;border-radius:16px;background:rgb(4 8 26/.4);border:.5px solid var(--line)}
+.zzz-dayh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:.5px solid var(--line)}
+.zzz-dstep{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.zzz-dstep img{width:24px;height:24px;object-fit:contain;border-radius:6px;flex:none}
+.zzz-dstep .b{margin-left:auto;font-size:12px;font-weight:650;color:var(--amber);white-space:nowrap;font-variant-numeric:tabular-nums}
+.zzz-fgrp{display:grid;gap:8px;margin-bottom:12px}
+.zzz-fgrp h4{margin:0;font-size:13.5px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -3096,6 +3111,198 @@ function zStartTick(){
   });
  },1000);
 }
+/* Calcula runs, custo de bateria e rotina diária para um mapa de materiais {matId: qty} */
+function zBuildFarmPlan(rawMats,opts){
+ const cfg=zCfg(),inv=cfg.inv||{},dailyBat=(opts?.cafe??cfg.cafe!==false)?300:240;
+ const need={};
+ for(const[id,q]of Object.entries(rawMats)){
+  const have=Math.max(0,Number(inv[id])||0);
+  const rem=Math.max(0,Math.ceil(q)-have);
+  if(rem>0)need[id]=rem;
+ }
+ const tasks=[],byGroup={};
+ const addTask=(t)=>{tasks.push(t);(byGroup[t.grupo]=byGroup[t.grupo]||[]).push(t)};
+ for(const[id,qty]of Object.entries(need)){
+  const it=ZD.dados.materiais[id],f=zFarmOf(id);
+  const nome=it?.nome||('Item '+id),ic2=it?.icone||'';
+  if(!f){addTask({id:'m:'+id,matId:id,titulo:nome,grupo:'Outros',modo:'Outros',local:'Verificar no jogo',dica:'',icone:ic2,qty,runs:1,batPorRun:0,batTotal:0,prio:5,farmavel:false});continue}
+  if(f.farmavel===false){addTask({id:'m:'+id,matId:id,titulo:nome,grupo:'Itens especiais (não farmáveis)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs:0,batPorRun:0,batTotal:0,prio:9,farmavel:false});continue}
+  if(f.key==='notorious_hunt'){
+   const runs=qty,free=Math.min(runs,f.gratisPorSemana||3),extra=Math.max(0,runs-free),chefe=f.chefe?` · ${f.chefe}`:'';
+   if(free>0)addTask({id:'nhf:'+id,matId:id,titulo:`Caça Notória (grátis): ${nome}${chefe}`,grupo:'Caça Notória (Chefe Semanal)',modo:'Notorious Hunt (grátis)',local:f.local,dica:f.dica,icone:ic2,qty:free,runs:free,batPorRun:0,batTotal:0,prio:1,farmavel:true,freeWeekly:true});
+   if(extra>0)addTask({id:'nhe:'+id,matId:id,titulo:`Caça Notória (extra): ${nome}${chefe}`,grupo:'Caça Notória (Chefe Semanal)',modo:'Pursuit to the Depths',local:f.local,dica:'Além das 3 grátis semanais: custa 60 bateria ou aguarde o reset de segunda-feira.',icone:ic2,qty:extra,runs:extra,batPorRun:f.bateriaExtra||60,batTotal:extra*(f.bateriaExtra||60),prio:2,farmavel:true});
+   continue;
+  }
+  if(f.key==='expert_challenge'){
+   const runs=Math.ceil(qty/(f.rendimento||5)),bpr=f.bateria||40;
+   addTask({id:'ec:'+id,matId:id,titulo:`Desafio de Especialista: ${nome.replace(/^Higher Dimensional Data:\s*/i,'')}`,grupo:'Desafio de Especialista (Núcleo)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:2,farmavel:true});
+   continue;
+  }
+  if(f.key==='denny'){
+   const runs=Math.ceil(qty/(f.rendimento||25000)),bpr=f.bateria||20;
+   addTask({id:'dn:'+id,matId:id,titulo:'Simulação HIA: Denny',grupo:'Simulação de Combate (HIA)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:4,farmavel:true});
+   continue;
+  }
+  if(f.key==='exp_agente'||f.key==='exp_motor'){
+   const expUnit=ZD.regras?.expPorItem?.[id]||3000;
+   const runs=Math.ceil((qty*expUnit)/(f.rendimento||7500)),bpr=f.bateria||20;
+   addTask({id:'ex:'+id,matId:id,titulo:f.key==='exp_agente'?'Simulação HIA: EXP de Agente':'Simulação HIA: EXP de Motor',grupo:'Simulação de Combate (HIA)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:4,farmavel:true});
+   continue;
+  }
+  const tier=String(it?.rank||2),rend=f.rendimentoPorTier?.[tier]||2;
+  const runs=Math.max(1,Math.ceil(qty/rend)),bpr=f.bateria||20;
+  const grp=f.key==='selo_promocao'?'Promoção de Agente (HIA)':f.key==='chip_habilidade'?'Habilidades de Agente (HIA)':'Modificação de Motor (HIA)';
+  addTask({id:'hi:'+id,matId:id,titulo:`Simulação HIA: ${nome}`,grupo:grp,modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:3,farmavel:true});
+ }
+ const queue=tasks.filter(t=>t.farmavel&&t.runs>0).sort((a,b)=>a.prio-b.prio||b.batTotal-a.batTotal).map(t=>({...t,rem:t.runs}));
+ const days=[];let safety=0;
+ while(queue.some(t=>t.rem>0)&&safety<90){
+  safety++;let left=dailyBat;const steps=[];
+  for(const t of queue){
+   if(t.rem<=0||t.batPorRun>0)continue;
+   if(days.length%7===0){const take=Math.min(t.rem,3);t.rem-=take;steps.push({titulo:t.titulo,icone:t.icone,runs:take,bat:0,modo:t.modo})}
+  }
+  let progress=true;
+  while(left>=20&&progress){
+   progress=false;
+   for(const t of queue){
+    if(t.rem<=0||t.batPorRun<=0||t.batPorRun>left)continue;
+    const can=Math.min(t.rem,Math.floor(left/t.batPorRun));
+    if(can>0){
+     t.rem-=can;const spent=can*t.batPorRun;left-=spent;progress=true;
+     const ex=steps.find(s=>s.titulo===t.titulo);
+     if(ex){ex.runs+=can;ex.bat+=spent}else steps.push({titulo:t.titulo,icone:t.icone,runs:can,bat:spent,modo:t.modo});
+    }
+   }
+  }
+  if(!steps.length)break;
+  days.push({dia:days.length+1,data:addDays(today(),days.length),usada:dailyBat-left,max:dailyBat,steps});
+ }
+ const totalBat=tasks.reduce((s,t)=>s+t.batTotal,0);
+ return {need,tasks,byGroup,days,totalBat,dailyBat};
+}
+function zTeamMats(tm){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const alvos=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+ const sum={};
+ for(const aid of (tm.ags||[])){
+  const a=ZD.agMap[aid];if(!a)continue;
+  const rec=zAgRec(aid)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:a.motorSig||0,wlv:1,wref:1};
+  const m=zNeedForAgent(a,rec,alvos);
+  for(const[k,v]of Object.entries(m))sum[k]=(sum[k]||0)+v;
+ }
+ return sum;
+}
+function zOpenTeamForm(tid){
+ const tm=tid?zTeams().find(x=>x.id===tid):null;
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const ags=tm?.ags||[0,0,0],alvos=tm?.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+ const agOpts=ZD.dados.agentes.slice().sort((a,b)=>(zAgRec(b.id)?.owned?1:0)-(zAgRec(a.id)?.owned?1:0)||a.nome.localeCompare(b.nome,'pt-BR'));
+ const bbs=ZD.dados.bangboos||[];
+ $('#layer').innerHTML=sheet(`
+  <h2>${tm?'Editar equipe':'Nova equipe'}</h2>
+  <label>Nome da equipe<input type="text" name="nome" maxlength="50" required value="${esc(tm?.nome||'')}" placeholder="Ex.: Time Fogo — Alvorada" autocomplete="off"></label>
+  <div class="zzz-fsec">
+   <b>Agentes da equipe (até 3)</b>
+   ${[0,1,2].map(i=>`<label>Agente ${i+1}<select name="ag${i}"><option value="0">— Vazio —</option>${agOpts.map(a=>{const own=zAgRec(a.id)?.owned;return `<option value="${a.id}"${Number(ags[i])===a.id?' selected':''}>${own?'★ ':''}[${a.rank}] ${esc(a.nome)} · ${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</option>`}).join('')}</select></label>`).join('')}
+   <label>Bangboo (opcional)<select name="bb"><option value="0">— Sem Bangboo —</option>${bbs.map(b=>`<option value="${b.id}"${Number(tm?.bb)===b.id?' selected':''}>[${b.rank}] ${esc(b.nome)}</option>`).join('')}</select></label>
+  </div>
+  <div class="zzz-fsec">
+   <b>Metas de evolução para a rotina de farm</b>
+   <div class="two">
+    <label>Nível alvo dos agentes<input type="number" name="alv" min="1" max="60" value="${alvos.lv||cap.nivelMax}"></label>
+    <label>Nível alvo das habilidades<input type="number" name="ask" min="1" max="12" value="${alvos.sk||11}"></label>
+   </div>
+   <div class="two">
+    <label>Núcleo alvo (Core)<select name="acore">${ZCORE.map((l,i)=>`<option value="${i}"${(alvos.core??6)===i?' selected':''}>${i===0?'Não subir':l+' ('+i+')'}</option>`).join('')}</select></label>
+    <label>Nível alvo dos motores<input type="number" name="awlv" min="1" max="60" value="${alvos.wlv||cap.nivelMax}"></label>
+   </div>
+  </div>
+  <div class="btns">${tm?`<button type="button" class="btn danger" data-act="ztmdel" data-id="${esc(tm.id)}">Excluir equipe</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${tm?'Salvar equipe':'Criar equipe'}</button></div>
+ `,tm?'Editar equipe':'Nova equipe','form',`data-form="ztm" data-id="${esc(tm?.id||'')}"`,'wide');
+}
+function zSendFarmTasks(tm,maxDays){
+ const plan=zBuildFarmPlan(zTeamMats(tm));
+ const days=plan.days.slice(0,maxDays);
+ if(!days.length){toast('Nenhum item farmável pendente para esta equipe.');return}
+ const added=[],have=new Set(S.tasks.filter(x=>!x.done).map(x=>x.title+'|'+x.due));
+ for(const d of days){
+  for(const st of d.steps){
+   const title=`[ZZZ · ${tm.nome}] ${st.titulo} (${st.runs}×${st.bat?' · '+st.bat+' bat.':' · grátis'})`;
+   const key=title+'|'+d.data;
+   if(have.has(key))continue;
+   have.add(key);
+   const tk={id:uid(),title,due:d.data,prio:2,done:false};
+   S.tasks.push(tk);added.push(tk);
+  }
+ }
+ if(!added.length){toast('Essas tarefas de farm já estão na sua lista de Tarefas.');return}
+ save('tasks');render();buzz(6);
+ toast(`${added.length} ${pl(added.length,'tarefa de farm criada','tarefas de farm criadas')} em Tarefas`,()=>{
+  const ids=new Set(added.map(x=>x.id));
+  S.tasks=S.tasks.filter(x=>!ids.has(x.id));
+  save('tasks');render();
+ });
+}
+function zEquipesView(){
+ const teams=zTeams(),cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ if(!zUi.teamSel&&teams.length)zUi.teamSel=teams[0].id;
+ const sel=teams.find(t=>t.id===zUi.teamSel)||teams[0]||null;
+ const tcards=teams.length?`<div class="zzz-tlist">${teams.map(tm=>{
+  const ags=(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  const bb=tm.bb?ZD.bbMap[tm.bb]:null;
+  const alv=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+  return `<div class="zzz-tcard${sel&&sel.id===tm.id?' sel':''}" data-act="ztmsel" data-id="${esc(tm.id)}">
+   <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(tm.nome)}</b><button type="button" class="btn sm" data-act="ztmedit" data-id="${esc(tm.id)}">Editar</button></div>
+   <div class="zzz-tslots">${ags.map(a=>{const rec=zAgRec(a.id);return `<div class="zzz-tslot">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div style="min-width:0"><div class="zzz-nm">${esc(a.nome)}</div><div class="meta" style="font-size:11.5px">${rec?.owned?'Nv. '+(rec.lv||1):'Planejado'}</div></div></div>`}).join('')||'<span class="meta">Sem agentes</span>'}</div>
+   <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${bb?`<span>Bangboo: <b>${esc(bb.nome)}</b></span> · `:''}<span>Meta: Nv. ${alv.lv} · Hab. ${alv.sk} · Núcleo ${ZCORE[alv.core??6]}</span></div>
+  </div>`}).join('')}</div>`:'';
+ let detail='';
+ if(sel){
+  const mats=zTeamMats(sel),plan=zBuildFarmPlan(mats);
+  const showDays=plan.days.slice(0,zUi.farmDays||7),cafeOn=cfg.cafe!==false;
+  const ags=(sel.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  detail=`
+  <div class="fgrid">
+   <section class="card fspan" style="--c:var(--amber)">
+    <div class="ch"><h2>Rotina de farm · ${esc(sel.nome)}</h2><div class="x">
+     <button type="button" class="btn sm" data-act="zcafe" aria-pressed="${cafeOn}">${cafeOn?'Com café (300 bat./dia)':'Só natural (240 bat./dia)'}</button>
+     <button type="button" class="btn sm pri" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="1">${ic('tarefas')}Enviar hoje p/ Tarefas</button>
+     <button type="button" class="btn sm" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="7">Enviar 7 dias</button>
+    </div></div>
+    <div class="figs sm" style="margin-bottom:14px">
+     <div class="fig"><div class="k">Bateria total</div><div class="v">${zFmtInt(plan.totalBat)}</div></div>
+     <div class="fig"><div class="k">Dias estimados</div><div class="v">${plan.days.length}<span class="of">dias (${plan.dailyBat}/dia)</span></div></div>
+     <div class="fig"><div class="k">Materiais faltantes</div><div class="v">${Object.keys(plan.need).length}</div></div>
+     <div class="fig"><div class="k">Agentes no time</div><div class="v">${ags.length}</div></div>
+    </div>
+    ${showDays.length?`<div class="zzz-days">${showDays.map(d=>`<div class="zzz-day">
+     <div class="zzz-dayh"><b>Dia ${d.dia} · ${d.dia===1?'Hoje':rel(d.data)}</b><span class="zzz-badge">${d.usada}/${d.max} bat.</span></div>
+     ${d.steps.map(st=>`<div class="zzz-dstep">${st.icone?`<img src="/zzz/img/${esc(st.icone)}" alt="">`:''}<span style="flex:1;min-width:0">${esc(st.titulo)} <span class="meta">(${st.runs}×)</span></span><span class="b">${st.bat?st.bat+' bat.':'grátis'}</span></div>`).join('')}
+    </div>`).join('')}</div>${plan.days.length>showDays.length?`<button type="button" class="btn sm" style="margin-top:12px" data-act="zmorefarm">Ver todos os ${plan.days.length} dias</button>`:''}`
+    :empty('Esta equipe já atingiu todas as metas escolhidas!','proud')}
+   </section>
+   <section class="card fspan" style="--c:var(--amber)">
+    <div class="ch"><h2>Onde obter cada material que falta</h2><div class="x"><span class="meta">Toque num agente para ajustar o nível atual</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${ags.map(a=>`<button type="button" class="btn sm" data-act="zag" data-id="${a.id}">${esc(a.nome)} (Nv. ${zAgRec(a.id)?.lv||1})</button>`).join('')}</div>
+    ${Object.keys(plan.byGroup).length?Object.entries(plan.byGroup).map(([grp,list])=>`<div class="zzz-fgrp">
+     <h4>${esc(grp)} <span class="cnt">· ${list.length}</span></h4>
+     <div class="zzz-mats">${list.map(t=>`<div class="zzz-mat" title="${esc(t.local+(t.dica?' — '+t.dica:''))}">
+      ${t.icone?`<img src="/zzz/img/${esc(t.icone)}" alt="">`:''}
+      <div style="min-width:0;flex:1"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ZD.dados.materiais[t.matId]?.nome||t.titulo)}</div>
+      <div class="meta" style="font-size:11.5px">${esc(t.local)}${t.runs?` · ~${t.runs}× (${t.batTotal?t.batTotal+' bat.':'grátis'})`:''}</div></div>
+      <span class="q">${zFmtInt(t.qty)}</span>
+     </div>`).join('')}</div>
+    </div>`).join(''):empty('Nenhum material pendente para as metas desta equipe.','proud')}
+   </section>
+  </div>`;
+ }
+ return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+  <p class="meta" style="margin:0">Monte suas equipes de 3 agentes, escolha uma para ver tudo o que falta farmar e envie a rotina diária para <b>Tarefas</b>.</p>
+  <button type="button" class="btn pri sm" data-act="ztmnew">${ic('plus')}Nova equipe</button>
+ </div>
+ ${teams.length?tcards+detail:sec('Suas equipes','',empty('Crie sua primeira equipe de 3 agentes para calcular os materiais faltantes e gerar a rotina de farm diária.'),'amber')}`;
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -3286,8 +3493,8 @@ V.zzz=()=>{
  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
- const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores']];
- const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zVisao();
+ const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm']];
+ const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zVisao();
  return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`)}
   <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
   ${body}
@@ -3638,6 +3845,13 @@ document.addEventListener('click',e=>{
  if(a==='zag'){zOpenAg(+id);return}
  if(a==='zwp'){zOpenWp(+id);return}
  if(a==='zcapfill'){const cap=+b.dataset.cap||60,lv=$('#za-lv'),pr=$('#za-pr');if(lv)lv.value=cap;if(pr)pr.value=zPromoForLv(cap-1);buzz(5);return}
+ if(a==='ztmnew'){zOpenTeamForm(null);return}
+ if(a==='ztmedit'){e.stopPropagation();zOpenTeamForm(id);return}
+ if(a==='ztmsel'){zUi.teamSel=id;zUi.farmDays=7;render();return}
+ if(a==='ztmdel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar exclusão';buzz(8);return}const i=S.zzz.findIndex(x=>x.id===id);if(i>=0){const [old]=S.zzz.splice(i,1);if(zUi.teamSel===id)zUi.teamSel='';save('zzz');closeLayer();render();toast('Equipe excluída',()=>{S.zzz.splice(i,0,old);zUi.teamSel=old.id;save('zzz');render()})}return}
+ if(a==='zcafe'){const c=zCfg(true);c.cafe=c.cafe===false;save('zzz');render();return}
+ if(a==='zmorefarm'){zUi.farmDays=90;render();return}
+ if(a==='zsendfarm'){const tm=zTeams().find(x=>x.id===id);if(tm)zSendFarmTasks(tm,+b.dataset.days||1);return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -3671,6 +3885,17 @@ document.addEventListener('submit',e=>{
   if(!rec){rec={id:'wp:'+wid,tipo:'wp',wid};S.zzz.push(rec)}
   Object.assign(rec,{owned:own,lv,ref,qty});
   save('zzz');closeLayer();render();toast((ZD.wpMap[wid]?.nome||'Motor')+' salvo');return}
+ if(f.dataset.form==='ztm'){
+  const fd=new FormData(f),tid=f.dataset.id,nome=String(fd.get('nome')||'').trim().slice(0,50);
+  if(!nome){toast('Dê um nome à equipe');return}
+  const ags=[0,1,2].map(i=>parseInt(fd.get('ag'+i))||0).filter((v,i,arr)=>v>0&&arr.indexOf(v)===i);
+  if(!ags.length){toast('Escolha pelo menos 1 agente para a equipe');return}
+  const bb=parseInt(fd.get('bb'))||0;
+  const alvos={lv:Math.max(1,Math.min(60,parseInt(fd.get('alv'))||60)),sk:Math.max(1,Math.min(12,parseInt(fd.get('ask'))||11)),core:Math.max(0,Math.min(6,parseInt(fd.get('acore'))||6)),wlv:Math.max(1,Math.min(60,parseInt(fd.get('awlv'))||60))};
+  let tm=tid?S.zzz.find(x=>x.id===tid):null;
+  if(tm){Object.assign(tm,{nome,ags,bb,alvos})}else{tm={id:'tm:'+uid(),tipo:'tm',nome,ags,bb,alvos};S.zzz.push(tm)}
+  zUi.teamSel=tm.id;zUi.farmDays=7;
+  save('zzz');closeLayer();render();toast(tid?'Equipe atualizada':'Equipe '+nome+' criada');return}
  if(f.dataset.form==='ng'){
   const d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim().replace(/\s+/g,' ').slice(0,40),color=GCOL.some(c=>c[0]===d.color)?d.color:'lav',gid=f.dataset.id;
   if(!name){toast('Dê um nome ao grupo');const el=f.querySelector('#ng-name');el&&el.focus();return}
