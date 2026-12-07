@@ -12,7 +12,7 @@
 - [x] **Preparação:** commit inicial de trabalho pendente (`wip: antes do hub zzz`), criação da branch `zzz-hub`, leitura de toda a documentação e atualização da exceção de imagens no `CLAUDE.md`.
 - [x] **Etapa 1:** script `tools/zzz-dados.mjs` + geração de `public/zzz/dados.json` (146,8 KB, versão 3.4) e `public/zzz/img/` (412 imagens `.webp`, 4,24 MB, 0 faltando).
 - [x] **Etapa 2:** arquivos manuais criados e validados em `public/zzz/` (`banners.json`, `motores-obtencao.json`, `farm.json`, `regras.json`).
-- [ ] **Etapa 3:** aba `#zzz`, catálogo de agentes/motores, cadastro manual no módulo `zzz`, indicador Inter-Knot e banner com contagem regressiva.
+- [x] **Etapa 3:** aba `#zzz` (cor `--amber: #f28c38`), módulo `zzz` registrado em `MODS` (`src/app.html` e `src/worker.js`), catálogo de 65 agentes e 106 motores com imagens `.webp` e fallback neutro, cadastro manual completo, indicador de teto Inter-Knot e banners com contagem regressiva ao vivo.
 - [ ] **Etapa 4:** criador de equipes, cálculo de materiais faltantes e rotina de farm integrada às Tarefas.
 - [ ] **Etapa 5:** relatório exportável (CSV e impressão/PDF via `window.print`).
 - [ ] **Etapa 6:** sincronização HoYoLAB pelo Worker (`/api/zzz/sync` + cron diário).
@@ -25,6 +25,8 @@
 
 - Branch criada: `zzz-hub` a partir da `main` (após commitar `docs/fontes-de-dados-hub-zzz.md` como `wip: antes do hub zzz`).
 - Exceção registrada em `CLAUDE.md` liberando imagens oficiais de agentes, motores, bangboos e materiais do ZZZ na aba `#zzz` para uso pessoal, mantendo a restrição para a mascote Estela.
+- **Formato do módulo `zzz` no D1:** armazenado em `S.zzz` como array de objetos com `id` estável (`cfg`, `ag:<id>`, `wp:<id>`, `tm:<id>`), garantindo compatibilidade nativa com `MODS`, `backupDlg` e o merge item a item (`merge3`) de `public/api.js`.
+- **Paleta visual `#zzz`:** cor de destaque `--amber: #f28c38` na identidade Estandarte, com cores próprias por atributo (Físico, Fogo, Gelo, Elétrico, Vento, Éter, Lumifluxo) e raridade (S, A, B), e ícones SVG próprios em traço 1.7 (sem emojis).
 
 ---
 

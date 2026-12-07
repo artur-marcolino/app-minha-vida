@@ -13,7 +13,7 @@ import { pcfg, contas, syncBank, rates } from './bank.js';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
-const MODS = new Set(['notes', 'events', 'tasks', 'tx', 'bills', 'habits', 'decks', 'cards', 'revlog', 'hist', 'bank', 'prefs']);
+const MODS = new Set(['notes', 'events', 'tasks', 'tx', 'bills', 'habits', 'decks', 'cards', 'revlog', 'hist', 'bank', 'prefs', 'zzz']);
 const SESSION_DAYS = 180;
 const DAY = 864e5;
 

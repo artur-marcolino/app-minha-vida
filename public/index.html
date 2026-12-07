@@ -23,7 +23,7 @@
    TYPE Inter with optical sizes, 700 for titles and figures, 450 for text; hierarchy by weight and opacity
    LAYOUT laptop: glass sidebar, page in calm cards in two stacks; phone: large title, stacked cards, floating glass tab bar and star button in thumb reach */
 @property --tint{syntax:'<color>';inherits:true;initial-value:#5a6cff}
-:root{color-scheme:dark;--bg:#060a1a;--bg2:#0c1433;--ink:#e9edfb;--ink2:rgb(233 237 251/.66);--ink3:rgb(233 237 251/.44);--line:rgb(170 190 255/.11);--line2:rgb(170 190 255/.2);--card:rgb(17 25 60/.58);--royal:#5a6cff;--azure:#7fb2ff;--silver:#dfe5f6;--gold:#e4c07a;--crimson:#ff5a6e;--mint:#56dcab;--cyan:#62d6e8;--lav:#aab6ec;--tint:#5a6cff;--rc:22px;--pc:18px;--ri:calc(var(--rc) - var(--pc) + 6px);--hl:inset 0 1px 0 rgb(255 255 255/.07),inset 0 0 0 .5px rgb(255 255 255/.05);--sh:0 1px 1px rgb(0 0 0/.22),0 6px 14px rgb(1 4 20/.22),0 22px 48px rgb(1 4 20/.32);--spring:linear(0,.0047,.0185 2.1%,.0727 4.4%,.4105 12.9%,.6286 18.8%,.7863 25.3%,.8834 31.9%,.9418 38.6%,.9756 45.6%,.9933 53.1%,1.0016 61.4%,1.0031 72.2%,1);--bounce:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);--star:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--bg:#060a1a;--bg2:#0c1433;--ink:#e9edfb;--ink2:rgb(233 237 251/.66);--ink3:rgb(233 237 251/.44);--line:rgb(170 190 255/.11);--line2:rgb(170 190 255/.2);--card:rgb(17 25 60/.58);--royal:#5a6cff;--azure:#7fb2ff;--silver:#dfe5f6;--gold:#e4c07a;--crimson:#ff5a6e;--mint:#56dcab;--cyan:#62d6e8;--lav:#aab6ec;--amber:#f28c38;--tint:#5a6cff;--rc:22px;--pc:18px;--ri:calc(var(--rc) - var(--pc) + 6px);--hl:inset 0 1px 0 rgb(255 255 255/.07),inset 0 0 0 .5px rgb(255 255 255/.05);--sh:0 1px 1px rgb(0 0 0/.22),0 6px 14px rgb(1 4 20/.22),0 22px 48px rgb(1 4 20/.32);--spring:linear(0,.0047,.0185 2.1%,.0727 4.4%,.4105 12.9%,.6286 18.8%,.7863 25.3%,.8834 31.9%,.9418 38.6%,.9756 45.6%,.9933 53.1%,1.0016 61.4%,1.0031 72.2%,1);--bounce:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1);--star:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -791,6 +791,57 @@ kbd{font:600 11px/1 Inter,system-ui,sans-serif;color:var(--ink3);border:.5px sol
 .tolx{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px;color:var(--ink2);line-height:1.45}
 .tolx b{color:var(--ink)}
 @media (max-width:760px){.tiles:not(.sdka)>.tile:last-child:nth-child(odd){grid-column:1/-1}}
+/* Zenless Zone Zero (ZZZ) */
+.zzz-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.zzz-tabs button{border:.5px solid var(--line2);background:rgb(255 255 255/.04);border-radius:12px;padding:7px 14px;min-height:38px;font-weight:550;color:var(--ink2);transition:background .15s,color .15s,border-color .15s}
+.zzz-tabs button:hover{background:rgb(255 255 255/.08);color:var(--ink)}
+.zzz-tabs button[aria-pressed=true]{background:color-mix(in oklab,var(--amber) 22%,transparent);border-color:color-mix(in oklab,var(--amber) 55%,transparent);color:var(--ink)}
+.zzz-flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.zzz-flt input[type=search]{flex:1 1 200px;min-height:40px}
+.zzz-flt select{width:auto;min-height:40px;font-size:14px;padding:6px 10px}
+.zzz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+@media (max-width:520px){.zzz-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.zzz-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;border:.5px solid var(--line);background:rgb(4 8 26/.38);text-align:left;cursor:pointer;transition:transform .2s var(--spring),border-color .15s,background .15s;color:inherit;width:100%}
+.zzz-card:hover{background:rgb(255 255 255/.05);border-color:color-mix(in oklab,var(--ec,var(--amber)) 50%,var(--line2))}
+.zzz-card:active{transform:scale(.98)}
+.zzz-card.owned{border-color:color-mix(in oklab,var(--ec,var(--amber)) 42%,transparent);background:linear-gradient(180deg,color-mix(in oklab,var(--ec,var(--amber)) 10%,transparent),rgb(4 8 26/.44) 60%)}
+.zzz-card:not(.owned) .zzz-av{opacity:.58;filter:saturate(.55)}
+.zzz-top{display:flex;align-items:center;gap:10px}
+.zzz-av{position:relative;width:54px;height:54px;border-radius:14px;overflow:hidden;flex:none;background:radial-gradient(circle at 50% 30%,color-mix(in oklab,var(--ec,var(--amber)) 35%,#141d46),#090e26);border:1px solid color-mix(in oklab,var(--rk,#aab6ec) 50%,transparent);display:grid;place-items:center;font-weight:700;font-size:16px;color:var(--ink)}
+.zzz-av img{width:100%;height:100%;object-fit:cover;display:block}
+.zzz-av.sm{width:40px;height:40px;border-radius:11px;font-size:13px}
+.zzz-av.lg{width:96px;height:126px;border-radius:18px;font-size:26px}
+.zzz-av.lg img{object-position:50% 15%}
+.zzz-rk{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:11.5px;font-weight:750;background:color-mix(in oklab,var(--rk) 24%,transparent);color:var(--rk);border:.5px solid color-mix(in oklab,var(--rk) 55%,transparent);flex:none}
+.zzz-nm{font-weight:650;font-size:14.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zzz-sub{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px}
+.zzz-dot{width:8px;height:8px;border-radius:50%;background:var(--ec,var(--amber));display:inline-block;flex:none}
+.zzz-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:auto}
+.zzz-badge{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:7px;background:rgb(255 255 255/.07);color:var(--ink2);font-variant-numeric:tabular-nums}
+.zzz-badge.cap{background:color-mix(in oklab,var(--mint) 18%,transparent);color:var(--mint)}
+.zzz-badge.below{background:color-mix(in oklab,var(--gold) 18%,transparent);color:var(--gold)}
+.zzz-badge.obt{background:color-mix(in oklab,var(--azure) 15%,transparent);color:var(--azure)}
+.zzz-ban{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.zzz-bcard{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;border:.5px solid color-mix(in oklab,var(--amber) 35%,var(--line));background:linear-gradient(135deg,color-mix(in oklab,var(--amber) 12%,transparent),rgb(4 8 26/.45) 65%)}
+.zzz-bcard.next{border-color:var(--line);background:rgb(4 8 26/.35)}
+.zzz-bhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.zzz-cd{font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--amber);padding:3px 9px;border-radius:9px;background:color-mix(in oklab,var(--amber) 14%,transparent)}
+.zzz-bfeat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.zzz-bitem{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:12px;background:rgb(255 255 255/.05);border:.5px solid var(--line);cursor:pointer;color:inherit;text-align:left}
+.zzz-bitem:hover{background:rgb(255 255 255/.09)}
+.zzz-ikbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:rgb(4 8 26/.36);border:.5px solid var(--line);margin-bottom:14px}
+.zzz-ikbar input[type=number]{width:78px;min-height:38px;text-align:center;font-weight:700;padding:4px 8px}
+.zzz-dhead{display:flex;gap:16px;align-items:flex-start}
+@media (max-width:480px){.zzz-dhead{flex-direction:column;align-items:center;text-align:center}.zzz-dhead .zzz-sub{justify-content:center}}
+.zzz-fsec{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:.5px solid var(--line)}
+.zzz-sgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.zzz-sgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.zzz-sgrid label{font-size:12px;gap:4px}
+.zzz-sgrid input{min-height:38px;padding:6px 8px;text-align:center}
+.zzz-mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
+.zzz-mat{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:rgb(4 8 26/.4);border:.5px solid var(--line);font-size:13px}
+.zzz-mat img{width:30px;height:30px;object-fit:contain;flex:none;border-radius:7px;background:rgb(255 255 255/.05)}
+.zzz-mat .q{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -843,7 +894,7 @@ const pl=(n,s,p)=>n===1?s:(p||s+'s');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const CATS=['Moradia','Mercado','Restaurantes','Transporte','Saúde','Lazer','Compras','Educação','Assinaturas','Contas','Salário','Freelance','Bônus e 13º','Transferências','Outros'];
 const TRANSF='Transferências';
-const MODS=['notes','events','tasks','tx','bills','habits','decks','cards','revlog','hist'];
+const MODS=['notes','events','tasks','tx','bills','habits','decks','cards','revlog','hist','zzz'];
 const CORE=['notes','events','tasks','tx','bills','habits'];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -857,6 +908,10 @@ const P={
  financas:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M7 15h3.5"/>',
  habitos:'<path d="M5 19.5V13M10 19.5V8M15 19.5v-4.5M20 19.5V5"/>',
  estudos:`<path d="M4.5 7.5v10.5a3 3 0 0 0 3 3h9"/><rect x="8" y="3" width="12.5" height="15" rx="2.5"/><path d="${sp(14.25,10.5,3.6,.16,.4)}"/>`,
+ zzz:'<polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><path d="M8.5 8.5h7l-7 7h7"/>',
+ print:'<path d="M7 8.5V4h10v4.5"/><rect x="4" y="8.5" width="16" height="8" rx="2"/><path d="M7.5 14h9v6h-9z"/>',
+ bolt:'<path d="M13 2.5L5.5 13h5.8L11 21.5 18.5 11h-5.8z"/>',
+ team:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 18.5a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 18.5h5a4 4 0 0 0-4-4"/>',
  x:'<path d="M6 6l12 12M18 6L6 18"/>',undo:'<path d="M9 14L4.5 9.5 9 5"/><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/>',
  sound:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
  edit:'<path d="M4 20h4l10.5-10.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',kbd:'<rect x="2.5" y="6.5" width="19" height="11" rx="2.5"/><path d="M6.5 10.5h.5M10 10.5h.5M13.5 10.5h.5M17 10.5h.5M7.5 14h9"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
@@ -886,10 +941,10 @@ const empty=(txt,mood='happy')=>`<div class="empty">${mascot(mood,56)}<span>${tx
 (function stars(){let s=7,r=()=>(s=s*16807%2147483647)/2147483647,h='';for(let i=0;i<46;i++){const z=r()<.15?9+r()*6:2.5+r()*4;h+=`<use href="#spk" x="${(r()*1000).toFixed(0)}" y="${(r()*700).toFixed(0)}" width="${z.toFixed(1)}" height="${z.toFixed(1)}" color="${r()<.2?'#e4c07a':'#c9d6ff'}" opacity="${(.15+r()*.45).toFixed(2)}"/>`}$('#stars').innerHTML=h})();
 if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent))$('#kbd').textContent='⌘K';
 
-const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab']];
+const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
 const TABS=['hoje','agenda','tarefas','financas','mais'];
 
-let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],ngroups:[]};
+let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],zzz:[],ngroups:[]};
 /* módulos novos (estudos) chegam vazios em dados e backups antigos */
 function fixS(){for(const m of MODS)if(!Array.isArray(S[m]))S[m]=[]}
 let ui={cal:ym(today()),sel:today(),fin:ym(today()),tf:'pend',note:null,q:'',txAll:false,ng:'all'};
@@ -2912,6 +2967,342 @@ function sImpFile(fl){
  fl.text().then(t=>{const ta=$('#simpt');if(!ta)return;ta.value=t;ui.impcsv=/\.csv$/i.test(fl.name);const nm=$('#simpn');if(nm&&!nm.dataset.touched)nm.value=fl.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,60)||'Importados';sImpPv()}).catch(()=>toast('Não consegui ler esse arquivo'));
 }
 
+/* ---------- Zenless Zone Zero (ZZZ) ---------- */
+const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
+const ZRK_COL={S:'#f2a83b',A:'#b87aff',B:'#6aa8ff'};
+const ZCORE=['—','A','B','C','D','E','F'];
+const ZSK_NM=['Básico','Esquiva','Assistência','Especial','Cadeia'];
+let ZD={st:'idle',dados:null,regras:null,banners:[],farm:null,obt:{},agMap:{},wpMap:{},bbMap:{},dsMap:{},err:''};
+let zUi={tab:'visao',q:'',own:'all',rk:'',el:'',esp:'',wq:'',wown:'all',wrk:'',wesp:'',wcat:'',teamSel:'',goalMode:'cap',farmDays:7,syncing:false};
+let zTick=null;
+
+function zInit(force){
+ if(ZD.st==='ok'&&!force)return Promise.resolve(ZD);
+ if(ZD.st==='load'&&!force)return ZD._p;
+ ZD.st='load';ZD.err='';
+ ZD._p=Promise.all([
+  fetch('/zzz/dados.json').then(r=>{if(!r.ok)throw new Error('dados.json');return r.json()}),
+  fetch('/zzz/regras.json').then(r=>{if(!r.ok)throw new Error('regras.json');return r.json()}),
+  fetch('/zzz/banners.json').then(r=>r.ok?r.json():[]).catch(()=>[]),
+  fetch('/zzz/farm.json').then(r=>r.ok?r.json():null).catch(()=>null),
+  fetch('/zzz/motores-obtencao.json').then(r=>r.ok?r.json():{}).catch(()=>({}))
+ ]).then(([dados,regras,banners,farm,obt])=>{
+  ZD.dados=dados;ZD.regras=regras;ZD.banners=Array.isArray(banners)?banners:[];ZD.farm=farm;ZD.obt=obt||{};
+  ZD.agMap=Object.fromEntries((dados.agentes||[]).map(a=>[a.id,a]));
+  ZD.wpMap=Object.fromEntries((dados.motores||[]).map(w=>[w.id,w]));
+  ZD.bbMap=Object.fromEntries((dados.bangboos||[]).map(b=>[b.id,b]));
+  ZD.dsMap=Object.fromEntries((dados.discos||[]).map(d=>[d.id,d]));
+  ZD.st='ok';
+  if(route()==='zzz'||route()==='hoje')render();
+  return ZD;
+ }).catch(e=>{ZD.st='err';ZD.err='Não consegui carregar os dados do ZZZ ('+(e&&e.message||'')+').';if(route()==='zzz')render();return ZD});
+ return ZD._p;
+}
+function zCfg(create){
+ let c=S.zzz.find(x=>x.id==='cfg');
+ if(!c&&create){c={id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};S.zzz.push(c)}
+ return c||{id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};
+}
+function zAgRec(aid){return S.zzz.find(x=>x.id==='ag:'+aid)||null}
+function zWpRec(wid){return S.zzz.find(x=>x.id==='wp:'+wid)||null}
+function zTeams(){return S.zzz.filter(x=>x.tipo==='tm')}
+function zOwnedAgs(){return S.zzz.filter(x=>x.tipo==='ag'&&x.owned)}
+function zOwnedWps(){return S.zzz.filter(x=>x.tipo==='wp'&&x.owned)}
+function zCapInfo(ik){
+ const n=Math.max(1,Math.min(60,parseInt(ik)||1));
+ const list=ZD.regras?.tetoNivelInterKnot||[{minIk:1,maxIk:19,nivelMax:20,patente:'Proxy Novato'},{minIk:20,maxIk:29,nivelMax:30,patente:'Proxy Certificado'},{minIk:30,maxIk:39,nivelMax:40,patente:'Proxy Sênior'},{minIk:40,maxIk:49,nivelMax:50,patente:'Proxy Mestre'},{minIk:50,maxIk:60,nivelMax:60,patente:'Proxy Lendário'}];
+ return list.find(t=>n>=t.minIk&&n<=t.maxIk)||list[list.length-1];
+}
+const zPromoForLv=lv=>lv>=50?5:lv>=40?4:lv>=30?3:lv>=20?2:lv>=10?1:0;
+const zInitials=nm=>String(nm||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
+const zFmtInt=n=>Math.round(Number(n)||0).toLocaleString('pt-BR');
+function zImg(path,nome,cls,elCol,rkCol){
+ const init=esc(zInitials(nome));
+ const st=`--ec:${elCol||'#f28c38'};--rk:${rkCol||'#aab6ec'}`;
+ if(!path)return `<div class="zzz-av ${cls||''}" style="${st}"><span>${init}</span></div>`;
+ return `<div class="zzz-av ${cls||''}" style="${st}"><img src="/zzz/img/${esc(path)}" alt="${esc(nome)}" loading="lazy" onerror="this.remove();this.parentNode.textContent='${init}'"></div>`;
+}
+function zFmtCd(ms){
+ if(ms<=0)return 'Encerrado';
+ const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sec2=s%60;
+ return d>0?`${d}d ${pad(h)}h ${pad(m)}m`:`${pad(h)}h ${pad(m)}m ${pad(sec2)}s`;
+}
+function zBannerStatus(b,now){
+ const ini=Date.parse(b.inicio),fim=Date.parse(b.fim);
+ if(now>=ini&&now<fim)return {st:'ativo',ms:fim-now,lbl:'Termina em '+zFmtCd(fim-now)};
+ if(now<ini)return {st:'breve',ms:ini-now,lbl:'Começa em '+zFmtCd(ini-now)};
+ return {st:'fim',ms:0,lbl:'Encerrado'};
+}
+function zFarmOf(matId){
+ const id=Number(matId),F=ZD.farm;if(!F)return null;
+ const r=(F.porFaixaId||[]).find(x=>x.exato===id||(x.min!=null&&id>=x.min&&id<=x.max));
+ const src=r&&F.fontes?F.fontes[r.fonte]:null;
+ if(!src)return null;
+ return {...src,key:r.fonte,chefe:F.chefes?.[String(id)]||''};
+}
+/* Calcula materiais faltantes para 1 agente (e seu motor equipado) até os alvos informados */
+function zNeedForAgent(ag,rec,target){
+ const mats={};
+ const add=(id,q)=>{const n=Math.ceil(Number(q)||0);if(n>0)mats[String(id)]=(mats[String(id)]||0)+n};
+ const curLv=rec?.lv||1,curPr=rec?.promo??zPromoForLv(curLv),curCore=rec?.core||0,curSk=Array.isArray(rec?.sk)?rec.sk:[1,1,1,1,1];
+ const tgtLv=Math.max(curLv,Math.min(60,target.lv||60));
+ const tgtPr=Math.max(curPr,zPromoForLv(tgtLv-1));
+ const tgtCore=Math.max(curCore,Math.min(6,target.core??6));
+ const tgtSk=Math.max(1,Math.min(12,target.sk??11));
+ // EXP de agente (em Senior Investigator Logs 300003 = 3000 EXP) + Denny (0.2 Denny por EXP é regra do ZZZ: 180k Denny para 900k EXP)
+ const expArr=ZD.dados?.expAgente||[];
+ let needExp=0;
+ for(let lv=curLv;lv<tgtLv;lv++)needExp+=Number(expArr[lv-1])||0;
+ if(needExp>0){add('300003',Math.ceil(needExp/3000));add('10',Math.round(needExp*0.2))}
+ // Promoção do agente
+ for(let p=curPr;p<tgtPr;p++){const m=ag.promocao?.[p];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ // Habilidades (5 habilidades)
+ for(let i=0;i<5;i++){
+  const from=Math.max(1,curSk[i]||1);
+  for(let lv=from;lv<tgtSk;lv++){const m=ag.skillCustos?.[lv-1];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ }
+ // Core Skill (A=1..F=6)
+ for(let c=curCore;c<tgtCore;c++){const m=ag.core?.[c];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ // Motor equipado
+ if(rec?.wid&&ZD.wpMap[rec.wid]){
+  const wp=ZD.wpMap[rec.wid],wCur=rec.wlv||1,wTgt=Math.max(wCur,Math.min(60,target.wlv||tgtLv));
+  const wPrCur=zPromoForLv(wCur-1),wPrTgt=zPromoForLv(wTgt-1);
+  const wExpArr=ZD.dados?.expMotor?.[wp.rank]||[];
+  let wExp=0;for(let lv=wCur;lv<wTgt;lv++)wExp+=Number(wExpArr[lv-1])||0;
+  if(wExp>0){add('301003',Math.ceil(wExp/3000));add('10',Math.round(wExp*0.2))}
+  for(let p=wPrCur;p<wPrTgt;p++){const m=wp.promocao?.[p];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ }
+ return mats;
+}
+function zRenderBanners(onlyActive){
+ const now=Date.now(),list=ZD.banners.map(b=>({b,s:zBannerStatus(b,now)}));
+ const active=list.filter(x=>x.s.st==='ativo');
+ const next=list.filter(x=>x.s.st==='breve');
+ const show=onlyActive?active:active.concat(next);
+ if(!show.length)return empty('Nenhum banner cadastrado em banners.json para esta data.','sleepy');
+ return `<div class="zzz-ban">${show.map(({b,s})=>{
+  const ags=(b.agentesS||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  const wps=(b.motoresS||[]).map(id=>ZD.wpMap[id]).filter(Boolean);
+  return `<div class="zzz-bcard${s.st==='breve'?' next':''}">
+   <div class="zzz-bhead"><div><b>${esc(b.titulo)}</b><div class="meta">${esc(b.fase)} · v${esc(b.versao||'3.4')}</div></div>
+   <span class="zzz-cd" data-zcd="${esc(s.st==='breve'?b.inicio:b.fim)}" data-zmode="${s.st}">${esc(s.lbl)}</span></div>
+   <div class="zzz-bfeat">
+    ${ags.map(a=>`<button type="button" class="zzz-bitem" data-act="zag" data-id="${a.id}">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div><div class="zzz-nm">${esc(a.nome)}</div><div class="zzz-sub"><span class="zzz-dot" style="--ec:${ZEL_COL[a.el]}"></span>${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</div></div></button>`).join('')}
+    ${wps.map(w=>`<button type="button" class="zzz-bitem" data-act="zwp" data-id="${w.id}">${zImg(w.icone,w.nome,'sm','#f2a83b',ZRK_COL[w.rank])}<div><div class="zzz-nm">${esc(w.nome)}</div><div class="zzz-sub">Motor ${w.rank} · ${esc(ZD.dados.especialidades[w.esp]?.nome||'')}</div></div></button>`).join('')}
+   </div>
+   ${b.nota?`<p class="meta" style="margin:0">${esc(b.nota)}</p>`:''}
+  </div>`}).join('')}</div>`;
+}
+function zStartTick(){
+ clearInterval(zTick);
+ if(route()!=='zzz')return;
+ zTick=setInterval(()=>{
+  if(route()!=='zzz'){clearInterval(zTick);return}
+  const now=Date.now();
+  document.querySelectorAll('[data-zcd]').forEach(el=>{
+   const ms=Date.parse(el.dataset.zcd)-now,mode=el.dataset.zmode;
+   el.textContent=ms<=0?(mode==='breve'?'Em andamento':'Encerrado'):(mode==='breve'?'Começa em ':'Termina em ')+zFmtCd(ms);
+  });
+ },1000);
+}
+function zVisao(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
+ const wOwned=zOwnedWps(),teams=zTeams();
+ const belowHtml=below.length?`<div class="zzz-grid">${below.slice(0,8).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div>${below.length>8?`<button type="button" class="btn sm" style="margin-top:10px" data-act="ztab" data-v="agentes">Ver todos os ${below.length} agentes abaixo do teto</button>`:''}`
+  :owned.length?empty('Todos os seus agentes cadastrados já estão no nível máximo para o seu Inter-Knot!','proud')
+  :empty('Marque os agentes que você possui na aba Agentes para acompanhar o progresso e o nível máximo.');
+ return `
+ <div class="zzz-ikbar">
+  <div style="flex:1 1 200px"><b>Nível da conta (Inter-Knot)</b><div class="meta">${esc(cap.patente)} · teto de nível atual: <b>Nv. ${cap.nivelMax}</b></div></div>
+  <label style="display:flex;align-items:center;gap:8px;margin:0">IK <input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>
+ </div>
+ <div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="figs">
+    <div class="fig"><div class="k">Inter-Knot</div><div class="v">${cfg.interKnot||50}<span class="of">/ 60</span></div></div>
+    <div class="fig"><div class="k">Teto de agente</div><div class="v">Nv. ${cap.nivelMax}</div></div>
+    <div class="fig"><div class="k">Meus agentes</div><div class="v">${owned.length}<span class="of">/ ${ZD.dados.agentes.length}</span></div></div>
+    <div class="fig"><div class="k">No teto do IK</div><div class="v" style="color:var(--mint)">${atCap.length}<span class="of">/ ${owned.length}</span></div></div>
+    <div class="fig"><div class="k">Meus motores</div><div class="v">${wOwned.length}</div></div>
+    <div class="fig"><div class="k">Equipes</div><div class="v">${teams.length}</div></div>
+   </div>
+  </section>
+  ${sec('Banner atual e próximos',`<span class="meta">v${esc(ZD.dados.versao)}</span>`,zRenderBanners(false),'amber','fspan')}
+  ${sec('Agentes abaixo do teto do Inter-Knot',below.length?`<span class="cnt">${below.length}</span>`:'',belowHtml,'amber','fspan')}
+ </div>`;
+}
+function zAgCard(a,rec,cap){
+ const own=!!(rec&&rec.owned),lv=rec?.lv||1,atCap=own&&lv>=cap.nivelMax;
+ const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
+ const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'';
+ const wp=rec?.wid?ZD.wpMap[rec.wid]:null;
+ return `<button type="button" class="zzz-card${own?' owned':''}" style="--ec:${elCol};--rk:${rkCol}" data-act="zag" data-id="${a.id}">
+  <div class="zzz-top">${zImg(a.icone,a.nome,'',elCol,rkCol)}<div style="flex:1;min-width:0">
+   <div style="display:flex;align-items:center;gap:6px"><span class="zzz-rk" style="--rk:${rkCol}">${a.rank}</span><span class="zzz-nm">${esc(a.nome)}</span></div>
+   <div class="zzz-sub"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp||elNm)} · ${esc(espNm)}</div>
+  </div></div>
+  <div class="zzz-tags">
+   ${own?`<span class="zzz-badge">Nv. ${lv}</span><span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto IK':'Falta p/ '+cap.nivelMax}</span><span class="zzz-badge">M${rec.mind||0}</span><span class="zzz-badge">Núcleo ${ZCORE[rec.core||0]}</span>${wp?`<span class="zzz-badge" title="${esc(wp.nome)}">${esc(wp.nome.slice(0,18))}${wp.nome.length>18?'…':''}</span>`:''}`
+   :'<span class="zzz-badge">Não possuo</span>'}
+  </div>
+ </button>`;
+}
+function zAgentesView(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),q=norm(zUi.q);
+ const els=Object.entries(ZD.dados.elementos),esps=Object.entries(ZD.dados.especialidades);
+ const list=ZD.dados.agentes.filter(a=>{
+  const rec=zAgRec(a.id),own=!!(rec&&rec.owned);
+  if(zUi.own==='yes'&&!own)return false;
+  if(zUi.own==='no'&&own)return false;
+  if(zUi.own==='below'&&(!own||(rec.lv||1)>=cap.nivelMax))return false;
+  if(zUi.rk&&a.rank!==zUi.rk)return false;
+  if(zUi.el&&String(a.el)!==zUi.el)return false;
+  if(zUi.esp&&String(a.esp)!==zUi.esp)return false;
+  if(q&&!norm(a.nome+' '+a.en+' '+(ZD.dados.faccoes[a.fac]?.nome||'')).includes(q))return false;
+  return true;
+ }).sort((a,b)=>{
+  const oa=zAgRec(a.id)?.owned?1:0,ob=zAgRec(b.id)?.owned?1:0;
+  if(oa!==ob)return ob-oa;
+  if(a.rank!==b.rank)return a.rank==='S'?-1:1;
+  return a.nome.localeCompare(b.nome,'pt-BR');
+ });
+ return `<div class="zzz-flt">
+  <input type="search" id="z-aq" value="${esc(zUi.q)}" placeholder="Buscar agente ou facção…" aria-label="Buscar agente">
+  <select id="z-aown" aria-label="Filtro de posse"><option value="all"${zUi.own==='all'?' selected':''}>Todos (${ZD.dados.agentes.length})</option><option value="yes"${zUi.own==='yes'?' selected':''}>Meus agentes (${zOwnedAgs().length})</option><option value="below"${zUi.own==='below'?' selected':''}>Abaixo do teto IK</option><option value="no"${zUi.own==='no'?' selected':''}>Não possuo</option></select>
+  <select id="z-ark" aria-label="Raridade"><option value="">Rank</option><option value="S"${zUi.rk==='S'?' selected':''}>Rank S</option><option value="A"${zUi.rk==='A'?' selected':''}>Rank A</option></select>
+  <select id="z-ael" aria-label="Atributo"><option value="">Atributo</option>${els.map(([id,e])=>`<option value="${id}"${zUi.el===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+  <select id="z-aesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.esp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+ </div>
+ <p class="meta" style="margin:0 0 10px">Mostrando ${list.length} agentes · teto atual para Inter-Knot ${cfg.interKnot||50}: <b>Nv. ${cap.nivelMax}</b>. Toque em um agente para editar nível, habilidades, núcleo e motor.</p>
+ ${list.length?`<div class="zzz-grid">${list.map(a=>zAgCard(a,zAgRec(a.id),cap)).join('')}</div>`:empty('Nenhum agente combina com esses filtros.','sleepy')}`;
+}
+function zMotoresView(){
+ const q=norm(zUi.wq),esps=Object.entries(ZD.dados.especialidades);
+ const cats=[...new Set(Object.values(ZD.obt).map(o=>o.cat).filter(Boolean))].sort();
+ const list=ZD.dados.motores.filter(w=>{
+  const rec=zWpRec(w.id),own=!!(rec&&rec.owned),obt=ZD.obt[w.id];
+  if(zUi.wown==='yes'&&!own)return false;
+  if(zUi.wown==='no'&&own)return false;
+  if(zUi.wrk&&w.rank!==zUi.wrk)return false;
+  if(zUi.wesp&&String(w.esp)!==zUi.wesp)return false;
+  if(zUi.wcat&&(!obt||obt.cat!==zUi.wcat))return false;
+  if(q&&!norm(w.nome+' '+w.en+' '+(obt?.texto||'')).includes(q))return false;
+  return true;
+ }).sort((a,b)=>{
+  const oa=zWpRec(a.id)?.owned?1:0,ob=zWpRec(b.id)?.owned?1:0;
+  if(oa!==ob)return ob-oa;
+  const ord={S:0,A:1,B:2};
+  if(ord[a.rank]!==ord[b.rank])return ord[a.rank]-ord[b.rank];
+  return a.nome.localeCompare(b.nome,'pt-BR');
+ });
+ return `<div class="zzz-flt">
+  <input type="search" id="z-wq" value="${esc(zUi.wq)}" placeholder="Buscar motor ou forma de obtenção…" aria-label="Buscar motor">
+  <select id="z-wown" aria-label="Filtro de posse"><option value="all"${zUi.wown==='all'?' selected':''}>Todos (${ZD.dados.motores.length})</option><option value="yes"${zUi.wown==='yes'?' selected':''}>Meus motores (${zOwnedWps().length})</option><option value="no"${zUi.wown==='no'?' selected':''}>Não possuo</option></select>
+  <select id="z-wrk" aria-label="Raridade"><option value="">Rank</option><option value="S"${zUi.wrk==='S'?' selected':''}>Rank S</option><option value="A"${zUi.wrk==='A'?' selected':''}>Rank A</option><option value="B"${zUi.wrk==='B'?' selected':''}>Rank B</option></select>
+  <select id="z-wesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.wesp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+  <select id="z-wcat" aria-label="Como obter"><option value="">Obtenção</option>${cats.map(c=>`<option value="${esc(c)}"${zUi.wcat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
+ </div>
+ <p class="meta" style="margin:0 0 10px">Mostrando ${list.length} motores (W-Engines). Toque para ver a passiva, forma de obtenção e cadastrar nível/refinamento.</p>
+ ${list.length?`<div class="zzz-grid">${list.map(w=>{
+  const rec=zWpRec(w.id),own=!!(rec&&rec.owned),obt=ZD.obt[w.id],rkCol=ZRK_COL[w.rank]||'#aab6ec';
+  return `<button type="button" class="zzz-card${own?' owned':''}" style="--ec:${rkCol};--rk:${rkCol}" data-act="zwp" data-id="${w.id}">
+   <div class="zzz-top">${zImg(w.icone,w.nome,'',rkCol,rkCol)}<div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:6px"><span class="zzz-rk" style="--rk:${rkCol}">${w.rank}</span><span class="zzz-nm">${esc(w.nome)}</span></div>
+    <div class="zzz-sub">${esc(ZD.dados.especialidades[w.esp]?.nome||'')} · ATQ ${w.atk||'—'} · ${esc(w.sub||'')}</div>
+   </div></div>
+   <div class="zzz-tags">
+    ${own?`<span class="zzz-badge cap">Nv. ${rec.lv||1}</span><span class="zzz-badge">Ref. ${rec.ref||1}</span>`:''}
+    ${obt?`<span class="zzz-badge obt">${esc(obt.cat)}</span>`:''}
+   </div>
+  </button>`}).join('')}</div>`:empty('Nenhum motor encontrado com esses filtros.','sleepy')}`;
+}
+function zOpenAg(aid){
+ const a=ZD.agMap[aid];if(!a)return;
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rec=zAgRec(aid)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:0,wlv:1,wref:1};
+ const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
+ const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'',facNm=ZD.dados.faccoes[a.fac]?.nome||'';
+ const wps=ZD.dados.motores.slice().sort((x,y)=>(x.esp===a.esp?0:1)-(y.esp===a.esp?0:1)||({S:0,A:1,B:2}[x.rank]-{S:0,A:1,B:2}[y.rank])||x.nome.localeCompare(y.nome,'pt-BR'));
+ const atCap=rec.owned&&(rec.lv||1)>=cap.nivelMax;
+ const matsCap=rec.owned?zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}):{};
+ const matEntries=Object.entries(matsCap).sort((x,y)=>Number(x[0])-Number(y[0]));
+ $('#layer').innerHTML=sheet(`
+  <div class="zzz-dhead">
+   ${zImg(a.retrato||a.icone,a.nome,'lg',elCol,rkCol)}
+   <div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="zzz-rk" style="--rk:${rkCol}">${a.rank}</span><h2 style="margin:0">${esc(a.nome)}</h2>${rec.owned?`<span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto do Inter-Knot (Nv. '+cap.nivelMax+')':'Abaixo do teto (máx. Nv. '+cap.nivelMax+')'}</span>`:''}</div>
+    <div class="zzz-sub" style="margin-top:6px"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp?a.elEsp+' ('+elNm+')':elNm)} · ${esc(espNm)} · ${esc(facNm)}</div>
+    ${a.motorSig&&ZD.wpMap[a.motorSig]?`<p class="meta" style="margin:6px 0 0">Motor assinatura: <b>${esc(ZD.wpMap[a.motorSig].nome)}</b></p>`:''}
+    ${a.adicional?.texto?`<p class="meta" style="margin:6px 0 0">Habilidade adicional: ${esc(a.adicional.texto)}</p>`:''}
+   </div>
+  </div>
+  <div class="zzz-fsec">
+   <label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--amber)"> <b>Possuo este agente na minha conta</b></label>
+   <div class="two">
+    <label>Nível do agente (1–60)<input type="number" name="lv" id="za-lv" min="1" max="60" value="${rec.lv||1}"></label>
+    <label>Promoção (0–5)<input type="number" name="promo" id="za-pr" min="0" max="5" value="${rec.promo??zPromoForLv((rec.lv||1)-1)}"></label>
+   </div>
+   <div class="two">
+    <label>Mindscape (0–6)<input type="number" name="mind" min="0" max="6" value="${rec.mind||0}"></label>
+    <label>Habilidade do Núcleo (Core)<select name="core">${ZCORE.map((l,i)=>`<option value="${i}"${(rec.core||0)===i?' selected':''}>${i===0?'Não liberado':l+' (nível '+i+')'}</option>`).join('')}</select></label>
+   </div>
+   <div><div class="meta" style="margin-bottom:6px">Níveis das habilidades (1–12)</div>
+   <div class="zzz-sgrid">${ZSK_NM.map((nm,i)=>`<label>${nm}<input type="number" name="sk${i}" min="1" max="12" value="${rec.sk?.[i]||1}"></label>`).join('')}</div></div>
+   <div class="zzz-fsec">
+    <b>Motor equipado (W-Engine)</b>
+    <label>Motor<select name="wid"><option value="0">Nenhum motor equipado</option>${wps.map(w=>`<option value="${w.id}"${Number(rec.wid)===w.id?' selected':''}>${w.esp===a.esp?'★ ':''}[${w.rank}] ${esc(w.nome)} (${esc(ZD.dados.especialidades[w.esp]?.nome||'')})</option>`).join('')}</select></label>
+    <div class="two">
+     <label>Nível do motor (1–60)<input type="number" name="wlv" min="1" max="60" value="${rec.wlv||1}"></label>
+     <label>Refinamento (1–5)<input type="number" name="wref" min="1" max="5" value="${rec.wref||1}"></label>
+    </div>
+   </div>
+   ${rec.owned&&matEntries.length?`<details><summary>Materiais para evoluir até o teto (Nv. ${cap.nivelMax}, Hab. 11, Núcleo F)</summary><div class="zzz-mats" style="margin-top:8px">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div>${f?`<div class="meta" style="font-size:11.5px">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
+  </div>
+  <div class="btns"><button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar agente</button></div>
+ `,esc(a.nome),'form',`data-form="zag" data-id="${a.id}"`,'wide');
+}
+function zOpenWp(wid){
+ const w=ZD.wpMap[wid];if(!w)return;
+ const rec=zWpRec(wid)||{owned:false,lv:1,ref:1,qty:1},obt=ZD.obt[wid],rkCol=ZRK_COL[w.rank]||'#aab6ec';
+ const espNm=ZD.dados.especialidades[w.esp]?.nome||'';
+ const mats60=(()=>{const m={};for(const st of w.promocao||[])for(const[k,v]of Object.entries(st))m[k]=(m[k]||0)+v;const totE=(ZD.dados.expMotor?.[w.rank]||[]).reduce((s,v)=>s+v,0);if(totE){m['301003']=Math.ceil(totE/3000);m['10']=(m['10']||0)+Math.round(totE*0.2)}return Object.entries(m)})();
+ $('#layer').innerHTML=sheet(`
+  <div class="zzz-dhead">
+   ${zImg(w.icone,w.nome,'',rkCol,rkCol)}
+   <div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="zzz-rk" style="--rk:${rkCol}">${w.rank}</span><h2 style="margin:0">${esc(w.nome)}</h2></div>
+    <div class="zzz-sub" style="margin-top:4px">${esc(espNm)} · ATQ máx. ${w.atk||'—'} · Sub: ${esc(w.sub||'—')}</div>
+   </div>
+  </div>
+  <div class="zzz-fsec">
+   <div><b>Como obter</b><p class="meta" style="margin:4px 0 0">${obt?`<span class="zzz-badge obt" style="margin-right:6px">${esc(obt.cat)}</span>${esc(obt.texto)}${obt.detalhe?' — '+esc(obt.detalhe):''}`:'Consulte a Busca de Sinal ou a Oficina Box Galaxy.'}</p></div>
+   ${w.passiva?`<div><b>Passiva: ${esc(w.passiva.nome)}</b><p class="meta" style="margin:4px 0 0">${esc(w.passiva.desc)}</p></div>`:''}
+  </div>
+  <div class="zzz-fsec">
+   <label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--amber)"> <b>Possuo este motor</b></label>
+   <div class="two">
+    <label>Nível (1–60)<input type="number" name="lv" min="1" max="60" value="${rec.lv||1}"></label>
+    <label>Refinamento (1–5)<input type="number" name="ref" min="1" max="5" value="${rec.ref||1}"></label>
+   </div>
+   <label>Quantidade no inventário<input type="number" name="qty" min="1" max="20" value="${rec.qty||1}"></label>
+   <details><summary>Materiais totais para evoluir do Nv. 1 ao 60</summary><div class="zzz-mats" style="margin-top:8px">${mats60.map(([id,q])=>{const it=ZD.dados.materiais[id];return `<div class="zzz-mat">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>
+  </div>
+  <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar motor</button></div>
+ `,esc(w.nome),'form',`data-form="zwp" data-id="${w.id}"`,'wide');
+}
+V.zzz=()=>{
+ if(ZD.st==='idle')zInit();
+ if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
+ if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores']];
+ const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zVisao();
+ return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`)}
+  <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
+  ${body}
+ </div>`;
+};
+
 function navHTML(keys,mobile){
  const r=route(),act=mobile&&!TABS.includes(r)?'mais':r;
  const badge={tarefas:lateTasks().filter(x=>x.due<today()).length,financas:S.bills.filter(b=>!b.paid?.[ym(today())]&&daysTo(billDue(b,ym(today())))<0).length};
@@ -2922,10 +3313,11 @@ function render(){
  document.documentElement.style.setProperty('--tint',ROUTES.find(x=>x[0]===r)[3]);
  $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  $('#tbar').innerHTML=navHTML(TABS,true);
- const keep=document.activeElement&&['nq','ntitle','nbody','cq'].includes(document.activeElement.id)?document.activeElement.id:null;
+ const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq'].includes(document.activeElement.id)?document.activeElement.id:null;
  $('#main').innerHTML=V[r]();
  if(r==='habitos')requestAnimationFrame(drawHab);
  if(r==='estudos')requestAnimationFrame(drawStudy);
+ if(r==='zzz')zStartTick();else clearInterval(zTick);
  if(keep&&$('#'+keep))$('#'+keep).focus();
 }
 
@@ -3058,7 +3450,7 @@ function newMenu(){
 }
 function moreMenu(){
  const sy=$('#sync').lastElementChild.textContent;
- $('#layer').innerHTML=sheet(`<h2>Mais</h2><div class="menu">${navHTML(['notas','habitos','estudos'],false)}<button class="nv" type="button" data-act="prefs">${ic('hoje')}<span class="lb">Mascote e ajustes</span></button><button class="nv" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button><button class="nv" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup dos dados</span></button>${MV.canInstall()?`<button class="nv" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar no celular</span></button>`:''}</div><p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
+ $('#layer').innerHTML=sheet(`<h2>Mais</h2><div class="menu">${navHTML(['notas','habitos','estudos','zzz'],false)}<button class="nv" type="button" data-act="prefs">${ic('hoje')}<span class="lb">Mascote e ajustes</span></button><button class="nv" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button><button class="nv" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup dos dados</span></button>${MV.canInstall()?`<button class="nv" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar no celular</span></button>`:''}</div><p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
 }
 function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent;
@@ -3126,6 +3518,15 @@ document.addEventListener('change',e=>{
  if(id==='simpd'||e.target.name==='simpm'){sImpPv();return}
  if(id==='cdk'){ui.cdk=e.target.value;ui.cn=100;render();return}
  if(id==='ssd'){ui.ssd=e.target.value;render();return}
+ if(id==='z-ik'){const c=zCfg(true);c.interKnot=Math.max(1,Math.min(60,parseInt(e.target.value)||1));save('zzz');render();return}
+ if(id==='z-aown'){zUi.own=e.target.value;render();return}
+ if(id==='z-ark'){zUi.rk=e.target.value;render();return}
+ if(id==='z-ael'){zUi.el=e.target.value;render();return}
+ if(id==='z-aesp'){zUi.esp=e.target.value;render();return}
+ if(id==='z-wown'){zUi.wown=e.target.value;render();return}
+ if(id==='z-wrk'){zUi.wrk=e.target.value;render();return}
+ if(id==='z-wesp'){zUi.wesp=e.target.value;render();return}
+ if(id==='z-wcat'){zUi.wcat=e.target.value;render();return}
  if(id==='ngsel'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;const v=e.target.value;if(v==='__new'){e.target.value=n.grp||'';ngDlg(null,n.id);return}
   const g=S.ngroups.find(x=>x.id===v)||null;if(g)n.grp=g.id;else delete n.grp;if(ui.ng!=='all')setNG(g?g.id:'none');save('notes');render();toast(g?'Movida para '+g.name:'Nota sem grupo');return}
  if(id==='f-due')document.querySelectorAll('[data-act=duechip]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===e.target.value));
@@ -3244,6 +3645,12 @@ document.addEventListener('click',e=>{
   const input={eventId:ev.gid};if(ev.guests)input.notificationLevel=$('#g-notify')?.checked?'ALL':'NONE';
   mcp.callTool(GS,'delete_event',input).then(()=>{gRefresh();closeLayer();toast('Excluído do Google Agenda')}).catch(err=>{b.disabled=false;b.textContent='Excluir';delete b.dataset.sure;f.querySelector('#g-err').textContent=gErr(err,'excluir')});return}
  if(a==='psync')return pSync(true);
+ /* zzz */
+ if(a==='zreload'){zInit(true);return}
+ if(a==='ztab'){zUi.tab=b.dataset.v;go(render);return}
+ if(a==='zag'){zOpenAg(+id);return}
+ if(a==='zwp'){zOpenWp(+id);return}
+ if(a==='zcapfill'){const cap=+b.dataset.cap||60,lv=$('#za-lv'),pr=$('#za-pr');if(lv)lv.value=cap;if(pr)pr.value=zPromoForLv(cap-1);buzz(5);return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -3253,6 +3660,30 @@ document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target;
  if(f.dataset.form==='deck'){sDeckSave(f);return}
  if(f.dataset.form==='card'){sCardSave(f);return}
+ if(f.dataset.form==='zag'){
+  const aid=+f.dataset.id,fd=new FormData(f),own=!!fd.get('owned');
+  const lv=Math.max(1,Math.min(60,parseInt(fd.get('lv'))||1));
+  const promo=Math.max(0,Math.min(5,parseInt(fd.get('promo'))||0));
+  const mind=Math.max(0,Math.min(6,parseInt(fd.get('mind'))||0));
+  const core=Math.max(0,Math.min(6,parseInt(fd.get('core'))||0));
+  const sk=[0,1,2,3,4].map(i=>Math.max(1,Math.min(12,parseInt(fd.get('sk'+i))||1)));
+  const wid=parseInt(fd.get('wid'))||0;
+  const wlv=Math.max(1,Math.min(60,parseInt(fd.get('wlv'))||1));
+  const wref=Math.max(1,Math.min(5,parseInt(fd.get('wref'))||1));
+  let rec=zAgRec(aid);
+  if(!rec){rec={id:'ag:'+aid,tipo:'ag',aid};S.zzz.push(rec)}
+  Object.assign(rec,{owned:own,lv,promo,mind,core,sk,wid,wlv,wref});
+  if(own&&wid){let wr=zWpRec(wid);if(!wr){wr={id:'wp:'+wid,tipo:'wp',wid,owned:true,lv:wlv,ref:wref,qty:1};S.zzz.push(wr)}else{wr.owned=true;if(wlv>(wr.lv||0))wr.lv=wlv;if(wref>(wr.ref||0))wr.ref=wref}}
+  save('zzz');closeLayer();render();toast((ZD.agMap[aid]?.nome||'Agente')+' salvo');return}
+ if(f.dataset.form==='zwp'){
+  const wid=+f.dataset.id,fd=new FormData(f),own=!!fd.get('owned');
+  const lv=Math.max(1,Math.min(60,parseInt(fd.get('lv'))||1));
+  const ref=Math.max(1,Math.min(5,parseInt(fd.get('ref'))||1));
+  const qty=Math.max(1,Math.min(20,parseInt(fd.get('qty'))||1));
+  let rec=zWpRec(wid);
+  if(!rec){rec={id:'wp:'+wid,tipo:'wp',wid};S.zzz.push(rec)}
+  Object.assign(rec,{owned:own,lv,ref,qty});
+  save('zzz');closeLayer();render();toast((ZD.wpMap[wid]?.nome||'Motor')+' salvo');return}
  if(f.dataset.form==='ng'){
   const d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim().replace(/\s+/g,' ').slice(0,40),color=GCOL.some(c=>c[0]===d.color)?d.color:'lav',gid=f.dataset.id;
   if(!name){toast('Dê um nome ao grupo');const el=f.querySelector('#ng-name');el&&el.focus();return}
@@ -3328,6 +3759,7 @@ document.addEventListener('input',e=>{
  if(id==='hisq'){hFind(e.target);return}
  if(id==='f-name'&&e.target.closest('[data-form=habit],[data-form=deck]')){hPv(e.target.closest('form'));return}
  if(id==='cq'){ui.cq=e.target.value;ui.cn=100;const pos=e.target.selectionStart;render();const q=$('#cq');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}return}
+ if(id==='z-aq'||id==='z-wq'){const k=id==='z-aq'?'q':'wq';zUi[k]=e.target.value;const pos=e.target.selectionStart;render();const q=$('#'+id);if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}return}
  if(id==='simpt'){clearTimeout(impT);impT=setTimeout(sImpPv,250);return}
  if(id==='simpn'){e.target.dataset.touched=1;return}
  if(id==='f-desc'){const f=e.target.form,c=$('#f-cat');if(f&&f.dataset.new&&c&&!c.dataset.touched){const ty=(f.querySelector('input[name=type]:checked')||{}).value||'out';c.value=autoCat(e.target.value,ty)}return}
