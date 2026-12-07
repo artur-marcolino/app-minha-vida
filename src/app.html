@@ -3133,6 +3133,7 @@ function zStartTick(){
   const now=Date.now();
   document.querySelectorAll('[data-zcd]').forEach(el=>{
    const ms=Date.parse(el.dataset.zcd)-now,mode=el.dataset.zmode;
+   if(mode==='reset'){el.textContent=ms<=0?'Agora':zFmtCd(ms);return}
    el.textContent=ms<=0?(mode==='breve'?'Em andamento':'Encerrado'):(mode==='breve'?'Começa em ':'Termina em ')+zFmtCd(ms);
   });
  },1000);
@@ -3489,6 +3490,95 @@ function zOpenWishDlg(){
   <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Adicionar</button></div>
  `,'Lista de desejos','form','data-form="zwish"');
 }
+function zBatteryState(now=Date.now()){
+ const cfg=zCfg(),reg=ZD.regras?.bateria||{maximo:240,recargaMinutos:6};
+ const max=reg.maximo||240,secPer=(reg.recargaMinutos||6)*60;
+ let cur=Number(cfg.bat)||0,baseAt=Number(cfg.batAt)||now,src='manual';
+ if(cfg.syncNote&&cfg.syncNote.at>=baseAt){
+  src='hoyolab';
+  const elapsed=Math.max(0,Math.floor((now-cfg.syncNote.at)/1000));
+  const remSec=Math.max(0,(Number(cfg.syncNote.restoreSec)||0)-elapsed);
+  const fullInMs=remSec*1000;
+  cur=remSec<=0?max:Math.max(0,max-Math.ceil(remSec/secPer));
+  return {cur,max,fullAt:now+fullInMs,fullInMs,src,note:cfg.syncNote};
+ }
+ const gained=Math.floor(Math.max(0,now-baseAt)/(secPer*1000));
+ cur=Math.min(max,Math.max(0,cur+gained));
+ const remPts=Math.max(0,max-cur);
+ const remMs=remPts<=0?0:remPts*secPer*1000-((Math.max(0,now-baseAt))%(secPer*1000));
+ return {cur,max,fullAt:now+remMs,fullInMs:remMs,src,note:cfg.syncNote||null};
+}
+function zResetTimes(now=Date.now()){
+ const R=ZD.regras?.reset||{utcOffsetHoras:-5,diarioHoraServidor:4,semanalDiaSemana:1,semanalHoraServidor:4,shiyuReferenciaIso:'2026-12-04T04:00:00-05:00',shiyuCicloDias:14,deadlyAssaultReferenciaIso:'2026-12-11T04:00:00-05:00',deadlyAssaultCicloDias:14};
+ const offMs=(R.utcOffsetHoras??-5)*3600e3;
+ // Trabalha em relógio deslocado para o fuso do servidor em UTC
+ const srv=new Date(now+offMs);
+ const dNext=new Date(Date.UTC(srv.getUTCFullYear(),srv.getUTCMonth(),srv.getUTCDate(),R.diarioHoraServidor??4,0,0));
+ if(dNext.getTime()<=srv.getTime())dNext.setUTCDate(dNext.getUTCDate()+1);
+ const dailyAt=dNext.getTime()-offMs;
+ // Próxima segunda 04:00 do servidor
+ const wd=srv.getUTCDay(),targetWd=R.semanalDiaSemana??1;
+ let addD=(targetWd-wd+7)%7;
+ const wNext=new Date(Date.UTC(srv.getUTCFullYear(),srv.getUTCMonth(),srv.getUTCDate()+addD,R.semanalHoraServidor??4,0,0));
+ if(wNext.getTime()<=srv.getTime())wNext.setUTCDate(wNext.getUTCDate()+7);
+ const weeklyAt=wNext.getTime()-offMs;
+ const cycleNext=(refIso,days)=>{
+  const ref=Date.parse(refIso),step=(days||14)*864e5;
+  if(isNaN(ref))return weeklyAt;
+  const k=Math.floor((now-ref)/step)+1;
+  return ref+Math.max(1,k)*step;
+ };
+ return {
+  dailyAt,
+  weeklyAt,
+  shiyuAt:cycleNext(R.shiyuReferenciaIso,R.shiyuCicloDias),
+  deadlyAt:cycleNext(R.deadlyAssaultReferenciaIso,R.deadlyAssaultCicloDias),
+ };
+}
+function zFmtFullAt(ms,now=Date.now()){
+ if(ms<=now+1000)return 'Bateria cheia!';
+ const d=new Date(ms),t=new Date(now);
+ const sameDay=d.getFullYear()===t.getFullYear()&&d.getMonth()===t.getMonth()&&d.getDate()===t.getDate();
+ const hm=pad(d.getHours())+':'+pad(d.getMinutes());
+ return (sameDay?'Enche hoje às ':'Enche amanhã às ')+hm+' ('+zFmtCd(ms-now)+')';
+}
+function zBatWeekCard(){
+ const cfg=zCfg(),now=Date.now(),bat=zBatteryState(now),rs=zResetTimes(now);
+ const pct=Math.min(100,Math.round(bat.cur/bat.max*100));
+ // Contador semanal da Caça Notória (reseta junto com weeklyAt)
+ const wkKey=String(rs.weeklyAt);
+ const nhDone=cfg.nhWk===wkKey?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0;
+ return sec('Bateria e semana',`<span class="meta">${bat.src==='hoyolab'?'HoYoLAB':'Manual (1 a cada 6 min)'}</span>`,`
+  <div style="display:grid;gap:12px">
+   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1 1 200px">
+     <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:26px;font-variant-numeric:tabular-nums">${bat.cur}</b><span class="meta">/ ${bat.max} bateria</span></div>
+     <div class="hbar big" style="margin:6px 0 4px;--c:var(--amber)"><i style="width:${pct}%"></i></div>
+     <div class="meta">${esc(zFmtFullAt(bat.fullAt,now))}</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="-40">−40</button>
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="-60">−60</button>
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="60">+60 Café</button>
+     <input type="number" id="z-bat" min="0" max="240" value="${bat.cur}" style="width:74px;min-height:36px;text-align:center;padding:4px 6px" aria-label="Bateria atual">
+    </div>
+   </div>
+   <div class="figs sm">
+    <div class="fig"><div class="k">Reset diário</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
+    <div class="fig"><div class="k">Reset semanal / Caça Notória</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
+    <div class="fig"><div class="k">Shiyu Defense</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
+    <div class="fig"><div class="k">Deadly Assault</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
+   </div>
+   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:.5px solid var(--line)">
+    <span class="meta">Caça Notória grátis desta semana: <b>${nhDone} / 3</b></span>
+    <div style="display:flex;gap:6px;margin-left:auto">
+     ${[1,2,3].map(n=>`<button type="button" class="btn sm${nhDone>=n?' pri':''}" data-act="znh" data-n="${n}" data-wk="${wkKey}">${n}ª</button>`).join('')}
+     ${nhDone>0?`<button type="button" class="btn sm" data-act="znh" data-n="0" data-wk="${wkKey}">Zerar</button>`:''}
+    </div>
+   </div>
+  </div>
+ `,'amber','fspan');
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -3513,6 +3603,7 @@ function zVisao(){
     <div class="fig"><div class="k">Equipes</div><div class="v">${teams.length}</div></div>
    </div>
   </section>
+  ${zBatWeekCard()}
   ${sec('Banner atual e próximos',`<span class="meta">v${esc(ZD.dados.versao)}</span>`,zRenderBanners(false),'amber','fspan')}
   ${sec('Agentes abaixo do teto do Inter-Knot',below.length?`<span class="cnt">${below.length}</span>`:'',belowHtml,'amber','fspan')}
  </div>`;
@@ -3902,6 +3993,7 @@ document.addEventListener('change',e=>{
  if(id==='cdk'){ui.cdk=e.target.value;ui.cn=100;render();return}
  if(id==='ssd'){ui.ssd=e.target.value;render();return}
  if(id==='z-ik'){const c=zCfg(true);c.interKnot=Math.max(1,Math.min(60,parseInt(e.target.value)||1));save('zzz');render();return}
+ if(id==='z-bat'){const c=zCfg(true);c.bat=Math.max(0,Math.min(240,parseInt(e.target.value)||0));c.batAt=Date.now();save('zzz');render();return}
  if(id==='z-aown'){zUi.own=e.target.value;render();return}
  if(id==='z-ark'){zUi.rk=e.target.value;render();return}
  if(id==='z-ael'){zUi.el=e.target.value;render();return}
@@ -4045,6 +4137,8 @@ document.addEventListener('click',e=>{
  if(a==='zbwant'){const c=zCfg(true);c.gacha=c.gacha||{};c.gacha.alvo=c.gacha.alvo===id?'':id;save('zzz');render();toast(c.gacha.alvo?'Banner marcado como objetivo':'Objetivo de banner removido');return}
  if(a==='zwishadd'){zOpenWishDlg();return}
  if(a==='zwishdel'){const c=zCfg(true);c.wish=Array.isArray(c.wish)?c.wish:[];const i=c.wish.findIndex(x=>x.id===id);if(i>=0){const [old]=c.wish.splice(i,1);save('zzz');render();toast('Removido da lista de desejos',()=>{c.wish.splice(i,0,old);save('zzz');render()})}return}
+ if(a==='zbatadd'){const c=zCfg(true),cur=zBatteryState().cur;c.bat=Math.max(0,Math.min(240,cur+(parseInt(b.dataset.v)||0)));c.batAt=Date.now();save('zzz');render();buzz(5);return}
+ if(a==='znh'){const c=zCfg(true);c.nhWk=b.dataset.wk;c.nhDone=Math.max(0,Math.min(3,parseInt(b.dataset.n)||0));save('zzz');render();buzz(5);return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
