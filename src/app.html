@@ -3375,6 +3375,24 @@ function zRelatorioView(){
   </section>
  </div>`;
 }
+async function zSyncNow(){
+ if(!window.MV||!MV.zzzSync){toast('A sincronização com a HoYoLAB só funciona com o app conectado ao servidor.');return}
+ if(zUi.syncing)return;
+ zUi.syncing=true;render();
+ try{
+  const r=await MV.zzzSync();
+  await connect();
+  zUi.syncing=false;render();
+  if(r.skipped)toast('Sincronizado há menos de 30 s. Dados já estão recentes.');
+  else if(r.busy)toast('Já há uma sincronização em andamento.');
+  else toast(`HoYoLAB sincronizada: ${r.agents||0} agentes${r.interKnot?' · Inter-Knot '+r.interKnot:''}`);
+ }catch(e){
+  zUi.syncing=false;
+  const c=zCfg(true);c.syncErr=e?.message||'Não consegui sincronizar com a HoYoLAB.';c.syncErrAt=Date.now();
+  save('zzz');render();
+  toast(c.syncErr);
+ }
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -3384,9 +3402,10 @@ function zVisao(){
   :empty('Marque os agentes que você possui na aba Agentes para acompanhar o progresso e o nível máximo.');
  return `
  <div class="zzz-ikbar">
-  <div style="flex:1 1 200px"><b>Nível da conta (Inter-Knot)</b><div class="meta">${esc(cap.patente)} · teto de nível atual: <b>Nv. ${cap.nivelMax}</b></div></div>
+  <div style="flex:1 1 200px"><b>Nível da conta (Inter-Knot)</b><div class="meta">${esc(cap.patente)} · teto de nível atual: <b>Nv. ${cap.nivelMax}</b>${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</div></div>
   <label style="display:flex;align-items:center;gap:8px;margin:0">IK <input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>
  </div>
+ ${cfg.syncErr?`<div class="banner no-print" style="margin-bottom:14px"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente normalmente.</span></div>`:''}
  <div class="fgrid">
   <section class="card fspan" style="--c:var(--amber)">
    <div class="figs">
@@ -3567,7 +3586,7 @@ V.zzz=()=>{
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['relatorio','Relatório']];
  const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
- return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
+ return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="zsync" ${zUi.syncing?'disabled':''}>${ic('sync')}${zUi.syncing?'Sincronizando…':'Sincronizar HoYoLAB'}</button><button type="button" class="btn sm no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
   <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
   ${body}
  </div>`;
@@ -3926,6 +3945,7 @@ document.addEventListener('click',e=>{
  if(a==='zsendfarm'){const tm=zTeams().find(x=>x.id===id);if(tm)zSendFarmTasks(tm,+b.dataset.days||1);return}
  if(a==='zcsv'){zExportCSV();return}
  if(a==='zprint'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80);return}
+ if(a==='zsync'){zSyncNow();return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}

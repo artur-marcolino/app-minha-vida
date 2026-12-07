@@ -15,7 +15,7 @@
 - [x] **Etapa 3:** aba `#zzz` (cor `--amber: #f28c38`), módulo `zzz` registrado em `MODS` (`src/app.html` e `src/worker.js`), catálogo de 65 agentes e 106 motores com imagens `.webp` e fallback neutro, cadastro manual completo, indicador de teto Inter-Knot e banners com contagem regressiva ao vivo.
 - [x] **Etapa 4:** criador de equipes de 3 agentes + Bangboo, metas de evolução configuráveis, cálculo de materiais faltantes agrupado por atividade (`farm.json`), rotina diária respeitando 240/300 bateria e envio para o módulo de Tarefas (hoje ou 7 dias, com Desfazer).
 - [x] **Etapa 5:** relatório exportável na aba Relatório com resumo da conta, tabela completa dos agentes possuídos, download em CSV (UTF-8 com BOM e separador `;` para Excel em PT-BR) e versão para impressão/PDF via `window.print` com `@media print` dedicado.
-- [ ] **Etapa 6:** sincronização HoYoLAB pelo Worker (`/api/zzz/sync` + cron diário).
+- [x] **Etapa 6:** sincronização HoYoLAB implementada no Worker (`src/zzz.js`, rota `POST /api/zzz/sync`, cron diário com intervalo de 20 h em `kv.zzz_sync` e ponte `MV.zzzSync()` em `public/api.js`), usando o algoritmo de assinatura `DS` (`salt=6s25p5ox5y14umn1p61aqyyvbvvl3lrt`) e rotas oficiais de `seriaati/genshin.py`. Segredos lidos apenas por `env.HOYOLAB_LTUID`, `env.HOYOLAB_LTOKEN` e `env.ZZZ_UID`; erros da HoYoLAB aparecem na aba sem travar a edição manual.
 - [ ] **Etapa 7:** melhorias adicionais (próximos banners, planejador de tiros, bateria/semana, inventário manual, discos 4+2, dicas de time/Bangboo, integração Hoje/Ctrl+K, histórico de sinais).
 - [ ] **Etapa 8:** testes de ponta a ponta (PC e celular 390 px) e atualização de `docs/FUNCIONALIDADES.md`, `docs/DADOS.md` e `docs/OPERACAO.md`.
 
@@ -63,4 +63,5 @@
 - **A CONFERIR (`banners.json`):** lista de agentes A em destaque (`agentesA`) das fases 1 e 2 da versão 3.4 não constava completa nas fontes secundárias — mantida vazia (`[]`) para conferência no anúncio oficial ou no jogo.
 - **A CONFERIR (`regras.json`):** datas de referência exatas da rotação quinzenal de Shiyu Defense (`2026-12-04`) e Deadly Assault (`2026-12-11`) — estimadas no ciclo alternado de sexta-feira às 04:00 (UTC-5); confirmar se não estão invertidas entre si.
 - **A CONFERIR (`farm.json`):** rendimentos médios exatos por carta de 20 bateria no nível máximo do Clube HIA (25.000 Denny, 7.500 EXP, ~1,3 roxo / 3 azuis / 6 verdes) e nomes exatos dos chefes semanais `110009` a `110012` (v2.x/3.x).
-- **A CONFERIR (`motores-obtencao.json`):** confirmar se algum motor A recente de assinatura ou evento já entrou em loja permanente após o patch original.
+- **Fontes Etapa 6 (HoYoLAB):** `genshin/utility/ds.py`, `genshin/utility/uid.py`, `genshin/constants.py`, `genshin/client/components/chronicle/zzz.py` e `genshin/models/zzz/` de `seriaati/genshin.py`. MD5 RFC 1321 em JS puro validado contra `node:crypto`.
+- **A CONFERIR (`src/zzz.js`):** testar o botão "Sincronizar HoYoLAB" com a conta real no `npm run dev` local (não foram lidos valores de `.dev.vars` nem disparadas chamadas reais à HoYoLAB fora do Worker).

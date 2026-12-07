@@ -10,6 +10,7 @@
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { HttpError } from './http.js';
 import { pcfg, contas, syncBank, rates } from './bank.js';
+import { zzzConfigured, syncZzz } from './zzz.js';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
@@ -33,6 +34,9 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(syncBank(env, { reason: 'cron' }).then(r => console.log('banco (agendado)', JSON.stringify({ ...r, added: r.added?.length || 0 })), e => console.error('banco (agendado)', e.message)));
+    if (zzzConfigured(env)) {
+      ctx.waitUntil(syncZzz(env, { reason: 'cron' }).then(r => console.log('zzz (agendado)', JSON.stringify(r)), e => console.error('zzz (agendado)', e.message)));
+    }
   },
 };
 
@@ -165,7 +169,7 @@ async function api(req, env, url) {
 
   if (p === '/api/me' && m === 'GET') {
     const o = await env.DB.prepare('SELECT email, name, calendar, refresh_token IS NOT NULL AS rt FROM owner WHERE id = 1').first();
-    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS) });
+    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env) });
   }
 
   if (p === '/api/docs' && m === 'GET') {
@@ -204,6 +208,11 @@ async function api(req, env, url) {
   if (p === '/api/bank/sync' && m === 'POST') {
     const r = await syncBank(env, { reason: 'manual' });
     return json({ ok: true, added: r.added || [], skipped: !!r.skipped, busy: !!r.busy, at: r.at || Date.now() });
+  }
+
+  if (p === '/api/zzz/sync' && m === 'POST') {
+    const r = await syncZzz(env, { reason: 'manual' });
+    return json(r);
   }
 
   const t = p.match(/^\/api\/tool\/(gcal|bank)\/([a-z_]+)$/);
