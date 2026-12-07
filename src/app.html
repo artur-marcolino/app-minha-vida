@@ -849,6 +849,22 @@ kbd{font:600 11px/1 Inter,system-ui,sans-serif;color:var(--ink3);border:.5px sol
 .zzz-dstep .b{margin-left:auto;font-size:12px;font-weight:650;color:var(--amber);white-space:nowrap;font-variant-numeric:tabular-nums}
 .zzz-fgrp{display:grid;gap:8px;margin-bottom:12px}
 .zzz-fgrp h4{margin:0;font-size:13.5px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zzz-twrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -6px;padding:0 6px}
+.zzz-tbl{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.zzz-tbl th,.zzz-tbl td{padding:9px 10px;text-align:left;border-bottom:.5px solid var(--line);white-space:nowrap}
+.zzz-tbl th{font-size:12px;font-weight:650;color:var(--ink3)}
+.zzz-tbl tbody tr:hover{background:rgb(255 255 255/.03)}
+.zzz-tbl .agcell{display:flex;align-items:center;gap:8px}
+@media print{
+ body{overflow:visible!important;background:#fff!important;color:#111!important;font-size:12px!important}
+ .mesh,.side,.tabbar,.fab,.zzz-tabs,.ph .act,.no-print{display:none!important}
+ .app{display:block!important;height:auto!important}
+ main{overflow:visible!important;padding:0!important}
+ .card{background:#fff!important;color:#111!important;border:1px solid #ccc!important;box-shadow:none!important;break-inside:avoid}
+ .ch h2,.zzz-tbl th,.zzz-tbl td,.meta,.sub,.fig .k,.fig .v{color:#111!important}
+ .zzz-badge{border:1px solid #888!important;background:#f4f4f4!important;color:#111!important}
+ .zzz-tbl th,.zzz-tbl td{border-bottom:1px solid #ddd!important;padding:6px 7px!important}
+}
 </style>
 </head>
 <body>
@@ -3303,6 +3319,62 @@ function zEquipesView(){
  </div>
  ${teams.length?tcards+detail:sec('Suas equipes','',empty('Crie sua primeira equipe de 3 agentes para calcular os materiais faltantes e gerar a rotina de farm diária.'),'amber')}`;
 }
+function zReportRows(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ return zOwnedAgs().map(r=>{
+  const a=ZD.agMap[r.aid];if(!a)return null;
+  const wp=r.wid?ZD.wpMap[r.wid]:null,sk=Array.isArray(r.sk)?r.sk:[1,1,1,1,1];
+  const lv=r.lv||1,atCap=lv>=cap.nivelMax;
+  const d4=r.d4?ZD.dsMap[r.d4]?.nome:'';const d2=r.d2?ZD.dsMap[r.d2]?.nome:'';
+  return {a,r,lv,atCap,cap:cap.nivelMax,el:a.elEsp||ZD.dados.elementos[a.el]?.nome||'',esp:ZD.dados.especialidades[a.esp]?.nome||'',fac:ZD.dados.faccoes[a.fac]?.nome||'',skStr:sk.join('/'),core:ZCORE[r.core||0],wpNome:wp?wp.nome:'—',wpLv:wp?(r.wlv||1):'',wpRef:wp?(r.wref||1):'',discos:[d4?'4× '+d4:'',d2?'2× '+d2:''].filter(Boolean).join(' + ')};
+ }).filter(Boolean).sort((x,y)=>(y.lv-x.lv)||(x.a.rank===y.a.rank?x.a.nome.localeCompare(y.a.nome,'pt-BR'):x.a.rank==='S'?-1:1));
+}
+function zExportCSV(){
+ const rows=zReportRows();
+ if(!rows.length){toast('Marque seus agentes na aba Agentes antes de exportar.');return}
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const head=['Agente','Rank','Atributo','Especialidade','Facção','Nível','Teto Inter-Knot','No Teto','Promoção','Mindscape','Núcleo','Habilidades (B/E/A/S/C)','Motor Equipado','Nível Motor','Refinamento','Discos'];
+ const lines=[head.map(q).join(';')];
+ for(const x of rows){
+  lines.push([x.a.nome,x.a.rank,x.el,x.esp,x.fac,x.lv,x.cap,x.atCap?'Sim':'Não',x.r.promo??zPromoForLv(x.lv-1),'M'+(x.r.mind||0),x.core,x.skStr,x.wpNome,x.wpLv,x.wpRef,x.discos].map(q).join(';'));
+ }
+ dl('\uFEFF'+lines.join('\r\n'),`zzz-relatorio-${today()}.csv`);
+ toast('Relatório CSV baixado');
+}
+function zRelatorioView(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rows=zReportRows();
+ const atCap=rows.filter(x=>x.atCap).length,sCnt=rows.filter(x=>x.a.rank==='S').length;
+ const avgLv=rows.length?(rows.reduce((s,x)=>s+x.lv,0)/rows.length).toFixed(1):'0';
+ return `<div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Relatório da conta ZZZ</h2><div class="x no-print">
+    <button type="button" class="btn sm" data-act="zcsv">${ic('imp')}Baixar CSV</button>
+    <button type="button" class="btn sm pri" data-act="zprint">${ic('print')}Imprimir / PDF</button>
+   </div></div>
+   <p class="meta" style="margin:0 0 12px">Gerado em ${new Date().toLocaleDateString('pt-BR')} · Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (${esc(cap.patente)} · teto Nv. ${cap.nivelMax})</p>
+   <div class="figs sm" style="margin-bottom:16px">
+    <div class="fig"><div class="k">Agentes possuídos</div><div class="v">${rows.length}</div></div>
+    <div class="fig"><div class="k">Agentes S</div><div class="v">${sCnt}</div></div>
+    <div class="fig"><div class="k">No teto do IK</div><div class="v" style="color:var(--mint)">${atCap}<span class="of">/ ${rows.length}</span></div></div>
+    <div class="fig"><div class="k">Nível médio</div><div class="v">${avgLv}</div></div>
+   </div>
+   ${rows.length?`<div class="zzz-twrap"><table class="zzz-tbl"><thead><tr>
+    <th>Agente</th><th>Rank</th><th>Atributo / Esp.</th><th>Nível</th><th>Status IK</th><th>Mind.</th><th>Núcleo</th><th>Habilidades</th><th>Motor</th>
+   </tr></thead><tbody>${rows.map(x=>`<tr>
+    <td><div class="agcell">${zImg(x.a.icone,x.a.nome,'sm',ZEL_COL[x.a.el],ZRK_COL[x.a.rank])}<b>${esc(x.a.nome)}</b></div></td>
+    <td><span class="zzz-rk" style="--rk:${ZRK_COL[x.a.rank]}">${x.a.rank}</span></td>
+    <td>${esc(x.el)} · ${esc(x.esp)}</td>
+    <td><b>Nv. ${x.lv}</b> <span class="meta">P${x.r.promo??zPromoForLv(x.lv-1)}</span></td>
+    <td><span class="zzz-badge ${x.atCap?'cap':'below'}">${x.atCap?'No teto':'Falta p/ '+x.cap}</span></td>
+    <td>M${x.r.mind||0}</td>
+    <td>${x.core}</td>
+    <td>${esc(x.skStr)}</td>
+    <td>${esc(x.wpNome)}${x.wpLv?` <span class="meta">Nv.${x.wpLv} R${x.wpRef}</span>`:''}</td>
+   </tr>`).join('')}</tbody></table></div>`
+   :empty('Nenhum agente marcado como possuído ainda. Marque seus agentes na aba Agentes para gerar o relatório.')}
+  </section>
+ </div>`;
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
@@ -3493,9 +3565,9 @@ V.zzz=()=>{
  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
- const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm']];
- const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zVisao();
- return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`)}
+ const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['relatorio','Relatório']];
+ const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
+ return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
   <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
   ${body}
  </div>`;
@@ -3852,6 +3924,8 @@ document.addEventListener('click',e=>{
  if(a==='zcafe'){const c=zCfg(true);c.cafe=c.cafe===false;save('zzz');render();return}
  if(a==='zmorefarm'){zUi.farmDays=90;render();return}
  if(a==='zsendfarm'){const tm=zTeams().find(x=>x.id===id);if(tm)zSendFarmTasks(tm,+b.dataset.days||1);return}
+ if(a==='zcsv'){zExportCSV();return}
+ if(a==='zprint'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80);return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
