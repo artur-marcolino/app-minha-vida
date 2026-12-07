@@ -3271,6 +3271,34 @@ function zSendFarmTasks(tm,maxDays){
   save('tasks');render();
  });
 }
+function zOpenInvDlg(teamId){
+ const cfg=zCfg(),inv=cfg.inv||{};
+ const tm=teamId?zTeams().find(x=>x.id===teamId):null;
+ const focusMats=tm?zTeamMats(tm):{};
+ const focusIds=Object.keys(focusMats);
+ const allIds=Object.keys(ZD.dados.materiais).sort((a,b)=>{
+  const fa=focusIds.includes(a)?0:1,fb=focusIds.includes(b)?0:1;
+  if(fa!==fb)return fa-fb;
+  return Number(a)-Number(b);
+ });
+ const showIds=focusIds.length?allIds.filter(id=>focusIds.includes(id)||Number(inv[id])>0||['10','300003','301003','100941'].includes(id)):allIds.slice(0,40);
+ $('#layer').innerHTML=sheet(`
+  <h2>Inventário de materiais</h2>
+  <p class="meta" style="margin:0">Informe quanto você já tem de cada material. A rotina de farm desconta automaticamente essas quantidades.${tm?' Mostrando primeiro os materiais usados por <b>'+esc(tm.nome)+'</b>.':''}</p>
+  <div style="display:grid;gap:8px;max-height:52vh;overflow:auto;padding-right:4px">
+   ${showIds.map(id=>{
+    const it=ZD.dados.materiais[id],need=focusMats[id]||0,have=Number(inv[id])||0;
+    return `<div class="zzz-mat" style="gap:10px">
+     ${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}
+     <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div>
+     ${need?`<div class="meta" style="font-size:11.5px">Time precisa: ${zFmtInt(need)}</div>`:''}</div>
+     <input type="number" name="m_${id}" min="0" max="99999999" value="${have}" style="width:96px;min-height:36px;padding:4px 8px;text-align:right" aria-label="${esc(it?.nome||id)}">
+    </div>`;
+   }).join('')}
+  </div>
+  <div class="btns"><button type="button" class="btn sm danger" data-act="zinvclear">Zerar inventário</button><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar inventário</button></div>
+ `,'Inventário de materiais','form','data-form="zinv"','wide');
+}
 function zEquipesView(){
  const teams=zTeams(),cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  if(!zUi.teamSel&&teams.length)zUi.teamSel=teams[0].id;
@@ -3293,6 +3321,7 @@ function zEquipesView(){
   <div class="fgrid">
    <section class="card fspan" style="--c:var(--amber)">
     <div class="ch"><h2>Rotina de farm · ${esc(sel.nome)}</h2><div class="x">
+     <button type="button" class="btn sm" data-act="zinv" data-id="${esc(sel.id)}">Meu inventário${Object.values(cfg.inv||{}).filter(v=>v>0).length?' ('+Object.values(cfg.inv||{}).filter(v=>v>0).length+')':''}</button>
      <button type="button" class="btn sm" data-act="zcafe" aria-pressed="${cafeOn}">${cafeOn?'Com café (300 bat./dia)':'Só natural (240 bat./dia)'}</button>
      <button type="button" class="btn sm pri" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="1">${ic('tarefas')}Enviar hoje p/ Tarefas</button>
      <button type="button" class="btn sm" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="7">Enviar 7 dias</button>
@@ -4139,6 +4168,8 @@ document.addEventListener('click',e=>{
  if(a==='zwishdel'){const c=zCfg(true);c.wish=Array.isArray(c.wish)?c.wish:[];const i=c.wish.findIndex(x=>x.id===id);if(i>=0){const [old]=c.wish.splice(i,1);save('zzz');render();toast('Removido da lista de desejos',()=>{c.wish.splice(i,0,old);save('zzz');render()})}return}
  if(a==='zbatadd'){const c=zCfg(true),cur=zBatteryState().cur;c.bat=Math.max(0,Math.min(240,cur+(parseInt(b.dataset.v)||0)));c.batAt=Date.now();save('zzz');render();buzz(5);return}
  if(a==='znh'){const c=zCfg(true);c.nhWk=b.dataset.wk;c.nhDone=Math.max(0,Math.min(3,parseInt(b.dataset.n)||0));save('zzz');render();buzz(5);return}
+ if(a==='zinv'){zOpenInvDlg(id);return}
+ if(a==='zinvclear'){const c=zCfg(true),old=Object.assign({},c.inv||{});c.inv={};save('zzz');closeLayer();render();toast('Inventário zerado',()=>{c.inv=old;save('zzz');render()});return}
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -4195,6 +4226,10 @@ document.addEventListener('submit',e=>{
   const ex=c.wish.find(x=>x.tipo===tipo&&x.itemId===itemId);
   if(ex){ex.prio=prio;ex.nota=nota}else c.wish.push({id:uid(),tipo,itemId,prio,nota});
   save('zzz');closeLayer();render();toast('Adicionado à lista de desejos');return}
+ if(f.dataset.form==='zinv'){
+  const fd=new FormData(f),c=zCfg(true);c.inv=Object.assign({},c.inv||{});
+  for(const[k,v]of fd.entries()){if(!k.startsWith('m_'))continue;const id=k.slice(2),n=Math.max(0,parseInt(v)||0);if(n>0)c.inv[id]=n;else delete c.inv[id]}
+  save('zzz');closeLayer();render();toast('Inventário salvo; rotina de farm recalculada');return}
  if(f.dataset.form==='ng'){
   const d=Object.fromEntries(new FormData(f)),name=String(d.name||'').trim().replace(/\s+/g,' ').slice(0,40),color=GCOL.some(c=>c[0]===d.color)?d.color:'lav',gid=f.dataset.id;
   if(!name){toast('Dê um nome ao grupo');const el=f.querySelector('#ng-name');el&&el.focus();return}
