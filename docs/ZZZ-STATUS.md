@@ -11,7 +11,7 @@
 
 - [x] **Preparação:** commit inicial de trabalho pendente (`wip: antes do hub zzz`), criação da branch `zzz-hub`, leitura de toda a documentação e atualização da exceção de imagens no `CLAUDE.md`.
 - [x] **Etapa 1:** script `tools/zzz-dados.mjs` + geração de `public/zzz/dados.json` (146,8 KB, versão 3.4) e `public/zzz/img/` (412 imagens `.webp`, 4,24 MB, 0 faltando).
-- [ ] **Etapa 2:** arquivos manuais em `public/zzz/` (`banners.json`, `motores-obtencao.json`, `farm.json`, `regras.json`).
+- [x] **Etapa 2:** arquivos manuais criados e validados em `public/zzz/` (`banners.json`, `motores-obtencao.json`, `farm.json`, `regras.json`).
 - [ ] **Etapa 3:** aba `#zzz`, catálogo de agentes/motores, cadastro manual no módulo `zzz`, indicador Inter-Knot e banner com contagem regressiva.
 - [ ] **Etapa 4:** criador de equipes, cálculo de materiais faltantes e rotina de farm integrada às Tarefas.
 - [ ] **Etapa 5:** relatório exportável (CSV e impressão/PDF via `window.print`).
@@ -36,8 +36,29 @@
 - **Imagens**: baixadas de `https://static.nanoka.cc/assets/zzz/*.webp` e redimensionadas com Pillow (`<= 128 px` para ícones, `<= 512 px` para retratos) em `public/zzz/img/` (412 arquivos, 4,24 MB, 0 faltando). Download incremental: re-execuções só baixam imagens novas.
 - **Atributos e especialidades na v3.4**: além dos 5 atributos iniciais (Físico, Fogo, Gelo, Elétrico, Éter), a v3.4 inclui Vento (`204`) e Lumifluxo (`300`), além dos sub-atributos especiais (Frost, Auric Ink, Genesis Flare) e das especialidades Ruptura (`6`) e Armeiro (`7`). Todos foram mapeados dinamicamente.
 
+### Etapa 2 — Regras, banners, farm e obtenção de motores
+- **`public/zzz/regras.json`**:
+  - Teto de nível de agente por Inter-Knot: IK 1–19 → Nv. 20, IK 20–29 → Nv. 30, IK 30–39 → Nv. 40, IK 40–49 → Nv. 50, IK 50–60 → Nv. 60 (fontes: Wiki Fandom ZZZ, Icy Veins, GameMarket, OneEsports; no jogo cada degrau também exige a missão de patente de Proxy).
+  - Custos de bateria: Combat Simulation 20 por carta (até 5 cartas = 100), Expert Challenge 40, Routine Cleanup 60, Notorious Hunt 3 grátis/semana e 60 para extras (fontes: Wiki Fandom ZZZ, Icy Veins).
+  - Bateria máxima: 240, recarga 1 a cada 6 min (240 naturais/dia + 60 do café diário).
+  - Reset diário/semanal: 04:00 no horário do servidor América (UTC-5 = 06:00 BRT), semanal na segunda-feira.
+  - Gacha: 160 Polychromes/tiro, hard pity 90 (agente) / 80 (motor), soft pity 74 / 65.
+- **`public/zzz/banners.json`**:
+  - Versão 3.4 Fase 1 (02/12/2026 a 12/01/2027 14:59 UTC-5): Alvorada/Sunbringer (`1601`) + Miragem Incendiária (`14160`), Robin (`1661`, também grátis por evento de login) + Gramofonia Estelar (`14166`).
+  - Versão 3.4 Fase 2 (01/01/2027 12:00 a 21/01/2027 14:59 UTC-5): Kafka (`1651`) + Sinfonia Aracnídea (`14165`); reprise de Alice (`1401`) + Forja das Dez Direções (`14140`) até 12/01/2027 14:59 UTC-5.
+  - Fontes: `docs/fontes-de-dados-hub-zzz.md` (timesaver.gg), Prydwen e relatórios da v3.4.
+- **`public/zzz/motores-obtencao.json`**:
+  - Todos os 106 motores classificados em 6 categorias: Banner Exclusivo (46), Estável e Loja (6), Busca de Sinal — assinaturas A (13), Oficina Box Galaxy e Sinais (27, sendo 11 A + 16 B), Passe de Batalha — New Eridu City Fund Nv. 30 (7), Evento Limitado (7).
+  - Fontes: Wiki Fandom ZZZ, Icy Veins, Prydwen e anúncios oficiais da HoYoverse para os eventos de cada versão.
+- **`public/zzz/farm.json`**:
+  - Mapeamento por faixa de ID cobrindo todos os 101 materiais de `dados.json` (Denny, EXP de agente/motor, selos de promoção, chips de habilidade, componentes de motor, Higher Dimensional Data, chefes semanais da Caça Notória, Hamster Cage Pass e Discos).
+  - Fontes: Wiki Fandom ZZZ e Icy Veins (guia Agent Leveling).
+
 ---
 
 ## Itens "A CONFERIR" e pendências
 
-*(Nenhum até o momento.)*
+- **A CONFERIR (`banners.json`):** lista de agentes A em destaque (`agentesA`) das fases 1 e 2 da versão 3.4 não constava completa nas fontes secundárias — mantida vazia (`[]`) para conferência no anúncio oficial ou no jogo.
+- **A CONFERIR (`regras.json`):** datas de referência exatas da rotação quinzenal de Shiyu Defense (`2026-12-04`) e Deadly Assault (`2026-12-11`) — estimadas no ciclo alternado de sexta-feira às 04:00 (UTC-5); confirmar se não estão invertidas entre si.
+- **A CONFERIR (`farm.json`):** rendimentos médios exatos por carta de 20 bateria no nível máximo do Clube HIA (25.000 Denny, 7.500 EXP, ~1,3 roxo / 3 azuis / 6 verdes) e nomes exatos dos chefes semanais `110009` a `110012` (v2.x/3.x).
+- **A CONFERIR (`motores-obtencao.json`):** confirmar se algum motor A recente de assinatura ou evento já entrou em loja permanente após o patch original.

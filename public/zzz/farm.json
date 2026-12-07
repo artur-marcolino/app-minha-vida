@@ -1,0 +1,122 @@
+{
+  "versao": "3.4",
+  "fontes": {
+    "denny": {
+      "nome": "Simulação de Combate (HIA) — Denny",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Investigação Básica",
+      "bateria": 20,
+      "rendimento": 25000,
+      "unidade": "Denny por carta (20 bateria)",
+      "dica": "Também obtido em missões diárias, Hollow Zero, Loja de Vídeo e troca de Sinais."
+    },
+    "exp_agente": {
+      "nome": "Simulação de Combate (HIA) — EXP de Agente",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Investigação Básica",
+      "bateria": 20,
+      "rendimento": 7500,
+      "unidade": "EXP por carta (~2,5 Registros Sênior)",
+      "dica": "Cada carta custa 20 bateria (até 5 cartas = 100 bateria por luta)."
+    },
+    "exp_motor": {
+      "nome": "Simulação de Combate (HIA) — EXP de Motor",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Investigação Básica",
+      "bateria": 20,
+      "rendimento": 7500,
+      "unidade": "EXP por carta (~2,5 Módulos de Energia)",
+      "dica": "Cada carta custa 20 bateria (até 5 cartas = 100 bateria por luta)."
+    },
+    "selo_promocao": {
+      "nome": "Simulação de Combate (HIA) — Promoção de Agente",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Promoção de Agente",
+      "bateria": 20,
+      "rendimentoPorTier": { "1": 6, "2": 3, "3": 1.3 },
+      "unidade": "por carta (20 bateria; craft 3:1 entre raridades)",
+      "dica": "Escolha o cartão da especialidade do agente. Dá para combinar 3 inferiores em 1 superior na bancada."
+    },
+    "chip_habilidade": {
+      "nome": "Simulação de Combate (HIA) — Habilidades de Agente",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Habilidades de Agente",
+      "bateria": 20,
+      "rendimentoPorTier": { "1": 6, "2": 3, "3": 1.3 },
+      "unidade": "por carta (20 bateria; craft 3:1 entre raridades)",
+      "dica": "Escolha o cartão do atributo do agente. Também pode vir na Loja de Vídeo."
+    },
+    "comp_motor": {
+      "nome": "Simulação de Combate (HIA) — Modificação de Motor",
+      "modo": "Combat Simulation",
+      "local": "Clube HIA · Modificação de Motor",
+      "bateria": 20,
+      "rendimentoPorTier": { "1": 6, "2": 3, "3": 1.3 },
+      "unidade": "por carta (20 bateria; craft 3:1 entre raridades)",
+      "dica": "Escolha o cartão da especialidade do motor. Craft 3:1 disponível na bancada."
+    },
+    "expert_challenge": {
+      "nome": "Desafio de Especialista (HIA)",
+      "modo": "Expert Challenge",
+      "local": "Clube HIA · Desafio de Especialista",
+      "bateria": 40,
+      "rendimento": 5,
+      "unidade": "unidades por luta (40 bateria no Nv. 60)",
+      "dica": "Cada material de núcleo roxo (Higher Dimensional Data) cai de um chefe específico no Desafio de Especialista."
+    },
+    "notorious_hunt": {
+      "nome": "Caça Notória (Chefe Semanal)",
+      "modo": "Notorious Hunt",
+      "local": "Posto Scott · Caça Notória",
+      "bateria": 0,
+      "bateriaExtra": 60,
+      "gratisPorSemana": 3,
+      "rendimento": 1,
+      "unidade": "1 unidade por luta (3 grátis/semana; extras custam 60 bateria)",
+      "dica": "Faça primeiro as 3 lutas grátis da semana. Se precisar de mais na mesma semana, use Perseguição às Profundezas (60 bateria)."
+    },
+    "hamster_cage": {
+      "nome": "Eventos e Passe de Batalha",
+      "modo": "Especial",
+      "local": "Eventos limitados e Fundo da Cidade de Nova Eridu",
+      "bateria": 0,
+      "farmavel": false,
+      "unidade": "item limitado (não consome bateria)",
+      "dica": "Item raro usado apenas do nível 11 para 12 de habilidades. Guarde para as habilidades principais."
+    },
+    "discos": {
+      "nome": "Limpeza de Rotina (Discos)",
+      "modo": "Routine Cleanup",
+      "local": "Posto Scott · Limpeza de Rotina",
+      "bateria": 60,
+      "rendimento": 2,
+      "unidade": "discos S por luta (60 bateria)",
+      "dica": "Também é possível sintonizar discos específicos na loja Bardic Needle na 6ª Rua."
+    }
+  },
+  "porFaixaId": [
+    { "exato": 10, "fonte": "denny" },
+    { "exato": 100941, "fonte": "hamster_cage" },
+    { "min": 300001, "max": 300003, "fonte": "exp_agente" },
+    { "min": 301001, "max": 301003, "fonte": "exp_motor" },
+    { "min": 100110, "max": 100199, "fonte": "chip_habilidade" },
+    { "min": 100210, "max": 100299, "fonte": "selo_promocao" },
+    { "min": 101010, "max": 101099, "fonte": "comp_motor" },
+    { "min": 110500, "max": 110599, "fonte": "expert_challenge" },
+    { "min": 110000, "max": 110099, "fonte": "notorious_hunt" }
+  ],
+  "chefes": {
+    "110001": "Dead End Butcher (Caça Notória)",
+    "110002": "Unknown Corruption Complex (Caça Notória)",
+    "110003": "Twin Marionettes (Caça Notória)",
+    "110004": "Corrupted Overlord - Pompey (Caça Notória)",
+    "110005": "Sacrifice - Bringer (Caça Notória)",
+    "110006": "Miasma Priest (Caça Notória)",
+    "110007": "Miasmic Fiend (Caça Notória)",
+    "110008": "Wandering Hunter (Caça Notória)",
+    "110009": "Chefe Semanal v2.x/3.x — conferir nome no jogo",
+    "110010": "Chefe Semanal v3.x — conferir nome no jogo",
+    "110011": "Chefe Semanal v3.x — conferir nome no jogo",
+    "110012": "Chefe Semanal v3.x — conferir nome no jogo"
+  }
+}
