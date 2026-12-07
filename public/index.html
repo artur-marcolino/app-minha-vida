@@ -3308,6 +3308,13 @@ function zOpenInvDlg(teamId){
   <div class="btns"><button type="button" class="btn sm danger" data-act="zinvclear">Zerar inventário</button><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar inventário</button></div>
  `,'Inventário de materiais','form','data-form="zinv"','wide');
 }
+function zCheckAdditional(ag,squad){
+ const c=ag?.adicional;
+ if(!c)return {active:false,unknown:true,texto:''};
+ const others=(squad||[]).filter(x=>x&&x.id!==ag.id);
+ const hit=others.some(o=>(c.sameEl&&o.el===ag.el)||(c.sameFac&&o.fac===ag.fac)||(c.esps?.length&&c.esps.includes(o.esp))||(c.els?.length&&c.els.includes(o.el)));
+ return {active:hit,unknown:!c.sameEl&&!c.sameFac&&!(c.esps?.length)&&!(c.els?.length),texto:c.texto||''};
+}
 function zEquipesView(){
  const teams=zTeams(),cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  if(!zUi.teamSel&&teams.length)zUi.teamSel=teams[0].id;
@@ -3318,16 +3325,32 @@ function zEquipesView(){
   const alv=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
   return `<div class="zzz-tcard${sel&&sel.id===tm.id?' sel':''}" data-act="ztmsel" data-id="${esc(tm.id)}">
    <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(tm.nome)}</b><button type="button" class="btn sm" data-act="ztmedit" data-id="${esc(tm.id)}">Editar</button></div>
-   <div class="zzz-tslots">${ags.map(a=>{const rec=zAgRec(a.id);return `<div class="zzz-tslot">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div style="min-width:0"><div class="zzz-nm">${esc(a.nome)}</div><div class="meta" style="font-size:11.5px">${rec?.owned?'Nv. '+(rec.lv||1):'Planejado'}</div></div></div>`}).join('')||'<span class="meta">Sem agentes</span>'}</div>
-   <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${bb?`<span>Bangboo: <b>${esc(bb.nome)}</b></span> · `:''}<span>Meta: Nv. ${alv.lv} · Hab. ${alv.sk} · Núcleo ${ZCORE[alv.core??6]}</span></div>
+   <div class="zzz-tslots">${ags.map(a=>{const rec=zAgRec(a.id),sy=zCheckAdditional(a,ags);return `<div class="zzz-tslot">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div style="min-width:0"><div class="zzz-nm">${esc(a.nome)}</div><div class="meta" style="font-size:11.5px">${rec?.owned?'Nv. '+(rec.lv||1):'Planejado'}${!sy.unknown?` · <span style="color:${sy.active?'var(--mint)':'var(--crimson)'}">${sy.active?'Adic. ativa':'Inativa'}</span>`:''}</div></div></div>`}).join('')||'<span class="meta">Sem agentes</span>'}</div>
+   <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${bb?`<span style="display:inline-flex;align-items:center;gap:6px">${bb.icone?`<img src="/zzz/img/${esc(bb.icone)}" alt="${esc(bb.nome)}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">`:''}<b>${esc(bb.nome)}</b></span> · `:''}<span>Meta: Nv. ${alv.lv} · Hab. ${alv.sk} · Núcleo ${ZCORE[alv.core??6]}</span></div>
   </div>`}).join('')}</div>`:'';
  let detail='';
  if(sel){
   const mats=zTeamMats(sel),plan=zBuildFarmPlan(mats);
   const showDays=plan.days.slice(0,zUi.farmDays||7),cafeOn=cfg.cafe!==false;
   const ags=(sel.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  const bb=sel.bb?ZD.bbMap[sel.bb]:null;
+  const synHtml=`<section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Sinergia da equipe e Bangboo</h2><div class="x">${ags.every(a=>zCheckAdditional(a,ags).active)?'<span class="zzz-badge cap">Todas as habilidades adicionais ativas</span>':'<span class="zzz-badge below">Confira as habilidades inativas</span>'}</div></div>
+   <div style="display:grid;gap:8px">
+    ${ags.map(a=>{const sy=zCheckAdditional(a,ags);return `<div class="row" style="min-height:42px;padding:6px 8px">
+     ${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}
+     <div class="grow" style="min-width:0"><span class="ttl">${esc(a.nome)}</span><div class="meta">${esc(sy.texto||'Condição não identificada')}</div></div>
+     ${sy.unknown?'<span class="zzz-badge">Verificar</span>':`<span class="zzz-badge ${sy.active?'cap':'below'}">${sy.active?'Ativa':'Inativa'}</span>`}
+    </div>`}).join('')}
+    ${bb?`<div class="row" style="min-height:42px;padding:6px 8px;border-top:.5px solid var(--line);border-radius:0;margin-top:4px;padding-top:10px">
+     ${zImg(bb.icone,bb.nome,'sm','#f2a83b',ZRK_COL[bb.rank])}
+     <div class="grow" style="min-width:0"><span class="ttl">Bangboo: ${esc(bb.nome)} <span class="zzz-rk" style="--rk:${ZRK_COL[bb.rank]};margin-left:4px">${bb.rank}</span></span>${bb.desc?`<div class="meta">${esc(bb.desc)}</div>`:''}</div>
+    </div>`:''}
+   </div>
+  </section>`;
   detail=`
   <div class="fgrid">
+   ${synHtml}
    <section class="card fspan" style="--c:var(--amber)">
     <div class="ch"><h2>Rotina de farm · ${esc(sel.nome)}</h2><div class="x">
      <button type="button" class="btn sm" data-act="zinv" data-id="${esc(sel.id)}">Meu inventário${Object.values(cfg.inv||{}).filter(v=>v>0).length?' ('+Object.values(cfg.inv||{}).filter(v=>v>0).length+')':''}</button>
