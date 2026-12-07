@@ -1,0 +1,50 @@
+[
+  {
+    "id": "3.4-1a",
+    "versao": "3.4",
+    "fase": "Fase 1",
+    "titulo": "Alvorada (Sunbringer)",
+    "inicio": "2026-12-02T11:00:00-05:00",
+    "fim": "2027-01-12T14:59:00-05:00",
+    "agentesS": [1601],
+    "agentesA": [],
+    "motoresS": [14160],
+    "nota": "Novo agente S de Fogo (Genesis Flare) · Armeiro."
+  },
+  {
+    "id": "3.4-1b",
+    "versao": "3.4",
+    "fase": "Fase 1",
+    "titulo": "Robin (Especial)",
+    "inicio": "2026-12-02T11:00:00-05:00",
+    "fim": "2027-01-12T14:59:00-05:00",
+    "agentesS": [1661],
+    "agentesA": [],
+    "motoresS": [14166],
+    "nota": "Também disponível gratuitamente por login no evento da 3.4."
+  },
+  {
+    "id": "3.4-2a",
+    "versao": "3.4",
+    "fase": "Fase 2",
+    "titulo": "Kafka",
+    "inicio": "2027-01-01T12:00:00-05:00",
+    "fim": "2027-01-21T14:59:00-05:00",
+    "agentesS": [1651],
+    "agentesA": [],
+    "motoresS": [14165],
+    "nota": "Novo agente S Elétrico · Anomalia."
+  },
+  {
+    "id": "3.4-2b",
+    "versao": "3.4",
+    "fase": "Fase 2 (Reprise)",
+    "titulo": "Alice (Reprise)",
+    "inicio": "2027-01-01T12:00:00-05:00",
+    "fim": "2027-01-12T14:59:00-05:00",
+    "agentesS": [1401],
+    "agentesA": [],
+    "motoresS": [14140],
+    "nota": "Reprise do agente S Físico · Anomalia."
+  }
+]

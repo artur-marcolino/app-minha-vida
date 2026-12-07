@@ -41,7 +41,7 @@ npx wrangler d1 execute minha-vida --remote --command "SELECT count(*) AS aparel
 
 A lista válida fica em `MODS`, nos dois lados:
 
-- **`src/worker.js`:** `notes, events, tasks, tx, bills, habits, decks, cards, revlog, hist, bank, prefs`.
+- **`src/worker.js`:** `notes, events, tasks, tx, bills, habits, decks, cards, revlog, hist, bank, prefs, zzz`.
 - **`src/app.html`:** os mesmos, menos `bank` e `prefs`, que o app trata à parte.
 - **`CORE`** (`src/app.html`): os 6 módulos originais. Ele decide se uma cópia local ou um backup é válido. Os módulos mais novos são criados vazios se faltarem (`fixS()`).
 
@@ -163,6 +163,32 @@ O app lê esse doc com `bankFrom()`. Quem preenche o `bank` é o servidor, com `
 ```js
 { img: 'data:image/jpeg;base64,...' }   // a imagem da mascote escolhida pelo usuário (até ~900 KB)
 ```
+
+### `zzz` (Zenless Zone Zero)
+Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para funcionar nativamente com o merge de 3 vias (`merge3`) e com `casDoc` do Worker:
+```js
+// 1) Configuração geral, bateria, inventário, gacha, desejos e histórico (id fixo 'cfg'):
+{ id: 'cfg', interKnot: 50, bat: 180, batAt: <ms>, cafe: true, nhWk?: '<ms>', nhDone?: 0..3,
+  syncAt?: <ms>, syncErr?: '', syncNote?: { bat, batMax, restoreSec, vit, vitMax, at },
+  gacha: { poly, tapes, pity, guar, interKnotPass, alvo },
+  wish: [{ id, tipo: 'ag' | 'wp', itemId, prio: 1 | 2 | 3, nota }],
+  inv: { '<materialId>': <quantidade> },
+  pulls: [{ id, tp: 2001 | 3001 | 1001 | 5001, rk: 'S' | 'A' | 'B', nm, tm, itemId }] }
+
+// 2) Agente cadastrado ou sincronizado (um por agente):
+{ id: 'ag:<agentId>', tipo: 'ag', aid: <id>, owned: boolean, lv: 1..60, promo: 0..5, mind: 0..6,
+  sk: [básico, esquiva, assistência, especial, cadeia], core: 0..6,
+  wid: <motorId>, wlv: 1..60, wref: 1..5,
+  d4?: <suitId>, d2?: <suitId>, d4g?: <suitId>, d2g?: <suitId>, dst?: 'andamento' | 'pronto' }
+
+// 3) Motor (W-Engine) no inventário:
+{ id: 'wp:<weaponId>', tipo: 'wp', wid: <id>, owned: boolean, lv: 1..60, ref: 1..5, qty: 1..20 }
+
+// 4) Equipe montada:
+{ id: 'tm:<uid>', tipo: 'tm', nome, ags: [<agentId>, ...], bb: <bangbooId>,
+  alvos: { lv: 1..60, sk: 1..12, core: 0..6, wlv: 1..60 } }
+```
+Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`). No `kv` do servidor, a sincronização usa as chaves `zzz_sync` e `zzz_lock`.
 
 ## Chaves do navegador (localStorage)
 

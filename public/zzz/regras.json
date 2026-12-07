@@ -1,0 +1,52 @@
+{
+  "versao": "3.4",
+  "tetoNivelInterKnot": [
+    { "minIk": 1, "maxIk": 19, "nivelMax": 20, "patente": "Proxy Novato" },
+    { "minIk": 20, "maxIk": 29, "nivelMax": 30, "patente": "Proxy Certificado" },
+    { "minIk": 30, "maxIk": 39, "nivelMax": 40, "patente": "Proxy Sênior" },
+    { "minIk": 40, "maxIk": 49, "nivelMax": 50, "patente": "Proxy Mestre" },
+    { "minIk": 50, "maxIk": 60, "nivelMax": 60, "patente": "Proxy Lendário" }
+  ],
+  "nivelMaxConta": 60,
+  "bateria": {
+    "maximo": 240,
+    "recargaMinutos": 6,
+    "diariaNatural": 240,
+    "cafeDiario": 60
+  },
+  "reset": {
+    "servidor": "América (UTC-5)",
+    "utcOffsetHoras": -5,
+    "diarioHoraServidor": 4,
+    "semanalDiaSemana": 1,
+    "semanalHoraServidor": 4,
+    "shiyuReferenciaIso": "2026-12-04T04:00:00-05:00",
+    "shiyuCicloDias": 14,
+    "deadlyAssaultReferenciaIso": "2026-12-11T04:00:00-05:00",
+    "deadlyAssaultCicloDias": 14
+  },
+  "desafiosBateria": {
+    "combatSimulationCarta": 20,
+    "combatSimulationMaxCartas": 5,
+    "expertChallenge": 40,
+    "routineCleanup": 60,
+    "notoriousHuntGratisSemana": 3,
+    "notoriousHuntExtra": 60
+  },
+  "gacha": {
+    "custoTiro": 160,
+    "pityS": 90,
+    "softPityS": 74,
+    "pityA": 10,
+    "pityMotorS": 80,
+    "softPityMotorS": 65
+  },
+  "expPorItem": {
+    "300001": 100,
+    "300002": 600,
+    "300003": 3000,
+    "301001": 100,
+    "301002": 600,
+    "301003": 3000
+  }
+}
