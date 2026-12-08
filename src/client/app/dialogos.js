@@ -67,8 +67,9 @@ export function toast(msg,undo,mood){
  clearTimeout(undoT);const el=document.createElement('div');el.className='toast glass'+(mood?' m':'');el.setAttribute('role','status');
  el.innerHTML=`${mood?mascot(mood,40):''}<span class="tx"></span>${undo?'<button type="button">Desfazer</button>':''}`;el.querySelector('.tx').textContent=msg;
  document.querySelectorAll('.toast').forEach(t=>t.remove());document.body.appendChild(el);
- if(undo)el.querySelector('button').onclick=()=>{undo();el.remove()};
- undoT=setTimeout(()=>el.remove(),mood?3600:5000);
+ const bye=()=>{if(!el.isConnected)return;if(reduce.matches){el.remove();return}el.classList.add('out');setTimeout(()=>el.remove(),220)};
+ if(undo)el.querySelector('button').onclick=()=>{undo();bye()};
+ undoT=setTimeout(bye,mood?3600:5000);
 }
 export function burst(el,color,n=10){
  if(reduce.matches||!el)return;

@@ -54,6 +54,6 @@ export function __init_gestos() {
  document.addEventListener('pointerup',swEnd);
  document.addEventListener('pointercancel',swEnd);
  document.addEventListener('click',e=>{const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}},true);
- addEventListener('hashchange',()=>{if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0})});
+ addEventListener('hashchange',()=>{if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0},'page')});
  addEventListener('popstate',()=>{if(SQ)sClose(true)});
 }

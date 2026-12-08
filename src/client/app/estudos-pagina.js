@@ -42,9 +42,9 @@ export function __init_estudos_pagina() {
   const btn=`<button class="btn" data-act="simp">${ic('imp')}Importar</button><button class="btn" data-act="sdeck">${ic('plus')}Baralho</button><button class="btn pri dk" data-act="scard">${ic('plus')}Card</button>`;
   const head=ph('Estudos','Cards que voltam na hora certa para você lembrar por mais tempo.',btn);
   if(!S.decks.length)return `<div class="wrap">${head}${sEmpty()}</div>`;
-  const tabs=`<div class="seg stabs" role="group" aria-label="Ver">${[['hub','Visão geral'],['cards',`Cards<span class="of">${S.cards.length}</span>`],['stats','Estatísticas']].map(([v,l])=>`<button type="button" data-act="stab" data-v="${v}" aria-pressed="${(ui.est||'hub')===v}">${l}</button>`).join('')}</div>`;
-  if(ui.est==='cards')return `<div class="wrap">${head}${tabs}<div class="fgrid hub">${sBrowse()}</div></div>`;
-  if(ui.est==='stats')return `<div class="wrap">${head}${tabs}${sStats()}</div>`;
+  const tabs=`<div class="seg stabs" role="group" aria-label="Ver">${[['hub','Visão geral'],['cards',`Cards<span class="of">${S.cards.length}</span>`],['stats','Estatísticas']].map(([v,l])=>{const on=(ui.est||'hub')===v;return `<button type="button" data-act="stab" data-v="${v}" aria-pressed="${on}">${on?'<span class="seg-pill"></span>':''}<span>${l}</span></button>`}).join('')}</div>`;
+  if(ui.est==='cards')return `<div class="wrap">${head}${tabs}<div class="fgrid hub tpanel">${sBrowse()}</div></div>`;
+  if(ui.est==='stats')return `<div class="wrap">${head}${tabs}<div class="tpanel">${sStats()}</div></div>`;
   const ids=allIds(),q=sCnt(ids),done=sDone(),pd=sPerDay(),streak=sStreak(pd),l30=sLog(30),ret=l30.rv?Math.round(l30.rok/l30.rv*100):null;
   const est=Math.max(1,Math.ceil(q.tot*sSec()/60)),day=sday(),end=dstart(addDays(day,1));
   let mood='happy',say;
@@ -71,7 +71,7 @@ export function __init_estudos_pagina() {
    <div class="figs sm" style="margin-top:14px"><div class="fig"><div class="k">Acertos nas revisões</div><div class="v">${ret==null?'—':ret+'%'}</div></div><div class="fig"><div class="k">Cards jovens</div><div class="v">${l30.ry?Math.round(l30.ryok/l30.ry*100)+'%':'—'}</div></div><div class="fig"><div class="k">Cards maduros</div><div class="v">${l30.rv-l30.ry?Math.round((l30.rok-l30.ryok)/(l30.rv-l30.ry)*100)+'%':'—'}</div></div></div>
    <p class="meta small">O app mira em ${Math.round(DOPT.ret*100)}% de acertos (dá para mudar nas opções de cada baralho). Bem abaixo disso, vale criar cards mais simples.</p>`:'<p class="meta">Aparece depois das primeiras revisões.</p>';
   const [heat]=sHeat(pd);
-  return `<div class="wrap">${head}${tabs}<div class="fgrid hub">${sum}
+  return `<div class="wrap">${head}${tabs}<div class="fgrid hub tpanel">${sum}
   ${sec('Baralhos',`<span class="cnt">${S.decks.length}</span>`,`<div class="dks">${decks}</div><p class="meta small">${SCOL.map(([k,c,l])=>`<span class="sk" style="--c:var(--${c})">${l}</span>`).join(' · ')}: o que cada baralho tem para hoje.</p>`,'mint','fspan')}
   ${sec('Revisões','<span class="cnt">últimos 30 dias</span>',sBars(past,ptip,plb,'Cards revisados por dia nos últimos 30 dias',29),'mint')}
   ${sec('Previsão','<span class="cnt">próximos 30 dias</span>',sBars(fc,ftip,['hoje',fdate(addDays(day,15)),fdate(addDays(day,29))],'Cards que vencem por dia nos próximos 30 dias',0)+`<p class="meta small">${fsum} ${pl(fsum,'card')} nos próximos 7 dias, fora hoje.</p>`,'azure')}

@@ -70,7 +70,7 @@ export function __init_eventos() {
   if(a==='edit')return openForm(mod,id);
   if(a==='close')return closeLayer();
   /* estudos */
-  if(a==='stab'){ui.est=b.dataset.v;go(render);return}
+  if(a==='stab'){const o=['hub','cards','stats'],i0=o.indexOf(ui.est||'hub'),i1=o.indexOf(b.dataset.v);ui.est=b.dataset.v;go(render,i1>=i0?'tab-r':'tab-l');return}
   if(a==='sstudy')return sOpen(b.dataset.k||'all');
   if(a==='sdeck')return openDeckForm();
   if(a==='sdeckv')return openDeck(id);
@@ -118,10 +118,10 @@ export function __init_eventos() {
   if(a==='htpl')return hTpl(b.closest('form'),HTPL[+b.dataset.i]);
   if(a==='hnewt')return openHabitForm(null,HTPL[+b.dataset.i]);
   if(a==='harchs'){ui.harch=!ui.harch;render();return}
-  if(a==='cal'||a==='fin'){const k=a==='cal'?'cal':'fin',[y,m]=ui[k].split('-').map(Number);ui[k]=ym(ymd(new Date(y,m-1+ +b.dataset.n,1)));if(a==='fin')ui.txAll=false;go(render);return}
-  if(a==='caltoday'){ui.cal=ym(today());ui.sel=today();go(render);return}
-  if(a==='sel'){ui.sel=b.dataset.d;if(ym(ui.sel)!==ui.cal)ui.cal=ym(ui.sel);go(render);return}
-  if(a==='tf'){ui.tf=b.dataset.f;go(render);return}
+  if(a==='cal'||a==='fin'){const k=a==='cal'?'cal':'fin',n=+b.dataset.n,[y,m]=ui[k].split('-').map(Number);ui[k]=ym(ymd(new Date(y,m-1+n,1)));if(a==='fin')ui.txAll=false;go(render,n>=0?'tab-r':'tab-l');return}
+  if(a==='caltoday'){ui.cal=ym(today());ui.sel=today();go(render,'day');return}
+  if(a==='sel'){ui.sel=b.dataset.d;if(ym(ui.sel)!==ui.cal)ui.cal=ym(ui.sel);go(render,'day');return}
+  if(a==='tf'){const o=['pend','hoje','done'],i0=o.indexOf(ui.tf||'pend'),i1=o.indexOf(b.dataset.f);ui.tf=b.dataset.f;go(render,i1>=i0?'tab-r':'tab-l');return}
   if(a==='txall'){ui.txAll=true;render();return}
   if(a==='invall'){ui.invAll=true;render();return}
   if(a==='billall'){ui.billAll=true;render();return}
@@ -130,14 +130,14 @@ export function __init_eventos() {
   if(a==='invmode'){__set_invMode(b.dataset.v==='focus'?'focus':'hoje');try{localStorage.setItem('minhavida.invmode',invMode)}catch(e){}invRefresh();if(route()==='financas')render();return}
   if(a==='cleardone'){const old=S.tasks.slice();S.tasks=S.tasks.filter(x=>!x.done);save('tasks');render();toast('Concluídas apagadas',()=>{S.tasks=old;save('tasks');render()});return}
   if(a==='newnote')return newNote();
-  if(a==='ng'){setNG(id||'all');go(render);return}
+  if(a==='ng'){setNG(id||'all');go(render,'soft');return}
   if(a==='ngnew')return ngDlg(null);
   if(a==='ngedit')return ngDlg(id);
   if(a==='ngdel'){const g=S.ngroups.find(x=>x.id===id);if(!g)return;const ids=S.notes.filter(n=>n.grp===g.id).map(n=>n.id),was=ui.ng;
    S.ngroups=S.ngroups.filter(x=>x!==g);S.notes.forEach(n=>{if(n.grp===g.id)delete n.grp});if(ui.ng===g.id)setNG('all');save('notes');closeLayer();render();
    toast(`Grupo ${g.name} apagado${ids.length?'; as notas ficaram sem grupo':''}`,()=>{S.ngroups.push(g);S.notes.forEach(n=>{if(ids.includes(n.id))n.grp=g.id});setNG(was);save('notes');render()});return}
   if(a==='opennote'){if($('#layer').innerHTML)closeLayer();return openNote(id,b)}
-  if(a==='closenote'){go(()=>{ui.note=null;render()});return}
+  if(a==='closenote'){go(()=>{ui.note=null;render()},'soft');return}
   if(a==='pin'){const n=S.notes.find(x=>x.id===ui.note);n.pinned=!n.pinned;save('notes');render();if(n.pinned)toast('Fixada no Hoje');return}
   if(a==='delnote'){const nid=ui.note;ui.note=null;remove('notes',nid);return}
   if(a==='copynote'){const n=S.notes.find(x=>x.id===ui.note);navigator.clipboard?.writeText((n.title?n.title+'\n\n':'')+n.body).then(()=>toast('Nota copiada'),()=>toast('Não foi possível copiar'));return}
@@ -171,7 +171,7 @@ export function __init_eventos() {
   if(a==='psync')return pSync(true);
   /* zzz */
   if(a==='zreload'){zInit(true);return}
-  if(a==='ztab'){zUi.tab=b.dataset.v;go(render);return}
+  if(a==='ztab'){const o=['visao','agentes','motores','equipes','sinais','relatorio'],i0=o.indexOf(zUi.tab||'visao'),i1=o.indexOf(b.dataset.v);if(zUi.tab===b.dataset.v)return;zUi.tab=b.dataset.v;go(render,i1>=i0?'tab-r':'tab-l');return}
   if(a==='zag'){zOpenAg(+id);return}
   if(a==='zwp'){zOpenWp(+id);return}
   if(a==='zcapfill'){const cap=+b.dataset.cap||60,lv=$('#za-lv'),pr=$('#za-pr');if(lv)lv.value=cap;if(pr)pr.value=zPromoForLv(cap-1);buzz(5);return}

@@ -16,7 +16,16 @@ export const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.ge
 export const sec=(title,extra,body,tint='royal',cls='')=>`<section class="card ${cls}" style="--c:var(--${tint})"><div class="ch"><h2>${title}</h2>${extra?`<div class="x">${extra}</div>`:''}</div>${body}</section>`;
 export const ph=(title,sub,act)=>`<header class="ph"><div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${act?`<div class="act">${act}</div>`:''}</header>`;
 export const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
-export function go(fn){if(!document.startViewTransition||reduce.matches){fn();return null}try{return document.startViewTransition(fn)}catch(e){fn();return null}}
+export function go(fn,kind='page'){
+ if(!document.startViewTransition||reduce.matches){fn();return null}
+ const root=document.documentElement;
+ root.dataset.vt=kind;
+ try{
+  const t=document.startViewTransition(fn);
+  t.finished.finally(()=>{if(root.dataset.vt===kind)delete root.dataset.vt});
+  return t;
+ }catch(e){delete root.dataset.vt;fn();return null}
+}
 
 export function taskRow(t){
  const late=t.due&&t.due<today()&&!t.done;
