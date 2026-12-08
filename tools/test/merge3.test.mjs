@@ -1,13 +1,8 @@
-// Testes do merge de 3 vias da ponte (src/client/api.js). Roda com: npm test
-// O trecho entre os marcadores <merge3> e </merge3> de src/client/api.js é lido e avaliado isolado.
+// Testes do merge de 3 vias compartilhado (src/shared/merge3.ts). Roda com: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { merge3 } from '../../src/shared/merge3.ts';
 
-const src = readFileSync(new URL('../../src/client/api.js', import.meta.url), 'utf8');
-const m = src.match(/\/\/ <merge3>[^\n]*\n([\s\S]*?)\/\/ <\/merge3>/);
-if (!m) throw new Error('marcadores <merge3> não encontrados em src/client/api.js');
-const merge3 = new Function(m[1] + '\nreturn merge3;')();
 const doc = items => ({ items, at: 1 });
 
 test('lado só mudou aqui: vale o daqui; só lá: vale o de lá', () => {

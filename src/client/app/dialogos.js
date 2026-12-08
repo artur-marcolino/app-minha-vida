@@ -1,6 +1,9 @@
 // Minha Vida · dialogos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
-import { $, addDays, brl, CATS, esc, norm, pad, pl, reduce, today, TRANSF, uid, ym } from './base.js';
+import { AUTO, autoCat, descKey, PFIX } from '../../shared/categorias.ts';
+import { $, addDays, brl, CATS, esc, pad, pl, reduce, today, uid, ym } from './base.js';
+
+export { AUTO, autoCat, PFIX };
 import { estela, ic, mascot, PREF, S, ui } from './identidade.js';
 import { G, tools } from './google.js';
 import { B, pSkip, relTime } from './banco.js';
@@ -52,10 +55,9 @@ export function closeLayer(){
 }
 /* Você mudou a categoria de um lançamento do banco: os parecidos (mesma descrição) vão junto, e os próximos também
    (o servidor aprende com o que você corrigiu). */
-const dkey=s=>norm(s).replace(/\(\d+\/\d+\)/g,'').replace(/[^a-z]+/g,'');
 export function learnCat(it){
- const k=dkey(it.desc);if(!k)return;
- const sim=S.tx.filter(x=>x!==it&&x.imp&&x.imp.startsWith('p:')&&!x.man&&x.cat!==it.cat&&dkey(x.desc)===k);
+ const k=descKey(it.desc);if(!k)return;
+ const sim=S.tx.filter(x=>x!==it&&x.imp&&x.imp.startsWith('p:')&&!x.man&&x.cat!==it.cat&&descKey(x.desc)===k);
  if(!sim.length)return;
  const old=sim.map(x=>[x,x.cat]);sim.forEach(x=>{x.cat=it.cat});
  setTimeout(()=>toast(`Mudei também ${sim.length} ${pl(sim.length,'parecido')} para ${it.cat}. Os próximos virão assim.`,()=>{old.forEach(([x,c])=>{x.cat=c;x.man=1});save('tx');render()}),350);
@@ -111,9 +113,7 @@ export const num=(v,ofx)=>{let t=String(v??'').trim().replace(/[R$\s ]/g,'');le
  else if(lc>=0)t=(t.match(/,/g)||[]).length>1?t.replace(/,/g,''):t.replace(',','.');
  else if(!ofx&&/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
  const n=Math.round((parseFloat(t)||0)*100)/100;return neg?-Math.abs(n):n};
-export const PFIX=[[/pagamento (de )?fatura|pgto\.? fatura|pag\.? fatura|aplica[cç][aã]o|resgate|mesma titularidade|entre contas|conta investimento|\bcdb\b|\blci\b|\blca\b|tesouro direto|compra de t[ií]tulo/i,TRANSF],[/keeta|99food|nutricar|rold[aã]o|ifood/i,'Mercado']];
-export const AUTO=[...PFIX,[/uber|99app|99 |cabify|posto|combust|ipiranga|shell|estaciona|metr[oô]|bilhete/i,'Transporte'],[/restaurante|lanchonete|pizzaria|hamburg|burger|sushi|cafeteria|coffee|sorveteria|\bbar\b/i,'Restaurantes'],[/aliexpress|amazon|shopee|mercado ?livre|magalu|magazine luiza|americanas|zara|inditex|renner|riachuelo|shein|kabum|decathlon|centauro|netshoes/i,'Compras'],[/ifood|rappi|mercado|supermerc|carrefour|assa[ií]|atacad|padaria|hortifr|p[aã]o de a/i,'Mercado'],[/netflix|spotify|prime|disney|hbo|max\.com|youtube|apple\.com|google one|deezer|globoplay|claude|openai|chatgpt/i,'Assinaturas'],[/farm[aá]c|drog|hospital|cl[ií]nica|laborat|unimed|amil|dentist/i,'Saúde'],[/aluguel|condom[ií]nio|iptu|imobili/i,'Moradia'],[/luz|energia|enel|cemig|copel|sabesp|[aá]gua|internet|vivo|claro|tim |oi |net |g[aá]s|\biof\b|tarifa|anuidade/i,'Contas'],[/sal[aá]rio|folha|pagto sal|proventos/i,'Salário'],[/escola|faculdade|universidade|curso|udemy|alura|livraria/i,'Educação'],[/cinema|show|ingresso|steam|playstation|viagem|hotel|airbnb/i,'Lazer']];
-export const autoCat=(d,type)=>{for(const[r,c]of AUTO)if(r.test(d))return c;return type==='in'?'Freelance':'Outros'};
+// PFIX, AUTO e autoCat vêm de src/shared/categorias.ts (compartilhados com src/bank.js).
 function parseDate(t){t=String(t).trim();let m=t.match(/^(\d{4})-?(\d{2})-?(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(m[2])}-${pad(m[1])}`}return ''}
 function parseOFX(txt){return txt.split(/<STMTTRN>/i).slice(1).map(b=>{const g=t=>{const m=b.match(new RegExp('<'+t+'>([^<\\r\\n]*)','i'));return m?m[1].trim():''};const a=num(g('TRNAMT'),1);return{date:parseDate(g('DTPOSTED')),amount:a,desc:g('MEMO')||g('NAME')||'Sem descrição',fit:g('FITID')}}).filter(r=>r.date&&r.amount)}
 // campo entre aspas pode ter o separador e aspas escapadas ("" vira ")

@@ -12,13 +12,15 @@
 import { HttpError } from './http.js';
 import { pcfg, syncBank, rates } from './bank.js';
 import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZzzNote } from './zzz.js';
+import { SERVER_MODS } from './shared/mods.ts';
+import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
-const MODS = new Set(['notes', 'events', 'tasks', 'tx', 'bills', 'habits', 'decks', 'cards', 'revlog', 'hist', 'bank', 'prefs', 'zzz']);
+const MODS = SERVER_MODS;
 const SESSION_DAYS = 180;
 const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
 const DAY = 864e5;
@@ -250,41 +252,25 @@ async function apiRoute(req, env, url) {
     // x-have: {"mod": rev} do que o aparelho já tem guardado. Módulo na mesma versão não vem de novo (vai em "same").
     let have = {};
     try { have = JSON.parse(req.headers.get('x-have') || '{}') || {}; } catch { have = {}; }
-    const { results: rows } = await env.DB.prepare('SELECT mod, rev FROM docs').all();
-    const revs = {}, need = [], same = [];
-    for (const r of rows || []) { revs[r.mod] = r.rev; (have[r.mod] === r.rev ? same : need).push(r.mod); }
-    const docs = {};
-    if (need.length) {
-      const { results } = await env.DB.prepare(`SELECT mod, data, rev FROM docs WHERE mod IN (${need.map(() => '?').join(',')})`).bind(...need).all();
-      for (const r of results || []) { try { docs[r.mod] = JSON.parse(r.data); revs[r.mod] = r.rev; } catch { /* ignora doc corrompido */ } }
-    }
-    return json({ docs, revs, same });
+    return json(await readDocsDelta(env, have));
   }
 
   const d = p.match(/^\/api\/docs\/([a-z]+)$/);
   if (d && m === 'PUT') {
-    if (!MODS.has(d[1])) throw new HttpError(400, 'bad_request', 'Módulo desconhecido.');
-    const MAXB = 1_900_000; // o D1 aceita até 2 MB por valor; a conta é em bytes, não em caracteres (acentos ocupam 2)
+    const mod = d[1];
+    if (!MODS.has(mod)) throw new HttpError(400, 'bad_request', 'Módulo desconhecido.');
+    // Módulos em tabelas próprias (tx, cards, hist) gravam item por linha, sem o teto de 2 MB do D1 por coluna.
+    const MAXB = isSplitMod(mod) ? 8_000_000 : 1_900_000;
     if (Number(req.headers.get('content-length')) > MAXB) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
     const body = await req.text();
     if (enc.encode(body).byteLength > MAXB) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
     let obj; try { obj = JSON.parse(body); } catch { throw new HttpError(400, 'bad_request', 'Dados inválidos.'); }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new HttpError(400, 'bad_request', 'Dados inválidos.');
-    const at = Number(obj.at) || Date.now(), mod = d[1];
-    const baseHdr = req.headers.get('x-base-rev');
-    if (baseHdr == null) { // sem versão: o último a gravar vence (apps antigos)
-      const r = await env.DB.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(mod) DO UPDATE SET data = excluded.data, at = excluded.at, rev = docs.rev + 1 RETURNING rev').bind(mod, body, at).first();
-      return json({ ok: true, at, rev: r?.rev ?? null });
+    const res = await putDoc(env, mod, obj, body, req.headers.get('x-base-rev'));
+    if (res.conflict) {
+      return json({ error: { code: 'conflict', message: 'Estes dados mudaram em outro lugar.' }, doc: res.doc, rev: res.rev }, 409);
     }
-    const base = Number(baseHdr) || 0;
-    const r = base > 0
-      ? await env.DB.prepare('UPDATE docs SET data = ?, at = ?, rev = rev + 1 WHERE mod = ? AND rev = ? RETURNING rev').bind(body, at, mod, base).first()
-      : await env.DB.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(mod) DO NOTHING RETURNING rev').bind(mod, body, at).first();
-    if (r) return json({ ok: true, at, rev: r.rev });
-    // Outro aparelho (ou a sincronização do banco) gravou antes: devolve o que está lá para o app juntar.
-    const cur = await env.DB.prepare('SELECT data, rev FROM docs WHERE mod = ?').bind(mod).first();
-    let doc = null; try { doc = cur ? JSON.parse(cur.data) : null; } catch { doc = null; }
-    return json({ error: { code: 'conflict', message: 'Estes dados mudaram em outro lugar.' }, doc, rev: cur ? cur.rev : 0 }, 409);
+    return json({ ok: true, at: res.at, rev: res.rev });
   }
 
   if (p === '/api/rates' && m === 'GET') return json(await rates(env));

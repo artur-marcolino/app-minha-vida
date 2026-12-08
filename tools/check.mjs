@@ -3,6 +3,7 @@
 //   - JS do build (dist/assets) com `node --check`, e sem <style> nem atributos on*= nos templates;
 //   - public/sw.js e dist/sw.js (o service worker, script clássico);
 //   - src/*.js (o Worker, em módulos ES) com `node --check`;
+//   - src/shared/*.ts e Web Worker com `tsc --noEmit` (TypeScript estrito);
 //   - nenhum caractere U+FFFD (acento corrompido).
 // Uso: node tools/check.mjs. Sai com código 1 se algo falhar.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -35,6 +36,11 @@ for (const f of readdirSync(new URL('dist/assets/', root)).filter(f => f.endsWit
 });
 for (const f of ['public/sw.js', 'dist/sw.js']) ok(f, () => new vm.Script(rd(f), { filename: f }));
 for (const f of readdirSync(new URL('src/', root)).filter(f => f.endsWith('.js'))) ok('src/' + f, () => nodeCheck('src/' + f));
+for (const f of readdirSync(new URL('src/shared/', root)).filter(f => f.endsWith('.ts'))) ok('src/shared/' + f, () => semFFFD('src/shared/' + f, rd('src/shared/' + f)));
+ok('TypeScript (tsc --noEmit)', () => {
+  const r = spawnSync(process.execPath, [path('node_modules/typescript/bin/tsc'), '--noEmit', '-p', path('tsconfig.json')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || r.stderr || '').trim().split('\n').slice(0, 8).join(' | '));
+});
 
 const v = (rd('public/sw.js').match(/const V = '([^']+)'/) || [])[1];
 console.log(`\nversão do service worker: ${v || '(não achei)'}  ← suba este número a cada publicação (o build acrescenta um hash)`);

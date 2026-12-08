@@ -15,6 +15,8 @@ jobs:
           cache: npm
       - name: Dependências
         run: npm ci
+      - name: Tipos (TypeScript)
+        run: npx tsc --noEmit
       - name: Build
         run: npx vite build
       - name: Conferência

@@ -3,9 +3,13 @@
 // e grava nos seus dados (docs 'tx' e 'bank'). Roda quando você pede, a cada poucas horas
 // (agendado) e quando a Pluggy avisa que tem novidade.
 import { HttpError } from './http.js';
+import { casDoc } from './store.js';
+import { TRANSF, descKey, categorize, learnRules, pairTransfers } from './shared/categorias.ts';
+import { SGS, FOCUS, focusPath, parseBcbToday } from './shared/taxas.ts';
+
+export { TRANSF, descKey, categorize, pairTransfers, casDoc };
 
 const DAY = 864e5;
-export const TRANSF = 'Transferências';
 const EXT_TIMEOUT = 15000; // nenhuma chamada à Pluggy segura a execução mais que isso
 
 /* ---------- Pluggy ---------- */
@@ -165,116 +169,10 @@ async function faturas(c, cartoes) {
   return out.sort((a, b) => b.venc.localeCompare(a.venc));
 }
 
-/* ---------- categorias ---------- */
-// Prioridade: o que você ensinou (corrigiu um lançamento parecido) > salário da XP > suas regras fixas >
-// código da Pluggy > tipo de estabelecimento do cartão (MCC) > palavras na descrição > Outros.
-const PFIX = [[/pagamento (de )?fatura|pgto\.? fatura|pag\.? fatura|aplica[cç][aã]o|resgate|mesma titularidade|entre contas|conta investimento|\bcdb\b|\blci\b|\blca\b|tesouro direto|compra de t[ií]tulo/i, TRANSF], [/keeta|99food|nutricar|rold[aã]o|ifood/i, 'Mercado']];
-const AUTO = [
-  [/uber|99app|99 |cabify|posto|combust|ipiranga|shell|estaciona|metr[oô]|bilhete/i, 'Transporte'],
-  [/restaurante|lanchonete|pizzaria|hamburg|burger|sushi|cafeteria|coffee|sorveteria|\bbar\b/i, 'Restaurantes'],
-  [/aliexpress|amazon|shopee|mercado ?livre|magalu|magazine luiza|americanas|zara|inditex|renner|riachuelo|shein|kabum|decathlon|centauro|netshoes/i, 'Compras'],
-  [/ifood|rappi|mercado|supermerc|carrefour|assa[ií]|atacad|padaria|hortifr|p[aã]o de a/i, 'Mercado'],
-  [/netflix|spotify|prime|disney|hbo|max\.com|youtube|apple\.com|google one|deezer|globoplay|claude|openai|chatgpt/i, 'Assinaturas'],
-  [/farm[aá]c|drog|hospital|cl[ií]nica|laborat|unimed|amil|dentist/i, 'Saúde'],
-  [/aluguel|condom[ií]nio|iptu|imobili/i, 'Moradia'],
-  [/luz|energia|enel|cemig|copel|sabesp|[aá]gua|internet|vivo|claro|tim |oi |net |g[aá]s|\biof\b|tarifa|anuidade/i, 'Contas'],
-  [/sal[aá]rio|folha|pagto sal|proventos/i, 'Salário'],
-  [/escola|faculdade|universidade|curso|udemy|alura|livraria/i, 'Educação'],
-  [/cinema|show|ingresso|steam|playstation|viagem|hotel|airbnb/i, 'Lazer'],
-];
-// código de categoria da Pluggy (prefixo) -> categoria do app; null = genérico, decide pelas outras regras
-const PCAT = [
-  ['0101', 'Salário'], ['0102', 'Salário'], ['0103', 'Freelance'], ['01', null],
-  ['02', 'Contas'], ['0306', null], ['03', TRANSF], ['04', TRANSF], ['0510', TRANSF], ['05', null], ['06', 'Contas'],
-  ['07010003', 'Assinaturas'], ['0701', 'Contas'], ['0702', 'Educação'], ['0703', 'Saúde'], ['0704', 'Lazer'], ['07', null],
-  ['0806', 'Educação'], ['0809', null], ['08', 'Compras'], ['0901', 'Lazer'], ['09', 'Assinaturas'], ['10', 'Mercado'], ['11', 'Restaurantes'],
-  ['12', 'Lazer'], ['13', 'Outros'], ['14', 'Lazer'], ['15', 'Contas'], ['16', 'Contas'],
-  ['1701', 'Moradia'], ['1702', 'Contas'], ['1703', 'Compras'], ['17', 'Moradia'], ['18', 'Saúde'], ['19', 'Transporte'], ['20', 'Contas'], ['21', 'Lazer'], ['99', null],
-];
-const MCC = new Map(Object.entries({
-  Transporte: [4111, 4112, 4121, 4131, 4784, 4789, 5172, 5541, 5542, 5983, 7511, 7512, 7523, 7531, 7538, 7542, 7549],
-  Mercado: [5300, 5411, 5422, 5441, 5451, 5462, 5499],
-  Restaurantes: [5811, 5812, 5813, 5814],
-  Assinaturas: [4899, 5734, 5815, 5816, 5817, 5818, 7372, 7375],
-  Compras: [5045, 5065, 5094, 5137, 5139, 5200, 5251, 5261, 5310, 5311, 5331, 5399, 5611, 5621, 5631, 5641, 5651, 5655, 5661, 5681, 5691, 5697, 5699, 5712, 5719, 5722, 5732, 5733, 5735, 5932, 5941, 5945, 5947, 5948, 5964, 5965, 5969, 5977, 5992, 5993, 5994, 5995, 5999],
-  'Saúde': [5047, 5122, 5912, 5975, 5976, 7997, 8011, 8021, 8031, 8041, 8042, 8043, 8049, 8050, 8062, 8071, 8099],
-  'Educação': [5942, 5943, 8211, 8220, 8241, 8244, 8249, 8299, 8351],
-  Lazer: [4411, 4511, 4722, 7011, 7012, 7032, 7033, 7829, 7832, 7841, 7911, 7922, 7929, 7932, 7933, 7941, 7991, 7992, 7993, 7994, 7996, 7998, 7999],
-  Contas: [4812, 4814, 4816, 4821, 4900, 6300, 9222, 9311, 9399],
-}).flatMap(([cat, codes]) => codes.map(c => [c, cat])));
+/* ---------- categorias e pareamento de transferências ----------
+   Regras unificadas em src/shared/categorias.ts (usadas também pelo cliente). */
 
-export const descKey = d => String(d || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(\d+\/\d+\)/g, '').replace(/[^a-z]+/g, '');
-function pIncome(desc, type, amount) {
-  if (type !== 'in' || !/xp investimentos/i.test(desc || '')) return null;
-  const v = +amount;
-  if (v >= 3500) return 'Salário';
-  if (v >= 500) return 'Bônus e 13º';
-  return null;
-}
-function pluggyCat(id) {
-  id = String(id || '');
-  if (!id) return undefined;
-  for (const [p, c] of PCAT) if (id.startsWith(p)) return c;
-  return undefined;
-}
-export function categorize(x, rules) {
-  const k = descKey(x.desc);
-  if (k && rules && rules[k]) return rules[k];
-  const inc = pIncome(x.desc, x.type, x.amount);
-  if (inc) return inc;
-  for (const [r, c] of PFIX) if (r.test(x.desc || '')) return c;
-  const p = pluggyCat(x.pcat);
-  if (p) return p;
-  const m = MCC.get(Number(x.mcc));
-  if (m) return m;
-  for (const [r, c] of AUTO) if (r.test(x.desc || '')) return c;
-  return 'Outros';
-}
-// O que você corrigiu vira regra para os lançamentos parecidos (o mais recente vale).
-function learnRules(items) {
-  const rules = {};
-  for (const x of items.filter(x => x.man && x.cat && x.imp && x.imp.startsWith('p:')).sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
-    const k = descKey(x.desc);
-    if (k) rules[k] = x.cat;
-  }
-  return rules;
-}
-// Transferência entre suas próprias contas: mesmo valor, sai de uma e entra noutra, até 1 dia de diferença.
-// Cada saída casa com uma entrada só (dois PIX iguais no mesmo dia não viram um par duplo); prefere a de data mais próxima.
-export function pairTransfers(items) {
-  let n = 0;
-  const bk = items.filter(x => x.imp && x.imp.startsWith('p:') && !x.man);
-  const outs = bk.filter(x => x.type === 'out');
-  const used = new Set();
-  const dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
-  for (const i of bk.filter(x => x.type === 'in' && !pIncome(x.desc, x.type, x.amount))) {
-    let o = null, best = 9;
-    for (const y of outs) {
-      if (used.has(y) || !y.bank || !i.bank || y.bank === i.bank || Math.abs(+y.amount - +i.amount) >= 0.005) continue;
-      const d = Math.abs(dd(y.date, i.date));
-      if (d <= 1 && d < best) { o = y; best = d; }
-    }
-    if (o) { used.add(o); if (i.cat !== TRANSF) { i.cat = TRANSF; n++; } if (o.cat !== TRANSF) { o.cat = TRANSF; n++; } }
-  }
-  return n;
-}
-
-/* ---------- gravar com segurança (sem apagar o que outro aparelho salvou ao mesmo tempo) ---------- */
-export async function casDoc(env, mod, mutate) {
-  for (let i = 0; i < 6; i++) {
-    const row = await env.DB.prepare('SELECT data, rev FROM docs WHERE mod = ?').bind(mod).first();
-    let cur = null;
-    try { cur = row ? JSON.parse(row.data) : null; } catch { cur = null; }
-    const next = mutate(cur && typeof cur === 'object' ? cur : null);
-    if (!next) return { data: cur, rev: row ? row.rev : 0, changed: false };
-    const body = JSON.stringify(next), now = Date.now();
-    const r = row
-      ? await env.DB.prepare('UPDATE docs SET data = ?, at = ?, rev = rev + 1 WHERE mod = ? AND rev = ?').bind(body, now, mod, row.rev).run()
-      : await env.DB.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(mod) DO NOTHING').bind(mod, body, now).run();
-    if (r.meta.changes) return { data: next, rev: row ? row.rev + 1 : 1, changed: true };
-  }
-  throw new Error('Não consegui gravar ' + mod + ' (muitas edições ao mesmo tempo).');
-}
+/* ---------- gravar com segurança: casDoc vem de src/store.js (suporta tabelas próprias para tx/cards/hist) ---------- */
 
 /* ---------- sincronizar ---------- */
 const GAP = { manual: 20e3, webhook: 60e3, cron: 10 * 60e3 };
@@ -366,9 +264,7 @@ export async function syncBank(env, { reason = 'cron' } = {}) {
 
 /* ---------- taxas do Banco Central, para a previsão dos investimentos (guardadas por 12 horas) ----------
    CDI de hoje (série 4389), Selic meta (432), IPCA dos últimos 12 meses (13522) e a mediana do Boletim Focus
-   para a Selic e o IPCA no fim de cada ano. Tudo público, sem login. */
-const SGS = s => `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${s}/dados/ultimos/1?formato=json`;
-const FOCUS = ind => `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=12&$filter=Indicador%20eq%20'${ind}'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$format=json&$select=Data,DataReferencia,Mediana`;
+   para a Selic e o IPCA no fim de cada ano. Tudo público, sem login. URLs e parsers vêm de src/shared/taxas.ts. */
 async function getJson(u) {
   // sem User-Agent o firewall do Banco Central costuma recusar (403); um nome genérico basta
   const r = await fetch(u, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json', 'accept-language': 'pt-BR', 'user-agent': 'Mozilla/5.0 (compatible; rates-client/1.0)' } });
@@ -379,22 +275,13 @@ async function getJson(u) {
 async function taxasHoje() {
   try {
     const [cdi, selic, ipca] = await Promise.all([getJson(SGS(4389)), getJson(SGS(432)), getJson(SGS(13522))]);
-    return { cdi: brNum(cdi[0].valor), cdiEm: brDate(cdi[0].data), selic: brNum(selic[0].valor), ipca: brNum(ipca[0].valor), ipcaEm: brDate(ipca[0].data) };
+    return parseBcbToday(cdi, selic, ipca);
   } catch (e) {
     console.warn('taxas', e.message, '(usando a BrasilAPI)');
     const b = await getJson('https://brasilapi.com.br/api/taxas/v1');
     const g = n => Number(((Array.isArray(b) ? b : []).find(x => x && x.nome === n) || {}).valor);
     return { cdi: g('CDI'), cdiEm: '', selic: g('Selic'), ipca: g('IPCA'), ipcaEm: '', fonte: 'BrasilAPI' };
   }
-}
-const brNum = v => Number(String(v).replace(',', '.'));
-const brDate = s => { const m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
-function focusPath(j) { // só a pesquisa mais recente: { data, anos: { '2027': 13, '2028': 11.25, ... } }
-  const v = (j && j.value) || [];
-  if (!v.length) return null;
-  const d = v[0].Data, anos = {};
-  for (const x of v) if (x.Data === d && Number.isFinite(x.Mediana)) anos[x.DataReferencia] = x.Mediana;
-  return { data: d, anos };
 }
 export async function rates(env) {
   const row = await env.DB.prepare("SELECT v, at FROM kv WHERE k = 'rates'").first();

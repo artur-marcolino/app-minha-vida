@@ -7,6 +7,7 @@ import { route, sec } from './ajudantes.js';
 import { wkStart } from './habitos.js';
 import { ddiff, DOPT, dOpt, dstart, fnum, fR, FW, plain, sday, SGR, trunc } from './estudos-fsrs.js';
 import { fEval, fOpt, hCount, HMIN, hOk, hPack, hRecalc, hTs, wInfo } from './estudos-historico.js';
+import { pSplit } from '../../shared/fsrs-opt.ts';
 import { sBars, sPerDay, sStreak } from './estudos-fila.js';
 import { SQ, sRender } from './estudos-sessao.js';
 import { render } from './zzz.js';
@@ -133,15 +134,7 @@ function sOptHTML(){
   <p class="meta small">${m<HMIN?`Faltam ${HMIN-m} ${pl(HMIN-m,'revisão','revisões')}: respostas a cards que voltaram depois de 1 dia ou mais, contadas a partir de quando o app começou a guardar cada resposta.`:'Pronto para ajustar. Com mil revisões ou mais o ajuste fica ainda melhor.'}</p><div class="btns"><button type="button" class="btn pri" data-act="sopt"${m<HMIN?' disabled':''}>Ajustar ao meu histórico</button></div>`;
  return sec('Ajuste ao seu jeito',inf?'<span class="cnt">ajustado</span>':'<span class="cnt">padrão</span>',`<div class="sopt">${body}</div>`,'royal','fspan');
 }
-/* Separa as sequências (uma por card) em treino e teste: 1 em cada 5 fica de fora, para medir o ajuste em revisões
-   que ele não viu (com poucas centenas de revisões, medir no próprio treino premiaria pesos decorados). */
-function pSplit(P){
- const pick=test=>{const idx=[];for(let i=0;i<P.ns;i++)if((i%5===4)===test)idx.push(i);let n=0;for(const i of idx)n+=P.St[i+1]-P.St[i];
-  const G=new Uint8Array(n),T=new Float64Array(n),St=new Uint32Array(idx.length+1);let k=0,m=0;
-  idx.forEach((i,j)=>{St[j]=k;for(let x=P.St[i];x<P.St[i+1];x++){G[k]=P.G[x];T[k]=P.T[x];if(x>P.St[i]&&P.T[x]>=1)m++;k++}});St[idx.length]=k;
-  return {G,T,St,ns:idx.length,m}};
- return {tr:pick(false),te:pick(true)};
-}
+/* Separa as sequências (uma por card) em treino e teste (pSplit vem de src/shared/fsrs-opt.ts). */
 export async function sOptRun(){
  if(ui.sopt!=null)return;
  const P=hPack(null,15000);if(P.m<HMIN){toast(`Ainda faltam ${HMIN-P.m} revisões para o ajuste`);return}

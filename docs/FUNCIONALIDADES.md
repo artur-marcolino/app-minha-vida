@@ -1,6 +1,6 @@
 # Funcionalidades
 
-Cada tela, o que ela faz e onde está no código. Todo o código do app está em `src/app.html`. Para achar uma função, busque o nome. Para achar uma seção, busque o comentário `/* ---------- … ---------- */`.
+Cada tela, o que ela faz e onde está no código. O código do navegador fica modularizado em `src/client/app/` (com CSS em `src/client/styles/app.css` e regras compartilhadas em `src/shared/`). Para achar uma função, busque pelo nome na pasta `src/client/app/`.
 
 ## Estrutura comum
 
@@ -42,11 +42,11 @@ No computador, as áreas da grade são `"ag tk" / "hb dn" / "nt nt"`. No celular
 ## Agenda (`V.agenda`)
 
 - **Calendário mensal** com o painel do dia (`.cols.eq` estica o painel até a altura do calendário).
-- **Google Agenda:**
-  - a seção `Google Agenda` usa `watchTool('Google Calendar', 'list_events', …)`;
-  - criar, editar e excluir passam por `callTool`;
+- **Google Agenda (`src/client/app/google.js`):**
+  - usa `tools.watchTool('gcal', 'list_events', …)` via `conta()`;
+  - criar, editar e excluir passam por `tools.callTool`;
   - eventos em que o usuário é só convidado ficam **somente leitura**;
-  - sem permissão, o app mostra "Conectar" (`gAsk` → `MV.login()`, que pede o escopo da agenda de novo).
+  - sem permissão, o app mostra "Conectar" (`MV.login()`, que pede o escopo da agenda de novo).
 - **Compromissos locais** (doc `events`) para quem não quer usar o Google.
 
 ## Tarefas (`V.tarefas`)
@@ -215,11 +215,11 @@ Abas: **Visão geral** (baralhos e números do dia), **Cards** (navegador) e **E
 ### Ajuste ao seu jeito (otimizador do FSRS)
 
 - **Quando libera:** com **300 revisões completas** (`HMIN`), contadas só para cards cujo histórico está inteiro (sem `p: 1`).
-- **Como treina** (`fOpt`):
+- **Como treina** (`fOpt` em `estudos-historico.js` + `fsrs-worker.ts` + `src/shared/fsrs-opt.ts`):
   - otimiza os 19 pesos com Adam, gradiente exato (`fGrad`) e uma penalidade que puxa para o padrão;
+  - roda num **Web Worker dedicado** (`fsrs-worker.ts`) para não travar a interface (com fallback em fatias se o navegador não suportar Worker);
   - a perda é a entropia cruzada das revisões com 1 dia ou mais, e as respostas no mesmo dia seguem a fórmula de curto prazo, igual ao `sched`;
-  - o progresso libera a tela a cada 40 ms;
-  - em dados simulados, leva cerca de 2 s.
+  - separa 20% das sequências fora do treino (`pSplit`) para medir o ganho real sem decorar os dados.
 - **Quando adota:** só se o erro melhorar (`fEval`, RMSE por faixas). Aí grava `hist._w` e refaz estabilidade e dificuldade dos cards com histórico completo (`hRecalc`).
 - **Volta atrás:** Desfazer (`sOptUndo`) e "Voltar ao padrão" (`sOptReset`).
 - **Ponto de partida:** o histórico começou na v13 (2026-12-06). As revisões anteriores não contam.

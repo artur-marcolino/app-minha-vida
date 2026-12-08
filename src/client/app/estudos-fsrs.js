@@ -3,21 +3,14 @@ import { addDays, esc, parse, ymd } from './base.js';
 import { S } from './identidade.js';
 import { hAuto, hHas } from './habitos.js';
 import { wNow } from './estudos-historico.js';
+import { FW, FDEC, FFAC, fR, fI, fCl, fD0, fDn, fSr, fSf, fSs } from '../../shared/fsrs-opt.ts';
 
 /* ---------- estudos: cards com repetição espaçada ----------
    O agendamento segue o FSRS-5 (o algoritmo que o Anki recomenda hoje), com os pesos padrão (ou os ajustados ao seu histórico), os passos de
    aprendizado do Anki (1 e 10 min) e o dia de estudo virando às 4h. Cada nota (S.cards) gera 1 ou mais cards (n.c):
    st 0 novo, 1 aprendendo, 2 revisão, 3 reaprendendo; s estabilidade (dias), d dificuldade (1–10), due em ms. */
-export const FW=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
-export const FDEC=-.5,FFAC=19/81,MINMS=6e4;
-export const fR=(t,s)=>Math.pow(1+FFAC*t/s,FDEC);
-const fI=(s,r)=>s/FFAC*(Math.pow(r,1/FDEC)-1);
-export const fCl=d=>Math.min(10,Math.max(1,d));
-export const fD0=(g,w=FW)=>w[4]-Math.exp(w[5]*(g-1))+1;
-export const fDn=(d,g,w=FW)=>fCl(w[7]*fD0(4,w)+(1-w[7])*(d-w[6]*(g-3)*(10-d)/9));
-export const fSr=(d,s,r,g,w=FW)=>s*(Math.exp(w[8])*(11-d)*Math.pow(s,-w[9])*(Math.exp(w[10]*(1-r))-1)*(g===2?w[15]:1)*(g===4?w[16]:1)+1);
-export const fSf=(d,s,r,w=FW)=>Math.min(s,w[11]*Math.pow(d,-w[12])*(Math.pow(s+1,w[13])-1)*Math.exp(w[14]*(1-r)));
-export const fSs=(s,g,w=FW)=>s*Math.exp(w[17]*(g-3+w[18]));
+export { FW, FDEC, FFAC, fR, fCl, fD0, fDn, fSr, fSf, fSs };
+export const MINMS=6e4;
 export const sday=(ts=Date.now())=>ymd(new Date(ts-4*36e5));
 export const dstart=d=>{const x=parse(d);x.setHours(4,0,0,0);return x.getTime()};
 export const ddiff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);

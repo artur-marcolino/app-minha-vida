@@ -4,7 +4,7 @@
 
 | Lugar | O que guarda |
 |---|---|
-| **D1 `minha-vida`** (nuvem) | A fonte da verdade. Um **documento JSON por módulo** na tabela `docs`, mais o login e o estado da sincronização. |
+| **D1 `minha-vida`** (nuvem) | A fonte da verdade. Os módulos pequenos ficam em `docs`, e os três módulos que crescem indefinidamente (`tx`, `cards`, `hist`) moram linha a linha em `tx_items`, `card_items` e `hist_items`, mais o login e o estado da sincronização. |
 | **IndexedDB** (cada aparelho) | Uma cópia completa (`minhavida`) para abrir rápido e offline, a fila do que ainda não subiu (`mv.queue`), as bases do merge (`mv.base`) e os saves recusados (`mv.rej.`). |
 | **localStorage** (cada aparelho) | Preferências pequenas do aparelho e caches leves (lista abaixo). |
 | **Cache do service worker** | Só o app (HTML, JS, ícones), nunca dados. |
@@ -13,14 +13,17 @@ Não há outro armazenamento: nada de KV, R2 ou banco externo.
 
 ## Tabelas do D1
 
-Criadas por `migrations/0001_init.sql` e `0002_revs_kv.sql`, aplicadas com `wrangler d1 migrations apply`. As duas já estão aplicadas no local e na nuvem.
+Criadas por `migrations/0001_init.sql`, `0002_revs_kv.sql` e `0003_tabelas_itens.sql`, aplicadas com `wrangler d1 migrations apply`. A migração `0003` cria as tabelas de itens sem apagar nada: documentos antigos em `docs` continuam sendo lidos normalmente e são movidos para as tabelas próprias na primeira gravação de cada módulo (`src/store.js`).
 
 | Tabela | Colunas | Uso |
 |---|---|---|
-| `owner` | `id` (sempre 1), `email`, `name`, `created`, `access_token`, `access_exp`, `refresh_token`, `calendar` | A dona do app e os tokens do Google dela. `calendar = 1` quando o login concedeu `calendar.events`. |
+| `owner` | `id` (sempre 1), `email`, `name`, `created`, `access_token`, `access_exp`, `refresh_token`, `calendar` | A dona do app e os tokens do Google dela (cifrados com AES-256-GCM quando `TOKEN_ENC_KEY` está configurada). `calendar = 1` quando o login concedeu `calendar.events`. |
 | `sessions` | `hash` (SHA-256 do cookie `mv_s`), `created`, `expires`, `ua` | Um aparelho conectado por linha. As expiradas são apagadas a cada login. |
-| `docs` | `mod` (chave), `data` (JSON), `at` (ms), `rev` (versão, +1 a cada gravação) | Os dados do app, um documento por módulo. |
-| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync` (última sincronização do banco e motivo), `src` (marca dos itens da Pluggy, para saber se mudou), `lock` (trava da sincronização), `rates` (taxas, cache de 12 h), `zzz_sync`/`zzz_lock` (sincronização do ZZZ), `zzz_note` (última leitura leve das notas do ZZZ) e `zzz_gacha` (última leitura do histórico de sinais, intervalo mínimo de 20 s). |
+| `docs` | `mod` (chave), `data` (JSON ou marcador `{_split:1, n, at}`), `at` (ms), `rev` (versão, +1 a cada gravação) | Os dados dos módulos pequenos e o controle de versão (`rev`) de todos os módulos. |
+| `tx_items` | `id`, `date`, `imp`, `data` (JSON do lançamento) | Lançamentos financeiros (`tx`), linha por item, indexados por `date` e `imp`. |
+| `card_items` | `id`, `deck`, `data` (JSON da nota de estudo) | Notas e cards de estudo (`cards`), linha por item, indexados por `deck`. |
+| `hist_items` | `id`, `data` (JSON do histórico do card ou `_w`) | Histórico de revisões (`hist`), linha por item. |
+| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync`, `src`, `lock` (banco), `rates` (taxas), `zzz_sync`/`zzz_lock`/`zzz_note`/`zzz_gacha` (ZZZ) e travas curtas `mlock:<mod>` para gravação atômica das tabelas de itens. |
 
 **Consultas úteis** (troque `--remote` por `--local` para o banco de teste):
 
@@ -40,11 +43,12 @@ npx wrangler d1 execute minha-vida --remote --command "SELECT count(*) AS aparel
 
 ## Documentos (`docs.mod`)
 
-A lista válida fica em `MODS`, nos dois lados:
+A lista válida mora em um único lugar: **`src/shared/mods.ts`** (TypeScript estrito), importada tanto pelo servidor quanto pelo app:
 
-- **`src/worker.js`:** `notes, events, tasks, tx, bills, habits, decks, cards, revlog, hist, bank, prefs, zzz`.
-- **`src/app.html`:** os mesmos, menos `bank` e `prefs`, que o app trata à parte.
-- **`CORE`** (`src/app.html`): os 6 módulos originais. Ele decide se uma cópia local ou um backup é válido. Os módulos mais novos são criados vazios se faltarem (`fixS()`).
+- **`ALL_MODS` / `SERVER_MODS`:** `notes, events, tasks, tx, bills, habits, decks, cards, revlog, hist, zzz, bank, prefs`.
+- **`CLIENT_MODS`:** os mesmos, menos `bank` e `prefs`, que o app trata à parte.
+- **`CORE_MODS`:** os 6 módulos originais (`notes, events, tasks, tx, bills, habits`). Ele decide se uma cópia local ou um backup é válido. Os módulos mais novos são criados vazios se faltarem (`fixS()`).
+- **`SPLIT_MODS`:** `tx, cards, hist` — salvos item a item nas tabelas próprias do D1 (`tx_items`, `card_items`, `hist_items`).
 
 Todo doc de módulo tem o formato `{ items: [...], at: <ms> }`. `notes` também leva `groups`. Os itens têm sempre `id` (string, `uid()` = tempo em base 36 + aleatório), e é isso que permite o merge item a item entre aparelhos. `ex: 1` marca os **dados de exemplo** da primeira visita.
 
@@ -214,7 +218,7 @@ Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `r
 
 ## Chaves do navegador
 
-No **IndexedDB** (banco `minhavida`, tabela `kv`, pelo `MVStore` de `public/api.js`): `minhavida` (cópia de `S`), `mv.queue`, `mv.base` e `mv.rej.` (saves recusados pelo servidor, por módulo). Até a v18 essas chaves ficavam no localStorage; a v19 as copia para o IndexedDB e apaga de lá na primeira abertura.
+No **IndexedDB** (banco `minhavida`, tabela `kv`, pelo `MVStore` de `src/client/api.js`): `minhavida` (cópia de `S`), `mv.queue`, `mv.base` e `mv.rej.` (saves recusados pelo servidor, por módulo). Até a v18 essas chaves ficavam no localStorage; a v19 as copia para o IndexedDB e apaga de lá na primeira abertura.
 
 No **localStorage**:
 

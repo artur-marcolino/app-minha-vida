@@ -1,4 +1,10 @@
-// Minha Vida · base. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
+// Minha Vida · base. Utilitários gerais e constantes compartilhadas.
+import { CLIENT_MODS, CORE_MODS } from '../../shared/mods.ts';
+import { CATS, TRANSF } from '../../shared/categorias.ts';
+
+export { CATS, TRANSF };
+export const MODS = [...CLIENT_MODS];
+export const CORE = [...CORE_MODS];
 
 export const $=s=>document.querySelector(s);
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,10 +25,6 @@ export const rel=s=>{const t=today();if(s===t)return 'hoje';if(s===addDays(t,1))
 export const daysTo=s=>Math.round((parse(s)-parse(today()))/864e5);
 export const pl=(n,s,p)=>n===1?s:(p||s+'s');
 export const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-export const CATS=['Moradia','Mercado','Restaurantes','Transporte','Saúde','Lazer','Compras','Educação','Assinaturas','Contas','Salário','Freelance','Bônus e 13º','Transferências','Outros'];
-export const TRANSF='Transferências';
-export const MODS=['notes','events','tasks','tx','bills','habits','decks','cards','revlog','hist','zzz'];
-export const CORE=['notes','events','tasks','tx','bills','habits'];
 export let reduce;
 
 

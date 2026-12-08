@@ -102,7 +102,7 @@ npm run dev
 ```
 
 5. Entre em http://127.0.0.1:8787/auth/dev.
-6. A cada mudança em `src/app.html`, rode `npm run build` e recarregue a página. O wrangler recarrega o `worker.js` sozinho.
+6. A cada mudança em `src/client/` ou `src/shared/`, rode `npm run build` e recarregue a página. O wrangler recarrega os arquivos de `src/` (Worker) sozinho.
 
 **Dicas:**
 - **Service worker atrapalhando:** no DevTools, em Application → Service Workers, marque "Bypass for network", ou teste numa janela anônima.
@@ -119,9 +119,13 @@ Get-NetTCPConnection -LocalPort 8787 -ErrorAction SilentlyContinue | ForEach-Obj
 
 **Checklist:**
 
-1. As mudanças estão em `src/app.html` e/ou `src/*.js`, e não em `public/index.html`.
-2. Suba a versão do service worker em `public/sw.js`: `const V = 'mv-v13'` → `'mv-v14'`.
-3. Publique (o comando faz `build` + `check` + `wrangler deploy`):
+1. As mudanças estão em `src/client/`, `src/shared/` e/ou `src/*.js`, e não em `dist/`.
+2. Suba a versão do service worker em `public/sw.js`: `const V = 'mv-v20'` → `'mv-v21'`.
+3. Se houver migração nova em `migrations/` (ex.: `0003_tabelas_itens.sql`), aplique antes ou logo após na nuvem:
+   ```powershell
+   npx wrangler d1 migrations apply minha-vida --remote
+   ```
+4. Publique (o comando faz `vite build` + `check` com TypeScript + `npm test` + `wrangler deploy`):
 
 ```powershell
 npm run deploy
@@ -166,7 +170,7 @@ npm run build
 npm run check
 ```
 
-O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js` e `src/*.js`, e acusa erro de sintaxe e acento corrompido.
+O `check` confere `dist/index.html` (sem `<script>`/`<style>` inline), os arquivos em `dist/assets/` (sintaxe e sem `on*=`), `sw.js`, `src/*.js`, ausência de `U+FFFD` e os tipos em TypeScript estrito (`tsc --noEmit`).
 
 ### Testes de unidade (sempre; entram no deploy)
 
@@ -175,15 +179,17 @@ npm test
 ```
 
 Ficam em `tools/test/` e usam o `node:test` do próprio Node, sem dependências:
-- `merge3.test.mjs`: o merge de 3 vias de `public/api.js` (lido entre os marcadores `// <merge3>` e `// </merge3>`; mantenha os marcadores);
-- `bank.test.mjs`: pareamento de transferências (`pairTransfers`);
+- `merge3.test.mjs`: o merge de 3 vias compartilhado (`src/shared/merge3.ts`);
+- `bank.test.mjs`: pareamento de transferências (`pairTransfers` em `src/shared/categorias.ts`);
 - `pluggy.test.mjs`: `syncBank` contra uma Pluggy simulada (chamadas em paralelo, uma chave só, ordem das contas, falha nas faturas mantém as antigas);
 - `taxas.test.mjs`: taxas incompletas usam o último valor bom e ficam 1 h no cache;
 - `zzz.test.mjs`: importação de sinais por authkey (orçamento de chamadas, salto sobre o trecho já salvo, cursores intactos);
-- `importar.test.mjs`: leitura de valores e CSV de extrato (`num` e `splitCSV`, extraídos do `src/app.html` pelo começo da linha);
-- `worker.test.mjs`: proteções do Worker que não dependem do D1 (origem, sair por POST, cookie malformado).
+- `importar.test.mjs`: leitura de valores e CSV de extrato (`num` e `splitCSV` de `src/client/app/dialogos.js`);
+- `worker.test.mjs`: proteções do Worker (origem, sair por POST, cookie malformado, criptografia de tokens, sincronização delta `x-have`);
+- `store.test.mjs`: persistência D1 com SQLite real (`node:sqlite`) e migrações `0001..0003` (migração transparente de blobs legados, diff incremental, conflito OCC 409, envio >2 MB e fallback);
+- `fsrs.test.mjs`: gradiente analítico (`fGrad`) conferido por diferenças finitas nos 19 pesos, `pSplit` e otimização Adam (`fOptSync`).
 
-O `npm run deploy` roda build, check e esses testes antes de publicar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`) roda o mesmo a cada push e ainda confere se o `public/index.html` do commit é o que o build gera.
+O `npm run deploy` roda build, check (incluindo `tsc --noEmit`) e esses testes antes de publicar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`, Node 24) roda o mesmo a cada push.
 
 ### Ponta a ponta com navegador (Estudos)
 
@@ -227,7 +233,7 @@ Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.Co
 Remove-Item -Recurse -Force tools\dev\edge-perfil
 ```
 
-Use o `cdp.mjs` para escrever outros roteiros. Funções declaradas com `function` no app são acessíveis pelo `c.js(...)` (ex.: `sOpen('id')`, `wNow()`); já `const`/`let` de dentro do bloco do app (`S`, `ui`, `FW`) não são. O estado salvo no aparelho se lê com `MVStore.get('minhavida')`.
+Use o `cdp.mjs` para escrever outros roteiros. Nos testes locais (`localhost`/`127.0.0.1`), `src/client/main.js` expõe no `window` os ajudantes usados pelos roteiros (`closeLayer`, `conta`, `remove`, `flushSaves`, `openCardForm`, `openDeck`, `prefsDlg`, `render`, `sInfo`, `sOpen`, `toast`, `wNow`, `ui`); no ar nada é exposto. O estado salvo no aparelho se lê com `MVStore.get('minhavida')`.
 
 ## Zenless Zone Zero (ZZZ): como atualizar a cada versão nova do jogo
 
@@ -324,7 +330,7 @@ npx wrangler d1 execute minha-vida --remote --command "SELECT k, v, datetime(at/
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | Publiquei e o celular continua com o app antigo | `V` do `sw.js` não mudou, ou o app não foi reaberto | Suba o `V`, publique, feche e abra o app duas vezes |
-| `npm run build` diz "Troca falhou (0 ocorrências)" | Um trecho que o build troca mudou em `src/app.html` | Ajuste a troca correspondente em `tools/build.mjs` |
+| `npm run check` falha no TypeScript ou CSP | Erro de tipo em `src/shared/`, ou `<script>`/`<style>`/`on*=` embutido | Corrija o tipo (`npm run typecheck`) ou mova o CSS/evento para `src/client/styles/` e `data-act` |
 | Acentos viraram `Ã©` ou `�` | O arquivo foi salvo em ANSI ou com BOM (PowerShell `Set-Content`) | Reverta pelo git. Edite só com editor ou node, em UTF-8 sem BOM |
 | "Não salvou na conta; salvo neste aparelho" | Erro do servidor ao gravar | Veja `wrangler tail`. Se for 413, o doc passou de 1,9 MB |
 | "Dados grandes demais para salvar" | Doc acima de 1,9 MB (o mais provável é `hist` ou `cards`) | Rode a poda (`hTrim`) ou divida o módulo |

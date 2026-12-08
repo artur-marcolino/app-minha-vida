@@ -5,13 +5,15 @@
 
 ## Regras do projeto
 
-- **Onde editar:** o app é editado em `src/app.html`. O `public/index.html` é gerado por `node tools/build.mjs` e nunca é editado à mão.
-- **Depois de mudar:** `npm run build`, depois `npm run check`.
+- **Onde editar:** o navegador fica em `src/client/` (24 módulos em `app/`, `api.js`, `main.js`, `styles/app.css`, `index.html`), o código compartilhado em TypeScript estrito em `src/shared/` e o Worker em `src/` (`worker.js`, `bank.js`, `zzz.js`, `store.js`, `http.js`). A pasta `dist/` é gerada pelo Vite (`npm run build`) e nunca é editada à mão.
+- **Depois de mudar:** `npm run build`, depois `npm run check` (inclui `tsc --noEmit`) e `npm test`.
 - **Publicar:**
   1. Suba `const V = 'mv-vN'` em `public/sw.js`.
-  2. Rode `npm run deploy`.
+  2. Se houver migração nova em `migrations/`, aplique no remoto com `npx wrangler d1 migrations apply minha-vida --remote`.
+  3. Rode `npm run deploy`.
   - Publicar é uma ação externa: só com o OK do dono.
-- **Módulo de dados novo:** entra em `MODS` no `src/app.html` **e** no `src/worker.js`.
+- **Módulo de dados novo:** entra em `src/shared/mods.ts` (fonte única usada pelo app e pelo Worker).
+- **CSP estrita (`script-src 'self'`):** não use `<script>`, `<style>` nem atributos `on*=` embutidos no HTML ou nos templates; o `check.mjs` barra isso.
 - **Segredos:**
   - `.dev.vars`, `secrets/` e `config.env` nunca vão para o git e nunca são impressos nem colados no chat;
   - leia esses arquivos só por programa;

@@ -1,6 +1,9 @@
 /* Minha Vida · ponte entre o app e o seu servidor.
    Dá ao app os dados da conta (conta().db) e as ferramentas do servidor (conta().tools: Google Agenda),
    falando com /api. Também cuida da tela de login, da fila offline e do service worker. */
+import { merge3 } from '../shared/merge3.ts';
+import { SGS, FOCUS, focusPath, parseBcbToday } from '../shared/taxas.ts';
+
 const ME = 'mv.me', QUEUE = 'mv.queue', WCACHE = 'mv.wcache.', BASE = 'mv.base', REJ = 'mv.rej.';
 let me = null, gated = false, inflight = 0;
 try { me = JSON.parse(localStorage.getItem(ME) || 'null'); } catch (e) { }
@@ -116,90 +119,11 @@ const saveRejected = () => MVStore.set(REJ, rejected, 0);
 const seq = {};
 // Guarda a versão de cada módulo e o conteúdo em que ela se baseia (para juntar as mudanças num conflito).
 function setBase(mod, rev, body) {
-  bases[mod] = { rev, body: body != null && body.length < 1900000 ? body : null };
+  bases[mod] = { rev, body: body != null && body.length < 8000000 ? body : null };
   MVStore.set(BASE, bases);
 }
 
-// <merge3> (os testes em tools/test leem este trecho; mantenha os marcadores)
-const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-// Igualdade estrutural que para na primeira diferença e não monta strings (antes serializava a árvore inteira
-// a cada nó do merge). Como no JSON: undefined, NaN e Infinity valem null, e chave undefined é chave ausente.
-const prim = v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)) ? null : v;
-const own = Object.prototype.hasOwnProperty;
-const same = (a, b) => {
-  if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
-    return true;
-  }
-  if (isObj(a) || isObj(b)) {
-    if (!isObj(a) || !isObj(b)) return false;
-    let n = 0;
-    for (const k in a) { if (!own.call(a, k) || a[k] === undefined) continue; n++; if (!same(a[k], b[k])) return false; }
-    for (const k in b) if (own.call(b, k) && b[k] !== undefined) n--;
-    return n === 0;
-  }
-  return prim(a) === prim(b);
-};
-const idOf = x => isObj(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? String(x.id) : null;
-// Listas simples que são conjuntos (a ordem não importa, sem repetição): respostas do estudo, lançamentos
-// ignorados, etiquetas, dias da semana. Qualquer outra lista de valores é posicional e não vira conjunto.
-const SET_KEYS = new Set(['h', 'skip', 'tags', 'days']);
-// Contadores do resumo diário do estudo: estudar em dois aparelhos no mesmo dia soma os dois.
-const COUNTERS = new Set(['n', 't', 'nw', 'rv', 'rok', 'ry', 'ryok']);
-const isNum = v => typeof v === 'number' && isFinite(v);
-// b = como estava quando este aparelho leu; m = como está aqui; t = como está no servidor.
-// cx = { mod, nb }: módulo e "sem base" (não se sabe como estava; aí contador usa o maior, não a soma).
-function merge3(b, m, t, key, cx) {
-  cx = cx || {};
-  if (same(m, b)) return t;
-  if (same(t, b) || same(m, t)) return m;
-  if (cx.mod === 'revlog' && COUNTERS.has(key) && isNum(m) && isNum(t) && (b === undefined || isNum(b))) {
-    return cx.nb ? Math.max(m, t) : (b || 0) + (m - (b || 0)) + (t - (b || 0));
-  }
-  if (isObj(m) && isObj(t)) {
-    const bb = isObj(b) ? b : {}, out = {};
-    for (const k of new Set([...Object.keys(t), ...Object.keys(m)])) { const v = merge3(bb[k], m[k], t[k], k, cx); if (v !== undefined) out[k] = v; }
-    return out;
-  }
-  if (Array.isArray(m) && Array.isArray(t)) {
-    const bb = Array.isArray(b) ? b : [];
-    if (m.concat(t).every(x => idOf(x) != null)) { // listas de itens (tarefas, lançamentos...): junta item por item
-      const B = new Map(bb.map(x => [idOf(x), x])), M = new Map(m.map(x => [idOf(x), x])), T = new Map(t.map(x => [idOf(x), x])), out = [];
-      for (const x of t) {
-        const id = idOf(x);
-        if (M.has(id)) out.push(merge3(B.get(id), M.get(id), x, null, cx));
-        else if (!B.has(id)) out.push(x); // criado lá
-        // apagado aqui: continua apagado
-      }
-      for (const x of m) {
-        const id = idOf(x);
-        if (T.has(id)) continue;
-        if (!B.has(id) || !same(x, B.get(id))) out.push(x); // criado aqui, ou apagado lá mas editado aqui
-      }
-      return out;
-    }
-    const prim = x => x === null || typeof x !== 'object';
-    if (m.concat(t).every(prim)) {
-      if (SET_KEYS.has(key)) { // conjuntos: junta adições e remoções
-        const k = x => JSON.stringify(x), bs = new Set(bb.map(k)), ms = new Set(m.map(k)), ts = new Set(t.map(k));
-        const out = t.filter(x => !(bs.has(k(x)) && !ms.has(k(x))));
-        for (const x of m) if (!bs.has(k(x)) && !ts.has(k(x))) out.push(x);
-        return out;
-      }
-      // vetores de tamanho fixo: botões do estudo (a) somam; níveis de habilidade (sk) juntam posição por posição
-      const sz = m.length === t.length && (!Array.isArray(b) || b.length === m.length);
-      if (sz && key === 'a' && cx.mod === 'revlog' && m.concat(t).every(isNum)) {
-        return m.map((v, i) => cx.nb ? Math.max(v, t[i]) : (isNum(bb[i]) ? bb[i] : 0) + (v - (isNum(bb[i]) ? bb[i] : 0)) + (t[i] - (isNum(bb[i]) ? bb[i] : 0)));
-      }
-      if (sz && key === 'sk' && Array.isArray(b)) return m.map((v, i) => same(v, bb[i]) ? t[i] : v);
-      // outros (pesos do FSRS, agentes de uma equipe...): valem inteiros, os deste aparelho
-    }
-  }
-  return m; // os dois mudaram a mesma coisa: vale o deste aparelho
-}
-// </merge3>
+// merge3 compartilhado vem de src/shared/merge3.ts (TypeScript estrito).
 
 // keepalive deixa o envio terminar mesmo com a aba fechando, mas o navegador soma todos os que estão no ar
 // e recusa passar de 64 KiB no total: conta os bytes de verdade (UTF-8) e só usa enquanto couber
@@ -417,28 +341,17 @@ window.MV = {
   },
 };
 
-const SGS = s => `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${s}/dados/ultimos/1?formato=json`;
-const FOCUS = ind => `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$top=12&$filter=Indicador%20eq%20'${ind}'%20and%20baseCalculo%20eq%200&$orderby=Data%20desc&$format=json&$select=Data,DataReferencia,Mediana`;
 async function getJ(u) {
   const r = await fetch(u, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
   if (!r.ok) throw new Error('Banco Central: ' + r.status);
   return r.json();
-}
-const brNum = v => Number(String(v).replace(',', '.'));
-const brDate = s => { const m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
-function focusPath(j) {
-  const v = (j && j.value) || [];
-  if (!v.length) return null;
-  const d = v[0].Data, anos = {};
-  for (const x of v) if (x.Data === d && Number.isFinite(x.Mediana)) anos[x.DataReferencia] = x.Mediana;
-  return { data: d, anos };
 }
 async function ratesDirect(base) {
   let out = base && !base.velho ? { ...base } : null;
   if (!out) {
     try {
       const [c, s, i] = await Promise.all([getJ(SGS(4389)), getJ(SGS(432)), getJ(SGS(13522))]);
-      out = { cdi: brNum(c[0].valor), cdiEm: brDate(c[0].data), selic: brNum(s[0].valor), ipca: brNum(i[0].valor), ipcaEm: brDate(i[0].data), focus: (base && base.focus) || {} };
+      out = { ...parseBcbToday(c, s, i), focus: (base && base.focus) || {} };
     } catch (e) { if (!base) throw e; out = { ...base }; }
   }
   const f = out.focus || {};

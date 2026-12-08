@@ -21,26 +21,26 @@
 | 2026-12-08 | mv-v18 | **Correções P0 da revisão técnica** (`docs/REVISAO_TECNICA.md`): merge não corrompe mais vetores (`sk`, pesos do FSRS, botões do revlog); aviso e cópia local quando o servidor recusa um save ou o aparelho fica sem espaço; edições no debounce vão antes de ler a conta; limpeza de ids/cores contra injeção; `id_token` conferido (`aud`, `iss`, `exp`, e-mail verificado) e `OWNER_EMAIL` opcional; mutações só da própria origem e sair por POST; cookie renovado junto com a sessão; limite em bytes; travas com dono e timeout nas chamadas externas; conta fixa apagada leva os lançamentos dela; transferências pareadas 1 para 1; parcela não cortada; 13 faturas por cartão. Primeiros testes automáticos (`npm test`). |
 | 2026-12-08 | mv-v19 | **Fase P1 da revisão técnica:** dados do aparelho no IndexedDB (`MVStore`, com migração do localStorage); `GET /api/docs` só manda os módulos que mudaram (`x-have`); tokens do Google cifrados no D1 com `TOKEN_ENC_KEY` (opcional); "Sair de todos os aparelhos"; CSP e HSTS; imagens e ícones em cache próprio do service worker; buscas atualizam só a lista; índice por id no ZZZ; relógio do ZZZ parado em segundo plano; catálogo do ZZZ no Hoje só quando o navegador está livre; Google 401 tenta renovar 1 vez; CI no GitHub Actions. |
 | 2026-12-08 | mv-v20 | **Restante dos bugs e da seção 4 da revisão técnica:** valores de extrato com milhar só de ponto e negativo contábil (`(30,00)`, `30,00-`) e CSV com aspas escapadas; marcar tarefa, conta ou hábito não atropela mais o que você está fazendo (`softRender`); planejador de farm conta as Caças Notórias já feitas na semana; o ajuste do FSRS mede o ganho em revisões que ficaram fora do treino; a aba Estudos não decodifica o histórico inteiro a cada render; Hábitos guarda os cálculos pesados por hábito; merge compara sem serializar a árvore; envio `keepalive` respeita os 64 KiB somados; servidor: lixeira do banco relida antes de gravar, taxas incompletas valem só 1 h, chamadas à Pluggy em paralelo (uma chave só), importação de sinais por authkey com orçamento de 45 chamadas e salto sobre o trecho já salvo, aviso da Pluggy limitado a 64 KB e logs de invocação desligados (a URL do aviso leva o segredo). |
+| 2026-12-08 | mv-v21 | **Fase P2 da revisão técnica:** app modularizado com Vite (`src/client/` → `dist/` com hash e cache imutável; `sw.js` preenchido automaticamente); CSP rígida (`script-src 'self'`, sem `<script>`/`<style>` inline nem `on*=`); fim do legado `window.claude` (`conta()`, fim de `src/app.html`, `tools/build.mjs` e `/api/tool/bank`); código compartilhado em TypeScript estrito (`src/shared/`: `mods`, `merge3`, `categorias`, `taxas`, `fsrs-opt`) com `tsc --noEmit` no `check` e no CI; otimização do FSRS (`fOpt`) movida para Web Worker (`fsrs-worker.ts`); tabelas próprias no D1 para `tx`, `cards` e `hist` (`migrations/0003_tabelas_itens.sql` + `src/store.js`, com migração transparente e gravação por diferença). |
 
 A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais atualizada. A versão oficial é esta, o PWA.
 
 ## Decisões e porquês
 
 **App e arquitetura**
-- **Um arquivo só (`src/app.html`), sem framework nem dependências.**
-  - Por quê: o app nasceu como artifact do Claude, que é uma página única.
-  - Ganho: zero build pesado, abre instantâneo, roda offline com um service worker simples.
-  - Custo: arquivo grande (~350 KB, ~3.400 linhas). Use as seções `/* ---------- … ---------- */` para navegar.
-- **Imitar `window.claude` em vez de reescrever o app.**
-  - Por quê: o mesmo código continua funcionando no artifact e no PWA.
-  - As diferenças ficam concentradas nas trocas do `tools/build.mjs`.
-- **Dono único:** é um app pessoal. A primeira conta que entra vira a dona e as outras são recusadas. Para várias pessoas, seria preciso separar os `docs` por usuário (hoje a chave é só o `mod`).
+- **Módulos ES com Vite, ainda sem framework pesado.**
+  - Por quê: o app nasceu como arquivo único (artifact do Claude), mas ao passar de 4.500 linhas a manutenção e a CSP estrita pediam arquivos separados.
+  - Ganho: build em ~1 s, CSP `script-src 'self'` sem `'unsafe-inline'`, cache imutável com hash, Web Worker nativo para o FSRS e zero runtime de framework.
+  - Decisão sobre UI: não reescrever a interface em Preact/Svelte agora; deixar como tarefa opcional separada.
+- **Código compartilhado em TypeScript estrito (`src/shared/`).**
+  - Por quê: `MODS`, `merge3`, regras de categoria, taxas do BC e matemática do FSRS antes ficavam duplicados entre cliente e servidor.
+  - Ganho: fonte única tipada, checada por `tsc --noEmit` no `npm run check` e no CI, executada nativamente pelo Node 24+, pelo Vite e pelo Wrangler.
+- **Dono único:** é um app pessoal. A primeira conta que entra vira a dona (ou a definida em `OWNER_EMAIL`) e as outras são recusadas. Para várias pessoas, seria preciso separar os dados por usuário.
 
 **Dados e sincronização**
-- **Um documento JSON por módulo** em vez de uma linha por item.
-  - Por quê: simplicidade. O app já pensava em "coleção por módulo".
-  - Os conflitos entre aparelhos são resolvidos com `rev` + merge de 3 vias no cliente, que junta item a item.
-  - Limite: 1,9 MB por doc.
+- **Híbrido: documentos em `docs` para módulos pequenos + tabelas próprias para `tx`, `cards` e `hist`.**
+  - Por quê: os módulos pequenos continuam simples num JSON por módulo; já lançamentos, cards e histórico crescem indefinidamente e precisavam sair do teto de 2 MB por coluna do D1 e evitar regravar tudo a cada sincronização.
+  - A versão (`docs.rev`), a sincronização delta (`x-have`) e o merge de 3 vias (`merge3`) continuam iguais para o app, com migração transparente dos dados antigos na primeira gravação.
 
 **Banco e taxas**
 - **Banco somente leitura:** o app nunca move dinheiro e só faz `GET` na Pluggy.
@@ -62,14 +62,14 @@ A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais at
 
 ## Armadilhas conhecidas
 
-- **Acentos no Windows:** o PowerShell 5.1 (`Get-Content`/`Set-Content`) lê os arquivos como ANSI e grava com BOM, o que estraga os acentos. Edite com o editor ou com node. O build recusa `U+FFFD`.
-- **`public/index.html` é gerado:** editar ali não adianta, o próximo build sobrescreve.
-- **Trocas do build:** mexer num trecho que o `tools/build.mjs` troca quebra o build, de propósito. Ajuste a troca.
-- **`MODS` nos dois lados:** um módulo novo que só está no app faz o servidor responder 400.
-- **Versão do service worker:** sem subir o `V`, os aparelhos ficam com o app antigo.
+- **Acentos no Windows:** o PowerShell 5.1 (`Get-Content`/`Set-Content`) lê os arquivos como ANSI e grava com BOM, o que estraga os acentos. Edite com o editor ou com node. O `check.mjs` recusa `U+FFFD`.
+- **`dist/` é gerado:** editar ali não adianta, o próximo `npm run build` sobrescreve.
+- **CSP estrita:** qualquer `<script>` ou `<style>` embutido no HTML ou atributo `on*=` num template é barrado pela CSP e pelo `npm run check`.
+- **Sintaxe TypeScript em `src/shared/`:** o Node 24+ executa os `.ts` diretamente por *type stripping* (`erasableSyntaxOnly: true` no `tsconfig.json`), então não use `enum`, `namespace` ou propriedades de parâmetro em construtor.
+- **Migração `0003_tabelas_itens.sql`:** lembre de rodar `npx wrangler d1 migrations apply minha-vida --remote` ao publicar a `mv-v21` (mesmo antes de aplicar, `src/store.js` faz fallback seguro para `docs`).
+- **Versão do service worker:** suba `V` em `public/sw.js` a cada publicação (o Vite acrescenta um hash dos assets automaticamente).
 - **`wrangler dev` antigo** ocupando a porta 8787 com variáveis velhas: feche-o antes de testar.
 - **Edge de teste:** sempre com `--disable-extensions --disable-sync` e perfil descartável, apagado no fim. Sem isso, o Edge entra na conta do dono e sincroniza as extensões dele.
-- **CPU no plano grátis:** a sincronização com dados novos gasta ~17 ms, acima do limite de 10 ms. Até agora a Cloudflare tem aceitado.
 
 ## Notas para quem usa o Claude Code neste projeto
 
@@ -86,4 +86,5 @@ A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais at
 - **App do Google não verificado:** a tela de aviso aparece no login. Verificar exige a revisão do Google por causa do escopo da agenda.
 - **Regras pessoais no código:** `pIncome` (salário e bônus da XP) é específico do dono. Se o app for usado por outra pessoa, isso deve virar configuração.
 - **Conflito no mesmo campo:** se o mesmo campo do mesmo item for editado em dois aparelhos offline, vale o do aparelho que sincronizar por último.
-- **Tamanho dos docs:** `cards` e `hist` são os que mais crescem. Se um dia passarem de ~1,5 MB, será preciso dividir (por baralho, por exemplo).
+- **Tamanho dos docs:** `tx`, `cards` e `hist` agora moram em tabelas próprias (`0003_tabelas_itens.sql`), sem o teto de 2 MB do D1 por coluna. Os demais módulos continuam no teto de 1,9 MB em `docs`.
+- **Reescrita de UI (Preact/Svelte):** deixada fora da fase atual por decisão de escopo; pode ser feita à parte no futuro, já que a base agora está modularizada no Vite.
