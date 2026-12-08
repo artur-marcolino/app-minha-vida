@@ -1,0 +1,111 @@
+// Minha Vida · telas. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
+import { addDays, brl, daysTo, esc, fdate, HIDE, MES, norm, parse, pl, rel, SEM, today, TRANSF, ym, ymd } from './base.js';
+import { empty, gdot, ic, ngOf, ngSorted, S, ui } from './identidade.js';
+import { allEv, G, gBar, gWatch } from './google.js';
+import { B } from './banco.js';
+import { bankCard, cardBillsSec, invSec } from './investimentos.js';
+import { billDue, billRow, byTime, evList, exBanner, heroPic, monthTx, nowHM, pendBills, ph, ring, sec, sums, taskRow, txRow } from './ajudantes.js';
+import { hToday } from './habitos.js';
+import { sToday } from './estudos-pagina.js';
+import { zTodayCard } from './zzz.js';
+
+/* ---------- views ---------- */
+export const V={};
+/* (vai para __init_telas) */
+/* (vai para __init_telas) */
+/* (vai para __init_telas) */
+/* (vai para __init_telas) */
+/* (vai para __init_telas) */
+
+
+// o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
+export function __init_telas() {
+ V.hoje=()=>{
+  const t=today(),d=parse(t),m=ym(t),s=sums(m),h=new Date().getHours();
+  const evs=allEv().filter(e=>e.date===t).sort(byTime);
+  const tks=S.tasks.filter(x=>x.due&&x.due<=t&&(!x.done||x.due===t)).sort((a,b)=>a.done-b.done||a.prio-b.prio);
+  const open=tks.filter(x=>!x.done),late=open.filter(x=>x.due<t),doneN=tks.length-open.length;
+  const bills=S.bills.filter(b=>!b.paid?.[m]&&daysTo(billDue(b,m))<=7).sort((a,b)=>a.day-b.day);
+  const pin=S.notes.find(n=>n.pinned);
+  const next=allEv().filter(e=>e.date>t&&e.date<=addDays(t,7)).sort(byTime).slice(0,3);
+  const n=nowHM(),up=evs.find(e=>e.time&&e.time>=n);
+  const mood=late.length?'worried':tks.length&&!open.length?'proud':(h>=22||h<5)?'sleepy':'happy';
+  const greet=h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+  let say;
+  if(late.length)say=`${late.length} ${pl(late.length,'tarefa atrasada','tarefas atrasadas')}. Que tal resolver uma agora?`;
+  else if(tks.length&&!open.length)say='Tudo feito por hoje. Brilhou!';
+  else if(evs.length||open.length)say=[evs.length?`${evs.length} ${pl(evs.length,'compromisso')}`:'',open.length?`${open.length} ${pl(open.length,'tarefa')}`:''].filter(Boolean).join(' e ')+' hoje.'+(up?` Próximo: ${up.title} às ${up.time}.`:'');
+  else say='Dia livre. Bom para adiantar algo ou descansar.';
+  const bank=B.acc.filter(a=>a.tipo==='conta'&&a.saldo!=null).reduce((a,b)=>a+b.saldo,0);
+  return `<div class="wrap">${exBanner()}
+  <section class="hero"><div class="hm">${heroPic(mood)}</div><div><p class="hi">${greet}</p><h1>${SEM[d.getDay()][0].toUpperCase()+SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MES[d.getMonth()]}</h1><p class="say">${esc(say)}</p></div>${ring(doneN,tks.length)}</section>
+  <div class="dgrid${pin?' pin':''}${S.decks.length?' es':''}">
+   ${sec('Agenda de hoje',`<button class="btn sm" data-act="new" data-mod="events">${ic('plus')}Compromisso</button>`,`${G.st==='ask'?gBar():''}${evList(evs,'Nada marcado para hoje.')}${next.length?`<h3>Próximos dias</h3>${next.map(e=>`<div class="row"><span class="chip">${rel(e.date)}${e.time?' · '+e.time:''}</span><button class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${e.id}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="gtag">Google</span>':''}</button></div>`).join('')}`:''}`,'azure','h-ag')}
+   ${sec('Hábitos',`<a class="btn sm" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb')}
+   ${sec('Tarefas de hoje',open.length?`<span class="cnt">${open.length}</span>`:'',`${tks.length?tks.map(taskRow).join(''):empty('Nada pendente para hoje.','proud')}<form class="qa" data-form="quicktask"><input type="text" id="qt-hoje" placeholder="Nova tarefa para hoje" aria-label="Nova tarefa para hoje"><button class="btn icon" aria-label="Adicionar tarefa">${ic('plus')}</button></form>`,'crimson','h-tk')}
+   ${sec(`Dinheiro em ${MES[d.getMonth()]}`,`<a class="btn sm" href="#financas">Abrir</a>`,`<div class="figs"><div class="fig"><div class="k">Saldo do mês</div><div class="v ${s.b<0?'neg':'in'}">${brl(s.b)}</div></div><div class="fig"><div class="k">${B.acc.length?'Nas suas contas':'Gastos'}</div><div class="v">${brl(B.acc.length?bank:s.o)}</div></div></div>${bills.length?`<h3>Contas a vencer</h3>${bills.map(b=>billRow(b,m)).join('')}`:'<p class="meta" style="margin:10px 0 0">Nenhuma conta nos próximos 7 dias.</p>'}`,'gold','h-dn')}
+   ${S.decks.length?sec('Estudos',`<a class="btn sm" href="#estudos">Abrir</a>`,sToday(),'mint','h-es'):''}
+   ${pin?sec('Nota fixada','',`<button class="link" data-act="opennote" data-id="${pin.id}" style="padding:0 10px"><span class="ttl">${esc(pin.title||'Sem título')}</span><div class="meta" style="white-space:pre-line;margin-top:4px">${esc(pin.body.slice(0,220))}</div></button>`,'lav','h-nt'):''}
+   ${zTodayCard()}
+  </div></div>`;
+ };
+ V.agenda=()=>{
+  const [y,mo]=ui.cal.split('-').map(Number),first=new Date(y,mo-1,1),start=addDays(ymd(first),-first.getDay());
+  const cells=Array.from({length:42},(_,i)=>addDays(start,i));
+  const m=ui.cal,bdays={};S.bills.forEach(b=>{bdays[billDue(b,m)]=1});
+  gWatch();
+  const sel=ui.sel,evs=allEv().filter(e=>e.date===sel).sort(byTime),tks=S.tasks.filter(x=>x.due===sel),bl=S.bills.filter(b=>billDue(b,ym(sel))===sel);
+  return `<div class="wrap">${ph('Agenda','',`<div class="monthnav"><button class="btn sm icon" data-act="cal" data-n="-1" aria-label="Mês anterior">${ic('left')}</button><b>${MES[mo-1]} ${y}</b><button class="btn sm icon" data-act="cal" data-n="1" aria-label="Próximo mês">${ic('right')}</button></div><button class="btn sm" data-act="caltoday">Hoje</button><button class="btn pri dk" data-act="new" data-mod="events">${ic('plus')}Compromisso</button>`)}
+  ${gBar()}<div class="cols eq"><section class="card" style="--c:var(--azure)"><div class="cal">${['D','S','T','Q','Q','S','S'].map(w=>`<div class="wd">${w}</div>`).join('')}
+  ${cells.map(c=>{const ne=S.events.filter(e=>e.date===c).length,ng=G.ev.filter(e=>e.date===c).length+G.pend.filter(e=>e.date===c).length,nt=S.tasks.filter(x=>x.due===c&&!x.done).length;return `<button class="day${ym(c)!==m?' out':''}${c===today()?' today':''}${c===sel?' sel':''}" data-act="sel" data-d="${c}" aria-label="${fdate(c)}" ${c===sel?'aria-current="date"':''}><span class="num">${parse(c).getDate()}</span><span class="dots">${'<i></i>'.repeat(Math.min(ne,4))}${'<i class="gg"></i>'.repeat(Math.min(ng,4))}${'<i class="tk"></i>'.repeat(Math.min(nt,3))}${bdays[c]&&ym(c)===m?'<i class="bl"></i>':''}</span></button>`}).join('')}</div>
+  <div class="legend"><span><i style="background:var(--azure)"></i>compromisso</span>${G.st==='ok'||G.st==='stale'?'<span><i style="box-shadow:inset 0 0 0 1.5px var(--azure)"></i>Google Agenda</span>':''}<span><i style="background:var(--crimson)"></i>tarefa</span><span><i style="background:var(--gold)"></i>conta</span></div></section>
+  ${sec(sel===today()?'Hoje':SEM[parse(sel).getDay()][0].toUpperCase()+SEM[parse(sel).getDay()].slice(1)+', '+fdate(sel),'',`${evList(evs)}${tks.length?`<h3>Tarefas</h3>${tks.map(taskRow).join('')}`:''}${bl.length?`<h3>Contas</h3>${bl.map(b=>billRow(b,ym(sel))).join('')}`:''}<button class="btn" style="margin-top:12px;width:100%" data-act="new" data-mod="events" data-d="${sel}">${ic('plus')}Marcar neste dia</button>`,'azure')}</div></div>`;
+ };
+ V.tarefas=()=>{
+  const f=ui.tf,t=today();
+  let list=S.tasks.filter(x=>f==='done'?x.done:f==='hoje'?!x.done&&x.due&&x.due<=t:!x.done);
+  list.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.prio-b.prio);
+  const groups=f==='done'?[['Concluídas',list]]:[['Atrasadas',list.filter(x=>x.due&&x.due<t)],['Hoje',list.filter(x=>x.due===t)],['Próximas',list.filter(x=>x.due>t)],['Sem prazo',list.filter(x=>!x.due)]];
+  const pend=S.tasks.filter(x=>!x.done).length,dn=S.tasks.length-pend;
+  return `<div class="wrap">${ph('Tarefas',`${pend} ${pl(pend,'pendente')} · ${dn} ${pl(dn,'concluída')}`,`<div class="seg" role="group" aria-label="Filtro">${[['pend','Pendentes'],['hoje','Para hoje'],['done','Concluídas']].map(([k,l])=>`<button data-act="tf" data-f="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}</div>`)}
+  <section class="card" style="--c:var(--crimson)"><form class="qa" data-form="quicktask" style="margin:0 0 6px"><input type="text" id="qt-main" placeholder="O que precisa ser feito?" aria-label="Nova tarefa"><button class="btn pri">Adicionar</button></form>
+  ${groups.filter(g=>g[1].length).map(([n,l])=>`<h3 class="${n==='Atrasadas'?'late':''}">${n} · ${l.length}</h3>${l.map(taskRow).join('')}`).join('')||empty(f==='done'?'Nenhuma tarefa concluída ainda.':'Nada pendente. Aproveite o céu limpo.','proud')}
+  ${f==='done'&&list.length?'<button class="btn sm danger" style="margin-top:12px" data-act="cleardone">Apagar concluídas</button>':''}
+  <p class="meta" style="margin:12px 10px 0">No celular, deslize uma tarefa para a direita para concluir e para a esquerda para excluir.</p></section></div>`;
+ };
+ V.notas=()=>{
+  const G=ngSorted(),cnt=id=>S.notes.filter(n=>id==='none'?!ngOf(n):n.grp===id).length,none=G.length?cnt('none'):0;
+  if((ui.ng!=='all'&&ui.ng!=='none'&&!S.ngroups.some(g=>g.id===ui.ng))||(ui.ng==='none'&&!none))ui.ng='all';
+  const q=norm(ui.q),g=S.ngroups.find(x=>x.id===ui.ng)||null,inG=n=>ui.ng==='all'||(ui.ng==='none'?!ngOf(n):n.grp===ui.ng);
+  const list=S.notes.filter(n=>inG(n)&&(!q||norm(n.title+' '+n.body).includes(q))).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.updated-a.updated);
+  const cur=S.notes.find(n=>n.id===ui.note),cg=ngOf(cur);
+  const chip=(id,label,n,c)=>`<button type="button" class="chip" data-act="ng" data-id="${id}" aria-pressed="${ui.ng===id}">${c?gdot(c):''}${label} <span class="n">${n}</span></button>`;
+  const chips=`<div class="ngroups" role="group" aria-label="Grupos de notas">${chip('all','Todas',S.notes.length)}${G.map(x=>chip(x.id,esc(x.name),cnt(x.id),x.color)).join('')}${none?chip('none','Sem grupo',none):''}<button type="button" class="chip add" data-act="ngnew">${ic('plus')}Grupo</button></div>`;
+  const head=g?`<div class="nghead">${gdot(g.color)}<b>${esc(g.name)}</b><button type="button" class="btn sm" data-act="ngedit" data-id="${g.id}">Editar grupo</button></div>`:'';
+  const item=n=>{const x=ui.ng==='all'?ngOf(n):null;return `<button class="nitem" data-act="opennote" data-id="${n.id}" aria-current="${n.id===ui.note}"><span class="ttl">${n.pinned?'★ ':''}${esc(n.title||'Sem título')}</span><span class="meta">${x?gdot(x.color)+esc(x.name)+' · ':''}<span class="fl">${esc(n.body.split('\n')[0]||'Vazia')}</span></span></button>`};
+  const nada=q?empty('Nenhuma nota encontrada.','sleepy'):g?empty(`Nenhuma nota em ${esc(g.name)} ainda.`,'sleepy')+`<button type="button" class="btn sm" data-act="newnote">${ic('plus')}Nota neste grupo</button>`:empty('Nenhuma nota ainda.','sleepy');
+  const sel=cur?`<span class="gsel">${gdot(cg?cg.color:'ink3')}<select id="ngsel" aria-label="Grupo da nota"><option value="">Sem grupo</option>${G.map(x=>`<option value="${x.id}"${cur.grp===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Novo grupo…</option></select></span>`:'';
+  return `<div class="wrap">${ph('Notas',`${S.notes.length} ${pl(S.notes.length,'nota')}${G.length?` · ${G.length} ${pl(G.length,'grupo')}`:''} · salvam sozinhas enquanto você escreve`,`<button class="btn pri dk" data-act="newnote">${ic('plus')}Nota</button>`)}
+  <div class="notes ${cur?'open':''}"><div class="nlist"><input type="search" id="nq" placeholder="Buscar nas notas" value="${esc(ui.q)}" aria-label="Buscar nas notas"><div id="nres" class="part">${chips}${head}
+  ${list.map(item).join('')||nada}</div></div>
+  <section class="card editor" style="--c:var(--lav)">${cur?`<div class="etools"><button class="btn sm back" data-act="closenote">${ic('left')}Notas</button>${sel}<button class="btn sm" data-act="pin">${cur.pinned?'Desafixar':'<span>Fixar<span class="dk"> no Hoje</span></span>'}</button><button class="btn sm" data-act="copynote">Copiar</button><button class="btn sm danger" data-act="delnote" style="margin-left:auto">Excluir</button></div>
+  <input class="title" type="text" id="ntitle" value="${esc(cur.title)}" placeholder="Título" aria-label="Título da nota"><textarea id="nbody" placeholder="Escreva aqui..." aria-label="Texto da nota">${esc(cur.body)}</textarea><span class="meta">Editada ${new Date(cur.updated).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span>`:empty('Escolha uma nota ou crie uma nova.')}</section></div></div>`;
+ };
+ V.financas=()=>{
+  const m=ui.fin,[y,mo]=m.split('-').map(Number),s=sums(m),txs=monthTx(m).sort((a,b)=>b.date.localeCompare(a.date));
+  const cat={};txs.filter(x=>x.type==='out'&&x.cat!==TRANSF).forEach(x=>cat[x.cat]=(cat[x.cat]||0)+ +x.amount);
+  const cats=Object.entries(cat).sort((a,b)=>b[1]-a[1]),max=cats[0]?.[1]||1;
+  const pend=pendBills(m),pendSum=pend.reduce((a,b)=>a+ +b.amount,0);
+  const shown=ui.txAll?txs:txs.slice(0,12);
+  return `<div class="wrap">${ph('Finanças','',`<div class="monthnav"><button class="btn sm icon" data-act="fin" data-n="-1" aria-label="Mês anterior">${ic('left')}</button><b>${MES[mo-1]} ${y}</b><button class="btn sm icon" data-act="fin" data-n="1" aria-label="Próximo mês">${ic('right')}</button></div><button class="btn sm icon" data-act="hidev" aria-pressed="${HIDE}" aria-label="${HIDE?'Mostrar valores':'Ocultar valores'}" title="${HIDE?'Mostrar valores':'Ocultar valores'}">${ic(HIDE?'eyeoff':'eye')}</button><button class="btn sm dk" data-act="import">${ic('imp')}Importar extrato</button><button class="btn pri dk" data-act="new" data-mod="tx">${ic('plus')}Lançamento</button>`)}
+  <div class="fgrid"><section class="card fspan" style="--c:var(--gold)"><div class="figs">
+   <div class="fig"><div class="k">Receitas</div><div class="v in">${brl(s.i)}</div></div><div class="fig"><div class="k">Gastos</div><div class="v">${brl(s.o)}</div></div>
+   <div class="fig"><div class="k">Saldo</div><div class="v ${s.b<0?'neg':'in'}">${brl(s.b)}</div></div><div class="fig"><div class="k">Contas a pagar</div><div class="v">${brl(pendSum)}</div></div>
+   <div class="fig"><div class="k">Saldo após contas</div><div class="v ${s.b-pendSum<0?'neg':''}">${brl(s.b-pendSum)}</div></div></div></section>
+  ${bankCard()}
+  ${(()=>{const a=cardBillsSec(),b=invSec();return a&&b?a+b:a||b?`<div class="fspan">${a||b}</div>`:''})()}
+  ${sec('Lançamentos',`<span class="cnt">${txs.length}</span>`,`${txs.length?shown.map(txRow).join(''):empty('Nenhum lançamento neste mês.','sleepy')}${txs.length>shown.length?`<button class="btn sm" style="margin:8px 10px 0" data-act="txall">Mostrar todos (${txs.length})</button>`:''}${txs.some(x=>x.cat===TRANSF)?'<p class="meta" style="margin:10px 10px 0">↔ Transferências (fatura do cartão, aplicações, entre contas suas) não contam como gasto nem receita.</p>':''}`,'gold')}
+  <div class="fstack">${sec('Contas fixas',`<button class="btn sm" data-act="new" data-mod="bills">${ic('plus')}Conta</button>`,`${S.bills.length?S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>billRow(b,m)).join(''):empty('Cadastre aluguel, luz, internet e marque quando pagar.')}<p class="meta" style="margin:8px 10px 0">Marcar como paga lança o gasto no mês.</p>`,'gold')}
+  ${sec('Para onde foi o dinheiro','',cats.length?`<div class="bars">${cats.map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/max*100).toFixed(1)}%"></i><span class="money">${brl(v)}</span></div>`).join('')}</div>`:empty('Sem gastos neste mês.','proud'),'gold')}</div></div></div>`;
+ };
+}

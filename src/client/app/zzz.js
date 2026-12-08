@@ -1,0 +1,1083 @@
+// Minha Vida · zzz. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
+import { MV } from '../api.js';
+import { $, addDays, daysTo, esc, norm, pad, pl, rel, today, uid, ym } from './base.js';
+import { empty, ic, ROUTES, S, TABS } from './identidade.js';
+import { relTime } from './banco.js';
+import { connect, save } from './armazenamento.js';
+import { billDue, buzz, lateTasks, ph, route, sec } from './ajudantes.js';
+import { V } from './telas.js';
+import { drawHab } from './habitos.js';
+import { drawStudy } from './estudos-pagina.js';
+import { dl } from './estudos-baralho.js';
+import { sheet, toast } from './dialogos.js';
+
+/* ---------- Zenless Zone Zero (ZZZ) ---------- */
+const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
+const ZRK_COL={S:'#f2a83b',A:'#b87aff',B:'#6aa8ff'};
+const ZCORE=['—','A','B','C','D','E','F'];
+const ZSK_NM=['Básico','Esquiva','Assistência','Especial','Cadeia'];
+export let ZD={st:'idle',dados:null,regras:null,banners:[],farm:null,obt:{},agMap:{},wpMap:{},bbMap:{},dsMap:{},err:''};
+export let zUi={tab:'visao',q:'',own:'all',rk:'',el:'',esp:'',wq:'',wown:'all',wrk:'',wesp:'',wcat:'',teamSel:'',goalMode:'cap',farmDays:7,syncing:false,pullFlt:''};
+let zTick=null;
+
+export function zInit(force){
+ if(ZD.st==='ok'&&!force)return Promise.resolve(ZD);
+ if(ZD.st==='load'&&!force)return ZD._p;
+ ZD.st='load';ZD.err='';
+ ZD._p=Promise.all([
+  fetch('/zzz/dados.json').then(r=>{if(!r.ok)throw new Error('dados.json');return r.json()}),
+  fetch('/zzz/regras.json').then(r=>{if(!r.ok)throw new Error('regras.json');return r.json()}),
+  fetch('/zzz/banners.json').then(r=>r.ok?r.json():[]).catch(()=>[]),
+  fetch('/zzz/farm.json').then(r=>r.ok?r.json():null).catch(()=>null),
+  fetch('/zzz/motores-obtencao.json').then(r=>r.ok?r.json():{}).catch(()=>({}))
+ ]).then(([dados,regras,banners,farm,obt])=>{
+  ZD.dados=dados;ZD.regras=regras;ZD.banners=Array.isArray(banners)?banners:[];ZD.farm=farm;ZD.obt=obt||{};
+  ZD.agMap=Object.fromEntries((dados.agentes||[]).map(a=>[a.id,a]));
+  ZD.wpMap=Object.fromEntries((dados.motores||[]).map(w=>[w.id,w]));
+  ZD.bbMap=Object.fromEntries((dados.bangboos||[]).map(b=>[b.id,b]));
+  ZD.dsMap=Object.fromEntries((dados.discos||[]).map(d=>[d.id,d]));
+  ZD.st='ok';
+  if(route()==='zzz'||route()==='hoje')render();
+  return ZD;
+ }).catch(e=>{ZD.st='err';ZD.err='Não consegui carregar os dados do ZZZ ('+(e&&e.message||'')+').';if(route()==='zzz')render();return ZD});
+ return ZD._p;
+}
+export function zCfg(create){
+ let c=S.zzz.find(x=>x.id==='cfg');
+ if(!c&&create){c={id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};S.zzz.push(c)}
+ return c||{id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};
+}
+// Índice dos itens do ZZZ por id. Refeito quando a lista muda (outra lista, outro tamanho) ou a cada render/save.
+export var zIdx=null;
+function zIx(){if(!zIdx||zIdx.src!==S.zzz||zIdx.n!==S.zzz.length)zIdx={src:S.zzz,n:S.zzz.length,m:new Map(S.zzz.map(x=>[x.id,x]))};return zIdx.m}
+export function zAgRec(aid){return zIx().get('ag:'+aid)||null}
+export function zWpRec(wid){return zIx().get('wp:'+wid)||null}
+export function zTeams(){return S.zzz.filter(x=>x.tipo==='tm')}
+function zOwnedAgs(){return S.zzz.filter(x=>x.tipo==='ag'&&x.owned)}
+function zOwnedWps(){return S.zzz.filter(x=>x.tipo==='wp'&&x.owned)}
+function zBbRec(bid){return zIx().get('bb:'+bid)||null}
+function zOwnedBbs(){return S.zzz.filter(x=>x.tipo==='bb'&&x.owned)}
+/* Calendário lido da conta na HoYoLAB (banners, eventos com Policromos, temporadas) */
+function zCal(){return S.zzz.find(x=>x.id==='cal')||null}
+function zItemName(id){return ZD.agMap[id]?.nome||ZD.wpMap[id]?.nome||zCal()?.nomes?.[id]||('#'+id)}
+/* Banners: os da conta (gacha_calendar) quando já sincronizou; senão o banners.json do catálogo */
+function zBanners(){
+ const c=zCal();
+ if(!c||!Array.isArray(c.banners)||!c.banners.length)return ZD.banners;
+ const notas={};for(const b of ZD.banners||[])for(const id of b.agentesS||[])if(b.nota)notas[id]=b.nota;
+ return c.banners.map(b=>{
+  const sid=(b.agentesS||[])[0],ag=ZD.agMap[sid];
+  const sig=ag?.motorSig&&(b.wS||[]).includes(ag.motorSig)?[ag.motorSig]:(b.motoresS||[]);
+  return {...b,titulo:ag?.nome||b.titulo||zItemName(sid),motoresS:sig,nota:notas[sid]||''};
+ });
+}
+const zSynced=()=>!!zCfg().syncAt;
+function zCapInfo(ik){
+ const n=Math.max(1,Math.min(60,parseInt(ik)||1));
+ const list=ZD.regras?.tetoNivelInterKnot||[{minIk:1,maxIk:19,nivelMax:20,patente:'Proxy Novato'},{minIk:20,maxIk:29,nivelMax:30,patente:'Proxy Certificado'},{minIk:30,maxIk:39,nivelMax:40,patente:'Proxy Sênior'},{minIk:40,maxIk:49,nivelMax:50,patente:'Proxy Mestre'},{minIk:50,maxIk:60,nivelMax:60,patente:'Proxy Lendário'}];
+ return list.find(t=>n>=t.minIk&&n<=t.maxIk)||list[list.length-1];
+}
+export const zPromoForLv=lv=>lv>=50?5:lv>=40?4:lv>=30?3:lv>=20?2:lv>=10?1:0;
+const zInitials=nm=>String(nm||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
+const zFmtInt=n=>Math.round(Number(n)||0).toLocaleString('pt-BR');
+function zImg(path,nome,cls,elCol,rkCol){
+ const init=esc(zInitials(nome));
+ const st=`--ec:${elCol||'#f28c38'};--rk:${rkCol||'#aab6ec'}`;
+ if(!path)return `<div class="zzz-av ${cls||''}" style="${st}"><span>${init}</span></div>`;
+ return `<div class="zzz-av ${cls||''}" style="${st}"><img src="/zzz/img/${esc(path)}" alt="${esc(nome)}" loading="lazy" data-zinit="${init}"></div>`;
+}
+/* (vai para __init_zzz) */
+function zFmtCd(ms){
+ if(ms<=0)return 'Encerrado';
+ const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sec2=s%60;
+ return d>0?`${d}d ${pad(h)}h ${pad(m)}m`:`${pad(h)}h ${pad(m)}m ${pad(sec2)}s`;
+}
+function zBannerStatus(b,now){
+ const ini=Date.parse(b.inicio),fim=Date.parse(b.fim);
+ if(now>=ini&&now<fim)return {st:'ativo',ms:fim-now,lbl:'Termina em '+zFmtCd(fim-now)};
+ if(now<ini)return {st:'breve',ms:ini-now,lbl:'Começa em '+zFmtCd(ini-now)};
+ return {st:'fim',ms:0,lbl:'Encerrado'};
+}
+function zFarmOf(matId){
+ const id=Number(matId),F=ZD.farm;if(!F)return null;
+ const r=(F.porFaixaId||[]).find(x=>x.exato===id||(x.min!=null&&id>=x.min&&id<=x.max));
+ const src=r&&F.fontes?F.fontes[r.fonte]:null;
+ if(!src)return null;
+ return {...src,key:r.fonte,chefe:F.chefes?.[String(id)]||''};
+}
+/* Calcula materiais faltantes para 1 agente (e seu motor equipado) até os alvos informados */
+function zNeedForAgent(ag,rec,target){
+ const mats={};
+ const add=(id,q)=>{const n=Math.ceil(Number(q)||0);if(n>0)mats[String(id)]=(mats[String(id)]||0)+n};
+ const curLv=rec?.lv||1,curPr=rec?.promo??zPromoForLv(curLv),curCore=rec?.core||0,curSk=Array.isArray(rec?.sk)?rec.sk:[1,1,1,1,1];
+ const tgtLv=Math.max(curLv,Math.min(60,target.lv||60));
+ const tgtPr=Math.max(curPr,zPromoForLv(tgtLv-1));
+ const tgtCore=Math.max(curCore,Math.min(6,target.core??6));
+ const tgtSk=Math.max(1,Math.min(12,target.sk??11));
+ // EXP de agente (em Senior Investigator Logs 300003 = 3000 EXP) + Denny (0.2 Denny por EXP é regra do ZZZ: 180k Denny para 900k EXP)
+ const expArr=ZD.dados?.expAgente||[];
+ let needExp=0;
+ for(let lv=curLv;lv<tgtLv;lv++)needExp+=Number(expArr[lv-1])||0;
+ if(needExp>0){add('300003',Math.ceil(needExp/3000));add('10',Math.round(needExp*0.2))}
+ // Promoção do agente
+ for(let p=curPr;p<tgtPr;p++){const m=ag.promocao?.[p];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ // Habilidades (5 habilidades)
+ for(let i=0;i<5;i++){
+  const from=Math.max(1,curSk[i]||1);
+  for(let lv=from;lv<tgtSk;lv++){const m=ag.skillCustos?.[lv-1];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ }
+ // Core Skill (A=1..F=6)
+ for(let c=curCore;c<tgtCore;c++){const m=ag.core?.[c];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ // Motor equipado
+ if(rec?.wid&&ZD.wpMap[rec.wid]){
+  const wp=ZD.wpMap[rec.wid],wCur=rec.wlv||1,wTgt=Math.max(wCur,Math.min(60,target.wlv||tgtLv));
+  const wPrCur=zPromoForLv(wCur-1),wPrTgt=zPromoForLv(wTgt-1);
+  const wExpArr=ZD.dados?.expMotor?.[wp.rank]||[];
+  let wExp=0;for(let lv=wCur;lv<wTgt;lv++)wExp+=Number(wExpArr[lv-1])||0;
+  if(wExp>0){add('301003',Math.ceil(wExp/3000));add('10',Math.round(wExp*0.2))}
+  for(let p=wPrCur;p<wPrTgt;p++){const m=wp.promocao?.[p];if(m)for(const[k,v]of Object.entries(m))add(k,v)}
+ }
+ return mats;
+}
+function zFmtDateBR(iso){
+ const t=Date.parse(iso);if(isNaN(t))return '';
+ return new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+function zBannerCard(b,s,alvoId){
+ const ags=(b.agentesS||[]).map(id=>ZD.agMap[id]||{id,nome:zItemName(id),rank:'S',el:0,esp:0,icone:''});
+ const wps=(b.motoresS||[]).map(id=>ZD.wpMap[id]).filter(Boolean);
+ const extras=[...(b.agentesA||[]).map(id=>zItemName(id)),...(b.motoresA||[]).map(id=>zItemName(id))];
+ const want=alvoId===b.id;
+ return `<div class="zzz-bcard${s.st==='breve'?' next':''}">
+  <div class="zzz-bhead"><div><b>${esc(b.titulo)}</b><div class="meta">${esc(b.fase)} · v${esc(b.versao||'3.4')} · ${s.st==='breve'?'Início: '+zFmtDateBR(b.inicio):'Fim: '+zFmtDateBR(b.fim)}</div></div>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="zzz-cd" data-zcd="${esc(s.st==='breve'?b.inicio:b.fim)}" data-zmode="${s.st}">${esc(s.lbl)}</span>
+  <button type="button" class="btn sm${want?' pri':''}" data-act="zbwant" data-id="${esc(b.id)}">${want?'Quero ✓':'Quero'}</button></div></div>
+  <div class="zzz-bfeat">
+   ${ags.map(a=>`<button type="button" class="zzz-bitem" data-act="zag" data-id="${a.id}">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div><div class="zzz-nm">${esc(a.nome)}</div><div class="zzz-sub"><span class="zzz-dot" style="--ec:${ZEL_COL[a.el]}"></span>${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</div></div></button>`).join('')}
+   ${wps.map(w=>`<button type="button" class="zzz-bitem" data-act="zwp" data-id="${w.id}">${zImg(w.icone,w.nome,'sm','#f2a83b',ZRK_COL[w.rank])}<div><div class="zzz-nm">${esc(w.nome)}</div><div class="zzz-sub">Motor ${w.rank} · ${esc(ZD.dados.especialidades[w.esp]?.nome||'')}</div></div></button>`).join('')}
+  </div>
+  ${extras.length?`<p class="meta" style="margin:0">Rank A em destaque: ${esc(extras.join(', '))}</p>`:''}
+  ${b.nota?`<p class="meta" style="margin:0">${esc(b.nota)}</p>`:''}
+ </div>`;
+}
+function zRenderBanners(onlyActive){
+ const now=Date.now(),list=zBanners().map(b=>({b,s:zBannerStatus(b,now)})),alvo=zCfg().gacha?.alvo||'';
+ const active=list.filter(x=>x.s.st==='ativo');
+ const next=list.filter(x=>x.s.st==='breve');
+ if(onlyActive)return active.length?`<div class="zzz-ban">${active.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`:empty('Nenhum banner ativo cadastrado para hoje.','sleepy');
+ let h='';
+ if(active.length)h+=`<h3 style="margin-top:0">Em andamento</h3><div class="zzz-ban">${active.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`;
+ if(next.length)h+=`<h3 style="margin-top:14px">Próxima fase</h3><div class="zzz-ban">${next.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`;
+ return h||empty(zCal()?.banners?.length?'Nenhum banner ativo ou anunciado agora.':'Nenhum banner cadastrado em banners.json para esta data.','sleepy');
+}
+/* (vai para __init_zzz) */
+function zStartTick(){
+ clearInterval(zTick);
+ if(route()!=='zzz'||document.hidden)return;
+ zTick=setInterval(()=>{
+  if(route()!=='zzz'){clearInterval(zTick);return}
+  const now=Date.now();
+  document.querySelectorAll('[data-zcd]').forEach(el=>{
+   const ms=Date.parse(el.dataset.zcd)-now,mode=el.dataset.zmode;
+   if(mode==='reset'){el.textContent=ms<=0?'Agora':zFmtCd(ms);return}
+   el.textContent=ms<=0?(mode==='breve'?'Em andamento':'Encerrado'):(mode==='breve'?'Começa em ':'Termina em ')+zFmtCd(ms);
+  });
+ },1000);
+}
+/* Calcula runs, custo de bateria e rotina diária para um mapa de materiais {matId: qty} */
+function zBuildFarmPlan(rawMats,opts){
+ const cfg=zCfg(),inv=cfg.inv||{},dailyBat=(opts?.cafe??cfg.cafe!==false)?300:240;
+ const nhUsed=cfg.nhWk===String(zResetTimes(Date.now()).weeklyAt)?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0; // grátis já usadas nesta semana
+ const need={};
+ for(const[id,q]of Object.entries(rawMats)){
+  const have=Math.max(0,Number(inv[id])||0);
+  const rem=Math.max(0,Math.ceil(q)-have);
+  if(rem>0)need[id]=rem;
+ }
+ const tasks=[],byGroup={};
+ const addTask=(t)=>{tasks.push(t);(byGroup[t.grupo]=byGroup[t.grupo]||[]).push(t)};
+ for(const[id,qty]of Object.entries(need)){
+  const it=ZD.dados.materiais[id],f=zFarmOf(id);
+  const nome=it?.nome||('Item '+id),ic2=it?.icone||'';
+  if(!f){addTask({id:'m:'+id,matId:id,titulo:nome,grupo:'Outros',modo:'Outros',local:'Verificar no jogo',dica:'',icone:ic2,qty,runs:1,batPorRun:0,batTotal:0,prio:5,farmavel:false});continue}
+  if(f.farmavel===false){addTask({id:'m:'+id,matId:id,titulo:nome,grupo:'Itens especiais (não farmáveis)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs:0,batPorRun:0,batTotal:0,prio:9,farmavel:false});continue}
+  if(f.key==='notorious_hunt'){
+   const runs=qty,free=Math.min(runs,f.gratisPorSemana||3),extra=Math.max(0,runs-free),chefe=f.chefe?` · ${f.chefe}`:'';
+   if(free>0)addTask({id:'nhf:'+id,matId:id,titulo:`Caça Notória (grátis): ${nome}${chefe}`,grupo:'Caça Notória (Chefe Semanal)',modo:'Notorious Hunt (grátis)',local:f.local,dica:f.dica,icone:ic2,qty:free,runs:free,batPorRun:0,batTotal:0,prio:1,farmavel:true,freeWeekly:true});
+   if(extra>0)addTask({id:'nhe:'+id,matId:id,titulo:`Caça Notória (extra): ${nome}${chefe}`,grupo:'Caça Notória (Chefe Semanal)',modo:'Pursuit to the Depths',local:f.local,dica:'Além das 3 grátis semanais: custa 60 bateria ou aguarde o reset de segunda-feira.',icone:ic2,qty:extra,runs:extra,batPorRun:f.bateriaExtra||60,batTotal:extra*(f.bateriaExtra||60),prio:2,farmavel:true});
+   continue;
+  }
+  if(f.key==='expert_challenge'){
+   const runs=Math.ceil(qty/(f.rendimento||5)),bpr=f.bateria||40;
+   addTask({id:'ec:'+id,matId:id,titulo:`Desafio de Especialista: ${nome.replace(/^Higher Dimensional Data:\s*/i,'')}`,grupo:'Desafio de Especialista (Núcleo)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:2,farmavel:true});
+   continue;
+  }
+  if(f.key==='denny'){
+   const runs=Math.ceil(qty/(f.rendimento||25000)),bpr=f.bateria||20;
+   addTask({id:'dn:'+id,matId:id,titulo:'Simulação HIA: Denny',grupo:'Simulação de Combate (HIA)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:4,farmavel:true});
+   continue;
+  }
+  if(f.key==='exp_agente'||f.key==='exp_motor'){
+   const expUnit=ZD.regras?.expPorItem?.[id]||3000;
+   const runs=Math.ceil((qty*expUnit)/(f.rendimento||7500)),bpr=f.bateria||20;
+   addTask({id:'ex:'+id,matId:id,titulo:f.key==='exp_agente'?'Simulação HIA: EXP de Agente':'Simulação HIA: EXP de Motor',grupo:'Simulação de Combate (HIA)',modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:4,farmavel:true});
+   continue;
+  }
+  const tier=String(it?.rank||2),rend=f.rendimentoPorTier?.[tier]||2;
+  const runs=Math.max(1,Math.ceil(qty/rend)),bpr=f.bateria||20;
+  const grp=f.key==='selo_promocao'?'Promoção de Agente (HIA)':f.key==='chip_habilidade'?'Habilidades de Agente (HIA)':'Modificação de Motor (HIA)';
+  addTask({id:'hi:'+id,matId:id,titulo:`Simulação HIA: ${nome}`,grupo:grp,modo:f.modo,local:f.local,dica:f.dica,icone:ic2,qty,runs,batPorRun:bpr,batTotal:runs*bpr,prio:3,farmavel:true});
+ }
+ const queue=tasks.filter(t=>t.farmavel&&t.runs>0).sort((a,b)=>a.prio-b.prio||b.batTotal-a.batTotal).map(t=>({...t,rem:t.runs}));
+ const days=[];let safety=0;
+ while(queue.some(t=>t.rem>0)&&safety<90){
+  safety++;let left=dailyBat;const steps=[];
+  let nhLeft=days.length%7===0?(days.length===0?3-nhUsed:3):0; // 3 grátis por semana, somando todos os chefes
+  for(const t of queue){
+   if(t.rem<=0||t.batPorRun>0||nhLeft<=0)continue;
+   const take=Math.min(t.rem,nhLeft);nhLeft-=take;t.rem-=take;steps.push({titulo:t.titulo,icone:t.icone,runs:take,bat:0,modo:t.modo});
+  }
+  let progress=true;
+  while(left>=20&&progress){
+   progress=false;
+   for(const t of queue){
+    if(t.rem<=0||t.batPorRun<=0||t.batPorRun>left)continue;
+    const can=Math.min(t.rem,Math.floor(left/t.batPorRun));
+    if(can>0){
+     t.rem-=can;const spent=can*t.batPorRun;left-=spent;progress=true;
+     const ex=steps.find(s=>s.titulo===t.titulo);
+     if(ex){ex.runs+=can;ex.bat+=spent}else steps.push({titulo:t.titulo,icone:t.icone,runs:can,bat:spent,modo:t.modo});
+    }
+   }
+  }
+  if(!steps.length)break;
+  days.push({dia:days.length+1,data:addDays(today(),days.length),usada:dailyBat-left,max:dailyBat,steps});
+ }
+ const totalBat=tasks.reduce((s,t)=>s+t.batTotal,0);
+ return {need,tasks,byGroup,days,totalBat,dailyBat};
+}
+function zTeamMats(tm){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const alvos=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+ const sum={};
+ for(const aid of (tm.ags||[])){
+  const a=ZD.agMap[aid];if(!a)continue;
+  const rec=zAgRec(aid)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:a.motorSig||0,wlv:1,wref:1};
+  const m=zNeedForAgent(a,rec,alvos);
+  for(const[k,v]of Object.entries(m))sum[k]=(sum[k]||0)+v;
+ }
+ return sum;
+}
+export function zOpenTeamForm(tid){
+ const tm=tid?zTeams().find(x=>x.id===tid):null;
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const ags=tm?.ags||[0,0,0],alvos=tm?.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+ const agOpts=ZD.dados.agentes.slice().sort((a,b)=>(zAgRec(b.id)?.owned?1:0)-(zAgRec(a.id)?.owned?1:0)||(zAgRec(b.id)?.lv||0)-(zAgRec(a.id)?.lv||0)||a.nome.localeCompare(b.nome,'pt-BR'));
+ const bbs=(ZD.dados.bangboos||[]).slice().sort((a,b)=>(zBbRec(b.id)?.owned?1:0)-(zBbRec(a.id)?.owned?1:0)||a.nome.localeCompare(b.nome,'pt-BR'));
+ $('#layer').innerHTML=sheet(`
+  <h2>${tm?'Editar equipe':'Nova equipe'}</h2>
+  <label>Nome da equipe<input type="text" name="nome" maxlength="50" required value="${esc(tm?.nome||'')}" placeholder="Ex.: Time Fogo — Alvorada" autocomplete="off"></label>
+  <div class="zzz-fsec">
+   <b>Agentes da equipe (até 3)</b>
+   ${zSynced()?'<p class="meta" style="margin:0">★ marca o que já está na sua conta (lido da HoYoLAB), com o nível atual.</p>':''}
+   ${[0,1,2].map(i=>`<label>Agente ${i+1}<select name="ag${i}"><option value="0">— Vazio —</option>${agOpts.map(a=>{const r=zAgRec(a.id),own=r?.owned;return `<option value="${a.id}"${Number(ags[i])===a.id?' selected':''}>${own?'★ ':''}[${a.rank}] ${esc(a.nome)}${own?' · Nv. '+(r.lv||1):''} · ${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</option>`}).join('')}</select></label>`).join('')}
+   <label>Bangboo (opcional)<select name="bb"><option value="0">— Sem Bangboo —</option>${bbs.map(b=>{const r=zBbRec(b.id);return `<option value="${b.id}"${Number(tm?.bb)===b.id?' selected':''}>${r?.owned?'★ ':''}[${b.rank}] ${esc(b.nome)}${r?.owned?' · Nv. '+(r.lv||1)+(r.star?' · '+r.star+' '+pl(r.star,'estrela'):''):''}</option>`}).join('')}</select></label>
+  </div>
+  <div class="zzz-fsec">
+   <b>Metas de evolução para a rotina de farm</b>
+   <div class="two">
+    <label>Nível alvo dos agentes<input type="number" name="alv" min="1" max="60" value="${alvos.lv||cap.nivelMax}"></label>
+    <label>Nível alvo das habilidades<input type="number" name="ask" min="1" max="12" value="${alvos.sk||11}"></label>
+   </div>
+   <div class="two">
+    <label>Núcleo alvo (Core)<select name="acore">${ZCORE.map((l,i)=>`<option value="${i}"${(alvos.core??6)===i?' selected':''}>${i===0?'Não subir':l+' ('+i+')'}</option>`).join('')}</select></label>
+    <label>Nível alvo dos motores<input type="number" name="awlv" min="1" max="60" value="${alvos.wlv||cap.nivelMax}"></label>
+   </div>
+  </div>
+  <div class="btns">${tm?`<button type="button" class="btn danger" data-act="ztmdel" data-id="${esc(tm.id)}">Excluir equipe</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${tm?'Salvar equipe':'Criar equipe'}</button></div>
+ `,tm?'Editar equipe':'Nova equipe','form',`data-form="ztm" data-id="${esc(tm?.id||'')}"`,'wide');
+}
+export function zSendFarmTasks(tm,maxDays){
+ const plan=zBuildFarmPlan(zTeamMats(tm));
+ const days=plan.days.slice(0,maxDays);
+ if(!days.length){toast('Nenhum item farmável pendente para esta equipe.');return}
+ const added=[],have=new Set(S.tasks.filter(x=>!x.done).map(x=>x.title+'|'+x.due));
+ for(const d of days){
+  for(const st of d.steps){
+   const title=`[ZZZ · ${tm.nome}] ${st.titulo} (${st.runs}×${st.bat?' · '+st.bat+' bat.':' · grátis'})`;
+   const key=title+'|'+d.data;
+   if(have.has(key))continue;
+   have.add(key);
+   const tk={id:uid(),title,due:d.data,prio:2,done:false};
+   S.tasks.push(tk);added.push(tk);
+  }
+ }
+ if(!added.length){toast('Essas tarefas de farm já estão na sua lista de Tarefas.');return}
+ save('tasks');render();buzz(6);
+ toast(`${added.length} ${pl(added.length,'tarefa de farm criada','tarefas de farm criadas')} em Tarefas`,()=>{
+  const ids=new Set(added.map(x=>x.id));
+  S.tasks=S.tasks.filter(x=>!ids.has(x.id));
+  save('tasks');render();
+ });
+}
+export function zOpenInvDlg(teamId){
+ const cfg=zCfg(),inv=cfg.inv||{};
+ const tm=teamId?zTeams().find(x=>x.id===teamId):null;
+ const focusMats=tm?zTeamMats(tm):{};
+ const focusIds=Object.keys(focusMats);
+ const allIds=Object.keys(ZD.dados.materiais).sort((a,b)=>{
+  const fa=focusIds.includes(a)?0:1,fb=focusIds.includes(b)?0:1;
+  if(fa!==fb)return fa-fb;
+  return Number(a)-Number(b);
+ });
+ const showIds=focusIds.length?allIds.filter(id=>focusIds.includes(id)||Number(inv[id])>0||['10','300003','301003','100941'].includes(id)):allIds.slice(0,40);
+ $('#layer').innerHTML=sheet(`
+  <h2>Inventário de materiais</h2>
+  <p class="meta" style="margin:0">Informe quanto você já tem de cada material. A rotina de farm desconta automaticamente essas quantidades.${tm?' Mostrando primeiro os materiais usados por <b>'+esc(tm.nome)+'</b>.':''}</p>
+  <div style="display:grid;gap:8px;max-height:52vh;overflow:auto;padding-right:4px">
+   ${showIds.map(id=>{
+    const it=ZD.dados.materiais[id],need=focusMats[id]||0,have=Number(inv[id])||0;
+    return `<div class="zzz-mat" style="gap:10px">
+     ${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}
+     <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div>
+     ${need?`<div class="meta" style="font-size:11.5px">Time precisa: ${zFmtInt(need)}</div>`:''}</div>
+     <input type="number" name="m_${id}" min="0" max="99999999" value="${have}" style="width:96px;min-height:36px;padding:4px 8px;text-align:right" aria-label="${esc(it?.nome||id)}">
+    </div>`;
+   }).join('')}
+  </div>
+  <div class="btns"><button type="button" class="btn sm danger" data-act="zinvclear">Zerar inventário</button><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar inventário</button></div>
+ `,'Inventário de materiais','form','data-form="zinv"','wide');
+}
+function zCheckAdditional(ag,squad){
+ const c=ag?.adicional;
+ if(!c)return {active:false,unknown:true,texto:''};
+ const others=(squad||[]).filter(x=>x&&x.id!==ag.id);
+ const hit=others.some(o=>(c.sameEl&&o.el===ag.el)||(c.sameFac&&o.fac===ag.fac)||(c.esps?.length&&c.esps.includes(o.esp))||(c.els?.length&&c.els.includes(o.el)));
+ return {active:hit,unknown:!c.sameEl&&!c.sameFac&&!(c.esps?.length)&&!(c.els?.length),texto:c.texto||''};
+}
+function zEquipesView(){
+ const teams=zTeams(),cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ if(!zUi.teamSel&&teams.length)zUi.teamSel=teams[0].id;
+ const sel=teams.find(t=>t.id===zUi.teamSel)||teams[0]||null;
+ const tcards=teams.length?`<div class="zzz-tlist">${teams.map(tm=>{
+  const ags=(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  const bb=tm.bb?ZD.bbMap[tm.bb]:null;
+  const alv=tm.alvos||{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax};
+  return `<div class="zzz-tcard${sel&&sel.id===tm.id?' sel':''}" data-act="ztmsel" data-id="${esc(tm.id)}">
+   <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(tm.nome)}</b>${tm.src==='hoyolab'?'<span class="zzz-badge obt">HoYoLAB</span>':''}<button type="button" class="btn sm" data-act="ztmedit" data-id="${esc(tm.id)}">Editar</button></div>
+   <div class="zzz-tslots">${ags.map(a=>{const rec=zAgRec(a.id),sy=zCheckAdditional(a,ags);return `<div class="zzz-tslot">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div style="min-width:0"><div class="zzz-nm">${esc(a.nome)}</div><div class="meta" style="font-size:11.5px">${rec?.owned?'Nv. '+(rec.lv||1):'Planejado'}${!sy.unknown?` · <span style="color:${sy.active?'var(--mint)':'var(--crimson)'}">${sy.active?'Adic. ativa':'Inativa'}</span>`:''}</div></div></div>`}).join('')||'<span class="meta">Sem agentes</span>'}</div>
+   <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${bb?`<span style="display:inline-flex;align-items:center;gap:6px">${bb.icone?`<img src="/zzz/img/${esc(bb.icone)}" alt="${esc(bb.nome)}" style="width:24px;height:24px;border-radius:6px;object-fit:cover">`:''}<b>${esc(bb.nome)}</b></span> · `:''}<span>Meta: Nv. ${alv.lv} · Hab. ${alv.sk} · Núcleo ${ZCORE[alv.core??6]}</span></div>
+  </div>`}).join('')}</div>`:'';
+ let detail='';
+ if(sel){
+  const mats=zTeamMats(sel),plan=zBuildFarmPlan(mats);
+  const showDays=plan.days.slice(0,zUi.farmDays||7),cafeOn=cfg.cafe!==false;
+  const ags=(sel.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean);
+  const bb=sel.bb?ZD.bbMap[sel.bb]:null;
+  const synHtml=`<section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Sinergia da equipe e Bangboo</h2><div class="x">${ags.every(a=>zCheckAdditional(a,ags).active)?'<span class="zzz-badge cap">Todas as habilidades adicionais ativas</span>':'<span class="zzz-badge below">Confira as habilidades inativas</span>'}</div></div>
+   <div style="display:grid;gap:8px">
+    ${ags.map(a=>{const sy=zCheckAdditional(a,ags);return `<div class="row" style="min-height:42px;padding:6px 8px">
+     ${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}
+     <div class="grow" style="min-width:0"><span class="ttl">${esc(a.nome)}</span><div class="meta">${esc(sy.texto||'Condição não identificada')}</div></div>
+     ${sy.unknown?'<span class="zzz-badge">Verificar</span>':`<span class="zzz-badge ${sy.active?'cap':'below'}">${sy.active?'Ativa':'Inativa'}</span>`}
+    </div>`}).join('')}
+    ${bb?`<div class="row" style="min-height:42px;padding:6px 8px;border-top:.5px solid var(--line);border-radius:0;margin-top:4px;padding-top:10px">
+     ${zImg(bb.icone,bb.nome,'sm','#f2a83b',ZRK_COL[bb.rank])}
+     <div class="grow" style="min-width:0"><span class="ttl">Bangboo: ${esc(bb.nome)} <span class="zzz-rk" style="--rk:${ZRK_COL[bb.rank]};margin-left:4px">${bb.rank}</span></span>${bb.desc?`<div class="meta">${esc(bb.desc)}</div>`:''}</div>
+    </div>`:''}
+   </div>
+  </section>`;
+  detail=`
+  <div class="fgrid">
+   ${synHtml}
+   <section class="card fspan" style="--c:var(--amber)">
+    <div class="ch"><h2>Rotina de farm · ${esc(sel.nome)}</h2><div class="x">
+     <button type="button" class="btn sm" data-act="zinv" data-id="${esc(sel.id)}">Meu inventário${Object.values(cfg.inv||{}).filter(v=>v>0).length?' ('+Object.values(cfg.inv||{}).filter(v=>v>0).length+')':''}</button>
+     <button type="button" class="btn sm" data-act="zcafe" aria-pressed="${cafeOn}">${cafeOn?'Com café (300 bat./dia)':'Só natural (240 bat./dia)'}</button>
+     <button type="button" class="btn sm pri" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="1">${ic('tarefas')}Enviar hoje p/ Tarefas</button>
+     <button type="button" class="btn sm" data-act="zsendfarm" data-id="${esc(sel.id)}" data-days="7">Enviar 7 dias</button>
+    </div></div>
+    <div class="figs sm" style="margin-bottom:14px">
+     <div class="fig"><div class="k">Bateria total</div><div class="v">${zFmtInt(plan.totalBat)}</div></div>
+     <div class="fig"><div class="k">Dias estimados</div><div class="v">${plan.days.length}<span class="of">dias (${plan.dailyBat}/dia)</span></div></div>
+     <div class="fig"><div class="k">Materiais faltantes</div><div class="v">${Object.keys(plan.need).length}</div></div>
+     <div class="fig"><div class="k">Agentes no time</div><div class="v">${ags.length}</div></div>
+    </div>
+    ${showDays.length?`<div class="zzz-days">${showDays.map(d=>`<div class="zzz-day">
+     <div class="zzz-dayh"><b>Dia ${d.dia} · ${d.dia===1?'Hoje':rel(d.data)}</b><span class="zzz-badge">${d.usada}/${d.max} bat.</span></div>
+     ${d.steps.map(st=>`<div class="zzz-dstep">${st.icone?`<img src="/zzz/img/${esc(st.icone)}" alt="">`:''}<span style="flex:1;min-width:0">${esc(st.titulo)} <span class="meta">(${st.runs}×)</span></span><span class="b">${st.bat?st.bat+' bat.':'grátis'}</span></div>`).join('')}
+    </div>`).join('')}</div>${plan.days.length>showDays.length?`<button type="button" class="btn sm" style="margin-top:12px" data-act="zmorefarm">Ver todos os ${plan.days.length} dias</button>`:''}`
+    :empty('Esta equipe já atingiu todas as metas escolhidas!','proud')}
+   </section>
+   <section class="card fspan" style="--c:var(--amber)">
+    <div class="ch"><h2>Onde obter cada material que falta</h2><div class="x"><span class="meta">Toque num agente para ajustar o nível atual</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${ags.map(a=>`<button type="button" class="btn sm" data-act="zag" data-id="${a.id}">${esc(a.nome)} (Nv. ${zAgRec(a.id)?.lv||1})</button>`).join('')}</div>
+    ${Object.keys(plan.byGroup).length?Object.entries(plan.byGroup).map(([grp,list])=>`<div class="zzz-fgrp">
+     <h4>${esc(grp)} <span class="cnt">· ${list.length}</span></h4>
+     <div class="zzz-mats">${list.map(t=>`<div class="zzz-mat" title="${esc(t.local+(t.dica?' — '+t.dica:''))}">
+      ${t.icone?`<img src="/zzz/img/${esc(t.icone)}" alt="">`:''}
+      <div style="min-width:0;flex:1"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ZD.dados.materiais[t.matId]?.nome||t.titulo)}</div>
+      <div class="meta" style="font-size:11.5px">${esc(t.local)}${t.runs?` · ~${t.runs}× (${t.batTotal?t.batTotal+' bat.':'grátis'})`:''}</div></div>
+      <span class="q">${zFmtInt(t.qty)}</span>
+     </div>`).join('')}</div>
+    </div>`).join(''):empty('Nenhum material pendente para as metas desta equipe.','proud')}
+   </section>
+  </div>`;
+ }
+ return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+  <p class="meta" style="margin:0;flex:1 1 320px">A HoYoLAB não mostra os times salvos dentro do jogo, então eles não têm como vir sozinhos. O que vem da conta: os times que você usar no Shiyu Defense e no Deadly Assault (temporada atual ou anterior), além do nível de cada agente e Bangboo que você tem, marcados com ★ ao montar um time aqui.</p>
+  <button type="button" class="btn pri sm" data-act="ztmnew">${ic('plus')}Nova equipe</button>
+ </div>
+ ${teams.length?tcards+detail:sec('Suas equipes','',empty('Crie sua primeira equipe de 3 agentes para calcular os materiais faltantes e gerar a rotina de farm diária.'),'amber')}`;
+}
+function zReportRows(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ return zOwnedAgs().map(r=>{
+  const a=ZD.agMap[r.aid];if(!a)return null;
+  const wp=r.wid?ZD.wpMap[r.wid]:null,sk=Array.isArray(r.sk)?r.sk:[1,1,1,1,1];
+  const lv=r.lv||1,atCap=lv>=cap.nivelMax;
+  const d4=r.d4?ZD.dsMap[r.d4]?.nome:'';const d2=r.d2?ZD.dsMap[r.d2]?.nome:'';
+  return {a,r,lv,atCap,cap:cap.nivelMax,el:a.elEsp||ZD.dados.elementos[a.el]?.nome||'',esp:ZD.dados.especialidades[a.esp]?.nome||'',fac:ZD.dados.faccoes[a.fac]?.nome||'',skStr:sk.join('/'),core:ZCORE[r.core||0],wpNome:wp?wp.nome:'—',wpLv:wp?(r.wlv||1):'',wpRef:wp?(r.wref||1):'',discos:[d4?'4× '+d4:'',d2?'2× '+d2:''].filter(Boolean).join(' + ')};
+ }).filter(Boolean).sort((x,y)=>(y.lv-x.lv)||(x.a.rank===y.a.rank?x.a.nome.localeCompare(y.a.nome,'pt-BR'):x.a.rank==='S'?-1:1));
+}
+export function zExportCSV(){
+ const rows=zReportRows();
+ if(!rows.length){toast('Marque seus agentes na aba Agentes antes de exportar.');return}
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const head=['Agente','Rank','Atributo','Especialidade','Facção','Nível','Teto Inter-Knot','No Teto','Promoção','Mindscape','Núcleo','Habilidades (B/E/A/S/C)','Motor Equipado','Nível Motor','Refinamento','Discos'];
+ const lines=[head.map(q).join(';')];
+ for(const x of rows){
+  lines.push([x.a.nome,x.a.rank,x.el,x.esp,x.fac,x.lv,x.cap,x.atCap?'Sim':'Não',x.r.promo??zPromoForLv(x.lv-1),'M'+(x.r.mind||0),x.core,x.skStr,x.wpNome,x.wpLv,x.wpRef,x.discos].map(q).join(';'));
+ }
+ dl('\uFEFF'+lines.join('\r\n'),`zzz-relatorio-${today()}.csv`);
+ toast('Relatório CSV baixado');
+}
+function zRelatorioView(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rows=zReportRows();
+ const atCap=rows.filter(x=>x.atCap).length,sCnt=rows.filter(x=>x.a.rank==='S').length;
+ const avgLv=rows.length?(rows.reduce((s,x)=>s+x.lv,0)/rows.length).toFixed(1):'0';
+ return `<div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Relatório da conta ZZZ</h2><div class="x no-print">
+    <button type="button" class="btn sm" data-act="zcsv">${ic('imp')}Baixar CSV</button>
+    <button type="button" class="btn sm pri" data-act="zprint">${ic('print')}Imprimir / PDF</button>
+   </div></div>
+   <p class="meta" style="margin:0 0 12px">Gerado em ${new Date().toLocaleDateString('pt-BR')} · Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (${esc(cap.patente)} · teto Nv. ${cap.nivelMax})</p>
+   <div class="figs sm" style="margin-bottom:16px">
+    <div class="fig"><div class="k">Agentes possuídos</div><div class="v">${rows.length}</div></div>
+    <div class="fig"><div class="k">Agentes S</div><div class="v">${sCnt}</div></div>
+    <div class="fig"><div class="k">No teto do IK</div><div class="v" style="color:var(--mint)">${atCap}<span class="of">/ ${rows.length}</span></div></div>
+    <div class="fig"><div class="k">Nível médio</div><div class="v">${avgLv}</div></div>
+   </div>
+   ${rows.length?`<div class="zzz-twrap"><table class="zzz-tbl"><thead><tr>
+    <th>Agente</th><th>Rank</th><th>Atributo / Esp.</th><th>Nível</th><th>Status IK</th><th>Mind.</th><th>Núcleo</th><th>Habilidades</th><th>Motor</th><th>Discos</th>
+   </tr></thead><tbody>${rows.map(x=>`<tr>
+    <td><div class="agcell">${zImg(x.a.icone,x.a.nome,'sm',ZEL_COL[x.a.el],ZRK_COL[x.a.rank])}<b>${esc(x.a.nome)}</b></div></td>
+    <td><span class="zzz-rk" style="--rk:${ZRK_COL[x.a.rank]}">${x.a.rank}</span></td>
+    <td>${esc(x.el)} · ${esc(x.esp)}</td>
+    <td><b>Nv. ${x.lv}</b> <span class="meta">P${x.r.promo??zPromoForLv(x.lv-1)}</span></td>
+    <td><span class="zzz-badge ${x.atCap?'cap':'below'}">${x.atCap?'No teto':'Falta p/ '+x.cap}</span></td>
+    <td>M${x.r.mind||0}</td>
+    <td>${x.core}</td>
+    <td>${esc(x.skStr)}</td>
+    <td>${esc(x.wpNome)}${x.wpLv?` <span class="meta">Nv.${x.wpLv} R${x.wpRef}</span>`:''}</td>
+    <td>${x.discos?`${esc(x.discos)} <span class="zzz-badge ${x.r.dst==='pronto'?'cap':''}">${x.r.dst==='pronto'?'pronto':'em and.'}</span>`:'—'}</td>
+   </tr>`).join('')}</tbody></table></div>`
+   :empty('Nenhum agente marcado como possuído ainda. Marque seus agentes na aba Agentes para gerar o relatório.')}
+  </section>
+ </div>`;
+}
+export async function zSyncNow(){
+ if(!window.MV||!MV.zzzSync){toast('A sincronização com a HoYoLAB só funciona com o app conectado ao servidor.');return}
+ if(zUi.syncing)return;
+ zUi.syncing=true;render();
+ try{
+  const r=await MV.zzzSync();
+  if(!r.skipped&&!r.busy&&MV.zzzGachaSync&&((r.pullsPend||0)>0||(r.pullsTotal||0)<40)){
+   try{await MV.zzzGachaSync()}catch(x){}
+  }
+  await connect();
+  zUi.syncing=false;render();
+  if(r.skipped)toast('Sincronizado há menos de 30 s. Dados já estão recentes.');
+  else if(r.busy)toast('Já há uma sincronização em andamento.');
+  else{
+   const pts=[`${r.agents||0} agentes`];
+   if(r.interKnot)pts.push('IK '+r.interKnot);
+   if(r.bangboos)pts.push(r.bangboos+' Bangboos');
+   if(r.teams)pts.push(r.teams+' '+pl(r.teams,'equipe'));
+   if(r.gachaCur)pts.push('policromos e pity');
+   if(r.banners)pts.push(r.banners+' banners');
+   if(r.pullsAdded)pts.push('+'+r.pullsAdded+' puxadas');
+   toast('HoYoLAB sincronizada: '+pts.join(' · '));
+  }
+ }catch(e){
+  zUi.syncing=false;
+  const c=zCfg(true);c.syncErr=e?.message||'Não consegui sincronizar com a HoYoLAB.';c.syncErrAt=Date.now();
+  save('zzz');render();
+  toast(c.syncErr);
+ }
+}
+/* Mantém a bateria e as diárias em dia: lê só as notas da HoYoLAB (1 chamada) ao abrir o hub ou a tela Hoje */
+let zNoteTry=0;
+export function zAutoNote(force){
+ if(!window.MV||!MV.zzzNote||zUi.syncing||zUi.noteBusy)return;
+ const c=zCfg();if(!c.syncAt)return;
+ const now=Date.now();
+ if(!force&&(now-(c.syncNote?.at||0)<10*60e3||now-zNoteTry<5*60e3))return;
+ zNoteTry=now;zUi.noteBusy=true;if(force)render();
+ MV.zzzNote().then(()=>connect()).catch(e=>{if(force)toast(e?.message||'Não consegui ler a bateria na HoYoLAB.')}).finally(()=>{zUi.noteBusy=false;if(route()==='zzz'||route()==='hoje')render()});
+}
+/* Histórico de sinais, moedas e pity em dia: ao abrir o hub, lê a HoYoLAB se a última leitura passou de 15 min */
+let zGachaTry=0;
+function zAutoGacha(){
+ if(!window.MV||!MV.zzzGachaSync||zUi.syncing||zUi.gachaBusy)return;
+ const c=zCfg();if(!c.syncAt)return;
+ const now=Date.now(),last=Math.max(Number(c.pullsAt)||0,Number(c.gacha?.syncAt)||0);
+ if(now-last<15*60e3||now-zGachaTry<5*60e3)return;
+ zGachaTry=now;zUi.gachaAuto=true;
+ MV.zzzGachaSync().then(r=>connect().then(()=>{if(r&&r.added)toast(`Histórico de sinais: +${r.added} ${pl(r.added,'puxada nova','puxadas novas')}`)})).catch(()=>{}).finally(()=>{zUi.gachaAuto=false;if(route()==='zzz')render()});
+}
+export async function zGachaSyncNow(){
+ if(!window.MV||!MV.zzzGachaSync){toast('A sincronização precisa do app conectado ao servidor.');return}
+ if(zUi.gachaBusy)return;
+ zUi.gachaBusy=true;render();
+ try{
+  const r=await MV.zzzGachaSync();
+  await connect();
+  zUi.gachaBusy=false;render();
+  toast(r.skipped?'Histórico lido agora há pouco.':`HoYoLAB: ${r.added} puxadas novas (total: ${r.total})${r.gachaCur?' · moedas e pity atualizados':''}${r.pend?' · toque de novo para buscar o resto':''}`);
+ }catch(e){
+  zUi.gachaBusy=false;render();
+  toast(e?.message||'Não consegui puxar moedas e histórico da HoYoLAB.');
+ }
+}
+function zSinaisView(){
+ const cfg=zCfg(),g=cfg.gacha||{poly:0,tapes:0,pity:0,guar:false,interKnotPass:false,alvo:''};
+ const poly=Math.max(0,Number(g.poly)||0),tapes=Math.max(0,Number(g.tapes)||0),pity=Math.max(0,Math.min(89,Number(g.pity)||0));
+ const mono=Math.max(0,Number(g.mono)||0),stdTapes=Math.max(0,Number(g.stdTapes)||0),boopon=Math.max(0,Number(g.boopon)||0);
+ const pullsNow=Math.floor((poly+mono)/160)+tapes;
+ const toSoft=Math.max(0,74-pity),toHard=Math.max(0,90-pity),toGuar=g.guar?toHard:toHard+90;
+ const sync=!!g.syncAt,now=Date.now(),banners=zBanners(),evs=(zCal()?.eventos||[]).filter(e=>Date.parse(e.fim)>now).sort((a,b)=>Date.parse(a.ini)-Date.parse(b.ini));
+ const memDate=g.memberAte?new Date(g.memberAte).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'';
+ const alvoB=banners.find(b=>b.id===g.alvo)||banners.find(b=>zBannerStatus(b,now).st==='ativo')||null;
+ let prevHtml='';
+ if(alvoB){
+  const fimMs=Date.parse(alvoB.fim),daysLeft=Math.max(0,Math.ceil((fimMs-now)/864e5));
+  // 60/dia das diárias + 90/dia enquanto a Inter-Knot Membership durar + o que ainda falta pegar nos eventos que abrem antes do fim
+  const memDays=g.interKnotPass?(g.memberAte?Math.max(0,Math.min(daysLeft,Math.floor((g.memberAte-now)/864e5))):daysLeft):0;
+  const evPoly=evs.filter(e=>Date.parse(e.ini)<fimMs).reduce((s,e)=>s+Math.max(0,(e.mono||0)-(e.got||0)),0);
+  const extraPulls=Math.floor((daysLeft*60+memDays*90+evPoly)/160);
+  const totalEnd=pullsNow+extraPulls;
+  const okHard=totalEnd>=toHard,okGuar=totalEnd>=toGuar;
+  prevHtml=`<div class="zzz-ikbar" style="margin-top:12px;margin-bottom:0">
+   <div style="flex:1">
+    <b>Objetivo: ${esc(alvoB.titulo)}</b> <span class="meta">(${esc(alvoB.fase)} · ${daysLeft} ${pl(daysLeft,'dia')} até o fim)</span>
+    <div class="meta" style="margin-top:4px">Com 60 Policromos/dia das diárias${memDays?` + 90/dia da Inter-Knot Membership (${memDays} ${pl(memDays,'dia')})`:''}${evPoly?` + ${zFmtInt(evPoly)} de eventos ainda por pegar`:''}, você acumula ~<b>+${extraPulls} tiros</b> → total previsto: <b>${totalEnd} tiros</b>.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+     <span class="zzz-badge ${okHard?'cap':'below'}">${okHard?'Chega ao pity de 90 até o fim':'Faltam '+Math.max(0,toHard-totalEnd)+' tiros p/ pity 90'}</span>
+     <span class="zzz-badge ${okGuar?'cap':'below'}">${okGuar?'Garantido até o fim':'Faltam '+Math.max(0,toGuar-totalEnd)+' tiros p/ garantido'}</span>
+    </div>
+   </div>
+  </div>`;
+ }
+ const wish=(Array.isArray(cfg.wish)?cfg.wish:[]).slice().sort((a,b)=>(a.prio||2)-(b.prio||2));
+ const PRIO_LBL={1:'Alta',2:'Média',3:'Baixa'};
+ const pulls=Array.isArray(cfg.pulls)?cfg.pulls:[];
+ const chs=[[2001,'Exclusivo'],[3001,'Motor'],[1001,'Estável'],[5001,'Bangboo']];
+ const chName=tp=>(chs.find(x=>x[0]===Number(tp))||[0,'Outro'])[1];
+ const flt=zUi.pullFlt||(pulls.some(p=>p.rk==='S')?'S':'ag');
+ const shownPulls=pulls.filter(p=>{
+  if(flt==='S')return p.rk==='S';
+  if(flt==='ag')return !!ZD.agMap[p.itemId]||/avatar|agent|personag/i.test(p.itemType||'');
+  if(flt==='SA')return p.rk==='S'||p.rk==='A';
+  return true;
+ }).slice(0,80);
+ return `<div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Planejador de tiros (Signal Search)</h2><div class="x">
+    ${g.syncAt?`<span class="zzz-badge cap">HoYoLAB · ${relTime(g.syncAt)}</span>`:''}
+    <button type="button" class="btn sm pri" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Puxando…':'Puxar da HoYoLAB'}</button>
+   </div></div>
+   <div class="figs sm" style="margin-bottom:14px">
+    <div class="fig"><div class="k">Tiros disponíveis</div><div class="v" style="color:var(--amber)">${pullsNow}</div><div class="meta">${zFmtInt(poly)} Policromos${mono?' + '+zFmtInt(mono)+' Mono':''} · ${tapes} Fitas</div></div>
+    <div class="fig"><div class="k">Pity Agente</div><div class="v">${pity}<span class="of">/ 90</span></div><div class="meta">Falta ${toHard} (soft: ${toSoft})</div></div>
+    ${g.pityW!=null?`<div class="fig"><div class="k">Pity Motor</div><div class="v">${g.pityW}<span class="of">/ 80</span></div><div class="meta">Falta ${Math.max(0,80-(Number(g.pityW)||0))}</div></div>`:`<div class="fig"><div class="k">Falta p/ pity 90</div><div class="v">${toHard}</div></div>`}
+    <div class="fig"><div class="k">${g.guar?'Garantido (100%)':'Pior caso (50/50)'}</div><div class="v">${toGuar}</div></div>
+    ${stdTapes||boopon?`<div class="fig"><div class="k">Outras fitas</div><div class="v" style="font-size:18px">${stdTapes} Est. · ${boopon} Boopon</div></div>`:''}
+   </div>
+   ${sync?`<div style="display:grid;gap:10px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+     <span class="zzz-badge ${g.guar?'cap':''}">${g.guar?'Próximo S garantido':'Próximo S no 50/50'}</span>
+     ${g.guarW!=null?`<span class="zzz-badge ${g.guarW?'cap':''}">${g.guarW?'Próximo motor S garantido':'Motor S no 75/25'}</span>`:''}
+     <span class="zzz-badge ${g.interKnotPass?'cap':''}">${g.interKnotPass?'Inter-Knot Membership ativa'+(memDate?' até '+memDate:''):'Sem Inter-Knot Membership'}</span>
+    </div>
+    <label>Banner objetivo<select id="z-alvo"><option value="">— Banner em andamento —</option>${banners.map(b=>`<option value="${esc(b.id)}"${g.alvo===b.id?' selected':''}>${esc(b.fase)} · ${esc(b.titulo)}</option>`).join('')}</select></label>
+    <p class="meta" style="margin:0">Policromos, fitas, pity, garantia e Membership vêm da sua conta a cada sincronização. Só o banner objetivo é escolha sua.</p>
+   </div>`:`<form data-form="zgacha" style="display:grid;gap:10px">
+    <div class="two">
+     <label>Polychromes<input type="number" name="poly" min="0" max="999999" value="${poly}"></label>
+     <label>Encrypted Master Tapes<input type="number" name="tapes" min="0" max="9999" value="${tapes}"></label>
+    </div>
+    <div class="two">
+     <label>Pity atual (0–89)<input type="number" name="pity" min="0" max="89" value="${pity}"></label>
+     <label>Banner objetivo<select name="alvo"><option value="">— Escolher banner —</option>${banners.map(b=>`<option value="${esc(b.id)}"${g.alvo===b.id?' selected':''}>${esc(b.fase)} · ${esc(b.titulo)}</option>`).join('')}</select></label>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+     <label class="inl"><input type="checkbox" class="ck" name="guar" ${g.guar?'checked':''} style="--c:var(--amber)"> Próximo S é garantido</label>
+     <label class="inl"><input type="checkbox" class="ck" name="pass" ${g.interKnotPass?'checked':''} style="--c:var(--amber)"> Inter-Knot Membership (+90/dia)</label>
+     <button type="submit" class="btn sm" style="margin-left:auto">Salvar ajustes manuais</button>
+    </div>
+   </form>`}
+   ${prevHtml}
+  </section>
+  ${evs.length?`<section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Eventos com Policromos</h2><div class="x"><span class="meta">${zFmtInt(evs.reduce((s,e)=>s+Math.max(0,(e.mono||0)-(e.got||0)),0))} ainda por pegar</span></div></div>
+   ${evs.map(e=>{const ini=Date.parse(e.ini),fim=Date.parse(e.fim),on=now>=ini,falta=Math.max(0,(e.mono||0)-(e.got||0));return `<div class="row">
+    <div class="grow" style="min-width:0"><span class="ttl">${esc(e.nome)}</span><div class="meta">${zFmtInt(e.got||0)} / ${zFmtInt(e.mono||0)} Policromos${falta?'':' · tudo pego'}</div></div>
+    <span class="zzz-cd" data-zcd="${esc(on?e.fim:e.ini)}" data-zmode="${on?'ativo':'breve'}">${on?'Termina em '+zFmtCd(fim-now):'Começa em '+zFmtCd(ini-now)}</span>
+   </div>`}).join('')}
+  </section>`:''}
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Histórico de personagens e sinais recebidos</h2><div class="x">
+    <span class="meta">${pulls.length} puxadas salvas${zUi.gachaAuto?' · lendo a HoYoLAB…':cfg.pullsAt?' · lido '+relTime(cfg.pullsAt):''}</span>
+    <button type="button" class="btn sm" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Sincronizando…':'Atualizar histórico'}</button>
+   </div></div>
+   ${pulls.length?`<div class="figs sm" style="margin-bottom:12px">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),sCnt=arr.filter(p=>p.rk==='S').length,idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="fig"><div class="k">${lb}</div><div class="v" style="font-size:18px">${arr.length}<span class="of">${sCnt} S · pity ${pt}</span></div></div>`}).join('')}</div>
+   <div class="zzz-tabs" style="margin-bottom:10px">${[['S','Rank S ('+pulls.filter(p=>p.rk==='S').length+')'],['ag','Agentes'],['SA','Rank S e A'],['all','Todos']].map(([k,l])=>`<button type="button" data-act="zpullflt" data-v="${k}" aria-pressed="${flt===k}">${l}</button>`).join('')}</div>
+   ${shownPulls.length?`<div class="zzz-mats">${shownPulls.map(p=>{
+    const ag=ZD.agMap[p.itemId],wp=ZD.wpMap[p.itemId],bb=ZD.bbMap[p.itemId];
+    const icPath=ag?.icone||wp?.icone||bb?.icone||'';
+    const nome=ag?.nome||wp?.nome||bb?.nome||p.nm;
+    const rkCol=ZRK_COL[p.rk]||'#aab6ec';
+    return `<div class="zzz-mat" style="border-color:color-mix(in oklab,${rkCol} ${p.rk==='S'?'50%':'18%'},var(--line))">
+     ${icPath?`<img src="/zzz/img/${esc(icPath)}" alt="" style="object-fit:cover">`:`<span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>`}
+     <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(nome)}</b></div>
+      <div class="meta" style="font-size:11.5px">${chName(p.tp)}${p.tm?' · '+esc(p.tm.slice(0,16)):''}</div></div>
+     <span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>
+    </div>`;
+   }).join('')}</div>`:empty('Nenhuma puxada neste filtro.','sleepy')}`
+   :'<p class="meta" style="margin:0 0 10px">Toque em <b>Atualizar histórico</b> acima para puxar automaticamente seus personagens e sinais direto da HoYoLAB (sem precisar de link).</p>'}
+   <details style="margin-top:12px"><summary class="meta" style="cursor:pointer">Importar por link manual (authkey) — opcional</summary>
+    <form data-form="zgachaimp" class="qa" style="margin:8px 0 0">
+     <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
+     <button type="submit" class="btn sm" ${zUi.gachaBusy?'disabled':''}>Importar link</button>
+    </form>
+   </details>
+  </section>
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="ch"><h2>Lista de desejos</h2><div class="x"><button type="button" class="btn sm pri" data-act="zwishadd">${ic('plus')}Adicionar</button></div></div>
+   ${wish.length?wish.map(w=>{
+    const item=w.tipo==='wp'?ZD.wpMap[w.itemId]:ZD.agMap[w.itemId];
+    if(!item)return '';
+    const owned=w.tipo==='wp'?zWpRec(w.itemId)?.owned:zAgRec(w.itemId)?.owned;
+    const col=w.tipo==='wp'?ZRK_COL[item.rank]:ZEL_COL[item.el];
+    return `<div class="row">
+     ${zImg(item.icone,item.nome,'sm',col,ZRK_COL[item.rank])}
+     <div class="grow" style="min-width:0"><button type="button" class="link" data-act="${w.tipo==='wp'?'zwp':'zag'}" data-id="${item.id}"><span class="ttl">${esc(item.nome)}</span></button>
+      <div class="meta">${w.tipo==='wp'?'Motor':'Agente'} ${item.rank}${w.nota?' · '+esc(w.nota):''}</div></div>
+     <span class="chip ${w.prio===1?'late':w.prio===2?'due':''}">${PRIO_LBL[w.prio||2]}</span>
+     ${owned?'<span class="chip ok">Já possuo</span>':''}
+     <button type="button" class="btn sm icon danger" data-act="zwishdel" data-id="${esc(w.id)}" aria-label="Remover">${ic('x')}</button>
+    </div>`;
+   }).join(''):empty('Adicione os agentes e motores que você quer puxar com a prioridade de cada um.')}
+  </section>
+ </div>`;
+}
+export function zOpenWishDlg(){
+ const ags=ZD.dados.agentes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ const wps=ZD.dados.motores.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ $('#layer').innerHTML=sheet(`
+  <h2>Adicionar à lista de desejos</h2>
+  <label>Agente ou Motor<select name="alvo" required>
+   <optgroup label="Agentes">${ags.map(a=>`<option value="ag:${a.id}">[${a.rank}] ${esc(a.nome)}</option>`).join('')}</optgroup>
+   <optgroup label="Motores">${wps.map(w=>`<option value="wp:${w.id}">[${w.rank}] ${esc(w.nome)}</option>`).join('')}</optgroup>
+  </select></label>
+  <fieldset><legend>Prioridade</legend><div class="seg"><label><input type="radio" name="prio" value="1" checked>Alta</label><label><input type="radio" name="prio" value="2">Média</label><label><input type="radio" name="prio" value="3">Baixa</label></div></fieldset>
+  <label>Observação (opcional)<input type="text" name="nota" maxlength="60" placeholder="Ex.: M0 + assinatura, reprise…"></label>
+  <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Adicionar</button></div>
+ `,'Lista de desejos','form','data-form="zwish"');
+}
+export function zBatteryState(now=Date.now()){
+ const cfg=zCfg(),reg=ZD.regras?.bateria||{maximo:240,recargaMinutos:6};
+ const max=reg.maximo||240,secPer=(reg.recargaMinutos||6)*60;
+ let cur=Number(cfg.bat)||0,baseAt=Number(cfg.batAt)||now,src='manual';
+ if(cfg.syncNote&&cfg.syncNote.at>=baseAt){
+  src='hoyolab';
+  const elapsed=Math.max(0,Math.floor((now-cfg.syncNote.at)/1000));
+  const remSec=Math.max(0,(Number(cfg.syncNote.restoreSec)||0)-elapsed);
+  const fullInMs=remSec*1000;
+  cur=remSec<=0?max:Math.max(0,max-Math.ceil(remSec/secPer));
+  return {cur,max,fullAt:now+fullInMs,fullInMs,src,note:cfg.syncNote};
+ }
+ const gained=Math.floor(Math.max(0,now-baseAt)/(secPer*1000));
+ cur=Math.min(max,Math.max(0,cur+gained));
+ const remPts=Math.max(0,max-cur);
+ const remMs=remPts<=0?0:remPts*secPer*1000-((Math.max(0,now-baseAt))%(secPer*1000));
+ return {cur,max,fullAt:now+remMs,fullInMs:remMs,src,note:cfg.syncNote||null};
+}
+function zResetTimes(now=Date.now()){
+ const R=ZD.regras?.reset||{utcOffsetHoras:-5,diarioHoraServidor:4,semanalDiaSemana:1,semanalHoraServidor:4,shiyuReferenciaIso:'2026-12-04T04:00:00-05:00',shiyuCicloDias:14,deadlyAssaultReferenciaIso:'2026-12-11T04:00:00-05:00',deadlyAssaultCicloDias:14};
+ const offMs=(R.utcOffsetHoras??-5)*3600e3;
+ // Trabalha em relógio deslocado para o fuso do servidor em UTC
+ const srv=new Date(now+offMs);
+ const dNext=new Date(Date.UTC(srv.getUTCFullYear(),srv.getUTCMonth(),srv.getUTCDate(),R.diarioHoraServidor??4,0,0));
+ if(dNext.getTime()<=srv.getTime())dNext.setUTCDate(dNext.getUTCDate()+1);
+ const dailyAt=dNext.getTime()-offMs;
+ // Próxima segunda 04:00 do servidor
+ const wd=srv.getUTCDay(),targetWd=R.semanalDiaSemana??1;
+ let addD=(targetWd-wd+7)%7;
+ const wNext=new Date(Date.UTC(srv.getUTCFullYear(),srv.getUTCMonth(),srv.getUTCDate()+addD,R.semanalHoraServidor??4,0,0));
+ if(wNext.getTime()<=srv.getTime())wNext.setUTCDate(wNext.getUTCDate()+7);
+ const weeklyAt=wNext.getTime()-offMs;
+ const cycleNext=(refIso,days)=>{
+  const ref=Date.parse(refIso),step=(days||14)*864e5;
+  if(isNaN(ref))return weeklyAt;
+  // próxima virada depois de agora (a referência pode estar no futuro: aí ela mesma é a próxima)
+  return ref+(Math.floor((now-ref)/step)+1)*step;
+ };
+ // Fim real da temporada lido da conta (index da HoYoLAB); a regra de ciclo fica só como reserva
+ const T=zCal()?.temporadas||{},fimOf=k=>{const t=Date.parse(T[k]?.fim||'');return t>now?t:0};
+ const shiyuSync=fimOf('shiyu'),daSync=fimOf('da');
+ return {
+  dailyAt,
+  weeklyAt,
+  shiyuAt:shiyuSync||cycleNext(R.shiyuReferenciaIso,R.shiyuCicloDias),
+  deadlyAt:daSync||cycleNext(R.deadlyAssaultReferenciaIso,R.deadlyAssaultCicloDias),
+  seasonSync:!!(shiyuSync||daSync),
+ };
+}
+function zFmtFullAt(ms,now=Date.now()){
+ if(ms<=now+1000)return 'Bateria cheia!';
+ const d=new Date(ms),t=new Date(now);
+ const sameDay=d.getFullYear()===t.getFullYear()&&d.getMonth()===t.getMonth()&&d.getDate()===t.getDate();
+ const hm=pad(d.getHours())+':'+pad(d.getMinutes());
+ return (sameDay?'Enche hoje às ':'Enche amanhã às ')+hm+' ('+zFmtCd(ms-now)+')';
+}
+function zBatWeekCard(){
+ const cfg=zCfg(),now=Date.now(),bat=zBatteryState(now),rs=zResetTimes(now);
+ const pct=Math.min(100,Math.round(bat.cur/bat.max*100));
+ // Contador semanal da Caça Notória (reseta junto com weeklyAt)
+ const wkKey=String(rs.weeklyAt);
+ const nhDone=cfg.nhWk===wkKey?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0;
+ const hl=bat.src==='hoyolab',n=bat.note||{};
+ // Diárias lidas da conta (notas da HoYoLAB)
+ const VHS={SaleStateNo:['Locadora fechada: abra hoje',0],SaleStateDoing:['Locadora aberta',1],SaleStateDone:['Locadora: receita para coletar',0]};
+ const daily=hl?[
+  n.vitMax?[`Atividade diária ${n.vit||0}/${n.vitMax}`,(n.vit||0)>=n.vitMax]:null,
+  n.cardSign?[n.cardSign==='CardSignDone'?'Raspadinha feita':'Raspadinha pendente',n.cardSign==='CardSignDone']:null,
+  VHS[n.vhs]||null,
+  n.bounty?[`Comissões ${n.bounty.cur}/${n.bounty.max}`,n.bounty.cur>=n.bounty.max]:null,
+  n.weekly?[`Semanal ${n.weekly.cur}/${n.weekly.max}`,n.weekly.cur>=n.weekly.max]:null,
+ ].filter(Boolean):[];
+ return sec('Bateria e semana',`<span class="meta">${hl?'HoYoLAB · '+relTime(n.at||cfg.syncAt):'Manual (1 a cada 6 min)'}</span>`,`
+  <div style="display:grid;gap:12px">
+   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1 1 200px">
+     <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:26px;font-variant-numeric:tabular-nums">${bat.cur}</b><span class="meta">/ ${bat.max} bateria</span></div>
+     <div class="hbar big" style="margin:6px 0 4px;--c:var(--amber)"><i style="width:${pct}%"></i></div>
+     <div class="meta">${esc(zFmtFullAt(bat.fullAt,now))}</div>
+    </div>
+    ${hl?`<button type="button" class="btn sm" data-act="znote" ${zUi.noteBusy?'disabled':''}>${ic('sync')}${zUi.noteBusy?'Lendo…':'Atualizar bateria'}</button>`
+    :`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="-40">−40</button>
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="-60">−60</button>
+     <button type="button" class="btn sm" data-act="zbatadd" data-v="60">+60 Café</button>
+     <input type="number" id="z-bat" min="0" max="240" value="${bat.cur}" style="width:74px;min-height:36px;text-align:center;padding:4px 6px" aria-label="Bateria atual">
+    </div>`}
+   </div>
+   ${daily.length?`<div style="display:flex;gap:6px;flex-wrap:wrap">${daily.map(([t,ok])=>`<span class="zzz-badge ${ok?'cap':'below'}">${esc(t)}</span>`).join('')}</div>`:''}
+   <div class="figs sm">
+    <div class="fig"><div class="k">Reset diário</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
+    <div class="fig"><div class="k">Reset semanal / Caça Notória</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
+    <div class="fig"><div class="k">Shiyu Defense</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
+    <div class="fig"><div class="k">Deadly Assault</div><div class="v" style="font-size:17px" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
+   </div>
+   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:.5px solid var(--line)">
+    <span class="meta">Caça Notória grátis desta semana: <b>${nhDone} / 3</b>${hl?' (a HoYoLAB não informa, marque aqui)':''}</span>
+    <div style="display:flex;gap:6px;margin-left:auto">
+     ${[1,2,3].map(n=>`<button type="button" class="btn sm${nhDone>=n?' pri':''}" data-act="znh" data-n="${n}" data-wk="${wkKey}">${n}ª</button>`).join('')}
+     ${nhDone>0?`<button type="button" class="btn sm" data-act="znh" data-n="0" data-wk="${wkKey}">Zerar</button>`:''}
+    </div>
+   </div>
+  </div>
+ `,'amber','fspan');
+}
+export function zTodayCard(){
+ if(ZD.st==='idle'&&S.zzz.length&&!zTodayCard.q){zTodayCard.q=1;(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{zTodayCard.q=0;if(ZD.st==='idle')zInit()},{timeout:2500})}
+ zAutoNote();
+ const now=Date.now(),bat=zBatteryState(now);
+ const active=ZD.st==='ok'?zBanners().map(b=>({b,s:zBannerStatus(b,now)})).filter(x=>x.s.st==='ativo').sort((a,b)=>a.s.ms-b.s.ms):[];
+ const soon=active[0]||null;
+ const teams=zTeams(),tm=teams[0]||null;
+ let farmTxt='Crie uma equipe no Hub ZZZ para ver a rotina de farm do dia.';
+ if(tm&&ZD.st==='ok'){
+  const plan=zBuildFarmPlan(zTeamMats(tm)),d1=plan.days[0];
+  if(d1&&d1.steps.length)farmTxt=`${tm.nome}: ${d1.steps.slice(0,2).map(st=>`${st.titulo} (${st.runs}×)`).join(' · ')}`;
+  else farmTxt=`${tm.nome}: metas já atingidas!`;
+ }else{
+  const ztk=S.tasks.find(x=>!x.done&&/^\[ZZZ/.test(x.title));
+  if(ztk)farmTxt=ztk.title;
+ }
+ return sec('Zenless Zone Zero',`<a class="btn sm" href="#zzz">Abrir hub</a>`,`
+  <div class="figs sm">
+   <div class="fig"><div class="k">Bateria</div><div class="v">${bat.cur}<span class="of">/ ${bat.max}</span></div><div class="meta">${esc(zFmtFullAt(bat.fullAt,now))}</div></div>
+   <div class="fig"><div class="k">Banner acabando</div><div class="v" style="font-size:18px;color:var(--amber)">${soon?esc(soon.b.titulo):'—'}</div><div class="meta">${soon?esc(soon.s.lbl):(ZD.st==='load'?'Carregando…':'Nenhum banner ativo')}</div></div>
+   <div class="fig"><div class="k">Farm do dia</div><div class="meta" style="color:var(--ink);margin-top:4px">${esc(farmTxt)}</div></div>
+  </div>
+ `,'amber','h-zzz');
+}
+function zVisao(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
+ const wOwned=zOwnedWps(),teams=zTeams();
+ const belowHtml=below.length?`<div class="zzz-grid">${below.slice(0,8).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div>${below.length>8?`<button type="button" class="btn sm" style="margin-top:10px" data-act="ztab" data-v="agentes">Ver todos os ${below.length} agentes abaixo do teto</button>`:''}`
+  :owned.length?empty('Todos os seus agentes cadastrados já estão no nível máximo para o seu Inter-Knot!','proud')
+  :empty('Marque os agentes que você possui na aba Agentes para acompanhar o progresso e o nível máximo.');
+ return `
+ <div class="zzz-ikbar">
+  <div style="flex:1 1 200px"><b>Nível da conta (Inter-Knot)</b><div class="meta">${esc(cap.patente)} · teto de nível atual: <b>Nv. ${cap.nivelMax}</b>${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</div></div>
+  ${cfg.ikAt?`<span class="zzz-badge cap">IK ${cfg.interKnot} · da conta</span>`:`<label style="display:flex;align-items:center;gap:8px;margin:0">IK <input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>`}
+ </div>
+ ${cfg.syncErr?`<div class="banner no-print" style="margin-bottom:14px"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente normalmente.</span></div>`:''}
+ <div class="fgrid">
+  <section class="card fspan" style="--c:var(--amber)">
+   <div class="figs">
+    <div class="fig"><div class="k">Inter-Knot</div><div class="v">${cfg.interKnot||50}<span class="of">/ 60</span></div></div>
+    <div class="fig"><div class="k">Teto de agente</div><div class="v">Nv. ${cap.nivelMax}</div></div>
+    <div class="fig"><div class="k">Meus agentes</div><div class="v">${owned.length}<span class="of">/ ${ZD.dados.agentes.length}</span></div></div>
+    <div class="fig"><div class="k">No teto do IK</div><div class="v" style="color:var(--mint)">${atCap.length}<span class="of">/ ${owned.length}</span></div></div>
+    <div class="fig"><div class="k">Meus motores</div><div class="v">${wOwned.length}</div></div>
+    ${zOwnedBbs().length?`<div class="fig"><div class="k">Meus Bangboos</div><div class="v">${zOwnedBbs().length}<span class="of">/ ${(ZD.dados.bangboos||[]).length}</span></div></div>`:''}
+    <div class="fig"><div class="k">Equipes</div><div class="v">${teams.length}</div></div>
+   </div>
+  </section>
+  ${zBatWeekCard()}
+  ${sec('Banner atual e próximos',`<span class="meta">${zCal()?.banners?.length?'Calendário da HoYoLAB':'v'+esc(ZD.dados.versao)}</span>`,zRenderBanners(false),'amber','fspan')}
+  ${sec('Agentes abaixo do teto do Inter-Knot',below.length?`<span class="cnt">${below.length}</span>`:'',belowHtml,'amber','fspan')}
+ </div>`;
+}
+function zAgCard(a,rec,cap){
+ const own=!!(rec&&rec.owned),lv=rec?.lv||1,atCap=own&&lv>=cap.nivelMax;
+ const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
+ const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'';
+ const wp=rec?.wid?ZD.wpMap[rec.wid]:null;
+ return `<button type="button" class="zzz-card${own?' owned':''}" style="--ec:${elCol};--rk:${rkCol}" data-act="zag" data-id="${a.id}">
+  <div class="zzz-top">${zImg(a.icone,a.nome,'',elCol,rkCol)}<div style="flex:1;min-width:0">
+   <div style="display:flex;align-items:center;gap:6px"><span class="zzz-rk" style="--rk:${rkCol}">${a.rank}</span><span class="zzz-nm">${esc(a.nome)}</span></div>
+   <div class="zzz-sub"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp||elNm)} · ${esc(espNm)}</div>
+  </div></div>
+  <div class="zzz-tags">
+   ${own?`<span class="zzz-badge">Nv. ${lv}</span><span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto IK':'Falta p/ '+cap.nivelMax}</span><span class="zzz-badge">M${rec.mind||0}</span><span class="zzz-badge">Núcleo ${ZCORE[rec.core||0]}</span>${rec.d4||rec.d2?`<span class="zzz-badge ${rec.dst==='pronto'?'cap':''}">Discos ${rec.dst==='pronto'?'prontos':'em andamento'}</span>`:''}${wp?`<span class="zzz-badge" title="${esc(wp.nome)}">${esc(wp.nome.slice(0,18))}${wp.nome.length>18?'…':''}</span>`:''}`
+   :'<span class="zzz-badge">Não possuo</span>'}
+  </div>
+ </button>`;
+}
+function zAgentesView(){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),q=norm(zUi.q);
+ const els=Object.entries(ZD.dados.elementos),esps=Object.entries(ZD.dados.especialidades);
+ const list=ZD.dados.agentes.filter(a=>{
+  const rec=zAgRec(a.id),own=!!(rec&&rec.owned);
+  if(zUi.own==='yes'&&!own)return false;
+  if(zUi.own==='no'&&own)return false;
+  if(zUi.own==='below'&&(!own||(rec.lv||1)>=cap.nivelMax))return false;
+  if(zUi.rk&&a.rank!==zUi.rk)return false;
+  if(zUi.el&&String(a.el)!==zUi.el)return false;
+  if(zUi.esp&&String(a.esp)!==zUi.esp)return false;
+  if(q&&!norm(a.nome+' '+a.en+' '+(ZD.dados.faccoes[a.fac]?.nome||'')).includes(q))return false;
+  return true;
+ }).sort((a,b)=>{
+  const oa=zAgRec(a.id)?.owned?1:0,ob=zAgRec(b.id)?.owned?1:0;
+  if(oa!==ob)return ob-oa;
+  if(a.rank!==b.rank)return a.rank==='S'?-1:1;
+  return a.nome.localeCompare(b.nome,'pt-BR');
+ });
+ return `<div class="zzz-flt">
+  <input type="search" id="z-aq" value="${esc(zUi.q)}" placeholder="Buscar agente ou facção…" aria-label="Buscar agente">
+  <select id="z-aown" aria-label="Filtro de posse"><option value="all"${zUi.own==='all'?' selected':''}>Todos (${ZD.dados.agentes.length})</option><option value="yes"${zUi.own==='yes'?' selected':''}>Meus agentes (${zOwnedAgs().length})</option><option value="below"${zUi.own==='below'?' selected':''}>Abaixo do teto IK</option><option value="no"${zUi.own==='no'?' selected':''}>Não possuo</option></select>
+  <select id="z-ark" aria-label="Raridade"><option value="">Rank</option><option value="S"${zUi.rk==='S'?' selected':''}>Rank S</option><option value="A"${zUi.rk==='A'?' selected':''}>Rank A</option></select>
+  <select id="z-ael" aria-label="Atributo"><option value="">Atributo</option>${els.map(([id,e])=>`<option value="${id}"${zUi.el===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+  <select id="z-aesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.esp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+ </div>
+ <div id="zares" class="part"><p class="meta" style="margin:0 0 10px">Mostrando ${list.length} agentes · teto atual para Inter-Knot ${cfg.interKnot||50}: <b>Nv. ${cap.nivelMax}</b>. Toque em um agente para editar nível, habilidades, núcleo e motor.</p>
+ ${list.length?`<div class="zzz-grid">${list.map(a=>zAgCard(a,zAgRec(a.id),cap)).join('')}</div>`:empty('Nenhum agente combina com esses filtros.','sleepy')}</div>`;
+}
+function zMotoresView(){
+ const q=norm(zUi.wq),esps=Object.entries(ZD.dados.especialidades);
+ const cats=[...new Set(Object.values(ZD.obt).map(o=>o.cat).filter(Boolean))].sort();
+ const list=ZD.dados.motores.filter(w=>{
+  const rec=zWpRec(w.id),own=!!(rec&&rec.owned),obt=ZD.obt[w.id];
+  if(zUi.wown==='yes'&&!own)return false;
+  if(zUi.wown==='no'&&own)return false;
+  if(zUi.wrk&&w.rank!==zUi.wrk)return false;
+  if(zUi.wesp&&String(w.esp)!==zUi.wesp)return false;
+  if(zUi.wcat&&(!obt||obt.cat!==zUi.wcat))return false;
+  if(q&&!norm(w.nome+' '+w.en+' '+(obt?.texto||'')).includes(q))return false;
+  return true;
+ }).sort((a,b)=>{
+  const oa=zWpRec(a.id)?.owned?1:0,ob=zWpRec(b.id)?.owned?1:0;
+  if(oa!==ob)return ob-oa;
+  const ord={S:0,A:1,B:2};
+  if(ord[a.rank]!==ord[b.rank])return ord[a.rank]-ord[b.rank];
+  return a.nome.localeCompare(b.nome,'pt-BR');
+ });
+ return `<div class="zzz-flt">
+  <input type="search" id="z-wq" value="${esc(zUi.wq)}" placeholder="Buscar motor ou forma de obtenção…" aria-label="Buscar motor">
+  <select id="z-wown" aria-label="Filtro de posse"><option value="all"${zUi.wown==='all'?' selected':''}>Todos (${ZD.dados.motores.length})</option><option value="yes"${zUi.wown==='yes'?' selected':''}>Meus motores (${zOwnedWps().length})</option><option value="no"${zUi.wown==='no'?' selected':''}>Não possuo</option></select>
+  <select id="z-wrk" aria-label="Raridade"><option value="">Rank</option><option value="S"${zUi.wrk==='S'?' selected':''}>Rank S</option><option value="A"${zUi.wrk==='A'?' selected':''}>Rank A</option><option value="B"${zUi.wrk==='B'?' selected':''}>Rank B</option></select>
+  <select id="z-wesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.wesp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
+  <select id="z-wcat" aria-label="Como obter"><option value="">Obtenção</option>${cats.map(c=>`<option value="${esc(c)}"${zUi.wcat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
+ </div>
+ <div id="zwres" class="part"><p class="meta" style="margin:0 0 10px">Mostrando ${list.length} motores (W-Engines). Toque para ver a passiva, forma de obtenção e cadastrar nível/refinamento.</p>
+ ${list.length?`<div class="zzz-grid">${list.map(w=>{
+  const rec=zWpRec(w.id),own=!!(rec&&rec.owned),obt=ZD.obt[w.id],rkCol=ZRK_COL[w.rank]||'#aab6ec';
+  return `<button type="button" class="zzz-card${own?' owned':''}" style="--ec:${rkCol};--rk:${rkCol}" data-act="zwp" data-id="${w.id}">
+   <div class="zzz-top">${zImg(w.icone,w.nome,'',rkCol,rkCol)}<div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:6px"><span class="zzz-rk" style="--rk:${rkCol}">${w.rank}</span><span class="zzz-nm">${esc(w.nome)}</span></div>
+    <div class="zzz-sub">${esc(ZD.dados.especialidades[w.esp]?.nome||'')} · ATQ ${w.atk||'—'} · ${esc(w.sub||'')}</div>
+   </div></div>
+   <div class="zzz-tags">
+    ${own?`<span class="zzz-badge cap">Nv. ${rec.lv||1}</span><span class="zzz-badge">Ref. ${rec.ref||1}</span>${rec.obt>1?`<span class="zzz-badge">${rec.obt} cópias</span>`:''}`:''}
+    ${obt?`<span class="zzz-badge obt">${esc(obt.cat)}</span>`:''}
+   </div>
+  </button>`}).join('')}</div>`:empty('Nenhum motor encontrado com esses filtros.','sleepy')}</div>`;
+}
+export function zOpenAg(aid){
+ const a=ZD.agMap[aid];if(!a)return;
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rec=zAgRec(aid)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:0,wlv:1,wref:1};
+ const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
+ const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'',facNm=ZD.dados.faccoes[a.fac]?.nome||'';
+ const wps=ZD.dados.motores.slice().sort((x,y)=>(x.esp===a.esp?0:1)-(y.esp===a.esp?0:1)||({S:0,A:1,B:2}[x.rank]-{S:0,A:1,B:2}[y.rank])||x.nome.localeCompare(y.nome,'pt-BR'));
+ const atCap=rec.owned&&(rec.lv||1)>=cap.nivelMax;
+ // Agente lido da conta: nível, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB; aqui só as metas de discos
+ const hl=rec.src==='hoyolab'&&rec.owned,ro=hl?' disabled':'';
+ const matsCap=rec.owned?zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}):{};
+ const matEntries=Object.entries(matsCap).sort((x,y)=>Number(x[0])-Number(y[0]));
+ $('#layer').innerHTML=sheet(`
+  <div class="zzz-dhead">
+   ${zImg(a.retrato||a.icone,a.nome,'lg',elCol,rkCol)}
+   <div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="zzz-rk" style="--rk:${rkCol}">${a.rank}</span><h2 style="margin:0">${esc(a.nome)}</h2>${rec.owned?`<span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto do Inter-Knot (Nv. '+cap.nivelMax+')':'Abaixo do teto (máx. Nv. '+cap.nivelMax+')'}</span>`:''}</div>
+    <div class="zzz-sub" style="margin-top:6px"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp?a.elEsp+' ('+elNm+')':elNm)} · ${esc(espNm)} · ${esc(facNm)}</div>
+    ${a.motorSig&&ZD.wpMap[a.motorSig]?`<p class="meta" style="margin:6px 0 0">Motor assinatura: <b>${esc(ZD.wpMap[a.motorSig].nome)}</b></p>`:''}
+    ${a.adicional?.texto?`<p class="meta" style="margin:6px 0 0">Habilidade adicional: ${esc(a.adicional.texto)}</p>`:''}
+   </div>
+  </div>
+  <div class="zzz-fsec">
+   ${hl?`<input type="hidden" name="owned" value="1"><p class="meta" style="margin:0"><span class="zzz-badge cap" style="margin-right:6px">Da conta</span>Nível, mindscape, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB a cada sincronização${rec.detAt?' (lidos '+relTime(rec.detAt)+')':''}. Aqui você escolhe só as metas de discos.</p>`
+   :`<label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--amber)"> <b>Possuo este agente na minha conta</b></label>`}
+   <div class="two">
+    <label>Nível do agente (1–60)<input type="number" name="lv" id="za-lv" min="1" max="60" value="${rec.lv||1}"${ro}></label>
+    <label>Promoção (0–5)<input type="number" name="promo" id="za-pr" min="0" max="5" value="${rec.promo??zPromoForLv((rec.lv||1)-1)}"${ro}></label>
+   </div>
+   <div class="two">
+    <label>Mindscape (0–6)<input type="number" name="mind" min="0" max="6" value="${rec.mind||0}"${ro}></label>
+    <label>Habilidade do Núcleo (Core)<select name="core"${ro}>${ZCORE.map((l,i)=>`<option value="${i}"${(rec.core||0)===i?' selected':''}>${i===0?'Não liberado':l+' (nível '+i+')'}</option>`).join('')}</select></label>
+   </div>
+   <div><div class="meta" style="margin-bottom:6px">Níveis das habilidades (1–12)</div>
+   <div class="zzz-sgrid">${ZSK_NM.map((nm,i)=>`<label>${nm}<input type="number" name="sk${i}" min="1" max="12" value="${rec.sk?.[i]||1}"${ro}></label>`).join('')}</div></div>
+   <div class="zzz-fsec">
+    <b>Motor equipado (W-Engine)</b>
+    <label>Motor<select name="wid"${ro}><option value="0">Nenhum motor equipado</option>${wps.map(w=>`<option value="${w.id}"${Number(rec.wid)===w.id?' selected':''}>${w.esp===a.esp?'★ ':''}[${w.rank}] ${esc(w.nome)} (${esc(ZD.dados.especialidades[w.esp]?.nome||'')})</option>`).join('')}</select></label>
+    <div class="two">
+     <label>Nível do motor (1–60)<input type="number" name="wlv" min="1" max="60" value="${rec.wlv||1}"${ro}></label>
+     <label>Refinamento (1–5)<input type="number" name="wref" min="1" max="5" value="${rec.wref||1}"${ro}></label>
+    </div>
+   </div>
+   <div class="zzz-fsec">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Discos (Drive Discs · 4 + 2)</b>
+     <div class="seg" style="width:auto"><label><input type="radio" name="dst" value="andamento"${rec.dst!=='pronto'?' checked':''}>Em andamento</label><label><input type="radio" name="dst" value="pronto"${rec.dst==='pronto'?' checked':''}>Pronto</label></div>
+    </div>
+    ${(()=>{const ds=ZD.dados.discos||[],opt=sel=>`<option value="0">— Nenhum —</option>`+ds.map(d=>`<option value="${d.id}"${Number(sel)===d.id?' selected':''}>${esc(d.nome)}</option>`).join('');
+     const curIcons=[rec.d4,rec.d2].map(id=>ZD.dsMap[id]).filter(Boolean);
+     return `${curIcons.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${curIcons.map((d,idx)=>`<div class="zzz-mat" style="padding:5px 8px">${d.icone?`<img src="/zzz/img/${esc(d.icone)}" alt="">`:''}<span><b>${idx===0?'4×':'2×'}</b> ${esc(d.nome)}</span></div>`).join('')}</div>`:''}
+     <div class="two"><label>Em uso · 4 peças<select name="d4"${ro}>${opt(rec.d4)}</select></label><label>Em uso · 2 peças<select name="d2"${ro}>${opt(rec.d2)}</select></label></div>
+     <div class="two"><label>Objetivo · 4 peças<select name="d4g">${opt(rec.d4g)}</select></label><label>Objetivo · 2 peças<select name="d2g">${opt(rec.d2g)}</select></label></div>`})()}
+   </div>
+   ${rec.owned&&matEntries.length?`<details><summary>Materiais para evoluir até o teto (Nv. ${cap.nivelMax}, Hab. 11, Núcleo F)</summary><div class="zzz-mats" style="margin-top:8px">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div>${f?`<div class="meta" style="font-size:11.5px">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
+  </div>
+  <div class="btns">${hl?'':`<button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button>`}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar agente</button></div>
+ `,esc(a.nome),'form',`data-form="zag" data-id="${a.id}"`,'wide');
+}
+export function zOpenWp(wid){
+ const w=ZD.wpMap[wid];if(!w)return;
+ const rec=zWpRec(wid)||{owned:false,lv:1,ref:1,qty:1},obt=ZD.obt[wid],rkCol=ZRK_COL[w.rank]||'#aab6ec';
+ const espNm=ZD.dados.especialidades[w.esp]?.nome||'';
+ const mats60=(()=>{const m={};for(const st of w.promocao||[])for(const[k,v]of Object.entries(st))m[k]=(m[k]||0)+v;const totE=(ZD.dados.expMotor?.[w.rank]||[]).reduce((s,v)=>s+v,0);if(totE){m['301003']=Math.ceil(totE/3000);m['10']=(m['10']||0)+Math.round(totE*0.2)}return Object.entries(m)})();
+ $('#layer').innerHTML=sheet(`
+  <div class="zzz-dhead">
+   ${zImg(w.icone,w.nome,'',rkCol,rkCol)}
+   <div style="flex:1;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="zzz-rk" style="--rk:${rkCol}">${w.rank}</span><h2 style="margin:0">${esc(w.nome)}</h2></div>
+    <div class="zzz-sub" style="margin-top:4px">${esc(espNm)} · ATQ máx. ${w.atk||'—'} · Sub: ${esc(w.sub||'—')}</div>
+   </div>
+  </div>
+  <div class="zzz-fsec">
+   <div><b>Como obter</b><p class="meta" style="margin:4px 0 0">${obt?`<span class="zzz-badge obt" style="margin-right:6px">${esc(obt.cat)}</span>${esc(obt.texto)}${obt.detalhe?' — '+esc(obt.detalhe):''}`:'Consulte a Busca de Sinal ou a Oficina Box Galaxy.'}</p></div>
+   ${w.passiva?`<div><b>Passiva: ${esc(w.passiva.nome)}</b><p class="meta" style="margin:4px 0 0">${esc(w.passiva.desc)}</p></div>`:''}
+  </div>
+  <div class="zzz-fsec">
+   ${(()=>{const eq=zOwnedAgs().filter(r=>Number(r.wid)===w.id&&r.src==='hoyolab').map(r=>ZD.agMap[r.aid]?.nome).filter(Boolean);const pts=[];if(rec.obt)pts.push(`obtido ${rec.obt}× na Busca de Sinal`);if(eq.length)pts.push('equipado em '+eq.join(', '));return pts.length?`<p class="meta" style="margin:0"><span class="zzz-badge cap" style="margin-right:6px">Da conta</span>${esc(pts.join(' · '))}. Nível e refinamento só vêm da HoYoLAB quando o motor está equipado.</p>`:''})()}
+   <label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--amber)"> <b>Possuo este motor</b></label>
+   <div class="two">
+    <label>Nível (1–60)<input type="number" name="lv" min="1" max="60" value="${rec.lv||1}"></label>
+    <label>Refinamento (1–5)<input type="number" name="ref" min="1" max="5" value="${rec.ref||1}"></label>
+   </div>
+   <label>Quantidade no inventário<input type="number" name="qty" min="1" max="20" value="${rec.qty||1}"></label>
+   <details><summary>Materiais totais para evoluir do Nv. 1 ao 60</summary><div class="zzz-mats" style="margin-top:8px">${mats60.map(([id,q])=>{const it=ZD.dados.materiais[id];return `<div class="zzz-mat">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it?.nome||id)}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>
+  </div>
+  <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar motor</button></div>
+ `,esc(w.nome),'form',`data-form="zwp" data-id="${w.id}"`,'wide');
+}
+/* (vai para __init_zzz) */
+
+export function navHTML(keys,mobile){
+ const r=route(),act=mobile&&!TABS.includes(r)?'mais':r;
+ const badge={tarefas:lateTasks().filter(x=>x.due<today()).length,financas:S.bills.filter(b=>!b.paid?.[ym(today())]&&daysTo(billDue(b,ym(today())))<0).length};
+ return keys.map(k=>{const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];const cur=k===act;return `<button class="nv" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" style="--c:var(--${R[2]})" ${cur?'aria-current="page"':''}>${cur?'<span class="pillbg"></span>':''}${ic(k)}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`}).join('');
+}
+export function render(){
+ const r=route();
+ zIdx=null;
+ document.documentElement.style.setProperty('--tint',ROUTES.find(x=>x[0]===r)[3]);
+ $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
+ $('#tbar').innerHTML=navHTML(TABS,true);
+ const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq'].includes(document.activeElement.id)?document.activeElement.id:null;
+ $('#main').innerHTML=V[r]();
+ if(r==='habitos')requestAnimationFrame(drawHab);
+ if(r==='estudos')requestAnimationFrame(drawStudy);
+ if(r==='zzz')zStartTick();else clearInterval(zTick);
+ if(keep&&$('#'+keep))$('#'+keep).focus();
+}
+
+/* Atualiza só pedaços da tela (o resultado de uma busca), sem recriar o campo onde se está digitando:
+   o teclado do celular não fecha, a composição de acentos não se perde e a tela não pisca. */
+export function renderPart(sels){
+ const tmp=document.createElement('div');tmp.innerHTML=V[route()]();
+ const pairs=sels.map(s=>[$('#main').querySelector(s),tmp.querySelector(s)]);
+ if(pairs.some(([a,b])=>!a||!b)){render();return}
+ for(const [a,b] of pairs)a.replaceWith(b);
+}
+
+
+
+export function __set_zIdx(v) { return (zIdx = v); }
+
+// o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
+export function __init_zzz() {
+ document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG'||t.dataset.zinit==null)return;const p=t.parentNode;t.remove();if(p)p.textContent=t.dataset.zinit},true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInterval(zTick);else if(route()==='zzz')zStartTick()});
+ V.zzz=()=>{
+  if(ZD.st==='idle')zInit();
+  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
+  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
+  zAutoNote();zAutoGacha();
+  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+  const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['sinais','Sinais e Desejos'],['relatorio','Relatório']];
+  const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='sinais'?zSinaisView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
+  return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="zsync" ${zUi.syncing?'disabled':''}>${ic('sync')}${zUi.syncing?'Sincronizando…':'Sincronizar HoYoLAB'}</button><button type="button" class="btn sm no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
+   <div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${zUi.tab===k}">${l}</button>`).join('')}</div>
+   ${body}
+  </div>`;
+ };
+}

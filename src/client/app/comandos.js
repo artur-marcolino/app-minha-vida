@@ -1,0 +1,65 @@
+// Minha Vida · comandos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
+import { MV } from '../api.js';
+import { $, brl, esc, fdate, norm, pl, uid, ym } from './base.js';
+import { GCOL, ic, ngOf, ROUTES, S, ui } from './identidade.js';
+import { allEv } from './google.js';
+import { pSync } from './banco.js';
+import { save } from './armazenamento.js';
+import { go, route } from './ajudantes.js';
+import { deckOf, plain, trunc } from './estudos-fsrs.js';
+import { openCardForm } from './estudos-baralho.js';
+import { sOpen } from './estudos-sessao.js';
+import { sImport } from './estudos-importar.js';
+import { render, ZD, zInit, zOpenAg, zSyncNow, zUi } from './zzz.js';
+import { backupDlg, closeLayer, importDlg, openForm, prefsDlg, sheet, toast } from './dialogos.js';
+
+/* ---------- command palette (Ctrl/⌘ K) ---------- */
+export let ck={items:[],i:0};
+function cmdItems(q){
+ const nq=norm(q.trim());
+ const base=[['tasks','Nova tarefa','plus'],['events','Novo compromisso','plus'],['tx','Novo lançamento','plus'],['bills','Nova conta fixa','plus'],['habits','Novo hábito','plus']].map(([m,t,i])=>({t,i,run:()=>openForm(m)}));
+ base.push({t:'Nova nota',i:'notas',run:newNote},{t:'Novo card de estudo',i:'estudos',run:()=>openCardForm()},{t:'Estudar agora',i:'estudos',sub:'Estudos',run:()=>{closeLayer();sOpen('all')}},{t:'Estatísticas de estudo',i:'trend',sub:'Estudos',run:()=>{closeLayer();ui.est='stats';if(route()!=='estudos')location.hash='estudos';else render()}},{t:'Importar cards',i:'imp',sub:'Estudos',run:()=>sImport()},{t:'Equipes e Farm (ZZZ)',i:'zzz',sub:'ZZZ',run:()=>{closeLayer();zUi.tab='equipes';if(route()!=='zzz')location.hash='zzz';else render()}},{t:'Sincronizar HoYoLAB (ZZZ)',i:'sync',sub:'ZZZ',run:()=>{closeLayer();if(route()!=='zzz')location.hash='zzz';zSyncNow()}});
+ if(ZD.st==='idle')zInit();
+ if((MV.me()||{}).bank)base.push({t:'Sincronizar banco',i:'sync',run:()=>{closeLayer();pSync(true)}});
+ base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Mascote e ajustes',i:'hoje',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
+ const nav=ROUTES.map(([k,l])=>({t:'Ir para '+l,i:k,sub:'Área',run:()=>{closeLayer();location.hash=k}}));
+ let all=[...base,...nav];
+ if(!nq)return all;
+ const hits=[...S.tasks.filter(t=>norm(t.title).includes(nq)).slice(0,4).map(t=>({t:t.title,i:'tarefas',sub:t.done?'Tarefa feita':'Tarefa',run:()=>openForm('tasks',t.id)})),
+  ...S.notes.filter(n=>norm(n.title+' '+n.body).includes(nq)).slice(0,4).map(n=>({t:n.title||'Sem título',i:'notas',sub:(ngOf(n)||{}).name||'Nota',run:()=>{closeLayer();openNote(n.id)}})),
+  ...allEv().filter(e=>!e.pend&&norm(e.title).includes(nq)).slice(0,4).map(e=>({t:e.title,i:'agenda',sub:fdate(e.date)+(e.time?' · '+e.time:''),run:()=>{closeLayer();ui.sel=e.date;ui.cal=ym(e.date);if(route()!=='agenda')location.hash='agenda';else go(render)}})),
+  ...S.tx.filter(x=>norm(x.desc).includes(nq)).slice(0,3).map(x=>({t:x.desc,i:'financas',sub:brl(x.amount)+' · '+fdate(x.date),run:()=>openForm('tx',x.id)})),
+  ...S.cards.filter(n=>norm(plain(n.f)+' '+plain(n.b)).includes(nq)).slice(0,3).map(n=>({t:trunc(plain(n.f),70),i:'estudos',sub:'Card · '+((deckOf(n)||{}).name||''),run:()=>openCardForm(n.id)})),
+  ...(ZD.dados?.agentes||[]).filter(a=>norm(a.nome+' '+a.en).includes(nq)).slice(0,5).map(a=>({t:a.nome,i:'zzz',sub:`Agente ${a.rank} · ${ZD.dados.elementos[a.el]?.nome||''}`,run:()=>{closeLayer();zUi.tab='agentes';if(route()!=='zzz')location.hash='zzz';else render();setTimeout(()=>zOpenAg(a.id),40)}}))];
+ return [{t:`Criar tarefa “${q.trim()}”`,i:'plus',sub:'Enter',run:()=>{S.tasks.push({id:uid(),title:q.trim(),due:'',prio:2,done:false});save('tasks');closeLayer();render();toast('Tarefa criada')}},...hits,...all.filter(x=>norm(x.t).includes(nq))].slice(0,14);
+}
+export function cmdk(){
+ $('#layer').innerHTML=`<div class="ov top" data-act="close"><div class="dlg glass cmdk" role="dialog" aria-modal="true" aria-label="Buscar ou criar"><div class="ckin">${ic('search')}<input type="text" id="ckq" placeholder="Buscar ou criar…" autocomplete="off" aria-label="Buscar ou criar" role="combobox" aria-controls="cklist" aria-expanded="true"></div><div class="cklist" id="cklist" role="listbox"></div><div class="ckfoot">↑ ↓ para escolher · Enter para abrir · Esc para fechar</div></div></div>`;
+ ck.i=0;ckRender('');setTimeout(()=>$('#ckq')&&$('#ckq').focus(),20);
+}
+export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta" style="padding:10px 12px">Nada encontrado.</p>'}
+export function ckRun(i){const x=ck.items[i];if(x)x.run()}
+export function newNote(){const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');closeLayer();if(route()!=='notas')location.hash='notas';else go(render);setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
+export function ngDlg(gid,noteId){
+ const g=gid?S.ngroups.find(x=>x.id===gid):null;if(gid&&!g)return;
+ const col=g?g.color:GCOL[S.ngroups.length%GCOL.length][0],n=g?S.notes.filter(x=>x.grp===g.id).length:0;
+ $('#layer').innerHTML=sheet(`<h2>${g?'Editar grupo':'Novo grupo'}</h2>
+ <label for="ng-name">Nome<input type="text" id="ng-name" name="name" maxlength="40" value="${esc(g?g.name:'')}" placeholder="Ex.: Trabalho, Viagens, Receitas" autocomplete="off"></label>
+ <fieldset><legend>Cor</legend><div class="gcols">${GCOL.map(([c,l])=>`<label class="gcol" style="--c:var(--${c})" title="${l}"><input type="radio" name="color" value="${c}"${c===col?' checked':''} aria-label="${l}"><i></i></label>`).join('')}</div></fieldset>
+ ${g?`<p class="meta" style="margin:0">${n?`${n} ${pl(n,'nota')} neste grupo. Apagar o grupo não apaga as notas: elas ficam sem grupo.`:'Nenhuma nota neste grupo.'}</p>`:noteId?'<p class="meta" style="margin:0">A nota aberta vai para este grupo.</p>':''}
+ <div class="btns">${g?`<button type="button" class="btn danger" data-act="ngdel" data-id="${g.id}">Apagar grupo</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${g?'Salvar':'Criar grupo'}</button></div>`,g?'Editar grupo':'Novo grupo','form',`data-form="ng" data-id="${g?g.id:''}" data-note="${esc(noteId||'')}"`);
+ setTimeout(()=>{const el=$('#ng-name');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
+}
+export function openNote(id,src){
+ if(route()!=='notas'){ui.note=id;location.hash='notas';return}
+ const t=src&&src.querySelector('.ttl');if(t)t.style.viewTransitionName='note-hero';
+ const vt=go(()=>{ui.note=id;render();const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero'});
+ if(vt)vt.finished.finally(()=>{const n=$('#ntitle');if(n)n.style.viewTransitionName=''});
+}
+
+
+
+// o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
+export function __init_comandos() {
+
+}

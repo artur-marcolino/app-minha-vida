@@ -10,7 +10,7 @@
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { HttpError } from './http.js';
-import { pcfg, contas, syncBank, rates } from './bank.js';
+import { pcfg, syncBank, rates } from './bank.js';
 import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZzzNote } from './zzz.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
@@ -315,10 +315,10 @@ async function apiRoute(req, env, url) {
     return json(r);
   }
 
-  const t = p.match(/^\/api\/tool\/(gcal|bank)\/([a-z_]+)$/);
+  const t = p.match(/^\/api\/tool\/gcal\/([a-z_]+)$/);
   if (t && m === 'POST') {
     const args = await req.json().catch(() => ({})) || {};
-    return json(t[1] === 'gcal' ? await gcalTool(env, t[2], args) : await bankTool(env, t[2], args));
+    return json(await gcalTool(env, t[1], args));
   }
 
   throw new HttpError(404, 'not_found', 'Rota desconhecida.');
@@ -427,8 +427,3 @@ async function gcalTool(env, tool, a) {
   throw new HttpError(404, 'not_found', 'Ferramenta desconhecida.');
 }
 
-/* ---------- Banco: Pluggy (somente leitura) ---------- */
-async function bankTool(env, tool) {
-  if (tool === 'contas') return contas(pcfg(env));
-  throw new HttpError(404, 'not_found', 'Ferramenta desconhecida. Recarregue o app para usar a versão nova.');
-}

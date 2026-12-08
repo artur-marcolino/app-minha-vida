@@ -1,16 +1,16 @@
 // Leitura de extrato (CSV/OFX): valores em formatos brasileiros e americanos, e campos com aspas.
-// As funções moram no src/app.html; o teste as extrai pelo começo da linha, como o merge3.test faz com o api.js.
+// As funções moram em src/client/app/dialogos.js; o teste as extrai pelo começo da linha (sem o export).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const L = readFileSync(new URL('../../src/app.html', import.meta.url), 'utf8').split('\n');
+const L = readFileSync(new URL('../../src/client/app/dialogos.js', import.meta.url), 'utf8').split('\n').map(l => l.replace(/^export /, ''));
 const ini = L.findIndex(l => l.startsWith('const num=(v,ofx)=>'));
 let fim = ini; while (fim < L.length && !L[fim].includes('return neg?')) fim++;
-assert.ok(ini >= 0 && fim < L.length, 'num() não encontrado no app.html');
+assert.ok(ini >= 0 && fim < L.length, 'num() não encontrado em dialogos.js');
 const num = new Function(L.slice(ini, fim + 1).join('\n') + '; return num;')();
 const linhaCSV = L.find(l => l.startsWith('function splitCSV('));
-assert.ok(linhaCSV, 'splitCSV() não encontrado no app.html');
+assert.ok(linhaCSV, 'splitCSV() não encontrado em dialogos.js');
 const splitCSV = new Function(linhaCSV + '; return splitCSV;')();
 
 test('num: vírgula e ponto juntos, o último é o decimal', () => {

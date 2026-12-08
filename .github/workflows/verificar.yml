@@ -1,5 +1,5 @@
-# Confere cada push e pull request: gera o app, confere a sintaxe e roda os testes de unidade.
-# Também falha se o public/index.html do commit não for o que o build gera (src/app.html mudou sem rodar o build).
+# Confere cada push e pull request: gera o app com o Vite, confere o resultado (sem script/estilo inline,
+# sintaxe, service worker) e roda os testes de unidade.
 name: verificar
 on:
   push:
@@ -11,12 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          cache: npm
+      - name: Dependências
+        run: npm ci
       - name: Build
-        run: node tools/build.mjs
-      - name: public/index.html em dia com src/app.html
-        run: git diff --exit-code public/index.html
-      - name: Sintaxe
+        run: npx vite build
+      - name: Conferência
         run: node tools/check.mjs
       - name: Testes de unidade
         run: node --test tools/test/

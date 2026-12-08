@@ -23,7 +23,7 @@ try {
   const st = await c.js(`(async()=>{const Z=(await (await fetch('/api/docs',{cache:'no-store'})).json()).docs.zzz.items;return ((()=>{const cal=Z.find(x=>x.id==='cal'),cfg=Z.find(x=>x.id==='cfg');return {ban:cal?.banners?.length||0,ev:cal?.eventos?.length||0,temp:Object.keys(cal?.temporadas||{}),bb:Z.filter(x=>x.tipo==='bb').length,wp:Z.filter(x=>x.tipo==='wp'&&x.owned).length,ag:Z.filter(x=>x.tipo==='ag'&&x.src==='hoyolab').length,ikAt:!!cfg?.ikAt,pass:cfg?.gacha?.interKnotPass,memb:!!cfg?.gacha?.memberAte,guar:cfg?.gacha?.guar}})())})()`);
   console.log('     estado:', JSON.stringify(st));
   ok(st.ban === 4 && st.ev >= 1 && st.temp.includes('shiyu') && st.temp.includes('da'), 'Calendário da conta gravado (banners, eventos, temporadas)');
-  ok(st.bb === 7, `Bangboos da conta (${st.bb})`);
+  ok(st.bb > 0, `Bangboos da conta (${st.bb})`); // a conta ganha Bangboos com o tempo: confere contra o que veio, não um número fixo
   ok(st.wp > 6, `Motores marcados pelo histórico de sinais (${st.wp})`);
   ok(st.ikAt && st.pass === true && st.memb && st.guar === false, 'IK, Membership e garantia vindos da conta');
 
@@ -71,7 +71,7 @@ try {
   await c.click('[data-act="ztmnew"]');
   await c.sleep(400);
   const f = await c.js(`({bbStar:[...document.querySelectorAll('select[name="bb"] option')].filter(o=>o.textContent.startsWith('★')).length,agStar:[...document.querySelectorAll('select[name="ag0"] option')].filter(o=>o.textContent.startsWith('★')).length,first:document.querySelector('select[name="ag0"] option:nth-child(2)')?.textContent})`);
-  ok(f.bbStar === 7 && f.agStar === 15, `Formulário marca Bangboos (${f.bbStar}) e agentes (${f.agStar}) da conta; 1º: ${f.first}`);
+  ok(f.bbStar === st.bb && f.agStar === st.ag, `Formulário marca Bangboos (${f.bbStar}) e agentes (${f.agStar}) da conta; 1º: ${f.first}`);
   await c.shot('zs-equipe-form');
   await c.click('[data-act="close"]');
   await c.sleep(300);

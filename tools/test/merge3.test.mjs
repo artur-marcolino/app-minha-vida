@@ -1,12 +1,12 @@
-// Testes do merge de 3 vias da ponte (public/api.js). Roda com: npm test
-// O trecho entre os marcadores <merge3> e </merge3> de public/api.js é lido e avaliado isolado.
+// Testes do merge de 3 vias da ponte (src/client/api.js). Roda com: npm test
+// O trecho entre os marcadores <merge3> e </merge3> de src/client/api.js é lido e avaliado isolado.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const src = readFileSync(new URL('../../public/api.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../../src/client/api.js', import.meta.url), 'utf8');
 const m = src.match(/\/\/ <merge3>[^\n]*\n([\s\S]*?)\/\/ <\/merge3>/);
-if (!m) throw new Error('marcadores <merge3> não encontrados em public/api.js');
+if (!m) throw new Error('marcadores <merge3> não encontrados em src/client/api.js');
 const merge3 = new Function(m[1] + '\nreturn merge3;')();
 const doc = items => ({ items, at: 1 });
 
