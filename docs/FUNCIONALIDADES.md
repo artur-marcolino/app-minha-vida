@@ -249,6 +249,7 @@ Abas internas:
 - **Sinais e Desejos (`zSinaisView`, `zOpenWishDlg`):**
   - planejador de tiros com Polychromes, fitas, pity, garantia do 50/50 (e 75/25 do motor) e Inter-Knot Membership (com data de fim) lidos da conta; o formulário manual só aparece antes da primeira sincronização. A projeção até o fim do banner objetivo soma 60/dia das diárias, 90/dia enquanto a Membership durar e os Policromos que faltam pegar nos eventos;
   - quadro **Eventos com Policromos** (`activity_calendar`): quanto cada evento dá, quanto já foi pego e contagem regressiva;
+  - **histórico de sinais** atualizado sozinho: ao abrir o hub, se a última leitura passou de 15 min, o app chama `MV.zzzGachaSync()` (`zAutoGacha`) e avisa quantas puxadas novas entraram; o cabeçalho mostra quando foi lido. O histórico é completado até a primeira puxada da conta (cursor por canal);
   - lista de desejos de agentes e motores com prioridade (Alta, Média, Baixa);
   - importação de histórico de sinais via link `authkey` (`POST /api/zzz/gacha` no Worker).
 - **Relatório (`zRelatorioView`, `zExportCSV`):**

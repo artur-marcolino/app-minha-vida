@@ -19,7 +19,7 @@ Criadas por `migrations/0001_init.sql` e `0002_revs_kv.sql`, aplicadas com `wran
 | `owner` | `id` (sempre 1), `email`, `name`, `created`, `access_token`, `access_exp`, `refresh_token`, `calendar` | A dona do app e os tokens do Google dela. `calendar = 1` quando o login concedeu `calendar.events`. |
 | `sessions` | `hash` (SHA-256 do cookie `mv_s`), `created`, `expires`, `ua` | Um aparelho conectado por linha. As expiradas são apagadas a cada login. |
 | `docs` | `mod` (chave), `data` (JSON), `at` (ms), `rev` (versão, +1 a cada gravação) | Os dados do app, um documento por módulo. |
-| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync` (última sincronização do banco e motivo), `src` (marca dos itens da Pluggy, para saber se mudou), `lock` (trava da sincronização), `rates` (taxas, cache de 12 h), `zzz_sync`/`zzz_lock` (sincronização do ZZZ) e `zzz_note` (última leitura leve das notas do ZZZ). |
+| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync` (última sincronização do banco e motivo), `src` (marca dos itens da Pluggy, para saber se mudou), `lock` (trava da sincronização), `rates` (taxas, cache de 12 h), `zzz_sync`/`zzz_lock` (sincronização do ZZZ), `zzz_note` (última leitura leve das notas do ZZZ) e `zzz_gacha` (última leitura do histórico de sinais, intervalo mínimo de 20 s). |
 
 **Consultas úteis** (troque `--remote` por `--local` para o banco de teste):
 
@@ -176,7 +176,10 @@ Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para 
            interKnotPass, memberAte?, alvo, syncAt? },
   wish: [{ id, tipo: 'ag' | 'wp', itemId, prio: 1 | 2 | 3, nota }],
   inv: { '<materialId>': <quantidade> },
-  pulls: [{ id, tp: 2001 | 3001 | 1001 | 5001, rk: 'S' | 'A' | 'B', nm, tm, itemId }] }
+  pulls: [{ id, tp: 2001 | 3001 | 1001 | 5001, rk: 'S' | 'A' | 'B', nm, tm, itemId, itemType?, gk? }],
+  // gk: canal da HoYoLAB (CHARACTER_UP, WEAPON_UP, PERMANENT, BANGBOO, CHARACTER_RETURN, WEAPON_RETURN)
+  pullsCur?: { '<gk>': { fim: true } | { fim: false, end: '<id>' } },  // até onde o histórico de cada canal foi lido
+  pullsAt?: <ms> }
 
 // 2) Agente cadastrado ou sincronizado (um por agente):
 { id: 'ag:<agentId>', tipo: 'ag', aid: <id>, owned: boolean, lv: 1..60, promo: 0..5, mind: 0..6,
@@ -205,7 +208,7 @@ Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para 
   temporadas: { shiyu: { ini, fim }, da: { ini, fim } } }  // index.challenge_schedule_list
 ```
 
-**De onde vem cada campo do ZZZ (`syncZzz`):** `getGameRecordCard` (Inter-Knot), `index` (dias ativos, conquistas, Bangboos, temporadas), `note` (bateria, diárias, Membership), `avatar/basic` + `avatar/info` (agentes, até 20 detalhes por execução, em rodízio pelo `detAt`), `hadal_info_v2` e `hadal_mem_detail_v2` (times usados; tenta a temporada anterior se a atual estiver vazia), `cur_gacha_detail` (moedas, pity e `sup_lock_show` → garantia), `gacha_calendar` (banners), `activity_calendar` (eventos) e `gacha_record` (puxadas; os motores 12xxx/13xxx/14xxx do histórico viram `wp` com `obt`). Ficam manuais, porque a HoYoLAB não expõe: times salvos dentro do jogo, contador semanal da Caça Notória, inventário de materiais (precisaria do cookie `cookie_token_v2` para a calculadora), nível/refinamento de motores não equipados, preferências (café, banner objetivo, desejos, metas).
+**De onde vem cada campo do ZZZ (`syncZzz`):** `getGameRecordCard` (Inter-Knot), `index` (dias ativos, conquistas, Bangboos, temporadas), `note` (bateria, diárias, Membership), `avatar/basic` + `avatar/info` (agentes, até 20 detalhes por execução, em rodízio pelo `detAt`), `hadal_info_v2` e `hadal_mem_detail_v2` (times usados; tenta a temporada anterior se a atual estiver vazia), `cur_gacha_detail` (moedas, pity e `sup_lock_show` → garantia), `gacha_calendar` (banners), `activity_calendar` (eventos) e `gacha_record` (puxadas, 20 por página: lê do mais novo até a primeira já salva e, enquanto um canal não tiver sido lido até o fim, continua do ponto mais antigo salvo; o cursor fica em `cfg.pullsCur`. Os motores 12xxx/13xxx/14xxx do histórico viram `wp` com `obt`). Ficam manuais, porque a HoYoLAB não expõe: times salvos dentro do jogo, contador semanal da Caça Notória, inventário de materiais (precisaria do cookie `cookie_token_v2` para a calculadora), nível/refinamento de motores não equipados, preferências (café, banner objetivo, desejos, metas).
 Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`). `banners.json` e as datas de Shiyu/Deadly Assault em `regras.json` só são usados enquanto não houver `cal` sincronizado. No `kv` do servidor, a sincronização usa as chaves `zzz_sync`, `zzz_lock` e `zzz_note`.
 
 ## Chaves do navegador (localStorage)

@@ -207,7 +207,7 @@ const CHRONICLE_GACHA_TYPES = [
   { key: 'GACHA_TYPE_WEAPON_RETURN', tp: 3001 },
 ];
 
-function parseChroniclePull(it, tp) {
+function parseChroniclePull(it, tp, gk) {
   const id = String(it?.id || '');
   if (!id) return null;
   const d = it.date || {};
@@ -222,6 +222,7 @@ function parseChroniclePull(it, tp) {
     tm,
     itemId: Number(it.item_id) || 0,
     itemType: String(it.item_type || '').slice(0, 24),
+    gk: gk || '',
   };
 }
 
@@ -363,43 +364,93 @@ function applyPullDerived(cfg, items, byId) {
   }
 }
 
-async function fetchChronicleGacha(c, existingIds, maxPagesByType) {
-  const fresh = [];
+/* Histórico de sinais pelo Battle Chronicle (gacha_record, 20 por página, do mais novo para o mais antigo).
+   Para cada canal: 1) cabeça: do mais novo até achar uma puxada já salva; 2) cauda: se o canal ainda não foi lido
+   até o fim (cfg.pullsCur[canal].fim), continua do ponto mais antigo já salvo até has_more=false. O cursor
+   guarda onde parou, então nenhum trecho fica para trás mesmo com o limite de páginas por execução. */
+const PRIMARY_GK = { 2001: 'CHARACTER_UP', 3001: 'WEAPON_UP', 1001: 'PERMANENT', 5001: 'BANGBOO' };
+const idLess = (a, b) => { try { return BigInt(a) < BigInt(b); } catch { return String(a) < String(b); } };
+
+async function fetchChronicleGacha(c, prevPulls, prevCur, budget) {
+  const fresh = [], cur = {};
+  for (const [k, v] of Object.entries(prevCur && typeof prevCur === 'object' ? prevCur : {})) if (v && typeof v === 'object') cur[k] = { ...v };
+  const known = new Set((prevPulls || []).map(p => String(p.id)));
+  const oldest = {};
+  for (const p of prevPulls || []) {
+    const gk = p?.gk || PRIMARY_GK[Number(p?.tp)];
+    if (!gk || !p.id) continue;
+    if (!oldest[gk] || idLess(p.id, oldest[gk])) oldest[gk] = String(p.id);
+  }
   const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
-  for (const ch of CHRONICLE_GACHA_TYPES) {
-    const maxPages = maxPagesByType[ch.key] || 0;
-    if (!maxPages) continue;
+  const types = CHRONICLE_GACHA_TYPES.map(ch => ({ ...ch, gk: ch.key.replace('GACHA_TYPE_', '') }));
+  let used = 0;
+  const page = async (ch, endId) => {
+    used++;
+    const d = await hoyoReq(`${RECORD_BASE}gacha_record?${uqs}&gacha_type=${ch.key}&end_id=${encodeURIComponent(endId)}`, c);
+    return { list: Array.isArray(d?.gacha_item_list) ? d.gacha_item_list : [], more: !!d?.has_more };
+  };
+  const take = (list, ch) => {
+    let hit = false;
+    for (const it of list) {
+      const p = parseChroniclePull(it, ch.tp, ch.gk);
+      if (!p) continue;
+      if (known.has(p.id)) { hit = true; continue; }
+      known.add(p.id); fresh.push(p);
+    }
+    return hit;
+  };
+  // 1) Cabeça de todos os canais primeiro (puxadas novas têm prioridade sobre completar o passado)
+  for (const ch of types) {
     let endId = '0';
-    for (let page = 0; page < maxPages; page++) {
-      let data;
-      try {
-        data = await hoyoReq(`${RECORD_BASE}gacha_record?${uqs}&gacha_type=${ch.key}&end_id=${encodeURIComponent(endId)}`, c);
-      } catch {
-        break;
-      }
-      const list = Array.isArray(data?.gacha_item_list) ? data.gacha_item_list : [];
-      if (!list.length) break;
-      let hitOld = false;
-      for (const it of list) {
-        const parsed = parseChroniclePull(it, ch.tp);
-        if (!parsed) continue;
-        if (existingIds.has(parsed.id)) { hitOld = true; continue; }
-        existingIds.add(parsed.id);
-        fresh.push(parsed);
-      }
-      if (hitOld || list.length < 10) break;
-      endId = String(list[list.length - 1].id || '0');
-      if (endId === '0') break;
+    while (used < budget) {
+      let r;
+      try { r = await page(ch, endId); } catch { break; }
+      const hit = take(r.list, ch);
+      if (!r.list.length || !r.more) { cur[ch.gk] = { fim: true }; break; }
+      endId = String(r.list[r.list.length - 1].id || '0');
+      if (hit) break;
+      // acabou o orçamento antes de encostar no que já estava salvo: a cauda continua daqui na próxima vez
+      if (used >= budget) cur[ch.gk] = { fim: false, end: endId };
     }
   }
-  return fresh;
+  // 2) Cauda dos canais que ainda não foram lidos até o fim
+  for (const ch of types) {
+    if (cur[ch.gk]?.fim) continue;
+    let endId = cur[ch.gk]?.end || oldest[ch.gk] || '';
+    if (!endId) continue;
+    while (used < budget) {
+      let r;
+      try { r = await page(ch, endId); } catch { break; }
+      take(r.list, ch);
+      if (!r.list.length || !r.more) { cur[ch.gk] = { fim: true }; break; }
+      endId = String(r.list[r.list.length - 1].id || '0');
+      cur[ch.gk] = { fim: false, end: endId };
+    }
+  }
+  return { fresh, cur, pend: types.filter(ch => !cur[ch.gk]?.fim).length, used };
+}
+
+function mergePulls(cfg, fresh, cur, at) {
+  const merged = [...fresh, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
+  const seen = new Set(), dedup = [];
+  for (const p of merged) {
+    if (!p || !p.id || seen.has(p.id)) continue;
+    seen.add(p.id); dedup.push(p);
+  }
+  dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  cfg.pulls = dedup.slice(0, 2000);
+  if (cur) cfg.pullsCur = cur;
+  cfg.pullsAt = at;
 }
 
 // O cron do ZZZ tem gatilho próprio a cada 4 h (wrangler.jsonc), então pode sincronizar em todas as rodadas
 const GAP = { manual: 30e3, cron: 3.5 * 3600e3 };
 // Orçamento de subrequests (plano grátis: 50 por execução): 9 em paralelo + 2 da temporada anterior
-// + até MAX_DETAIL de avatar/info + 5 páginas de sinais = 36 no pior caso
+// + até MAX_DETAIL de avatar/info + até MAX_PULL_PAGES páginas de sinais = 43 no pior caso
 const MAX_DETAIL = 20;
+const MAX_PULL_PAGES = 12;
+// "Atualizar histórico" (e a leitura automática ao abrir o hub): 1 cur_gacha_detail + até 40 páginas
+const MAX_PULL_PAGES_FULL = 40;
 
 export async function syncZzz(env, { reason = 'manual' } = {}) {
   const c = zzzCfg(env);
@@ -459,13 +510,14 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
 
     // Doc atual: ids de puxadas já salvas e quando cada agente teve o detalhe lido pela última vez
     const curRow = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
-    let existingPullIds = new Set();
+    let prevPulls = [], prevCur = {};
     const prevAg = new Map();
     try {
       const parsedCur = curRow ? JSON.parse(curRow.data) : null;
       const prevItems = Array.isArray(parsedCur?.items) ? parsedCur.items : [];
       const prevCfg = prevItems.find(x => x.id === 'cfg');
-      existingPullIds = new Set((prevCfg?.pulls || []).map(p => String(p.id)));
+      prevPulls = Array.isArray(prevCfg?.pulls) ? prevCfg.pulls : [];
+      prevCur = prevCfg?.pullsCur || {};
       for (const x of prevItems) if (x && x.tipo === 'ag') prevAg.set(Number(x.aid), x);
     } catch { /* ignora */ }
 
@@ -496,12 +548,8 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
     }
 
     // Buscar puxadas recentes direto pelo Battle Chronicle (sem precisar de authkey)
-    const freshPulls = await fetchChronicleGacha(c, existingPullIds, {
-      GACHA_TYPE_CHARACTER_UP: 2,
-      GACHA_TYPE_WEAPON_UP: 1,
-      GACHA_TYPE_PERMANENT: 1,
-      GACHA_TYPE_BANGBOO: 1,
-    });
+    const gr = await fetchChronicleGacha(c, prevPulls, prevCur, MAX_PULL_PAGES);
+    const freshPulls = gr.fresh;
 
     // Gravar no doc 'zzz' preservando equipes manuais, inventário manual, lista de desejos, etc.
     const syncedAt = Date.now();
@@ -549,16 +597,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
           br.star = Math.max(0, Number(b.star) || 0);
         }
       }
-      if (freshPulls.length) {
-        const merged = [...freshPulls, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
-        const seenP = new Set(), dedup = [];
-        for (const p of merged) {
-          if (!p || !p.id || seenP.has(p.id)) continue;
-          seenP.add(p.id); dedup.push(p);
-        }
-        dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
-        cfg.pulls = dedup.slice(0, 2000);
-      }
+      mergePulls(cfg, freshPulls, gr.cur, syncedAt);
       totalPulls = (cfg.pulls || []).length;
       applyPullDerived(cfg, items, byId);
 
@@ -623,6 +662,7 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
       gachaCur: !!gachaCur,
       pullsAdded: freshPulls.length,
       pullsTotal: totalPulls,
+      pullsPend: gr.pend,
       banners: cal ? cal.banners.length : 0,
       eventos: eventos ? eventos.length : 0,
       bangboos: buddies ? buddies.length : 0,
@@ -759,26 +799,26 @@ export async function importZzzGacha(env, rawUrl) {
 /* ---------- Histórico completo de Sinais direto pelo Battle Chronicle (sem authkey) ---------- */
 export async function syncZzzChronicleGacha(env) {
   const c = zzzCfg(env);
+  const now = Date.now();
+  // intervalo mínimo de 20 s (o app chama sozinho ao abrir o hub e pelo botão; evita leitura dobrada)
+  const last = await env.DB.prepare("SELECT at FROM kv WHERE k = 'zzz_gacha'").first();
+  if (last && now - last.at < 20e3) return { ok: true, skipped: true, at: last.at, added: 0 };
+  await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_gacha', 'gacha', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(now).run();
   const row = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
-  let existingIds = new Set();
+  let prevPulls = [], prevCur = {};
   try {
     const cur = row ? JSON.parse(row.data) : null;
     const cfg = (cur?.items || []).find(x => x.id === 'cfg');
-    existingIds = new Set((cfg?.pulls || []).map(p => String(p.id)));
+    prevPulls = Array.isArray(cfg?.pulls) ? cfg.pulls : [];
+    prevCur = cfg?.pullsCur || {};
   } catch { /* ignora */ }
 
   const uqs = `uid=${encodeURIComponent(c.uid)}&region=${encodeURIComponent(c.server)}`;
-  const [gachaDetailRes, fresh] = await Promise.all([
+  const [gachaDetailRes, gr] = await Promise.all([
     hoyoReq(`${RECORD_BASE}cur_gacha_detail?${uqs}`, c).catch(() => null),
-    fetchChronicleGacha(c, existingIds, {
-      GACHA_TYPE_CHARACTER_UP: 12,
-      GACHA_TYPE_WEAPON_UP: 8,
-      GACHA_TYPE_PERMANENT: 8,
-      GACHA_TYPE_BANGBOO: 6,
-      GACHA_TYPE_CHARACTER_RETURN: 4,
-      GACHA_TYPE_WEAPON_RETURN: 4,
-    }),
+    fetchChronicleGacha(c, prevPulls, prevCur, MAX_PULL_PAGES_FULL),
   ]);
+  const fresh = gr.fresh;
   const gachaCur = parseCurGachaDetail(gachaDetailRes);
   const syncedAt = Date.now();
   let total = 0;
@@ -788,20 +828,13 @@ export async function syncZzzChronicleGacha(env) {
     let cfg = items.find(x => x.id === 'cfg');
     if (!cfg) { cfg = { id: 'cfg', interKnot: 50, bat: 180, batAt: syncedAt, cafe: true, gacha: {}, wish: [], inv: {}, pulls: [] }; items.push(cfg); }
     if (gachaCur) cfg.gacha = Object.assign({}, cfg.gacha || {}, gachaCur, { syncAt: syncedAt });
-    const merged = [...fresh, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
-    const seen = new Set(), dedup = [];
-    for (const p of merged) {
-      if (!p || !p.id || seen.has(p.id)) continue;
-      seen.add(p.id); dedup.push(p);
-    }
-    dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
-    cfg.pulls = dedup.slice(0, 2000);
+    mergePulls(cfg, fresh, gr.cur, syncedAt);
     total = cfg.pulls.length;
     applyPullDerived(cfg, items, new Map(items.map(x => [x.id, x])));
     return { items, at: syncedAt };
   });
 
-  return { ok: true, added: fresh.length, total, gachaCur: !!gachaCur, at: syncedAt };
+  return { ok: true, added: fresh.length, total, pend: gr.pend, gachaCur: !!gachaCur, at: syncedAt };
 }
 
 /* ---------- Leitura leve só das notas (bateria, diárias, Membership): 1 chamada à HoYoLAB ---------- */

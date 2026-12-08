@@ -3476,7 +3476,7 @@ async function zSyncNow(){
  zUi.syncing=true;render();
  try{
   const r=await MV.zzzSync();
-  if(!r.skipped&&!r.busy&&MV.zzzGachaSync&&(r.pullsTotal||0)<40){
+  if(!r.skipped&&!r.busy&&MV.zzzGachaSync&&((r.pullsPend||0)>0||(r.pullsTotal||0)<40)){
    try{await MV.zzzGachaSync()}catch(x){}
   }
   await connect();
@@ -3510,6 +3510,16 @@ function zAutoNote(force){
  zNoteTry=now;zUi.noteBusy=true;if(force)render();
  MV.zzzNote().then(()=>connect()).catch(e=>{if(force)toast(e?.message||'Não consegui ler a bateria na HoYoLAB.')}).finally(()=>{zUi.noteBusy=false;if(route()==='zzz'||route()==='hoje')render()});
 }
+/* Histórico de sinais, moedas e pity em dia: ao abrir o hub, lê a HoYoLAB se a última leitura passou de 15 min */
+let zGachaTry=0;
+function zAutoGacha(){
+ if(!window.MV||!MV.zzzGachaSync||zUi.syncing||zUi.gachaBusy)return;
+ const c=zCfg();if(!c.syncAt)return;
+ const now=Date.now(),last=Math.max(Number(c.pullsAt)||0,Number(c.gacha?.syncAt)||0);
+ if(now-last<15*60e3||now-zGachaTry<5*60e3)return;
+ zGachaTry=now;zUi.gachaAuto=true;
+ MV.zzzGachaSync().then(r=>connect().then(()=>{if(r&&r.added)toast(`Histórico de sinais: +${r.added} ${pl(r.added,'puxada nova','puxadas novas')}`)})).catch(()=>{}).finally(()=>{zUi.gachaAuto=false;if(route()==='zzz')render()});
+}
 async function zGachaSyncNow(){
  if(!window.MV||!MV.zzzGachaSync){toast('A sincronização precisa do app conectado ao servidor.');return}
  if(zUi.gachaBusy)return;
@@ -3518,7 +3528,7 @@ async function zGachaSyncNow(){
   const r=await MV.zzzGachaSync();
   await connect();
   zUi.gachaBusy=false;render();
-  toast(`HoYoLAB: ${r.added} puxadas novas (total: ${r.total})${r.gachaCur?' · moedas e pity atualizados':''}`);
+  toast(r.skipped?'Histórico lido agora há pouco.':`HoYoLAB: ${r.added} puxadas novas (total: ${r.total})${r.gachaCur?' · moedas e pity atualizados':''}${r.pend?' · toque de novo para buscar o resto':''}`);
  }catch(e){
   zUi.gachaBusy=false;render();
   toast(e?.message||'Não consegui puxar moedas e histórico da HoYoLAB.');
@@ -3612,7 +3622,7 @@ function zSinaisView(){
   </section>`:''}
   <section class="card fspan" style="--c:var(--amber)">
    <div class="ch"><h2>Histórico de personagens e sinais recebidos</h2><div class="x">
-    <span class="meta">${pulls.length} puxadas salvas</span>
+    <span class="meta">${pulls.length} puxadas salvas${zUi.gachaAuto?' · lendo a HoYoLAB…':cfg.pullsAt?' · lido '+relTime(cfg.pullsAt):''}</span>
     <button type="button" class="btn sm" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Sincronizando…':'Atualizar histórico'}</button>
    </div></div>
    ${pulls.length?`<div class="figs sm" style="margin-bottom:12px">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),sCnt=arr.filter(p=>p.rk==='S').length,idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="fig"><div class="k">${lb}</div><div class="v" style="font-size:18px">${arr.length}<span class="of">${sCnt} S · pity ${pt}</span></div></div>`}).join('')}</div>
@@ -3705,8 +3715,8 @@ function zResetTimes(now=Date.now()){
  const cycleNext=(refIso,days)=>{
   const ref=Date.parse(refIso),step=(days||14)*864e5;
   if(isNaN(ref))return weeklyAt;
-  const k=Math.floor((now-ref)/step)+1;
-  return ref+Math.max(1,k)*step;
+  // próxima virada depois de agora (a referência pode estar no futuro: aí ela mesma é a próxima)
+  return ref+(Math.floor((now-ref)/step)+1)*step;
  };
  // Fim real da temporada lido da conta (index da HoYoLAB); a regra de ciclo fica só como reserva
  const T=zCal()?.temporadas||{},fimOf=k=>{const t=Date.parse(T[k]?.fim||'');return t>now?t:0};
@@ -4005,7 +4015,7 @@ V.zzz=()=>{
  if(ZD.st==='idle')zInit();
  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn" style="margin-top:10px" data-act="zreload">Tentar novamente</button></section></div>`;
- zAutoNote();
+ zAutoNote();zAutoGacha();
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
  const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['sinais','Sinais e Desejos'],['relatorio','Relatório']];
  const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='sinais'?zSinaisView():zUi.tab==='relatorio'?zRelatorioView():zVisao();

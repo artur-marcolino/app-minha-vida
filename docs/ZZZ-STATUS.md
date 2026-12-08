@@ -55,6 +55,12 @@
 - **Validado:** `syncZzz` contra a conta real com D1 em memória (30 subrequests) e `tools/dev/teste-zzz-sync.mjs` no Edge sem janela: 28/28 verificações, incluindo celular 390 px.
 - **Corrigido de quebra:** as datas-base de `regras.json` estavam erradas (Shiyu termina em 11/12 e Deadly Assault em 18/12); a reserva foi alinhada.
 
+## Histórico de sinais completo e automático (mv-v17, 2026-12-08)
+
+- **Problema:** a busca parava na primeira puxada já salva e nunca voltava às páginas mais antigas. Na conta faltavam 50 puxadas (10 no Exclusivo, 10 no Estável, 30 no Bangboo), e o histórico só mudava pelo botão ou pela sincronização completa.
+- **Correção:** cursor por canal (`cfg.pullsCur`): primeiro as puxadas novas, depois o trecho antigo até `has_more=false`. Ao abrir o hub, o app lê o histórico sozinho se passou de 15 min.
+- **Validado com a conta real:** 140 puxadas, igual à HoYoLAB, e o pity de cada canal no histórico bate com o do jogo (Exclusivo 0, Estável 30, Bangboo 50).
+
 ---
 
 ## Progresso das etapas

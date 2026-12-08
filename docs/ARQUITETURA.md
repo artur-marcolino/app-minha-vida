@@ -102,7 +102,7 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | `/hooks/pluggy/<HOOK_SECRET>` | POST | Aviso da Pluggy. Compara o segredo em tempo constante. Se o `itemId` for um dos configurados, sincroniza em segundo plano. Qualquer outra coisa recebe 404. |
 | `/api/zzz/sync` | POST | Sincronização completa do ZZZ com a HoYoLAB (`syncZzz` em `src/zzz.js`, veja [DADOS.md](DADOS.md#zzz-zenless-zone-zero)). Intervalo mínimo de 30 s. |
 | `/api/zzz/note` | POST | Leitura leve só das notas (bateria, diárias, Inter-Knot Membership): 1 chamada à HoYoLAB, intervalo mínimo de 60 s em `kv.zzz_note`. O app chama sozinho ao abrir o hub ou a tela Hoje se a leitura tiver mais de 10 min. |
-| `/api/zzz/gacha-sync` | POST | Histórico completo de sinais pelo Battle Chronicle (sem authkey). |
+| `/api/zzz/gacha-sync` | POST | Histórico de sinais pelo Battle Chronicle (sem authkey): moedas e pity, puxadas novas e, se faltar, o trecho antigo (até 40 páginas por chamada, cursor em `cfg.pullsCur`). Intervalo mínimo de 20 s em `kv.zzz_gacha`. O app chama sozinho ao abrir o hub se a leitura tiver mais de 15 min. |
 | `/api/zzz/gacha` | POST | Histórico de sinais por link `authkey` colado pelo usuário (só domínios `hoyoverse.com`/`mihoyo.com`). |
 | (cron `17 */4 * * *`) | — | `syncBank(env, {reason: 'cron'})`. |
 | (cron `47 */4 * * *`) | — | `syncZzz(env, {reason: 'cron'})`. Gatilho separado para o ZZZ ter o próprio limite de 50 subrequests (plano grátis), sem dividir com o banco. |
