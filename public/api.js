@@ -123,8 +123,26 @@
 
   // <merge3> (os testes em tools/test leem este trecho; mantenha os marcadores)
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-  const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : isObj(v) ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
-  const same = (a, b) => a === b || stable(a) === stable(b);
+  // Igualdade estrutural que para na primeira diferença e não monta strings (antes serializava a árvore inteira
+  // a cada nó do merge). Como no JSON: undefined, NaN e Infinity valem null, e chave undefined é chave ausente.
+  const prim = v => v === undefined || (typeof v === 'number' && !Number.isFinite(v)) ? null : v;
+  const own = Object.prototype.hasOwnProperty;
+  const same = (a, b) => {
+    if (a === b) return true;
+    if (Array.isArray(a) || Array.isArray(b)) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
+      return true;
+    }
+    if (isObj(a) || isObj(b)) {
+      if (!isObj(a) || !isObj(b)) return false;
+      let n = 0;
+      for (const k in a) { if (!own.call(a, k) || a[k] === undefined) continue; n++; if (!same(a[k], b[k])) return false; }
+      for (const k in b) if (own.call(b, k) && b[k] !== undefined) n--;
+      return n === 0;
+    }
+    return prim(a) === prim(b);
+  };
   const idOf = x => isObj(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? String(x.id) : null;
   // Listas simples que são conjuntos (a ordem não importa, sem repetição): respostas do estudo, lançamentos
   // ignorados, etiquetas, dias da semana. Qualquer outra lista de valores é posicional e não vira conjunto.
@@ -184,14 +202,19 @@
   }
   // </merge3>
 
+  // keepalive deixa o envio terminar mesmo com a aba fechando, mas o navegador soma todos os que estão no ar
+  // e recusa passar de 64 KiB no total: conta os bytes de verdade (UTF-8) e só usa enquanto couber
+  let kaUsed = 0;
   async function put(mod, body) {
     inflight++;
+    const bytes = new Blob([body]).size, ka = kaUsed + bytes < 60000;
+    if (ka) kaUsed += bytes;
     try {
       const bs = bases[mod];
-      const j = await req('PUT', '/api/docs/' + mod, body, { keepalive: body.length < 60000, headers: bs && bs.rev != null ? { 'x-base-rev': String(bs.rev) } : {} });
+      const j = await req('PUT', '/api/docs/' + mod, body, { keepalive: ka, headers: bs && bs.rev != null ? { 'x-base-rev': String(bs.rev) } : {} });
       if (j.rev != null) setBase(mod, j.rev, body);
       if (rejected[mod]) { delete rejected[mod]; saveRejected(); } // salvou: o aviso some
-    } finally { inflight--; }
+    } finally { inflight--; if (ka) kaUsed -= bytes; }
   }
   let flushing = null;
   function flush() {

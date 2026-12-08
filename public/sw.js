@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v19';
+const V = 'mv-v20';
 const SHELL = ['/', '/api.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 // Imagens (retratos do ZZZ, ícones) não mudam de uma versão para outra: ficam num cache próprio, que sobrevive às publicações.
 const IMG = 'mv-img-1';

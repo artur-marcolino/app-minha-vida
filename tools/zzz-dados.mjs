@@ -99,11 +99,11 @@ function parseAdditional(rawText, elEnMap, espEnMap) {
   const sameFac = /same faction/.test(low);
   const esps = [];
   for (const [id, name] of Object.entries(espEnMap)) {
-    if (new RegExp(`\\b${name.toLowerCase()}\\b`).test(low)) esps.push(Number(id));
+    if (new RegExp(`\\b${reEsc(name.toLowerCase())}\\b`).test(low)) esps.push(Number(id));
   }
   const els = [];
   for (const [id, name] of Object.entries(elEnMap)) {
-    if (new RegExp(`\\b${name.toLowerCase()}\\b`).test(low)) els.push(Number(id));
+    if (new RegExp(`\\b${reEsc(name.toLowerCase())}\\b`).test(low)) els.push(Number(id));
   }
   // Sinônimos de atributos especiais
   if (/\bfrost\b/.test(low) && !els.includes(202)) els.push(202);
@@ -140,11 +140,11 @@ function numKeysObj(obj) {
   return out;
 }
 
+const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function downloadImg(urls, destRel, maxSize, stats, toResize) {
   const full = join(IMG_DIR, destRel);
   if (!FORCE_IMG && existsSync(full) && statSync(full).size > 0) {
     stats.puladas++;
-    toResize.push({ path: full, max: maxSize });
     return destRel;
   }
   mkdirSync(dirname(full), { recursive: true });

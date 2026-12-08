@@ -177,6 +177,10 @@ npm test
 Ficam em `tools/test/` e usam o `node:test` do próprio Node, sem dependências:
 - `merge3.test.mjs`: o merge de 3 vias de `public/api.js` (lido entre os marcadores `// <merge3>` e `// </merge3>`; mantenha os marcadores);
 - `bank.test.mjs`: pareamento de transferências (`pairTransfers`);
+- `pluggy.test.mjs`: `syncBank` contra uma Pluggy simulada (chamadas em paralelo, uma chave só, ordem das contas, falha nas faturas mantém as antigas);
+- `taxas.test.mjs`: taxas incompletas usam o último valor bom e ficam 1 h no cache;
+- `zzz.test.mjs`: importação de sinais por authkey (orçamento de chamadas, salto sobre o trecho já salvo, cursores intactos);
+- `importar.test.mjs`: leitura de valores e CSV de extrato (`num` e `splitCSV`, extraídos do `src/app.html` pelo começo da linha);
 - `worker.test.mjs`: proteções do Worker que não dependem do D1 (origem, sair por POST, cookie malformado).
 
 O `npm run deploy` roda build, check e esses testes antes de publicar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`) roda o mesmo a cada push e ainda confere se o `public/index.html` do commit é o que o build gera.

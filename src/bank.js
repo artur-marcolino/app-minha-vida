@@ -15,14 +15,22 @@ export function pcfg(env) {
   if (!c.id || !c.secret || !c.items.length) throw new HttpError(400, 'not_configured', 'O banco ainda não foi configurado no servidor.');
   return c;
 }
-async function pluggy(path, c, retried) {
-  if (!pkey || Date.now() - pkeyAt > 90 * 60e3) {
+// As chamadas vão em paralelo: quem chega enquanto a chave está sendo pedida espera o mesmo pedido
+let pkeyP = null;
+function chave(c) {
+  if (pkey && Date.now() - pkeyAt <= 90 * 60e3) return pkey;
+  if (!pkeyP) pkeyP = (async () => {
     const r = await fetch(c.api + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clientId: c.id, clientSecret: c.secret }), signal: AbortSignal.timeout(EXT_TIMEOUT) });
     if (!r.ok) throw new HttpError(502, 'tool_error', r.status === 401 || r.status === 403 ? 'A Pluggy recusou as credenciais do servidor.' : `A Pluggy respondeu ${r.status} ao entrar.`);
     pkey = (await r.json()).apiKey; pkeyAt = Date.now();
-  }
-  const r = await fetch(c.api + path, { headers: { 'X-API-KEY': pkey }, signal: AbortSignal.timeout(EXT_TIMEOUT) });
-  if (r.status === 401 && !retried) { pkey = null; return pluggy(path, c, true); }
+    return pkey;
+  })().finally(() => { pkeyP = null; });
+  return pkeyP;
+}
+async function pluggy(path, c, retried) {
+  const k = await chave(c);
+  const r = await fetch(c.api + path, { headers: { 'X-API-KEY': k }, signal: AbortSignal.timeout(EXT_TIMEOUT) });
+  if (r.status === 401 && !retried) { if (pkey === k) pkey = null; return pluggy(path, c, true); }
   if (r.status === 404) throw new HttpError(502, 'tool_error', 'A Pluggy não achou ' + path.split('?')[0] + '. Confira os ids das conexões.');
   if (!r.ok) throw new HttpError(502, 'tool_error', `A Pluggy respondeu ${r.status} em ${path.split('?')[0]}.`);
   return r.json();
@@ -43,19 +51,18 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // Estado de cada conexão na Pluggy. A "marca" muda quando a Pluggy buscou dados novos no banco (ou deu erro).
 async function itens(c) {
-  const out = [];
-  for (const itemId of c.items) out.push({ itemId, item: await pluggy('/items/' + encodeURIComponent(itemId), c) });
-  return out;
+  return Promise.all(c.items.map(async itemId => ({ itemId, item: await pluggy('/items/' + encodeURIComponent(itemId), c) })));
 }
 const marca = item => [item.lastUpdatedAt || '', item.status || '', item.error?.code || ''].join('|');
 
 export async function contas(c, prontos) {
-  const out = [], conexoes = [];
-  for (const { itemId, item } of prontos || await itens(c)) {
+  const out = [], conexoes = [], todos = prontos || await itens(c);
+  const accs = await Promise.all(todos.map(({ itemId }) => pluggy('/accounts?itemId=' + encodeURIComponent(itemId), c)));
+  for (const [i, { item }] of todos.entries()) {
     const conector = item.connector?.name || '';
     const banco = /meu ?pluggy/i.test(conector) ? '' : conector;
     conexoes.push({ banco: str(banco || conector, 40), status: item.status || '', erro: str(item.error?.message, 160), atualizadoEm: item.lastUpdatedAt || null, proxima: item.nextAutoSyncAt || null });
-    const acc = await pluggy('/accounts?itemId=' + encodeURIComponent(itemId), c);
+    const acc = accs[i];
     for (const a of acc.results || []) {
       out.push({
         id: a.id, banco: str(banco, 40),
@@ -76,8 +83,9 @@ export async function contas(c, prontos) {
 }
 
 async function lancamentos(c, lista, desde, ate) {
-  const out = [];
-  for (const conta of lista) {
+  // contas em paralelo (cada uma pagina em sequência): o tempo total vira o da conta mais lenta, não a soma
+  const porConta = await Promise.all(lista.map(async conta => {
+    const out = [];
     let after = '';
     for (let page = 0; page < 25; page++) {
       const r = await pluggy(`/v2/transactions?accountId=${encodeURIComponent(conta.id)}&dateFrom=${desde}&dateTo=${ate}` + (after ? '&after=' + encodeURIComponent(after) : ''), c);
@@ -103,8 +111,9 @@ async function lancamentos(c, lista, desde, ate) {
       else after = String(nx);
       if (!after) break;
     }
-  }
-  return out;
+    return out;
+  }));
+  return porConta.flat();
 }
 
 const INV_TIPO = { FIXED_INCOME: 'Renda fixa', MUTUAL_FUND: 'Fundo', EQUITY: 'Ações', ETF: 'ETF', SECURITY: 'Previdência', COE: 'COE', OTHER: 'Outro' };
@@ -118,8 +127,8 @@ function taxa(x) {
   return '';
 }
 async function investimentos(c) {
-  const out = [];
-  for (const itemId of c.items) {
+  const porItem = await Promise.all(c.items.map(async itemId => {
+    const out = [];
     for (let page = 1; page <= 5; page++) {
       const r = await pluggy(`/investments?itemId=${encodeURIComponent(itemId)}&page=${page}`, c);
       for (const x of r.results || []) {
@@ -137,13 +146,14 @@ async function investimentos(c) {
       }
       if (!r.totalPages || page >= r.totalPages) break;
     }
-  }
-  return out.sort((a, b) => b.valor - a.valor);
+    return out;
+  }));
+  return porItem.flat().sort((a, b) => b.valor - a.valor);
 }
 async function faturas(c, cartoes) {
-  const out = [];
-  for (const conta of cartoes) {
-    const r = await pluggy('/bills?accountId=' + encodeURIComponent(conta.id), c);
+  const out = [], rs = await Promise.all(cartoes.map(conta => pluggy('/bills?accountId=' + encodeURIComponent(conta.id), c)));
+  for (const [i, conta] of cartoes.entries()) {
+    const r = rs[i];
     const deste = [];
     for (const b of r.results || []) {
       const pays = Array.isArray(b.payments) ? b.payments : [];
@@ -300,12 +310,19 @@ export async function syncBank(env, { reason = 'cron' } = {}) {
     let conexoes, lista;
     try { ({ conexoes, contas: lista } = await contas(c, infos)); }
     catch (e) { await casDoc(env, 'bank', cur => ({ ...(cur || {}), err: e.message, errAt: Date.now() })); throw e; }
-    const fresh = await lancamentos(c, lista, desde, ate);
     let inv = Array.isArray(bank.inv) ? bank.inv : [], bills = Array.isArray(bank.bills) ? bank.bills : [];
-    try { inv = await investimentos(c); } catch (e) { console.warn('investimentos', e.message); }
-    try { bills = await faturas(c, lista.filter(a => a.tipo === 'cartao')); } catch (e) { console.warn('faturas', e.message); }
+    // lançamentos, investimentos e faturas não dependem uns dos outros: vão juntos (falha nos dois últimos mantém o que já tinha)
+    const [fresh, inv2, bills2] = await Promise.all([
+      lancamentos(c, lista, desde, ate),
+      investimentos(c).catch(e => { console.warn('investimentos', e.message); return null; }),
+      faturas(c, lista.filter(a => a.tipo === 'cartao')).catch(e => { console.warn('faturas', e.message); return null; }),
+    ]);
+    if (inv2) inv = inv2;
+    if (bills2) bills = bills2;
 
     const byImp = new Map(fresh.map(f => [f.imp, f]));
+    // o skip (lançamentos que você apagou) é relido agora: a Pluggy pode ter levado segundos, e algo apagado nesse meio-tempo não pode voltar
+    try { const br = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'bank'").first(); const b2 = br ? JSON.parse(br.data) : null; if (b2 && Array.isArray(b2.skip)) bank.skip = b2.skip; } catch { /* usa o que já tinha */ }
     let added = [];
     await casDoc(env, 'tx', cur => {
       const items = Array.isArray(cur?.items) ? cur.items : [];
@@ -383,12 +400,18 @@ export async function rates(env) {
   const row = await env.DB.prepare("SELECT v, at FROM kv WHERE k = 'rates'").first();
   let cur = null;
   try { cur = row ? JSON.parse(row.v) : null; } catch { cur = null; }
-  if (cur && Date.now() - row.at < 12 * 3600e3) return cur;
+  if (cur && Date.now() - row.at < (cur.parcial ? 3600e3 : 12 * 3600e3)) return cur; // resultado incompleto vale só 1 h
   try {
     const fail = e => { console.warn('focus', e.message); return null; };
     const [hoje, fs, fi] = await Promise.all([taxasHoje(), getJson(FOCUS('Selic')).catch(fail), getJson(FOCUS('IPCA')).catch(fail)]);
     const out = { ...hoje, focus: { selic: focusPath(fs), ipca: focusPath(fi) }, em: Date.now() };
     if (!(out.cdi > 0 && out.cdi < 100)) throw new Error('CDI fora do esperado');
+    // Selic e IPCA fora do plausível (a BrasilAPI às vezes vem sem eles): usa o último valor bom e marca como parcial
+    for (const k of ['selic', 'ipca']) {
+      if (Number.isFinite(out[k]) && out[k] > -5 && out[k] < 100) continue;
+      out[k] = cur && Number.isFinite(cur[k]) ? cur[k] : null;
+      out.parcial = true;
+    }
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(JSON.stringify(out), Date.now()).run();
     return out;
   } catch (e) {

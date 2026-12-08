@@ -725,17 +725,24 @@ export async function importZzzGacha(env, rawUrl) {
 
   // Ler IDs já salvos para parar a paginação assim que alcançar puxadas antigas
   const row = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
-  let existingIds = new Set();
+  let existingIds = new Set(), prevCur = {};
+  const oldest = {}; // puxada mais antiga já salva de cada canal: daqui a paginação pula o trecho que já conhece
   try {
     const cur = row ? JSON.parse(row.data) : null;
     const cfg = (cur?.items || []).find(x => x.id === 'cfg');
     existingIds = new Set((cfg?.pulls || []).map(p => String(p.id)));
+    prevCur = cfg?.pullsCur || {};
+    for (const p of cfg?.pulls || []) { const tp = Number(p?.tp); if (p?.id && (!oldest[tp] || idLess(p.id, oldest[tp]))) oldest[tp] = String(p.id); }
   } catch { /* ignora */ }
 
   const fresh = [];
+  let used = 0, pend = false; // cada página é uma chamada externa, e o plano grátis permite 50 por execução
   for (const ch of GACHA_ENDPOINTS) {
-    let endId = '0';
-    for (let page = 0; page < 10; page++) {
+    if (pend) break;
+    let endId = '0', pulou = false;
+    for (let page = 0; page < 50; page++) {
+      if (used >= 45) { pend = true; break; }
+      used++;
       const qs = new URLSearchParams({
         ...baseParams,
         gacha_type: String(ch.gt),
@@ -769,8 +776,14 @@ export async function importZzzGacha(env, rawUrl) {
           itemId: Number(it.item_id) || 0,
         });
       }
-      if (hitOld || list.length < 20) break;
+      if (list.length < 20) break;
       endId = String(list[list.length - 1].id || '0');
+      if (hitOld) {
+        // achou puxada conhecida: só continua para trás se o histórico deste canal ainda não estiver completo,
+        // e aí salta direto para a mais antiga já salva em vez de reler o meio
+        if (prevCur[PRIMARY_GK[ch.tp]]?.fim) break;
+        if (!pulou && oldest[ch.tp] && idLess(oldest[ch.tp], endId)) { endId = oldest[ch.tp]; pulou = true; }
+      }
       await new Promise(res => setTimeout(res, 220));
     }
   }
@@ -780,29 +793,23 @@ export async function importZzzGacha(env, rawUrl) {
     const items = Array.isArray(cur?.items) ? cur.items.slice() : [];
     let cfg = items.find(x => x.id === 'cfg');
     if (!cfg) { cfg = { id: 'cfg', interKnot: 50, bat: 180, batAt: Date.now(), cafe: true, gacha: {}, wish: [], inv: {}, pulls: [] }; items.push(cfg); }
-    const merged = [...fresh, ...(Array.isArray(cfg.pulls) ? cfg.pulls : [])];
-    const seen = new Set();
-    const dedup = [];
-    for (const p of merged) {
-      if (!p || !p.id || seen.has(p.id)) continue;
-      seen.add(p.id);
-      dedup.push(p);
-    }
-    dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
-    cfg.pulls = dedup.slice(0, 2000);
+    const keepCur = cfg.pullsCur, keepAt = cfg.pullsAt;
+    mergePulls(cfg, fresh, null, Date.now());
+    if (keepCur) cfg.pullsCur = keepCur; if (keepAt) cfg.pullsAt = keepAt; // os cursores são do Battle Chronicle: a importação não mexe
     totalPulls = cfg.pulls.length;
     applyPullDerived(cfg, items, new Map(items.map(x => [x.id, x])));
-    // Calcular pity atual no Canal Exclusivo (2001)
-    const ex = cfg.pulls.filter(p => Number(p.tp) === 2001);
-    if (ex.length) {
-      const idxS = ex.findIndex(p => p.rk === 'S');
-      pityEx = idxS < 0 ? Math.min(89, ex.length) : idxS;
-      cfg.gacha = Object.assign({}, cfg.gacha, { pity: pityEx });
+    // Pity de cada canal pelo histórico, só quando a HoYoLAB ainda não informou (cur_gacha_detail é mais exato)
+    if (!cfg.gacha?.syncAt) {
+      const pityOf = (tp, cap) => { const l = cfg.pulls.filter(p => Number(p.tp) === tp); if (!l.length) return null; const i = l.findIndex(p => p.rk === 'S'); return i < 0 ? Math.min(cap - 1, l.length) : i; };
+      const pit = { pity: pityOf(2001, 90), pityW: pityOf(3001, 80), pityStd: pityOf(1001, 90), pityBb: pityOf(5001, 80) };
+      for (const k of Object.keys(pit)) if (pit[k] == null) delete pit[k];
+      cfg.gacha = Object.assign({}, cfg.gacha, pit);
+      pityEx = pit.pity ?? null;
     }
     return { items, at: Date.now() };
   });
 
-  return { ok: true, added: fresh.length, total: totalPulls, pity: pityEx };
+  return { ok: true, added: fresh.length, total: totalPulls, pity: pityEx, pend };
 }
 
 /* ---------- Histórico completo de Sinais direto pelo Battle Chronicle (sem authkey) ---------- */

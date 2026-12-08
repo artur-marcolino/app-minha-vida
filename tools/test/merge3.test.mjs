@@ -84,3 +84,14 @@ test('lista vazia aqui e itens lá: os itens de lá ficam (criados lá)', () => 
   const out = merge3(doc([]), doc([]), doc([{ id: 'n1' }]), null, { mod: 'notes' });
   assert.deepEqual(out.items, [{ id: 'n1' }]);
 });
+
+test('igualdade ignora a ordem das chaves e trata chave undefined como ausente', () => {
+  const b = doc([{ id: 'a', t: 1, n: 'x' }]);
+  // lá só mudou a ordem das chaves e ganhou uma chave undefined: não conta como mudança, vale a edição daqui
+  const theirs = doc([{ n: 'x', id: 'a', t: 1, z: undefined }]);
+  assert.deepEqual(merge3(b, doc([{ id: 'a', t: 2, n: 'x' }]), theirs).items[0].t, 2);
+  // null não é ausência: lá mudou n para null e aqui ninguém mexeu em n, então vale o de lá
+  const out = merge3(doc([{ id: 'a', n: 'x', t: 1 }]), doc([{ id: 'a', n: 'x', t: 2 }]), doc([{ id: 'a', n: null, t: 1 }]), null, { mod: 'tasks' });
+  assert.equal(out.items[0].n, null);
+  assert.equal(out.items[0].t, 2);
+});

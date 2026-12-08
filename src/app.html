@@ -1383,7 +1383,7 @@ async function pushDoc(mod){
 }
 const timers={},pend=new Set();
 /* ms: quanto esperar antes de enviar; no estudo são 5 s, para não mandar o baralho inteiro a cada resposta */
-function save(mod,ms){if(mod==='zzz')zIdx=null;local.save();clearTimeout(timers[mod]);pend.add(mod);timers[mod]=setTimeout(()=>{pend.delete(mod);pushDoc(mod)},ms>600?ms:600)}
+function save(mod,ms){if(mod==='zzz')zIdx=null;if(mod==='hist')hVer++;local.save();clearTimeout(timers[mod]);pend.add(mod);timers[mod]=setTimeout(()=>{pend.delete(mod);pushDoc(mod)},ms>600?ms:600)}
 function flushSaves(){for(const m of [...pend]){clearTimeout(timers[m]);pend.delete(m);pushDoc(m)}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSaves()});
 addEventListener('pagehide',flushSaves);
@@ -1829,23 +1829,33 @@ function hInsight(L,stats,due,dn){
  const top=stats.slice().sort((a,b)=>b.sc-a.sc)[0];
  return ['happy',`${top.h.name} é seu hábito mais forte (${hpc(top.sc)}). Em média, um hábito leva 66 dias para ficar automático.`];
 }
+/* Os cálculos pesados (força dia a dia, sequência, constância, mapa do ano e curva de 90 dias) ficam guardados
+   até o hábito ou o dia mudar: marcar um hábito recalcula só ele, e não o histórico de todos. */
+const hMemo=new Map();let hMemoAll={k:'',v:null};
+const hSig=h=>today()+JSON.stringify([h.freq,hN(h),h.goal,h.start,h.days,h.log]);
+function hCached(h,k,fn){const sig=hSig(h);let e=hMemo.get(h.id);if(!e||e.sig!==sig){e={sig,v:{}};hMemo.set(h.id,e)}return k in e.v?e.v[k]:(e.v[k]=fn())}
 let HABV=null;
 V.habitos=()=>{
  const L=hAct(),A=S.habits.filter(h=>h.arch),t=today();
  const btn=`<button class="btn pri dk" data-act="new" data-mod="habits">${ic('plus')}Hábito</button>`;
  const arch=A.length?`<div class="harch"><button type="button" class="btn sm" data-act="harchs" aria-expanded="${!!ui.harch}">${ui.harch?'Esconder arquivados':'Arquivados ('+A.length+')'}</button>${ui.harch?`<div class="hcards">${A.map(h=>hCard(h)).join('')}</div>`:''}</div>`:'';
  if(!L.length){HABV=null;return `<div class="wrap">${ph('Hábitos','Crie, acompanhe e veja seus hábitos ficarem mais fortes.',btn)}${hEmpty()}${arch?`<section class="card" style="--c:var(--cyan);margin-top:18px">${arch}</section>`:''}</div>`}
- const ser=new Map(L.map(h=>[h,hScores(h)])),ST=new Map(L.map(h=>[h,hStart(h)]));
- const stats=L.map(h=>{const s=ser.get(h);return {h,sc:s.length?s[s.length-1].v:0,st:hStreak(h),rate:hRate(h)}});
+ const ser=new Map(L.map(h=>[h,hCached(h,'sc',()=>hScores(h))])),ST=new Map(L.map(h=>[h,hStart(h)]));
+ const stats=L.map(h=>{const s=ser.get(h);return {h,sc:s.length?s[s.length-1].v:0,st:hCached(h,'st',()=>hStreak(h)),rate:hCached(h,'rate',()=>hRate(h))}});
  const due=L.filter(h=>hDue(h,t)),dn=due.filter(h=>hDone(h,t)).length;
  const avg=stats.reduce((a,x)=>a+x.sc,0)/L.length,rs=stats.filter(x=>x.rate!=null),rate=rs.length?rs.reduce((a,x)=>a+x.rate,0)/rs.length:null;
  const m0=ym(t)+'-01';let mon=0;for(const h of L)for(const k in h.log||{})if(k>=m0&&k<=t&&hDone(h,k))mon++;
  const [mood,ins]=hInsight(L,stats,due,dn);
  /* força média por dia nos últimos 90 dias (só conta hábitos que já existiam no dia) */
- const maps=L.map(h=>{const m={};for(const p of ser.get(h))m[p.d]=p.v;return [h,m]}),pts=[];
- for(let d=addDays(t,-89);d<=t;d=addDays(d,1)){let s=0,n=0;for(const [h,m] of maps){if(d<ST.get(h))continue;s+=m[d]||0;n++}if(n){const [a,b]=hDayStat(L,ST,d);pts.push({d,v:s/n,dn:a,du:b})}}
+ const allK=L.map(h=>h.id+hSig(h)).join('#');
+ if(hMemoAll.k!==allK){
+  const maps=L.map(h=>{const m={};for(const p of ser.get(h))m[p.d]=p.v;return [h,m]}),pts=[];
+  for(let d=addDays(t,-89);d<=t;d=addDays(d,1)){let s=0,n=0;for(const [h,m] of maps){if(d<ST.get(h))continue;s+=m[d]||0;n++}if(n){const [a,b]=hDayStat(L,ST,d);pts.push({d,v:s/n,dn:a,du:b})}}
+  hMemoAll={k:allK,v:{pts,hh:hHeat(L)}};
+ }
+ const {pts,hh}=hMemoAll.v;
  HABV={pts,marks:L.map(h=>({d:ST.get(h),label:esc(h.name)+' começou',icon:HI[hIc(h)][3]})).filter(m=>m.d>pts[0]?.d&&m.d<=t)};
- const [heat,act,perf]=hHeat(L);
+ const [heat,act,perf]=hh;
  const sum=`<section class="card fspan hsum" style="--c:var(--cyan)">${ring(dn,due.length,'hábitos',0)}
   <div class="figs"><div class="fig"><div class="k">Hoje</div><div class="v">${dn}<span class="of">/${due.length}</span></div></div><div class="fig"><div class="k">Força média</div><div class="v">${hpc(avg)}</div></div><div class="fig"><div class="k">Constância 30 dias</div><div class="v">${rate==null?'—':hpc(rate)}</div></div><div class="fig"><div class="k">Feitos no mês</div><div class="v">${mon}</div></div></div>
   <p class="hins">${mascot(mood,40)}<span>${esc(ins)}</span></p></section>`;
@@ -1929,7 +1939,7 @@ function hSet(h,d,v,el){
   }
  }else if(v>0)buzz(5);
  if($('.hdet'))hRefresh();
- setTimeout(render,now&&!was?160:0);
+ softRender(now&&!was?160:0);
 }
 /* ---------- hábito: criar e editar ---------- */
 function openHabitForm(id,preset,back){
@@ -2097,6 +2107,8 @@ function wNow(){const x=S.hist.find(i=>i&&i.id==='_w');return x&&Array.isArray(x
 const wInfo=()=>{const x=S.hist.find(i=>i&&i.id==='_w');return x&&Array.isArray(x.w)&&x.w.length===19?x:null};
 
 /* junta as sequências completas num formato compacto: nota e dias desde a resposta anterior (0 = mesmo dia de estudo) */
+var hVer=0,hCnt=null;
+function hCount(){if(!hCnt||hCnt.src!==S.hist||hCnt.v!==hVer)hCnt={src:S.hist,v:hVer,m:hPack(null).m};return hCnt.m}
 function hPack(keep,cap){
  let seqs=[];
  for(const it of S.hist){
@@ -2479,7 +2491,7 @@ function sStats(){
 }
 /* ---------- ajuste do algoritmo (FSRS) ao seu histórico ---------- */
 function sOptHTML(){
- const inf=wInfo(),P=hPack(null),m=P.m,run=ui.sopt!=null,ep=x=>fnum(x*100)+'%';
+ const inf=wInfo(),m=hCount(),run=ui.sopt!=null,ep=x=>fnum(x*100)+'%';
  let body;
  if(run)body=`<p class="meta" style="margin:0">Analisando ${m} ${pl(m,'revisão','revisões')}…</p><span class="hbar big sopb"><i id="soptb" style="width:${Math.round(ui.sopt*100)}%"></i></span>`;
  else if(inf)body=`<p style="margin:0">Os intervalos já seguem o seu ritmo: pesos ajustados em ${fdy(ymd(new Date(inf.at)))} com ${inf.n} ${pl(inf.n,'revisão','revisões')}.</p><div class="figs sm"><div class="fig"><div class="k">Erro com o padrão</div><div class="v">${ep(inf.e0)}</div></div><div class="fig"><div class="k">Erro ajustado</div><div class="v" style="color:var(--mint)">${ep(inf.e1)}</div></div><div class="fig"><div class="k">Revisões agora</div><div class="v">${m}</div></div></div>
@@ -2489,14 +2501,24 @@ function sOptHTML(){
   <p class="meta small">${m<HMIN?`Faltam ${HMIN-m} ${pl(HMIN-m,'revisão','revisões')}: respostas a cards que voltaram depois de 1 dia ou mais, contadas a partir de quando o app começou a guardar cada resposta.`:'Pronto para ajustar. Com mil revisões ou mais o ajuste fica ainda melhor.'}</p><div class="btns"><button type="button" class="btn pri" data-act="sopt"${m<HMIN?' disabled':''}>Ajustar ao meu histórico</button></div>`;
  return sec('Ajuste ao seu jeito',inf?'<span class="cnt">ajustado</span>':'<span class="cnt">padrão</span>',`<div class="sopt">${body}</div>`,'royal','fspan');
 }
+/* Separa as sequências (uma por card) em treino e teste: 1 em cada 5 fica de fora, para medir o ajuste em revisões
+   que ele não viu (com poucas centenas de revisões, medir no próprio treino premiaria pesos decorados). */
+function pSplit(P){
+ const pick=test=>{const idx=[];for(let i=0;i<P.ns;i++)if((i%5===4)===test)idx.push(i);let n=0;for(const i of idx)n+=P.St[i+1]-P.St[i];
+  const G=new Uint8Array(n),T=new Float64Array(n),St=new Uint32Array(idx.length+1);let k=0,m=0;
+  idx.forEach((i,j)=>{St[j]=k;for(let x=P.St[i];x<P.St[i+1];x++){G[k]=P.G[x];T[k]=P.T[x];if(x>P.St[i]&&P.T[x]>=1)m++;k++}});St[idx.length]=k;
+  return {G,T,St,ns:idx.length,m}};
+ return {tr:pick(false),te:pick(true)};
+}
 async function sOptRun(){
  if(ui.sopt!=null)return;
  const P=hPack(null,15000);if(P.m<HMIN){toast(`Ainda faltam ${HMIN-P.m} revisões para o ajuste`);return}
  ui.sopt=0;render();
  let w;
- try{w=await fOpt(P,p=>{ui.sopt=p;const b=$('#soptb');if(b)b.style.width=Math.round(p*100)+'%'})}catch(e){ui.sopt=null;render();toast('Não consegui fazer o ajuste agora');return}
+ const sp=pSplit(P),hold=sp.te.m>=60,tr=hold?sp.tr:P,te=hold?sp.te:P;
+ try{w=await fOpt(tr,p=>{ui.sopt=p;const b=$('#soptb');if(b)b.style.width=Math.round(p*100)+'%'})}catch(e){ui.sopt=null;render();toast('Não consegui fazer o ajuste agora');return}
  ui.sopt=null;
- const e0=fEval(FW,P),e1=fEval(w,P),ep=x=>fnum(x*100)+'%';
+ const e0=fEval(FW,te),e1=fEval(w,te),ep=x=>fnum(x*100)+'%'; // comparado nas revisões de teste
  if(!(e1.loss<e0.loss-1e-4)){render();toast('Os pesos padrão já preveem bem a sua memória. Nada mudou.');return}
  const i=S.hist.findIndex(x=>x&&x.id==='_w'),old=i>=0?S.hist[i]:null,it={id:'_w',w,at:Date.now(),n:P.m,e0:Math.round(e0.rmse*1e4)/1e4,e1:Math.round(e1.rmse*1e4)/1e4};
  if(i>=0)S.hist[i]=it;else S.hist.unshift(it);
@@ -3185,6 +3207,7 @@ function zStartTick(){
 /* Calcula runs, custo de bateria e rotina diária para um mapa de materiais {matId: qty} */
 function zBuildFarmPlan(rawMats,opts){
  const cfg=zCfg(),inv=cfg.inv||{},dailyBat=(opts?.cafe??cfg.cafe!==false)?300:240;
+ const nhUsed=cfg.nhWk===String(zResetTimes(Date.now()).weeklyAt)?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0; // grátis já usadas nesta semana
  const need={};
  for(const[id,q]of Object.entries(rawMats)){
   const have=Math.max(0,Number(inv[id])||0);
@@ -3229,9 +3252,10 @@ function zBuildFarmPlan(rawMats,opts){
  const days=[];let safety=0;
  while(queue.some(t=>t.rem>0)&&safety<90){
   safety++;let left=dailyBat;const steps=[];
+  let nhLeft=days.length%7===0?(days.length===0?3-nhUsed:3):0; // 3 grátis por semana, somando todos os chefes
   for(const t of queue){
-   if(t.rem<=0||t.batPorRun>0)continue;
-   if(days.length%7===0){const take=Math.min(t.rem,3);t.rem-=take;steps.push({titulo:t.titulo,icone:t.icone,runs:take,bat:0,modo:t.modo})}
+   if(t.rem<=0||t.batPorRun>0||nhLeft<=0)continue;
+   const take=Math.min(t.rem,nhLeft);nhLeft-=take;t.rem-=take;steps.push({titulo:t.titulo,icone:t.icone,runs:take,bat:0,modo:t.modo});
   }
   let progress=true;
   while(left>=20&&progress){
@@ -4140,27 +4164,41 @@ function remove(mod,id){
  if(mod==='tx'&&it.imp)pSkip([it.imp],true);
  save(mod);render();buzz(12);toast('Item excluído',()=>{S[mod].splice(i,0,it);save(mod);if(gone.length){S.tx.push(...gone);save('tx')}if(mod==='tx'&&it.imp)pSkip([it.imp],false);render()});
 }
+/* Redesenho adiado (deixa a animação do check terminar). Se nesse meio-tempo o usuário começou a digitar num campo
+   da página, espera ele sair do campo em vez de redesenhar por cima do que está escrevendo. */
+let softT=null;
+function softRender(ms){clearTimeout(softT);softT=setTimeout(()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('#main')){a.addEventListener('blur',()=>softRender(0),{once:true});return}render()},ms)}
 function doneTask(id,on,el){
  const t=S.tasks.find(x=>x.id===id);if(!t)return;
  const was=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;
  t.done=on;save('tasks');
  const row=el&&el.closest('.row');if(row)row.classList.toggle('done',on);
  if(on){buzz([8,40,14]);burst(el,'#ff8a9a');const left=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;if(was>0&&left===0&&t.due&&t.due<=today())setTimeout(()=>toast('Tudo feito por hoje. Brilhou!',null,'proud'),380)}else buzz(6);
- setTimeout(render,420);
+ softRender(420);
 }
 function payBill(id,m,on,el){
  const bl=S.bills.find(x=>x.id===id);if(!bl)return;bl.paid=Object.assign({},bl.paid);
  if(on){bl.paid[m]=true;S.tx.push({id:uid(),type:'out',desc:bl.name,amount:+bl.amount,cat:bl.cat,date:m===ym(today())?today():billDue(bl,m),bill:bl.id+'@'+m,ex:bl.ex});buzz(10);burst(el,'#e4c07a',8)}
  else{delete bl.paid[m];S.tx=S.tx.filter(x=>x.bill!==bl.id+'@'+m)}
- save('bills');save('tx');setTimeout(render,on?300:0);
+ save('bills');save('tx');softRender(on?300:0);
 }
-const num=v=>{let t=String(v??'').trim().replace(/[R$\s]/g,'');if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/,/g,'');return Math.round((parseFloat(t)||0)*100)/100};
+/* Valor de extrato: com ponto e vírgula, o último é o decimal (1.234,56 e 1,234.56); só vírgula é decimal (12,5 e 1,234),
+   a não ser que se repita (1,234,567 é milhar); só ponto fica como está (OFX usa 1234.56), menos quando é claramente milhar
+   (1.234 e 1.234.567: grupos de 3 dígitos), fora do OFX. Negativo contábil também vale: (30,00) e 30,00-. */
+const num=(v,ofx)=>{let t=String(v??'').trim().replace(/[R$\s ]/g,'');let neg=false;
+ if(/^\(.*\)$/.test(t)){neg=true;t=t.slice(1,-1)}if(/-$/.test(t)){neg=true;t=t.slice(0,-1)}
+ const lc=t.lastIndexOf(','),ld=t.lastIndexOf('.');
+ if(lc>=0&&ld>=0)t=lc>ld?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+ else if(lc>=0)t=(t.match(/,/g)||[]).length>1?t.replace(/,/g,''):t.replace(',','.');
+ else if(!ofx&&/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+ const n=Math.round((parseFloat(t)||0)*100)/100;return neg?-Math.abs(n):n};
 const PFIX=[[/pagamento (de )?fatura|pgto\.? fatura|pag\.? fatura|aplica[cç][aã]o|resgate|mesma titularidade|entre contas|conta investimento|\bcdb\b|\blci\b|\blca\b|tesouro direto|compra de t[ií]tulo/i,TRANSF],[/keeta|99food|nutricar|rold[aã]o|ifood/i,'Mercado']];
 const AUTO=[...PFIX,[/uber|99app|99 |cabify|posto|combust|ipiranga|shell|estaciona|metr[oô]|bilhete/i,'Transporte'],[/restaurante|lanchonete|pizzaria|hamburg|burger|sushi|cafeteria|coffee|sorveteria|\bbar\b/i,'Restaurantes'],[/aliexpress|amazon|shopee|mercado ?livre|magalu|magazine luiza|americanas|zara|inditex|renner|riachuelo|shein|kabum|decathlon|centauro|netshoes/i,'Compras'],[/ifood|rappi|mercado|supermerc|carrefour|assa[ií]|atacad|padaria|hortifr|p[aã]o de a/i,'Mercado'],[/netflix|spotify|prime|disney|hbo|max\.com|youtube|apple\.com|google one|deezer|globoplay|claude|openai|chatgpt/i,'Assinaturas'],[/farm[aá]c|drog|hospital|cl[ií]nica|laborat|unimed|amil|dentist/i,'Saúde'],[/aluguel|condom[ií]nio|iptu|imobili/i,'Moradia'],[/luz|energia|enel|cemig|copel|sabesp|[aá]gua|internet|vivo|claro|tim |oi |net |g[aá]s|\biof\b|tarifa|anuidade/i,'Contas'],[/sal[aá]rio|folha|pagto sal|proventos/i,'Salário'],[/escola|faculdade|universidade|curso|udemy|alura|livraria/i,'Educação'],[/cinema|show|ingresso|steam|playstation|viagem|hotel|airbnb/i,'Lazer']];
 const autoCat=(d,type)=>{for(const[r,c]of AUTO)if(r.test(d))return c;return type==='in'?'Freelance':'Outros'};
 function parseDate(t){t=String(t).trim();let m=t.match(/^(\d{4})-?(\d{2})-?(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(m[2])}-${pad(m[1])}`}return ''}
-function parseOFX(txt){return txt.split(/<STMTTRN>/i).slice(1).map(b=>{const g=t=>{const m=b.match(new RegExp('<'+t+'>([^<\\r\\n]*)','i'));return m?m[1].trim():''};const a=num(g('TRNAMT'));return{date:parseDate(g('DTPOSTED')),amount:a,desc:g('MEMO')||g('NAME')||'Sem descrição',fit:g('FITID')}}).filter(r=>r.date&&r.amount)}
-function splitCSV(line,sep){const out=[];let cur='',q=false;for(const ch of line){if(ch==='"'){q=!q;continue}if(ch===sep&&!q){out.push(cur);cur='';continue}cur+=ch}out.push(cur);return out.map(x=>x.trim())}
+function parseOFX(txt){return txt.split(/<STMTTRN>/i).slice(1).map(b=>{const g=t=>{const m=b.match(new RegExp('<'+t+'>([^<\\r\\n]*)','i'));return m?m[1].trim():''};const a=num(g('TRNAMT'),1);return{date:parseDate(g('DTPOSTED')),amount:a,desc:g('MEMO')||g('NAME')||'Sem descrição',fit:g('FITID')}}).filter(r=>r.date&&r.amount)}
+// campo entre aspas pode ter o separador e aspas escapadas ("" vira ")
+function splitCSV(line,sep){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;continue}q=!q;continue}if(ch===sep&&!q){out.push(cur);cur='';continue}cur+=ch}out.push(cur);return out.map(x=>x.trim())}
 function parseCSV(txt,cardMode){const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)return[];const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';const h=splitCSV(lines[0],sep).map(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));const fi=re=>h.findIndex(x=>re.test(x));const di=fi(/^data|date/),vi=fi(/valor|amount|quantia|montante/),ti=fi(/descri|title|historico|estabelecimento|lancamento|memo/),ii=fi(/identificador|id$/);if(di<0||vi<0)return null;return lines.slice(1).map(l=>{const c=splitCSV(l,sep);let a=num(c[vi]);if(cardMode)a=-a;return{date:parseDate(c[di]),amount:a,desc:(ti>=0?c[ti]:'')||'Sem descrição',fit:ii>=0?c[ii]:''}}).filter(r=>r.date&&r.amount)}
 let imp={rows:[]};
 async function readFile(f){const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);return t}

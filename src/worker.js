@@ -51,6 +51,7 @@ async function hook(req, env, url, ctx) {
   const m = url.pathname.match(/^\/hooks\/pluggy\/([A-Za-z0-9_-]{20,200})$/);
   const a = enc.encode(m ? m[1] : ''), b = enc.encode(env.HOOK_SECRET || '');
   if (!m || req.method !== 'POST' || !env.HOOK_SECRET || a.byteLength !== b.byteLength || !crypto.subtle.timingSafeEqual(a, b)) throw new HttpError(404, 'not_found', 'Página não encontrada.');
+  if (Number(req.headers.get('content-length')) > 64 * 1024) throw new HttpError(413, 'too_large', 'Aviso grande demais.');
   const ev = await req.json().catch(() => ({})) || {};
   let items = [];
   try { items = pcfg(env).items; } catch { /* banco não configurado */ }
