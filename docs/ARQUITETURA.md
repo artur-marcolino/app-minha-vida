@@ -76,10 +76,11 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | `window.claude.use('db')` | `collection().doc(mod).get()` lê de `GET /api/docs` (todos os módulos numa ida, cache de 2 s). `set(obj)` põe o JSON na **fila** (`mv.queue`) e chama `flush()`. |
 | Fila offline | Guarda o **último** estado de cada módulo. `flush()` envia um por um. Sem internet ou com 5xx/401, para e tenta de novo no evento `online`. Erros 4xx definitivos descartam o item. |
 | Versões (`rev`) | Cada doc tem `rev` no D1. O `PUT` manda `x-base-rev` (a versão em que este aparelho se baseou). Se outro aparelho ou o servidor gravou antes, volta **409** com o doc atual. |
-| `merge3(base, meu, deles)` | Junta as duas versões. Listas de itens com `id` são juntadas item a item: criado lá entra, apagado aqui continua apagado, editado nos dois lados vale o deste aparelho campo a campo. Listas de valores simples (ex.: `hist[].h`, `bank.skip`) juntam adições e remoções. Depois dispara `mv:merged`, e o app troca `S[mod]` e redesenha. |
+| `merge3(base, meu, deles, chave, {mod, nb})` | Junta as duas versões. Listas de itens com `id` são juntadas item a item: criado lá entra, apagado aqui continua apagado, editado nos dois lados vale o deste aparelho campo a campo. Só as listas simples que são conjuntos (`h`, `skip`, `tags`, `days`) juntam adições e remoções; `sk` junta posição por posição; os contadores do `revlog` (`n`, `a`, `t`, `nw`, `rv`, `rok`, `ry`, `ryok`) somam o que cada aparelho acrescentou; qualquer outra lista (pesos `w`, `ags`) vale inteira, a deste aparelho. Sem a base guardada (`nb`), junta os dois lados sem perder nada do outro (contador usa o maior). Depois dispara `mv:merged`, e o app troca `S[mod]` e redesenha. |
 | `mv.base` | Cópia do doc na versão-base (até 400 KB por módulo), para o merge. |
 | `use('mcp')` | `callTool('Google Calendar', ...)` vai para `POST /api/tool/gcal/<tool>`, e `callTool('host:pluggy', ...)` vai para `/api/tool/bank/<tool>`. `watchTool` refaz a chamada a cada 5 min com a tela visível e guarda a última resposta em `mv.wcache.*`. |
-| `MV` | `me()`, `busy()`, `install()`, `login()`, `logout()` (limpa `minhavida*` e `mv.*` do navegador), `bankSync()`, `rates()`. |
+| `MV` | `me()`, `busy()`, `install()`, `login()`, `logout(all)` (POST em `/auth/logout` ou `/auth/logout-all`, depois limpa `minhavida*` e `mv.*` do navegador), `rejected()` / `dropRejected(mod)` (saves recusados de vez pelo servidor, guardados em `mv.rej.<mod>`), `bankSync()`, `rates()`. |
+| Avisos para o app | `mv:storage` (o `localStorage` lotou), `mv:rejected` (o servidor recusou um save de vez: 400/413). O app mostra o aviso, e `connect()` não sobrescreve o módulo recusado até um save dele dar certo. |
 | Tela de login e aviso de instalar | `gate()` cobre o app quando não há sessão. O aviso "instale o app" volta 14 dias depois de "Agora não" (`mv.instnao`). |
 
 ## O servidor (`src/worker.js`, `src/bank.js`)
@@ -89,8 +90,9 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | Rota | Método | O que faz |
 |---|---|---|
 | `/auth/login` | GET | Gera `state` + PKCE (cookie `mv_oa`, 10 min, path `/auth`) e redireciona ao Google. Escopos: `openid email profile calendar.events`, `access_type=offline`, `prompt=consent`. |
-| `/auth/callback` | GET | Confere o `state`, troca o código por tokens, lê o e-mail do `id_token`. A primeira conta vira dona e as outras recebem `/?erro=acesso`. Guarda o access e refresh token na linha `owner` e cria a sessão. |
-| `/auth/logout` | GET | Apaga a sessão e o cookie. |
+| `/auth/callback` | GET | Confere o `state`, troca o código por tokens e confere o `id_token` (`aud` = este app, `iss` do Google, `exp`, `email_verified === true`). A primeira conta vira dona (com `OWNER_EMAIL`, só esse e-mail pode) e as outras recebem `/?erro=acesso`. Guarda o access e refresh token na linha `owner` e cria a sessão. |
+| `/auth/logout` | POST | Apaga a sessão e o cookie. Só da própria origem; GET só redireciona para `/` (um link de outro site não desloga). |
+| `/auth/logout-all` | POST | Apaga todas as sessões (todos os aparelhos). Exige sessão válida. |
 | `/auth/dev` | GET | Só com `DEV_LOGIN=1` **e** host `localhost`/`127.0.0.1`. Entra sem Google (dona `teste@local`). |
 | `/api/me` | GET | `{email, name, calendar, bank, zzz}`. `calendar` diz se há refresh token com o escopo da agenda; `bank` diz se os 3 secrets da Pluggy existem; `zzz` diz se os 3 secrets da HoYoLAB existem. |
 | `/api/docs` | GET | Todos os docs: `{docs: {mod: obj}, revs: {mod: n}}`. |
@@ -109,8 +111,10 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 
 **Proteções comuns a todas as rotas `/api/*`:**
 - Precisam de sessão válida (cookie `mv_s`). O D1 guarda só o **hash SHA-256** do cookie.
-- A sessão dura 180 dias e se renova sozinha.
-- Métodos que gravam recusam `Origin` diferente da do próprio site, o que protege contra CSRF.
+- A sessão dura 180 dias e se renova sozinha: quando passa de 30 dias de uso, o D1 estende a validade e a resposta leva um `Set-Cookie` novo.
+- Métodos que gravam exigem `Origin` igual à do próprio site (ou, sem `Origin`, `Sec-Fetch-Site: same-origin`); sem nenhum dos dois, recusam. Isso protege contra CSRF.
+- `PUT /api/docs/:mod` mede o corpo em bytes UTF-8 (limite 1,9 MB; o D1 aceita 2 MB por valor).
+- Toda chamada externa (Google, Pluggy, HoYoLAB) tem timeout de 15 s, e as travas de sincronização (`lock`, `zzz_lock`) guardam um id único: cada execução só solta a própria.
 - Os erros saem como `{error: {code, message}}`, e as mensagens são em português, prontas para mostrar.
 
 ### Sincronização do banco (`syncBank` em `src/bank.js`)

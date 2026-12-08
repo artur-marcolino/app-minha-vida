@@ -2,7 +2,7 @@
    Oferece ao app a mesma interface que ele usava dentro do Claude (window.claude.use('db'|'user'|'mcp')),
    mas falando com /api. Também cuida da tela de login, da fila offline e do service worker. */
 (() => {
-  const ME = 'mv.me', QUEUE = 'mv.queue', WCACHE = 'mv.wcache.', BASE = 'mv.base';
+  const ME = 'mv.me', QUEUE = 'mv.queue', WCACHE = 'mv.wcache.', BASE = 'mv.base', REJ = 'mv.rej.';
   let me = null, gated = false, inflight = 0;
   try { me = JSON.parse(localStorage.getItem(ME) || 'null'); } catch (e) { }
 
@@ -41,27 +41,47 @@
      Cada módulo tem um número de versão. Ao gravar, o app diz em qual versão se baseou; se outro aparelho
      (ou a sincronização do banco no servidor) gravou antes, o servidor recusa e devolve o que está lá.
      Aí o app junta as duas coisas (o que você mudou aqui + o que mudou lá) e grava de novo. */
-  let queue = {}, bases = {};
+  let queue = {}, bases = {}, rejected = {};
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith(REJ)) rejected[k.slice(REJ.length)] = JSON.parse(localStorage.getItem(k)); } catch (e) { }
   try { queue = JSON.parse(localStorage.getItem(QUEUE) || '{}') || {}; } catch (e) { queue = {}; }
   try { bases = JSON.parse(localStorage.getItem(BASE) || '{}') || {}; } catch (e) { bases = {}; }
-  const saveQueue = () => { try { localStorage.setItem(QUEUE, JSON.stringify(queue)); } catch (e) { } };
+  // Avisa o app quando o armazenamento deste aparelho lotou (o que não foi para a conta pode se perder ao fechar).
+  const storageFull = what => { try { dispatchEvent(new CustomEvent('mv:storage', { detail: { what } })); } catch (x) { } };
+  const saveQueue = () => { try { localStorage.setItem(QUEUE, JSON.stringify(queue)); } catch (e) { storageFull('queue'); } };
   const seq = {};
+  // Guarda a versão de cada módulo e o conteúdo em que ela se baseia (para juntar as mudanças num conflito).
+  // Na memória fica tudo; no disco, se faltar espaço, ficam só os menores (sem a base o merge ainda junta, só não sabe o que foi apagado).
   function setBase(mod, rev, body) {
-    bases[mod] = { rev, body: body != null && body.length < 400000 ? body : null };
-    try { localStorage.setItem(BASE, JSON.stringify(bases)); } catch (e) { }
+    bases[mod] = { rev, body: body != null && body.length < 1500000 ? body : null };
+    const slim = max => JSON.stringify(Object.fromEntries(Object.entries(bases).map(([k, v]) => [k, { rev: v.rev, body: v.body != null && v.body.length < max ? v.body : null }])));
+    for (const max of [Infinity, 200000, 0]) {
+      try { localStorage.setItem(BASE, max === Infinity ? JSON.stringify(bases) : slim(max)); return; } catch (e) { }
+    }
   }
 
+  // <merge3> (os testes em tools/test leem este trecho; mantenha os marcadores)
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
   const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : isObj(v) ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
   const same = (a, b) => a === b || stable(a) === stable(b);
   const idOf = x => isObj(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? String(x.id) : null;
+  // Listas simples que são conjuntos (a ordem não importa, sem repetição): respostas do estudo, lançamentos
+  // ignorados, etiquetas, dias da semana. Qualquer outra lista de valores é posicional e não vira conjunto.
+  const SET_KEYS = new Set(['h', 'skip', 'tags', 'days']);
+  // Contadores do resumo diário do estudo: estudar em dois aparelhos no mesmo dia soma os dois.
+  const COUNTERS = new Set(['n', 't', 'nw', 'rv', 'rok', 'ry', 'ryok']);
+  const isNum = v => typeof v === 'number' && isFinite(v);
   // b = como estava quando este aparelho leu; m = como está aqui; t = como está no servidor.
-  function merge3(b, m, t) {
+  // cx = { mod, nb }: módulo e "sem base" (não se sabe como estava; aí contador usa o maior, não a soma).
+  function merge3(b, m, t, key, cx) {
+    cx = cx || {};
     if (same(m, b)) return t;
     if (same(t, b) || same(m, t)) return m;
+    if (cx.mod === 'revlog' && COUNTERS.has(key) && isNum(m) && isNum(t) && (b === undefined || isNum(b))) {
+      return cx.nb ? Math.max(m, t) : (b || 0) + (m - (b || 0)) + (t - (b || 0));
+    }
     if (isObj(m) && isObj(t)) {
       const bb = isObj(b) ? b : {}, out = {};
-      for (const k of new Set([...Object.keys(t), ...Object.keys(m)])) { const v = merge3(bb[k], m[k], t[k]); if (v !== undefined) out[k] = v; }
+      for (const k of new Set([...Object.keys(t), ...Object.keys(m)])) { const v = merge3(bb[k], m[k], t[k], k, cx); if (v !== undefined) out[k] = v; }
       return out;
     }
     if (Array.isArray(m) && Array.isArray(t)) {
@@ -70,7 +90,7 @@
         const B = new Map(bb.map(x => [idOf(x), x])), M = new Map(m.map(x => [idOf(x), x])), T = new Map(t.map(x => [idOf(x), x])), out = [];
         for (const x of t) {
           const id = idOf(x);
-          if (M.has(id)) out.push(merge3(B.get(id), M.get(id), x));
+          if (M.has(id)) out.push(merge3(B.get(id), M.get(id), x, null, cx));
           else if (!B.has(id)) out.push(x); // criado lá
           // apagado aqui: continua apagado
         }
@@ -81,15 +101,26 @@
         }
         return out;
       }
-      if (m.concat(t).every(x => x === null || typeof x !== 'object')) { // listas simples: junta adições e remoções
-        const k = x => JSON.stringify(x), bs = new Set(bb.map(k)), ms = new Set(m.map(k)), ts = new Set(t.map(k));
-        const out = t.filter(x => !(bs.has(k(x)) && !ms.has(k(x))));
-        for (const x of m) if (!bs.has(k(x)) && !ts.has(k(x))) out.push(x);
-        return out;
+      const prim = x => x === null || typeof x !== 'object';
+      if (m.concat(t).every(prim)) {
+        if (SET_KEYS.has(key)) { // conjuntos: junta adições e remoções
+          const k = x => JSON.stringify(x), bs = new Set(bb.map(k)), ms = new Set(m.map(k)), ts = new Set(t.map(k));
+          const out = t.filter(x => !(bs.has(k(x)) && !ms.has(k(x))));
+          for (const x of m) if (!bs.has(k(x)) && !ts.has(k(x))) out.push(x);
+          return out;
+        }
+        // vetores de tamanho fixo: botões do estudo (a) somam; níveis de habilidade (sk) juntam posição por posição
+        const sz = m.length === t.length && (!Array.isArray(b) || b.length === m.length);
+        if (sz && key === 'a' && cx.mod === 'revlog' && m.concat(t).every(isNum)) {
+          return m.map((v, i) => cx.nb ? Math.max(v, t[i]) : (isNum(bb[i]) ? bb[i] : 0) + (v - (isNum(bb[i]) ? bb[i] : 0)) + (t[i] - (isNum(bb[i]) ? bb[i] : 0)));
+        }
+        if (sz && key === 'sk' && Array.isArray(b)) return m.map((v, i) => same(v, bb[i]) ? t[i] : v);
+        // outros (pesos do FSRS, agentes de uma equipe...): valem inteiros, os deste aparelho
       }
     }
     return m; // os dois mudaram a mesma coisa: vale o deste aparelho
   }
+  // </merge3>
 
   async function put(mod, body) {
     inflight++;
@@ -97,6 +128,7 @@
       const bs = bases[mod];
       const j = await req('PUT', '/api/docs/' + mod, body, { keepalive: body.length < 60000, headers: bs && bs.rev != null ? { 'x-base-rev': String(bs.rev) } : {} });
       if (j.rev != null) setBase(mod, j.rev, body);
+      if (rejected[mod]) { delete rejected[mod]; try { localStorage.removeItem(REJ + mod); } catch (e) { } } // salvou: o aviso some
     } finally { inflight--; }
   }
   let flushing = null;
@@ -115,7 +147,8 @@
               let merged;
               try {
                 const mine = JSON.parse(latest);
-                merged = bs && bs.body != null ? merge3(JSON.parse(bs.body), mine, theirs) : Object.assign({}, theirs, mine);
+                // sem a base: junta os dois lados (nada do outro aparelho se perde; algo apagado lá pode voltar)
+                merged = bs && bs.body != null ? merge3(JSON.parse(bs.body), mine, theirs, null, { mod }) : merge3(undefined, mine, theirs, null, { mod, nb: true });
               } catch (x) { merged = null; }
               setBase(mod, e.data.rev || 0, theirs == null ? null : JSON.stringify(theirs));
               if (merged && typeof merged === 'object') {
@@ -125,7 +158,13 @@
               continue;
             }
             if (e.code === 'offline' || e.status >= 500 || e.status === 401 || e.code === 'conflict') throw e;
-            // o servidor recusou de vez (dado inválido/grande demais): não adianta insistir
+            // o servidor recusou de vez (dado inválido/grande demais): não adianta insistir, mas o app avisa
+            // e guarda o que não foi salvo, para não sumir na próxima leitura da conta
+            if (queue[mod] === body) {
+              rejected[mod] = { body, at: Date.now(), code: e.code || '', message: e.message || '' };
+              try { localStorage.setItem(REJ + mod, JSON.stringify(rejected[mod])); } catch (x) { storageFull('rejected'); }
+              try { dispatchEvent(new CustomEvent('mv:rejected', { detail: { mod, code: e.code, message: e.message } })); } catch (x) { }
+            }
           }
           if (queue[mod] === body) { delete queue[mod]; saveQueue(); }
         }
@@ -235,10 +274,16 @@
       if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice.catch(() => null); installEvt = null; return c && c.outcome === 'accepted'; }
       return 'ios';
     },
-    logout() {
+    // Sair: o servidor só encerra a sessão por POST da própria página (um link de outro site não desloga ninguém).
+    // all = true encerra também os outros aparelhos conectados.
+    async logout(all) {
+      try { await fetch(all ? '/auth/logout-all' : '/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { }
       try { Object.keys(localStorage).filter(k => /^(minhavida|mv\.)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { }
-      location.href = '/auth/logout';
+      location.href = '/';
     },
+    // o que o servidor recusou de vez (grande demais, inválido), guardado neste aparelho para não se perder
+    rejected: () => Object.assign({}, rejected),
+    dropRejected(mod) { delete rejected[mod]; try { localStorage.removeItem(REJ + mod); } catch (e) { } },
     login: () => { location.href = '/auth/login'; },
     // pede ao servidor para buscar o banco agora (ele também faz isso sozinho a cada 4 horas)
     async bankSync() {

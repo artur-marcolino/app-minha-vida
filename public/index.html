@@ -978,7 +978,14 @@ const TABS=['hoje','agenda','tarefas','financas','mais'];
 
 let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],zzz:[],ngroups:[]};
 /* módulos novos (estudos) chegam vazios em dados e backups antigos */
-function fixS(){for(const m of MODS)if(!Array.isArray(S[m]))S[m]=[]}
+function fixS(){for(const m of MODS)if(!Array.isArray(S[m]))S[m]=[];cleanS()}
+/* Dados vindos de backup, de outro aparelho ou do armazenamento local entram em atributos HTML (data-id, style).
+   Ids e referências só podem ter caracteres seguros; cor só vale se for da paleta. Assim um backup adulterado
+   não consegue injetar código na página. */
+const SAFEID=/^[\w.:@|+-]{1,200}$/;
+const safeId=v=>typeof v==='number'?String(v):typeof v!=='string'?v:SAFEID.test(v)?v:v.replace(/[^\w.:@|+-]/g,'_').slice(0,200)||'_';
+function cleanItems(a){if(!Array.isArray(a))return [];return a.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>{for(const k of ['id','deck','grp','k'])if(k in x&&x[k]!=null)x[k]=safeId(x[k]);if('color' in x&&!GCOL.some(c=>c[0]===x.color))delete x.color;return x})}
+function cleanS(){for(const m of MODS)S[m]=cleanItems(S[m])}
 let ui={cal:ym(today()),sel:today(),fin:ym(today()),tf:'pend',note:null,q:'',txAll:false,ng:'all'};
 try{ui.ng=localStorage.getItem('minhavida.ng')||'all'}catch(e){}
 /* grupos de notas: ficam no documento das notas ({items, groups}); cada nota guarda o id do grupo em grp */
@@ -990,7 +997,7 @@ const gdot=c=>`<i class="gdot" style="--c:var(--${c})"></i>`;
 const setNG=v=>{ui.ng=v;try{localStorage.setItem('minhavida.ng',v)}catch(e){}};
 let backend=null;
 let PREF={img:''};
-try{const r=JSON.parse(localStorage.getItem('minhavida.prefs')||'null');if(r&&typeof r.img==='string'&&/^data:image\//.test(r.img))PREF.img=r.img}catch(e){}
+try{const r=JSON.parse(localStorage.getItem('minhavida.prefs')||'null');if(r&&typeof r.img==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(r.img))PREF.img=r.img}catch(e){}
 function prefSave(){try{localStorage.setItem('minhavida.prefs',JSON.stringify(PREF))}catch(e){}if(backend)backend.col.doc('prefs').set({img:PREF.img,at:Date.now()}).catch(()=>toast('Não consegui salvar a imagem na conta; ficou neste aparelho'))}
 
 /* ---------- Google Agenda (connector "Google Calendar") ---------- */
@@ -1139,10 +1146,10 @@ async function pSyncServer(manual){
 function pFix(){
  let n=0;const bk=S.tx.filter(x=>x.imp&&x.imp.startsWith('p:')&&!x.man);
  for(const x of bk){const inc=pIncome(x.desc,x.type,x.amount);if(inc){if(x.cat!==inc){x.cat=inc;n++}continue}if(x.cat===TRANSF)continue;for(const[r,c]of PFIX)if(r.test(x.desc)){if(x.cat!==c){x.cat=c;n++}break}}
- const outs=bk.filter(x=>x.type==='out');
+ const outs=bk.filter(x=>x.type==='out'),used=new Set(); // cada saída casa com uma entrada só
  for(const i of bk.filter(x=>x.type==='in'&&!pIncome(x.desc,x.type,x.amount))){
-  const o=outs.find(y=>y.bank&&i.bank&&y.bank!==i.bank&&Math.abs(+y.amount-+i.amount)<0.005&&Math.abs(daysBetween(y.date,i.date))<=1);
-  if(o){if(i.cat!==TRANSF){i.cat=TRANSF;n++}if(o.cat!==TRANSF){o.cat=TRANSF;n++}}
+  let o=null,best=9;for(const y of outs){if(used.has(y)||!y.bank||!i.bank||y.bank===i.bank||Math.abs(+y.amount-+i.amount)>=0.005)continue;const d=Math.abs(daysBetween(y.date,i.date));if(d<=1&&d<best){o=y;best=d}}
+  if(o){used.add(o);if(i.cat!==TRANSF){i.cat=TRANSF;n++}if(o.cat!==TRANSF){o.cat=TRANSF;n++}}
  }
  return n}
 function relTime(ts){if(!ts)return '';const m=Math.round((Date.now()-ts)/6e4);if(m<1)return 'agora';if(m<60)return `há ${m} min`;const h=Math.round(m/60);if(h<24)return `há ${h} h`;return new Date(ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}
@@ -1306,7 +1313,7 @@ function openInv(id){
  loadRates();
  if(id!=='*'&&!B.inv.some(v=>v.id===id))return;
  const nm=id==='*'?'Previsão da carteira':(B.inv.find(v=>v.id===id)||{}).nome;
- $('#layer').innerHTML=sheet(`<div class="invd" data-inv="${esc(id)}">${id==='*'?portBody():invBody(B.inv.find(v=>v.id===id))}</div>`,esc(nm),'div','','wide');
+ $('#layer').innerHTML=sheet(`<div class="invd" data-inv="${esc(id)}">${id==='*'?portBody():invBody(B.inv.find(v=>v.id===id))}</div>`,nm,'div','','wide');
  requestAnimationFrame(drawInv);
 }
 function invRefresh(){const el=$('.invd');if(!el)return;const id=el.dataset.inv,x=B.inv.find(v=>v.id===id);if(id!=='*'&&!x)return;el.innerHTML=id==='*'?portBody():invBody(x);drawInv()}
@@ -1368,7 +1375,7 @@ function samples(){
 /* ---------- storage: account (db) when available, this browser otherwise ---------- */
 const local={
  load(){try{const r=localStorage.getItem('minhavida');return r?JSON.parse(r):null}catch(e){return null}},
- save(){try{localStorage.setItem('minhavida',JSON.stringify(S))}catch(e){}}
+ save(){try{localStorage.setItem('minhavida',JSON.stringify(S))}catch(e){storageWarn()}}
 };
 const writing={},dirty={};
 async function pushDoc(mod){
@@ -1386,15 +1393,21 @@ function save(mod,ms){local.save();clearTimeout(timers[mod]);pend.add(mod);timer
 function flushSaves(){for(const m of [...pend]){clearTimeout(timers[m]);pend.delete(m);pushDoc(m)}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSaves()});
 addEventListener('pagehide',flushSaves);
+let storageWarned=false;
+function storageWarn(){if(storageWarned)return;storageWarned=true;setTimeout(()=>{setSync('','Aparelho sem espaço');toast('O armazenamento deste aparelho está cheio. O que ainda não foi para a conta pode se perder ao fechar o app: conecte-se à internet e exporte um backup.')},0)}
+const MODNOME={notes:'as notas',events:'os compromissos',tasks:'as tarefas',tx:'os lançamentos',bills:'as contas fixas',habits:'os hábitos',decks:'os baralhos',cards:'os cards',revlog:'o resumo do estudo',hist:'o histórico do estudo',zzz:'os dados do ZZZ',bank:'o banco',prefs:'a mascote'};
+addEventListener('mv:storage',storageWarn);
+addEventListener('mv:rejected',e=>{const{mod,message}=e.detail||{};setSync('','Não salvou na conta');toast(`Não consegui salvar ${MODNOME[mod]||mod} na conta (${message||'recusado'}). Ficou guardado neste aparelho; exporte um backup em Backup dos dados.`)});
 function setSync(cls,txt){const el=$('#sync');el.className='sync '+cls;el.lastElementChild.textContent=txt}
 function prefFrom(d){const img=typeof d.img==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(d.img)&&d.img.length<900000?d.img:'';PREF.img=img;try{localStorage.setItem('minhavida.prefs',JSON.stringify(PREF))}catch(e){}}
 addEventListener('mv:merged',e=>{const{mod,data}=e.detail||{};if(!data||typeof data!=='object')return;
- if(MODS.includes(mod)){if(!Array.isArray(data.items))return;S[mod]=JSON.parse(JSON.stringify(data.items));if(mod==='notes'&&Array.isArray(data.groups)){S.ngroups=JSON.parse(JSON.stringify(data.groups));fixNG()}if(mod==='cards'||mod==='decks')sRemap();local.save()}
+ if(MODS.includes(mod)){if(!Array.isArray(data.items))return;S[mod]=cleanItems(JSON.parse(JSON.stringify(data.items)));if(mod==='notes'&&Array.isArray(data.groups)){S.ngroups=JSON.parse(JSON.stringify(data.groups));fixNG()}if(mod==='cards'||mod==='decks')sRemap();local.save()}
  else if(mod==='bank'){if(!Array.isArray(data.items))return;B=bankFrom(data);try{localStorage.setItem(PKEY,JSON.stringify(B))}catch(x){}}
  else if(mod==='prefs')prefFrom(data);
  else return;
  render()});
 async function connect(){
+ if(backend)flushSaves(); // edições esperando o debounce entram na fila antes de ler a conta (senão a leitura as apagaria)
  try{
   if(!window.claude||!window.claude.use)return;
   const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
@@ -1406,7 +1419,9 @@ async function connect(){
   try{const bs=await col.doc('bank').get();if(bs.exists){const d=bs.data();if(Array.isArray(d.items)&&(+d.at||0)>=(B.at||0)){B=bankFrom(d);try{localStorage.setItem(PKEY,JSON.stringify(B))}catch(e){}}}}catch(e){}
   try{const ps=await col.doc('prefs').get();if(ps.exists)prefFrom(ps.data());else if(PREF.img)prefSave()}catch(e){}
   const any=snaps.some(s=>s.exists);
-  if(any){snaps.forEach((s,i)=>{if(s.exists){const it=s.data().items;S[MODS[i]]=Array.isArray(it)?JSON.parse(JSON.stringify(it)):[];if(MODS[i]==='notes'&&Array.isArray(s.data().groups)){S.ngroups=JSON.parse(JSON.stringify(s.data().groups));fixNG()}}else if(S[MODS[i]].length)pushDoc(MODS[i])});local.save()}
+  const rj=window.MV&&MV.rejected?MV.rejected():{};
+  if(any){snaps.forEach((s,i)=>{if(rj[MODS[i]])return; // o servidor recusou o que está aqui: mantém a versão deste aparelho
+   if(s.exists){const it=s.data().items;S[MODS[i]]=Array.isArray(it)?JSON.parse(JSON.stringify(it)):[];if(MODS[i]==='notes'&&Array.isArray(s.data().groups)){S.ngroups=JSON.parse(JSON.stringify(s.data().groups));fixNG()}}else if(S[MODS[i]].length)pushDoc(MODS[i])});cleanS();local.save()}
   else if(local.load()){MODS.forEach(m=>pushDoc(m))}
   render();
   setSync('ok','Salvo na sua conta');
@@ -1870,7 +1885,7 @@ let habRT;addEventListener('resize',()=>{clearTimeout(habRT);habRT=setTimeout(()
 function openHabit(id){
  const h=S.habits.find(x=>x.id===id);if(!h)return;
  ui.hm=ym(today());
- $('#layer').innerHTML=sheet(`<div class="hdet" data-h="${esc(id)}" style="--c:var(--${hc(h)})">${habBody(h)}</div>`,esc(h.name),'div','','wide');
+ $('#layer').innerHTML=sheet(`<div class="hdet" data-h="${esc(id)}" style="--c:var(--${hc(h)})">${habBody(h)}</div>`,h.name,'div','','wide');
  requestAnimationFrame(drawHabD);
 }
 function hRefresh(){const el=$('.hdet');if(!el)return;const h=S.habits.find(x=>x.id===el.dataset.h);if(!h)return;el.style.setProperty('--c',`var(--${hc(h)})`);el.innerHTML=habBody(h);drawHabD()}
@@ -3070,8 +3085,9 @@ function zImg(path,nome,cls,elCol,rkCol){
  const init=esc(zInitials(nome));
  const st=`--ec:${elCol||'#f28c38'};--rk:${rkCol||'#aab6ec'}`;
  if(!path)return `<div class="zzz-av ${cls||''}" style="${st}"><span>${init}</span></div>`;
- return `<div class="zzz-av ${cls||''}" style="${st}"><img src="/zzz/img/${esc(path)}" alt="${esc(nome)}" loading="lazy" onerror="this.remove();this.parentNode.textContent='${init}'"></div>`;
+ return `<div class="zzz-av ${cls||''}" style="${st}"><img src="/zzz/img/${esc(path)}" alt="${esc(nome)}" loading="lazy" data-zinit="${init}"></div>`;
 }
+document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG'||t.dataset.zinit==null)return;const p=t.parentNode;t.remove();if(p)p.textContent=t.dataset.zinit},true);
 function zFmtCd(ms){
  if(ms<=0)return 'Encerrado';
  const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sec2=s%60;
@@ -4044,7 +4060,7 @@ function render(){
 }
 
 /* ---------- dialogs and sheets ---------- */
-const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${label}" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button>${inner}</${tag}></div>`;
+const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button>${inner}</${tag}></div>`;
 const FORMS={
  events:{t:'Compromisso',f:[['title','Título','text'],['date','Data','date'],['time','Hora (opcional)','time'],['note','Observação','textarea',null,1]]},
  tasks:{t:'Tarefa',f:[['title','Tarefa','text'],['due','Prazo','due'],['prio','Prioridade','seg',[['1','Alta'],['2','Média'],['3','Baixa']],1]]},
@@ -4111,9 +4127,10 @@ function burst(el,color,n=10){
 function remove(mod,id){
  const i=S[mod].findIndex(x=>x.id===id);if(i<0)return;
  const [it]=S[mod].splice(i,1);
- if(mod==='bills')S.tx=S.tx.filter(x=>x.bill!==id),save('tx');
+ let gone=[];
+ if(mod==='bills'){const ofBill=x=>x.bill===id||String(x.bill||'').startsWith(id+'@');gone=S.tx.filter(ofBill);if(gone.length){S.tx=S.tx.filter(x=>!ofBill(x));save('tx')}}
  if(mod==='tx'&&it.imp)pSkip([it.imp],true);
- save(mod);render();buzz(12);toast('Item excluído',()=>{S[mod].splice(i,0,it);save(mod);if(mod==='tx'&&it.imp)pSkip([it.imp],false);render()});
+ save(mod);render();buzz(12);toast('Item excluído',()=>{S[mod].splice(i,0,it);save(mod);if(gone.length){S.tx.push(...gone);save('tx')}if(mod==='tx'&&it.imp)pSkip([it.imp],false);render()});
 }
 function doneTask(id,on,el){
  const t=S.tasks.find(x=>x.id===id);if(!t)return;
@@ -4400,7 +4417,7 @@ document.addEventListener('click',e=>{
  if(a==='import')return importDlg();
  if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
  if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
- if(a==='bkload'){try{const d=JSON.parse($('#bk').value);if(!CORE.every(m=>Array.isArray(d[m])))throw 0;const old=S;S=Object.fromEntries(MODS.map(m=>[m,Array.isArray(d[m])?d[m]:[]]));S.ngroups=Array.isArray(d.ngroups)?d.ngroups:[];fixNG();MODS.forEach(save);closeLayer();render();toast('Backup restaurado',()=>{S=old;MODS.forEach(save);render()})}catch(err){toast('Esse texto não é um backup válido')}return}
+ if(a==='bkload'){try{const d=JSON.parse($('#bk').value);if(!CORE.every(m=>Array.isArray(d[m])))throw 0;const old=S;S=Object.fromEntries(MODS.map(m=>[m,Array.isArray(d[m])?d[m]:[]]));S.ngroups=Array.isArray(d.ngroups)?d.ngroups:[];cleanS();fixNG();MODS.forEach(save);closeLayer();render();toast('Backup restaurado',()=>{S=old;MODS.forEach(save);render()})}catch(err){toast('Esse texto não é um backup válido')}return}
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target;

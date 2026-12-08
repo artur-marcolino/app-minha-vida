@@ -96,7 +96,8 @@ try {
   await c.sleep(500);
   await c.click('[data-act="zwp"][data-id="12009"]');
   await c.sleep(400);
-  ok(await c.js(`document.querySelector('#layer').innerText.includes('obtido 9× na Busca de Sinal')`), 'Motor mostra cópias obtidas no histórico');
+  const obt = await c.js(`(async()=>{const Z=(await (await fetch('/api/docs',{cache:'no-store'})).json()).docs.zzz.items;return Z.find(x=>x.id==='wp:12009')?.obt||0})()`);
+  ok(obt > 0 && await c.js(`document.querySelector('#layer').innerText.includes('obtido ${obt}× na Busca de Sinal')`), `Motor mostra cópias obtidas no histórico (${obt})`);
   await c.click('[data-act="close"]');
   await c.sleep(300);
 

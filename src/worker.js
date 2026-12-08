@@ -1,6 +1,7 @@
 // Minha Vida · servidor (Cloudflare Worker)
 // Serve o app (pasta public/) e uma API pequena:
-//   /auth/*            login com Google (a primeira conta que entra vira a dona do app; outras são recusadas)
+//   /auth/*            login com Google (a primeira conta que entra vira a dona do app; outras são recusadas;
+//                      com o segredo OWNER_EMAIL, só esse e-mail pode virar dono). Sair é POST (/auth/logout, /auth/logout-all)
 //   /api/me            quem está logado e o que está conectado
 //   /api/docs[/:mod]   seus dados (tarefas, notas, finanças...) no banco D1
 //   /api/tool/gcal/*   Google Agenda (listar, criar, editar, excluir eventos)
@@ -19,6 +20,7 @@ const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.ev
 const TZ = 'America/Sao_Paulo';
 const MODS = new Set(['notes', 'events', 'tasks', 'tx', 'bills', 'habits', 'decks', 'cards', 'revlog', 'hist', 'bank', 'prefs', 'zzz']);
 const SESSION_DAYS = 180;
+const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
 const DAY = 864e5;
 
 export default {
@@ -71,7 +73,8 @@ function cookies(req) {
   const out = {};
   for (const part of (req.headers.get('cookie') || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* cookie malformado (de outra ferramenta no domínio): ignora só ele */ }
   }
   return out;
 }
@@ -112,11 +115,18 @@ async function auth(req, env, url) {
     const [state, verifier] = (cookies(req).mv_oa || '').split('.');
     if (!state || state !== url.searchParams.get('state')) return redirect('/?erro=sessao', [clear]);
     const tok = await googleToken(env, { grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: redirectUri, code_verifier: verifier });
+    // O id_token veio direto do Google por HTTPS em troca do código (com o nosso segredo), então não precisa
+    // conferir a assinatura; mas confere se foi emitido para este app, por quem, se não venceu e se o e-mail é verificado.
     const id = jwtPayload(tok.id_token);
-    if (!id.email || id.email_verified === false) return redirect('/?erro=conta', [clear]);
+    const issOk = id.iss === 'https://accounts.google.com' || id.iss === 'accounts.google.com';
+    const audOk = Array.isArray(id.aud) ? id.aud.includes(env.GOOGLE_CLIENT_ID) : id.aud === env.GOOGLE_CLIENT_ID;
+    if (!issOk || !audOk || !(Number(id.exp) > Date.now() / 1000 - 60)) return redirect('/?erro=sessao', [clear]);
+    if (!id.email || id.email_verified !== true) return redirect('/?erro=conta', [clear]);
     const email = String(id.email).toLowerCase();
     let owner = await env.DB.prepare('SELECT email FROM owner WHERE id = 1').first();
     if (!owner) {
+      // instalação nova: com OWNER_EMAIL definido, ninguém além desse e-mail vira dono (evita alguém chegar antes)
+      if (env.OWNER_EMAIL && String(env.OWNER_EMAIL).trim().toLowerCase() !== email) return redirect('/?erro=acesso', [clear]);
       await env.DB.prepare('INSERT INTO owner (id, email, name, created) VALUES (1, ?, ?, ?)').bind(email, str(id.name, 120), Date.now()).run();
       owner = { email };
     }
@@ -127,10 +137,20 @@ async function auth(req, env, url) {
     return redirect('/', [clear, await newSession(env, req)]);
   }
 
-  if (p === '/auth/logout') {
+  if (p === '/auth/logout' || p === '/auth/logout-all') {
+    // GET (um link ou redirecionamento de outro site) não desloga: só volta para o app
+    if (req.method !== 'POST') return redirect('/');
+    sameOrigin(req, url);
     const s = cookies(req).mv_s;
-    if (s) await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(await sha(s)).run();
-    return redirect('/', [cookie('mv_s', '', 0)]);
+    if (s) {
+      const hash = await sha(s);
+      if (p === '/auth/logout-all') {
+        // só quem tem uma sessão válida pode encerrar todas
+        const ok = await env.DB.prepare('SELECT 1 FROM sessions WHERE hash = ? AND expires > ?').bind(hash, Date.now()).first();
+        if (ok) await env.DB.prepare('DELETE FROM sessions').run();
+      } else await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(hash).run();
+    }
+    return json({ ok: true }, 200, [['Set-Cookie', cookie('mv_s', '', 0)]]);
   }
 
   // Só no computador, para testar sem Google (precisa de DEV_LOGIN=1 no .dev.vars, que não vai para a nuvem).
@@ -157,18 +177,33 @@ async function session(req, env) {
   const hash = await sha(s);
   const row = await env.DB.prepare('SELECT expires FROM sessions WHERE hash = ?').bind(hash).first();
   if (!row || row.expires < Date.now()) return null;
-  if (row.expires - Date.now() < (SESSION_DAYS - 30) * DAY) await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(Date.now() + SESSION_DAYS * DAY, hash).run();
+  if (row.expires - Date.now() < (SESSION_DAYS - 30) * DAY) {
+    await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(Date.now() + SESSION_DAYS * DAY, hash).run();
+    return { hash, renew: cookie('mv_s', s, SESSION_DAYS * 86400) }; // sem isso o navegador apagaria o cookie no prazo original
+  }
   return { hash };
 }
 
 /* ---------- API ---------- */
+// Pedido que muda algo só vale se vier da própria página do app. Navegadores mandam Origin em todo POST/PUT;
+// sem Origin, aceita só se Sec-Fetch-Site disser que é da mesma origem. Nenhum dos dois: recusa.
+function sameOrigin(req, url) {
+  const o = req.headers.get('origin'), site = req.headers.get('sec-fetch-site');
+  if (o ? o === url.origin : site === 'same-origin') return;
+  throw new HttpError(403, 'forbidden', 'Origem não permitida.');
+}
+
 async function api(req, env, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
+  const sess = await session(req, env);
+  if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
+  const res = await apiRoute(req, env, url);
+  if (sess.renew) res.headers.append('Set-Cookie', sess.renew);
+  return res;
+}
+
+async function apiRoute(req, env, url) {
   const m = req.method;
-  if (m !== 'GET' && m !== 'HEAD') {
-    const o = req.headers.get('origin');
-    if (o && o !== url.origin) throw new HttpError(403, 'forbidden', 'Origem não permitida.');
-  }
-  if (!(await session(req, env))) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
   const p = url.pathname;
 
   if (p === '/api/me' && m === 'GET') {
@@ -186,8 +221,10 @@ async function api(req, env, url) {
   const d = p.match(/^\/api\/docs\/([a-z]+)$/);
   if (d && m === 'PUT') {
     if (!MODS.has(d[1])) throw new HttpError(400, 'bad_request', 'Módulo desconhecido.');
+    const MAXB = 1_900_000; // o D1 aceita até 2 MB por valor; a conta é em bytes, não em caracteres (acentos ocupam 2)
+    if (Number(req.headers.get('content-length')) > MAXB) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
     const body = await req.text();
-    if (body.length > 1_900_000) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
+    if (enc.encode(body).byteLength > MAXB) throw new HttpError(413, 'too_large', 'Dados grandes demais para salvar de uma vez.');
     let obj; try { obj = JSON.parse(body); } catch { throw new HttpError(400, 'bad_request', 'Dados inválidos.'); }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new HttpError(400, 'bad_request', 'Dados inválidos.');
     const at = Number(obj.at) || Date.now(), mod = d[1];
@@ -247,7 +284,7 @@ async function api(req, env, url) {
 /* ---------- Google Agenda ---------- */
 async function googleToken(env, params) {
   const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(EXT_TIMEOUT),
     body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params }),
   });
   const j = await r.json().catch(() => ({}));
@@ -276,7 +313,7 @@ async function gcal(env, method, path, body, query) {
   const token = await gAccess(env);
   const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events' + path);
   for (const [k, v] of Object.entries(query || {})) if (v != null && v !== '') u.searchParams.set(k, v);
-  const r = await fetch(u, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(u, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(EXT_TIMEOUT) });
   if (r.status === 204) return {};
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) {

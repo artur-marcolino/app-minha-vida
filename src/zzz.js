@@ -110,10 +110,11 @@ function hoyoErrMsg(retcode, message) {
   return `A HoYoLAB recusou (código ${rc}${message ? ': ' + String(message).slice(0, 120) : ''}).`;
 }
 
+const EXT_TIMEOUT = 15000; // nenhuma chamada à HoYoLAB segura a execução mais que isso
 async function hoyoReq(url, c, { method = 'GET', body = null } = {}) {
   const headers = hoyoHeaders(c);
   if (body != null) headers['content-type'] = 'application/json';
-  const r = await fetch(url, { method, headers, body: body != null ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, { method, headers, body: body != null ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(EXT_TIMEOUT) });
   if (!r.ok) throw new HttpError(502, 'hoyolab_http', `A HoYoLAB respondeu HTTP ${r.status}.`);
   const j = await r.json().catch(() => null);
   if (!j || typeof j !== 'object') throw new HttpError(502, 'hoyolab_parse', 'Resposta inválida da HoYoLAB.');
@@ -437,7 +438,7 @@ function mergePulls(cfg, fresh, cur, at) {
     if (!p || !p.id || seen.has(p.id)) continue;
     seen.add(p.id); dedup.push(p);
   }
-  dedup.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  dedup.sort((a, b) => idLess(b.id, a.id) ? -1 : idLess(a.id, b.id) ? 1 : 0); // ids são números grandes: compara como número
   cfg.pulls = dedup.slice(0, 2000);
   if (cur) cfg.pullsCur = cur;
   cfg.pullsAt = at;
@@ -452,6 +453,14 @@ const MAX_PULL_PAGES = 12;
 // "Atualizar histórico" (e a leitura automática ao abrir o hub): 1 cur_gacha_detail + até 40 páginas
 const MAX_PULL_PAGES_FULL = 40;
 
+// Trava compartilhada pela sincronização completa e pelo histórico de sinais (não leem e gravam o doc ao mesmo tempo).
+// Vence sozinha em 120 s; cada execução só solta a própria (o valor guarda um id único).
+async function takeZzzLock(env, reason, now) {
+  const lockId = reason + '#' + crypto.randomUUID().slice(0, 8);
+  const lock = await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_lock', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at WHERE kv.at < ?").bind(lockId, now, now - 120e3).run();
+  return lock.meta.changes ? lockId : null;
+}
+
 export async function syncZzz(env, { reason = 'manual' } = {}) {
   const c = zzzCfg(env);
   const now = Date.now(), kind = reason.split(':')[0];
@@ -459,11 +468,11 @@ export async function syncZzz(env, { reason = 'manual' } = {}) {
   if (last && now - last.at < (GAP[kind] ?? GAP.cron)) {
     return { ok: true, skipped: true, at: last.at };
   }
-  const lock = await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_lock', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at WHERE kv.at < ?").bind(reason, now, now - 120e3).run();
-  if (!lock.meta.changes) return { ok: true, busy: true };
+  const lockId = await takeZzzLock(env, reason, now);
+  if (!lockId) return { ok: true, busy: true };
 
   const release = async (ok) => {
-    const ops = [env.DB.prepare("DELETE FROM kv WHERE k = 'zzz_lock'")];
+    const ops = [env.DB.prepare("DELETE FROM kv WHERE k = 'zzz_lock' AND v = ?").bind(lockId)];
     if (ok) ops.unshift(env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_sync', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(reason, Date.now()));
     await env.DB.batch(ops);
   };
@@ -734,7 +743,7 @@ export async function importZzzGacha(env, rawUrl) {
         page: String(page + 1),
         end_id: endId,
       });
-      const r = await fetch(`${apiBase}?${qs}`, { headers: { 'user-agent': 'Mozilla/5.0' } });
+      const r = await fetch(`${apiBase}?${qs}`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(EXT_TIMEOUT) });
       if (!r.ok) throw new HttpError(502, 'gacha_http', `HoYoverse respondeu HTTP ${r.status} ao ler o histórico.`);
       const j = await r.json().catch(() => null);
       if (!j || Number(j.retcode) !== 0) {
@@ -803,6 +812,15 @@ export async function syncZzzChronicleGacha(env) {
   // intervalo mínimo de 20 s (o app chama sozinho ao abrir o hub e pelo botão; evita leitura dobrada)
   const last = await env.DB.prepare("SELECT at FROM kv WHERE k = 'zzz_gacha'").first();
   if (last && now - last.at < 20e3) return { ok: true, skipped: true, at: last.at, added: 0 };
+  const lockId = await takeZzzLock(env, 'gacha', now);
+  if (!lockId) return { ok: true, busy: true, added: 0 };
+  try {
+    return await chronicleGachaLocked(env, c, now);
+  } finally {
+    await env.DB.prepare("DELETE FROM kv WHERE k = 'zzz_lock' AND v = ?").bind(lockId).run();
+  }
+}
+async function chronicleGachaLocked(env, c, now) {
   await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('zzz_gacha', 'gacha', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(now).run();
   const row = await env.DB.prepare("SELECT data FROM docs WHERE mod = 'zzz'").first();
   let prevPulls = [], prevCur = {};

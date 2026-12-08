@@ -134,7 +134,7 @@ O texto aceita `**negrito**`, `*itálico*`, `` `código` `` e omissões `{{c1::r
   n: <respostas>, a: [errei, difícil, bom, fácil], t: <ms estudando>,
   nw: <novos>, rv: <revisões>, rok: <revisões certas>, ry: <revisões de cards jovens>, ryok }
 ```
-O "dia" do estudo vira às **4h** (`sday`).
+O "dia" do estudo vira às **4h** (`sday`). No merge entre aparelhos, os contadores (`n`, `a`, `t`, `nw`, `rv`, `rok`, `ry`, `ryok`) somam o que cada um acrescentou.
 
 ### `hist` (cada resposta, desde a v13)
 ```js
@@ -155,7 +155,7 @@ O "dia" do estudo vira às **4h** (`sday`).
 - **conta:** `{ id, banco, nome, tipo: 'conta' | 'cartao', final, saldo, limite, disponivel, vencimento, fechamento }`
 - **conexão:** `{ banco, status, erro, atualizadoEm, proxima }`
 - **investimento:** `{ id, nome, tipo, sub, emissor, valor, bruto, aplicado, ir, taxa, venc, compra, em, idx, pct, fixa, iof, isento, liq, r12, r1, qtd, cota }`
-- **fatura:** `{ id, contaId, conta, venc, fech, total, minimo, pago }` (as últimas 13)
+- **fatura:** `{ id, contaId, conta, venc, fech, total, minimo, pago }` (as últimas 13 de cada cartão)
 
 O app lê esse doc com `bankFrom()`. Quem preenche o `bank` é o servidor, com `casDoc`. O app só regrava o doc para atualizar `skip` (`pSkip`, ao apagar ou restaurar um lançamento do banco), e o merge de 3 vias preserva o que o servidor gravou nesse meio-tempo.
 

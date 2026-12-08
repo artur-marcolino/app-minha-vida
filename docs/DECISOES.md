@@ -18,6 +18,7 @@
 | 2026-12-06 | — | **Código no GitHub** (este repositório) com a documentação de handover. |
 | 2026-12-07 | mv-v16 | **ZZZ sincronizado de verdade:** banners, eventos com Policromos, temporadas de Shiyu/Deadly Assault, Bangboos, garantia do 50/50, Inter-Knot Membership, diárias e motores do histórico passam a vir da conta; campos sincronizados ficam travados no app; cron próprio do ZZZ (minuto 47) e leitura leve da bateria (`/api/zzz/note`). Times salvos no jogo e inventário seguem manuais (a HoYoLAB não expõe; o inventário exigiria o cookie `cookie_token_v2`). |
 | 2026-12-08 | mv-v17 | **Histórico de sinais completo e automático:** cursor por canal para buscar o trecho antigo que ficava para trás (faltavam 50 puxadas) e leitura automática ao abrir o hub a cada 15 min. |
+| 2026-12-08 | mv-v18 | **Correções P0 da revisão técnica** (`docs/REVISAO_TECNICA.md`): merge não corrompe mais vetores (`sk`, pesos do FSRS, botões do revlog); aviso e cópia local quando o servidor recusa um save ou o aparelho fica sem espaço; edições no debounce vão antes de ler a conta; limpeza de ids/cores contra injeção; `id_token` conferido (`aud`, `iss`, `exp`, e-mail verificado) e `OWNER_EMAIL` opcional; mutações só da própria origem e sair por POST; cookie renovado junto com a sessão; limite em bytes; travas com dono e timeout nas chamadas externas; conta fixa apagada leva os lançamentos dela; transferências pareadas 1 para 1; parcela não cortada; 13 faturas por cartão. Primeiros testes automáticos (`npm test`). |
 
 A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais atualizada. A versão oficial é esta, o PWA.
 
@@ -79,7 +80,7 @@ A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais at
 
 - **Importação `.apkg` do Anki:** não suportada (só `.txt` exportado e CSV).
 - **Ajuste do FSRS:** precisa de 300 revisões completas a partir de 2026-12-06. Vale avisar o dono quando o botão liberar.
-- **Testes:** não há testes automatizados nem CI, só `npm run check` e os roteiros de `tools/dev/`. Um próximo passo natural é um workflow do GitHub Actions rodando `npm run build && npm run check` a cada push.
+- **Testes:** `npm test` roda os testes de unidade (`tools/test/`, com `node:test`, sem dependências) e entra no `npm run deploy`. Os roteiros com navegador ficam em `tools/dev/`.
 - **App do Google não verificado:** a tela de aviso aparece no login. Verificar exige a revisão do Google por causa do escopo da agenda.
 - **Regras pessoais no código:** `pIncome` (salário e bônus da XP) é específico do dono. Se o app for usado por outra pessoa, isso deve virar configuração.
 - **Conflito no mesmo campo:** se o mesmo campo do mesmo item for editado em dois aparelhos offline, vale o do aparelho que sincronizar por último.

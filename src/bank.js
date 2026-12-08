@@ -6,6 +6,7 @@ import { HttpError } from './http.js';
 
 const DAY = 864e5;
 export const TRANSF = 'Transferências';
+const EXT_TIMEOUT = 15000; // nenhuma chamada à Pluggy segura a execução mais que isso
 
 /* ---------- Pluggy ---------- */
 let pkey = null, pkeyAt = 0;
@@ -16,11 +17,11 @@ export function pcfg(env) {
 }
 async function pluggy(path, c, retried) {
   if (!pkey || Date.now() - pkeyAt > 90 * 60e3) {
-    const r = await fetch(c.api + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clientId: c.id, clientSecret: c.secret }) });
+    const r = await fetch(c.api + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clientId: c.id, clientSecret: c.secret }), signal: AbortSignal.timeout(EXT_TIMEOUT) });
     if (!r.ok) throw new HttpError(502, 'tool_error', r.status === 401 || r.status === 403 ? 'A Pluggy recusou as credenciais do servidor.' : `A Pluggy respondeu ${r.status} ao entrar.`);
     pkey = (await r.json()).apiKey; pkeyAt = Date.now();
   }
-  const r = await fetch(c.api + path, { headers: { 'X-API-KEY': pkey } });
+  const r = await fetch(c.api + path, { headers: { 'X-API-KEY': pkey }, signal: AbortSignal.timeout(EXT_TIMEOUT) });
   if (r.status === 401 && !retried) { pkey = null; return pluggy(path, c, true); }
   if (r.status === 404) throw new HttpError(502, 'tool_error', 'A Pluggy não achou ' + path.split('?')[0] + '. Confira os ids das conexões.');
   if (!r.ok) throw new HttpError(502, 'tool_error', `A Pluggy respondeu ${r.status} em ${path.split('?')[0]}.`);
@@ -91,7 +92,7 @@ async function lancamentos(c, lista, desde, ate) {
         if (quem && /^pix|^ted|^transfer/i.test(desc) && !desc.toLowerCase().includes(String(quem).toLowerCase())) desc += ' · ' + quem;
         const f = {
           imp: 'p:' + t.id, type: t.type === 'DEBIT' ? 'out' : 'in', amount: v, date: localDay(t.date),
-          desc: (desc.slice(0, 100) + parc).replace(/\s+/g, ' ').slice(0, 80), bank: str(conta.nome, 40), pcat: String(t.categoryId || ''),
+          desc: (desc.replace(/\s+/g, ' ').slice(0, Math.max(0, 80 - parc.length)).trim() + parc).slice(0, 80), bank: str(conta.nome, 40), pcat: String(t.categoryId || ''),
         };
         if (Number(cc.payeeMCC) > 0) f.mcc = Number(cc.payeeMCC);
         if (/^\d{4}-\d{2}-\d{2}$/.test(f.date)) out.push(f);
@@ -143,13 +144,15 @@ async function faturas(c, cartoes) {
   const out = [];
   for (const conta of cartoes) {
     const r = await pluggy('/bills?accountId=' + encodeURIComponent(conta.id), c);
+    const deste = [];
     for (const b of r.results || []) {
       const pays = Array.isArray(b.payments) ? b.payments : [];
       const f = { id: b.id, contaId: conta.id, conta: conta.nome, venc: isoDay(b.dueDate), fech: isoDay(b.billClosingDate), total: num(b.totalAmount), minimo: num(b.minimumPaymentAmount), pago: Math.round(pays.reduce((s, p) => s + (Number(p.amount ?? p.value) || 0), 0) * 100) / 100 };
-      if (f.venc && f.total != null) out.push(f);
+      if (f.venc && f.total != null) deste.push(f);
     }
+    out.push(...deste.sort((a, b) => b.venc.localeCompare(a.venc)).slice(0, 13));
   }
-  return out.sort((a, b) => b.venc.localeCompare(a.venc)).slice(0, 13);
+  return out.sort((a, b) => b.venc.localeCompare(a.venc));
 }
 
 /* ---------- categorias ---------- */
@@ -227,14 +230,21 @@ function learnRules(items) {
   return rules;
 }
 // Transferência entre suas próprias contas: mesmo valor, sai de uma e entra noutra, até 1 dia de diferença.
-function pairTransfers(items) {
+// Cada saída casa com uma entrada só (dois PIX iguais no mesmo dia não viram um par duplo); prefere a de data mais próxima.
+export function pairTransfers(items) {
   let n = 0;
   const bk = items.filter(x => x.imp && x.imp.startsWith('p:') && !x.man);
   const outs = bk.filter(x => x.type === 'out');
+  const used = new Set();
   const dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
   for (const i of bk.filter(x => x.type === 'in' && !pIncome(x.desc, x.type, x.amount))) {
-    const o = outs.find(y => y.bank && i.bank && y.bank !== i.bank && Math.abs(+y.amount - +i.amount) < 0.005 && Math.abs(dd(y.date, i.date)) <= 1);
-    if (o) { if (i.cat !== TRANSF) { i.cat = TRANSF; n++; } if (o.cat !== TRANSF) { o.cat = TRANSF; n++; } }
+    let o = null, best = 9;
+    for (const y of outs) {
+      if (used.has(y) || !y.bank || !i.bank || y.bank === i.bank || Math.abs(+y.amount - +i.amount) >= 0.005) continue;
+      const d = Math.abs(dd(y.date, i.date));
+      if (d <= 1 && d < best) { o = y; best = d; }
+    }
+    if (o) { used.add(o); if (i.cat !== TRANSF) { i.cat = TRANSF; n++; } if (o.cat !== TRANSF) { o.cat = TRANSF; n++; } }
   }
   return n;
 }
@@ -264,12 +274,13 @@ export async function syncBank(env, { reason = 'cron' } = {}) {
   const { results: kv } = await env.DB.prepare("SELECT k, v, at FROM kv WHERE k IN ('sync', 'src')").all();
   const last = kv.find(r => r.k === 'sync'), src = kv.find(r => r.k === 'src')?.v || '';
   if (last && now - last.at < (GAP[kind] ?? GAP.cron)) return { ok: true, skipped: true, at: last.at, added: [] };
-  const lock = await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('lock', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at WHERE kv.at < ?").bind(reason, now, now - 120e3).run();
+  const lockId = reason + '#' + crypto.randomUUID().slice(0, 8); // a trava tem dono: quem não é o dono não a solta
+  const lock = await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('lock', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at WHERE kv.at < ?").bind(lockId, now, now - 120e3).run();
   if (!lock.meta.changes) return { ok: true, busy: true, added: [] };
   const done = (marks) => env.DB.batch([ // anota a sincronização e solta a trava numa ida só ao banco de dados
     env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('sync', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(reason, Date.now()),
     ...(marks ? [env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('src', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").bind(marks, Date.now())] : []),
-    env.DB.prepare("DELETE FROM kv WHERE k = 'lock'"),
+    env.DB.prepare("DELETE FROM kv WHERE k = 'lock' AND v = ?").bind(lockId),
   ]);
   let released = false;
   try {
@@ -332,7 +343,7 @@ export async function syncBank(env, { reason = 'cron' } = {}) {
     await done(marks); released = true;
     return { ok: true, added, at: Date.now(), full };
   } finally {
-    if (!released) await env.DB.prepare("DELETE FROM kv WHERE k = 'lock'").run();
+    if (!released) await env.DB.prepare("DELETE FROM kv WHERE k = 'lock' AND v = ?").bind(lockId).run();
   }
 }
 

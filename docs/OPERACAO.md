@@ -35,6 +35,7 @@ Nenhum segredo fica no código nem no git.
 | `HOYOLAB_LTUID` | ID da conta HoYoLAB (`ltuid_v2`) para sincronizar o ZZZ | Cookies de `hoyolab.com` (DevTools → Application → Cookies) |
 | `HOYOLAB_LTOKEN` | Token de sessão HoYoLAB (`ltoken_v2`) — trate como senha | Mesmo lugar (trocar quando expirar) |
 | `ZZZ_UID` | Sua UID de Zenless Zone Zero (10 dígitos global) | Perfil dentro do jogo ou Battle Chronicle |
+| `OWNER_EMAIL` | (opcional) único e-mail que pode virar dono numa instalação nova | O seu e-mail Google. Só importa antes do primeiro login: depois a linha `owner` já existe |
 
 **Ver quais existem na nuvem** (mostra só os nomes):
 
@@ -160,6 +161,19 @@ npm run check
 
 O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js` e `src/*.js`, e acusa erro de sintaxe e acento corrompido.
 
+### Testes de unidade (sempre; entram no deploy)
+
+```powershell
+npm test
+```
+
+Ficam em `tools/test/` e usam o `node:test` do próprio Node, sem dependências:
+- `merge3.test.mjs`: o merge de 3 vias de `public/api.js` (lido entre os marcadores `// <merge3>` e `// </merge3>`; mantenha os marcadores);
+- `bank.test.mjs`: pareamento de transferências (`pairTransfers`);
+- `worker.test.mjs`: proteções do Worker que não dependem do D1 (origem, sair por POST, cookie malformado).
+
+O `npm run deploy` roda build, check e esses testes antes de publicar; se algum falhar, nada vai para o ar.
+
 ### Ponta a ponta com navegador (Estudos)
 
 `tools/dev/` tem as ferramentas usadas nos testes:
@@ -167,6 +181,7 @@ O `check` compila sem rodar os scripts de `public/index.html`, `api.js`, `sw.js`
 - `gen-data.cjs`: 900 cards simulados, 2 baralhos e 120 dias de histórico;
 - `teste-estudos.mjs`: um roteiro que passa por estatísticas, ajuste do FSRS, escrever a resposta, desfazer, recomeçar e a tela de celular.
 - `teste-zzz.mjs`: roteiro completo do hub ZZZ (catálogo, edição de agentes/discos/motores, equipes/sinergia/rotina de farm para Tarefas, planejador de tiros, relatório, quadro em Hoje, Ctrl K e celular 390 px). Espera um banco local sem dados da HoYoLAB.
+- `teste-p0.mjs`: as correções P0 da revisão técnica (id/cor maliciosos, rótulo escapado, conta fixa leva os lançamentos, imagem quebrada do ZZZ, save recusado com aviso, sair por POST). Substitui baralhos, contas fixas e lançamentos do banco **local**.
 - `teste-zzz-sync.mjs`: sincroniza o banco local com a conta real da HoYoLAB (segredos do `.dev.vars`) e confere tudo o que vem da conta: banners, eventos, temporadas, Bangboos, motores do histórico, bateria e diárias, planejador sem campos manuais, formulário de equipe com ★, agente travado e celular 390 px.
 
 1. Gere os dados simulados:
