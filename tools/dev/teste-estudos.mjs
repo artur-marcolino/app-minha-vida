@@ -15,11 +15,11 @@ await c.size(1280, 900, false, 1);
 await c.go(O + '/auth/dev'); await c.sleep(1200);
 // grava os dados simulados direto no servidor local e recarrega
 window_put: {
-  const r = await c.js(`(async()=>{const D=${sim};const at=Date.now();const out=[];for(const m of ['decks','cards','revlog','hist']){const r=await fetch('/api/docs/'+m,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({items:D[m],at})});out.push(m+':'+r.status)}localStorage.removeItem('minhavida');localStorage.removeItem('mv.base');localStorage.removeItem('mv.queue');return out.join(' ')})()`);
+  const r = await c.js(`(async()=>{const D=${sim};const at=Date.now();const out=[];for(const m of ['decks','cards','revlog','hist']){const r=await fetch('/api/docs/'+m,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({items:D[m],at})});out.push(m+':'+r.status)}await MVStore.clear();return out.join(' ')})()`);
   console.log('PUT', r);
 }
 await c.js(`location.hash='estudos';1`); await c.send('Page.reload'); await c.sleep(3500);
-const st = () => c.js(`JSON.parse(localStorage.getItem('minhavida'))`);
+const st = () => c.js(`MVStore.get('minhavida')`);
 let s = await st();
 console.log('carregou: cards', s.cards.length, 'hist', s.hist.length, 'revlog', s.revlog.length);
 await c.click('[data-act=stab][data-v=stats]'); await c.sleep(900);
@@ -44,7 +44,7 @@ console.log('ajuste (antes):', await c.js(`document.querySelector('.sopt').inner
 const t0 = Date.now();
 await c.click('[data-act=sopt]'); await c.sleep(300);
 console.log('durante:', await c.js(`document.querySelector('.sopt').innerText.replace(/\\s+/g,' ')`));
-for (let i = 0; i < 120; i++) { await c.sleep(500); if (await c.js(`!!JSON.parse(localStorage.getItem('minhavida')).hist.find(x=>x.id==='_w')||!document.querySelector('.sopb')`)) break; }
+for (let i = 0; i < 120; i++) { await c.sleep(500); if (await c.js(`!!MVStore.get('minhavida').hist.find(x=>x.id==='_w')||!document.querySelector('.sopb')`)) break; }
 await c.sleep(400);
 console.log(`ajuste levou ~${((Date.now() - t0) / 1000).toFixed(1)} s | toast:`, await c.js(`[...document.querySelectorAll('.toast')].map(t=>t.innerText.replace(/\\s+/g,' ')).join(' / ')`));
 s = await st(); const w = s.hist.find(x => x.id === '_w');
@@ -63,7 +63,7 @@ console.log('ligou escrever:', await c.js(`({inp:!!document.querySelector('#sty'
 await c.type('minha tentativa'); await c.key('Enter'); await c.sleep(400);
 console.log('mostrou:', await c.js(`({me:document.querySelector('.tyme')?.innerText.replace(/\\s+/g,' '),sug:!!document.querySelector('.sgb.sug'),sa:!!document.querySelector('.sa'),veredito:!!document.querySelector('.tyv')})`));
 await c.shot('t46-write');
-const cur = await c.js(`(()=>{const q=document.querySelector('.stdy .sq').innerText;const n=JSON.parse(localStorage.getItem('minhavida')).cards.find(n=>n.f===q);return n&&n.id})()`);
+const cur = await c.js(`(()=>{const q=document.querySelector('.stdy .sq').innerText;const n=MVStore.get('minhavida').cards.find(n=>n.f===q);return n&&n.id})()`);
 const before = (await st()).hist.find(x => x.id === cur + '.0')?.h.length || 0;
 await c.key('Enter'); await c.sleep(500);
 await c.js(`flushSaves();1`); await c.sleep(300);

@@ -35,7 +35,14 @@ Nenhum segredo fica no código nem no git.
 | `HOYOLAB_LTUID` | ID da conta HoYoLAB (`ltuid_v2`) para sincronizar o ZZZ | Cookies de `hoyolab.com` (DevTools → Application → Cookies) |
 | `HOYOLAB_LTOKEN` | Token de sessão HoYoLAB (`ltoken_v2`) — trate como senha | Mesmo lugar (trocar quando expirar) |
 | `ZZZ_UID` | Sua UID de Zenless Zone Zero (10 dígitos global) | Perfil dentro do jogo ou Battle Chronicle |
+| `TOKEN_ENC_KEY` | (opcional, recomendado) chave que cifra os tokens do Google no D1 (AES-256-GCM) | Gerada por você, aleatória (veja o comando abaixo da tabela). Se for trocada ou apagada, basta conectar a agenda de novo |
 | `OWNER_EMAIL` | (opcional) único e-mail que pode virar dono numa instalação nova | O seu e-mail Google. Só importa antes do primeiro login: depois a linha `owner` já existe |
+
+**Criar a `TOKEN_ENC_KEY`** sem que a chave apareça na tela (gera 48 bytes aleatórios e manda direto para a Cloudflare):
+
+```powershell
+$b=New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) | npx wrangler secret put TOKEN_ENC_KEY
+```
 
 **Ver quais existem na nuvem** (mostra só os nomes):
 
@@ -172,7 +179,7 @@ Ficam em `tools/test/` e usam o `node:test` do próprio Node, sem dependências:
 - `bank.test.mjs`: pareamento de transferências (`pairTransfers`);
 - `worker.test.mjs`: proteções do Worker que não dependem do D1 (origem, sair por POST, cookie malformado).
 
-O `npm run deploy` roda build, check e esses testes antes de publicar; se algum falhar, nada vai para o ar.
+O `npm run deploy` roda build, check e esses testes antes de publicar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`) roda o mesmo a cada push e ainda confere se o `public/index.html` do commit é o que o build gera.
 
 ### Ponta a ponta com navegador (Estudos)
 
@@ -182,6 +189,7 @@ O `npm run deploy` roda build, check e esses testes antes de publicar; se algum 
 - `teste-estudos.mjs`: um roteiro que passa por estatísticas, ajuste do FSRS, escrever a resposta, desfazer, recomeçar e a tela de celular.
 - `teste-zzz.mjs`: roteiro completo do hub ZZZ (catálogo, edição de agentes/discos/motores, equipes/sinergia/rotina de farm para Tarefas, planejador de tiros, relatório, quadro em Hoje, Ctrl K e celular 390 px). Espera um banco local sem dados da HoYoLAB.
 - `teste-p0.mjs`: as correções P0 da revisão técnica (id/cor maliciosos, rótulo escapado, conta fixa leva os lançamentos, imagem quebrada do ZZZ, save recusado com aviso, sair por POST). Substitui baralhos, contas fixas e lançamentos do banco **local**.
+- `teste-p1.mjs`: a fase P1 (migração do localStorage para o IndexedDB, sincronização delta, busca sem recriar o campo, nenhuma violação de CSP, cache de imagens do service worker, "Sair de todos os aparelhos"). Encerra a sessão local no fim.
 - `teste-zzz-sync.mjs`: sincroniza o banco local com a conta real da HoYoLAB (segredos do `.dev.vars`) e confere tudo o que vem da conta: banners, eventos, temporadas, Bangboos, motores do histórico, bateria e diárias, planejador sem campos manuais, formulário de equipe com ★, agente travado e celular 390 px.
 
 1. Gere os dados simulados:
@@ -215,7 +223,7 @@ Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.Co
 Remove-Item -Recurse -Force tools\dev\edge-perfil
 ```
 
-Use o `cdp.mjs` para escrever outros roteiros. Funções declaradas com `function` no app são acessíveis pelo `c.js(...)` (ex.: `sOpen('id')`, `wNow()`); já `const`/`let` de dentro do bloco do app (`S`, `ui`, `FW`) não são.
+Use o `cdp.mjs` para escrever outros roteiros. Funções declaradas com `function` no app são acessíveis pelo `c.js(...)` (ex.: `sOpen('id')`, `wNow()`); já `const`/`let` de dentro do bloco do app (`S`, `ui`, `FW`) não são. O estado salvo no aparelho se lê com `MVStore.get('minhavida')`.
 
 ## Zenless Zone Zero (ZZZ): como atualizar a cada versão nova do jogo
 

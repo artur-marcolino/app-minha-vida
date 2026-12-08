@@ -830,6 +830,7 @@ kbd{font:600 11px/1 Inter,system-ui,sans-serif;color:var(--ink3);border:.5px sol
 .zzz-bitem{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:12px;background:rgb(255 255 255/.05);border:.5px solid var(--line);cursor:pointer;color:inherit;text-align:left}
 .zzz-bitem:hover{background:rgb(255 255 255/.09)}
 form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
+.part{display:contents}
 .zzz-ikbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:rgb(4 8 26/.36);border:.5px solid var(--line);margin-bottom:14px}
 .zzz-ikbar input[type=number]{width:78px;min-height:38px;text-align:center;font-weight:700;padding:4px 8px}
 .zzz-dhead{display:flex;gap:16px;align-items:flex-start}
@@ -1374,9 +1375,11 @@ function samples(){
 
 /* ---------- storage: account (db) when available, this browser otherwise ---------- */
 const local={
- load(){try{const r=localStorage.getItem('minhavida');return r?JSON.parse(r):null}catch(e){return null}},
- save(){try{localStorage.setItem('minhavida',JSON.stringify(S))}catch(e){storageWarn()}}
+ load(){try{if(window.MVStore){const v=MVStore.get('minhavida');return v&&typeof v==='object'?v:null}const r=localStorage.getItem('minhavida');return r?JSON.parse(r):null}catch(e){return null}},
+ // antes de carregar (booted) não grava: senão o estado vazio do começo apagaria o que está guardado
+ save(){if(!booted)return;if(window.MVStore){MVStore.set('minhavida',S);return}try{localStorage.setItem('minhavida',JSON.stringify(S))}catch(e){storageWarn()}}
 };
+var booted=false;
 const writing={},dirty={};
 async function pushDoc(mod){
  if(!backend)return;
@@ -1389,7 +1392,7 @@ async function pushDoc(mod){
 }
 const timers={},pend=new Set();
 /* ms: quanto esperar antes de enviar; no estudo são 5 s, para não mandar o baralho inteiro a cada resposta */
-function save(mod,ms){local.save();clearTimeout(timers[mod]);pend.add(mod);timers[mod]=setTimeout(()=>{pend.delete(mod);pushDoc(mod)},ms>600?ms:600)}
+function save(mod,ms){if(mod==='zzz')zIdx=null;local.save();clearTimeout(timers[mod]);pend.add(mod);timers[mod]=setTimeout(()=>{pend.delete(mod);pushDoc(mod)},ms>600?ms:600)}
 function flushSaves(){for(const m of [...pend]){clearTimeout(timers[m]);pend.delete(m);pushDoc(m)}}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSaves()});
 addEventListener('pagehide',flushSaves);
@@ -1539,8 +1542,8 @@ V.notas=()=>{
  const nada=q?empty('Nenhuma nota encontrada.','sleepy'):g?empty(`Nenhuma nota em ${esc(g.name)} ainda.`,'sleepy')+`<button type="button" class="btn sm" data-act="newnote">${ic('plus')}Nota neste grupo</button>`:empty('Nenhuma nota ainda.','sleepy');
  const sel=cur?`<span class="gsel">${gdot(cg?cg.color:'ink3')}<select id="ngsel" aria-label="Grupo da nota"><option value="">Sem grupo</option>${G.map(x=>`<option value="${x.id}"${cur.grp===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Novo grupo…</option></select></span>`:'';
  return `<div class="wrap">${ph('Notas',`${S.notes.length} ${pl(S.notes.length,'nota')}${G.length?` · ${G.length} ${pl(G.length,'grupo')}`:''} · salvam sozinhas enquanto você escreve`,`<button class="btn pri dk" data-act="newnote">${ic('plus')}Nota</button>`)}
- <div class="notes ${cur?'open':''}"><div class="nlist"><input type="search" id="nq" placeholder="Buscar nas notas" value="${esc(ui.q)}" aria-label="Buscar nas notas">${chips}${head}
- ${list.map(item).join('')||nada}</div>
+ <div class="notes ${cur?'open':''}"><div class="nlist"><input type="search" id="nq" placeholder="Buscar nas notas" value="${esc(ui.q)}" aria-label="Buscar nas notas"><div id="nres" class="part">${chips}${head}
+ ${list.map(item).join('')||nada}</div></div>
  <section class="card editor" style="--c:var(--lav)">${cur?`<div class="etools"><button class="btn sm back" data-act="closenote">${ic('left')}Notas</button>${sel}<button class="btn sm" data-act="pin">${cur.pinned?'Desafixar':'<span>Fixar<span class="dk"> no Hoje</span></span>'}</button><button class="btn sm" data-act="copynote">Copiar</button><button class="btn sm danger" data-act="delnote" style="margin-left:auto">Excluir</button></div>
  <input class="title" type="text" id="ntitle" value="${esc(cur.title)}" placeholder="Título" aria-label="Título da nota"><textarea id="nbody" placeholder="Escreva aqui..." aria-label="Texto da nota">${esc(cur.body)}</textarea><span class="meta">Editada ${new Date(cur.updated).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span>`:empty('Escolha uma nota ou crie uma nova.')}</section></div></div>`;
 };
@@ -2551,9 +2554,9 @@ function sBrowse(){
  const lim=ui.cn||100;
  const rows=L.slice(0,lim).map(n=>{const d=deckOf(n)||{},s=nState(n),k=(n.c||[]).length;
   return `<button type="button" class="crow" data-act="cedit" data-id="${n.id}"><span class="cft"><span class="ttl">${esc(trunc(plain(n.f)))}</span><span class="meta">${esc(trunc(plain(n.b)))||'&nbsp;'}</span></span><span class="cside">${n.fl?ic('hoje','cfl'):''}<span class="chip">${TYL[n.t]||'Básico'}${k>1?` · ${k} cards`:''}</span><span class="cst ${s[1]}">${s[0]}</span><span class="cdk">${gdot(d.color||'mint')}${esc(d.name||'')}</span></span></button>`}).join('');
- return sec('Cards',`<span class="cnt">${L.length}</span>`,`<div class="cbar"><div class="srch">${ic('search')}<input type="search" id="cq" value="${esc(ui.cq||'')}" placeholder="Buscar nos cards e etiquetas" autocomplete="off" aria-label="Buscar nos cards"></div><select id="cdk" aria-label="Baralho"><option value="">Todos os baralhos</option>${S.decks.map(d=>`<option value="${d.id}"${d.id===dk?' selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
- <div class="chips cflt">${CFL.map(([v,l])=>`<button type="button" class="chip" data-act="cflt" data-v="${v}" aria-pressed="${f===v}">${l}</button>`).join('')}</div>
- <div class="clist">${rows||empty(q||f!=='all'?'Nenhum card com esse filtro.':'Nenhum card ainda.')}</div>${L.length>lim?`<button type="button" class="btn sm" data-act="cmore" style="margin:10px 10px 0">Mostrar mais (${L.length-lim})</button>`:''}`,'mint','fspan');
+ return sec('Cards',`<span class="cnt" id="ccnt">${L.length}</span>`,`<div class="cbar"><div class="srch">${ic('search')}<input type="search" id="cq" value="${esc(ui.cq||'')}" placeholder="Buscar nos cards e etiquetas" autocomplete="off" aria-label="Buscar nos cards"></div><select id="cdk" aria-label="Baralho"><option value="">Todos os baralhos</option>${S.decks.map(d=>`<option value="${d.id}"${d.id===dk?' selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+ <div id="cres" class="part"><div class="chips cflt">${CFL.map(([v,l])=>`<button type="button" class="chip" data-act="cflt" data-v="${v}" aria-pressed="${f===v}">${l}</button>`).join('')}</div>
+ <div class="clist">${rows||empty(q||f!=='all'?'Nenhum card com esse filtro.':'Nenhum card ainda.')}</div>${L.length>lim?`<button type="button" class="btn sm" data-act="cmore" style="margin:10px 10px 0">Mostrar mais (${L.length-lim})</button>`:''}</div>`,'mint','fspan');
 }
 
 /* ---------- baralho: resumo, opções, excluir ---------- */
@@ -3051,12 +3054,15 @@ function zCfg(create){
  if(!c&&create){c={id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};S.zzz.push(c)}
  return c||{id:'cfg',interKnot:50,uid:'',bat:180,batAt:Date.now(),cafe:true,syncAt:0,syncErr:'',gacha:{poly:0,tapes:0,pity:0,guar:false,pityW:0,guarW:false,alvo:''},wish:[],inv:{},pulls:[]};
 }
-function zAgRec(aid){return S.zzz.find(x=>x.id==='ag:'+aid)||null}
-function zWpRec(wid){return S.zzz.find(x=>x.id==='wp:'+wid)||null}
+// Índice dos itens do ZZZ por id. Refeito quando a lista muda (outra lista, outro tamanho) ou a cada render/save.
+var zIdx=null;
+function zIx(){if(!zIdx||zIdx.src!==S.zzz||zIdx.n!==S.zzz.length)zIdx={src:S.zzz,n:S.zzz.length,m:new Map(S.zzz.map(x=>[x.id,x]))};return zIdx.m}
+function zAgRec(aid){return zIx().get('ag:'+aid)||null}
+function zWpRec(wid){return zIx().get('wp:'+wid)||null}
 function zTeams(){return S.zzz.filter(x=>x.tipo==='tm')}
 function zOwnedAgs(){return S.zzz.filter(x=>x.tipo==='ag'&&x.owned)}
 function zOwnedWps(){return S.zzz.filter(x=>x.tipo==='wp'&&x.owned)}
-function zBbRec(bid){return S.zzz.find(x=>x.id==='bb:'+bid)||null}
+function zBbRec(bid){return zIx().get('bb:'+bid)||null}
 function zOwnedBbs(){return S.zzz.filter(x=>x.tipo==='bb'&&x.owned)}
 /* Calendário lido da conta na HoYoLAB (banners, eventos com Policromos, temporadas) */
 function zCal(){return S.zzz.find(x=>x.id==='cal')||null}
@@ -3171,9 +3177,10 @@ function zRenderBanners(onlyActive){
  if(next.length)h+=`<h3 style="margin-top:14px">Próxima fase</h3><div class="zzz-ban">${next.map(x=>zBannerCard(x.b,x.s,alvo)).join('')}</div>`;
  return h||empty(zCal()?.banners?.length?'Nenhum banner ativo ou anunciado agora.':'Nenhum banner cadastrado em banners.json para esta data.','sleepy');
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInterval(zTick);else if(route()==='zzz')zStartTick()});
 function zStartTick(){
  clearInterval(zTick);
- if(route()!=='zzz')return;
+ if(route()!=='zzz'||document.hidden)return;
  zTick=setInterval(()=>{
   if(route()!=='zzz'){clearInterval(zTick);return}
   const now=Date.now();
@@ -3802,7 +3809,7 @@ function zBatWeekCard(){
  `,'amber','fspan');
 }
 function zTodayCard(){
- if(ZD.st==='idle')zInit();
+ if(ZD.st==='idle'&&S.zzz.length&&!zTodayCard.q){zTodayCard.q=1;(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{zTodayCard.q=0;if(ZD.st==='idle')zInit()},{timeout:2500})}
  zAutoNote();
  const now=Date.now(),bat=zBatteryState(now);
  const active=ZD.st==='ok'?zBanners().map(b=>({b,s:zBannerStatus(b,now)})).filter(x=>x.s.st==='ativo').sort((a,b)=>a.s.ms-b.s.ms):[];
@@ -3897,8 +3904,8 @@ function zAgentesView(){
   <select id="z-ael" aria-label="Atributo"><option value="">Atributo</option>${els.map(([id,e])=>`<option value="${id}"${zUi.el===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
   <select id="z-aesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.esp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
  </div>
- <p class="meta" style="margin:0 0 10px">Mostrando ${list.length} agentes · teto atual para Inter-Knot ${cfg.interKnot||50}: <b>Nv. ${cap.nivelMax}</b>. Toque em um agente para editar nível, habilidades, núcleo e motor.</p>
- ${list.length?`<div class="zzz-grid">${list.map(a=>zAgCard(a,zAgRec(a.id),cap)).join('')}</div>`:empty('Nenhum agente combina com esses filtros.','sleepy')}`;
+ <div id="zares" class="part"><p class="meta" style="margin:0 0 10px">Mostrando ${list.length} agentes · teto atual para Inter-Knot ${cfg.interKnot||50}: <b>Nv. ${cap.nivelMax}</b>. Toque em um agente para editar nível, habilidades, núcleo e motor.</p>
+ ${list.length?`<div class="zzz-grid">${list.map(a=>zAgCard(a,zAgRec(a.id),cap)).join('')}</div>`:empty('Nenhum agente combina com esses filtros.','sleepy')}</div>`;
 }
 function zMotoresView(){
  const q=norm(zUi.wq),esps=Object.entries(ZD.dados.especialidades);
@@ -3926,7 +3933,7 @@ function zMotoresView(){
   <select id="z-wesp" aria-label="Especialidade"><option value="">Especialidade</option>${esps.map(([id,e])=>`<option value="${id}"${zUi.wesp===id?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>
   <select id="z-wcat" aria-label="Como obter"><option value="">Obtenção</option>${cats.map(c=>`<option value="${esc(c)}"${zUi.wcat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
  </div>
- <p class="meta" style="margin:0 0 10px">Mostrando ${list.length} motores (W-Engines). Toque para ver a passiva, forma de obtenção e cadastrar nível/refinamento.</p>
+ <div id="zwres" class="part"><p class="meta" style="margin:0 0 10px">Mostrando ${list.length} motores (W-Engines). Toque para ver a passiva, forma de obtenção e cadastrar nível/refinamento.</p>
  ${list.length?`<div class="zzz-grid">${list.map(w=>{
   const rec=zWpRec(w.id),own=!!(rec&&rec.owned),obt=ZD.obt[w.id],rkCol=ZRK_COL[w.rank]||'#aab6ec';
   return `<button type="button" class="zzz-card${own?' owned':''}" style="--ec:${rkCol};--rk:${rkCol}" data-act="zwp" data-id="${w.id}">
@@ -3938,7 +3945,7 @@ function zMotoresView(){
     ${own?`<span class="zzz-badge cap">Nv. ${rec.lv||1}</span><span class="zzz-badge">Ref. ${rec.ref||1}</span>${rec.obt>1?`<span class="zzz-badge">${rec.obt} cópias</span>`:''}`:''}
     ${obt?`<span class="zzz-badge obt">${esc(obt.cat)}</span>`:''}
    </div>
-  </button>`}).join('')}</div>`:empty('Nenhum motor encontrado com esses filtros.','sleepy')}`;
+  </button>`}).join('')}</div>`:empty('Nenhum motor encontrado com esses filtros.','sleepy')}</div>`;
 }
 function zOpenAg(aid){
  const a=ZD.agMap[aid];if(!a)return;
@@ -4048,6 +4055,7 @@ function navHTML(keys,mobile){
 }
 function render(){
  const r=route();
+ zIdx=null;
  document.documentElement.style.setProperty('--tint',ROUTES.find(x=>x[0]===r)[3]);
  $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  $('#tbar').innerHTML=navHTML(TABS,true);
@@ -4057,6 +4065,15 @@ function render(){
  if(r==='estudos')requestAnimationFrame(drawStudy);
  if(r==='zzz')zStartTick();else clearInterval(zTick);
  if(keep&&$('#'+keep))$('#'+keep).focus();
+}
+
+/* Atualiza só pedaços da tela (o resultado de uma busca), sem recriar o campo onde se está digitando:
+   o teclado do celular não fecha, a composição de acentos não se perde e a tela não pisca. */
+function renderPart(sels){
+ const tmp=document.createElement('div');tmp.innerHTML=V[route()]();
+ const pairs=sels.map(s=>[$('#main').querySelector(s),tmp.querySelector(s)]);
+ if(pairs.some(([a,b])=>!a||!b)){render();return}
+ for(const [a,b] of pairs)a.replaceWith(b);
 }
 
 /* ---------- dialogs and sheets ---------- */
@@ -4200,7 +4217,7 @@ function prefsDlg(){
  <div class="prow"><span>Google Agenda</span><span>${G.st==='ok'?'conectado':G.st==='off'?'indisponível':G.st==='ask'?'<button type="button" class="btn sm" data-act="gask">Conectar</button>':'com aviso'}</span></div>
  <div class="prow"><span>Banco (Pluggy)</span><span>${B.at?'sincronizado '+relTime(B.at):'ainda não sincronizado'}</span></div>
  <div class="prow"><span>Conta</span><span>${esc((MV.me()||{}).email||'')}</span></div>
- <div class="btns">${MV.canInstall()?'<button type="button" class="btn" data-act="install">Instalar app</button>':''}<button type="button" class="btn" data-act="logout">Sair da conta</button></div>
+ <div class="btns">${MV.canInstall()?'<button type="button" class="btn" data-act="install">Instalar app</button>':''}<button type="button" class="btn" data-act="logout">Sair da conta</button><button type="button" class="btn" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">Sair de todos os aparelhos</button></div>
  <div class="btns"><button type="button" class="btn" data-act="backup">${ic('bk')}Backup</button><button type="button" class="btn" data-act="import">${ic('imp')}Importar extrato</button>${hasEx()?'<button type="button" class="btn danger" data-act="clearex">Apagar exemplos</button>':''}<span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Mascote e ajustes');
 }
 function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const Z=320,c=document.createElement('canvas');c.width=Z;c.height=Z;const x=c.getContext('2d'),s=Math.max(Z/img.width,Z/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(Z-w)/2,h>Z?-(h-Z)*.06:(Z-h)/2,w,h);URL.revokeObjectURL(u);let d=c.toDataURL('image/webp',.84);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
@@ -4365,6 +4382,7 @@ document.addEventListener('click',e=>{
  if(a==='backup')return backupDlg();
  if(a==='gask'){MV.login();return}
  if(a==='logout')return MV.logout();
+ if(a==='logoutall'){const b=e.target.closest('[data-act]');if(b.dataset.armed){MV.logout(true);return}b.dataset.armed='1';const t=b.textContent;b.textContent='Toque de novo para sair de todos';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t;b.classList.remove('danger')}},4000);return}
  if(a==='install')return MV.install().then(r=>{if(r==='ios')toast('No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.')});
  if(a==='gview'){const ev=G.ev.find(x=>x.id===id);if(!ev)return;
   const ro=ev.canEdit?'':'disabled';
@@ -4558,12 +4576,12 @@ document.addEventListener('input',e=>{
  if(id==='ckq'){ck.i=0;ckRender(e.target.value);return}
  if(id==='hisq'){hFind(e.target);return}
  if(id==='f-name'&&e.target.closest('[data-form=habit],[data-form=deck]')){hPv(e.target.closest('form'));return}
- if(id==='cq'){ui.cq=e.target.value;ui.cn=100;const pos=e.target.selectionStart;render();const q=$('#cq');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}return}
- if(id==='z-aq'||id==='z-wq'){const k=id==='z-aq'?'q':'wq';zUi[k]=e.target.value;const pos=e.target.selectionStart;render();const q=$('#'+id);if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}return}
+ if(id==='cq'){ui.cq=e.target.value;ui.cn=100;renderPart(['#cres','#ccnt']);return}
+ if(id==='z-aq'||id==='z-wq'){const k=id==='z-aq'?'q':'wq';zUi[k]=e.target.value;renderPart([id==='z-aq'?'#zares':'#zwres']);return}
  if(id==='simpt'){clearTimeout(impT);impT=setTimeout(sImpPv,250);return}
  if(id==='simpn'){e.target.dataset.touched=1;return}
  if(id==='f-desc'){const f=e.target.form,c=$('#f-cat');if(f&&f.dataset.new&&c&&!c.dataset.touched){const ty=(f.querySelector('input[name=type]:checked')||{}).value||'out';c.value=autoCat(e.target.value,ty)}return}
- if(id==='nq'){ui.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#nq');q.focus();q.setSelectionRange(pos,pos);return}
+ if(id==='nq'){ui.q=e.target.value;renderPart(['#nres']);return}
  if(id==='ntitle'||id==='nbody'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;n[id==='ntitle'?'title':'body']=e.target.value;n.updated=Date.now();delete n.ex;clearTimeout(nT);nT=setTimeout(()=>save('notes'),400);
   const li=document.querySelector(`.nitem[data-id="${n.id}"]`);if(li){li.querySelector('.ttl').textContent=(n.pinned?'★ ':'')+(n.title||'Sem título');const fl=li.querySelector('.fl');if(fl)fl.textContent=n.body.split('\n')[0]||'Vazia'}}
 });
@@ -4658,8 +4676,11 @@ addEventListener('hashchange',()=>{if(SQ)sClose(true);go(()=>{render();$('#main'
 addEventListener('popstate',()=>{if(SQ)sClose(true)});
 
 /* ---------- start ---------- */
+// Os dados deste aparelho ficam no IndexedDB (via MVStore da ponte); a leitura termina antes do primeiro desenho.
+(window.MVStore?MVStore.ready:Promise.resolve()).then(()=>{
 const saved=local.load();
 if(saved&&CORE.every(m=>Array.isArray(saved[m])))S=saved;else S=samples();
+booted=true;
 fixS();fixNG();
 render();
 const autoBank=()=>{const me=MV.me();if(mcp&&me&&me.bank&&Date.now()-(B.at||0)>3*36e5)pSync(false)};
@@ -4669,6 +4690,7 @@ let lastLoad=Date.now();
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState!=='visible'||!backend||MV.busy()||Date.now()-lastLoad<30000||$('#layer').firstElementChild||document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return;
  lastLoad=Date.now();connect().then(autoBank);
+});
 });
 }
 </script>

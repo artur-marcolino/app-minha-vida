@@ -11,7 +11,7 @@
 │ api.js  ponte → /api, fila offline├───────►│  /hooks/*  aviso da Pluggy              │
 │         merge de 3 vias, login    │ cookie │  cron      banco a cada 4 h             │
 │ sw.js   cache do app (offline)    │  mv_s  │  assets    serve public/                │
-│ localStorage: cópia de tudo       │        │        │                                │
+│ IndexedDB: cópia de tudo          │        │        │                                │
 └───────────────────────────────────┘        │   D1 "minha-vida": owner, sessions,     │
                                              │                    docs, kv             │
                                              └────────┬───────────────┬────────────────┘
@@ -64,7 +64,7 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 - Diálogos e folhas vão para `#layer`.
 
 **Como salva:**
-- `save(mod, ms)` grava tudo no `localStorage` (`minhavida`) na hora.
+- `save(mod, ms)` grava tudo no aparelho (`minhavida` no IndexedDB, pelo `MVStore` da ponte; gravações seguidas são juntadas em 250 ms e forçadas ao esconder ou fechar a página).
 - Depois de `ms` (mínimo 600 ms; 5 s durante o estudo), `pushDoc(mod)` envia `{items, at}` para o servidor via `backend.col.doc(mod).set(...)`. O doc `notes` também leva `groups`.
 - `flushSaves()` envia o que estiver pendente ao esconder ou fechar a página.
 
@@ -73,11 +73,12 @@ Se você mudar um desses trechos em `src/app.html`, o build avisa e você ajusta
 | Peça | O que faz |
 |---|---|
 | `ready` | `GET /api/me`. Sem internet, usa o último `mv.me` salvo. Com 401, `null` (mostra a tela de login). |
-| `window.claude.use('db')` | `collection().doc(mod).get()` lê de `GET /api/docs` (todos os módulos numa ida, cache de 2 s). `set(obj)` põe o JSON na **fila** (`mv.queue`) e chama `flush()`. |
+| `MVStore` | Armazenamento do aparelho em IndexedDB (banco `minhavida`, tabela `kv`): `minhavida`, `mv.queue`, `mv.base`, `mv.rej.`. Lê tudo para a memória ao abrir (`MVStore.ready`, que o app espera antes do primeiro desenho); `get` é imediato e `set` grava em segundo plano. Na primeira vez migra essas chaves do localStorage e as apaga de lá. Sem IndexedDB, usa o localStorage. |
+| `window.claude.use('db')` | `collection().doc(mod).get()` lê de `GET /api/docs` (cache de 2 s) mandando `x-have` com a versão que o aparelho já tem de cada módulo: o servidor só devolve os que mudaram e o resto sai da cópia em `mv.base`. `set(obj)` põe o JSON na **fila** (`mv.queue`) e chama `flush()`. |
 | Fila offline | Guarda o **último** estado de cada módulo. `flush()` envia um por um. Sem internet ou com 5xx/401, para e tenta de novo no evento `online`. Erros 4xx definitivos descartam o item. |
 | Versões (`rev`) | Cada doc tem `rev` no D1. O `PUT` manda `x-base-rev` (a versão em que este aparelho se baseou). Se outro aparelho ou o servidor gravou antes, volta **409** com o doc atual. |
 | `merge3(base, meu, deles, chave, {mod, nb})` | Junta as duas versões. Listas de itens com `id` são juntadas item a item: criado lá entra, apagado aqui continua apagado, editado nos dois lados vale o deste aparelho campo a campo. Só as listas simples que são conjuntos (`h`, `skip`, `tags`, `days`) juntam adições e remoções; `sk` junta posição por posição; os contadores do `revlog` (`n`, `a`, `t`, `nw`, `rv`, `rok`, `ry`, `ryok`) somam o que cada aparelho acrescentou; qualquer outra lista (pesos `w`, `ags`) vale inteira, a deste aparelho. Sem a base guardada (`nb`), junta os dois lados sem perder nada do outro (contador usa o maior). Depois dispara `mv:merged`, e o app troca `S[mod]` e redesenha. |
-| `mv.base` | Cópia do doc na versão-base (até 400 KB por módulo), para o merge. |
+| `mv.base` | Cópia do doc na versão-base (até 1,9 MB por módulo), para o merge e para a sincronização delta. |
 | `use('mcp')` | `callTool('Google Calendar', ...)` vai para `POST /api/tool/gcal/<tool>`, e `callTool('host:pluggy', ...)` vai para `/api/tool/bank/<tool>`. `watchTool` refaz a chamada a cada 5 min com a tela visível e guarda a última resposta em `mv.wcache.*`. |
 | `MV` | `me()`, `busy()`, `install()`, `login()`, `logout(all)` (POST em `/auth/logout` ou `/auth/logout-all`, depois limpa `minhavida*` e `mv.*` do navegador), `rejected()` / `dropRejected(mod)` (saves recusados de vez pelo servidor, guardados em `mv.rej.<mod>`), `bankSync()`, `rates()`. |
 | Avisos para o app | `mv:storage` (o `localStorage` lotou), `mv:rejected` (o servidor recusou um save de vez: 400/413). O app mostra o aviso, e `connect()` não sobrescreve o módulo recusado até um save dele dar certo. |
@@ -151,10 +152,11 @@ O `api.bcb.gov.br` e o `olinda.bcb.gov.br` recusam (403) pedidos vindos da Cloud
 ## Offline e cache (`public/sw.js`)
 
 - **Pré-cache:** `/`, `/api.js`, `/manifest.webmanifest` e os ícones.
-- **Páginas e arquivos do próprio site:** "rede primeiro" com limite de 4 s. Se a rede falhar ou demorar, usa o cache.
+- **Páginas e arquivos do próprio site:** "rede primeiro" com limite de 4 s. Se a rede falhar ou demorar, usa o cache; a resposta que chegar depois ainda atualiza o cache (`e.waitUntil`).
+- **Imagens (`/zzz/img/*`, `/icons/*`):** "cache primeiro" num cache próprio (`mv-img-1`) que sobrevive às publicações. O `_headers` também manda `Cache-Control: public, max-age=2592000` para elas.
 - **Google Fonts:** "cache primeiro".
 - **`/api/*` e `/auth/*`:** nunca passam pelo cache.
-- **Ao publicar:** a versão `V` nova faz o service worker apagar os caches antigos (`activate`). `_headers` impede o cache do próprio `sw.js` (`no-cache`), para o navegador sempre achar a versão nova.
+- **Ao publicar:** a versão `V` nova faz o service worker apagar os caches antigos (`activate`), menos o das imagens. `_headers` impede o cache do próprio `sw.js` (`no-cache`), para o navegador sempre achar a versão nova.
 
 ## Segurança: resumo
 
@@ -162,5 +164,7 @@ O `api.bcb.gov.br` e o `olinda.bcb.gov.br` recusam (403) pedidos vindos da Cloud
 - **Login:** OAuth com PKCE e `state`. O cookie é `HttpOnly; Secure; SameSite=Lax` e o D1 guarda só o hash da sessão.
 - **Banco:** **somente leitura**. O app nunca move dinheiro e só usa `GET` na Pluggy (além do `POST /auth` para obter a chave).
 - **Aviso da Pluggy:** o segredo vai no caminho da URL e é comparado com `timingSafeEqual`. Qualquer erro devolve 404 genérico.
-- **Cabeçalhos** (`public/_headers`): `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` sem câmera, microfone ou localização.
+- **Cabeçalhos** (`public/_headers`): `Content-Security-Policy` (só a própria origem, Google Fonts e as APIs do Banco Central; scripts e estilos embutidos ainda exigem `'unsafe-inline'` enquanto o app for um HTML só), `Strict-Transport-Security`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` sem câmera, microfone ou localização. As respostas da API (geradas pelo Worker) levam os mesmos cabeçalhos básicos e o HSTS.
+- **Tokens do Google:** com o segredo `TOKEN_ENC_KEY`, o access e o refresh token ficam cifrados no D1 (AES-256-GCM, prefixo `enc1:`). Tokens antigos em texto puro são cifrados na próxima leitura.
+- **Sessões:** "Sair de todos os aparelhos" (Mascote e ajustes) apaga todas as sessões; precisa de dois toques.
 - **Tela de entrada:** o app "não verificado" do Google aparece no login porque o projeto OAuth está em produção sem verificação. É esperado para uso pessoal.

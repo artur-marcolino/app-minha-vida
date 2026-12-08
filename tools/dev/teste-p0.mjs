@@ -52,11 +52,11 @@ try {
   // servidor recusa de vez (grande demais): aviso + cópia guardada no aparelho
   await c.js(`window.claude.use('db').then(db=>db.collection('x').doc('events').set({items:[{id:'e1',title:'x'.repeat(1950000)}],at:Date.now()})).catch(()=>{})`);
   await c.sleep(2500);
-  const rej = await c.js(`({ls:!!localStorage.getItem('mv.rej.events'),toast:document.querySelector('.toast')?.innerText||'',mv:Object.keys(MV.rejected())})`);
+  const rej = await c.js(`({ls:!!(MVStore.get('mv.rej.')||{}).events,toast:document.querySelector('.toast')?.innerText||'',mv:Object.keys(MV.rejected())})`);
   ok(rej.ls && rej.mv.includes('events') && /Não consegui salvar os compromissos/.test(rej.toast), 'Save recusado avisa e fica guardado (' + rej.toast.slice(0, 80) + ')');
   await c.js(`window.claude.use('db').then(db=>db.collection('x').doc('events').set({items:[],at:Date.now()}))`);
   await c.sleep(1500);
-  ok(await c.js(`!localStorage.getItem('mv.rej.events') && !Object.keys(MV.rejected()).length`), 'Save seguinte que deu certo limpa o aviso');
+  ok(await c.js(`!(MVStore.get('mv.rej.')||{}).events && !Object.keys(MV.rejected()).length`), 'Save seguinte que deu certo limpa o aviso');
 
   // sair: POST, encerra a sessão no servidor
   await c.js(`MV.logout()`);

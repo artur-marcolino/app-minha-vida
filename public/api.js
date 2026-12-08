@@ -41,22 +41,84 @@
      Cada módulo tem um número de versão. Ao gravar, o app diz em qual versão se baseou; se outro aparelho
      (ou a sincronização do banco no servidor) gravou antes, o servidor recusa e devolve o que está lá.
      Aí o app junta as duas coisas (o que você mudou aqui + o que mudou lá) e grava de novo. */
-  let queue = {}, bases = {}, rejected = {};
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith(REJ)) rejected[k.slice(REJ.length)] = JSON.parse(localStorage.getItem(k)); } catch (e) { }
-  try { queue = JSON.parse(localStorage.getItem(QUEUE) || '{}') || {}; } catch (e) { queue = {}; }
-  try { bases = JSON.parse(localStorage.getItem(BASE) || '{}') || {}; } catch (e) { bases = {}; }
   // Avisa o app quando o armazenamento deste aparelho lotou (o que não foi para a conta pode se perder ao fechar).
   const storageFull = what => { try { dispatchEvent(new CustomEvent('mv:storage', { detail: { what } })); } catch (x) { } };
-  const saveQueue = () => { try { localStorage.setItem(QUEUE, JSON.stringify(queue)); } catch (e) { storageFull('queue'); } };
+
+  /* ---------- armazenamento deste aparelho: IndexedDB ----------
+     Os dados grandes (o app inteiro, a fila offline, as bases do merge e os saves recusados) ficam no IndexedDB:
+     sem o limite de ~5 MB do localStorage e sem travar a tela a cada gravação. Tudo é lido para a memória ao abrir
+     (MVStore.ready); depois get() é imediato e set() grava em segundo plano, juntando gravações seguidas.
+     Na primeira vez, o que estava no localStorage é copiado para cá e apagado de lá.
+     Sem IndexedDB (navegador antigo, modo privado restrito), continua no localStorage. */
+  const BIG = ['minhavida', QUEUE, BASE, REJ];
+  const MVStore = (() => {
+    const mem = new Map(), dirty = new Set();
+    let db = null, timer = null, writing = Promise.resolve();
+    const lsGet = k => { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } };
+    const open = () => new Promise((res, rej) => {
+      const r = indexedDB.open('minhavida', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('bloqueado'));
+    });
+    const run = (mode, fn) => new Promise((res, rej) => {
+      const t = db.transaction('kv', mode), out = fn(t.objectStore('kv'));
+      t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error);
+    });
+    async function writeNow() {
+      clearTimeout(timer); timer = null;
+      const ks = [...dirty]; dirty.clear();
+      if (!ks.length) return writing;
+      if (!db) {
+        for (const k of ks) { try { if (mem.has(k)) localStorage.setItem(k, JSON.stringify(mem.get(k))); else localStorage.removeItem(k); } catch (e) { storageFull(k); } }
+        return writing;
+      }
+      writing = writing.then(() => run('readwrite', st => { for (const k of ks) mem.has(k) ? st.put(mem.get(k), k) : st.delete(k); }))
+        .catch(() => { for (const k of ks) dirty.add(k); storageFull(ks[0]); });
+      return writing;
+    }
+    const ready = (async () => {
+      try {
+        if (!self.indexedDB) throw new Error('sem IndexedDB');
+        db = await open();
+        const got = await run('readonly', st => { const out = {}; for (const k of BIG) { const r = st.get(k); r.onsuccess = () => { if (r.result !== undefined) out[k] = r.result; }; } return out; });
+        let moved = false;
+        for (const k of BIG) {
+          if (k in got) mem.set(k, got[k]);
+          else { const v = lsGet(k); if (v != null) { mem.set(k, v); dirty.add(k); moved = true; } } // veio do localStorage: migra
+        }
+        if (moved) { await writeNow(); if (!dirty.size) for (const k of BIG) try { localStorage.removeItem(k); } catch (e) { } }
+      } catch (e) {
+        db = null;
+        for (const k of BIG) { const v = lsGet(k); if (v != null) mem.set(k, v); }
+      }
+    })();
+    addEventListener('pagehide', () => { writeNow(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') writeNow(); });
+    return {
+      ready,
+      get: k => mem.has(k) ? mem.get(k) : null,
+      // ms: quanto esperar juntando gravações (padrão 250 ms; 0 = assim que possível)
+      set(k, v, ms) { mem.set(k, v); dirty.add(k); if (!timer) timer = setTimeout(writeNow, ms == null ? 250 : ms); },
+      remove(k) { mem.delete(k); dirty.add(k); if (!timer) timer = setTimeout(writeNow, 0); },
+      flush: writeNow,
+      async clear() { mem.clear(); dirty.clear(); clearTimeout(timer); timer = null; try { if (db) await run('readwrite', st => { st.clear(); }); } catch (e) { } },
+    };
+  })();
+  window.MVStore = MVStore;
+
+  let queue = {}, bases = {}, rejected = {};
+  const storeReady = MVStore.ready.then(() => {
+    queue = MVStore.get(QUEUE) || {};
+    bases = MVStore.get(BASE) || {};
+    rejected = MVStore.get(REJ) || {};
+  });
+  const saveQueue = () => MVStore.set(QUEUE, queue, 0);
+  const saveRejected = () => MVStore.set(REJ, rejected, 0);
   const seq = {};
   // Guarda a versão de cada módulo e o conteúdo em que ela se baseia (para juntar as mudanças num conflito).
-  // Na memória fica tudo; no disco, se faltar espaço, ficam só os menores (sem a base o merge ainda junta, só não sabe o que foi apagado).
   function setBase(mod, rev, body) {
-    bases[mod] = { rev, body: body != null && body.length < 1500000 ? body : null };
-    const slim = max => JSON.stringify(Object.fromEntries(Object.entries(bases).map(([k, v]) => [k, { rev: v.rev, body: v.body != null && v.body.length < max ? v.body : null }])));
-    for (const max of [Infinity, 200000, 0]) {
-      try { localStorage.setItem(BASE, max === Infinity ? JSON.stringify(bases) : slim(max)); return; } catch (e) { }
-    }
+    bases[mod] = { rev, body: body != null && body.length < 1900000 ? body : null };
+    MVStore.set(BASE, bases);
   }
 
   // <merge3> (os testes em tools/test leem este trecho; mantenha os marcadores)
@@ -128,12 +190,13 @@
       const bs = bases[mod];
       const j = await req('PUT', '/api/docs/' + mod, body, { keepalive: body.length < 60000, headers: bs && bs.rev != null ? { 'x-base-rev': String(bs.rev) } : {} });
       if (j.rev != null) setBase(mod, j.rev, body);
-      if (rejected[mod]) { delete rejected[mod]; try { localStorage.removeItem(REJ + mod); } catch (e) { } } // salvou: o aviso some
+      if (rejected[mod]) { delete rejected[mod]; saveRejected(); } // salvou: o aviso some
     } finally { inflight--; }
   }
   let flushing = null;
   function flush() {
     if (!flushing) flushing = (async () => {
+      await storeReady;
       let mods;
       const tries = {};
       while ((mods = Object.keys(queue)).length) {
@@ -162,7 +225,7 @@
             // e guarda o que não foi salvo, para não sumir na próxima leitura da conta
             if (queue[mod] === body) {
               rejected[mod] = { body, at: Date.now(), code: e.code || '', message: e.message || '' };
-              try { localStorage.setItem(REJ + mod, JSON.stringify(rejected[mod])); } catch (x) { storageFull('rejected'); }
+              saveRejected();
               try { dispatchEvent(new CustomEvent('mv:rejected', { detail: { mod, code: e.code, message: e.message } })); } catch (x) { }
             }
           }
@@ -182,9 +245,19 @@
       docsP = (async () => {
         await flush();
         const before = Object.assign({}, seq);
-        const j = await req('GET', '/api/docs'), d = j.docs || {}, revs = j.revs || {};
-        // guarda a versão de cada módulo que não mudou neste aparelho enquanto lia
-        for (const mod of Object.keys(revs)) if (!(mod in queue) && (seq[mod] || 0) === (before[mod] || 0)) setBase(mod, revs[mod], JSON.stringify(d[mod]));
+        // conta ao servidor a versão que este aparelho já tem de cada módulo: o que não mudou não vem de novo
+        const have = {};
+        for (const mod of Object.keys(bases)) { const b = bases[mod]; if (b && b.body != null && b.rev != null && !(mod in queue)) have[mod] = b.rev; }
+        let j = await req('GET', '/api/docs', null, { headers: { 'x-have': JSON.stringify(have) } });
+        let d = j.docs || {}, revs = j.revs || {};
+        let miss = false;
+        for (const mod of j.same || []) {
+          const b = bases[mod];
+          try { if (b && b.body != null && b.rev === revs[mod]) d[mod] = JSON.parse(b.body); else miss = true; } catch (e) { miss = true; }
+        }
+        if (miss) { j = await req('GET', '/api/docs'); d = j.docs || {}; revs = j.revs || {}; } // a cópia guardada sumiu: pede tudo
+        // guarda a versão de cada módulo que veio agora e não mudou neste aparelho enquanto lia
+        for (const mod of Object.keys(revs)) if (mod in (j.docs || {}) && !(mod in queue) && (seq[mod] || 0) === (before[mod] || 0)) setBase(mod, revs[mod], JSON.stringify(d[mod]));
         return d;
       })();
       docsP.catch(() => { docsP = null; });
@@ -199,6 +272,7 @@
           return {
             async get() { const d = await docs(); return { exists: Object.prototype.hasOwnProperty.call(d, mod), data: () => d[mod] }; },
             async set(obj) {
+              await storeReady;
               const body = JSON.stringify(obj);
               seq[mod] = (seq[mod] || 0) + 1;
               queue[mod] = body; saveQueue();
@@ -250,6 +324,7 @@
   window.claude = {
     async use(what) {
       const m = await ready;
+      await storeReady;
       if (!m) return null;
       if (what === 'db') return db;
       if (what === 'user') return user;
@@ -279,11 +354,12 @@
     async logout(all) {
       try { await fetch(all ? '/auth/logout-all' : '/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { }
       try { Object.keys(localStorage).filter(k => /^(minhavida|mv\.)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+      await MVStore.clear();
       location.href = '/';
     },
     // o que o servidor recusou de vez (grande demais, inválido), guardado neste aparelho para não se perder
     rejected: () => Object.assign({}, rejected),
-    dropRejected(mod) { delete rejected[mod]; try { localStorage.removeItem(REJ + mod); } catch (e) { } },
+    dropRejected(mod) { delete rejected[mod]; saveRejected(); },
     login: () => { location.href = '/auth/login'; },
     // pede ao servidor para buscar o banco agora (ele também faz isso sozinho a cada 4 horas)
     async bankSync() {

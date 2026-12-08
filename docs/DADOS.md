@@ -5,7 +5,8 @@
 | Lugar | O que guarda |
 |---|---|
 | **D1 `minha-vida`** (nuvem) | A fonte da verdade. Um **documento JSON por módulo** na tabela `docs`, mais o login e o estado da sincronização. |
-| **localStorage** (cada aparelho) | Uma cópia completa (`minhavida`) para abrir rápido e offline, a fila do que ainda não subiu e as preferências do aparelho. |
+| **IndexedDB** (cada aparelho) | Uma cópia completa (`minhavida`) para abrir rápido e offline, a fila do que ainda não subiu (`mv.queue`), as bases do merge (`mv.base`) e os saves recusados (`mv.rej.`). |
+| **localStorage** (cada aparelho) | Preferências pequenas do aparelho e caches leves (lista abaixo). |
 | **Cache do service worker** | Só o app (HTML, JS, ícones), nunca dados. |
 
 Não há outro armazenamento: nada de KV, R2 ou banco externo.
@@ -211,11 +212,14 @@ Armazenado como lista de itens com `id` estável em `{ items: [...], at }` para 
 **De onde vem cada campo do ZZZ (`syncZzz`):** `getGameRecordCard` (Inter-Knot), `index` (dias ativos, conquistas, Bangboos, temporadas), `note` (bateria, diárias, Membership), `avatar/basic` + `avatar/info` (agentes, até 20 detalhes por execução, em rodízio pelo `detAt`), `hadal_info_v2` e `hadal_mem_detail_v2` (times usados; tenta a temporada anterior se a atual estiver vazia), `cur_gacha_detail` (moedas, pity e `sup_lock_show` → garantia), `gacha_calendar` (banners), `activity_calendar` (eventos) e `gacha_record` (puxadas, 20 por página: lê do mais novo até a primeira já salva e, enquanto um canal não tiver sido lido até o fim, continua do ponto mais antigo salvo; o cursor fica em `cfg.pullsCur`. Os motores 12xxx/13xxx/14xxx do histórico viram `wp` com `obt`). Ficam manuais, porque a HoYoLAB não expõe: times salvos dentro do jogo, contador semanal da Caça Notória, inventário de materiais (precisaria do cookie `cookie_token_v2` para a calculadora), nível/refinamento de motores não equipados, preferências (café, banner objetivo, desejos, metas).
 Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `regras.json`, `banners.json`, `farm.json`, `motores-obtencao.json` e `img/*.webp`). `banners.json` e as datas de Shiyu/Deadly Assault em `regras.json` só são usados enquanto não houver `cal` sincronizado. No `kv` do servidor, a sincronização usa as chaves `zzz_sync`, `zzz_lock` e `zzz_note`.
 
-## Chaves do navegador (localStorage)
+## Chaves do navegador
+
+No **IndexedDB** (banco `minhavida`, tabela `kv`, pelo `MVStore` de `public/api.js`): `minhavida` (cópia de `S`), `mv.queue`, `mv.base` e `mv.rej.` (saves recusados pelo servidor, por módulo). Até a v18 essas chaves ficavam no localStorage; a v19 as copia para o IndexedDB e apaga de lá na primeira abertura.
+
+No **localStorage**:
 
 | Chave | Dono | O que guarda |
 |---|---|---|
-| `minhavida` | app | Cópia completa de `S` (todos os módulos). |
 | `minhavida.bank` | app | Cópia do doc `bank`. |
 | `minhavida.pluggy` | app | Marca de que o banco já foi conectado neste aparelho (legado do v1). |
 | `minhavida.prefs` | app | Cópia de `prefs`. |
@@ -225,8 +229,6 @@ Os dados estáticos do jogo ficam fora do D1, em `public/zzz/` (`dados.json`, `r
 | `minhavida.rates` | app | Últimas taxas (CDI, Selic, IPCA, Focus). |
 | `mv.swr` | app | `1` = modo "escrever a resposta" no estudo (por aparelho). |
 | `mv.me` | api.js | Última resposta de `/api/me` (para abrir offline). |
-| `mv.queue` | api.js | Fila offline: o último JSON de cada módulo que ainda não subiu. |
-| `mv.base` | api.js | Versão-base (`rev` + corpo) de cada módulo, para o merge de 3 vias. |
 | `mv.wcache.<servidor>\|<ferramenta>` | api.js | Última resposta da agenda ou do banco. |
 | `mv.instnao` | api.js | Quando o usuário tocou "Agora não" no aviso de instalar. |
 

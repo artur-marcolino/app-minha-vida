@@ -1,0 +1,22 @@
+# Confere cada push e pull request: gera o app, confere a sintaxe e roda os testes de unidade.
+# Também falha se o public/index.html do commit não for o que o build gera (src/app.html mudou sem rodar o build).
+name: verificar
+on:
+  push:
+  pull_request:
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        run: node tools/build.mjs
+      - name: public/index.html em dia com src/app.html
+        run: git diff --exit-code public/index.html
+      - name: Sintaxe
+        run: node tools/check.mjs
+      - name: Testes de unidade
+        run: node --test tools/test/

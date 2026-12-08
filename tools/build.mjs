@@ -29,6 +29,7 @@ rep(`G.st=c==='approval_required'||c==='not_in_manifest'?'ask':'deny'`, `G.st=c=
 rep(`if(GDENY[c])return GDENY[c];`, `if(c==='offline')return 'Sem internet agora. Tente de novo quando voltar.';if(GDENY[c])return GDENY[c];`);
 rep(`if(a==='gask')return gAsk();`, `if(a==='gask'){MV.login();return}
  if(a==='logout')return MV.logout();
+ if(a==='logoutall'){const b=e.target.closest('[data-act]');if(b.dataset.armed){MV.logout(true);return}b.dataset.armed='1';const t=b.textContent;b.textContent='Toque de novo para sair de todos';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t;b.classList.remove('danger')}},4000);return}
  if(a==='install')return MV.install().then(r=>{if(r==='ios')toast('No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.')});`);
 
 // Banco: agora pelo seu servidor, no PC e no celular
@@ -48,7 +49,7 @@ rep(`<div class="prow"><span>Google Agenda</span><span>\${G.st==='ok'?'conectado
 rep(`<div class="prow"><span>Banco (Pluggy)</span><span>\${B.at?'sincronizado '+relTime(B.at):'ainda não sincronizado'}</span></div>`,
     `<div class="prow"><span>Banco (Pluggy)</span><span>\${B.at?'sincronizado '+relTime(B.at):'ainda não sincronizado'}</span></div>
  <div class="prow"><span>Conta</span><span>\${esc((MV.me()||{}).email||'')}</span></div>
- <div class="btns">\${MV.canInstall()?'<button type="button" class="btn" data-act="install">Instalar app</button>':''}<button type="button" class="btn" data-act="logout">Sair da conta</button></div>`);
+ <div class="btns">\${MV.canInstall()?'<button type="button" class="btn" data-act="install">Instalar app</button>':''}<button type="button" class="btn" data-act="logout">Sair da conta</button><button type="button" class="btn" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">Sair de todos os aparelhos</button></div>`);
 rep(`<button class="nv" type="button" data-act="backup">\${ic('bk')}<span class="lb">Backup dos dados</span></button></div>`,
     `<button class="nv" type="button" data-act="backup">\${ic('bk')}<span class="lb">Backup dos dados</span></button>\${MV.canInstall()?\`<button class="nv" type="button" data-act="install">\${ic('plus')}<span class="lb">Instalar no celular</span></button>\`:''}</div>`);
 

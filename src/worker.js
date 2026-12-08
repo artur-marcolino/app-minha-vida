@@ -65,8 +65,9 @@ const enc = new TextEncoder();
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rand = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
 async function sha(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const SEC_HEADERS = [['x-content-type-options', 'nosniff'], ['referrer-policy', 'same-origin'], ['x-frame-options', 'DENY'], ['strict-transport-security', 'max-age=31536000; includeSubDomains']];
 function json(obj, status = 200, headers = []) {
-  const h = new Headers([['content-type', 'application/json; charset=utf-8'], ['cache-control', 'no-store'], ...headers]);
+  const h = new Headers([['content-type', 'application/json; charset=utf-8'], ['cache-control', 'no-store'], ...SEC_HEADERS, ...headers]);
   return new Response(JSON.stringify(obj), { status, headers: h });
 }
 function cookies(req) {
@@ -80,7 +81,7 @@ function cookies(req) {
 }
 const cookie = (name, value, maxAge, path = '/') => `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 function redirect(to, setCookies = []) {
-  const h = new Headers([['Location', to], ['cache-control', 'no-store']]);
+  const h = new Headers([['Location', to], ['cache-control', 'no-store'], ...SEC_HEADERS]);
   for (const c of setCookies) h.append('Set-Cookie', c);
   return new Response(null, { status: 302, headers: h });
 }
@@ -91,6 +92,39 @@ function jwtPayload(t) {
   } catch { return {}; }
 }
 const str = (v, max) => String(v ?? '').slice(0, max);
+
+/* ---------- tokens do Google cifrados no banco ----------
+   Com o segredo TOKEN_ENC_KEY (qualquer texto longo e aleatório), o access e o refresh token vão para o D1
+   cifrados com AES-256-GCM (chave = SHA-256 do segredo). Sem o segredo, ficam como antes (texto puro).
+   Tokens antigos em texto puro são cifrados na próxima vez que forem lidos. */
+const ENC = 'enc1:';
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let encKeyFor = null, encKeyP = null;
+function tokenKey(env) {
+  if (!env.TOKEN_ENC_KEY) return null;
+  if (encKeyFor !== env.TOKEN_ENC_KEY) {
+    encKeyFor = env.TOKEN_ENC_KEY;
+    encKeyP = crypto.subtle.digest('SHA-256', enc.encode(env.TOKEN_ENC_KEY)).then(raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']));
+  }
+  return encKeyP;
+}
+export async function sealToken(env, v) {
+  if (v == null || v === '') return v ?? null;
+  const k = await tokenKey(env);
+  if (!k) return v;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, enc.encode(String(v))));
+  return ENC + b64(iv) + ':' + b64(ct);
+}
+export async function openToken(env, v) {
+  if (typeof v !== 'string' || !v.startsWith(ENC)) return v;
+  const k = await tokenKey(env);
+  if (!k) throw new HttpError(403, 'needs_reauth', 'A chave dos tokens (TOKEN_ENC_KEY) não está no servidor. Conecte a agenda de novo.');
+  const [iv, ct] = v.slice(ENC.length).split(':');
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, k, unb64(ct))); }
+  catch { throw new HttpError(403, 'needs_reauth', 'Não consegui ler o token da agenda (a chave mudou?). Conecte a agenda de novo.'); }
+}
 const isLocal = url => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
 /* ---------- login com Google ---------- */
@@ -133,7 +167,7 @@ async function auth(req, env, url) {
     if (owner.email !== email) return redirect('/?erro=acesso', [clear]);
     const cal = String(tok.scope || '').includes('calendar.events') ? 1 : 0;
     await env.DB.prepare('UPDATE owner SET name = ?, access_token = ?, access_exp = ?, refresh_token = COALESCE(?, refresh_token), calendar = ? WHERE id = 1')
-      .bind(str(id.name, 120), tok.access_token || null, Date.now() + ((tok.expires_in || 3600) - 120) * 1000, tok.refresh_token || null, cal).run();
+      .bind(str(id.name, 120), await sealToken(env, tok.access_token || null), Date.now() + ((tok.expires_in || 3600) - 120) * 1000, await sealToken(env, tok.refresh_token || null), cal).run();
     return redirect('/', [clear, await newSession(env, req)]);
   }
 
@@ -212,10 +246,18 @@ async function apiRoute(req, env, url) {
   }
 
   if (p === '/api/docs' && m === 'GET') {
-    const { results } = await env.DB.prepare('SELECT mod, data, rev FROM docs').all();
-    const docs = {}, revs = {};
-    for (const r of results || []) { try { docs[r.mod] = JSON.parse(r.data); revs[r.mod] = r.rev; } catch { /* ignora doc corrompido */ } }
-    return json({ docs, revs });
+    // x-have: {"mod": rev} do que o aparelho já tem guardado. Módulo na mesma versão não vem de novo (vai em "same").
+    let have = {};
+    try { have = JSON.parse(req.headers.get('x-have') || '{}') || {}; } catch { have = {}; }
+    const { results: rows } = await env.DB.prepare('SELECT mod, rev FROM docs').all();
+    const revs = {}, need = [], same = [];
+    for (const r of rows || []) { revs[r.mod] = r.rev; (have[r.mod] === r.rev ? same : need).push(r.mod); }
+    const docs = {};
+    if (need.length) {
+      const { results } = await env.DB.prepare(`SELECT mod, data, rev FROM docs WHERE mod IN (${need.map(() => '?').join(',')})`).bind(...need).all();
+      for (const r of results || []) { try { docs[r.mod] = JSON.parse(r.data); revs[r.mod] = r.rev; } catch { /* ignora doc corrompido */ } }
+    }
+    return json({ docs, revs, same });
   }
 
   const d = p.match(/^\/api\/docs\/([a-z]+)$/);
@@ -295,9 +337,12 @@ async function googleToken(env, params) {
 async function gAccess(env) {
   const o = await env.DB.prepare('SELECT refresh_token, access_token, access_exp, calendar FROM owner WHERE id = 1').first();
   if (!o || !o.refresh_token || !o.calendar) throw new HttpError(403, 'needs_reauth', 'Conecte sua agenda do Google.');
-  if (o.access_token && o.access_exp > Date.now()) return o.access_token;
+  const refresh = await openToken(env, o.refresh_token);
+  // token antigo em texto puro e chave configurada: cifra agora
+  if (env.TOKEN_ENC_KEY && !String(o.refresh_token).startsWith(ENC)) await env.DB.prepare('UPDATE owner SET refresh_token = ? WHERE id = 1').bind(await sealToken(env, refresh)).run();
+  if (o.access_token && o.access_exp > Date.now()) return await openToken(env, o.access_token);
   let tok;
-  try { tok = await googleToken(env, { grant_type: 'refresh_token', refresh_token: o.refresh_token }); }
+  try { tok = await googleToken(env, { grant_type: 'refresh_token', refresh_token: refresh }); }
   catch (e) {
     if (e.code === 'invalid_grant') {
       await env.DB.prepare('UPDATE owner SET refresh_token = NULL, access_token = NULL WHERE id = 1').run();
@@ -305,11 +350,11 @@ async function gAccess(env) {
     }
     throw e;
   }
-  await env.DB.prepare('UPDATE owner SET access_token = ?, access_exp = ? WHERE id = 1').bind(tok.access_token, Date.now() + ((tok.expires_in || 3600) - 120) * 1000).run();
+  await env.DB.prepare('UPDATE owner SET access_token = ?, access_exp = ? WHERE id = 1').bind(await sealToken(env, tok.access_token), Date.now() + ((tok.expires_in || 3600) - 120) * 1000).run();
   return tok.access_token;
 }
 
-async function gcal(env, method, path, body, query) {
+async function gcal(env, method, path, body, query, retried) {
   const token = await gAccess(env);
   const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events' + path);
   for (const [k, v] of Object.entries(query || {})) if (v != null && v !== '') u.searchParams.set(k, v);
@@ -318,6 +363,7 @@ async function gcal(env, method, path, body, query) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) {
     await env.DB.prepare('UPDATE owner SET access_token = NULL WHERE id = 1').run();
+    if (!retried) return gcal(env, method, path, body, query, true); // o refresh token pode estar bom: tenta 1 vez com um access novo
     throw new HttpError(403, 'needs_reauth', 'O Google pediu para conectar a agenda de novo.');
   }
   if (r.status === 403 && /insufficient|scope/i.test(JSON.stringify(j))) throw new HttpError(403, 'needs_reauth', 'Falta permissão para a agenda. Conecte de novo e marque a agenda.');
