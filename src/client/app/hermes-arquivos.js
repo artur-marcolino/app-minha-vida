@@ -80,6 +80,11 @@ const SVG_PATHS = {
   zip: '<path d="M6.5 3.5h11v17h-11z"/><path d="M12 6.5h.01M12 9.5h.01M12 12.5h.01M10.5 15.5h3v2h-3z"/>',
   img: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="M20.5 16l-4.8-4.8-4.2 4.2-2.2-2.2-5.8 5.8"/>',
   file: '<path d="M6.5 3.5h7.5L18 7.5v13h-11.5z"/><path d="M14 3.5V8h4"/>',
+  down: '<path d="M6 9.5l6 6 6-6"/>',
+  arrowdown: '<path d="M12 5v14M6.5 13.5L12 19l5.5-5.5"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M7 7l.8 12a2 2 0 0 0 2 1.8h4.4a2 2 0 0 0 2-1.8L17 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 
 export function hmSvg(name, cls = '') {
