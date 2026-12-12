@@ -96,6 +96,8 @@ O `npm run build` roda o **Vite** (`vite.config.js`):
 | `/api/tool/gcal/:tool` | POST | `list_events`, `create_event`, `update_event`, `delete_event` na agenda `primary`, fuso `America/Sao_Paulo`. |
 | `/api/bank/sync` | POST | Sincroniza o banco agora (veja abaixo). |
 | `/api/rates` | GET | CDI, Selic, IPCA e Focus (cache de 12 h em `kv.rates`). |
+| `/api/hermes/*` | vários | Conversa com o Hermes no computador do dono (veja [Hermes](#hermes-srchermesjs)). |
+| `/api/agente/uso` | POST | Sem sessão: exige `Authorization: Bearer AGENT_TOKEN`. O computador manda o % de uso dos planos de IA. |
 | `/hooks/pluggy/<HOOK_SECRET>` | POST | Aviso da Pluggy. Compara o segredo em tempo constante. Se o `itemId` for um dos configurados, sincroniza em segundo plano. Qualquer outra coisa recebe 404. |
 | `/api/zzz/sync` | POST | Sincronização completa do ZZZ com a HoYoLAB (`syncZzz` em `src/zzz.js`, veja [DADOS.md](DADOS.md#zzz-zenless-zone-zero)). Intervalo mínimo de 30 s. |
 | `/api/zzz/note` | POST | Leitura leve só das notas (bateria, diárias, Inter-Knot Membership): 1 chamada à HoYoLAB, intervalo mínimo de 60 s em `kv.zzz_note`. O app chama sozinho ao abrir o hub ou a tela Hoje se a leitura tiver mais de 10 min. |
@@ -135,6 +137,23 @@ O `npm run build` roda o **Vite** (`vite.config.js`):
 7. `Outros`.
 
 A categoria `Transferências` não entra nos totais de gasto e receita.
+
+### Hermes (`src/hermes.js`)
+
+O Hermes é o agente de IA que roda no computador do dono (sempre ligado). O caminho é:
+
+```
+app → Worker (/api/hermes/*, sessão do dono) → binding HERMES (Workers VPC) → Cloudflare Tunnel → Hermes em 127.0.0.1:8642
+```
+
+- **Sem endereço público:** o computador não aceita conexões da internet. O túnel só é alcançável pelo binding VPC deste Worker.
+- **Chave:** o Worker manda `Authorization: Bearer HERMES_KEY` ao Hermes. A chave nunca chega ao navegador.
+- **Conversas:** o histórico fica no Hermes. O D1 guarda só a lista (`hermes_conv`) e as execuções recentes (`hermes_runs`, 7 dias), para o servidor só aceitar conversas e execuções criadas pelo app (as sessões do terminal do computador ficam invisíveis) e para o limite de 12 mensagens por minuto e 300 por dia.
+- **Eventos ao vivo:** `GET /api/hermes/execucoes/:run/eventos` repassa o SSE do Hermes (`message.delta`, `tool.started`, `tool.completed`, `approval.request`, `run.completed`, `run.failed`...). Retoma com `Last-Event-ID`.
+- **Aprovações:** comando perigoso gera `approval.request`; o app responde `once` (aprovar só este) ou `deny`. "Sempre aprovar" não é aceito pelo app.
+- **Histórico limpo:** `GET .../mensagens` devolve só o texto do dono e do Hermes e o nome das ferramentas usadas. Raciocínio interno e saídas de ferramentas (conteúdo de arquivos e páginas) não saem do computador.
+- **Uso dos planos:** a tarefa agendada `Hermes Hub Uso` no computador roda `hermes usage --json` (Claude) e `agy usage --json` (Gemini e Claude/GPT no Antigravity) a cada 10 min e manda o resultado normalizado para `POST /api/agente/uso` com o segredo `AGENT_TOKEN`. Fica em `kv.hermes_uso` e vem junto em `GET /api/hermes/status`, mesmo com o computador desligado (com o horário da coleta).
+- **No computador (wrangler dev):** `HERMES_URL` no `.dev.vars` faz o Worker ir direto ao Hermes local, sem o binding.
 
 ### Taxas (`rates`)
 

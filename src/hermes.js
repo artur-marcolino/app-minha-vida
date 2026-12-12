@@ -1,0 +1,290 @@
+// Minha Vida · ponte com o Hermes (o agente que roda no computador do dono)
+//
+// Caminho: app -> este Worker -> Workers VPC (binding HERMES) -> Cloudflare Tunnel -> Hermes em 127.0.0.1:8642.
+// O computador não tem endereço público: só este Worker chega nele. A chave do Hermes (segredo HERMES_KEY)
+// fica no servidor e nunca vai para o navegador.
+//
+// Rotas (todas exigem a sessão do dono; as que mudam algo exigem a mesma origem, ver api() em worker.js):
+//   GET    /api/hermes/status                         Hermes no ar? + uso dos planos (Claude, Gemini)
+//   GET    /api/hermes/conversas                      lista as conversas criadas pelo app
+//   POST   /api/hermes/conversas                      nova conversa {titulo?}
+//   PATCH  /api/hermes/conversas/:id                  renomeia {titulo}
+//   DELETE /api/hermes/conversas/:id                  apaga
+//   GET    /api/hermes/conversas/:id/mensagens        histórico (só texto do dono e do Hermes, e o nome das ferramentas)
+//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto} -> {run_id}
+//   GET    /api/hermes/execucoes/:run                 situação de uma execução
+//   GET    /api/hermes/execucoes/:run/eventos         eventos ao vivo (SSE; retoma com Last-Event-ID)
+//   POST   /api/hermes/execucoes/:run/parar           interrompe
+//   POST   /api/hermes/execucoes/:run/aprovacao       responde a um pedido de aprovação {request_id, escolha: once|deny}
+//
+// Rota do próprio computador (sem sessão; exige o segredo AGENT_TOKEN no cabeçalho Authorization):
+//   POST   /api/agente/uso                            o computador manda o % de uso dos planos a cada poucos minutos
+import { HttpError } from './http.js';
+
+const HERMES_ORIGIN = 'http://127.0.0.1:8642';
+const TIMEOUT_STATUS = 4000;
+const TIMEOUT_API = 15000;
+const MAX_TEXTO = 16000;
+const LIMITE_MINUTO = 12;
+const LIMITE_DIA = 300;
+const MAX_CONVERSAS = 200;
+const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
+const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
+const enc = new TextEncoder();
+
+const str = (v, max) => String(v ?? '').slice(0, max);
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  });
+}
+
+/* ---------- conexão com o Hermes ---------- */
+export function hermesConfigured(env) {
+  return !!((env.HERMES || env.HERMES_URL) && env.HERMES_KEY);
+}
+
+// Em produção vai pelo binding VPC. No computador (wrangler dev), HERMES_URL no .dev.vars aponta direto para o Hermes.
+async function hfetch(env, path, init = {}, timeout = TIMEOUT_API) {
+  if (!hermesConfigured(env)) throw new HttpError(503, 'hermes_off', 'O Hermes ainda não foi configurado no servidor.');
+  const headers = new Headers(init.headers || {});
+  headers.set('authorization', 'Bearer ' + env.HERMES_KEY);
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  const opts = { ...init, headers };
+  if (timeout) opts.signal = AbortSignal.timeout(timeout);
+  let r;
+  try {
+    r = env.HERMES_URL ? await fetch(env.HERMES_URL.replace(/\/$/, '') + path, opts) : await env.HERMES.fetch(HERMES_ORIGIN + path, opts);
+  } catch (e) {
+    throw new HttpError(503, 'hermes_offline', 'O Hermes está fora do ar (o computador pode estar desligado ou sem internet).');
+  }
+  if (r.status === 401 || r.status === 403) throw new HttpError(502, 'hermes_auth', 'O Hermes recusou a chave do servidor (HERMES_KEY).');
+  return r;
+}
+
+async function hjson(env, path, init) {
+  const r = await hfetch(env, path, init);
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 404) throw new HttpError(404, 'not_found', 'Não encontrado no Hermes.');
+  if (r.status === 429) throw new HttpError(429, 'hermes_busy', 'O Hermes está ocupado. Tente de novo em instantes.');
+  if (!r.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + r.status + ').');
+  return body;
+}
+
+/* ---------- uso dos planos ---------- */
+// Formato guardado (o computador já manda normalizado):
+// { coletado: ISO, planos: [{ id, nome, janelas: [{ id, nome, usado: 0..100, renova: ISO|null }] }] }
+export function validarUso(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.planos)) throw new HttpError(400, 'bad_request', 'Formato de uso inválido.');
+  const iso = v => (v == null || v === '') ? null : (Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
+  const planos = o.planos.slice(0, 6).map(p => {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.janelas)) throw new HttpError(400, 'bad_request', 'Plano inválido.');
+    return {
+      id: str(p.id, 40).replace(/[^a-z0-9_-]/gi, ''),
+      nome: str(p.nome, 60),
+      erro: p.erro ? str(p.erro, 160) : undefined,
+      janelas: p.janelas.slice(0, 4).map(j => {
+        const usado = Number(j && j.usado);
+        if (!Number.isFinite(usado)) throw new HttpError(400, 'bad_request', 'Percentual inválido.');
+        return { id: str(j.id, 20).replace(/[^a-z0-9_-]/gi, ''), nome: str(j.nome, 40), usado: Math.round(Math.min(100, Math.max(0, usado)) * 10) / 10, renova: iso(j.renova) };
+      }),
+    };
+  });
+  return { coletado: iso(o.coletado) || new Date().toISOString(), planos };
+}
+
+async function lerUso(env) {
+  const row = await env.DB.prepare("SELECT v, at FROM kv WHERE k = 'hermes_uso'").first();
+  if (!row || !row.v) return null;
+  try { return { ...JSON.parse(row.v), recebido: row.at }; } catch { return null; }
+}
+
+/* ---------- rota do computador (/api/agente/*) ---------- */
+async function tokenOk(req, env) {
+  if (!env.AGENT_TOKEN) return false;
+  const m = (req.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/);
+  if (!m) return false;
+  const [a, b] = (await Promise.all([m[1].trim(), env.AGENT_TOKEN].map(s => crypto.subtle.digest('SHA-256', enc.encode(s))))).map(x => new Uint8Array(x));
+  // compara os hashes em tempo constante (mesmo tamanho sempre: 32 bytes)
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+export async function agenteRoute(req, env, url) {
+  if (!(await tokenOk(req, env))) throw new HttpError(401, 'unauthorized', 'Token do agente inválido.');
+  if (url.pathname === '/api/agente/uso' && req.method === 'POST') {
+    if (Number(req.headers.get('content-length')) > 32 * 1024) throw new HttpError(413, 'too_large', 'Grande demais.');
+    const body = await req.text();
+    if (enc.encode(body).byteLength > 32 * 1024) throw new HttpError(413, 'too_large', 'Grande demais.');
+    let o; try { o = JSON.parse(body); } catch { throw new HttpError(400, 'bad_request', 'JSON inválido.'); }
+    const uso = validarUso(o);
+    await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_uso', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
+      .bind(JSON.stringify(uso), Date.now()).run();
+    return json({ ok: true });
+  }
+  throw new HttpError(404, 'not_found', 'Rota desconhecida.');
+}
+
+/* ---------- conversas e execuções ---------- */
+async function conversa(env, id) {
+  if (!ID_CONVERSA.test(id)) throw new HttpError(400, 'bad_request', 'Conversa inválida.');
+  const c = await env.DB.prepare('SELECT id, title, created, updated FROM hermes_conv WHERE id = ?').bind(id).first();
+  if (!c) throw new HttpError(404, 'not_found', 'Conversa não encontrada.');
+  return c;
+}
+
+async function execucao(env, run) {
+  if (!ID_RUN.test(run)) throw new HttpError(400, 'bad_request', 'Execução inválida.');
+  const r = await env.DB.prepare('SELECT run_id, conv_id FROM hermes_runs WHERE run_id = ?').bind(run).first();
+  if (!r) throw new HttpError(404, 'not_found', 'Execução não encontrada.');
+  return r;
+}
+
+async function corpo(req, max = 64 * 1024) {
+  if (Number(req.headers.get('content-length')) > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
+  const t = await req.text();
+  if (enc.encode(t).byteLength > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
+  try { const o = t ? JSON.parse(t) : {}; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  catch { throw new HttpError(400, 'bad_request', 'Dados inválidos.'); }
+}
+
+// Histórico para a tela: só o texto do dono e do Hermes, e quais ferramentas ele usou. Raciocínio interno e
+// saídas de ferramentas (que podem trazer conteúdo de arquivos e páginas) ficam no computador.
+export function limparMensagens(lista) {
+  const out = [];
+  for (const m of Array.isArray(lista) ? lista : []) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    const texto = typeof m.content === 'string' ? m.content : '';
+    const ferramentas = Array.isArray(m.tool_calls) ? m.tool_calls.map(t => str(t && t.function && t.function.name, 60)).filter(Boolean) : [];
+    if (!texto.trim() && !ferramentas.length) continue;
+    out.push({ id: m.id, papel: m.role === 'user' ? 'dono' : 'hermes', texto, ferramentas, em: m.timestamp ? Math.round(m.timestamp * 1000) : null });
+  }
+  return out;
+}
+
+async function limiteOk(env) {
+  const now = Date.now();
+  const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_runs WHERE created > ?').bind(now - 60e3).first();
+  if ((a && a.n) >= LIMITE_MINUTO) throw new HttpError(429, 'rate_limited', 'Muitas mensagens em pouco tempo. Espere um minuto.');
+  const d = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_runs WHERE created > ?').bind(now - 864e5).first();
+  if ((d && d.n) >= LIMITE_DIA) throw new HttpError(429, 'rate_limited', 'Limite de mensagens do dia atingido.');
+}
+
+export async function hermesRoute(req, env, url) {
+  const m = req.method, p = url.pathname;
+
+  if (p === '/api/hermes/status' && m === 'GET') {
+    const uso = await lerUso(env);
+    if (!hermesConfigured(env)) return json({ configurado: false, online: false, uso });
+    const t0 = Date.now();
+    let online = false;
+    try { const r = await hfetch(env, '/health', {}, TIMEOUT_STATUS); online = r.ok; } catch { online = false; }
+    return json({ configurado: true, online, latencia: online ? Date.now() - t0 : null, uso });
+  }
+
+  if (p === '/api/hermes/conversas' && m === 'GET') {
+    const { results } = await env.DB.prepare('SELECT id, title, created, updated FROM hermes_conv ORDER BY updated DESC LIMIT 100').all();
+    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated })) });
+  }
+
+  if (p === '/api/hermes/conversas' && m === 'POST') {
+    const b = await corpo(req, 4096);
+    const titulo = str(b.titulo, 80).trim() || 'Nova conversa';
+    const r = await hjson(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ title: titulo }) });
+    const id = r && r.session && r.session.id;
+    if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou a conversa.');
+    const now = Date.now();
+    await env.DB.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, ?, ?)').bind(id, titulo, now, now).run();
+    // guarda só as mais recentes
+    await env.DB.prepare('DELETE FROM hermes_conv WHERE id NOT IN (SELECT id FROM hermes_conv ORDER BY updated DESC LIMIT ?)').bind(MAX_CONVERSAS).run();
+    return json({ id, titulo, criada: now, atualizada: now }, 201);
+  }
+
+  let r = p.match(/^\/api\/hermes\/conversas\/([^/]+)$/);
+  if (r && m === 'PATCH') {
+    const c = await conversa(env, r[1]);
+    const titulo = str((await corpo(req, 4096)).titulo, 80).trim();
+    if (!titulo) throw new HttpError(400, 'bad_request', 'Título vazio.');
+    await hjson(env, '/api/sessions/' + c.id, { method: 'PATCH', body: JSON.stringify({ title: titulo }) }).catch(() => null);
+    await env.DB.prepare('UPDATE hermes_conv SET title = ? WHERE id = ?').bind(titulo, c.id).run();
+    return json({ ok: true });
+  }
+  if (r && m === 'DELETE') {
+    const c = await conversa(env, r[1]);
+    await hfetch(env, '/api/sessions/' + c.id, { method: 'DELETE' }).catch(() => null);
+    await env.DB.prepare('DELETE FROM hermes_runs WHERE conv_id = ?').bind(c.id).run();
+    await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
+    return json({ ok: true });
+  }
+
+  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/mensagens$/);
+  if (r && m === 'GET') {
+    const c = await conversa(env, r[1]);
+    const h = await hjson(env, '/api/sessions/' + c.id + '/messages');
+    return json({ conversa: { id: c.id, titulo: c.title }, mensagens: limparMensagens(h && h.data) });
+  }
+
+  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);
+  if (r && m === 'POST') {
+    const c = await conversa(env, r[1]);
+    const texto = str((await corpo(req)).texto, MAX_TEXTO + 1).trim();
+    if (!texto) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
+    if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
+    await limiteOk(env);
+    const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input: texto, session_id: c.id }) });
+    const runId = run && run.run_id;
+    if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
+    const now = Date.now();
+    await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created) VALUES (?, ?, ?)').bind(runId, c.id, now).run();
+    // primeira mensagem dá nome à conversa
+    if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str(texto.replace(/\s+/g, ' '), 60), now, c.id).run();
+    else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
+    await env.DB.prepare('DELETE FROM hermes_runs WHERE created < ?').bind(now - 7 * 864e5).run();
+    return json({ run_id: runId, status: run.status || 'started' }, 202);
+  }
+
+  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)$/);
+  if (r && m === 'GET') {
+    const e = await execucao(env, r[1]);
+    const s = await hjson(env, '/v1/runs/' + e.run_id);
+    return json({ run_id: e.run_id, conversa: e.conv_id, status: str(s.status, 30), saida: typeof s.output === 'string' ? s.output : null });
+  }
+
+  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/eventos$/);
+  if (r && m === 'GET') {
+    const e = await execucao(env, r[1]);
+    const h = {};
+    const last = req.headers.get('last-event-id') || url.searchParams.get('desde');
+    if (last && /^\d{1,9}$/.test(last)) h['last-event-id'] = last;
+    // sem tempo limite: o fluxo dura o que a tarefa durar (o Hermes manda ": keepalive" a cada 10 s)
+    const up = await hfetch(env, '/v1/runs/' + e.run_id + '/events', { headers: h }, 0);
+    if (!up.ok || !up.body) throw new HttpError(up.status === 404 ? 404 : 502, 'hermes_error', 'Não consegui acompanhar a execução.');
+    return new Response(up.body, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-accel-buffering': 'no' },
+    });
+  }
+
+  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/parar$/);
+  if (r && m === 'POST') {
+    const e = await execucao(env, r[1]);
+    await hjson(env, '/v1/runs/' + e.run_id + '/stop', { method: 'POST', body: '{}' });
+    return json({ ok: true });
+  }
+
+  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/aprovacao$/);
+  if (r && m === 'POST') {
+    const e = await execucao(env, r[1]);
+    const b = await corpo(req, 4096);
+    // pelo app só dá para aprovar uma vez ou negar: "sempre" fica restrito ao computador
+    if (b.escolha !== 'once' && b.escolha !== 'deny') throw new HttpError(400, 'bad_request', 'Escolha inválida.');
+    const body = { choice: b.escolha };
+    if (b.request_id != null) body.request_id = str(b.request_id, 120);
+    await hjson(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+    return json({ ok: true });
+  }
+
+  throw new HttpError(404, 'not_found', 'Rota desconhecida.');
+}

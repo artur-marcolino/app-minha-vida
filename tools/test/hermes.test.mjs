@@ -1,0 +1,197 @@
+// Testes da ponte com o Hermes (src/hermes.js) com D1 e Hermes falsos. Roda com: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../../src/worker.js';
+import { validarUso, limparMensagens } from '../../src/hermes.js';
+
+/* ---------- D1 falso em memória (só o SQL que a ponte usa) ---------- */
+function fakeDb() {
+  const t = { sessions: new Map([['ok', { expires: Date.now() + 864e5 * 100 }]]), conv: new Map(), runs: new Map(), kv: new Map() };
+  const sha = s => s; // o teste injeta o hash direto (ver cookie abaixo)
+  return {
+    t,
+    prepare(sql) {
+      let a = [];
+      const s = sql.replace(/\s+/g, ' ').trim();
+      return {
+        bind(...x) { a = x; return this; },
+        async first() {
+          if (s.startsWith('SELECT expires FROM sessions')) return t.sessions.get(a[0]) || null;
+          if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv WHERE id')) return t.conv.get(a[0]) || null;
+          if (s.startsWith('SELECT run_id, conv_id FROM hermes_runs')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
+          if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
+          return null;
+        },
+        async all() {
+          if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv ORDER BY')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
+          return { results: [] };
+        },
+        async run() {
+          if (s.startsWith('INSERT INTO hermes_conv')) t.conv.set(a[0], { id: a[0], title: a[1], created: a[2], updated: a[3] });
+          else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
+          else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
+          else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
+          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2] });
+          else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
+          else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
+          else if (s.startsWith('INSERT INTO kv')) t.kv.set('hermes_uso', { v: a[0], at: a[1] });
+          return { meta: { changes: 1 } };
+        },
+      };
+    },
+    sha,
+  };
+}
+
+/* ---------- Hermes falso (o binding VPC) ---------- */
+function fakeHermes({ offline = false } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async fetch(u, init = {}) {
+      const url = new URL(u), p = url.pathname, m = init.method || 'GET';
+      calls.push({ p, m, auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null, lastId: new Headers(init.headers).get('last-event-id') });
+      if (offline) throw new TypeError('connection refused');
+      const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+      if (p === '/health') return j({ status: 'ok' });
+      if (p === '/api/sessions' && m === 'POST') return j({ session: { id: 'api_123_abcdef' } }, 201);
+      if (p === '/v1/runs' && m === 'POST') return j({ run_id: 'run_0123456789abcdef', status: 'started' }, 202);
+      if (p.endsWith('/messages')) return j({ data: [
+        { id: 1, role: 'user', content: 'oi' },
+        { id: 2, role: 'assistant', content: '', reasoning: 'segredo interno', tool_calls: [{ function: { name: 'terminal', arguments: '{"command":"cat senha.txt"}' } }] },
+        { id: 3, role: 'tool', content: 'conteúdo do arquivo' },
+        { id: 4, role: 'assistant', content: 'Olá!', reasoning: 'pensando' },
+      ] });
+      if (p.endsWith('/events')) return new Response('id: 0\ndata: {"event":"message.delta","delta":"Olá"}\n\n', { headers: { 'content-type': 'text/event-stream' } });
+      if (p.endsWith('/approval')) return j({ ok: true });
+      if (p.endsWith('/stop')) return j({ ok: true });
+      return j({}, 404);
+    },
+  };
+}
+
+const ORIGIN = 'https://app.test';
+function setup(opts) {
+  const DB = fakeDb(), HERMES = fakeHermes(opts);
+  const env = { DB, HERMES, HERMES_KEY: 'chave-do-hermes', AGENT_TOKEN: 'token-do-agente-bem-comprido' };
+  const go = (path, init = {}, cookie = true) => {
+    const h = new Headers(init.headers || {});
+    // o worker guarda o SHA-256 do cookie; aqui a sessão falsa é procurada pelo hash
+    if (cookie) h.set('cookie', 'mv_s=sessao-de-teste');
+    if (init.method && init.method !== 'GET') h.set('origin', ORIGIN);
+    return worker.fetch(new Request(ORIGIN + path, { ...init, headers: h }), env, { waitUntil() { } });
+  };
+  return { env, DB, HERMES, go };
+}
+// hash do cookie "sessao-de-teste", como o worker calcula
+async function hashSessao(DB) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sessao-de-teste')));
+  DB.t.sessions.set([...h].map(b => b.toString(16).padStart(2, '0')).join(''), { expires: Date.now() + 864e5 * 100 });
+}
+
+test('sem sessão, nada da ponte responde', async () => {
+  const { go } = setup();
+  const r = await go('/api/hermes/status', {}, false);
+  assert.equal(r.status, 401);
+});
+
+test('POST de outro site é recusado', async () => {
+  const { env } = setup();
+  const r = await worker.fetch(new Request(ORIGIN + '/api/hermes/conversas', { method: 'POST', headers: { origin: 'https://mal.example', cookie: 'mv_s=x' }, body: '{}' }), env, {});
+  assert.equal(r.status, 403);
+});
+
+test('status: online e a chave vai só para o Hermes', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const r = await go('/api/hermes/status');
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.online, true);
+  assert.equal(HERMES.calls[0].auth, 'Bearer chave-do-hermes');
+  assert.ok(!JSON.stringify(j).includes('chave-do-hermes'));
+});
+
+test('status: computador desligado aparece como offline, sem erro', async () => {
+  const { go, DB } = setup({ offline: true });
+  await hashSessao(DB);
+  const j = await (await go('/api/hermes/status')).json();
+  assert.equal(j.online, false);
+});
+
+test('criar conversa, mandar mensagem, acompanhar e aprovar', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  assert.equal(c.id, 'api_123_abcdef');
+  const e = await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'Resuma meu dia' }) });
+  assert.equal(e.status, 202);
+  const { run_id } = await e.json();
+  assert.equal(DB.t.conv.get(c.id).title, 'Resuma meu dia');
+  const ev = await go('/api/hermes/execucoes/' + run_id + '/eventos', { headers: { 'last-event-id': '3' } });
+  assert.equal(ev.headers.get('content-type'), 'text/event-stream; charset=utf-8');
+  assert.match(await ev.text(), /message\.delta/);
+  assert.equal(HERMES.calls.at(-1).lastId, '3');
+  const ap = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'r1' }) });
+  assert.equal(ap.status, 200);
+  assert.deepEqual(HERMES.calls.at(-1).body, { choice: 'once', request_id: 'r1' });
+});
+
+test('aprovação "sempre" não é aceita pelo app', async () => {
+  const { go, DB } = setup();
+  await hashSessao(DB);
+  DB.t.runs.set('run_0123456789abcdef', { run_id: 'run_0123456789abcdef', conv_id: 'api_123_abcdef', created: Date.now() });
+  const r = await go('/api/hermes/execucoes/run_0123456789abcdef/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'always' }) });
+  assert.equal(r.status, 400);
+});
+
+test('só conversas e execuções criadas pelo app são acessíveis', async () => {
+  const { go, DB } = setup();
+  await hashSessao(DB);
+  assert.equal((await go('/api/hermes/conversas/local-sessao-do-terminal/mensagens')).status, 404);
+  assert.equal((await go('/api/hermes/execucoes/run_aaaaaaaaaaaaaaaa/eventos')).status, 404);
+  assert.equal((await go('/api/hermes/conversas/..%2F..%2Fapi/mensagens')).status, 400);
+});
+
+test('limite de mensagens por minuto', async () => {
+  const { go, DB } = setup();
+  await hashSessao(DB);
+  DB.t.conv.set('api_123_abcdef', { id: 'api_123_abcdef', title: 'x', created: 1, updated: 1 });
+  for (let i = 0; i < 12; i++) DB.t.runs.set('run_x' + i, { conv_id: 'api_123_abcdef', created: Date.now() });
+  const r = await go('/api/hermes/conversas/api_123_abcdef/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) });
+  assert.equal(r.status, 429);
+});
+
+test('histórico não expõe raciocínio nem saída de ferramentas', () => {
+  const m = limparMensagens([
+    { id: 1, role: 'user', content: 'oi' },
+    { id: 2, role: 'assistant', content: '', reasoning: 'segredo', tool_calls: [{ function: { name: 'terminal', arguments: 'cat senha' } }] },
+    { id: 3, role: 'tool', content: 'senha123' },
+    { id: 4, role: 'assistant', content: 'Olá!' },
+  ]);
+  assert.equal(m.length, 3);
+  assert.deepEqual(m[1].ferramentas, ['terminal']);
+  const s = JSON.stringify(m);
+  assert.ok(!s.includes('segredo') && !s.includes('senha') && !s.includes('cat '));
+});
+
+test('uso: só com o token do agente, e o app lê depois', async () => {
+  const { env, go, DB } = setup();
+  await hashSessao(DB);
+  const post = (auth, body) => worker.fetch(new Request(ORIGIN + '/api/agente/uso', { method: 'POST', headers: auth ? { authorization: 'Bearer ' + auth } : {}, body: JSON.stringify(body) }), env, {});
+  const uso = { coletado: '2026-12-12T17:00:00Z', planos: [{ id: 'claude', nome: 'Claude', janelas: [{ id: '5h', nome: 'Sessão', usado: 8, renova: '2026-12-12T21:50:00Z' }] }] };
+  assert.equal((await post(null, uso)).status, 401);
+  assert.equal((await post('errado', uso)).status, 401);
+  assert.equal((await post('token-do-agente-bem-comprido', uso)).status, 200);
+  const j = await (await go('/api/hermes/status')).json();
+  assert.equal(j.uso.planos[0].janelas[0].usado, 8);
+});
+
+test('uso: valida e limita os valores', () => {
+  const u = validarUso({ planos: [{ id: 'g<script>', nome: 'Gemini', janelas: [{ id: 'semana', nome: 'Semana', usado: 150, renova: 'lixo' }] }] });
+  assert.equal(u.planos[0].id, 'gscript');
+  assert.equal(u.planos[0].janelas[0].usado, 100);
+  assert.equal(u.planos[0].janelas[0].renova, null);
+  assert.throws(() => validarUso({ planos: [{ janelas: [{ usado: 'x' }] }] }));
+});

@@ -37,6 +37,17 @@ Nenhum segredo fica no código nem no git.
 | `ZZZ_UID` | Sua UID de Zenless Zone Zero (10 dígitos global) | Perfil dentro do jogo ou Battle Chronicle |
 | `TOKEN_ENC_KEY` | (opcional, recomendado) chave que cifra os tokens do Google no D1 (AES-256-GCM) | Gerada por você, aleatória (veja o comando abaixo da tabela). Se for trocada ou apagada, basta conectar a agenda de novo |
 | `OWNER_EMAIL` | (opcional) único e-mail que pode virar dono numa instalação nova | O seu e-mail Google. Só importa antes do primeiro login: depois a linha `owner` já existe |
+| `HERMES_KEY` | Chave do servidor de API do Hermes (o Worker usa para falar com ele) | `API_SERVER_KEY` no `.env` do Hermes (`%LOCALAPPDATA%\hermes\.env`) |
+| `AGENT_TOKEN` | Token com que o computador manda dados ao app (`/api/agente/*`) | `MINHA_VIDA_AGENT_TOKEN` no `.env` do Hermes |
+| `HERMES_URL` | `http://127.0.0.1:8642`: no computador, o Worker vai direto ao Hermes | **Só no `.dev.vars`.** Na nuvem o Worker usa o binding `HERMES` (Workers VPC) |
+
+**Enviar as chaves do Hermes** sem que apareçam na tela (Git Bash):
+
+```bash
+E="$LOCALAPPDATA/hermes/.env"
+grep '^API_SERVER_KEY=' "$E" | cut -d= -f2- | tr -d '\r\n' | npx wrangler secret put HERMES_KEY
+grep '^MINHA_VIDA_AGENT_TOKEN=' "$E" | cut -d= -f2- | tr -d '\r\n' | npx wrangler secret put AGENT_TOKEN
+```
 
 **Criar a `TOKEN_ENC_KEY`** sem que a chave apareça na tela (gera 48 bytes aleatórios e manda direto para a Cloudflare):
 

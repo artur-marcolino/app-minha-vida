@@ -13,6 +13,10 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "minha-vida", "database_id": "d144a37c-0c29-4653-935d-e9d3a73127fb" }
   ],
+  // Hermes no computador do dono, por Workers VPC + Cloudflare Tunnel (sem endereço público). Ver src/hermes.js.
+  "vpc_services": [
+    { "binding": "HERMES", "service_id": "01a26b1d-acc4-7242-bebf-d48882ae74ec", "remote": true }
+  ],
   "triggers": { "crons": ["17 */4 * * *", "47 */4 * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

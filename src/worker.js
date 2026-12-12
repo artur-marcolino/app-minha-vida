@@ -7,6 +7,8 @@
 //   /api/tool/gcal/*   Google Agenda (listar, criar, editar, excluir eventos)
 //   /api/bank/sync     Open Finance pela Pluggy (somente leitura): busca, categoriza e grava no D1
 //   /api/rates         CDI, Selic, IPCA e projeções do mercado (Banco Central), para a previsão dos investimentos
+//   /api/hermes/*      conversa com o Hermes, o agente no computador do dono (src/hermes.js)
+//   /api/agente/*      o computador do dono manda dados ao servidor (segredo AGENT_TOKEN), ex.: uso dos planos de IA
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { HttpError } from './http.js';
@@ -14,6 +16,7 @@ import { pcfg, syncBank, rates } from './bank.js';
 import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZzzNote } from './zzz.js';
 import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
+import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
@@ -231,6 +234,8 @@ function sameOrigin(req, url) {
 }
 
 async function api(req, env, url) {
+  // O computador do dono (Hermes) fala com o servidor com o segredo AGENT_TOKEN, sem sessão de navegador
+  if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url);
   if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
   const sess = await session(req, env);
   if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
@@ -245,8 +250,10 @@ async function apiRoute(req, env, url) {
 
   if (p === '/api/me' && m === 'GET') {
     const o = await env.DB.prepare('SELECT email, name, calendar, refresh_token IS NOT NULL AS rt FROM owner WHERE id = 1').first();
-    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env) });
+    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env), hermes: hermesConfigured(env) });
   }
+
+  if (p.startsWith('/api/hermes/')) return await hermesRoute(req, env, url);
 
   if (p === '/api/docs' && m === 'GET') {
     // x-have: {"mod": rev} do que o aparelho já tem guardado. Módulo na mesma versão não vem de novo (vai em "same").
