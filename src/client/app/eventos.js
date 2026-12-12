@@ -13,6 +13,7 @@ import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDec
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
+import { hmBackToList, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenRename, hmRespondApproval, hmRetryConv, hmSaveRename, hmSend, hmStop } from './hermes.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, prefsDlg, previewImport, remove, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
@@ -195,6 +196,19 @@ export function __init_eventos() {
   if(a==='znh'){const c=zCfg(true);c.nhWk=b.dataset.wk;c.nhDone=Math.max(0,Math.min(3,parseInt(b.dataset.n)||0));save('zzz');render();buzz(5);return}
   if(a==='zinv'){zOpenInvDlg(id);return}
   if(a==='zinvclear'){const c=zCfg(true),old=Object.assign({},c.inv||{});c.inv={};save('zzz');closeLayer();render();toast('Inventário zerado',()=>{c.inv=old;save('zzz');render()});return}
+  /* hermes */
+  if(a==='hmstatus'){hmFetchStatus({force:true});return}
+  if(a==='hmnew'){hmNewConv();return}
+  if(a==='hmopen'){hmOpenConv(id);return}
+  if(a==='hmback'){hmBackToList();return}
+  if(a==='hmrename'){hmOpenRename(id);return}
+  if(a==='hmdel'){if(b.dataset.armed){hmDeleteConv(id);return}b.dataset.armed='1';const t=b.textContent;b.textContent='Toque de novo';b.classList.add('danger');buzz(8);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t;b.classList.remove('danger')}},4000);return}
+  if(a==='hmretryconv'){hmRetryConv();return}
+  if(a==='hmretryconvs'){hmLoadConvs(false);return}
+  if(a==='hmchip'){hmSend(b.dataset.txt);return}
+  if(a==='hmsend'){hmSend();return}
+  if(a==='hmstop'){hmStop(b.dataset.run);return}
+  if(a==='hmappr'){hmRespondApproval(b.dataset.run,b.dataset.req,b.dataset.choice);return}
   if(a==='import')return importDlg();
   if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
   if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -204,6 +218,7 @@ export function __init_eventos() {
   e.preventDefault();const f=e.target;
   if(f.dataset.form==='deck'){sDeckSave(f);return}
   if(f.dataset.form==='card'){sCardSave(f);return}
+  if(f.dataset.form==='hmrename'){hmSaveRename(f);return}
   if(f.dataset.form==='zag'){
    const aid=+f.dataset.id,fd=new FormData(f),own=!!fd.get('owned');
    let rec=zAgRec(aid);
@@ -344,10 +359,12 @@ export function __init_eventos() {
   if(id==='simpn'){e.target.dataset.touched=1;return}
   if(id==='f-desc'){const f=e.target.form,c=$('#f-cat');if(f&&f.dataset.new&&c&&!c.dataset.touched){const ty=(f.querySelector('input[name=type]:checked')||{}).value||'out';c.value=autoCat(e.target.value,ty)}return}
   if(id==='nq'){ui.q=e.target.value;renderPart(['#nres']);return}
+  if(id==='hm-input'){hmInputChange(e.target);return}
   if(id==='ntitle'||id==='nbody'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;n[id==='ntitle'?'title':'body']=e.target.value;n.updated=Date.now();delete n.ex;clearTimeout(nT);nT=setTimeout(()=>save('notes'),400);
    const li=document.querySelector(`.nitem[data-id="${n.id}"]`);if(li){li.querySelector('.ttl').textContent=(n.pinned?'★ ':'')+(n.title||'Sem título');const fl=li.querySelector('.fl');if(fl)fl.textContent=n.body.split('\n')[0]||'Vazia'}}
  });
  document.addEventListener('keydown',e=>{
+  if(e.target.id==='hm-input'){hmKeyDown(e);return}
   if(e.target.id!=='hisq'||e.key!=='Enter')return;
   e.preventDefault();
   const l=[...document.querySelectorAll('.hipk label')].find(x=>!x.hidden&&!x.closest('[hidden]'));

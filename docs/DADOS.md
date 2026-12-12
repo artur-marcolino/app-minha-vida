@@ -23,7 +23,10 @@ Criadas por `migrations/0001_init.sql`, `0002_revs_kv.sql` e `0003_tabelas_itens
 | `tx_items` | `id`, `date`, `imp`, `data` (JSON do lançamento) | Lançamentos financeiros (`tx`), linha por item, indexados por `date` e `imp`. |
 | `card_items` | `id`, `deck`, `data` (JSON da nota de estudo) | Notas e cards de estudo (`cards`), linha por item, indexados por `deck`. |
 | `hist_items` | `id`, `data` (JSON do histórico do card ou `_w`) | Histórico de revisões (`hist`), linha por item. |
-| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync`, `src`, `lock` (banco), `rates` (taxas), `zzz_sync`/`zzz_lock`/`zzz_note`/`zzz_gacha` (ZZZ) e travas curtas `mlock:<mod>` para gravação atômica das tabelas de itens. |
+| `kv` | `k`, `v`, `at` | Pequenos valores do servidor: `sync`, `src`, `lock` (banco), `rates` (taxas), `zzz_sync`/`zzz_lock`/`zzz_note`/`zzz_gacha` (ZZZ), `hermes_uso` (uso dos planos de IA, mandado pelo computador) e travas curtas `mlock:<mod>` para gravação atômica das tabelas de itens. |
+| `hermes_conv` | `id`, `title`, `created`, `updated` | Conversas com o Hermes criadas pelo app (o histórico mora no Hermes). Até 200. |
+| `hermes_runs` | `run_id`, `conv_id`, `created` | Mensagens enviadas ao Hermes nos últimos 7 dias (dono da execução e limite por minuto/dia). |
+| `agente_log` | `n`, `at`, `mod`, `item_id`, `acao`, `antes`, `depois`, `desfeito` | Mudanças feitas pelo Hermes nos dados, com o antes e o depois (500 mais recentes). |
 
 **Consultas úteis** (troque `--remote` por `--local` para o banco de teste):
 

@@ -1058,7 +1058,7 @@ export function render(){
  document.documentElement.style.setProperty('--tint',ROUTES.find(x=>x[0]===r)[3]);
  $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  $('#tbar').innerHTML=navHTML(TABS,true);
- const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq'].includes(document.activeElement.id)?document.activeElement.id:null;
+ const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input'].includes(document.activeElement.id)?document.activeElement.id:null;
  $('#main').innerHTML=V[r]();
  if(routeChanged){
   const w=$('#main > .wrap');

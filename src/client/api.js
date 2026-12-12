@@ -299,6 +299,8 @@ window.MV = {
   rejected: () => Object.assign({}, rejected),
   dropRejected(mod) { delete rejected[mod]; saveRejected(); },
   login: () => { location.href = '/auth/login'; },
+  // limpa o cache curto de /api/docs para forçar leitura fresca após mudanças feitas no servidor (ex.: Hermes)
+  invalidateDocs() { docsP = null; docsAt = 0; },
   // pede ao servidor para buscar o banco agora (ele também faz isso sozinho a cada 4 horas)
   async bankSync() {
     await flush().catch(() => { });

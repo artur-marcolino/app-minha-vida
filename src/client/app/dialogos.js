@@ -158,7 +158,7 @@ export function newMenu(){
 }
 export function moreMenu(){
  const sy=$('#sync').lastElementChild.textContent;
- $('#layer').innerHTML=sheet(`<h2>Mais</h2><div class="menu">${navHTML(['notas','habitos','estudos','zzz'],false)}<button class="nv" type="button" data-act="prefs">${ic('hoje')}<span class="lb">Mascote e ajustes</span></button><button class="nv" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button><button class="nv" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup dos dados</span></button>${MV.canInstall()?`<button class="nv" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar no celular</span></button>`:''}</div><p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
+ $('#layer').innerHTML=sheet(`<h2>Mais</h2><div class="menu">${navHTML(['hermes','notas','habitos','estudos','zzz'],false)}<button class="nv" type="button" data-act="prefs">${ic('hoje')}<span class="lb">Mascote e ajustes</span></button><button class="nv" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button><button class="nv" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup dos dados</span></button>${MV.canInstall()?`<button class="nv" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar no celular</span></button>`:''}</div><p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
 }
 export function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent;

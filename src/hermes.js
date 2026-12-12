@@ -236,7 +236,14 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/mensagens$/);
   if (r && m === 'GET') {
     const c = await conversa(env, r[1]);
-    const h = await hjson(env, '/api/sessions/' + c.id + '/messages');
+    const hr = await hfetch(env, '/api/sessions/' + c.id + '/messages');
+    if (hr.status === 404) {
+      // a conversa foi apagada no próprio computador: tira da lista do app
+      await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
+      throw new HttpError(404, 'conversa_sumiu', 'Esta conversa não existe mais no Hermes e saiu da lista.');
+    }
+    if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
+    const h = await hr.json().catch(() => ({}));
     return json({ conversa: { id: c.id, titulo: c.title }, mensagens: limparMensagens(h && h.data) });
   }
 

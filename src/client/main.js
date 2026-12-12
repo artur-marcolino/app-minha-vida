@@ -20,6 +20,7 @@ import { __init_estudos_baralho, openCardForm, openDeck, sInfo } from './app/est
 import { __init_estudos_sessao, sOpen } from './app/estudos-sessao.js';
 import { __init_estudos_importar } from './app/estudos-importar.js';
 import { __init_zzz, render } from './app/zzz.js';
+import { __init_hermes } from './app/hermes.js';
 import { __init_dialogos, closeLayer, prefsDlg, remove, toast } from './app/dialogos.js';
 import { __init_comandos } from './app/comandos.js';
 import { __init_eventos } from './app/eventos.js';
@@ -48,6 +49,7 @@ __init_estudos_baralho();
 __init_estudos_sessao();
 __init_estudos_importar();
 __init_zzz();
+__init_hermes();
 __init_dialogos();
 __init_comandos();
 __init_eventos();

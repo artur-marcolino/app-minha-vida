@@ -13,6 +13,9 @@ const P={
  habitos:'<path d="M5 19.5V13M10 19.5V8M15 19.5v-4.5M20 19.5V5"/>',
  estudos:`<path d="M4.5 7.5v10.5a3 3 0 0 0 3 3h9"/><rect x="8" y="3" width="12.5" height="15" rx="2.5"/><path d="${sp(14.25,10.5,3.6,.16,.4)}"/>`,
  zzz:'<polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><path d="M8.5 8.5h7l-7 7h7"/>',
+ hermes:`<path d="M4 11.5a7.5 7.5 0 0 1 7.5-7.5h1A7.5 7.5 0 0 1 20 11.5v.5a7.5 7.5 0 0 1-7.5 7.5H9l-4.5 2 1-4.2A7.4 7.4 0 0 1 4 11.5z"/><path d="${sp(12,11.5,3.2,.16,.4)}"/>`,
+ send:'<path d="M20.5 3.5L10 14M20.5 3.5l-6.5 17-4-6.5-6.5-4z"/>',
+ stop:'<rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>',
  print:'<path d="M7 8.5V4h10v4.5"/><rect x="4" y="8.5" width="16" height="8" rx="2"/><path d="M7.5 14h9v6h-9z"/>',
  bolt:'<path d="M13 2.5L5.5 13h5.8L11 21.5 18.5 11h-5.8z"/>',
  team:'<circle cx="9" cy="8.5" r="3"/><path d="M3.5 18.5a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 18.5h5a4 4 0 0 0-4-4"/>',
@@ -45,7 +48,7 @@ export const empty=(txt,mood='happy')=>`<div class="empty">${mascot(mood,56)}<sp
 /* (vai para __init_identidade) */
 /* (vai para __init_identidade) */
 
-export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
+export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['hermes','Hermes','violet','#a87dff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
 export const TABS=['hoje','agenda','tarefas','financas','mais'];
 
 export let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],zzz:[],ngroups:[]};

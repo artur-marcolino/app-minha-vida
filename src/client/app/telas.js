@@ -8,6 +8,7 @@ import { billDue, billRow, byTime, evList, exBanner, heroPic, monthTx, nowHM, pe
 import { hToday } from './habitos.js';
 import { sToday } from './estudos-pagina.js';
 import { zTodayCard } from './zzz.js';
+import { hmTodayCard } from './hermes.js';
 
 /* ---------- views ---------- */
 export const V={};
@@ -40,6 +41,7 @@ export function __init_telas() {
   return `<div class="wrap">${exBanner()}
   <section class="hero"><div class="hm">${heroPic(mood)}</div><div><p class="hi">${greet}</p><h1>${SEM[d.getDay()][0].toUpperCase()+SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MES[d.getMonth()]}</h1><p class="say">${esc(say)}</p></div>${ring(doneN,tks.length)}</section>
   <div class="dgrid${pin?' pin':''}${S.decks.length?' es':''}">
+   ${hmTodayCard()}
    ${sec('Agenda de hoje',`<button class="btn sm" data-act="new" data-mod="events">${ic('plus')}Compromisso</button>`,`${G.st==='ask'?gBar():''}${evList(evs,'Nada marcado para hoje.')}${next.length?`<h3>Próximos dias</h3>${next.map(e=>`<div class="row"><span class="chip">${rel(e.date)}${e.time?' · '+e.time:''}</span><button class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${e.id}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="gtag">Google</span>':''}</button></div>`).join('')}`:''}`,'azure','h-ag')}
    ${sec('Hábitos',`<a class="btn sm" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb')}
    ${sec('Tarefas de hoje',open.length?`<span class="cnt">${open.length}</span>`:'',`${tks.length?tks.map(taskRow).join(''):empty('Nada pendente para hoje.','proud')}<form class="qa" data-form="quicktask"><input type="text" id="qt-hoje" placeholder="Nova tarefa para hoje" aria-label="Nova tarefa para hoje"><button class="btn icon" aria-label="Adicionar tarefa">${ic('plus')}</button></form>`,'crimson','h-tk')}
