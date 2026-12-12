@@ -434,7 +434,8 @@ export async function hermesRoute(req, env, url) {
     const runId = run && run.run_id;
     if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
     const now = Date.now();
-    const resumo = str((texto || (anexos.some(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos.map(x => x.nome).join(', '))).replace(/\s+/g, ' '), 200);
+    // início do que foi mandado (com os marcadores): o app mostra na fila e acha a mensagem no histórico
+    const resumo = str(input.replace(/\s+/g, ' '), 200);
     await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status) VALUES (?, ?, ?, ?, ?)').bind(runId, c.id, now, resumo, str(run.status || 'started', 30)).run();
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();

@@ -1571,3 +1571,35 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 .hm-switch-k::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink);transition:transform .18s var(--ease-out)}
 .hm-switch[aria-checked="true"] .hm-switch-k{background:var(--violet)}
 .hm-switch[aria-checked="true"] .hm-switch-k::after{transform:translateX(18px)}
+
+/* Hermes trabalhando: tempo, etapas, fila */
+.hm-work{display:grid;gap:8px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:color-mix(in oklab,var(--violet) 9%,transparent);border:.5px solid color-mix(in oklab,var(--violet) 35%,var(--line))}
+.hm-work-h{display:flex;align-items:center;gap:8px;min-height:32px}
+.hm-work-spin{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in oklab,var(--violet) 30%,transparent);border-top-color:var(--violet);animation:hmSpin .9s linear infinite;flex:none}
+@keyframes hmSpin{to{transform:rotate(360deg)}}
+.hm-work-tt{font-weight:600;color:var(--ink)}
+.hm-work-t{font-variant-numeric:tabular-nums;color:var(--ink3);font-size:13px}
+.hm-work-stop{margin-left:auto}
+.hm-steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.hm-step{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.35;color:var(--ink2);min-width:0}
+.hm-step.more{color:var(--ink3);font-size:12px;padding-left:20px}
+.hm-step-ic{flex:none;width:12px;height:12px;margin-top:3px;border-radius:50%;border:1.5px solid var(--ink3)}
+.hm-step.ok .hm-step-ic{border-color:var(--mint);background:color-mix(in oklab,var(--mint) 55%,transparent)}
+.hm-step.err .hm-step-ic{border-color:var(--crimson);background:color-mix(in oklab,var(--crimson) 55%,transparent)}
+.hm-step.run .hm-step-ic{border-color:var(--violet);border-top-color:transparent;animation:hmSpin .9s linear infinite}
+.hm-step-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.hm-step-tx b{font-weight:600;color:var(--ink)}
+.hm-step-pv{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-step-d{flex:none;font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.hm-work-now{font-size:12.5px;color:var(--ink3)}
+.hm-cwork{color:var(--violet);font-weight:600}
+.hm-fila{display:grid;gap:6px;margin-bottom:8px;padding:8px 10px;border-radius:12px;background:rgb(255 255 255/.04);border:.5px dashed var(--line2)}
+.hm-fila-h{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.hm-fila-i{display:flex;align-items:center;gap:8px;min-width:0}
+.hm-fila-i.off{opacity:.5}
+.hm-fila-n{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:color-mix(in oklab,var(--violet) 25%,transparent);color:var(--ink)}
+.hm-fila-t{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-fila-x{flex:none;width:40px;height:40px;display:grid;place-items:center;background:none;border:0;color:var(--ink3);border-radius:10px;cursor:pointer}
+.hm-fila-x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+@media (prefers-reduced-motion:reduce){.hm-work-spin,.hm-step.run .hm-step-ic{animation:none}}
+.hm-fila{max-height:34vh;overflow-y:auto}

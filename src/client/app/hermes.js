@@ -154,6 +154,7 @@ const hm = {
   pendingAtts: [],
   runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
+  fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
   vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
   sending: false,
   unreadBelow: false,
@@ -254,13 +255,13 @@ function setStoredRun(convId, runId, desde, inicio) {
 
 function saveOpenConv(id) {
   try {
-    if (id) sessionStorage.setItem(CONV_KEY, id);
-    else sessionStorage.removeItem(CONV_KEY);
+    if (id) localStorage.setItem(CONV_KEY, id);
+    else localStorage.removeItem(CONV_KEY);
   } catch {}
 }
 
 function readOpenConv() {
-  try { return sessionStorage.getItem(CONV_KEY) || null; } catch { return null; }
+  try { return localStorage.getItem(CONV_KEY) || null; } catch { return null; }
 }
 
 /* ---------- formatação de tempo, uso e ferramentas ---------- */
@@ -810,10 +811,6 @@ export async function hmAddFiles(fileList) {
     const created = await hmNewConv();
     if (!created) return;
     cid = created.id;
-  }
-  if (hm.runs[cid]) {
-    toast('Aguarde a resposta atual terminar para anexar arquivos.');
-    return;
   }
   const avail = MAX_ANEXOS - hm.pendingAtts.length;
   if (avail <= 0) {
@@ -1443,8 +1440,7 @@ export async function hmLoadConvs(silent) {
     hm.convsLoaded = true;
     hm.convsErr = '';
     const saved = readOpenConv();
-    const storedRuns = readStoredRuns();
-    const runningId = Object.keys(storedRuns).find(id => convById(id));
+    const runningId = (hm.convs.find(c => c.trabalhando) || {}).id;
     if (hm.convId && !convById(hm.convId)) {
       clearPendingAtts();
       hmCloseViewer();
@@ -1751,7 +1747,10 @@ function finishRun(cid, botMsg, opts = {}) {
   if (opts.erro) botMsg.erro = opts.erro;
   if (opts.aviso) botMsg.aviso = opts.aviso;
   if (opts.podeRepetir) botMsg.podeRepetir = true;
-  if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
+  const cv = convById(cid);
+  if (cv) cv.trabalhando = false;
+  if (route() === 'hermes') { patchSideDOM(); if (hm.convId === cid) patchChatDOM({ scroll: true }); }
+  if (!(opts.completed || opts.recarregar)) setTimeout(() => hmCheckResume(cid), 800);
   if (opts.completed || opts.recarregar) {
     hmLoadFiles(cid, true);
     // a tela fica igual ao que o Hermes gravou (sem sobras da transmissão ao vivo)
@@ -1761,6 +1760,8 @@ function finishRun(cid, botMsg, opts = {}) {
       const last = [...list].reverse().find(m => m.papel === 'hermes') || botMsg;
       if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       if (opts.completed) hmAfterCompleted(cid, desde, last);
+      // a próxima da fila já começou no Hermes: passa a acompanhar
+      hmCheckResume(cid);
       if (opts.completed && hm.vozEnviada[cid]) {
         delete hm.vozEnviada[cid];
         hmLoadConvs(true).then(() => { if (route() === 'hermes' && hm.convId === cid) { patchSideDOM(); const tt = $('.hm-ctitle'); const cv = convById(cid); if (tt && cv) { tt.textContent = cv.titulo; tt.title = cv.titulo; } } });
@@ -1819,6 +1820,8 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       const prev = String(d.preview || '').trim().replace(/\s+/g, ' ');
       const cut = prev.length > 80 ? prev.slice(0, 80) + '…' : prev;
       if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
+      for (const e of botMsg.etapas) if (!e.fim) e.fim = Date.now();
+      botMsg.etapas.push({ tool: tool || 'ferramenta', prev: cut, ini: Date.now(), fim: 0, erro: false });
       botMsg.statusTool = tool || 'ferramenta';
       botMsg.statusPreview = cut;
       // texto antes de uma ferramenta e texto depois dela ficam em parágrafos separados
@@ -1827,6 +1830,8 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       return;
     }
     if (ev === 'tool.completed' || ev === 'tool.failed') {
+      const aberta = [...botMsg.etapas].reverse().find(e => !e.fim);
+      if (aberta) { aberta.fim = Date.now(); aberta.erro = ev === 'tool.failed'; }
       if (hm.vozEnviada[cid]) hmLoadFiles(cid);
       botMsg.statusTool = '';
       botMsg.statusPreview = '';
@@ -1928,40 +1933,129 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
   abrir();
 }
 
+// Pergunta ao servidor o que está rodando e o que está na fila nesta conversa. Funciona depois de fechar e abrir
+// o app (o estado fica no servidor), e também é chamada quando uma resposta termina, para seguir com a próxima.
 async function hmCheckResume(cid) {
-  if (!cid || hm.runs[cid] || hm.resuming[cid]) return;
-  const stored = readStoredRuns()[cid];
-  if (!stored || !stored.run_id) return;
+  if (!cid || hm.resuming[cid]) return;
   hm.resuming[cid] = true;
-  const runId = stored.run_id;
-  const desde = stored.desde || Date.now();
   try {
-    const st = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId));
-    if (hm.runs[cid]) return;
-    const s = String(st.status || '').toLowerCase();
-    if (s === 'completed' || s === 'done' || s === 'succeeded') {
-      setStoredRun(cid, null);
-      await hmLoadMessages(cid, { quiet: true });
-      const list = hm.msgsByConv[cid] || [];
-      const lastBot = [...list].reverse().find(m => m.papel === 'hermes');
-      if (lastBot) hmAfterCompleted(cid, desde, lastBot);
-      return;
+    const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/execucoes');
+    const lista = Array.isArray(r.execucoes) ? r.execucoes : [];
+    const ativa = lista.find(x => x.status !== 'queued');
+    const locais = hm.fila[cid] || [];
+    hm.fila[cid] = lista.filter(x => x !== ativa && x.status === 'queued').map(x => {
+      const l = locais.find(y => y.run_id === x.run_id);
+      return { run_id: x.run_id, texto: (l && l.texto) || x.texto, criado: x.criado, cancelando: !!(l && l.cancelando) };
+    });
+    const c = convById(cid);
+    if (c) { c.trabalhando = !!ativa || !!hm.runs[cid]; c.fila = hm.fila[cid].length; }
+    if (ativa && !(hm.runs[cid] && hm.runs[cid].runId === ativa.run_id)) {
+      const textoLocal = (locais.find(y => y.run_id === ativa.run_id) || {}).texto || '';
+      const textoDono = textoLocal || ativa.texto || '';
+      const botMsg = novaBolhaAoVivo(ativa.run_id);
+      botMsg.desde = ativa.criado || Date.now();
+      let msgs = semRespostaAtual(hm.msgsByConv[cid] || [], textoDono);
+      // a mensagem que estava na fila ainda pode não estar no histórico do Hermes: mostra até ele gravar
+      const ultDono = [...msgs].reverse().find(m => m.papel === 'dono');
+      const alvo = inicioDe(textoDono);
+      if (textoDono && !(ultDono && (inicioDe(ultDono.texto).startsWith(alvo) || alvo.startsWith(inicioDe(ultDono.texto)))) ) {
+        msgs = [...msgs, { id: 'u-' + ativa.run_id, papel: 'dono', texto: textoDono, ferramentas: [], em: ativa.criado || Date.now() }];
+      }
+      hm.msgsByConv[cid] = [...msgs, botMsg];
+      hmConnectRun(cid, ativa.run_id, ativa.criado || Date.now(), botMsg, textoDono);
     }
-    if (s === 'failed' || s === 'error' || s === 'cancelled' || s === 'canceled' || s === 'interrupted') {
-      setStoredRun(cid, null);
-      await hmLoadMessages(cid, { quiet: true });
-      return;
+    if (route() === 'hermes') {
+      patchSideDOM();
+      if (hm.convId === cid) patchChatDOM({ scroll: true });
     }
-    // ainda está rodando: uma bolha ao vivo só, que recebe tudo desde o início
-    const botMsg = novaBolhaAoVivo(runId);
-    hm.msgsByConv[cid] = [...semRespostaAtual(hm.msgsByConv[cid] || [], stored.inicio), botMsg];
-    hmConnectRun(cid, runId, desde, botMsg, stored.inicio);
-    if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
-  } catch (e) {
-    if (e.status === 404) setStoredRun(cid, null);
+  } catch {
+    // sem conexão: tenta de novo quando o app voltar a ficar visível
   } finally {
     delete hm.resuming[cid];
   }
+}
+
+export async function hmCancelarFila(runId) {
+  const cid = hm.convId;
+  const item = (hm.fila[cid] || []).find(x => x.run_id === runId);
+  if (!item || item.cancelando) return;
+  item.cancelando = true;
+  patchFilaDOM();
+  try {
+    await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/parar', {});
+    hm.fila[cid] = (hm.fila[cid] || []).filter(x => x.run_id !== runId);
+    if (!hm.draftByConv[cid]) {
+      // devolve o texto para a caixa, para não perder o que foi escrito
+      const t = String(item.texto || '').replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').trim();
+      if (t) hm.draftByConv[cid] = t;
+    }
+    toast('Mensagem tirada da fila.');
+    if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
+    patchSideDOM();
+  } catch (e) {
+    item.cancelando = false;
+    patchFilaDOM();
+    toast(e.message || 'Não consegui tirar da fila.');
+  }
+}
+
+function filaHTML(cid) {
+  const fila = hm.fila[cid] || [];
+  if (!fila.length) return '';
+  return `<div class="hm-fila" role="list" aria-label="Mensagens na fila">
+    <div class="hm-fila-h">${fila.length === 1 ? '1 mensagem na fila' : `${fila.length} mensagens na fila`} <span class="meta">· o Hermes responde quando terminar a atual</span></div>
+    ${fila.map((x, i) => {
+      const anexos = (String(x.texto).match(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g) || []).length;
+      const t = String(x.texto || '').replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').replace(/\s+/g, ' ').trim();
+      const rot = t || (anexos ? (anexos === 1 ? 'Anexo ou mensagem de voz' : `${anexos} anexos`) : 'Mensagem');
+      return `<div class="hm-fila-i${x.cancelando ? ' off' : ''}" role="listitem">
+        <span class="hm-fila-n">${i + 1}</span>
+        <span class="hm-fila-t" title="${esc(rot)}">${esc(rot)}${t && anexos ? ` <span class="meta">+ ${anexos} anexo${anexos > 1 ? 's' : ''}</span>` : ''}</span>
+        <button type="button" class="hm-fila-x" data-act="hmfilax" data-run="${esc(x.run_id)}" aria-label="Tirar da fila"${x.cancelando ? ' disabled' : ''}>${hmSvg('x')}</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function patchFilaDOM() {
+  const el = $('#hm-fila-slot');
+  if (el && hm.convId) el.innerHTML = filaHTML(hm.convId);
+}
+
+// cronômetro dos "Trabalhando" sem redesenhar as bolhas
+function fmtDur(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return s < 3600 ? `${Math.floor(s / 60)}:${pad(s % 60)}` : `${Math.floor(s / 3600)} h ${pad(Math.floor(s % 3600 / 60))}`;
+}
+setInterval(() => {
+  if (document.hidden) return;
+  document.querySelectorAll('[data-hm-desde]').forEach(el => { el.textContent = fmtDur(Date.now() - Number(el.dataset.hmDesde)); });
+}, 1000);
+
+// Bloco "Trabalhando" de uma resposta ao vivo: tempo, etapas (ferramentas) e botão Parar
+function trabalhoHTML(m) {
+  const run = Object.values(hm.runs).find(r => r.msg === m);
+  const etapas = m.etapas || [];
+  const MAX = 6;
+  const ocultas = Math.max(0, etapas.length - MAX);
+  const agora = m.statusTool ? toolDoing(m.statusTool) : m.texto ? 'Escrevendo…' : 'Pensando…';
+  return `<div class="hm-work" role="status" aria-live="polite">
+    <div class="hm-work-h">
+      <span class="hm-work-spin" aria-hidden="true"></span>
+      <span class="hm-work-tt">Trabalhando</span>
+      <span class="hm-work-t" data-hm-desde="${Number(m.desde) || Date.now()}">${fmtDur(Date.now() - (Number(m.desde) || Date.now()))}</span>
+      ${run ? `<button type="button" class="btn sm hm-work-stop" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="Parar resposta"${run.stopping ? ' disabled' : ''}>${ic('stop')}<span>${run.stopping ? 'Parando…' : 'Parar'}</span></button>` : ''}
+    </div>
+    ${etapas.length ? `<ol class="hm-steps">
+      ${ocultas ? `<li class="hm-step more">+ ${ocultas} etapa${ocultas > 1 ? 's' : ''} antes</li>` : ''}
+      ${etapas.slice(-MAX).map(e => `<li class="hm-step ${e.fim ? (e.erro ? 'err' : 'ok') : 'run'}">
+        <span class="hm-step-ic" aria-hidden="true"></span>
+        <span class="hm-step-tx"><b>${esc(toolLabel(e.tool))}</b>${e.prev ? `<span class="hm-step-pv">${esc(e.prev)}</span>` : ''}</span>
+        ${e.fim ? `<span class="hm-step-d">${esc(fmtDur(e.fim - e.ini))}</span>` : ''}
+      </li>`).join('')}
+    </ol>` : ''}
+    <div class="hm-work-now">${esc(agora)}</div>
+  </div>`;
 }
 
 function novaBolhaAoVivo(runId) {
@@ -1979,6 +2073,8 @@ function novaBolhaAoVivo(runId) {
     erro: '',
     aviso: '',
     reconectando: false,
+    etapas: [],
+    desde: Date.now(),
   };
 }
 
@@ -2006,7 +2102,6 @@ export async function hmGravar() {
     const created = await hmNewConv();
     if (!created) return;
   }
-  if (hm.runs[hm.convId]) { toast('Aguarde a resposta atual terminar.'); return; }
   const cid = hm.convId;
   await iniciarGravacao(file => { if (file) hmEnviarVoz(cid, file); }, () => { if (route() === 'hermes') patchChatDOM({ scroll: true }); });
 }
@@ -2070,10 +2165,8 @@ export async function hmSend(overrideText, overrideAnexos) {
       if (!created) return;
       cid = created.id;
     }
-    if (hm.runs[cid]) {
-      toast('Aguarde a resposta atual terminar ou toque em Parar.');
-      return;
-    }
+    // com uma resposta em andamento, a mensagem vai para a fila do Hermes (ele responde quando terminar a atual)
+    const ocupado = !!hm.runs[cid] || (hm.fila[cid] || []).length > 0;
     const desde = Date.now();
     hm.draftByConv[cid] = '';
     if (inp) { inp.value = ''; hmResizeInput(inp); }
@@ -2090,7 +2183,7 @@ export async function hmSend(overrideText, overrideAnexos) {
     const displayText = [texto, readyIds.map(id => `[[arquivo:${id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const list = hm.msgsByConv[cid] = hm.msgsByConv[cid] || [];
     const userMsg = { id: 'u-' + desde, papel: 'dono', texto: displayText, ferramentas: [], em: desde };
-    list.push(userMsg);
+    if (!ocupado) list.push(userMsg);
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
 
     const payload = readyIds.length ? { texto, anexos: readyIds } : { texto };
@@ -2117,6 +2210,17 @@ export async function hmSend(overrideText, overrideAnexos) {
       toast('O Hermes não devolveu o identificador da execução.');
       return;
     }
+    if (ocupado) {
+      (hm.fila[cid] = hm.fila[cid] || []).push({ run_id: runId, texto: displayText, criado: desde, cancelando: false });
+      const cv = convById(cid);
+      if (cv) cv.fila = hm.fila[cid].length;
+      buzz(5);
+      if (route() === 'hermes') {
+        patchSideDOM();
+        if (hm.convId === cid) patchChatDOM();
+      }
+      return;
+    }
 
     // espelha a regra do servidor: primeira mensagem dá nome à conversa
     const c = convById(cid);
@@ -2130,7 +2234,9 @@ export async function hmSend(overrideText, overrideAnexos) {
     }
 
     const botMsg = novaBolhaAoVivo(runId);
+    botMsg.desde = desde;
     hm.msgsByConv[cid].push(botMsg);
+    if (c) c.trabalhando = true;
     const inicio = inicioDe(displayText);
     setStoredRun(cid, runId, desde, inicio);
     hmConnectRun(cid, runId, desde, botMsg, inicio);
@@ -2233,16 +2339,16 @@ function convListHTML() {
       <button type="button" class="btn pri sm" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova conversa</button>
     </div>`;
   }
-  const storedRuns = readStoredRuns();
   return hm.convs.map(c => {
     const active = c.id === hm.convId;
-    const running = !!(hm.runs[c.id] || storedRuns[c.id]);
+    const running = !!(hm.runs[c.id] || c.trabalhando);
+    const nFila = (hm.fila[c.id] || []).length || c.fila || 0;
     return `<button type="button" class="hm-citem" data-act="hmopen" data-id="${esc(c.id)}" aria-current="${active ? 'true' : 'false'}">
       <span class="hm-ctop">
         <span class="hm-cttl">${esc(c.titulo || 'Nova conversa')}</span>
         ${running ? `<span class="hm-crun" aria-label="Em andamento"></span>` : ''}
       </span>
-      <span class="meta hm-ctime">${esc(fmtConvTempo(c.atualizada || c.criada))}</span>
+      <span class="meta hm-ctime">${running ? `<span class="hm-cwork">Trabalhando${nFila ? ` · ${nFila} na fila` : ''}</span>` : esc(fmtConvTempo(c.atualizada || c.criada))}</span>
     </button>`;
   }).join('');
 }
@@ -2287,14 +2393,8 @@ function msgBubbleInnerHTML(m, cid) {
     : '';
   const body = rendered
     ? `<div class="hm-mtxt">${rendered}</div>`
-    : live
-      ? `<div class="hm-thinking"><span class="hm-pulse"></span><span>${m.statusTool ? esc(toolDoing(m.statusTool)) : 'Pensando…'}</span></div>`
-      : '';
-  const toolStatus = live && m.statusTool && m.texto
-    ? `<div class="hm-tstat" role="status" aria-live="polite"><span class="hm-pulse"></span><span>${esc(toolDoing(m.statusTool))}</span>${m.statusPreview ? `<span class="hm-tprev">${esc(m.statusPreview)}</span>` : ''}</div>`
-    : live && m.statusTool && m.statusPreview
-      ? `<div class="hm-tprev-only">${esc(m.statusPreview)}</div>`
-      : '';
+    : '';
+  const toolStatus = '';
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
   const botFoot = !me && !live && (m.em || toolsMeta || hasCopy)
     ? `<div class="hm-mact">
@@ -2305,6 +2405,7 @@ function msgBubbleInnerHTML(m, cid) {
       </div>`
     : '';
   return `<div class="hm-bubble">
+      ${live ? trabalhoHTML(m) : ''}
       ${body}
       ${toolStatus}
       ${approvalsHTML(m.approvals)}
@@ -2377,6 +2478,7 @@ function chatPaneHTML() {
       ${emptyConv ? `<div class="hm-chips" role="group" aria-label="Atalhos rápidos">
         ${ATALHOS.map(t => `<button type="button" class="hm-chip" data-act="hmchip" data-txt="${esc(t)}">${esc(t)}</button>`).join('')}
       </div>` : ''}
+      <div id="hm-fila-slot">${filaHTML(c.id)}</div>
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
       <div class="hm-comp-bar">
         <button type="button" id="hm-model-chip" class="hm-mchip" data-act="hmmodelos" aria-label="Escolher modelo e esforço: ${esc(mLbl)}">
@@ -2388,12 +2490,10 @@ function chatPaneHTML() {
       </div>
       ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-comp">
         <input type="file" id="hm-file-in" multiple hidden>
-        <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo"${run ? ' disabled' : ''}>${hmSvg('clip')}</button>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="Mensagem" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
-        ${!run && vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
-        ${run
-          ? `<button type="button" class="btn danger hm-sbtn" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="Parar resposta"${run.stopping ? ' disabled' : ''}>${ic('stop')}<span>${run.stopping ? 'Parando…' : 'Parar'}</span></button>`
-          : `<button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="${uploading ? 'Enviando anexos…' : 'Enviar mensagem'}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}>${ic('send')}<span>${uploading ? 'Enviando…' : 'Enviar'}</span></button>`}
+        <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${hmSvg('clip')}</button>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${run ? 'Mensagem (entra na fila)' : 'Mensagem'}" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
+        ${vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
+        ${`<button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="${uploading ? 'Enviando anexos…' : 'Enviar mensagem'}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}>${ic('send')}<span>${uploading ? 'Enviando…' : 'Enviar'}</span></button>`}
       </div>`}
     </div>`;
 }
@@ -2532,6 +2632,14 @@ export function __init_hermes() {
       for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar();
     }
   });
+  // enquanto alguma conversa estiver trabalhando ou com fila, atualiza a lista (e a conversa aberta) de tempos em tempos
+  setInterval(() => {
+    if (document.hidden || route() !== 'hermes') return;
+    const algo = hm.convs.some(c => c.trabalhando || c.fila) || Object.keys(hm.runs).length || Object.values(hm.fila).some(f => f.length);
+    if (!algo) return;
+    hmLoadConvs(true);
+    if (hm.convId && !hm.runs[hm.convId] && ((convById(hm.convId) || {}).trabalhando || (hm.fila[hm.convId] || []).length)) hmCheckResume(hm.convId);
+  }, 15000);
   addEventListener('online', () => { for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(); });
 
   // quando /api/me terminar na primeira abertura, atualiza o cartão na tela Hoje se necessário
