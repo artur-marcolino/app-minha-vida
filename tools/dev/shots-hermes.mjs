@@ -1,0 +1,21 @@
+// Capturas da aba Hermes para revisão visual (celular e computador). Uso: node tools/dev/shots-hermes.mjs [prefixo]
+import { connect } from './cdp.mjs';
+const BASE = 'http://127.0.0.1:8787';
+const pre = process.argv[2] || 'ux';
+const c = await connect(9333);
+await c.size(390, 844, true, 2);
+await c.go(`${BASE}/auth/dev`); await c.sleep(1000);
+await c.go(`${BASE}/?s=${Date.now()}#hermes`); await c.sleep(2500);
+await c.js(`window.scrollTo(0,0)`);
+await c.shot(`${pre}-1-mobile-topo`);
+await c.js(`document.querySelector('#hm-clist')?.scrollIntoView()`); await c.sleep(300);
+await c.shot(`${pre}-2-mobile-lista`);
+await c.js(`(document.querySelector('#hm-clist [data-act="hmopen"]')||document.querySelector('#hm-clist button'))?.click()`); await c.sleep(2500);
+await c.shot(`${pre}-3-mobile-chat`);
+await c.js(`window.scrollTo(0, document.body.scrollHeight)`); await c.sleep(300);
+await c.shot(`${pre}-4-mobile-chat-fim`);
+await c.size(1366, 860, false, 1); await c.sleep(1200);
+await c.js(`window.scrollTo(0,0)`);
+await c.shot(`${pre}-5-desktop`);
+console.log('ok', c.logs.slice(0, 5));
+c.close();

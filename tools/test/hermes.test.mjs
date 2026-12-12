@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../src/worker.js';
-import { validarUso, limparMensagens } from '../../src/hermes.js';
+import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref } from '../../src/hermes.js';
 
 /* ---------- D1 falso em memória (só o SQL que a ponte usa) ---------- */
 function fakeDb() {
@@ -21,6 +21,7 @@ function fakeDb() {
           if (s.startsWith('SELECT run_id, conv_id FROM hermes_runs')) return t.runs.get(a[0]) || null;
           if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
+          if (s.startsWith("SELECT v FROM kv WHERE k = 'hermes_pref'")) return t.kv.get('hermes_pref') || null;
           return null;
         },
         async all() {
@@ -35,7 +36,7 @@ function fakeDb() {
           else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2] });
           else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
-          else if (s.startsWith('INSERT INTO kv')) t.kv.set('hermes_uso', { v: a[0], at: a[1] });
+          else if (s.startsWith('INSERT INTO kv')) t.kv.set(s.includes("'hermes_pref'") ? 'hermes_pref' : 'hermes_uso', { v: a[0], at: a[1] });
           return { meta: { changes: 1 } };
         },
       };
@@ -196,4 +197,42 @@ test('uso: valida e limita os valores', () => {
   assert.equal(u.planos[0].janelas[0].usado, 100);
   assert.equal(u.planos[0].janelas[0].renova, null);
   assert.throws(() => validarUso({ planos: [{ janelas: [{ usado: 'x' }] }] }));
+});
+
+test('preferências: padrão, salvar e valer na próxima mensagem', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  let j = await (await go('/api/hermes/preferencias')).json();
+  assert.deepEqual(j.preferencias, { claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' } });
+  assert.ok(j.opcoes.claude.modelos.length >= 3 && j.opcoes.gemini.modelos.length >= 3);
+  // padrão: nada de modelo na execução
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) });
+  let run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
+  assert.equal(run.model, undefined);
+  assert.equal(run.model_options, undefined);
+  // salva só o Claude; o Gemini continua
+  let r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' } }) });
+  assert.equal(r.status, 200);
+  r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ gemini: { modelo: 'hydrogen', esforco: 'xhigh' } }) });
+  j = await r.json();
+  assert.deepEqual(j.preferencias, { claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' }, gemini: { modelo: 'hydrogen', esforco: 'xhigh' } });
+  DB.t.runs.clear();
+  await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'de novo' }) });
+  run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
+  assert.equal(run.model, 'claude-sonnet-5-5');
+  assert.equal(run.provider, 'anthropic');
+  assert.deepEqual(run.model_options, { reasoning: { effort: 'low' } });
+  assert.ok(run.instructions.includes('--model gemini-4-hydrogen-xhigh'));
+});
+
+test('preferências: valores fora da lista são recusados', async () => {
+  const { go, DB } = setup();
+  await hashSessao(DB);
+  assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ claude: { modelo: 'gpt-9' } }) })).status, 400);
+  assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ gemini: { esforco: 'max' } }) })).status, 400);
+  assert.throws(() => validarPref({ claude: { esforco: 'turbo' } }));
+  assert.equal(modeloAgy({ modelo: 'carbon', esforco: 'xhigh' }), 'gemini-4-carbon-high');
+  assert.equal(modeloAgy({ modelo: 'auto', esforco: 'high' }), null);
+  assert.ok(aplicarPref(validarPref({})).linha.includes('escolha o modelo pela skill'));
 });
