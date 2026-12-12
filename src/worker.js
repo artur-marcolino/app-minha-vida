@@ -235,7 +235,7 @@ function sameOrigin(req, url) {
 
 async function api(req, env, url) {
   // O computador do dono (Hermes) fala com o servidor com o segredo AGENT_TOKEN, sem sessão de navegador
-  if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url);
+  if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url, { gcalTool });
   if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
   const sess = await session(req, env);
   if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
