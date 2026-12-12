@@ -7,8 +7,8 @@
     "typecheck": "tsc --noEmit",
     "check": "node tools/check.mjs",
     "dev": "vite build && wrangler dev --port 8787 --ip 127.0.0.1",
-    "deploy": "vite build && node tools/check.mjs && node --test tools/test/ && wrangler deploy",
-    "test": "node --test tools/test/"
+    "deploy": "vite build && node tools/check.mjs && node --test \"tools/test/*.test.mjs\" && wrangler deploy",
+    "test": "node --test \"tools/test/*.test.mjs\""
   },
   "devDependencies": {
     "typescript": "^7.0.2",
