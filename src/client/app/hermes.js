@@ -1,4 +1,5 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
+import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { MV } from '../api.js';
 import { $, esc, pad, reduce } from './base.js';
 import { empty, ic } from './identidade.js';
@@ -153,6 +154,7 @@ const hm = {
   pendingAtts: [],
   runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
+  vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
   sending: false,
   unreadBelow: false,
 };
@@ -274,25 +276,34 @@ function barLevel(v) {
   return 'ok';
 }
 
-function fmtRenova(iso) {
-  if (!iso) return '';
-  const t = Date.parse(iso);
+const DIAS_SEM = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+// Quando a janela de uso renova: hora (hoje), "amanhã 03:59" ou "dom. 03:59"
+function fmtRenovaCurto(iso) {
+  const t = Date.parse(iso || '');
   if (!Number.isFinite(t)) return '';
-  const now = Date.now();
-  const diff = t - now;
-  if (diff <= 0) return 'Renova em breve';
-  const dt = new Date(t);
-  const hj = new Date(now);
-  if (dt.getFullYear() === hj.getFullYear() && dt.getMonth() === hj.getMonth() && dt.getDate() === hj.getDate()) {
-    return `Renova às ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-  }
-  const totMin = Math.max(1, Math.round(diff / 60000));
-  const d = Math.floor(totMin / 1440);
-  const h = Math.floor((totMin % 1440) / 60);
-  const m = totMin % 60;
-  if (d > 0) return h > 0 ? `Renova em ${d} d ${h} h` : `Renova em ${d} d`;
-  if (h > 0) return m > 0 ? `Renova em ${h} h ${m} min` : `Renova em ${h} h`;
-  return `Renova em ${m} min`;
+  const dt = new Date(t), hj = new Date();
+  const hm_ = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  const dias = Math.round((new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()) - new Date(hj.getFullYear(), hj.getMonth(), hj.getDate())) / 864e5);
+  if (dias <= 0) return hm_;
+  if (dias === 1) return `amanhã ${hm_}`;
+  if (dias < 7) return `${DIAS_SEM[dt.getDay()]} ${hm_}`;
+  return `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)} ${hm_}`;
+}
+function fmtFalta(ms) {
+  const totMin = Math.max(1, Math.round(ms / 60000));
+  const d = Math.floor(totMin / 1440), h = Math.floor((totMin % 1440) / 60), m = totMin % 60;
+  if (d > 0) return h > 0 ? `${d} d ${h} h` : `${d} d`;
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+  return `${m} min`;
+}
+// Linha completa: "Renova às 18:49 · em 1 h 50 min" / "Renova dom. 03:59 · em 1 d 11 h"
+function fmtRenova(iso, usado) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return Number(usado) > 0 ? '' : 'Sem uso nesta janela';
+  const diff = t - Date.now();
+  const quando = fmtRenovaCurto(iso);
+  if (diff <= 0) return `Renovou ${/^\d/.test(quando) ? 'às ' : ''}${quando}`;
+  return `Renova ${/^\d/.test(quando) ? 'às ' : ''}${quando} · em ${fmtFalta(diff)}`;
 }
 
 function fmtAtualizado(iso) {
@@ -523,6 +534,7 @@ function fileCardHTML(cid, id) {
       <img src="${fileUrl(f.id)}" loading="lazy" alt="${esc(f.nome)}">
     </button>`;
   }
+  if (String(f.tipo).startsWith('audio/')) return audioCardHTML(cid, f);
   const kind = fileIconKind(f.tipo, f.nome);
   return `<button type="button" class="hm-fcard" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir arquivo ${esc(f.nome)}">
     <span class="hm-fic hm-ic-${esc(kind)}">${hmSvg(kind)}</span>
@@ -531,6 +543,27 @@ function fileCardHTML(cid, id) {
       <span class="hm-fmeta">${esc(fileTypeLabel(f.tipo, f.nome))} · ${esc(fmtBytes(f.tamanho))}</span>
     </span>
   </button>`;
+}
+
+const VOZ_SVG = {
+  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
+  som: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  parar: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
+};
+const vozSvg = n => n === 'send2' ? ic('send') : VOZ_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${VOZ_SVG[n]}</svg>` : hmSvg(n);
+
+// Áudio (mensagem de voz ou arquivo de áudio): player na própria conversa e, se houver, a transcrição embaixo
+function audioCardHTML(cid, f) {
+  const recente = Date.now() - (f.criado || 0) < 10 * 60000;
+  const tr = f.transcricao
+    ? `<p class="hm-voz-tr">${esc(f.transcricao)}</p>`
+    : f.origem === 'dono' && recente && hm.runs[cid]
+      ? `<p class="hm-voz-tr pend"><span class="hm-pulse"></span>Transcrevendo…</p>`
+      : '';
+  return `<div class="hm-voz">
+    <audio class="hm-voz-a" controls preload="metadata" src="${fileUrl(f.id)}" aria-label="${esc(f.nome)}"></audio>
+    ${tr}
+  </div>`;
 }
 
 function mdOptsFor(cid) {
@@ -908,10 +941,12 @@ function usoMiniHTML() {
     const pct = Math.max(0, Math.min(100, Number(top.usado) || 0));
     const lv = barLevel(pct);
     const wlbl = shortWindowLabel(top);
-    return `<span class="hm-upill">
+    const ren = Date.parse(top.renova || '') > Date.now() ? fmtRenovaCurto(top.renova) : '';
+    return `<span class="hm-upill"${ren ? ` title="${esc(fmtRenova(top.renova, top.usado))}"` : ''}>
       <span class="hm-upill-nm">${esc(nm)}</span>
       <span class="hm-upill-pct hm-lv-${lv}">${fmtPct(pct)}</span>
       ${wlbl ? `<span class="hm-upill-win">${esc(wlbl)}</span>` : ''}
+      ${ren ? `<span class="hm-upill-ren">renova ${esc(ren)}</span>` : ''}
       <span class="hm-upill-bar" aria-hidden="true"><i class="hm-bar-f hm-lv-${lv}" style="width:${pct}%"></i></span>
     </span>`;
   }).join('');
@@ -956,7 +991,7 @@ function usoBodyHTML() {
               ? `<div class="hm-wins">${janelas.map(j => {
                   const pct = Math.max(0, Math.min(100, Number(j.usado) || 0));
                   const lv = barLevel(pct);
-                  const ren = fmtRenova(j.renova);
+                  const ren = fmtRenova(j.renova, j.usado);
                   return `<div class="hm-win">
                     <div class="hm-whead">
                       <span class="hm-wnome">${esc(j.nome || j.id || 'Janela')}</span>
@@ -1090,6 +1125,15 @@ function modelsBodyHTML() {
           return `<button type="button" class="hm-ef-btn" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="gemini" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
         }).join('')}
       </div>
+    </section>
+
+    <section class="hm-msec" aria-labelledby="hm-ms-voz">
+      <h3 id="hm-ms-voz" class="hm-msec-h">Voz</h3>
+      <button type="button" id="hm-lerauto" class="hm-switch" role="switch" aria-checked="${lerAuto() ? 'true' : 'false'}" data-act="hmlerauto">
+        <span class="hm-switch-txt">Ler a resposta em voz alta quando eu mandar áudio</span>
+        <span class="hm-switch-k" aria-hidden="true"></span>
+      </button>
+      <p class="meta hm-ef-help">A voz usada é a do seu aparelho. Em qualquer resposta dá para tocar no alto-falante para ouvir.</p>
     </section>`;
 }
 
@@ -1243,7 +1287,9 @@ export function hmTodayCard() {
       if (p.erro) return { nome: p.nome || p.id, erro: true, max: null };
       const js = Array.isArray(p.janelas) ? p.janelas : [];
       const max = js.length ? Math.max(...js.map(j => Number(j.usado) || 0)) : null;
-      return { nome: p.nome || p.id, erro: false, max };
+      const top = js.find(j => (Number(j.usado) || 0) === max);
+      const ren = top && Date.parse(top.renova || '') > Date.now() ? fmtRenova(top.renova, top.usado) : '';
+      return { nome: p.nome || p.id, erro: false, max, ren };
     });
     const linhaTxt = resumo.map(x => `${x.nome} ${x.erro ? 'erro' : x.max == null ? '—' : fmtPct(x.max)}`).join(' · ');
     body = `<a class="hm-today-link" href="#hermes" aria-label="Planos de IA: ${esc(linhaTxt)}. Abrir Hermes">
@@ -1257,6 +1303,7 @@ export function hmTodayCard() {
               : x.max == null
                 ? `<span class="meta">—</span>`
                 : `<span class="hm-today-bar"><i class="hm-bar-f hm-lv-${lv}" style="width:${Math.max(0, Math.min(100, x.max))}%"></i></span><b class="hm-today-pct hm-lv-${lv}">${fmtPct(x.max)}</b>`}
+            ${x.ren ? `<span class="hm-today-ren">${esc(x.ren)}</span>` : ''}
           </div>`;
         }).join('')}
       </div>
@@ -1452,6 +1499,8 @@ export async function hmNewConv() {
 export async function hmOpenConv(id, keepOpen) {
   if (!id) return;
   if (hm.convId !== id) {
+    pararLeitura();
+    if (gravando()) pararGravacao(true);
     clearPendingAtts();
     hmCloseViewer();
   }
@@ -1712,6 +1761,13 @@ function finishRun(cid, botMsg, opts = {}) {
       const last = [...list].reverse().find(m => m.papel === 'hermes') || botMsg;
       if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       if (opts.completed) hmAfterCompleted(cid, desde, last);
+      if (opts.completed && hm.vozEnviada[cid]) {
+        delete hm.vozEnviada[cid];
+        hmLoadConvs(true).then(() => { if (route() === 'hermes' && hm.convId === cid) { patchSideDOM(); const tt = $('.hm-ctitle'); const cv = convById(cid); if (tt && cv) { tt.textContent = cv.titulo; tt.title = cv.titulo; } } });
+        if (lerAuto() && !document.hidden && route() === 'hermes' && hm.convId === cid && last && last.papel === 'hermes') {
+          lerTexto(last.id, last.texto, atualizarBotoesOuvir);
+        }
+      }
     })();
   }
 }
@@ -1771,6 +1827,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       return;
     }
     if (ev === 'tool.completed' || ev === 'tool.failed') {
+      if (hm.vozEnviada[cid]) hmLoadFiles(cid);
       botMsg.statusTool = '';
       botMsg.statusPreview = '';
       patchLiveBubbleDOM(cid, botMsg);
@@ -1925,6 +1982,57 @@ function novaBolhaAoVivo(runId) {
   };
 }
 
+/* ---------- voz ---------- */
+function atualizarBotoesOuvir() {
+  document.querySelectorAll('[data-act="hmouvir"]').forEach(b => {
+    const on = lendo(b.dataset.mid);
+    b.classList.toggle('on', on);
+    b.innerHTML = vozSvg(on ? 'parar' : 'som');
+    b.setAttribute('aria-label', on ? 'Parar leitura' : 'Ouvir resposta');
+    b.title = on ? 'Parar leitura' : 'Ouvir resposta';
+  });
+}
+
+export function hmOuvir(mid) {
+  const list = (hm.convId && hm.msgsByConv[hm.convId]) || [];
+  const msg = list.find(m => String(m.id) === String(mid));
+  if (!msg) return;
+  lerTexto(msg.id, msg.texto, atualizarBotoesOuvir);
+}
+
+export async function hmGravar() {
+  if (gravando()) return;
+  if (!hm.convId) {
+    const created = await hmNewConv();
+    if (!created) return;
+  }
+  if (hm.runs[hm.convId]) { toast('Aguarde a resposta atual terminar.'); return; }
+  const cid = hm.convId;
+  await iniciarGravacao(file => { if (file) hmEnviarVoz(cid, file); }, () => { if (route() === 'hermes') patchChatDOM({ scroll: true }); });
+}
+export function hmGravEnviar() { pararGravacao(false); }
+export function hmGravCancelar() { pararGravacao(true); }
+
+// Sobe o áudio como anexo e manda a mensagem assim que o envio terminar
+async function hmEnviarVoz(cid, file) {
+  if (hm.convId !== cid) return;
+  await hmAddFiles([file]);
+  const chip = [...hm.pendingAtts].reverse().find(a => a.nome === file.name || a.tipo === file.type);
+  if (!chip) return;
+  const t0 = Date.now();
+  while ((chip.status === 'prep' || chip.status === 'up') && Date.now() - t0 < 120000) await new Promise(r => setTimeout(r, 200));
+  if (chip.status !== 'ready' || hm.convId !== cid) return;
+  hm.vozEnviada[cid] = true;
+  hmSend();
+}
+
+export function hmToggleLerAuto() {
+  setLerAuto(!lerAuto());
+  const b = $('#hm-lerauto');
+  if (b) b.setAttribute('aria-checked', lerAuto() ? 'true' : 'false');
+  flashPrefSaved();
+}
+
 // Manda de novo a última mensagem do dono (depois de uma falha), com os mesmos anexos.
 export function hmRepetir() {
   const cid = hm.convId;
@@ -1939,6 +2047,7 @@ export function hmRepetir() {
 }
 
 export async function hmSend(overrideText, overrideAnexos) {
+  pararLeitura();
   if (hm.sending) return;
   let cid = hm.convId;
   const inp = $('#hm-input');
@@ -2191,6 +2300,7 @@ function msgBubbleInnerHTML(m, cid) {
     ? `<div class="hm-mact">
         ${m.em ? `<span class="hm-mtime">${esc(fmtMsgHora(m.em))}</span>` : ''}
         ${toolsMeta ? `<span class="hm-tools"${toolsMeta.title ? ` title="${esc(toolsMeta.title)}"` : ''}>${esc(toolsMeta.text)}</span>` : ''}
+        ${hasCopy && leituraSuportada() ? `<button type="button" class="hm-copy-btn hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>` : ''}
         ${hasCopy ? `<button type="button" class="hm-copy-btn" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>` : ''}
       </div>`
     : '';
@@ -2276,14 +2386,15 @@ function chatPaneHTML() {
         </button>
         <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando anexos…</span>
       </div>
-      <div class="hm-comp">
+      ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-comp">
         <input type="file" id="hm-file-in" multiple hidden>
         <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo"${run ? ' disabled' : ''}>${hmSvg('clip')}</button>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="Mensagem para o Hermes" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="Mensagem" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
+        ${!run && vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
         ${run
           ? `<button type="button" class="btn danger hm-sbtn" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="Parar resposta"${run.stopping ? ' disabled' : ''}>${ic('stop')}<span>${run.stopping ? 'Parando…' : 'Parar'}</span></button>`
           : `<button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="${uploading ? 'Enviando anexos…' : 'Enviar mensagem'}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}>${ic('send')}<span>${uploading ? 'Enviando…' : 'Enviar'}</span></button>`}
-      </div>
+      </div>`}
     </div>`;
 }
 
@@ -2407,6 +2518,8 @@ export function __init_hermes() {
       hmStartPoll();
     } else {
       hmStopPoll();
+      pararLeitura();
+      if (gravando()) pararGravacao(true);
       if (hmViewerIsOpen()) hmCloseViewer(true);
     }
   });

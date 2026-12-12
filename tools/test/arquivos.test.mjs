@@ -37,6 +37,8 @@ function fakeDb() {
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
           else if (s.startsWith('INSERT INTO hermes_arq')) t.arq.set(a[0], { id: a[0], conv_id: a[1], origem: a[2], nome: a[3], tipo: a[4], tamanho: a[5], criado: a[6] });
           else if (s.startsWith('DELETE FROM hermes_arq WHERE id = ?')) t.arq.delete(a[0]);
+          else if (s.startsWith('UPDATE hermes_arq SET transcricao')) t.arq.get(a[1]).transcricao = a[0];
+          else if (s.startsWith('UPDATE hermes_conv SET title = ? WHERE id = ? AND title')) { const cv = t.conv.get(a[1]); if (cv && cv.title === 'Mensagem de voz') cv.title = a[0]; }
           return { meta: { changes: 1 } };
         },
       };
@@ -210,4 +212,28 @@ test('instruções explicam como mandar arquivo e listam anexos', () => {
   assert.ok(s.includes('minha_vida.py arquivo enviar <caminho> --conversa api_1_ab'));
   assert.ok(s.includes('arq_cccccccccccccccccccc = "a.pdf" (application/pdf, 2 KB)'));
   assert.ok(!instrucoes('api_1_ab').includes('anexou'));
+});
+
+test('mensagem de voz: tipo de áudio, instruções para transcrever e transcrição no histórico', async () => {
+  const { go, agente, conv, HERMES, DB } = await setup();
+  const a = await (await sobe(go, conv, 'Áudio 17h05.webm', new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), 'audio/webm;codecs=opus')).json();
+  assert.equal(a.tipo, 'audio/webm');
+  assert.equal(tipoDe('voz.webm', 'video/webm'), 'video/webm');
+  assert.equal(tipoDe('voz.mp4', 'audio/mp4'), 'audio/mp4');
+  await go(`/api/hermes/conversas/${conv}/enviar`, { method: 'POST', body: JSON.stringify({ anexos: [a.id] }) });
+  const run = HERMES.calls.find(x => x.p === '/v1/runs').body;
+  assert.ok(run.instructions.includes(`arquivo transcrever <id>`) && run.instructions.includes(a.id));
+  const r = await go('/api/hermes/arquivos/' + a.id);
+  assert.equal(r.headers.get('content-type'), 'audio/webm');
+  assert.equal(DB.t.conv.get(conv).title, 'Mensagem de voz');
+  let t = await agente(`/api/agente/arquivos/${a.id}/transcricao`, { method: 'POST', body: JSON.stringify({ texto: '  Cria uma tarefa  ' }) });
+  assert.equal(t.status, 200);
+  assert.equal(DB.t.conv.get(conv).title, 'Cria uma tarefa');
+  const lst = await (await go(`/api/hermes/conversas/${conv}/arquivos`)).json();
+  assert.equal(lst.arquivos[0].transcricao, 'Cria uma tarefa');
+  const md = await (await sobe(go, conv, 'a.md', '# x')).json();
+  t = await agente(`/api/agente/arquivos/${md.id}/transcricao`, { method: 'POST', body: JSON.stringify({ texto: 'x' }) });
+  assert.equal(t.status, 400);
+  t = await go(`/api/agente/arquivos/${a.id}/transcricao`, { method: 'POST', body: JSON.stringify({ texto: 'x' }) });
+  assert.equal(t.status, 401);
 });

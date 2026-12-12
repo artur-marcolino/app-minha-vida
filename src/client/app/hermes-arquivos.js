@@ -55,6 +55,7 @@ const TYPE_LABELS = {
   'audio/mp4': 'M4A',
   'audio/ogg': 'OGG',
   'audio/wav': 'WAV',
+  'audio/webm': 'Áudio',
   'video/mp4': 'MP4',
   'video/webm': 'WebM',
 };

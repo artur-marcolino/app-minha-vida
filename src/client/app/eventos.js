@@ -13,7 +13,7 @@ import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDec
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
-import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir } from './hermes.js';
+import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto } from './hermes.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, prefsDlg, previewImport, remove, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
@@ -212,6 +212,11 @@ export function __init_eventos() {
   if(a==='hmsend'){hmSend();return}
   if(a==='hmstop'){hmStop(b.dataset.run);return}
   if(a==='hmrepetir'){hmRepetir();return}
+  if(a==='hmgravar'){hmGravar();return}
+  if(a==='hmgravenviar'){hmGravEnviar();return}
+  if(a==='hmgravcancel'){hmGravCancelar();return}
+  if(a==='hmouvir'){hmOuvir(b.dataset.mid);return}
+  if(a==='hmlerauto'){hmToggleLerAuto();return}
   if(a==='hmcopymsg'){hmCopyMsg(b.dataset.mid,b);return}
   if(a==='hmscrollbot'){hmScrollToBottom();return}
   if(a==='hmmodelos'){hmOpenModelsSheet();return}

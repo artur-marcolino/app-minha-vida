@@ -15,6 +15,7 @@
 //   POST   /api/agente/arquivos?conversa=ID&nome=X   corpo = bytes; o Hermes manda um arquivo para a conversa
 //   GET    /api/agente/arquivos?conversa=ID           lista
 //   GET    /api/agente/arquivos/:arq                  conteúdo (para o Hermes ler o que o dono anexou)
+//   POST   /api/agente/arquivos/:arq/transcricao      {texto}: transcrição de uma mensagem de voz (aparece embaixo do áudio)
 import { HttpError } from './http.js';
 
 export const MAX_ARQUIVO = 20 * 1024 * 1024;     // o KV aceita até 25 MiB por valor
@@ -35,10 +36,10 @@ const EXT = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  zip: 'application/zip', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm',
+  zip: 'application/zip', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', weba: 'audio/webm', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm',
 };
 // tipos que o navegador mostra sem risco direto da nossa origem (com nosniff)
-const MOSTRA = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'application/pdf', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'video/mp4', 'video/webm']);
+const MOSTRA = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'application/pdf', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/webm', 'video/mp4', 'video/webm']);
 const ehTexto = t => t.startsWith('text/') || t === 'application/json';
 
 function json(obj, status = 200) {
@@ -60,6 +61,9 @@ export function limparNome(nome) {
 
 export function tipoDe(nome, informado) {
   const ext = (String(nome).match(/\.([A-Za-z0-9]{1,10})$/) || [])[1];
+  const inf = String(informado || '').split(';')[0].trim().toLowerCase();
+  // gravação de voz: .webm/.mp4 só com áudio chegam com o tipo audio/... informado pelo navegador
+  if (ext && /^(webm|mp4)$/i.test(ext) && /^audio\/(webm|mp4)$/.test(inf)) return inf;
   if (ext && EXT[ext.toLowerCase()]) return EXT[ext.toLowerCase()];
   const t = String(informado || '').split(';')[0].trim().toLowerCase();
   if (Object.values(EXT).includes(t)) return t;
@@ -72,7 +76,7 @@ function novoId() {
   return 'arq_' + Array.from(b, x => abc[x % 36]).join('');
 }
 
-const meta = a => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, origem: a.origem, criado: a.criado });
+const meta = a => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, origem: a.origem, criado: a.criado, ...(a.transcricao ? { transcricao: a.transcricao } : {}) });
 
 function kv(env) {
   if (!env.ARQUIVOS) throw new HttpError(503, 'arquivos_off', 'O armazenamento de arquivos não está configurado.');
@@ -110,7 +114,7 @@ async function achar(env, id) {
 }
 
 export async function listarArquivos(env, convId) {
-  const { results } = await env.DB.prepare('SELECT id, conv_id, origem, nome, tipo, tamanho, criado FROM hermes_arq WHERE conv_id = ? ORDER BY criado LIMIT 500').bind(convId).all();
+  const { results } = await env.DB.prepare('SELECT id, conv_id, origem, nome, tipo, tamanho, criado, transcricao FROM hermes_arq WHERE conv_id = ? ORDER BY criado LIMIT 500').bind(convId).all();
   return (results || []).map(meta);
 }
 
@@ -223,6 +227,20 @@ export async function arquivosAgente(req, env, url) {
       await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(Date.now(), c.id).run();
       return json({ ...meta(a), marcador: `[[arquivo:${a.id}]]` }, 201);
     }
+  }
+  const t = p.match(/^\/api\/agente\/arquivos\/([^/]+)\/transcricao$/);
+  if (t && m === 'POST') {
+    const a = await achar(env, t[1]);
+    if (!a.tipo.startsWith('audio/')) throw new HttpError(400, 'bad_request', 'Só arquivos de áudio têm transcrição.');
+    let b = {};
+    try { b = JSON.parse(await req.text()); } catch { b = {}; }
+    const texto = String(b.texto ?? '').trim().slice(0, 20000);
+    if (!texto) throw new HttpError(400, 'bad_request', 'Transcrição vazia.');
+    await env.DB.prepare('UPDATE hermes_arq SET transcricao = ? WHERE id = ?').bind(texto, a.id).run();
+    // conversa começada por voz ganha o título do que foi dito
+    const titulo = texto.replace(/\s+/g, ' ').slice(0, 60).trim();
+    await env.DB.prepare("UPDATE hermes_conv SET title = ? WHERE id = ? AND title = 'Mensagem de voz'").bind(titulo, a.conv_id).run();
+    return json({ ok: true });
   }
   const r = p.match(/^\/api\/agente\/arquivos\/([^/]+)$/);
   if (r && m === 'GET') {

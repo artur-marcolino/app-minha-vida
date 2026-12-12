@@ -1542,3 +1542,32 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 
 /* celular: os planos ficam numa linha só, rolando para o lado */
 @media (max-width:760px){.hm-umini{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}.hm-umini::-webkit-scrollbar{display:none}.hm-upill{flex:none}}
+
+/* quando cada plano renova */
+.hm-upill-ren{font-size:11px;color:var(--ink3);white-space:nowrap}
+.hm-today-ren{grid-column:1/-1;font-size:11.5px;color:var(--ink3);margin-top:-4px}
+.hm-wren{font-variant-numeric:tabular-nums}
+
+/* voz: gravar, ouvir e mensagens de áudio */
+.hm-mic svg,.hm-ouvir svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hm-mic{flex:none;color:var(--ink2)}
+.hm-ouvir.on{color:var(--violet)}
+.hm-rec{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 4px;border-radius:16px;background:color-mix(in oklab,var(--crimson) 10%,var(--card));border:.5px solid color-mix(in oklab,var(--crimson) 45%,var(--line))}
+.hm-rec-x{flex:none;color:var(--ink2)}
+.hm-rec-x svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hm-rec-dot{width:10px;height:10px;border-radius:50%;background:var(--crimson);flex:none;animation:hmRecPulse 1.2s ease-in-out infinite}
+@keyframes hmRecPulse{50%{opacity:.25}}
+.hm-rec-t{font-variant-numeric:tabular-nums;font-weight:600;min-width:42px}
+.hm-rec-meter{flex:1;height:6px;border-radius:3px;background:rgb(255 255 255/.08);overflow:hidden}
+.hm-rec-meter i{display:block;height:100%;width:100%;background:var(--crimson);transform-origin:left;transform:scaleX(.08);transition:transform .08s linear}
+.hm-rec-ok{flex:none}
+@media (prefers-reduced-motion:reduce){.hm-rec-dot{animation:none}}
+.hm-voz{display:grid;gap:6px;max-width:320px;margin:4px 0}
+.hm-voz-a{width:100%;height:40px;min-width:220px}
+.hm-voz-tr{margin:0;font-size:13.5px;line-height:1.45;color:var(--ink2);font-style:italic}
+.hm-voz-tr.pend{display:flex;align-items:center;gap:8px;color:var(--ink3)}
+.hm-switch{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:44px;padding:8px 2px;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.hm-switch-k{flex:none;width:42px;height:24px;border-radius:12px;background:rgb(255 255 255/.14);position:relative;transition:background .18s}
+.hm-switch-k::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink);transition:transform .18s var(--ease-out)}
+.hm-switch[aria-checked="true"] .hm-switch-k{background:var(--violet)}
+.hm-switch[aria-checked="true"] .hm-switch-k::after{transform:translateX(18px)}
