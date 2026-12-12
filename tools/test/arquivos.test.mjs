@@ -33,7 +33,7 @@ function fakeDb() {
           if (s.startsWith('INSERT INTO hermes_conv')) t.conv.set(a[0], { id: a[0], title: a[1], created: a[2], updated: a[3] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
-          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2] });
+          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3] });
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
           else if (s.startsWith('INSERT INTO hermes_arq')) t.arq.set(a[0], { id: a[0], conv_id: a[1], origem: a[2], nome: a[3], tipo: a[4], tamanho: a[5], criado: a[6] });
           else if (s.startsWith('DELETE FROM hermes_arq WHERE id = ?')) t.arq.delete(a[0]);

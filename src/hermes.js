@@ -12,6 +12,7 @@
 //   DELETE /api/hermes/conversas/:id                  apaga
 //   GET    /api/hermes/conversas/:id/mensagens        histórico (só texto do dono e do Hermes, e o nome das ferramentas)
 //   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto} -> {run_id}
+//   GET    /api/hermes/conversas/:id/execucoes        execuções em andamento e na fila (o Hermes enfileira por conversa)
 //   GET    /api/hermes/execucoes/:run                 situação de uma execução
 //   GET    /api/hermes/execucoes/:run/eventos         eventos ao vivo (SSE; retoma com Last-Event-ID)
 //   POST   /api/hermes/execucoes/:run/parar           interrompe
@@ -287,6 +288,36 @@ export function limparMensagens(lista) {
   return out;
 }
 
+/* ---------- execuções abertas (trabalhando / na fila) ----------
+   O Hermes enfileira as mensagens de uma mesma conversa: a segunda espera a primeira terminar, no computador.
+   Aqui ficam as que ainda não terminaram (fim NULL). Ao consultar, pergunta ao Hermes a situação de cada uma e
+   marca o fim das que acabaram; assim o app, mesmo aberto depois, sabe o que está rodando e o que está na fila. */
+const TERMINAIS = new Set(['completed', 'failed', 'cancelled', 'canceled', 'interrupted', 'expired', 'error']);
+const JANELA_ABERTA = 12 * 3600e3;
+export async function execucoesAbertas(env, convId) {
+  const lim = Date.now() - JANELA_ABERTA;
+  const q = convId
+    ? env.DB.prepare('SELECT run_id, conv_id, created, texto, status FROM hermes_runs WHERE conv_id = ? AND fim IS NULL AND created > ? ORDER BY created').bind(convId, lim)
+    : env.DB.prepare('SELECT run_id, conv_id, created, texto, status FROM hermes_runs WHERE fim IS NULL AND created > ? ORDER BY created LIMIT 30').bind(lim);
+  const { results } = await q.all();
+  const abertas = [];
+  for (const r of results || []) {
+    let st = null;
+    try {
+      const resp = await hfetch(env, '/v1/runs/' + r.run_id, {}, 8000);
+      if (resp.status === 404) st = 'expired';
+      else if (resp.ok) st = String((await resp.json().catch(() => ({}))).status || '').toLowerCase();
+    } catch { st = null; } // computador desligado: mantém como estava
+    if (st && TERMINAIS.has(st)) {
+      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ?').bind(st, Date.now(), r.run_id).run();
+      continue;
+    }
+    if (st && st !== r.status) await env.DB.prepare('UPDATE hermes_runs SET status = ? WHERE run_id = ?').bind(st, r.run_id).run();
+    abertas.push({ run_id: r.run_id, conversa: r.conv_id, criado: r.created, texto: r.texto || '', status: st || r.status || 'desconhecido', offline: st == null });
+  }
+  return abertas;
+}
+
 async function limiteOk(env) {
   const now = Date.now();
   const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_runs WHERE created > ?').bind(now - 60e3).first();
@@ -325,7 +356,13 @@ export async function hermesRoute(req, env, url) {
 
   if (p === '/api/hermes/conversas' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, title, created, updated FROM hermes_conv ORDER BY updated DESC LIMIT 100').all();
-    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated })) });
+    const abertas = await execucoesAbertas(env).catch(() => []);
+    const por = {};
+    for (const a of abertas) {
+      const x = por[a.conversa] || (por[a.conversa] = { trabalhando: false, fila: 0 });
+      if (a.status === 'queued') x.fila++; else x.trabalhando = true;
+    }
+    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!(por[c.id] && por[c.id].trabalhando), fila: (por[c.id] && por[c.id].fila) || 0 })) });
   }
 
   if (p === '/api/hermes/conversas' && m === 'POST') {
@@ -375,6 +412,12 @@ export async function hermesRoute(req, env, url) {
     return json({ conversa: { id: c.id, titulo: c.title }, mensagens: limparMensagens(h && h.data), arquivos });
   }
 
+  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/execucoes$/);
+  if (r && m === 'GET') {
+    const c = await conversa(env, r[1]);
+    return json({ execucoes: await execucoesAbertas(env, c.id) });
+  }
+
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);
   if (r && m === 'POST') {
     const c = await conversa(env, r[1]);
@@ -391,7 +434,8 @@ export async function hermesRoute(req, env, url) {
     const runId = run && run.run_id;
     if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
     const now = Date.now();
-    await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created) VALUES (?, ?, ?)').bind(runId, c.id, now).run();
+    const resumo = str((texto || (anexos.some(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos.map(x => x.nome).join(', '))).replace(/\s+/g, ' '), 200);
+    await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status) VALUES (?, ?, ?, ?, ?)').bind(runId, c.id, now, resumo, str(run.status || 'started', 30)).run();
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
     else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
@@ -403,6 +447,8 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'GET') {
     const e = await execucao(env, r[1]);
     const s = await hjson(env, '/v1/runs/' + e.run_id);
+    const st = str(s.status, 30).toLowerCase();
+    if (TERMINAIS.has(st)) await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = COALESCE(fim, ?) WHERE run_id = ?').bind(st, Date.now(), e.run_id).run();
     return json({ run_id: e.run_id, conversa: e.conv_id, status: str(s.status, 30), saida: typeof s.output === 'string' ? s.output : null });
   }
 

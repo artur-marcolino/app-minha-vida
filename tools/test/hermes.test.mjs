@@ -26,6 +26,8 @@ function fakeDb() {
         },
         async all() {
           if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv ORDER BY')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
+          if (s.includes('FROM hermes_runs WHERE conv_id = ? AND fim IS NULL')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && !r.fim && r.created > a[1]).sort((x, y) => x.created - y.created) };
+          if (s.includes('FROM hermes_runs WHERE fim IS NULL')) return { results: [...t.runs.values()].filter(r => !r.fim && r.created > a[0]) };
           return { results: [] };
         },
         async run() {
@@ -33,7 +35,9 @@ function fakeDb() {
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
-          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2] });
+          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], fim: null });
+          else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) Object.assign(t.runs.get(a[2]), { status: a[0], fim: t.runs.get(a[2]).fim || a[1] });
+          else if (s.startsWith('UPDATE hermes_runs SET status = ? WHERE')) t.runs.get(a[1]).status = a[0];
           else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
           else if (s.startsWith('INSERT INTO kv')) t.kv.set(s.includes("'hermes_pref'") ? 'hermes_pref' : 'hermes_uso', { v: a[0], at: a[1] });
@@ -48,8 +52,10 @@ function fakeDb() {
 /* ---------- Hermes falso (o binding VPC) ---------- */
 function fakeHermes({ offline = false } = {}) {
   const calls = [];
+  const runStatus = {};
+  let n = 0;
   return {
-    calls,
+    calls, runStatus,
     async fetch(u, init = {}) {
       const url = new URL(u), p = url.pathname, m = init.method || 'GET';
       calls.push({ p, m, auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null, lastId: new Headers(init.headers).get('last-event-id') });
@@ -57,7 +63,9 @@ function fakeHermes({ offline = false } = {}) {
       const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
       if (p === '/health') return j({ status: 'ok' });
       if (p === '/api/sessions' && m === 'POST') return j({ session: { id: 'api_123_abcdef' } }, 201);
-      if (p === '/v1/runs' && m === 'POST') return j({ run_id: 'run_0123456789abcdef', status: 'started' }, 202);
+      if (p === '/v1/runs' && m === 'POST') { const id = 'run_0123456789abcd' + String(n++).padStart(2, '0'); runStatus[id] = n === 1 ? 'running' : 'queued'; return j({ run_id: id, status: 'started' }, 202); }
+      const rs = p.match(/^\/v1\/runs\/(run_[a-z0-9]+)$/);
+      if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]] }) : j({}, 404);
       if (p.endsWith('/messages')) return j({ data: [
         { id: 1, role: 'user', content: 'oi' },
         { id: 2, role: 'assistant', content: '', reasoning: 'segredo interno', tool_calls: [{ function: { name: 'terminal', arguments: '{"command":"cat senha.txt"}' } }] },
@@ -235,4 +243,39 @@ test('preferências: valores fora da lista são recusados', async () => {
   assert.equal(modeloAgy({ modelo: 'carbon', esforco: 'xhigh' }), 'gemini-4-carbon-high');
   assert.equal(modeloAgy({ modelo: 'auto', esforco: 'high' }), null);
   assert.ok(aplicarPref(validarPref({})).linha.includes('escolha o modelo pela skill'));
+});
+
+test('fila: mensagens seguidas ficam na fila, o estado sobrevive e termina sozinho', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const a = await (await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'Primeira tarefa longa' }) })).json();
+  const b = await (await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'Segunda,   na fila' }) })).json();
+  let ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
+  assert.deepEqual(ex.map(x => [x.run_id, x.status, x.texto]), [[a.run_id, 'running', 'Primeira tarefa longa'], [b.run_id, 'queued', 'Segunda, na fila']]);
+  let lista = (await (await go('/api/hermes/conversas')).json()).conversas;
+  assert.equal(lista[0].trabalhando, true);
+  assert.equal(lista[0].fila, 1);
+  // a primeira termina; a segunda começa
+  HERMES.runStatus[a.run_id] = 'completed';
+  HERMES.runStatus[b.run_id] = 'running';
+  ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
+  assert.deepEqual(ex.map(x => x.run_id), [b.run_id]);
+  assert.ok(DB.t.runs.get(a.run_id).fim);
+  // a segunda some do Hermes (reiniciou): sai das abertas
+  delete HERMES.runStatus[b.run_id];
+  lista = (await (await go('/api/hermes/conversas')).json()).conversas;
+  assert.equal(lista[0].trabalhando, false);
+  assert.equal(lista[0].fila, 0);
+});
+
+test('fila: computador desligado mantém o último estado conhecido', async () => {
+  const { go, DB, env } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) });
+  env.HERMES.fetch = async () => { throw new TypeError('offline'); };
+  const ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].offline, true);
 });
