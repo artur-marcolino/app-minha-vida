@@ -13,6 +13,10 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "minha-vida", "database_id": "d144a37c-0c29-4653-935d-e9d3a73127fb" }
   ],
+  // Arquivos das conversas com o Hermes (anexos do dono e arquivos que o Hermes manda). Ver src/arquivos.js.
+  "kv_namespaces": [
+    { "binding": "ARQUIVOS", "id": "561b07d9c41c46b19df6fb9a0ed5d8c8" }
+  ],
   // Hermes no computador do dono, por Workers VPC + Cloudflare Tunnel (sem endereço público). Ver src/hermes.js.
   "vpc_services": [
     { "binding": "HERMES", "service_id": "01a26b1d-acc4-7242-bebf-d48882ae74ec", "remote": true }
