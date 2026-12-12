@@ -206,7 +206,8 @@ export async function hermesRoute(req, env, url) {
   if (p === '/api/hermes/conversas' && m === 'POST') {
     const b = await corpo(req, 4096);
     const titulo = str(b.titulo, 80).trim() || 'Nova conversa';
-    const r = await hjson(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ title: titulo }) });
+    // o Hermes exige título único entre todas as conversas: o título fica só aqui no app
+    const r = await hjson(env, '/api/sessions', { method: 'POST', body: '{}' });
     const id = r && r.session && r.session.id;
     if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou a conversa.');
     const now = Date.now();
@@ -221,7 +222,6 @@ export async function hermesRoute(req, env, url) {
     const c = await conversa(env, r[1]);
     const titulo = str((await corpo(req, 4096)).titulo, 80).trim();
     if (!titulo) throw new HttpError(400, 'bad_request', 'Título vazio.');
-    await hjson(env, '/api/sessions/' + c.id, { method: 'PATCH', body: JSON.stringify({ title: titulo }) }).catch(() => null);
     await env.DB.prepare('UPDATE hermes_conv SET title = ? WHERE id = ?').bind(titulo, c.id).run();
     return json({ ok: true });
   }

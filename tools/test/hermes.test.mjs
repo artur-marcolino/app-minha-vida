@@ -125,6 +125,8 @@ test('criar conversa, mandar mensagem, acompanhar e aprovar', async () => {
   await hashSessao(DB);
   const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
   assert.equal(c.id, 'api_123_abcdef');
+  // o Hermes exige título único: a conversa é criada sem título lá (o título fica só no app)
+  assert.deepEqual(HERMES.calls.find(x => x.p === '/api/sessions').body, {});
   const e = await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'Resuma meu dia' }) });
   assert.equal(e.status, 202);
   const { run_id } = await e.json();
