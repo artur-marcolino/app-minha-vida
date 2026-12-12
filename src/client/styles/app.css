@@ -1420,3 +1420,9 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
  .hm-vhead{padding:8px 10px}
  .hm-vscroll{padding:12px}
 }
+
+/* Hermes: reconexão, aviso e erro com nova tentativa */
+.hm-reconn{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--ink3)}
+.hm-maviso{margin-top:8px;font-size:12.5px;color:var(--ink3);font-style:italic}
+.hm-merr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hm-merr>span{flex:1;min-width:0}

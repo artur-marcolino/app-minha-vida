@@ -103,7 +103,8 @@ const hm = {
   filesTimer: {},
   unknownSeenAt: {},
   pendingAtts: [],
-  runs: {}, // { [convId]: { runId, es, desde, msg, stopping, errCount } }
+  runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
+  resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   sending: false,
 };
 
@@ -157,10 +158,10 @@ function readStoredRuns() {
   } catch { return {}; }
 }
 
-function setStoredRun(convId, runId, desde) {
+function setStoredRun(convId, runId, desde, inicio) {
   try {
     const all = readStoredRuns();
-    if (runId) all[convId] = { run_id: runId, desde: desde || Date.now() };
+    if (runId) all[convId] = { run_id: runId, desde: desde || Date.now(), inicio: inicio || '' };
     else delete all[convId];
     sessionStorage.setItem(RUNS_KEY, JSON.stringify(all));
   } catch {}
@@ -1037,26 +1038,63 @@ export function hmRetryConv() {
   if (hm.convId) hmLoadMessages(hm.convId);
 }
 
-export async function hmLoadMessages(id) {
+/* ---------- histórico: como o servidor guarda x como a tela mostra ----------
+   O Hermes grava uma mensagem por passo (texto, chamada de ferramenta, mais texto...). Na tela, cada resposta é
+   uma bolha só: mensagens seguidas do Hermes são juntadas. */
+function juntarTurnos(list) {
+  const out = [];
+  for (const m of list) {
+    const prev = out[out.length - 1];
+    if (prev && prev.papel === 'hermes' && m.papel === 'hermes' && !prev.live && !m.live) {
+      prev.texto = [prev.texto.trim(), (m.texto || '').trim()].filter(Boolean).join('\n\n');
+      for (const f of m.ferramentas || []) if (!prev.ferramentas.includes(f)) prev.ferramentas.push(f);
+      prev.em = m.em || prev.em;
+      prev.id = m.id;
+    } else {
+      out.push({ ...m, ferramentas: [...(m.ferramentas || [])] });
+    }
+  }
+  return out;
+}
+
+// Enquanto uma resposta está ao vivo, a bolha ao vivo recebe os eventos desde o início e refaz tudo o que o Hermes
+// já gravou desta resposta. Então o que vem depois da mensagem do dono que começou a resposta sai do histórico
+// (senão aparece duas vezes). Se essa mensagem ainda não foi gravada, nada desta resposta foi: a lista fica igual.
+function inicioDe(texto) {
+  return String(texto || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+function semRespostaAtual(list, inicio) {
+  const alvo = inicioDe(inicio);
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].papel !== 'dono') continue;
+    if (!alvo || inicioDe(list[i].texto).startsWith(alvo) || alvo.startsWith(inicioDe(list[i].texto))) return list.slice(0, i + 1);
+    return list;
+  }
+  return list;
+}
+
+export async function hmLoadMessages(id, opts = {}) {
   if (!id) return;
-  hm.convLoading = true;
-  hm.convErr = '';
-  if (route() === 'hermes' && hm.convId === id) patchChatDOM();
+  if (!opts.quiet) {
+    hm.convLoading = true;
+    hm.convErr = '';
+    if (route() === 'hermes' && hm.convId === id) patchChatDOM();
+  }
   try {
     const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(id) + '/mensagens');
     const fetched = Array.isArray(r.mensagens) ? r.mensagens : [];
     const activeRun = hm.runs[id];
-    const list = fetched.map((m, idx) => ({
+    let list = fetched.map((m, idx) => ({
       id: m.id != null ? String(m.id) : `m-${idx}-${m.em || 0}`,
       papel: m.papel === 'dono' ? 'dono' : 'hermes',
       texto: typeof m.texto === 'string' ? m.texto : '',
       ferramentas: Array.isArray(m.ferramentas) ? m.ferramentas : [],
       em: m.em || null,
     }));
-    // preserva a bolha ao vivo caso já exista um EventSource rodando para esta conversa
-    if (activeRun && activeRun.msg) {
-      list.push(activeRun.msg);
-    }
+    // preserva a bolha ao vivo caso já exista uma resposta rodando para esta conversa
+    if (activeRun && activeRun.msg) list = semRespostaAtual(list, activeRun.inicio);
+    list = juntarTurnos(list);
+    if (activeRun && activeRun.msg) list.push(activeRun.msg);
     hm.msgsByConv[id] = list;
     setConvFiles(id, r.arquivos || []);
     if (r.conversa && r.conversa.titulo) {
@@ -1075,7 +1113,7 @@ export async function hmLoadMessages(id) {
       if (route() === 'hermes') render();
       return;
     }
-    hm.convErr = e.message || 'Não consegui carregar as mensagens desta conversa.';
+    if (!opts.quiet) hm.convErr = e.message || 'Não consegui carregar as mensagens desta conversa.';
   } finally {
     hm.convLoading = false;
     if (route() === 'hermes' && hm.convId === id) {
@@ -1150,6 +1188,8 @@ function closeRun(cid, clearStorage) {
   const run = hm.runs[cid];
   if (run) {
     try { run.es && run.es.close(); } catch {}
+    if (run.timer) clearTimeout(run.timer);
+    run.fechado = true;
     delete hm.runs[cid];
   }
   if (clearStorage) setStoredRun(cid, null);
@@ -1180,32 +1220,53 @@ function finishRun(cid, botMsg, opts = {}) {
   botMsg.live = false;
   botMsg.statusTool = '';
   botMsg.statusPreview = '';
+  botMsg.reconectando = false;
   if (opts.output && !botMsg.texto.trim()) botMsg.texto = opts.output;
   if (opts.erro) botMsg.erro = opts.erro;
+  if (opts.aviso) botMsg.aviso = opts.aviso;
+  if (opts.podeRepetir) botMsg.podeRepetir = true;
   if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
-  if (opts.completed) {
+  if (opts.completed || opts.recarregar) {
     hmLoadFiles(cid, true);
-    hmAfterCompleted(cid, desde, botMsg);
+    // a tela fica igual ao que o Hermes gravou (sem sobras da transmissão ao vivo)
+    (async () => {
+      await hmLoadMessages(cid, { quiet: true });
+      const list = hm.msgsByConv[cid] || [];
+      const last = [...list].reverse().find(m => m.papel === 'hermes') || botMsg;
+      if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
+      if (opts.completed) hmAfterCompleted(cid, desde, last);
+    })();
   }
 }
 
-function hmConnectRun(cid, runId, desde, botMsg) {
+// Acompanha uma resposta ao vivo. Se a conexão cair (celular em segundo plano, troca de rede, servidor
+// reiniciando), reconecta sozinho continuando do último evento recebido (?desde=), sem repetir texto.
+// Erro só aparece quando o Hermes disser que a execução falhou; conexão ruim vira "Reconectando…".
+function hmConnectRun(cid, runId, desde, botMsg, inicio) {
+  const atual = hm.runs[cid];
+  if (atual && atual.runId === runId && !atual.fechado) return; // já acompanhando esta resposta
   closeRun(cid, false);
-  const url = '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/eventos';
-  let es;
-  try {
-    es = new EventSource(url);
-  } catch {
-    finishRun(cid, botMsg, { erro: 'Não foi possível abrir o acompanhamento ao vivo.' });
-    return;
-  }
-  const run = { runId, es, desde, msg: botMsg, stopping: false, errCount: 0 };
+  const run = { runId, es: null, desde, inicio: inicio || '', msg: botMsg, stopping: false, lastId: null, tentativas: 0, timer: null, fechado: false };
   hm.runs[cid] = run;
+  const vivo = () => hm.runs[cid] === run && !run.fechado;
+  const marcarReconectando = on => {
+    if (botMsg.reconectando === on) return;
+    botMsg.reconectando = on;
+    patchLiveBubbleDOM(cid, botMsg);
+  };
 
   const handle = (rawEv, forcedName) => {
-    if (hm.runs[cid] !== run) return;
-    run.errCount = 0;
+    if (!vivo()) return;
     if (!rawEv || !rawEv.data) return;
+    if (rawEv.lastEventId) {
+      const n = Number(rawEv.lastEventId);
+      if (Number.isFinite(n)) {
+        if (run.lastId != null && n <= run.lastId) return; // evento repetido numa reconexão
+        run.lastId = n;
+      }
+    }
+    run.tentativas = 0;
+    if (botMsg.reconectando) marcarReconectando(false);
     let d;
     try { d = JSON.parse(rawEv.data); } catch { return; }
     if (!d || typeof d !== 'object') return;
@@ -1227,6 +1288,8 @@ function hmConnectRun(cid, runId, desde, botMsg) {
       if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
       botMsg.statusTool = tool || 'ferramenta';
       botMsg.statusPreview = cut;
+      // texto antes de uma ferramenta e texto depois dela ficam em parágrafos separados
+      if (botMsg.texto && !/\n\n$/.test(botMsg.texto)) botMsg.texto = botMsg.texto.replace(/\s*$/, '') + '\n\n';
       patchLiveBubbleDOM(cid, botMsg);
       return;
     }
@@ -1258,63 +1321,93 @@ function hmConnectRun(cid, runId, desde, botMsg) {
       return;
     }
     if (ev === 'run.failed') {
-      finishRun(cid, botMsg, { erro: String(d.message || d.error || 'A execução falhou no Hermes.') });
+      finishRun(cid, botMsg, { erro: String(d.message || d.error || 'A execução falhou no Hermes.'), podeRepetir: true });
       return;
     }
     if (ev === 'run.cancelled') {
-      finishRun(cid, botMsg, { erro: String(d.message || 'Execução cancelada.') });
+      finishRun(cid, botMsg, { aviso: 'Resposta interrompida.' });
       return;
     }
     if (ev === 'run.interrupted') {
-      finishRun(cid, botMsg, { erro: String(d.message || 'Execução interrompida.') });
+      finishRun(cid, botMsg, { erro: String(d.message || 'O Hermes foi reiniciado no meio da resposta.'), podeRepetir: true });
     }
   };
 
-  es.onmessage = e => handle(e, null);
-  for (const name of ['message.delta', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
-    es.addEventListener(name, e => handle(e, name));
-  }
-
-  es.onerror = async () => {
-    if (hm.runs[cid] !== run) return;
-    run.errCount++;
-    if (es.readyState !== EventSource.CLOSED && run.errCount < 3) return;
+  // Conexão caiu de vez: pergunta ao servidor como está a execução e decide.
+  const verificar = async () => {
+    run.timer = null;
+    if (!vivo()) return;
     try {
       const st = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId));
-      if (hm.runs[cid] !== run) return;
+      if (!vivo()) return;
       const s = String(st.status || '').toLowerCase();
       if (s === 'completed' || s === 'done' || s === 'succeeded') {
         finishRun(cid, botMsg, { completed: true, output: typeof st.saida === 'string' ? st.saida : '' });
       } else if (s === 'failed' || s === 'error') {
-        finishRun(cid, botMsg, { erro: 'A execução falhou no Hermes.' });
+        finishRun(cid, botMsg, { erro: 'A execução falhou no Hermes.', podeRepetir: true });
       } else if (s === 'cancelled' || s === 'canceled') {
-        finishRun(cid, botMsg, { erro: 'Execução cancelada.' });
+        finishRun(cid, botMsg, { aviso: 'Resposta interrompida.' });
       } else if (s === 'interrupted') {
-        finishRun(cid, botMsg, { erro: 'Execução interrompida.' });
-      } else if (es.readyState === EventSource.CLOSED) {
-        finishRun(cid, botMsg, { erro: 'Conexão encerrada antes do fim da resposta.' });
+        finishRun(cid, botMsg, { erro: 'O Hermes foi reiniciado no meio da resposta.', podeRepetir: true });
+      } else {
+        abrir(); // ainda rodando: continua de onde parou
       }
     } catch (e) {
-      if (hm.runs[cid] !== run) return;
-      if (e.status === 404 || es.readyState === EventSource.CLOSED) {
-        finishRun(cid, botMsg, { erro: e.message || 'Conexão interrompida com o Hermes.' });
+      if (!vivo()) return;
+      if (e.status === 404) {
+        // a execução não existe mais no Hermes (reiniciou ou expirou): mostra o que ficou gravado
+        finishRun(cid, botMsg, { recarregar: true });
+        return;
       }
+      agendar();
     }
   };
+  const agendar = () => {
+    if (!vivo() || run.timer) return;
+    run.tentativas++;
+    marcarReconectando(true);
+    if (document.hidden) return; // volta a tentar quando o app ficar visível (ver visibilitychange)
+    const espera = Math.min(30000, 1000 * 2 ** Math.min(run.tentativas, 5));
+    run.timer = setTimeout(verificar, espera);
+  };
+  run.retomar = () => { if (vivo() && !run.timer && (!run.es || run.es.readyState === EventSource.CLOSED)) verificar(); };
+
+  const abrir = () => {
+    if (!vivo()) return;
+    try { run.es && run.es.close(); } catch {}
+    const url = '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/eventos' + (run.lastId != null ? '?desde=' + run.lastId : '');
+    let es;
+    try { es = new EventSource(url); } catch { agendar(); return; }
+    run.es = es;
+    es.onmessage = e => handle(e, null);
+    for (const name of ['message.delta', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
+      es.addEventListener(name, e => handle(e, name));
+    }
+    es.onopen = () => { if (vivo() && botMsg.reconectando) marcarReconectando(false); };
+    es.onerror = () => {
+      if (!vivo() || run.es !== es) return;
+      if (es.readyState !== EventSource.CLOSED) { marcarReconectando(true); return; } // o navegador tenta de novo sozinho
+      es.close();
+      agendar();
+    };
+  };
+  abrir();
 }
 
 async function hmCheckResume(cid) {
-  if (!cid || hm.runs[cid]) return;
+  if (!cid || hm.runs[cid] || hm.resuming[cid]) return;
   const stored = readStoredRuns()[cid];
   if (!stored || !stored.run_id) return;
+  hm.resuming[cid] = true;
   const runId = stored.run_id;
   const desde = stored.desde || Date.now();
   try {
     const st = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId));
+    if (hm.runs[cid]) return;
     const s = String(st.status || '').toLowerCase();
     if (s === 'completed' || s === 'done' || s === 'succeeded') {
       setStoredRun(cid, null);
-      await hmLoadMessages(cid);
+      await hmLoadMessages(cid, { quiet: true });
       const list = hm.msgsByConv[cid] || [];
       const lastBot = [...list].reverse().find(m => m.papel === 'hermes');
       if (lastBot) hmAfterCompleted(cid, desde, lastBot);
@@ -1322,31 +1415,53 @@ async function hmCheckResume(cid) {
     }
     if (s === 'failed' || s === 'error' || s === 'cancelled' || s === 'canceled' || s === 'interrupted') {
       setStoredRun(cid, null);
+      await hmLoadMessages(cid, { quiet: true });
       return;
     }
-    // ainda está rodando: cria bolha ao vivo e retoma EventSource
-    const botMsg = {
-      id: 'run-' + runId,
-      papel: 'hermes',
-      texto: '',
-      ferramentas: [],
-      em: Date.now(),
-      live: true,
-      statusTool: '',
-      statusPreview: '',
-      approvals: [],
-      mudancas: [],
-      erro: '',
-    };
-    hm.msgsByConv[cid] = [...(hm.msgsByConv[cid] || []), botMsg];
-    hmConnectRun(cid, runId, desde, botMsg);
+    // ainda está rodando: uma bolha ao vivo só, que recebe tudo desde o início
+    const botMsg = novaBolhaAoVivo(runId);
+    hm.msgsByConv[cid] = [...semRespostaAtual(hm.msgsByConv[cid] || [], stored.inicio), botMsg];
+    hmConnectRun(cid, runId, desde, botMsg, stored.inicio);
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
   } catch (e) {
     if (e.status === 404) setStoredRun(cid, null);
+  } finally {
+    delete hm.resuming[cid];
   }
 }
 
-export async function hmSend(overrideText) {
+function novaBolhaAoVivo(runId) {
+  return {
+    id: 'run-' + runId,
+    papel: 'hermes',
+    texto: '',
+    ferramentas: [],
+    em: Date.now(),
+    live: true,
+    statusTool: '',
+    statusPreview: '',
+    approvals: [],
+    mudancas: [],
+    erro: '',
+    aviso: '',
+    reconectando: false,
+  };
+}
+
+// Manda de novo a última mensagem do dono (depois de uma falha), com os mesmos anexos.
+export function hmRepetir() {
+  const cid = hm.convId;
+  const list = (cid && hm.msgsByConv[cid]) || [];
+  const ultima = [...list].reverse().find(m => m.papel === 'dono');
+  if (!ultima) return;
+  const anexos = [...ultima.texto.matchAll(/\[\[arquivo:(arq_[a-z0-9]{20})\]\]/g)].map(x => x[1]);
+  const texto = ultima.texto.replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').trim();
+  // a bolha com erro sai; a nova resposta entra no lugar
+  hm.msgsByConv[cid] = list.filter(m => !(m.papel === 'hermes' && m.erro && m.podeRepetir));
+  hmSend(texto, anexos);
+}
+
+export async function hmSend(overrideText, overrideAnexos) {
   if (hm.sending) return;
   let cid = hm.convId;
   const inp = $('#hm-input');
@@ -1358,7 +1473,8 @@ export async function hmSend(overrideText) {
     return;
   }
   const readyAtts = overrideText == null ? hm.pendingAtts.filter(a => a.status === 'ready' && a.fileId) : [];
-  if (!texto && !readyAtts.length) return;
+  const extraIds = Array.isArray(overrideAnexos) ? overrideAnexos : [];
+  if (!texto && !readyAtts.length && !extraIds.length) return;
 
   hm.sending = true;
   updateSendBtnState();
@@ -1376,7 +1492,7 @@ export async function hmSend(overrideText) {
     hm.draftByConv[cid] = '';
     if (inp) { inp.value = ''; hmResizeInput(inp); }
 
-    const readyIds = readyAtts.map(a => a.fileId);
+    const readyIds = [...extraIds, ...readyAtts.map(a => a.fileId)];
     for (const a of readyAtts) {
       if (a.meta) addConvFile(cid, a.meta);
     }
@@ -1427,22 +1543,11 @@ export async function hmSend(overrideText) {
       hm.convs = [c, ...hm.convs.filter(x => x.id !== c.id)];
     }
 
-    const botMsg = {
-      id: 'run-' + runId,
-      papel: 'hermes',
-      texto: '',
-      ferramentas: [],
-      em: Date.now(),
-      live: true,
-      statusTool: '',
-      statusPreview: '',
-      approvals: [],
-      mudancas: [],
-      erro: '',
-    };
+    const botMsg = novaBolhaAoVivo(runId);
     hm.msgsByConv[cid].push(botMsg);
-    setStoredRun(cid, runId, desde);
-    hmConnectRun(cid, runId, desde, botMsg);
+    const inicio = inicioDe(displayText);
+    setStoredRun(cid, runId, desde, inicio);
+    hmConnectRun(cid, runId, desde, botMsg, inicio);
     if (route() === 'hermes') {
       patchSideDOM();
       if (hm.convId === cid) patchChatDOM({ scroll: true });
@@ -1604,7 +1709,9 @@ function msgBubbleInnerHTML(m, cid) {
       ${body}
       ${toolStatus}
       ${approvalsHTML(m.approvals)}
-      ${m.erro ? `<div class="hm-merr" role="alert">${esc(m.erro)}</div>` : ''}
+      ${live && m.reconectando ? `<div class="hm-reconn" role="status"><span class="hm-pulse"></span><span>Conexão instável. Reconectando…</span></div>` : ''}
+      ${m.aviso ? `<div class="hm-maviso">${esc(m.aviso)}</div>` : ''}
+      ${m.erro ? `<div class="hm-merr" role="alert"><span>${esc(m.erro)}</span>${m.podeRepetir ? `<button type="button" class="btn sm" data-act="hmrepetir">Tentar de novo</button>` : ''}</div>` : ''}
       ${!live && toolsLine ? `<div class="hm-tools">${esc(toolsLine)}</div>` : ''}
       ${m.em ? `<div class="hm-mtime">${esc(fmtMsgHora(m.em))}</div>` : ''}
     </div>
@@ -1791,8 +1898,10 @@ export function __init_hermes() {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
       if (hm.convId && !hm.runs[hm.convId]) hmCheckResume(hm.convId);
+      for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar();
     }
   });
+  addEventListener('online', () => { for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(); });
 
   // quando /api/me terminar na primeira abertura, atualiza o cartão na tela Hoje se necessário
   if (MV.ready) {
