@@ -37,6 +37,14 @@ try {
   ok(await esperar(c, `!!document.querySelector('.hm-work')`, 20000), 'Depois de fechar e abrir, a conversa volta trabalhando');
   ok(await esperar(c, `document.querySelectorAll('.hm-work .hm-step').length >= 1`, 20000), 'Etapas voltam');
   ok(await esperar(c, `document.querySelectorAll('.hm-fila-i').length === 1`, 20000), 'Fila volta (1 mensagem)');
+  ok(await esperar(c, `[...document.querySelectorAll('.hm-step.ok .hm-step-d')].some(e => e.innerText !== '0:00')`, 30000), 'Etapas refeitas mantêm a duração real');
+  // app em segundo plano com a conexão caída, depois volta
+  await c.send('Network.enable');
+  await c.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await c.sleep(4000);
+  await c.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await c.js(`document.dispatchEvent(new Event('visibilitychange'))`);
+  ok(await esperar(c, `!!document.querySelector('.hm-work') && !document.querySelector('.hm-merr')`, 10000), 'Depois de voltar do segundo plano continua trabalhando, sem erro');
   await c.shot('fila-2-reaberto');
   await c.js(`document.querySelector('[data-act="hmback"]')?.click()`); await c.sleep(600);
   ok(await esperar(c, `/Trabalhando/.test(document.querySelector('#hm-clist').innerText)`, 8000), 'Lista mostra "Trabalhando": ' + JSON.stringify(await c.js(`(document.querySelector('.hm-cwork')||{}).innerText`)));

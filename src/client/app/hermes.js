@@ -1366,14 +1366,12 @@ function patchChatDOM(opts = {}) {
   wrap.innerHTML = chatPaneHTML();
   const shell = $('#hm-shell');
   if (shell) shell.classList.toggle('open', !!hm.convId);
-  if (opts.scroll) {
-    scrollMsgsBottom(true);
+  if (opts.scroll || wasNear) {
+    // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
+    grudarNoFim();
   } else if (prevTop != null) {
     const newBox = $('#hm-msgs');
-    if (newBox) {
-      if (wasNear) newBox.scrollTop = newBox.scrollHeight;
-      else newBox.scrollTop = prevTop;
-    }
+    if (newBox) newBox.scrollTop = prevTop;
     updateScrollBtnDOM();
   } else {
     updateScrollBtnDOM();
@@ -1390,18 +1388,35 @@ function patchChatDOM(opts = {}) {
   }
 }
 
+// Mantém a lista no fim por um instante depois de redesenhar: o conteúdo cresce (markdown, imagens, players)
+// depois do primeiro quadro. Para se a pessoa rolar para cima.
+let grudeTimer = 0;
+function grudarNoFim() {
+  const box = $('#hm-msgs');
+  if (!box) return;
+  box.scrollTop = box.scrollHeight;
+  hm.unreadBelow = false;
+  clearTimeout(grudeTimer);
+  const ate = Date.now() + 900;
+  let ultimo = box.scrollTop;
+  const passo = () => {
+    if (!box.isConnected) return;
+    if (box.scrollTop < ultimo - 40) return; // a pessoa rolou para cima
+    box.scrollTop = box.scrollHeight;
+    ultimo = box.scrollTop;
+    if (Date.now() < ate) grudeTimer = setTimeout(passo, 60);
+    else updateScrollBtnDOM();
+  };
+  requestAnimationFrame(passo);
+  updateScrollBtnDOM();
+}
+
 function scrollMsgsBottom(force) {
   const box = $('#hm-msgs');
   if (!box) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 130;
   if (force || near) {
-    requestAnimationFrame(() => {
-      if (box.isConnected) {
-        box.scrollTop = box.scrollHeight;
-        hm.unreadBelow = false;
-        updateScrollBtnDOM();
-      }
-    });
+    grudarNoFim();
   } else {
     updateScrollBtnDOM();
   }
@@ -1820,8 +1835,9 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       const prev = String(d.preview || '').trim().replace(/\s+/g, ' ');
       const cut = prev.length > 80 ? prev.slice(0, 80) + '…' : prev;
       if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
-      for (const e of botMsg.etapas) if (!e.fim) e.fim = Date.now();
-      botMsg.etapas.push({ tool: tool || 'ferramenta', prev: cut, ini: Date.now(), fim: 0, erro: false });
+      const ts = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now();
+      for (const e of botMsg.etapas) if (!e.fim) e.fim = ts;
+      botMsg.etapas.push({ tool: tool || 'ferramenta', prev: cut, ini: ts, fim: 0, erro: false });
       botMsg.statusTool = tool || 'ferramenta';
       botMsg.statusPreview = cut;
       // texto antes de uma ferramenta e texto depois dela ficam em parágrafos separados
@@ -1831,7 +1847,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     }
     if (ev === 'tool.completed' || ev === 'tool.failed') {
       const aberta = [...botMsg.etapas].reverse().find(e => !e.fim);
-      if (aberta) { aberta.fim = Date.now(); aberta.erro = ev === 'tool.failed'; }
+      if (aberta) { aberta.fim = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now(); aberta.erro = ev === 'tool.failed'; }
       if (hm.vozEnviada[cid]) hmLoadFiles(cid);
       botMsg.statusTool = '';
       botMsg.statusPreview = '';
@@ -1909,7 +1925,18 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     const espera = Math.min(30000, 1000 * 2 ** Math.min(run.tentativas, 5));
     run.timer = setTimeout(verificar, espera);
   };
-  run.retomar = () => { if (vivo() && !run.timer && (!run.es || run.es.readyState === EventSource.CLOSED)) verificar(); };
+  // ao voltar do segundo plano a conexão pode estar "pendurada" (parece aberta, mas não recebe nada):
+  // forçar fecha e confere a situação no servidor, que reabre continuando do último evento
+  run.retomar = forcar => {
+    if (!vivo()) return;
+    if (forcar) {
+      try { run.es && run.es.close(); } catch {}
+      if (run.timer) { clearTimeout(run.timer); run.timer = null; }
+      verificar();
+      return;
+    }
+    if (!run.timer && (!run.es || run.es.readyState === EventSource.CLOSED)) verificar();
+  };
 
   const abrir = () => {
     if (!vivo()) return;
@@ -2498,6 +2525,20 @@ function chatPaneHTML() {
     </div>`;
 }
 
+// O app voltou a ficar visível: reconecta as respostas ao vivo e confere com o servidor o que está rodando, o que
+// está na fila e o que terminou enquanto estava fechado.
+let ultimaVolta = 0;
+function voltouAoApp() {
+  if (Date.now() - ultimaVolta < 1500) return;
+  ultimaVolta = Date.now();
+  for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(true);
+  const cid = hm.convId;
+  if (!cid) { hmLoadConvs(true); return; }
+  if (!hm.runs[cid]) hmLoadMessages(cid, { quiet: true }).then(() => hmCheckResume(cid));
+  else hmCheckResume(cid);
+  hmLoadConvs(true);
+}
+
 /* ---------- inicialização ---------- */
 export function __init_hermes() {
   hm.status = readCachedUso();
@@ -2628,10 +2669,11 @@ export function __init_hermes() {
     else if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
-      if (hm.convId && !hm.runs[hm.convId]) hmCheckResume(hm.convId);
-      for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar();
+      voltouAoApp();
     }
   });
+  // celular: app volta do segundo plano sem recarregar a página
+  addEventListener('pageshow', e => { if (e.persisted && route() === 'hermes') voltouAoApp(); });
   // enquanto alguma conversa estiver trabalhando ou com fila, atualiza a lista (e a conversa aberta) de tempos em tempos
   setInterval(() => {
     if (document.hidden || route() !== 'hermes') return;
