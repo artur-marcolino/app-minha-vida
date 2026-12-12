@@ -13,7 +13,7 @@ import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDec
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
-import { hmBackToList, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenRename, hmRespondApproval, hmRetryConv, hmSaveRename, hmSend, hmStop } from './hermes.js';
+import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenFilesSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmSend, hmStop, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile } from './hermes.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, prefsDlg, previewImport, remove, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
@@ -54,6 +54,7 @@ export function __init_eventos() {
   if(id==='ngsel'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;const v=e.target.value;if(v==='__new'){e.target.value=n.grp||'';ngDlg(null,n.id);return}
    const g=S.ngroups.find(x=>x.id===v)||null;if(g)n.grp=g.id;else delete n.grp;if(ui.ng!=='all')setNG(g?g.id:'none');save('notes');render();toast(g?'Movida para '+g.name:'Nota sem grupo');return}
   if(id==='f-due')document.querySelectorAll('[data-act=duechip]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===e.target.value));
+  if(id==='hm-file-in'){hmAddFiles(e.target.files);e.target.value='';return}
   if(id==='mimg'){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>15e6){toast('Imagem grande demais (máx. 15 MB)');return}shrink(f).then(d=>{PREF.img=d;prefSave();prefsDlg();render();toast('Mascote atualizada')}).catch(()=>toast('Não consegui abrir essa imagem'))}
  });
  document.addEventListener('click',e=>{
@@ -209,6 +210,18 @@ export function __init_eventos() {
   if(a==='hmsend'){hmSend();return}
   if(a==='hmstop'){hmStop(b.dataset.run);return}
   if(a==='hmappr'){hmRespondApproval(b.dataset.run,b.dataset.req,b.dataset.choice);return}
+  if(a==='mdcopy'){hmCopyCode(b);return}
+  if(a==='hmview'){hmViewFile(id);return}
+  if(a==='hmvclose'){hmCloseViewer();return}
+  if(a==='hmvtab'){hmViewerSetTab(b.dataset.v);return}
+  if(a==='hmvwrap'){hmViewerToggleWrap();return}
+  if(a==='hmvcopy'){hmViewerCopy();return}
+  if(a==='hmvshare'){hmViewerShare();return}
+  if(a==='hmvzoom'){hmViewerToggleZoom();return}
+  if(a==='hmvretry'){hmViewerRetry();return}
+  if(a==='hmfiles'){hmOpenFilesSheet();return}
+  if(a==='hmattach'){hmTriggerAttach();return}
+  if(a==='hmattdel'){hmRemoveAtt(b.dataset.lid);return}
   if(a==='import')return importDlg();
   if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
   if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -389,6 +402,7 @@ export function __init_eventos() {
    if(e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();czWrap(false);return}
   }
   if(e.key==='Escape'&&$('#layer').innerHTML){closeLayer();return}
+  if(e.key==='Escape'&&hmViewerIsOpen()){e.preventDefault();hmCloseViewer();return}
   /* estudo: espaço mostra a resposta, 1–4 respondem (Errei, Difícil, Bom, Fácil), Z desfaz */
   if(SQ&&!$('#layer').innerHTML){
    if(e.target.id==='sty'){if(e.key==='Enter'){e.preventDefault();sShow()}else if(e.key==='Escape'){e.preventDefault();sClose()}return}

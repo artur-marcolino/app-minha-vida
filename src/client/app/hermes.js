@@ -8,6 +8,18 @@ import { buzz, ph, route } from './ajudantes.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
 import { closeLayer, sheet, toast } from './dialogos.js';
+import { renderMarkdown, renderPlainWithFiles } from './markdown.js';
+import {
+  fileIconKind, fileTypeLabel, fileUrl, fmtBytes, hmCloseViewer, hmOpenViewer, hmSetViewerMdOpts,
+  hmSvg, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare,
+  hmViewerToggleWrap, hmViewerToggleZoom, initViewerListeners, isDisplayImage, MAX_ANEXOS,
+  MAX_ARQUIVO, prepareUploadFile, renderViewerDOM, uploadFileXHR,
+} from './hermes-arquivos.js';
+
+export {
+  hmCloseViewer, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab,
+  hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom,
+};
 
 const USO_KEY = 'mv.hermes.uso';
 const RUNS_KEY = 'mv.hermes.runs';
@@ -84,6 +96,13 @@ const hm = {
   convErr: '',
   msgsByConv: {},
   draftByConv: {},
+  filesByConv: {},
+  filesCheckedAt: {},
+  filesLoading: {},
+  filesLastReqAt: {},
+  filesTimer: {},
+  unknownSeenAt: {},
+  pendingAtts: [],
   runs: {}, // { [convId]: { runId, es, desde, msg, stopping, errCount } }
   sending: false,
 };
@@ -255,69 +274,440 @@ function fmtMudanca(m) {
   return `${verbo} ${tipo}${titulo}${desf}`;
 }
 
-/* ---------- formatação segura das respostas (HTML escapado primeiro) ---------- */
-function formatMsg(raw) {
-  let s = esc(raw || '');
-  const blocks = [];
-  s = s.replace(/```[a-zA-Z0-9_+-]*\r?\n?([\s\S]*?)```/g, (_, code) => {
-    const clean = code.replace(/\r?\n$/, '');
-    const i = blocks.push(`<pre class="hm-pre"><code>${clean}</code></pre>`) - 1;
-    return `\x00BLK${i}\x00`;
-  });
-
-  const fmtInline = line => {
-    const codes = [];
-    let t = line.replace(/`([^`\n]+)`/g, (_, c) => {
-      const i = codes.push(`<code class="hm-code">${c}</code>`) - 1;
-      return `\x00COD${i}\x00`;
-    });
-    t = t.replace(/(https?:\/\/[^\s<>"'\x00]+)/g, url => {
-      let trail = '';
-      while (/[.,;:!?)\]]$/.test(url)) {
-        if (url.endsWith(';') && /&(?:amp|lt|gt|quot|#39);$/.test(url)) break;
-        trail = url.slice(-1) + trail;
-        url = url.slice(0, -1);
-      }
-      return `<a class="hm-link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${trail}`;
-    });
-    t = t.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-    return t.replace(/\x00COD(\d+)\x00/g, (_, i) => codes[+i] || '');
-  };
-
-  const lines = s.split(/\r?\n/);
-  const out = [];
-  let listTag = null;
-  const closeList = () => { if (listTag) { out.push(`</${listTag}>`); listTag = null; } };
-
-  for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i];
-    const blkOnly = ln.match(/^\s*(\x00BLK\d+\x00)\s*$/);
-    if (blkOnly) {
-      closeList();
-      out.push(blkOnly[1]);
-      continue;
-    }
-    const ul = ln.match(/^\s*-\s+(.+)$/);
-    if (ul) {
-      if (listTag !== 'ul') { closeList(); out.push('<ul class="hm-ul">'); listTag = 'ul'; }
-      out.push(`<li>${fmtInline(ul[1])}</li>`);
-      continue;
-    }
-    const ol = ln.match(/^\s*\d+\.\s+(.+)$/);
-    if (ol) {
-      if (listTag !== 'ol') { closeList(); out.push('<ol class="hm-ol">'); listTag = 'ol'; }
-      out.push(`<li>${fmtInline(ol[1])}</li>`);
-      continue;
-    }
-    closeList();
-    if (!ln.trim()) {
-      if (out.length && out[out.length - 1] !== '<div class="hm-sp"></div>') out.push('<div class="hm-sp"></div>');
-    } else {
-      out.push(`<div class="hm-ln">${fmtInline(ln)}</div>`);
-    }
+/* ---------- arquivos da conversa, cartões e anexos ---------- */
+function setConvFiles(cid, arr) {
+  if (!cid) return;
+  const map = {};
+  for (const a of Array.isArray(arr) ? arr : []) {
+    if (a && a.id) map[a.id] = a;
   }
-  closeList();
-  return out.join('').replace(/\x00BLK(\d+)\x00/g, (_, i) => blocks[+i] || '');
+  hm.filesByConv[cid] = map;
+  hm.filesCheckedAt[cid] = Date.now();
+}
+
+function addConvFile(cid, meta) {
+  if (!cid || !meta || !meta.id) return;
+  if (!hm.filesByConv[cid]) hm.filesByConv[cid] = {};
+  hm.filesByConv[cid][meta.id] = meta;
+}
+
+function getConvFile(cid, id) {
+  return (cid && hm.filesByConv[cid] && hm.filesByConv[cid][id]) || null;
+}
+
+function findAnyFile(id) {
+  const cur = getConvFile(hm.convId, id);
+  if (cur) return cur;
+  for (const map of Object.values(hm.filesByConv)) {
+    if (map && map[id]) return map[id];
+  }
+  return null;
+}
+
+function convFilesList(cid) {
+  const map = (cid && hm.filesByConv[cid]) || {};
+  return Object.values(map).sort((a, b) => (b.criado || 0) - (a.criado || 0));
+}
+
+function updateFilesBadgeDOM() {
+  const btn = $('.hm-files-btn');
+  if (!btn || !hm.convId) return;
+  const n = convFilesList(hm.convId).length;
+  let b = btn.querySelector('.hm-fbadge');
+  if (n > 0) {
+    if (!b) {
+      b = document.createElement('span');
+      b.className = 'hm-fbadge';
+      btn.appendChild(b);
+    }
+    b.textContent = n > 99 ? '99+' : String(n);
+  } else if (b) {
+    b.remove();
+  }
+}
+
+function patchMsgsOnlyDOM(cid) {
+  if (route() !== 'hermes' || hm.convId !== cid) return;
+  const box = $('#hm-msgs');
+  if (!box) return;
+  const msgs = hm.msgsByConv[cid] || [];
+  if (!msgs.length) return;
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 130;
+  const prevTop = box.scrollTop;
+  box.innerHTML = msgs.map(m => msgBubbleHTML(m, cid)).join('');
+  if (near) scrollMsgsBottom(true);
+  else box.scrollTop = prevTop;
+  updateFilesBadgeDOM();
+}
+
+export async function hmLoadFiles(cid, force = false) {
+  if (!cid) return;
+  if (hm.filesLoading[cid]) return;
+  const now = Date.now();
+  const elapsed = now - (hm.filesLastReqAt[cid] || 0);
+  if (!force && elapsed < 3000) {
+    if (!hm.filesTimer[cid]) {
+      hm.filesTimer[cid] = setTimeout(() => {
+        delete hm.filesTimer[cid];
+        hmLoadFiles(cid, false);
+      }, 3000 - elapsed);
+    }
+    return;
+  }
+  if (hm.filesTimer[cid]) {
+    clearTimeout(hm.filesTimer[cid]);
+    delete hm.filesTimer[cid];
+  }
+  hm.filesLoading[cid] = true;
+  hm.filesLastReqAt[cid] = Date.now();
+  try {
+    const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/arquivos');
+    setConvFiles(cid, r.arquivos || []);
+  } catch {
+    hm.filesCheckedAt[cid] = Date.now();
+  } finally {
+    hm.filesLoading[cid] = false;
+    patchMsgsOnlyDOM(cid);
+    const fl = $('#hm-files-list');
+    if (fl && fl.dataset.cid === cid) fl.innerHTML = filesSheetListHTML(cid);
+  }
+}
+
+function hmScheduleFilesReload(cid) {
+  if (!cid || hm.filesLoading[cid] || hm.filesTimer[cid]) return;
+  const elapsed = Date.now() - (hm.filesLastReqAt[cid] || 0);
+  const wait = elapsed >= 3000 ? 150 : 3000 - elapsed;
+  hm.filesTimer[cid] = setTimeout(() => {
+    delete hm.filesTimer[cid];
+    hmLoadFiles(cid, false);
+  }, wait);
+}
+
+function fileCardHTML(cid, id) {
+  const f = getConvFile(cid, id);
+  if (!f) {
+    const key = `${cid || ''}:${id}`;
+    if (!hm.unknownSeenAt[key]) hm.unknownSeenAt[key] = Date.now();
+    const checked = hm.filesCheckedAt[cid] || 0;
+    if (checked >= hm.unknownSeenAt[key] && !hm.filesLoading[cid]) {
+      return `<div class="hm-fcard hm-fmiss" aria-label="Arquivo indisponível">
+        <span class="hm-fic">${hmSvg('file')}</span>
+        <span class="hm-finfo">
+          <span class="hm-fname">Arquivo indisponível</span>
+          <span class="hm-fmeta">Não encontrado</span>
+        </span>
+      </div>`;
+    }
+    hmScheduleFilesReload(cid);
+    return `<div class="hm-fcard hm-fload" aria-label="Carregando arquivo">
+      <span class="hm-pulse"></span>
+      <span class="hm-finfo">
+        <span class="hm-fname">Carregando arquivo…</span>
+      </span>
+    </div>`;
+  }
+  if (isDisplayImage(f.tipo)) {
+    return `<button type="button" class="hm-fimg" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir imagem ${esc(f.nome)}">
+      <img src="${fileUrl(f.id)}" loading="lazy" alt="${esc(f.nome)}">
+    </button>`;
+  }
+  const kind = fileIconKind(f.tipo, f.nome);
+  return `<button type="button" class="hm-fcard" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir arquivo ${esc(f.nome)}">
+    <span class="hm-fic hm-ic-${esc(kind)}">${hmSvg(kind)}</span>
+    <span class="hm-finfo">
+      <span class="hm-fname" title="${esc(f.nome)}">${esc(f.nome)}</span>
+      <span class="hm-fmeta">${esc(fileTypeLabel(f.tipo, f.nome))} · ${esc(fmtBytes(f.tamanho))}</span>
+    </span>
+  </button>`;
+}
+
+function mdOptsFor(cid) {
+  return {
+    arquivo: id => fileCardHTML(cid, id),
+    isImage: id => {
+      const f = getConvFile(cid, id);
+      return !!(f && isDisplayImage(f.tipo));
+    },
+  };
+}
+
+export async function hmViewFile(id) {
+  if (!id) return;
+  if ($('#layer').innerHTML) closeLayer();
+  let meta = findAnyFile(id);
+  if (!meta && hm.convId) {
+    await hmLoadFiles(hm.convId, true);
+    meta = findAnyFile(id);
+  }
+  if (!meta) {
+    meta = { id, nome: 'Arquivo indisponível', tipo: 'application/octet-stream', tamanho: 0, origem: 'hermes', criado: 0, missing: true };
+  }
+  hmOpenViewer(meta);
+}
+
+function filesSheetListHTML(cid) {
+  const list = convFilesList(cid);
+  if (!list.length) {
+    return `<p class="meta hm-flist-empty">Nenhum arquivo nesta conversa ainda.</p>`;
+  }
+  return list.map(f => {
+    const img = isDisplayImage(f.tipo);
+    const kind = fileIconKind(f.tipo, f.nome);
+    const quem = f.origem === 'dono' ? 'Você' : 'Hermes';
+    const hora = f.criado ? ` · ${fmtMsgHora(f.criado)}` : '';
+    return `<button type="button" class="hm-flist-item" data-act="hmview" data-id="${esc(f.id)}">
+      ${img
+        ? `<span class="hm-flist-th"><img src="${fileUrl(f.id)}" loading="lazy" alt=""></span>`
+        : `<span class="hm-fic hm-ic-${esc(kind)}">${hmSvg(kind)}</span>`}
+      <span class="hm-finfo">
+        <span class="hm-fname">${esc(f.nome)}</span>
+        <span class="hm-fmeta">${esc(quem)} · ${esc(fileTypeLabel(f.tipo, f.nome))} · ${esc(fmtBytes(f.tamanho))}${esc(hora)}</span>
+      </span>
+    </button>`;
+  }).join('');
+}
+
+export function hmOpenFilesSheet() {
+  const cid = hm.convId;
+  if (!cid) return;
+  const c = convById(cid);
+  $('#layer').innerHTML = sheet(`
+    <h2>Arquivos da conversa</h2>
+    ${c && c.titulo ? `<p class="meta" style="margin:-6px 0 0">${esc(c.titulo)}</p>` : ''}
+    <div id="hm-files-list" class="hm-flist" data-cid="${esc(cid)}">${filesSheetListHTML(cid)}</div>
+    <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>
+  `, 'Arquivos da conversa');
+  hmLoadFiles(cid, true);
+}
+
+export function hmCopyCode(btn) {
+  const code = btn && btn.closest('.md-code-wrap') && btn.closest('.md-code-wrap').querySelector('code');
+  if (!code) return;
+  const txt = code.textContent || '';
+  if (!navigator.clipboard || !navigator.clipboard.writeText) {
+    toast('Não foi possível copiar neste navegador.');
+    return;
+  }
+  navigator.clipboard.writeText(txt).then(() => {
+    toast('Copiado');
+    if (btn.isConnected) {
+      btn.textContent = 'Copiado';
+      setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copiar'; }, 1800);
+    }
+  }).catch(() => toast('Não foi possível copiar.'));
+}
+
+/* ---------- anexos pendentes no compositor ---------- */
+function clearPendingAtts() {
+  for (const a of hm.pendingAtts) {
+    if (a.abort) a.abort();
+    if (a.previewUrl) try { URL.revokeObjectURL(a.previewUrl); } catch {}
+  }
+  hm.pendingAtts = [];
+}
+
+function pendingAttsHTML() {
+  if (!hm.pendingAtts.length) return '';
+  return hm.pendingAtts.map(a => {
+    const up = a.status === 'prep' || a.status === 'up';
+    const err = a.status === 'err';
+    const kind = fileIconKind(a.tipo, a.nome);
+    const sub = err
+      ? a.error || 'Erro ao enviar'
+      : up
+        ? (a.status === 'prep' ? 'Preparando…' : `Enviando ${a.progress}%`)
+        : fmtBytes(a.tamanho);
+    return `<div class="hm-att${err ? ' err' : ''}${up ? ' up' : ''}" data-lid="${esc(a.localId)}">
+      ${a.previewUrl
+        ? `<img class="hm-att-th" src="${esc(a.previewUrl)}" alt="">`
+        : `<span class="hm-att-ic hm-ic-${esc(kind)}">${hmSvg(kind)}</span>`}
+      <span class="hm-att-info">
+        <span class="hm-att-nm" title="${esc(a.nome)}">${esc(a.nome)}</span>
+        <span class="hm-att-sub">${esc(sub)}</span>
+      </span>
+      <button type="button" class="hm-att-x" data-act="hmattdel" data-lid="${esc(a.localId)}" aria-label="Remover anexo ${esc(a.nome)}">${hmSvg('x')}</button>
+      ${up ? `<i class="hm-att-prog" style="width:${Math.max(4, a.progress || 0)}%"></i>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function updateSendBtnState() {
+  const btn = $('#hm-send-btn');
+  const hint = $('#hm-att-hint');
+  const inp = $('#hm-input');
+  const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
+  const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
+  const txt = inp ? inp.value.trim() : (hm.draftByConv[hm.convId] || '').trim();
+  if (hint) hint.hidden = !uploading;
+  if (!btn) return;
+  btn.disabled = hm.sending || uploading || (!txt && !hasReady);
+  if (uploading) {
+    btn.title = 'Enviando anexos…';
+    btn.setAttribute('aria-label', 'Enviando anexos…');
+    const sp = btn.querySelector('span');
+    if (sp) sp.textContent = 'Enviando…';
+  } else {
+    btn.removeAttribute('title');
+    btn.setAttribute('aria-label', 'Enviar mensagem');
+    const sp = btn.querySelector('span');
+    if (sp) sp.textContent = 'Enviar';
+  }
+}
+
+function patchComposerAttsDOM() {
+  const bar = $('#hm-att-bar');
+  if (bar) {
+    bar.innerHTML = pendingAttsHTML();
+    bar.hidden = !hm.pendingAtts.length;
+  }
+  updateSendBtnState();
+}
+
+function patchChipProgressDOM(chip) {
+  const escId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(chip.localId) : chip.localId;
+  const el = document.querySelector(`.hm-att[data-lid="${escId}"]`);
+  if (!el) return;
+  const sub = el.querySelector('.hm-att-sub');
+  if (sub) sub.textContent = `Enviando ${chip.progress}%`;
+  const prog = el.querySelector('.hm-att-prog');
+  if (prog) prog.style.width = `${Math.max(4, chip.progress)}%`;
+}
+
+export async function hmTriggerAttach() {
+  if (!hm.convId) {
+    const created = await hmNewConv();
+    if (!created) return;
+  }
+  const inp = $('#hm-file-in');
+  if (inp) inp.click();
+}
+
+async function uploadChip(chip, rawFile) {
+  const prep = await prepareUploadFile(rawFile);
+  if (!hm.pendingAtts.includes(chip)) return;
+  chip.nome = prep.nome;
+  chip.tipo = prep.tipo;
+  chip.tamanho = prep.blob.size;
+  if (!prep.blob.size) {
+    chip.status = 'err';
+    chip.error = 'Arquivo vazio.';
+    patchComposerAttsDOM();
+    return;
+  }
+  if (prep.blob.size > MAX_ARQUIVO) {
+    chip.status = 'err';
+    chip.error = 'Grande demais (máx. 20 MB)';
+    patchComposerAttsDOM();
+    return;
+  }
+  chip.status = 'up';
+  chip.progress = 2;
+  patchComposerAttsDOM();
+  const req = uploadFileXHR(chip.convId, prep.blob, chip.nome, chip.tipo, pct => {
+    chip.progress = pct;
+    patchChipProgressDOM(chip);
+  });
+  chip.abort = req.abort;
+  try {
+    const meta = await req.promise;
+    if (!hm.pendingAtts.includes(chip)) return;
+    chip.abort = null;
+    chip.status = 'ready';
+    chip.progress = 100;
+    chip.fileId = meta.id;
+    chip.meta = meta;
+    chip.nome = meta.nome;
+    chip.tipo = meta.tipo;
+    chip.tamanho = meta.tamanho;
+    addConvFile(chip.convId, meta);
+    patchComposerAttsDOM();
+    updateFilesBadgeDOM();
+  } catch (e) {
+    if (e && e.aborted) return;
+    if (!hm.pendingAtts.includes(chip)) return;
+    chip.abort = null;
+    chip.status = 'err';
+    chip.error = (e && e.message) || 'Falha ao enviar.';
+    patchComposerAttsDOM();
+  }
+}
+
+export async function hmAddFiles(fileList) {
+  let files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
+  let cid = hm.convId;
+  if (!cid) {
+    const created = await hmNewConv();
+    if (!created) return;
+    cid = created.id;
+  }
+  if (hm.runs[cid]) {
+    toast('Aguarde a resposta atual terminar para anexar arquivos.');
+    return;
+  }
+  const avail = MAX_ANEXOS - hm.pendingAtts.length;
+  if (avail <= 0) {
+    toast(`Máximo de ${MAX_ANEXOS} anexos por mensagem.`);
+    return;
+  }
+  if (files.length > avail) {
+    toast(`Máximo de ${MAX_ANEXOS} anexos por mensagem.`);
+    files = files.slice(0, avail);
+  }
+
+  let added = false;
+  for (const file of files) {
+    const origType = (file.type || 'application/octet-stream').toLowerCase();
+    const resizable = origType === 'image/jpeg' || origType === 'image/png' || origType === 'image/webp';
+    const nome = file.name || (origType.startsWith('image/') ? `imagem-${pad(new Date().getHours())}${pad(new Date().getMinutes())}${pad(new Date().getSeconds())}.png` : 'arquivo');
+    if (!file.size) {
+      toast(`Arquivo vazio: ${nome}`);
+      continue;
+    }
+    if (!resizable && file.size > MAX_ARQUIVO) {
+      toast(`Arquivo grande demais (máximo 20 MB): ${nome}`);
+      continue;
+    }
+    const localId = 'att-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    const previewUrl = isDisplayImage(origType) ? URL.createObjectURL(file) : '';
+    const chip = {
+      localId,
+      convId: cid,
+      nome,
+      tipo: origType,
+      tamanho: file.size,
+      previewUrl,
+      status: 'prep',
+      progress: 0,
+      error: '',
+      fileId: null,
+      meta: null,
+      abort: null,
+    };
+    hm.pendingAtts.push(chip);
+    added = true;
+    uploadChip(chip, file);
+  }
+  if (added) {
+    // esconde os atalhos iniciais se já temos anexo
+    const chips = $('.hm-chips');
+    if (chips) chips.remove();
+    patchComposerAttsDOM();
+  }
+}
+
+export function hmRemoveAtt(localId) {
+  const idx = hm.pendingAtts.findIndex(a => a.localId === localId);
+  if (idx < 0) return;
+  const [chip] = hm.pendingAtts.splice(idx, 1);
+  if (chip.abort) chip.abort();
+  if (chip.previewUrl) try { URL.revokeObjectURL(chip.previewUrl); } catch {}
+  if (chip.fileId) {
+    if (hm.filesByConv[chip.convId]) delete hm.filesByConv[chip.convId][chip.fileId];
+    hmReq('DELETE', '/api/hermes/arquivos/' + encodeURIComponent(chip.fileId)).catch(() => {});
+    updateFilesBadgeDOM();
+  }
+  patchComposerAttsDOM();
 }
 
 /* ---------- status e uso dos planos ---------- */
@@ -544,7 +934,7 @@ function patchLiveBubbleDOM(cid, msg) {
   } else {
     el.removeAttribute('aria-busy');
   }
-  el.innerHTML = msgBubbleInnerHTML(msg);
+  el.innerHTML = msgBubbleInnerHTML(msg, cid);
   if (near) scrollMsgsBottom(true);
 }
 
@@ -562,6 +952,8 @@ export async function hmLoadConvs(silent) {
     const storedRuns = readStoredRuns();
     const runningId = Object.keys(storedRuns).find(id => convById(id));
     if (hm.convId && !convById(hm.convId)) {
+      clearPendingAtts();
+      hmCloseViewer();
       hm.convId = null;
       saveOpenConv(null);
     }
@@ -586,8 +978,12 @@ export async function hmNewConv() {
   try {
     const c = await hmReq('POST', '/api/hermes/conversas', {});
     const item = { id: c.id, titulo: c.titulo || 'Nova conversa', criada: c.criada || Date.now(), atualizada: c.atualizada || Date.now() };
+    clearPendingAtts();
+    hmCloseViewer();
     hm.convs = [item, ...hm.convs.filter(x => x.id !== item.id)];
     hm.msgsByConv[item.id] = [];
+    hm.filesByConv[item.id] = {};
+    hm.filesCheckedAt[item.id] = Date.now();
     hm.convId = item.id;
     hm.convErr = '';
     saveOpenConv(item.id);
@@ -607,6 +1003,10 @@ export async function hmNewConv() {
 
 export async function hmOpenConv(id, keepOpen) {
   if (!id) return;
+  if (hm.convId !== id) {
+    clearPendingAtts();
+    hmCloseViewer();
+  }
   hm.convId = id;
   hm.convErr = '';
   saveOpenConv(id);
@@ -623,6 +1023,8 @@ export async function hmOpenConv(id, keepOpen) {
 }
 
 export function hmBackToList() {
+  clearPendingAtts();
+  hmCloseViewer();
   hm.convId = null;
   saveOpenConv(null);
   if (route() === 'hermes') {
@@ -656,6 +1058,7 @@ export async function hmLoadMessages(id) {
       list.push(activeRun.msg);
     }
     hm.msgsByConv[id] = list;
+    setConvFiles(id, r.arquivos || []);
     if (r.conversa && r.conversa.titulo) {
       const c = convById(id);
       if (c) c.titulo = r.conversa.titulo;
@@ -666,7 +1069,8 @@ export async function hmLoadMessages(id) {
       // a conversa sumiu (apagada no computador): tira da lista e volta para ela
       hm.convs = (hm.convs || []).filter(c => c.id !== id);
       delete hm.msgsByConv[id];
-      if (hm.convId === id) { hm.convId = null; saveOpenConv(null); }
+      delete hm.filesByConv[id];
+      if (hm.convId === id) { clearPendingAtts(); hmCloseViewer(); hm.convId = null; saveOpenConv(null); }
       toast(e.message || 'Esta conversa não existe mais.');
       if (route() === 'hermes') render();
       return;
@@ -725,7 +1129,11 @@ export async function hmDeleteConv(id) {
     hm.convs = hm.convs.filter(c => c.id !== id);
     delete hm.msgsByConv[id];
     delete hm.draftByConv[id];
+    delete hm.filesByConv[id];
+    delete hm.filesCheckedAt[id];
     if (hm.convId === id) {
+      clearPendingAtts();
+      hmCloseViewer();
       hm.convId = !isMobile() && hm.convs.length ? hm.convs[0].id : null;
       saveOpenConv(hm.convId);
       if (hm.convId) hmLoadMessages(hm.convId);
@@ -775,7 +1183,10 @@ function finishRun(cid, botMsg, opts = {}) {
   if (opts.output && !botMsg.texto.trim()) botMsg.texto = opts.output;
   if (opts.erro) botMsg.erro = opts.erro;
   if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
-  if (opts.completed) hmAfterCompleted(cid, desde, botMsg);
+  if (opts.completed) {
+    hmLoadFiles(cid, true);
+    hmAfterCompleted(cid, desde, botMsg);
+  }
 }
 
 function hmConnectRun(cid, runId, desde, botMsg) {
@@ -941,9 +1352,16 @@ export async function hmSend(overrideText) {
   const inp = $('#hm-input');
   const raw = overrideText != null ? String(overrideText) : (inp ? inp.value : (hm.draftByConv[cid] || ''));
   const texto = raw.trim();
-  if (!texto) return;
+  const uploading = overrideText == null && hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
+  if (uploading) {
+    toast('Aguarde os anexos terminarem de enviar.');
+    return;
+  }
+  const readyAtts = overrideText == null ? hm.pendingAtts.filter(a => a.status === 'ready' && a.fileId) : [];
+  if (!texto && !readyAtts.length) return;
 
   hm.sending = true;
+  updateSendBtnState();
   try {
     if (!cid) {
       const created = await hmNewConv();
@@ -958,21 +1376,38 @@ export async function hmSend(overrideText) {
     hm.draftByConv[cid] = '';
     if (inp) { inp.value = ''; hmResizeInput(inp); }
 
+    const readyIds = readyAtts.map(a => a.fileId);
+    for (const a of readyAtts) {
+      if (a.meta) addConvFile(cid, a.meta);
+    }
+    // tira os chips prontos da barra (mantém previewUrl caso precise restaurar se o envio falhar)
+    const sentSet = new Set(readyAtts);
+    const prevPending = hm.pendingAtts;
+    hm.pendingAtts = hm.pendingAtts.filter(a => !sentSet.has(a));
+
+    const displayText = [texto, readyIds.map(id => `[[arquivo:${id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const list = hm.msgsByConv[cid] = hm.msgsByConv[cid] || [];
-    const userMsg = { id: 'u-' + desde, papel: 'dono', texto, ferramentas: [], em: desde };
+    const userMsg = { id: 'u-' + desde, papel: 'dono', texto: displayText, ferramentas: [], em: desde };
     list.push(userMsg);
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
 
+    const payload = readyIds.length ? { texto, anexos: readyIds } : { texto };
     let r;
     try {
-      r = await hmReq('POST', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/enviar', { texto });
+      r = await hmReq('POST', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/enviar', payload);
     } catch (e) {
-      // desfaz a mensagem otimista e devolve o texto ao campo para não perder o que o dono digitou
+      // desfaz a mensagem otimista e devolve texto e anexos para não perder nada
       hm.msgsByConv[cid] = list.filter(m => m !== userMsg);
-      if (!hm.draftByConv[cid]) hm.draftByConv[cid] = texto;
+      if (!hm.draftByConv[cid] && texto) hm.draftByConv[cid] = texto;
+      hm.pendingAtts = prevPending;
       if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       toast(e.message || 'Não consegui enviar a mensagem.');
       return;
+    }
+
+    // envio confirmado: libera os ObjectURLs dos anexos enviados
+    for (const a of readyAtts) {
+      if (a.previewUrl) try { URL.revokeObjectURL(a.previewUrl); } catch {}
     }
 
     const runId = r && r.run_id;
@@ -984,7 +1419,10 @@ export async function hmSend(overrideText) {
     // espelha a regra do servidor: primeira mensagem dá nome à conversa
     const c = convById(cid);
     if (c) {
-      if (c.titulo === 'Nova conversa') c.titulo = texto.replace(/\s+/g, ' ').slice(0, 60);
+      if (c.titulo === 'Nova conversa') {
+        const base = texto || (readyAtts[0] && readyAtts[0].nome) || 'Nova conversa';
+        c.titulo = base.replace(/\s+/g, ' ').slice(0, 60);
+      }
       c.atualizada = Date.now();
       hm.convs = [c, ...hm.convs.filter(x => x.id !== c.id)];
     }
@@ -1011,6 +1449,7 @@ export async function hmSend(overrideText) {
     }
   } finally {
     hm.sending = false;
+    updateSendBtnState();
   }
 }
 
@@ -1070,6 +1509,7 @@ export function hmInputChange(el) {
   if (!el) return;
   if (hm.convId) hm.draftByConv[hm.convId] = el.value;
   hmResizeInput(el);
+  updateSendBtnState();
 }
 
 export function hmResizeInput(el) {
@@ -1143,11 +1583,15 @@ function mudancasHTML(list) {
   </div>`;
 }
 
-function msgBubbleInnerHTML(m) {
+function msgBubbleInnerHTML(m, cid) {
   const live = !!m.live;
   const toolsLine = fmtToolsLine(m.ferramentas);
-  const body = m.texto
-    ? `<div class="hm-mtxt">${formatMsg(m.texto)}</div>`
+  const opts = mdOptsFor(cid || hm.convId);
+  const rendered = m.texto
+    ? (m.papel === 'dono' ? renderPlainWithFiles(m.texto, opts) : renderMarkdown(m.texto, opts))
+    : '';
+  const body = rendered
+    ? `<div class="hm-mtxt">${rendered}</div>`
     : live
       ? `<div class="hm-thinking"><span class="hm-pulse"></span><span>${m.statusTool ? esc(toolDoing(m.statusTool)) : 'Pensando…'}</span></div>`
       : '';
@@ -1167,19 +1611,20 @@ function msgBubbleInnerHTML(m) {
     ${mudancasHTML(m.mudancas)}`;
 }
 
-function msgBubbleHTML(m) {
+function msgBubbleHTML(m, cid) {
   const me = m.papel === 'dono';
   const live = !!m.live;
   const liveAttrs = live ? ' aria-live="polite" aria-busy="true"' : '';
   return `<article class="hm-msg ${me ? 'me' : 'bot'}${live ? ' live' : ''}" data-mid="${esc(m.id)}"${liveAttrs}>
-    ${msgBubbleInnerHTML(m)}
+    ${msgBubbleInnerHTML(m, cid)}
   </article>`;
 }
 
 function chatPaneHTML() {
   const c = hm.convId ? convById(hm.convId) : null;
   if (!c) {
-    return `<div class="hm-empty-chat">
+    return `<div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
+    <div class="hm-empty-chat">
       ${empty('Escolha uma conversa à esquerda ou comece uma nova para falar com o Hermes.', 'happy')}
       <button type="button" class="btn pri" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova conversa</button>
     </div>`;
@@ -1187,15 +1632,21 @@ function chatPaneHTML() {
   const msgs = hm.msgsByConv[c.id] || [];
   const run = hm.runs[c.id];
   const draft = hm.draftByConv[c.id] || '';
-  const emptyConv = !hm.convLoading && !hm.convErr && !msgs.length && !run;
+  const filesCount = convFilesList(c.id).length;
+  const emptyConv = !hm.convLoading && !hm.convErr && !msgs.length && !run && !hm.pendingAtts.length;
+  const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
+  const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
+  const sendDisabled = hm.sending || uploading || (!draft.trim() && !hasReady);
 
   return `
+    <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
     <div class="hm-chead">
       <button type="button" class="btn sm icon back" data-act="hmback" aria-label="Voltar para a lista de conversas">${ic('left')}</button>
       <div class="hm-ctitle-w">
         <b class="hm-ctitle">${esc(c.titulo || 'Nova conversa')}</b>
       </div>
       <div class="hm-cacts">
+        <button type="button" class="btn sm icon hm-files-btn" data-act="hmfiles" aria-label="Arquivos da conversa" title="Arquivos da conversa">${hmSvg('files')}${filesCount ? `<span class="hm-fbadge">${filesCount > 99 ? '99+' : filesCount}</span>` : ''}</button>
         <button type="button" class="btn sm icon" data-act="hmrename" data-id="${esc(c.id)}" aria-label="Renomear conversa" title="Renomear conversa">${ic('edit')}</button>
         <button type="button" class="btn sm" data-act="hmdel" data-id="${esc(c.id)}" aria-label="Apagar conversa">Apagar</button>
       </div>
@@ -1206,18 +1657,22 @@ function chatPaneHTML() {
         : hm.convErr && !msgs.length
           ? `<div class="hm-cerr"><p class="meta">${esc(hm.convErr)}</p><button type="button" class="btn sm" data-act="hmretryconv">Tentar novamente</button></div>`
           : msgs.length
-            ? msgs.map(msgBubbleHTML).join('')
+            ? msgs.map(m => msgBubbleHTML(m, c.id)).join('')
             : `<div class="hm-welcome">${empty('Escreva uma mensagem ou escolha um atalho abaixo para começar.', 'happy')}</div>`}
     </div>
     <div class="hm-foot">
       ${emptyConv ? `<div class="hm-chips" role="group" aria-label="Atalhos rápidos">
         ${ATALHOS.map(t => `<button type="button" class="hm-chip" data-act="hmchip" data-txt="${esc(t)}">${esc(t)}</button>`).join('')}
       </div>` : ''}
+      <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
+      <div id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando anexos…</div>
       <div class="hm-comp">
+        <input type="file" id="hm-file-in" multiple hidden>
+        <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo"${run ? ' disabled' : ''}>${hmSvg('clip')}</button>
         <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com o Hermes…" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
         ${run
           ? `<button type="button" class="btn danger hm-sbtn" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="Parar resposta"${run.stopping ? ' disabled' : ''}>${ic('stop')}<span>${run.stopping ? 'Parando…' : 'Parar'}</span></button>`
-          : `<button type="button" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="Enviar mensagem">${ic('send')}<span>Enviar</span></button>`}
+          : `<button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="${uploading ? 'Enviando anexos…' : 'Enviar mensagem'}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}>${ic('send')}<span>${uploading ? 'Enviando…' : 'Enviar'}</span></button>`}
       </div>
     </div>`;
 }
@@ -1225,6 +1680,8 @@ function chatPaneHTML() {
 /* ---------- inicialização ---------- */
 export function __init_hermes() {
   hm.status = readCachedUso();
+  initViewerListeners();
+  hmSetViewerMdOpts(() => mdOptsFor(hm.convId));
 
   V.hermes = () => {
     hmFetchStatus({ silent: true });
@@ -1236,9 +1693,10 @@ export function __init_hermes() {
       const inp = $('#hm-input');
       if (inp) hmResizeInput(inp);
       if (hm.convId) scrollMsgsBottom(true);
+      if (hmViewerIsOpen()) renderViewerDOM(false);
     });
 
-    return `<div class="wrap hm-wrap">
+    return `<div class="wrap hm-wrap${hmViewerIsOpen() ? ' viewing' : ''}">
       ${ph('Hermes', 'Seu agente de IA no computador', `<button type="button" class="btn pri sm" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova conversa</button>`)}
       <section class="card hm-uso" style="--c:var(--violet)">
         <div class="ch hm-uch">
@@ -1250,7 +1708,7 @@ export function __init_hermes() {
         </div>
         <div id="hm-uso-slot">${usoBodyHTML()}</div>
       </section>
-      <div id="hm-shell" class="hm-shell${hm.convId ? ' open' : ''}">
+      <div id="hm-shell" class="hm-shell${hm.convId ? ' open' : ''}${hmViewerIsOpen() ? ' viewing' : ''}">
         <aside class="card hm-side" style="--c:var(--violet)" aria-label="Conversas com o Hermes">
           <div class="ch hm-side-h">
             <h2>Conversas</h2>
@@ -1263,16 +1721,69 @@ export function __init_hermes() {
         <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Conversa com o Hermes">
           ${chatPaneHTML()}
         </section>
+        <section id="hm-viewer-pane" class="card hm-viewer" style="--c:var(--violet)" tabindex="-1" hidden></section>
       </div>
     </div>`;
   };
+
+  // colar imagem ou arquivo direto na caixa de mensagem
+  document.addEventListener('paste', e => {
+    if (!e.target || e.target.id !== 'hm-input') return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const files = [];
+    if (cd.items && cd.items.length) {
+      for (const it of cd.items) {
+        if (it.kind === 'file') {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    } else if (cd.files && cd.files.length) {
+      files.push(...cd.files);
+    }
+    if (files.length) {
+      e.preventDefault();
+      hmAddFiles(files);
+    }
+  });
+
+  // arrastar e soltar arquivos sobre a área do chat no desktop
+  const hasDraggedFiles = e => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+  document.addEventListener('dragover', e => {
+    if (route() !== 'hermes' || !hasDraggedFiles(e)) return;
+    const pane = e.target && e.target.closest && e.target.closest('#hm-chat-pane');
+    if (!pane) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    pane.classList.add('hm-drop-on');
+  });
+  document.addEventListener('dragleave', e => {
+    const pane = $('#hm-chat-pane');
+    if (!pane || !pane.classList.contains('hm-drop-on')) return;
+    if (!e.relatedTarget || !pane.contains(e.relatedTarget)) pane.classList.remove('hm-drop-on');
+  });
+  document.addEventListener('drop', e => {
+    const pane = $('#hm-chat-pane');
+    if (pane) pane.classList.remove('hm-drop-on');
+    if (route() !== 'hermes' || !hasDraggedFiles(e)) return;
+    const targetPane = e.target && e.target.closest && e.target.closest('#hm-chat-pane');
+    if (!targetPane) return;
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      hmAddFiles(e.dataTransfer.files);
+    }
+  });
 
   // para o polling ao sair da aba ou quando a página fica escondida
   addEventListener('hashchange', () => {
     if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
-    } else hmStopPoll();
+    } else {
+      hmStopPoll();
+      if (hmViewerIsOpen()) hmCloseViewer(true);
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hmStopPoll();
