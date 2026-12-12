@@ -880,11 +880,24 @@ export function hmRemoveAtt(localId) {
 /* ---------- status e uso dos planos ---------- */
 function shortPlanName(name) {
   const s = String(name || 'Plano').trim();
-  const m = s.match(/^(claude|gemini|openai|chatgpt|codex)\b/i);
-  // "Claude e GPT (Antigravity)" é a cota de Claude/GPT dentro do Antigravity, não o Claude do Hermes
-  if (m && /antigravity/i.test(s) && !/^gemini/i.test(s)) return m[1][0].toUpperCase() + m[1].slice(1) + ' (AG)';
-  if (m) return m[1][0].toUpperCase() + m[1].slice(1);
-  return s.length > 12 ? s.split(/\s+/)[0] : s;
+  // cota de Claude/GPT dentro do Antigravity: não é o Claude nem o ChatGPT do Hermes
+  if (/antigravity/i.test(s) && !/^gemini/i.test(s)) return 'Claude AG';
+  if (/^(chatgpt|gpt|openai|codex)\b/i.test(s)) return 'GPT';
+  const m = s.match(/^(claude|gemini)\b/i);
+  if (m) return m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+  return s.length > 10 ? s.split(/\s+/)[0].slice(0, 10) : s;
+}
+
+// Renovação bem curta para a faixa: "18:50" (hoje), "seg 04:00" (próximos dias), "19/12" (mais longe)
+function fmtRenovaMini(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t) || t <= Date.now()) return '';
+  const dt = new Date(t), hj = new Date();
+  const hm_ = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  const dias = Math.round((new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()) - new Date(hj.getFullYear(), hj.getMonth(), hj.getDate())) / 864e5);
+  if (dias <= 0) return hm_;
+  if (dias < 7) return `${DIAS_SEM[dt.getDay()].replace('.', '')} ${hm_}`;
+  return `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`;
 }
 
 function shortWindowLabel(j) {
@@ -915,6 +928,21 @@ function statusBadgeHTML() {
   return `<span class="hm-st off" title="Offline (o computador pode estar desligado)"><i class="hm-dot"></i><span>Offline</span></span>`;
 }
 
+// "ChatGPT Plus (Hermes)" -> "Plus · Hermes"; "Gemini (Antigravity)" -> "Antigravity"
+function subPlano(nome) {
+  const s = String(nome || '');
+  const origem = (s.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+  if (/antigravity/i.test(s) && !/^gemini/i.test(s)) return 'Antigravity';
+  const plano = s.replace(/\([^)]*\)\s*$/, '').trim().split(/\s+/).slice(1).join(' ');
+  return [plano, origem].filter(Boolean).join(' · ');
+}
+
+function janelaTopo(js) {
+  let top = js[0];
+  for (const j of js) if ((Number(j.usado) || 0) > (Number(top.usado) || 0)) top = j;
+  return top;
+}
+
 function usoMiniHTML() {
   const st = hm.status;
   const uso = st && st.uso;
@@ -922,31 +950,30 @@ function usoMiniHTML() {
   if (!planos.length) {
     return `<span class="hm-umini-empty">${hm.statusLoading && !st ? 'Verificando planos…' : 'Uso dos planos'}</span>`;
   }
-  return planos.map(p => {
+  return `<span class="hm-ucs" style="grid-template-columns:repeat(${planos.length},minmax(0,1fr))">` + planos.map(p => {
     const nm = shortPlanName(p.nome || p.id);
-    if (p.erro) {
-      return `<span class="hm-upill err"><span class="hm-upill-nm">${esc(nm)}</span><span class="hm-upill-err">erro</span></span>`;
-    }
+    const full = p.nome || p.id || 'Plano';
     const js = Array.isArray(p.janelas) ? p.janelas : [];
-    if (!js.length) {
-      return `<span class="hm-upill"><span class="hm-upill-nm">${esc(nm)}</span><span class="hm-upill-win">—</span></span>`;
+    if (p.erro || !js.length) {
+      return `<span class="hm-uc" title="${esc(full + (p.erro ? ': ' + p.erro : ''))}">
+        <span class="hm-uc-nm">${esc(nm)}</span>
+        <span class="hm-uc-pct ${p.erro ? 'err' : ''}">${p.erro ? 'erro' : '—'}</span>
+        <span class="hm-uc-bar" aria-hidden="true"></span>
+        <span class="hm-uc-ren">&nbsp;</span>
+      </span>`;
     }
-    let top = js[0];
-    for (const j of js) {
-      if ((Number(j.usado) || 0) > (Number(top.usado) || 0)) top = j;
-    }
+    const top = janelaTopo(js);
     const pct = Math.max(0, Math.min(100, Number(top.usado) || 0));
     const lv = barLevel(pct);
-    const wlbl = shortWindowLabel(top);
-    const ren = Date.parse(top.renova || '') > Date.now() ? fmtRenovaCurto(top.renova) : '';
-    return `<span class="hm-upill"${ren ? ` title="${esc(fmtRenova(top.renova, top.usado))}"` : ''}>
-      <span class="hm-upill-nm">${esc(nm)}</span>
-      <span class="hm-upill-pct hm-lv-${lv}">${fmtPct(pct)}</span>
-      ${wlbl ? `<span class="hm-upill-win">${esc(wlbl)}</span>` : ''}
-      ${ren ? `<span class="hm-upill-ren">renova ${esc(ren)}</span>` : ''}
-      <span class="hm-upill-bar" aria-hidden="true"><i class="hm-bar-f hm-lv-${lv}" style="width:${pct}%"></i></span>
+    const ren = fmtRenovaMini(top.renova);
+    const tip = `${full} · ${top.nome || top.id}: ${fmtPct(pct)}${top.renova ? ' · ' + fmtRenova(top.renova, top.usado) : ''}`;
+    return `<span class="hm-uc" title="${esc(tip)}">
+      <span class="hm-uc-nm">${esc(nm)}</span>
+      <span class="hm-uc-pct hm-lv-${lv}">${Math.round(pct)}%<small>${esc(shortWindowLabel(top).replace('.', ''))}</small></span>
+      <span class="hm-uc-bar" aria-hidden="true"><i class="hm-bar-f hm-lv-${lv}" style="width:${pct}%"></i></span>
+      <span class="hm-uc-ren">${ren ? esc(ren) : '&nbsp;'}</span>
     </span>`;
-  }).join('');
+  }).join('') + '</span>';
 }
 
 function usoMetaHTML() {
@@ -976,34 +1003,30 @@ function usoBodyHTML() {
   if (!planos.length) {
     return `<p class="meta hm-uempty">Ainda sem leitura de uso</p>`;
   }
-  return `
-    <div class="hm-planos">
-      ${planos.map(p => {
-        const janelas = Array.isArray(p.janelas) ? p.janelas : [];
-        return `<div class="hm-plano">
-          <div class="hm-pnome">${esc(p.nome || p.id || 'Plano')}</div>
-          ${p.erro
-            ? `<p class="hm-perro">${esc(p.erro)}</p>`
-            : janelas.length
-              ? `<div class="hm-wins">${janelas.map(j => {
-                  const pct = Math.max(0, Math.min(100, Number(j.usado) || 0));
-                  const lv = barLevel(pct);
-                  const ren = fmtRenova(j.renova, j.usado);
-                  return `<div class="hm-win">
-                    <div class="hm-whead">
-                      <span class="hm-wnome">${esc(j.nome || j.id || 'Janela')}</span>
-                      <span class="hm-wpct hm-lv-${lv}">${fmtPct(pct)}</span>
-                    </div>
-                    <div class="hm-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc((p.nome || 'Plano') + ' · ' + (j.nome || 'uso'))}">
-                      <i class="hm-bar-f hm-lv-${lv}" style="width:${pct}%"></i>
-                    </div>
-                    ${ren ? `<div class="hm-wren">${esc(ren)}</div>` : ''}
-                  </div>`;
-                }).join('')}</div>`
-              : `<p class="meta hm-uempty">Sem janelas registradas.</p>`}
-        </div>`;
-      }).join('')}
-    </div>`;
+  return `<div class="hm-ut">
+    ${planos.map(p => {
+      const janelas = Array.isArray(p.janelas) ? p.janelas : [];
+      return `<div class="hm-ut-row">
+        <div class="hm-ut-nm" title="${esc(p.nome || p.id || 'Plano')}">${esc(shortPlanName(p.nome || p.id))}<small>${esc(subPlano(p.nome))}</small></div>
+        ${p.erro
+          ? `<div class="hm-ut-err">${esc(p.erro)}</div>`
+          : janelas.length
+            ? `<div class="hm-ut-ws">${janelas.map(j => {
+                const pct = Math.max(0, Math.min(100, Number(j.usado) || 0));
+                const lv = barLevel(pct);
+                const t = Date.parse(j.renova || '');
+                const falta = Number.isFinite(t) && t > Date.now() ? fmtFalta(t - Date.now()) : '';
+                const quando = Number.isFinite(t) && t > Date.now() ? fmtRenovaCurto(j.renova) : '';
+                return `<div class="hm-ut-w" title="${esc(fmtRenova(j.renova, j.usado))}">
+                  <div class="hm-ut-wh"><span class="hm-ut-wl">${esc(shortWindowLabel(j))}</span><b class="hm-lv-${lv}">${fmtPct(pct)}</b></div>
+                  <div class="hm-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc((p.nome || 'Plano') + ' · ' + (j.nome || 'uso'))}"><i class="hm-bar-f hm-lv-${lv}" style="width:${pct}%"></i></div>
+                  <div class="hm-ut-wr">${quando ? `<span>↻ ${esc(quando)}</span>${falta ? `<span class="f">em ${esc(falta)}</span>` : ''}` : `<span>${Number(j.usado) > 0 ? '&nbsp;' : 'sem uso'}</span>`}</div>
+                </div>`;
+              }).join('')}</div>`
+            : `<div class="hm-ut-err meta">Sem janelas registradas.</div>`}
+      </div>`;
+    }).join('')}
+  </div>`;
 }
 
 function patchUsoDOM() {

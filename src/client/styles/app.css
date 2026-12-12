@@ -1541,7 +1541,6 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 .hm-merr>span{flex:1;min-width:0}
 
 /* celular: os planos ficam numa linha só, rolando para o lado */
-@media (max-width:760px){.hm-umini{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}.hm-umini::-webkit-scrollbar{display:none}.hm-upill{flex:none}}
 
 /* quando cada plano renova */
 .hm-upill-ren{font-size:11px;color:var(--ink3);white-space:nowrap}
@@ -1603,3 +1602,56 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 .hm-fila-x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 @media (prefers-reduced-motion:reduce){.hm-work-spin,.hm-step.run .hm-step-ic{animation:none}}
 .hm-fila{max-height:34vh;overflow-y:auto}
+
+/* uso dos planos enxuto: todos os planos de uma vez, uma coluna por plano */
+.hm-utoggle{padding:6px 8px 6px 10px;min-height:0;gap:6px}
+.hm-ubar-main{flex-wrap:nowrap;gap:8px;align-items:stretch}
+.hm-utoggle .hm-st-wrap{align-self:center}
+.hm-utoggle .hm-st{padding:0;background:none;border:0;width:10px;height:10px;justify-content:center}
+.hm-utoggle .hm-st>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hm-umini{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:4px;flex:1;min-width:0;flex-wrap:nowrap}
+.hm-uc{display:grid;gap:2px;min-width:0;padding:4px 6px;border-radius:9px;background:rgb(4 8 26/.38);border:.5px solid var(--line);line-height:1.15}
+.hm-uc-nm{font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-uc-pct{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-uc-pct small{font-size:10px;font-weight:500;color:var(--ink3);margin-left:3px}
+.hm-uc-pct.err{font-size:12px;color:#ffb3bd}
+.hm-uc-bar{display:block;height:3px;border-radius:2px;background:rgb(255 255 255/.1);overflow:hidden}
+.hm-uc-bar i{display:block;height:100%}
+.hm-uc-ren{font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hm-uchev{width:22px;height:22px;align-self:center}
+.hm-udet{gap:8px;padding:8px 10px 10px}
+.hm-ut{display:grid;gap:6px}
+.hm-ut-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:11px;background:rgb(4 8 26/.38);border:.5px solid var(--line)}
+.hm-ut-nm{font-size:12.5px;font-weight:600;line-height:1.15;min-width:0}
+.hm-ut-nm small{display:block;font-size:10px;font-weight:400;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-ut-ws{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
+.hm-ut-w{display:grid;gap:3px;min-width:0}
+.hm-ut-wh{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.hm-ut-wl{font-size:10.5px;color:var(--ink3)}
+.hm-ut-wh b{font-size:13.5px;font-variant-numeric:tabular-nums}
+.hm-ut-w .hm-bar{height:4px}
+.hm-ut-wr{font-size:10.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hm-ut-wr span{color:var(--ink3)}
+.hm-ut-err{font-size:12px;color:#ffb3bd}
+.hm-udet-foot{gap:6px 10px}
+.hm-udet-foot .btn{min-height:36px}
+
+.hm-umini{display:block}
+.hm-ucs{display:grid;gap:4px;min-width:0}
+.hm-uc{padding:4px 5px}
+.hm-uc-nm{font-size:10.5px}
+.hm-uc-pct{font-size:13.5px}
+.hm-uc-pct small{font-size:9.5px;margin-left:2px}
+.hm-uc-ren{font-size:9.5px}
+.hm-utoggle{gap:5px;padding:5px 6px 5px 8px}
+.hm-uchev{width:16px;height:16px}
+.hm-uchev svg{width:15px;height:15px}
+.hm-ut-wr{display:grid;white-space:normal}
+.hm-ut-wr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.hm-ut-wr span.f{color:var(--ink3)}
+.hm-ut-row{grid-template-columns:58px minmax(0,1fr);padding:6px 8px;gap:6px}
+.hm-ut-nm small{white-space:normal;line-height:1.2}
+.hm-ut{gap:5px}
+.hm-ut-row{padding:5px 8px}
+.hm-ut-w{gap:2px}
+.hm-uc-nm{font-size:10px;letter-spacing:-.15px}.hm-uc{padding:4px}

@@ -17,7 +17,7 @@ try {
   await c.go(`${BASE}/auth/dev`); await c.sleep(1000);
   await c.go(`${BASE}/?v=${Date.now()}#hermes`);
   await esperar(c, `!!document.querySelector('[data-act="hmnew"]')`, 15000);
-  ok(await esperar(c, `/renova/.test(document.querySelector('#hm-uso-mini')?.innerText||'')`, 15000), 'Faixa de uso mostra quando renova: ' + JSON.stringify(await c.js(`(document.querySelector('#hm-uso-mini')||{}).innerText`)));
+  ok(await esperar(c, `/↻ /.test(document.querySelector('#hm-uso-mini')?.innerText||'')`, 15000), 'Faixa de uso mostra quando renova: ' + JSON.stringify(await c.js(`(document.querySelector('#hm-uso-mini')||{}).innerText`)));
   await c.click('[data-act="hmnew"]');
   ok(await esperar(c, `!!document.querySelector('[data-act="hmgravar"]')`, 15000), 'Botão de microfone aparece');
   await c.click('[data-act="hmgravar"]');
