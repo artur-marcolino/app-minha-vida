@@ -46,30 +46,80 @@ export function openForm(mod,id,preset,errMsg){
  setTimeout(()=>{const el=$('.dlg input:not([type=radio]):not([type=checkbox]),.dlg select');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }
 /* ---------- pilha única de histórico, foco e inert nas camadas ---------- */
-let layerOpen=false,prevFocus=null,ignorePop=0,ignorePopT=null;
+let layerOpen=false,prevFocus=null,backPending=false,pendingState=null,reconcileDepth=0;
 const activeOv=()=>{const o=$('#layer')?.firstElementChild;return o&&o.classList.contains('ov')&&!o.dataset.closing?o:null};
 export const isLayerOpen=()=>layerOpen||!!activeOv();
-// Volta 1 entrada no histórico ignorando o popstate resultante
-export function safeBack(){
- ignorePop++;clearTimeout(ignorePopT);
- ignorePopT=setTimeout(()=>{ignorePop=0},400);
- try{history.back()}catch(e){}
+const isAppHistState=st=>!!(st&&(st.mvLayer||st.mvBack||st.study||st.hmViewer));
+function sameState(a,b){
+ if(!a||!b)return false;
+ if(b.mvLayer)return !!a.mvLayer;
+ if(b.study)return !!a.study;
+ if(b.hmViewer)return !!a.hmViewer;
+ if(b.mvBack)return a.mvBack===b.mvBack;
+ return false;
 }
-export function consumeIgnorePop(){if(ignorePop>0){ignorePop--;return true}return false}
+// Volta 1 entrada no histórico esperando o popstate correspondente (sem timeout/contador)
+export function safeBack(){
+ if(backPending)return;
+ if(history.length<=1){
+  try{history.replaceState(null,'',location.href)}catch(e){}
+  return;
+ }
+ backPending=true;
+ try{history.back()}catch(e){backPending=false;pendingState=null}
+}
+// Empilha estado de histórico ou agenda para logo após o safeBack() pendente terminar
+export function pushHist(state,reuseLayer=false){
+ if(backPending){pendingState=state;return}
+ const cur=history.state;
+ if(sameState(cur,state))return;
+ if(reuseLayer&&cur&&cur.mvLayer){
+  try{history.replaceState(state,'',location.href)}catch(e){}
+  return;
+ }
+ try{history.pushState(state,'',location.href)}catch(e){}
+}
+// Remove estado do topo do histórico (ou cancela empilhamento ainda pendente)
+export function popHist(key,val){
+ const match=st=>!!st&&(val===undefined?!!st[key]:st[key]===val);
+ if(match(pendingState)){pendingState=null;return}
+ if(backPending)return;
+ if(match(history.state))safeBack();
+}
+// Consome o popstate gerado por safeBack() e aplica eventual estado pendente
+export function consumeExpectedBack(isStateLive){
+ if(!backPending)return false;
+ backPending=false;
+ const next=pendingState;pendingState=null;
+ if(next&&isStateLive(next)){
+  try{history.pushState(next,'',location.href)}catch(e){}
+ }
+ return true;
+}
+// Recua silenciosamente se o popstate pousou em estado interno sem camada/tela correspondente aberta
+export function reconcileOrphan(){
+ if(reconcileDepth>=3||history.length<=1){
+  reconcileDepth=0;
+  try{history.replaceState(null,'',location.href)}catch(e){}
+  return;
+ }
+ reconcileDepth++;
+ // fora do próprio popstate: o Chrome pode ignorar history.back() chamado durante a travessia
+ setTimeout(()=>{if(!backPending)safeBack()},0);
+}
+export function resetReconcile(){reconcileDepth=0}
 // Empilha/desempilha telas internas no celular (editor de notas e conversa do Hermes)
 export function pushSub(kind){
- if(!matchMedia('(max-width:760px)').matches||layerOpen)return;
- const st=history.state;
- if(st&&(st.hmViewer||st.study||st.mvBack===kind))return;
- if(st&&st.mvLayer){try{history.replaceState({mvBack:kind},'',location.href)}catch(e){}return}
- try{history.pushState({mvBack:kind},'',location.href)}catch(e){}
+ if(!matchMedia('(max-width:760px)').matches||isLayerOpen())return;
+ if(!backPending&&history.state&&(history.state.hmViewer||history.state.study))return;
+ pushHist({mvBack:kind},true);
 }
-export function popSub(kind){if(history.state&&history.state.mvBack===kind)safeBack()}
+export function popSub(kind){popHist('mvBack',kind)}
 // Troca de aba reaproveitando a entrada de camada aberta (sem deixar entrada fantasma no histórico)
 export function goHash(r){
  const target='#'+String(r||'').replace(/^#/,'');
  if(location.hash===target){closeLayer();return}
- if(history.state&&history.state.mvLayer){
+ if(history.state&&history.state.mvLayer&&!backPending){
   closeLayer(false,true);
   try{history.replaceState(null,'',target)}catch(e){location.hash=target;return}
   dispatchEvent(new Event('hashchange'));return;
@@ -77,13 +127,31 @@ export function goHash(r){
  closeLayer();location.hash=target;
 }
 export function scrollFormErr(el){if(el&&el.textContent&&el.textContent.trim())try{el.scrollIntoView({block:'nearest'})}catch(e){}}
-function setBgInert(on){for(const sel of ['#main','.tabbar','.side','.fab']){const el=$(sel);if(el)el.inert=on}}
+export function syncChromeInert(){
+ const layerOn=isLayerOpen();
+ for(const sel of ['#main','.side']){const el=$(sel);if(el)el.inert=layerOn}
+ const mobile=matchMedia('(max-width:760px)').matches;
+ const hideChrome=layerOn||(mobile&&(
+  document.documentElement.classList.contains('kb-open')||
+  document.documentElement.classList.contains('studying')||
+  !!$('.notes.open,.hm-shell.open,#hm-viewer-modal')
+ ));
+ for(const sel of ['.tabbar','.fab']){
+  const el=$(sel);if(!el)continue;
+  el.inert=hideChrome;
+  const targets=sel==='.fab'?[el]:el.querySelectorAll('button,a');
+  for(const b of targets){
+   if(hideChrome)b.setAttribute('tabindex','-1');
+   else b.removeAttribute('tabindex');
+  }
+ }
+}
 function onLayerOpen(o){
  const first=!layerOpen;layerOpen=true;
  if(first){
   prevFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  setBgInert(true);
-  if(!(history.state&&history.state.mvLayer))try{history.pushState({mvLayer:1},'',location.href)}catch(e){}
+  syncChromeInert();
+  pushHist({mvLayer:1});
  }
  const d=o.querySelector('.dlg');
  if(!d)return;
@@ -98,18 +166,20 @@ function onLayerOpen(o){
 }
 function onLayerClose(fromPop,skipBack){
  if(!layerOpen)return;
- layerOpen=false;setBgInert(false);
+ layerOpen=false;syncChromeInert();
  const back=prevFocus;prevFocus=null;
  if(back&&back.isConnected)try{back.focus({preventScroll:true})}catch(e){}
  if(!fromPop&&!skipBack){
-  // microtask: se o chamador trocar de aba ou abrir estudo/viewer sincronamente, não desfaz a nova entrada
-  queueMicrotask(()=>{if(!layerOpen&&history.state&&history.state.mvLayer)safeBack()});
+  if(pendingState&&pendingState.mvLayer){pendingState=null}
+  else queueMicrotask(()=>{if(!isLayerOpen())popHist('mvLayer')});
  }
 }
 export function closeLayer(fromPop=false,skipBack=false){
  const L=$('#layer'),o=L.firstElementChild;
  if(!o||o.dataset.closing){if(layerOpen)onLayerClose(fromPop,skipBack);return}
  o.dataset.closing='1';
+ o.inert=true;
+ o.style.pointerEvents='none';
  onLayerClose(fromPop,skipBack);
  const d=o.querySelector('.dlg');
  if(reduce.matches||!d){L.innerHTML='';return}
@@ -242,6 +312,9 @@ export function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjec
 
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_dialogos() {
+ if(isAppHistState(history.state)){
+  try{history.replaceState(null,'',location.href)}catch(e){}
+ }
  const L=$('#layer');if(!L)return;
  // observa centralmente toda abertura/troca/fechamento de camada em #layer
  new MutationObserver(()=>{

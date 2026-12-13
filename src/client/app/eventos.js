@@ -14,7 +14,7 @@ import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from 
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
 import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
-import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, scrollFormErr, sheet, shrink, toast } from './dialogos.js';
+import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, scrollFormErr, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
 /* ---------- events ---------- */
@@ -426,7 +426,7 @@ export function __init_eventos() {
    if(e.key==='Enter'){e.preventDefault();cf.requestSubmit();return}
    if(e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();czWrap(false);return}
   }
-  if(e.key==='Escape'&&$('#layer').innerHTML){closeLayer();return}
+  if(e.key==='Escape'&&isLayerOpen()){closeLayer();return}
   if(e.key==='Escape'&&hmViewerIsOpen()){e.preventDefault();hmCloseViewer();return}
   /* estudo: espaço mostra a resposta, 1–4 respondem (Errei, Difícil, Bom, Fácil), Z desfaz */
   if(SQ&&!$('#layer').innerHTML){

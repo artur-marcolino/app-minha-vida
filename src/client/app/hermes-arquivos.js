@@ -1,6 +1,6 @@
 // Minha Vida · arquivos e visualizador de artefatos do Hermes.
 import { $, esc } from './base.js';
-import { safeBack, toast } from './dialogos.js';
+import { popHist, pushHist, syncChromeInert, toast } from './dialogos.js';
 import { renderMarkdown } from './markdown.js';
 
 export const MAX_ARQUIVO = 20 * 1024 * 1024;
@@ -697,6 +697,7 @@ export function renderViewerDOM(focusViewer = false) {
     if (wrap) wrap.classList.remove('viewing');
     if (pane) { pane.hidden = true; pane.innerHTML = ''; }
     if (modal) modal.remove();
+    syncChromeInert();
     return;
   }
 
@@ -737,6 +738,7 @@ export function renderViewerDOM(focusViewer = false) {
       else modal.focus();
     }
   }
+  syncChromeInert();
 }
 
 async function loadViewerContent() {
@@ -799,12 +801,7 @@ export function hmOpenViewer(fileMeta) {
   vw.tx = 0;
   vw.ty = 0;
 
-  if (history.state && history.state.mvLayer) {
-    // reaproveita a entrada da folha que abriu o arquivo, evitando dupla entrada
-    try { history.replaceState({ hmViewer: 1 }, ''); } catch {}
-  } else if (!(history.state && history.state.hmViewer)) {
-    try { history.pushState({ hmViewer: 1 }, ''); } catch {}
-  }
+  pushHist({ hmViewer: 1 }, true);
 
   renderViewerDOM(true);
   loadViewerContent();
@@ -820,8 +817,8 @@ export function hmCloseViewer(pop = false) {
   vw.text = '';
   renderViewerDOM(false);
 
-  if (!pop && history.state && history.state.hmViewer) {
-    safeBack();
+  if (!pop) {
+    popHist('hmViewer');
   }
 
   const back = vw.returnFocus;
@@ -895,9 +892,6 @@ export async function hmViewerShare() {
 }
 
 export function initViewerListeners() {
-  addEventListener('popstate', () => {
-    if (vw.open) hmCloseViewer(true);
-  });
   const mq = DESKTOP_MQ();
   const onResize = () => {
     if (vw.open) renderViewerDOM(false);

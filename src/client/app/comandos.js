@@ -11,7 +11,7 @@ import { openCardForm } from './estudos-baralho.js';
 import { sOpen } from './estudos-sessao.js';
 import { sImport } from './estudos-importar.js';
 import { render, ZD, zInit, zOpenAg, zSyncNow, zUi } from './zzz.js';
-import { backupDlg, closeLayer, goHash, importDlg, openForm, prefsDlg, sheet, toast } from './dialogos.js';
+import { backupDlg, closeLayer, goHash, importDlg, openForm, prefsDlg, pushSub, sheet, toast } from './dialogos.js';
 
 /* ---------- command palette (Ctrl/⌘ K) ---------- */
 export let ck={items:[],i:0};
@@ -39,7 +39,7 @@ export function cmdk(){
 }
 export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta" style="padding:10px 12px">Nada encontrado.</p>'}
 export function ckRun(i){const x=ck.items[i];if(x)x.run()}
-export function newNote(){const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas')goHash('notas');else{closeLayer();go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
+export function newNote(){const wasOpen=!!ui.note;const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas'){subAfterNav();goHash('notas')}else{closeLayer();if(!wasOpen)pushSub('note');go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
 export function ngDlg(gid,noteId){
  const g=gid?S.ngroups.find(x=>x.id===gid):null;if(gid&&!g)return;
  const col=g?g.color:GCOL[S.ngroups.length%GCOL.length][0],n=g?S.notes.filter(x=>x.grp===g.id).length:0;
@@ -50,10 +50,16 @@ export function ngDlg(gid,noteId){
  <div class="btns">${g?`<button type="button" class="btn danger" data-act="ngdel" data-id="${g.id}">Apagar grupo</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${g?'Salvar':'Criar grupo'}</button></div>`,g?'Editar grupo':'Novo grupo','form',`data-form="ng" data-id="${g?g.id:''}" data-note="${esc(noteId||'')}"`);
  setTimeout(()=>{const el=$('#ng-name');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }
+/* Vindo de outra aba: depois da troca de aba (e da folha terminar de sair), empilha a entrada da nota aberta,
+   para o Voltar do celular levar à lista de notas e não à aba anterior. */
+function subAfterNav(){addEventListener('hashchange',()=>setTimeout(()=>{if(route()==='notas'&&ui.note)pushSub('note')},260),{once:true})}
 export function openNote(id,src){
- if(route()!=='notas'){ui.note=id;location.hash='notas';return}
+ if(route()!=='notas'){ui.note=id;subAfterNav();location.hash='notas';return}
+ const wasOpen=!!ui.note;
+ ui.note=id;
+ if(!wasOpen)pushSub('note');
  const t=src&&src.querySelector('.ttl');if(t)t.style.viewTransitionName='note-hero';
- const vt=go(()=>{ui.note=id;render();const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero'});
+ const vt=go(()=>{render();const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero'});
  if(vt)vt.finished.finally(()=>{const n=$('#ntitle');if(n)n.style.viewTransitionName=''});
 }
 

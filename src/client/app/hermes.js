@@ -8,7 +8,7 @@ import { connect } from './armazenamento.js';
 import { buzz, ph, route } from './ajudantes.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
-import { closeLayer, popSub, pushSub, scrollFormErr, sheet, toast } from './dialogos.js';
+import { closeLayer, popSub, pushSub, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
 import { renderMarkdown, renderPlainWithFiles } from './markdown.js';
 import {
   fileIconKind, fileTypeLabel, fileUrl, fmtBytes, hmCloseViewer, hmOpenViewer, hmSetViewerMdOpts,
@@ -1390,7 +1390,7 @@ function patchChatDOM(opts = {}) {
   const shell = $('#hm-shell');
   if (shell) {
     shell.classList.toggle('open', !!hm.convId);
-    if (hm.convId && route() === 'hermes') pushSub('hermes');
+    syncChromeInert();
   }
   if (opts.scroll || wasNear) {
     // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
@@ -1509,6 +1509,7 @@ export async function hmNewConv() {
   try {
     const c = await hmReq('POST', '/api/hermes/conversas', {});
     const item = { id: c.id, titulo: c.titulo || 'Nova conversa', criada: c.criada || Date.now(), atualizada: c.atualizada || Date.now() };
+    const wasOpen = !!hm.convId;
     clearPendingAtts();
     hmCloseViewer();
     hm.convs = [item, ...hm.convs.filter(x => x.id !== item.id)];
@@ -1521,6 +1522,7 @@ export async function hmNewConv() {
     saveOpenConv(item.id);
     buzz(5);
     if (route() === 'hermes') {
+      if (!wasOpen) pushSub('hermes');
       patchSideDOM();
       patchChatDOM({ scroll: true });
       const inp = $('#hm-input');
@@ -1535,6 +1537,7 @@ export async function hmNewConv() {
 
 export async function hmOpenConv(id, keepOpen) {
   if (!id) return;
+  const wasOpen = !!hm.convId;
   if (hm.convId !== id) {
     pararLeitura();
     if (gravando()) pararGravacao(true);
@@ -1546,6 +1549,7 @@ export async function hmOpenConv(id, keepOpen) {
   hm.unreadBelow = false;
   saveOpenConv(id);
   if (route() === 'hermes') {
+    if (!wasOpen && !keepOpen) pushSub('hermes');
     patchSideDOM();
     patchChatDOM({ scroll: true });
   }
