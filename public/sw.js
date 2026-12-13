@@ -2,7 +2,9 @@
 const V = 'mv-v34';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...ASSETS];
+// Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
+const FONTS = ['/fonts/InstrumentSans-normal-latin.woff2', '/fonts/Newsreader-normal-latin.woff2', '/fonts/Newsreader-italico-latin.woff2'];
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...FONTS, ...ASSETS];
 // Imagens (retratos do ZZZ, ícones) não mudam de uma versão para outra: ficam num cache próprio, que sobrevive às publicações.
 const IMG = 'mv-img-1';
 // Parâmetros de fluxo de autenticação na raiz passam direto para a rede;
@@ -100,7 +102,7 @@ self.addEventListener('fetch', e => {
       e.respondWith(fresh(e, req));
       return;
     }
-    if (url.pathname.startsWith('/zzz/img/') || url.pathname.startsWith('/icons/')) { e.respondWith(img(e, req)); return; }
+    if (url.pathname.startsWith('/zzz/img/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) { e.respondWith(img(e, req)); return; }
     // nome com hash: o conteúdo nunca muda, então o que está guardado vale (sem buscar na rede em hit)
     if (url.pathname.startsWith('/assets/')) { e.respondWith(asset(e, req)); return; }
     // raiz fora de navegação não sobrescreve o shell versionado em V
