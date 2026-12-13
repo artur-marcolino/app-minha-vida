@@ -45,6 +45,7 @@ export function __init_eventos() {
  document.addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='impf'||id==='impcard')return previewImport();
+  if(e.target.dataset&&e.target.dataset.papel){hmSetPref('papeis',e.target.dataset.papel,e.target.value);return}
   if(id==='f-cat'){e.target.dataset.touched=1;syncTxCatChips(e.target.value);return}
   if(e.target.name==='type'&&e.target.closest('form[data-mod=tx]')){
    const f=e.target.form,c=$('#f-cat'),box=$('#tx-cats');

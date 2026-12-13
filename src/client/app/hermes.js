@@ -32,15 +32,25 @@ const POLL_MS = 60000;
 const DEFAULT_PREF = {
   claude: { modelo: 'padrao', esforco: 'padrao' },
   gemini: { modelo: 'auto', esforco: 'high' },
+  papeis: { planejar: 'auto', revisar: 'auto' },
 };
+
+// espelho de OPCOES em src/hermes.js (usado até o servidor responder)
+const MODELOS_CHAT = [
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'O mais capaz', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6.2-sol', nome: 'GPT-6.2 Sol', nota: 'Equilibrado', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6.1-terra', nome: 'GPT-6.1 Terra', nota: 'Rápido', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6-luna', nome: 'GPT-6 Luna', nota: 'O mais rápido e econômico', prov: 'openai-codex', grupo: 'GPT' },
+];
 
 const DEFAULT_OPCOES = {
   claude: {
     modelos: [
       { id: 'padrao', nome: 'Padrão do computador' },
-      { id: 'claude-opus-5-5', nome: 'Opus 5.5', nota: 'O mais capaz' },
-      { id: 'claude-sonnet-5-5', nome: 'Sonnet 5.5', nota: 'Rápido e bom no dia a dia' },
-      { id: 'claude-haiku-5-5', nome: 'Haiku 5.5', nota: 'O mais rápido e econômico' },
+      ...MODELOS_CHAT,
     ],
     esforcos: [
       { id: 'padrao', nome: 'Padrão' },
@@ -48,7 +58,7 @@ const DEFAULT_OPCOES = {
       { id: 'medium', nome: 'Médio' },
       { id: 'high', nome: 'Alto' },
       { id: 'xhigh', nome: 'Muito alto' },
-      { id: 'max', nome: 'Máximo' },
+      { id: 'max', nome: 'Máximo', so: 'anthropic' },
     ],
   },
   gemini: {
@@ -65,7 +75,16 @@ const DEFAULT_OPCOES = {
       { id: 'xhigh', nome: 'Muito alto' },
     ],
   },
+  papeis: {
+    funcoes: [
+      { id: 'planejar', nome: 'Planejar', nota: 'Entende o pedido e monta o plano' },
+      { id: 'revisar', nome: 'Revisar', nota: 'Confere o que o Gemini construiu' },
+    ],
+    modelos: [{ id: 'auto', nome: 'Automático' }, ...MODELOS_CHAT.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
+  },
 };
+const normalizePrefPadrao = () => ({ claude: { ...DEFAULT_PREF.claude }, gemini: { ...DEFAULT_PREF.gemini }, papeis: { ...DEFAULT_PREF.papeis } });
+const opcoesOk = o => !!(o && o.claude && o.gemini && o.papeis);
 
 const ATALHOS = [
   'Resumo do meu dia',
@@ -128,7 +147,7 @@ const hm = {
   bgTried: false,
   pollTimer: null,
 
-  pref: { claude: { ...DEFAULT_PREF.claude }, gemini: { ...DEFAULT_PREF.gemini } },
+  pref: normalizePrefPadrao(),
   opcoes: DEFAULT_OPCOES,
   prefLoaded: false,
   prefLoading: false,
@@ -218,6 +237,10 @@ function normalizePref(p) {
       modelo: (src.gemini && src.gemini.modelo) || DEFAULT_PREF.gemini.modelo,
       esforco: (src.gemini && src.gemini.esforco) || DEFAULT_PREF.gemini.esforco,
     },
+    papeis: {
+      planejar: (src.papeis && src.papeis.planejar) || DEFAULT_PREF.papeis.planejar,
+      revisar: (src.papeis && src.papeis.revisar) || DEFAULT_PREF.papeis.revisar,
+    },
   };
 }
 
@@ -227,7 +250,7 @@ function readCachedPref() {
     if (!raw || typeof raw !== 'object') return;
     if (raw.preferencias) hm.pref = normalizePref(raw.preferencias);
     else if (raw.claude || raw.gemini) hm.pref = normalizePref(raw);
-    if (raw.opcoes && raw.opcoes.claude && raw.opcoes.gemini) hm.opcoes = raw.opcoes;
+    if (opcoesOk(raw.opcoes)) hm.opcoes = raw.opcoes;
   } catch {}
 }
 
@@ -1082,46 +1105,94 @@ function patchModelChipDOM() {
   chip.setAttribute('aria-label', `Escolher modelo e esforço: ${lbl}`);
 }
 
-function modelsBodyHTML() {
-  const op = hm.opcoes || DEFAULT_OPCOES;
-  const cl = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
-  const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
-  const gmAuto = gm.modelo === 'auto';
-  const gmCarbon = gm.modelo === 'carbon';
-  const clMods = (op.claude && op.claude.modelos) || DEFAULT_OPCOES.claude.modelos;
-  const clEsfs = (op.claude && op.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
-  const gmMods = (op.gemini && op.gemini.modelos) || DEFAULT_OPCOES.gemini.modelos;
-  const gmEsfs = (op.gemini && op.gemini.esforcos) || DEFAULT_OPCOES.gemini.esforcos;
-
-  return `
-    <section class="hm-msec" aria-labelledby="hm-ms-claude">
-      <h3 id="hm-ms-claude" class="hm-msec-h">Claude — responde aqui no chat</h3>
-      <div class="hm-mopts" role="radiogroup" aria-label="Modelo do Claude">
-        ${clMods.map(m => {
-          const on = cl.modelo === m.id;
-          return `<button type="button" class="hm-mopt" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="modelo" data-val="${esc(m.id)}">
+function modelOptHTML(m, on, prov) {
+  return `<button type="button" class="hm-mopt" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="${prov}" data-field="modelo" data-val="${esc(m.id)}">
             <span class="hm-mopt-dot" aria-hidden="true"></span>
             <span class="hm-mopt-txt">
               <span class="hm-mopt-nm">${esc(m.nome)}</span>
               ${m.nota ? `<span class="hm-mopt-nota">${esc(m.nota)}</span>` : ''}
             </span>
           </button>`;
-        }).join('')}
+}
+
+// select de um papel (planejar/revisar), com os modelos agrupados por Claude e GPT
+function papelSelectHTML(f, atual, modelos) {
+  const grupos = [];
+  for (const m of modelos) {
+    if (!m.grupo) continue;
+    let g = grupos.find(x => x.nome === m.grupo);
+    if (!g) grupos.push(g = { nome: m.grupo, itens: [] });
+    g.itens.push(m);
+  }
+  const opt = m => `<option value="${esc(m.id)}"${m.id === atual ? ' selected' : ''}>${esc(m.nome)}</option>`;
+  const auto = modelos.find(m => m.id === 'auto');
+  return `<label class="hm-papel">
+          <span class="hm-papel-txt"><span class="hm-papel-nm">${esc(f.nome)}</span>${f.nota ? `<span class="hm-mopt-nota">${esc(f.nota)}</span>` : ''}</span>
+          <select data-papel="${esc(f.id)}" aria-label="Modelo para ${esc(f.nome.toLowerCase())}">
+            ${auto ? opt(auto) : ''}
+            ${grupos.map(g => `<optgroup label="${esc(g.nome)}">${g.itens.map(opt).join('')}</optgroup>`).join('')}
+          </select>
+        </label>`;
+}
+
+function modelsBodyHTML() {
+  const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
+  const cl = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
+  const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
+  const pp = (hm.pref && hm.pref.papeis) || DEFAULT_PREF.papeis;
+  const gmAuto = gm.modelo === 'auto';
+  const gmCarbon = gm.modelo === 'carbon';
+  const clMods = op.claude.modelos;
+  const clEsfs = op.claude.esforcos;
+  const gmMods = op.gemini.modelos;
+  const gmEsfs = op.gemini.esforcos;
+  const clAtual = clMods.find(m => m.id === cl.modelo);
+  const clProv = (clAtual && clAtual.prov) || 'anthropic';
+  const semGrupo = clMods.filter(m => !m.grupo);
+  const grupos = [];
+  for (const m of clMods) {
+    if (!m.grupo) continue;
+    let g = grupos.find(x => x.nome === m.grupo);
+    if (!g) grupos.push(g = { nome: m.grupo, itens: [] });
+    g.itens.push(m);
+  }
+
+  return `
+    <section class="hm-msec" aria-labelledby="hm-ms-claude">
+      <h3 id="hm-ms-claude" class="hm-msec-h">Quem responde aqui no chat</h3>
+      <div class="hm-mopts" role="radiogroup" aria-label="Modelo do chat">
+        ${semGrupo.map(m => modelOptHTML(m, cl.modelo === m.id, 'claude')).join('')}
+        ${grupos.map(g => `<span class="hm-mgrp" aria-hidden="true">${esc(g.nome)}</span>
+        ${g.itens.map(m => modelOptHTML(m, cl.modelo === m.id, 'claude')).join('')}`).join('')}
       </div>
       <div class="hm-ef-head">
         <span class="hm-ef-lbl">Esforço</span>
+        ${clProv !== 'anthropic' ? `<span class="hm-ef-sub">GPT vai até Muito alto</span>` : ''}
       </div>
-      <div class="hm-ef-seg hm-ef-6" role="radiogroup" aria-label="Esforço do Claude">
+      <div class="hm-ef-seg hm-ef-6" role="radiogroup" aria-label="Esforço do modelo do chat">
         ${clEsfs.map(e => {
+          const dis = !!(e.so && e.so !== clProv);
           const on = cl.esforco === e.id;
-          return `<button type="button" class="hm-ef-btn" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}">${esc(e.nome)}</button>`;
+          return `<button type="button" class="hm-ef-btn" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
         }).join('')}
       </div>
       <p class="meta hm-ef-help">Mais esforço pensa mais antes de responder: fica mais lento e gasta mais do plano.</p>
     </section>
 
+    <section class="hm-msec" aria-labelledby="hm-ms-papeis">
+      <h3 id="hm-ms-papeis" class="hm-msec-h">Papéis em trabalhos grandes</h3>
+      <div class="hm-papeis">
+        ${op.papeis.funcoes.map(f => papelSelectHTML(f, pp[f.id] || 'auto', op.papeis.modelos)).join('')}
+        <div class="hm-papel hm-papel-fixo">
+          <span class="hm-papel-txt"><span class="hm-papel-nm">Construir</span><span class="hm-mopt-nota">Sempre o Gemini, pelo Antigravity</span></span>
+          <span class="hm-papel-val">Gemini</span>
+        </div>
+      </div>
+      <p class="meta hm-ef-help">Automático segue o fluxo combinado: Claude planeja, Gemini constrói e GPT revisa.</p>
+    </section>
+
     <section class="hm-msec" aria-labelledby="hm-ms-gemini">
-      <h3 id="hm-ms-gemini" class="hm-msec-h">Gemini — constrói projetos grandes (Antigravity)</h3>
+      <h3 id="hm-ms-gemini" class="hm-msec-h">Gemini — modelo que constrói (Antigravity)</h3>
       <div class="hm-mopts" role="radiogroup" aria-label="Modelo do Gemini">
         ${gmMods.map(m => {
           const on = gm.modelo === m.id;
@@ -1179,7 +1250,7 @@ export async function hmLoadPrefs(force = false) {
   try {
     const r = await hmReq('GET', '/api/hermes/preferencias');
     if (r && r.preferencias) hm.pref = normalizePref(r.preferencias);
-    if (r && r.opcoes && r.opcoes.claude && r.opcoes.gemini) hm.opcoes = r.opcoes;
+    if (r && opcoesOk(r.opcoes)) hm.opcoes = r.opcoes;
     hm.prefLoaded = true;
     saveCachedPref();
     patchModelChipDOM();
@@ -1205,7 +1276,20 @@ export function hmOpenModelsSheet() {
 }
 
 export async function hmSetPref(prov, field, val) {
-  if ((prov !== 'claude' && prov !== 'gemini') || (field !== 'modelo' && field !== 'esforco') || !val) return;
+  if (!val) return;
+  if (prov === 'papeis') {
+    if (field !== 'planejar' && field !== 'revisar') return;
+  } else if ((prov !== 'claude' && prov !== 'gemini') || (field !== 'modelo' && field !== 'esforco')) return;
+  if (prov === 'claude') {
+    const mods = (opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES).claude.modelos;
+    const id = field === 'modelo' ? val : hm.pref.claude.modelo;
+    const m = mods.find(x => x.id === id);
+    const gpt = !!(m && m.prov && m.prov !== 'anthropic');
+    if (field === 'esforco' && gpt && val === 'max') return;
+    if (field === 'modelo' && gpt && hm.pref.claude.esforco === 'max') {
+      return hmSetPrefPatch('claude', { modelo: val, esforco: 'xhigh' });
+    }
+  }
   if (prov === 'gemini' && field === 'esforco') {
     if (hm.pref.gemini.modelo === 'auto') return;
     if (hm.pref.gemini.modelo === 'carbon' && val === 'xhigh') return;
@@ -1214,10 +1298,14 @@ export async function hmSetPref(prov, field, val) {
   if (prov === 'gemini' && field === 'modelo' && val === 'carbon' && hm.pref.gemini.esforco === 'xhigh') {
     patch.esforco = 'high';
   }
+  return hmSetPrefPatch(prov, patch);
+}
+
+async function hmSetPrefPatch(prov, patch) {
   const cur = hm.pref[prov] || {};
   if (Object.entries(patch).every(([k, v]) => cur[k] === v)) return;
 
-  const prev = { claude: { ...hm.pref.claude }, gemini: { ...hm.pref.gemini } };
+  const prev = { claude: { ...hm.pref.claude }, gemini: { ...hm.pref.gemini }, papeis: { ...hm.pref.papeis } };
   hm.pref[prov] = { ...cur, ...patch };
   saveCachedPref();
   patchModelChipDOM();

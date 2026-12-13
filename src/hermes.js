@@ -18,7 +18,7 @@
 //   POST   /api/hermes/execucoes/:run/parar           interrompe
 //   POST   /api/hermes/execucoes/:run/aprovacao       responde a um pedido de aprovação {request_id, escolha: once|deny}
 //   .../conversas/:id/arquivos e /api/hermes/arquivos/:arq   anexos e arquivos do Hermes (ver src/arquivos.js)
-//   GET/PUT /api/hermes/preferencias                   modelo e esforço do Claude (o próprio Hermes) e do Gemini (agy)
+//   GET/PUT /api/hermes/preferencias                   modelo do chat (Claude ou GPT), Gemini (agy) e papéis
 //
 // Rota do próprio computador (sem sessão; exige o segredo AGENT_TOKEN no cabeçalho Authorization):
 //   POST   /api/agente/uso                            o computador manda o % de uso dos planos a cada poucos minutos
@@ -79,24 +79,30 @@ function json(obj, status = 200) {
   });
 }
 
-/* ---------- modelos e esforço ----------
-   Claude: o modelo com que o Hermes responde (vai em cada execução: model/provider/model_options).
-   Gemini: o modelo que o Hermes usa quando delega construções grandes ao Antigravity (agy); vai nas instruções. */
+/* ---------- modelos, esforço e papéis ----------
+   "claude" (nome antigo, mantido por compatibilidade): o modelo com que o Hermes responde no chat,
+   Claude ou GPT (vai em cada execução: model/provider/model_options).
+   Gemini: sempre o construtor, via Antigravity (agy); vai nas instruções.
+   Papéis: quem planeja e quem revisa trabalhos grandes; vai nas instruções. */
+const MODELOS_CHAT = [
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'O mais capaz', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6.2-sol', nome: 'GPT-6.2 Sol', nota: 'Equilibrado', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6.1-terra', nome: 'GPT-6.1 Terra', nota: 'Rápido', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'gpt-6-luna', nome: 'GPT-6 Luna', nota: 'O mais rápido e econômico', prov: 'openai-codex', grupo: 'GPT' },
+];
 export const OPCOES = {
   claude: {
-    modelos: [
-      { id: 'padrao', nome: 'Padrão do computador' },
-      { id: 'claude-opus-5-5', nome: 'Opus 5.5', nota: 'O mais capaz' },
-      { id: 'claude-sonnet-5-5', nome: 'Sonnet 5.5', nota: 'Rápido e bom no dia a dia' },
-      { id: 'claude-haiku-5-5', nome: 'Haiku 5.5', nota: 'O mais rápido e econômico' },
-    ],
+    modelos: [{ id: 'padrao', nome: 'Padrão do computador' }, ...MODELOS_CHAT],
     esforcos: [
       { id: 'padrao', nome: 'Padrão' },
       { id: 'low', nome: 'Baixo' },
       { id: 'medium', nome: 'Médio' },
       { id: 'high', nome: 'Alto' },
       { id: 'xhigh', nome: 'Muito alto' },
-      { id: 'max', nome: 'Máximo' },
+      { id: 'max', nome: 'Máximo', so: 'anthropic' },
     ],
   },
   gemini: {
@@ -113,13 +119,25 @@ export const OPCOES = {
       { id: 'xhigh', nome: 'Muito alto' },
     ],
   },
+  papeis: {
+    funcoes: [
+      { id: 'planejar', nome: 'Planejar', nota: 'Entende o pedido e monta o plano' },
+      { id: 'revisar', nome: 'Revisar', nota: 'Confere o que o Gemini construiu' },
+    ],
+    modelos: [{ id: 'auto', nome: 'Automático' }, ...MODELOS_CHAT.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
+  },
 };
-export const PREF_PADRAO = { claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' } };
+export const PREF_PADRAO = {
+  claude: { modelo: 'padrao', esforco: 'padrao' },
+  gemini: { modelo: 'auto', esforco: 'high' },
+  papeis: { planejar: 'auto', revisar: 'auto' },
+};
 const tem = (lista, id) => lista.some(x => x.id === id);
+const modeloChat = id => MODELOS_CHAT.find(m => m.id === id) || null;
 
 export function validarPref(o) {
   const b = o && typeof o === 'object' ? o : {};
-  const out = { claude: { ...PREF_PADRAO.claude }, gemini: { ...PREF_PADRAO.gemini } };
+  const out = { claude: { ...PREF_PADRAO.claude }, gemini: { ...PREF_PADRAO.gemini }, papeis: { ...PREF_PADRAO.papeis } };
   for (const k of ['claude', 'gemini']) {
     const v = b[k] && typeof b[k] === 'object' ? b[k] : {};
     if (v.modelo != null) {
@@ -131,13 +149,22 @@ export function validarPref(o) {
       out[k].esforco = v.esforco;
     }
   }
+  // GPT não tem "Máximo": vira "Muito alto"
+  const mc = modeloChat(out.claude.modelo);
+  if (mc && mc.prov !== 'anthropic' && out.claude.esforco === 'max') out.claude.esforco = 'xhigh';
+  const p = b.papeis && typeof b.papeis === 'object' ? b.papeis : {};
+  for (const f of OPCOES.papeis.funcoes) {
+    if (p[f.id] == null) continue;
+    if (!tem(OPCOES.papeis.modelos, p[f.id])) throw new HttpError(400, 'bad_request', 'Modelo inválido para o papel.');
+    out.papeis[f.id] = p[f.id];
+  }
   return out;
 }
 
 async function lerPref(env) {
   const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'hermes_pref'").first();
-  if (!row || !row.v) return { ...PREF_PADRAO };
-  try { return validarPref(JSON.parse(row.v)); } catch { return { ...PREF_PADRAO }; }
+  if (!row || !row.v) return validarPref({});
+  try { return validarPref(JSON.parse(row.v)); } catch { return validarPref({}); }
 }
 
 // id do modelo do agy: gemini-4-<família>-<esforço> (Carbon não tem "xhigh")
@@ -147,15 +174,34 @@ export function modeloAgy(g) {
   return `gemini-4-${g.modelo}-${esf}`;
 }
 
-// campos extras da execução no Hermes e a linha de instruções sobre o Gemini
+// linha de instruções com a divisão de papéis (Gemini sempre constrói)
+function linhaPapeis(pref, agy) {
+  const papeis = pref.papeis || PREF_PADRAO.papeis;
+  const construir = `Construir: sempre o Gemini pelo Antigravity (skill gemini-agy-builder), ${agy ? `com \`--model ${agy}\`` : 'modelo escolhido pela skill'}.`;
+  if (papeis.planejar === 'auto' && papeis.revisar === 'auto') {
+    return `Em trabalhos grandes (código, projetos), siga a skill fluxo-multimodelo. ${construir}`;
+  }
+  const desc = id => {
+    if (id === 'auto') return 'você decide pela skill fluxo-multimodelo';
+    const m = modeloChat(id);
+    return `${m.nome} (\`-m ${m.id} --provider ${m.prov}\`)`;
+  };
+  return 'Divisão de papéis escolhida pelo dono para trabalhos grandes (código, projetos): '
+    + `Planejar: ${desc(papeis.planejar)}. ${construir} Revisar: ${desc(papeis.revisar)}. `
+    + 'Se o papel for de um modelo diferente do que está respondendo agora, consulte esse modelo com '
+    + '`hermes -z "<pedido completo, com o contexto e o diff necessários>" -m <id> --provider <provedor>` '
+    + 'e use a resposta dele; se for o mesmo modelo, faça você mesmo. Coisas pequenas não precisam dessa divisão.';
+}
+
+// campos extras da execução no Hermes e a linha de instruções sobre papéis e Gemini
 export function aplicarPref(pref) {
   const corpo = {};
-  if (pref.claude.modelo !== 'padrao') { corpo.model = pref.claude.modelo; corpo.provider = 'anthropic'; }
-  if (pref.claude.esforco !== 'padrao') corpo.model_options = { reasoning: { effort: pref.claude.esforco } };
-  const agy = modeloAgy(pref.gemini);
-  const linha = agy
-    ? `Se precisar delegar uma construção grande ao Gemini (Antigravity, skill gemini-agy-builder), o dono escolheu o modelo: use \`--model ${agy}\`.`
-    : 'Se precisar delegar uma construção grande ao Gemini (Antigravity, skill gemini-agy-builder), escolha o modelo pela skill.';
+  const mc = modeloChat(pref.claude.modelo);
+  if (mc) { corpo.model = mc.id; corpo.provider = mc.prov; }
+  let esf = pref.claude.esforco;
+  if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
+  if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };
+  const linha = linhaPapeis(pref, modeloAgy(pref.gemini));
   return { corpo, linha };
 }
 
@@ -348,7 +394,11 @@ export async function hermesRoute(req, env, url) {
   if (p === '/api/hermes/preferencias' && m === 'PUT') {
     const atual = await lerPref(env);
     const b = await corpo(req, 4096);
-    const pref = validarPref({ claude: { ...atual.claude, ...(b.claude || {}) }, gemini: { ...atual.gemini, ...(b.gemini || {}) } });
+    const pref = validarPref({
+      claude: { ...atual.claude, ...(b.claude || {}) },
+      gemini: { ...atual.gemini, ...(b.gemini || {}) },
+      papeis: { ...atual.papeis, ...(b.papeis || {}) },
+    });
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_pref', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
       .bind(JSON.stringify(pref), Date.now()).run();
     return json({ preferencias: pref });

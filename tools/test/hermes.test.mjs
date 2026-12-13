@@ -239,7 +239,8 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   const { go, DB, HERMES } = setup();
   await hashSessao(DB);
   let j = await (await go('/api/hermes/preferencias')).json();
-  assert.deepEqual(j.preferencias, { claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' } });
+  assert.deepEqual(j.preferencias, { claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' }, papeis: { planejar: 'auto', revisar: 'auto' } });
+  assert.ok(j.opcoes.claude.modelos.some(m => m.prov === 'openai-codex') && j.opcoes.papeis.funcoes.length === 2);
   assert.ok(j.opcoes.claude.modelos.length >= 3 && j.opcoes.gemini.modelos.length >= 3);
   // padrão: nada de modelo na execução
   const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
@@ -252,7 +253,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.equal(r.status, 200);
   r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ gemini: { modelo: 'hydrogen', esforco: 'xhigh' } }) });
   j = await r.json();
-  assert.deepEqual(j.preferencias, { claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' }, gemini: { modelo: 'hydrogen', esforco: 'xhigh' } });
+  assert.deepEqual(j.preferencias, { claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' }, gemini: { modelo: 'hydrogen', esforco: 'xhigh' }, papeis: { planejar: 'auto', revisar: 'auto' } });
   DB.t.runs.clear();
   await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'de novo' }) });
   run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
@@ -260,6 +261,24 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.equal(run.provider, 'anthropic');
   assert.deepEqual(run.model_options, { reasoning: { effort: 'low' } });
   assert.ok(run.instructions.includes('--model gemini-4-hydrogen-xhigh'));
+  assert.ok(run.instructions.includes('fluxo-multimodelo'));
+  // GPT respondendo no chat + papéis: "Máximo" vira "Muito alto"; os outros campos continuam
+  r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ claude: { modelo: 'gpt-6.3-astra', esforco: 'max' }, papeis: { revisar: 'gpt-6.2-sol' } }) });
+  j = await r.json();
+  assert.deepEqual(j.preferencias.claude, { modelo: 'gpt-6.3-astra', esforco: 'xhigh' });
+  assert.deepEqual(j.preferencias.papeis, { planejar: 'auto', revisar: 'gpt-6.2-sol' });
+  assert.equal(j.preferencias.gemini.modelo, 'hydrogen');
+  r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ papeis: { planejar: 'claude-opus-5-5' } }) });
+  assert.deepEqual((await r.json()).preferencias.papeis, { planejar: 'claude-opus-5-5', revisar: 'gpt-6.2-sol' });
+  DB.t.runs.clear();
+  await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'e agora' }) });
+  run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
+  assert.equal(run.model, 'gpt-6.3-astra');
+  assert.equal(run.provider, 'openai-codex');
+  assert.deepEqual(run.model_options, { reasoning: { effort: 'xhigh' } });
+  assert.ok(run.instructions.includes('Planejar: Claude Opus 5.5 (`-m claude-opus-5-5 --provider anthropic`)'));
+  assert.ok(run.instructions.includes('Revisar: GPT-6.2 Sol (`-m gpt-6.2-sol --provider openai-codex`)'));
+  assert.ok(run.instructions.includes('Construir: sempre o Gemini'));
 });
 
 test('preferências: valores fora da lista são recusados', async () => {
@@ -270,7 +289,9 @@ test('preferências: valores fora da lista são recusados', async () => {
   assert.throws(() => validarPref({ claude: { esforco: 'turbo' } }));
   assert.equal(modeloAgy({ modelo: 'carbon', esforco: 'xhigh' }), 'gemini-4-carbon-high');
   assert.equal(modeloAgy({ modelo: 'auto', esforco: 'high' }), null);
-  assert.ok(aplicarPref(validarPref({})).linha.includes('escolha o modelo pela skill'));
+  assert.ok(aplicarPref(validarPref({})).linha.includes('modelo escolhido pela skill'));
+  assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ papeis: { planejar: 'gemini' } }) })).status, 400);
+  assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ papeis: { construir: 'gpt-6-luna' } }) })).status, 200);
 });
 
 test('fila: mensagens seguidas ficam na fila, o estado sobrevive e termina sozinho', async () => {
