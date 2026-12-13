@@ -366,7 +366,25 @@ async function ratesDirect(base) {
   return out;
 }
 
-if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { }); });
+// Atualização: o shell sai do cache, então a versão nova só entra quando o SW novo assume. Ao voltar para o app
+// (PWA retomado não dispara 'load'), pede ao navegador que confira o sw.js. Quando o SW novo assume, recarrega
+// se o app acabou de abrir; senão, recarrega na próxima vez que o app ficar em segundo plano e voltar.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, abriuEm = Date.now();
+  const tinhaControle = !!sw.controller;
+  let pendente = false, recarregou = false;
+  const recarregar = () => { if (!recarregou) { recarregou = true; location.reload(); } };
+  addEventListener('load', () => { sw.register('/sw.js').catch(() => { }); });
+  sw.addEventListener('controllerchange', () => {
+    if (!tinhaControle) return; // primeira instalação: nada a trocar
+    if (Date.now() - abriuEm < 15000 || document.hidden) recarregar();
+    else pendente = true;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (pendente) recarregar(); return; }
+    sw.getRegistration().then(r => r && r.update()).catch(() => { });
+  });
+}
 
 /* ---------- aviso "instale o app" (some quando instalado; "Agora não" esconde por 14 dias) ---------- */
 const DISMISS = 'mv.instnao';
