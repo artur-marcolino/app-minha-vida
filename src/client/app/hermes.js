@@ -8,7 +8,7 @@ import { connect } from './armazenamento.js';
 import { buzz, ph, route } from './ajudantes.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
-import { closeLayer, sheet, toast } from './dialogos.js';
+import { closeLayer, popSub, pushSub, scrollFormErr, sheet, toast } from './dialogos.js';
 import { renderMarkdown, renderPlainWithFiles } from './markdown.js';
 import {
   fileIconKind, fileTypeLabel, fileUrl, fmtBytes, hmCloseViewer, hmOpenViewer, hmSetViewerMdOpts,
@@ -1388,7 +1388,10 @@ function patchChatDOM(opts = {}) {
 
   wrap.innerHTML = chatPaneHTML();
   const shell = $('#hm-shell');
-  if (shell) shell.classList.toggle('open', !!hm.convId);
+  if (shell) {
+    shell.classList.toggle('open', !!hm.convId);
+    if (hm.convId && route() === 'hermes') pushSub('hermes');
+  }
   if (opts.scroll || wasNear) {
     // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
     grudarNoFim();
@@ -1554,12 +1557,17 @@ export async function hmOpenConv(id, keepOpen) {
   }
 }
 
-export function hmBackToList() {
+export function hmHasOpenConv() {
+  return !!hm.convId;
+}
+
+export function hmBackToList(pop = false) {
   clearPendingAtts();
   hmCloseViewer();
   hm.convId = null;
   hm.unreadBelow = false;
   saveOpenConv(null);
+  if (!pop) popSub('hermes');
   if (route() === 'hermes') {
     patchSideDOM();
     patchChatDOM({ blur: true });
@@ -1640,7 +1648,7 @@ export async function hmLoadMessages(id, opts = {}) {
       hm.convs = (hm.convs || []).filter(c => c.id !== id);
       delete hm.msgsByConv[id];
       delete hm.filesByConv[id];
-      if (hm.convId === id) { clearPendingAtts(); hmCloseViewer(); hm.convId = null; saveOpenConv(null); }
+      if (hm.convId === id) { clearPendingAtts(); hmCloseViewer(); hm.convId = null; saveOpenConv(null); popSub('hermes'); }
       toast(e.message || 'Esta conversa não existe mais.');
       if (route() === 'hermes') render();
       return;
@@ -1703,7 +1711,7 @@ export async function hmSaveRename(form) {
   const titulo = String(new FormData(form).get('titulo') || '').trim().slice(0, 80);
   const errEl = form.querySelector('#hm-rn-err');
   const btn = form.querySelector('.btn.pri');
-  if (!titulo) { if (errEl) errEl.textContent = 'Digite um título.'; return; }
+  if (!titulo) { if (errEl) { errEl.textContent = 'Digite um título.'; scrollFormErr(errEl); } return; }
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
   if (errEl) errEl.textContent = '';
   try {
@@ -1715,7 +1723,7 @@ export async function hmSaveRename(form) {
     toast('Conversa renomeada');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; }
-    if (errEl) errEl.textContent = e.message || 'Não consegui renomear a conversa.';
+    if (errEl) { errEl.textContent = e.message || 'Não consegui renomear a conversa.'; scrollFormErr(errEl); }
   }
 }
 
@@ -1734,6 +1742,7 @@ export async function hmDeleteConv(id) {
       hmCloseViewer();
       hm.convId = !isMobile() && hm.convs.length ? hm.convs[0].id : null;
       saveOpenConv(hm.convId);
+      if (!hm.convId) popSub('hermes');
       if (hm.convId) hmLoadMessages(hm.convId);
     }
     if (route() === 'hermes') { patchSideDOM(); patchChatDOM(); }

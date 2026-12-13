@@ -1,6 +1,6 @@
 // Minha Vida · arquivos e visualizador de artefatos do Hermes.
 import { $, esc } from './base.js';
-import { toast } from './dialogos.js';
+import { safeBack, toast } from './dialogos.js';
 import { renderMarkdown } from './markdown.js';
 
 export const MAX_ARQUIVO = 20 * 1024 * 1024;
@@ -799,7 +799,10 @@ export function hmOpenViewer(fileMeta) {
   vw.tx = 0;
   vw.ty = 0;
 
-  if (!(history.state && history.state.hmViewer)) {
+  if (history.state && history.state.mvLayer) {
+    // reaproveita a entrada da folha que abriu o arquivo, evitando dupla entrada
+    try { history.replaceState({ hmViewer: 1 }, ''); } catch {}
+  } else if (!(history.state && history.state.hmViewer)) {
     try { history.pushState({ hmViewer: 1 }, ''); } catch {}
   }
 
@@ -818,7 +821,7 @@ export function hmCloseViewer(pop = false) {
   renderViewerDOM(false);
 
   if (!pop && history.state && history.state.hmViewer) {
-    try { history.back(); } catch {}
+    safeBack();
   }
 
   const back = vw.returnFocus;

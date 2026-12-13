@@ -1,17 +1,25 @@
 // Minha Vida · gestos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { $ } from './base.js';
-import { S } from './identidade.js';
-import { buzz, go } from './ajudantes.js';
+import { S, ui } from './identidade.js';
+import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
-import { closeLayer, doneTask, payBill, remove } from './dialogos.js';
+import { hmBackToList, hmHasOpenConv, hmViewerIsOpen } from './hermes.js';
+import { closeLayer, consumeIgnorePop, doneTask, isLayerOpen, payBill, remove } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
 let sw=null,drag=null;
-/* (vai para __init_gestos) */
-/* (vai para __init_gestos) */
+const TOP_SEL='.grab,.dlg>h2,.dlg>.hm-mdlg-head,.hdet>.hdh,.invd>h2:first-child,.zzz-dhead';
+const NO_KB=new Set(['checkbox','radio','button','submit','reset','file','range','color','hidden','image']);
+const isTextField=el=>!!el&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!NO_KB.has((el.type||'text').toLowerCase())));
+// Confere se o conteúdo rolável até a folha está no topo (scrollTop === 0)
+function atTopScroll(el,stopAt){
+ let cur=el;
+ while(cur&&cur!==stopAt){if(cur.scrollTop>0)return false;cur=cur.parentElement}
+ return (stopAt.scrollTop||0)<=0;
+}
 function swEnd(){
- if(drag){const {d,dy}=drag;drag=null;d.style.transition='';if(dy>90)closeLayer();else d.style.transform='';return}
+ if(drag){const {d,dy,on}=drag;drag=null;d.style.transition='';if(on&&dy>90)closeLayer();else if(on)d.style.transform='';return}
  if(!sw)return;const s=sw;sw=null;if(!s.on)return;
  s.host.dataset.swiped=Date.now();
  s.row.style.transition='transform .45s var(--spring)';s.row.style.transform='';
@@ -33,13 +41,43 @@ function swEnd(){
 export function __init_gestos() {
  document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch')return;
-  const g=e.target.closest('.grab');
-  if(g){const d=g.closest('.dlg');drag={d,y:e.clientY,dy:0};d.style.transition='none';return}
+  const d=e.target.closest('.dlg');
+  if(d){
+   if(d.classList.contains('out')||e.target.closest('.dlg-x,.chart svg'))return;
+   const fromGrab=!!e.target.closest('.grab');
+   const inTop=fromGrab||!!e.target.closest(TOP_SEL);
+   if(inTop||atTopScroll(e.target,d)){
+    drag={d,x:e.clientX,y:e.clientY,dy:0,on:fromGrab,dead:false,inTop};
+    if(fromGrab)d.style.transition='none';
+   }
+   return;
+  }
   const host=e.target.closest('.sw');if(!host)return;
   sw={host,row:host.querySelector('.row'),x:e.clientX,y:e.clientY,dx:0,on:false,dead:false,arm:0,bg:null};
  },{passive:true});
+ // impede scroll/pull-to-refresh do navegador ao puxar a folha para baixo
+ document.addEventListener('touchmove',e=>{
+  if(!drag||drag.dead)return;
+  if(e.touches.length>1){drag.dead=true;drag.d.style.transition='';drag.d.style.transform='';return}
+  if(drag.on){e.preventDefault();return}
+  const t=e.touches[0],dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+  if(!drag.inTop&&!atTopScroll(e.target,drag.d)){drag.dead=true;return}
+  if(dy>4&&dy>Math.abs(dx))e.preventDefault();
+ },{passive:false});
  document.addEventListener('pointermove',e=>{
-  if(drag){drag.dy=Math.max(0,e.clientY-drag.y);drag.d.style.transform=`translateY(${drag.dy}px)`;return}
+  if(drag){
+   if(drag.dead)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!drag.on){
+    if(!drag.inTop&&drag.d.scrollTop>0){drag.dead=true;return}
+    if(dy<-6||Math.abs(dx)>Math.abs(dy)+6){drag.dead=true;return}
+    if(dy<8)return;
+    drag.on=true;drag.y=e.clientY;drag.d.style.transition='none';
+   }
+   drag.dy=Math.max(0,e.clientY-drag.y);
+   drag.d.style.transform=`translateY(${drag.dy}px)`;
+   return;
+  }
   if(!sw||sw.dead)return;
   const dx=e.clientX-sw.x,dy=e.clientY-sw.y,k=sw.host.dataset.sw;
   if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw.dead=true;return}if(Math.abs(dx)<12)return;sw.on=true;sw.host.classList.add('drag');
@@ -54,6 +92,33 @@ export function __init_gestos() {
  document.addEventListener('pointerup',swEnd);
  document.addEventListener('pointercancel',swEnd);
  document.addEventListener('click',e=>{const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}},true);
- addEventListener('hashchange',()=>{if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0},'page')});
- addEventListener('popstate',()=>{if(SQ)sClose(true)});
+
+ // detecta teclado virtual aberto (suporta resizes-visual e interactive-widget=resizes-content)
+ let baseH=window.innerHeight,baseW=window.innerWidth;
+ const syncKb=()=>{
+  const vv=window.visualViewport,h=vv?vv.height:window.innerHeight;
+  const focused=isTextField(document.activeElement);
+  if(Math.abs(window.innerWidth-baseW)>50||(!focused&&window.innerHeight>0)){
+   baseW=window.innerWidth;baseH=Math.max(window.innerHeight,h);
+  }else if(window.innerHeight>baseH){baseH=window.innerHeight}
+  const shrunk=(window.innerHeight-h>150)||(baseH-h>150);
+  document.documentElement.classList.toggle('kb-open',focused&&shrunk);
+ };
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',syncKb);
+ addEventListener('resize',syncKb);
+ document.addEventListener('focusin',()=>setTimeout(syncKb,60));
+ document.addEventListener('focusout',()=>setTimeout(syncKb,60));
+
+ addEventListener('hashchange',()=>{if(isLayerOpen())closeLayer(true);if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0},'page')});
+ // botão/gesto Voltar: fecha folha, estudo ou tela interna mobile antes de trocar de aba
+ addEventListener('popstate',()=>{
+  if(consumeIgnorePop())return;
+  if(isLayerOpen()){closeLayer(true);return}
+  if(hmViewerIsOpen())return;
+  if(SQ&&!(history.state&&history.state.study)){sClose(true);return}
+  if(matchMedia('(max-width:760px)').matches){
+   if(route()==='notas'&&ui.note&&!(history.state&&history.state.mvBack==='note')){ui.note=null;go(render,'soft');return}
+   if(route()==='hermes'&&hmHasOpenConv()&&!(history.state&&history.state.mvBack==='hermes')){hmBackToList(true);return}
+  }
+ });
 }

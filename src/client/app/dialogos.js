@@ -14,7 +14,7 @@ import { openCardForm } from './estudos-baralho.js';
 import { navHTML, render } from './zzz.js';
 
 /* ---------- dialogs and sheets ---------- */
-export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button>${inner}</${tag}></div>`;
+export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
 const FORMS={
  events:{t:'Compromisso',f:[['title','Título','text'],['date','Data','date'],['time','Hora (opcional)','time'],['note','Observação','textarea',null,1]]},
  tasks:{t:'Tarefa',f:[['title','Tarefa','text'],['due','Prazo','due'],['prio','Prioridade','seg',[['1','Alta'],['2','Média'],['3','Baixa']],1]]},
@@ -45,9 +45,72 @@ export function openForm(mod,id,preset,errMsg){
  <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`);
  setTimeout(()=>{const el=$('.dlg input:not([type=radio]):not([type=checkbox]),.dlg select');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }
-let closing=null;
-export function closeLayer(){
- const L=$('#layer'),o=L.firstElementChild;if(!o)return;
+/* ---------- pilha única de histórico, foco e inert nas camadas ---------- */
+let layerOpen=false,prevFocus=null,ignorePop=0,ignorePopT=null;
+const activeOv=()=>{const o=$('#layer')?.firstElementChild;return o&&o.classList.contains('ov')&&!o.dataset.closing?o:null};
+export const isLayerOpen=()=>layerOpen||!!activeOv();
+// Volta 1 entrada no histórico ignorando o popstate resultante
+export function safeBack(){
+ ignorePop++;clearTimeout(ignorePopT);
+ ignorePopT=setTimeout(()=>{ignorePop=0},400);
+ try{history.back()}catch(e){}
+}
+export function consumeIgnorePop(){if(ignorePop>0){ignorePop--;return true}return false}
+// Empilha/desempilha telas internas no celular (editor de notas e conversa do Hermes)
+export function pushSub(kind){
+ if(!matchMedia('(max-width:760px)').matches||layerOpen)return;
+ const st=history.state;
+ if(st&&(st.hmViewer||st.study||st.mvBack===kind))return;
+ if(st&&st.mvLayer){try{history.replaceState({mvBack:kind},'',location.href)}catch(e){}return}
+ try{history.pushState({mvBack:kind},'',location.href)}catch(e){}
+}
+export function popSub(kind){if(history.state&&history.state.mvBack===kind)safeBack()}
+// Troca de aba reaproveitando a entrada de camada aberta (sem deixar entrada fantasma no histórico)
+export function goHash(r){
+ const target='#'+String(r||'').replace(/^#/,'');
+ if(location.hash===target){closeLayer();return}
+ if(history.state&&history.state.mvLayer){
+  closeLayer(false,true);
+  try{history.replaceState(null,'',target)}catch(e){location.hash=target;return}
+  dispatchEvent(new Event('hashchange'));return;
+ }
+ closeLayer();location.hash=target;
+}
+export function scrollFormErr(el){if(el&&el.textContent&&el.textContent.trim())try{el.scrollIntoView({block:'nearest'})}catch(e){}}
+function setBgInert(on){for(const sel of ['#main','.tabbar','.side','.fab']){const el=$(sel);if(el)el.inert=on}}
+function onLayerOpen(o){
+ const first=!layerOpen;layerOpen=true;
+ if(first){
+  prevFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  setBgInert(true);
+  if(!(history.state&&history.state.mvLayer))try{history.pushState({mvLayer:1},'',location.href)}catch(e){}
+ }
+ const d=o.querySelector('.dlg');
+ if(!d)return;
+ if(!d.hasAttribute('tabindex'))d.setAttribute('tabindex','-1');
+ if(!d.contains(document.activeElement))try{d.focus({preventScroll:true})}catch(e){}
+ const er=d.querySelector('#f-err');
+ if(er){
+  const show=()=>scrollFormErr(er);
+  if(er.textContent.trim())requestAnimationFrame(show);
+  new MutationObserver(show).observe(er,{childList:true,characterData:true,subtree:true});
+ }
+}
+function onLayerClose(fromPop,skipBack){
+ if(!layerOpen)return;
+ layerOpen=false;setBgInert(false);
+ const back=prevFocus;prevFocus=null;
+ if(back&&back.isConnected)try{back.focus({preventScroll:true})}catch(e){}
+ if(!fromPop&&!skipBack){
+  // microtask: se o chamador trocar de aba ou abrir estudo/viewer sincronamente, não desfaz a nova entrada
+  queueMicrotask(()=>{if(!layerOpen&&history.state&&history.state.mvLayer)safeBack()});
+ }
+}
+export function closeLayer(fromPop=false,skipBack=false){
+ const L=$('#layer'),o=L.firstElementChild;
+ if(!o||o.dataset.closing){if(layerOpen)onLayerClose(fromPop,skipBack);return}
+ o.dataset.closing='1';
+ onLayerClose(fromPop,skipBack);
  const d=o.querySelector('.dlg');
  if(reduce.matches||!d){L.innerHTML='';return}
  d.classList.add('out');d.style.transform='';
@@ -69,7 +132,8 @@ export function toast(msg,undo,mood){
  document.querySelectorAll('.toast').forEach(t=>t.remove());document.body.appendChild(el);
  const bye=()=>{if(!el.isConnected)return;if(reduce.matches){el.remove();return}el.classList.add('out');setTimeout(()=>el.remove(),220)};
  if(undo)el.querySelector('button').onclick=()=>{undo();bye()};
- undoT=setTimeout(bye,mood?3600:5000);
+ // toast com Desfazer fica no mínimo 6 s na tela
+ undoT=setTimeout(bye,undo?6000:mood?3600:5000);
 }
 export function burst(el,color,n=10){
  if(reduce.matches||!el)return;
@@ -178,5 +242,11 @@ export function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjec
 
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_dialogos() {
-
+ const L=$('#layer');if(!L)return;
+ // observa centralmente toda abertura/troca/fechamento de camada em #layer
+ new MutationObserver(()=>{
+  const o=activeOv();
+  if(o)onLayerOpen(o);
+  else if(layerOpen)onLayerClose(false,false);
+ }).observe(L,{childList:true});
 }

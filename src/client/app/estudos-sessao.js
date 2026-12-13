@@ -9,7 +9,7 @@ import { allIds, sMix, sQueue } from './estudos-fila.js';
 import { sWr } from './estudos-estatisticas.js';
 import { openCardForm, sInfo } from './estudos-baralho.js';
 import { render } from './zzz.js';
-import { burst, closeLayer, sheet, toast } from './dialogos.js';
+import { burst, closeLayer, safeBack, sheet, toast } from './dialogos.js';
 
 /* ---------- sessão de estudo ---------- */
 export let SQ=null;
@@ -21,8 +21,9 @@ export function sOpen(k,ahead){
  SQ={k,ids,title:dk?dk.name:'Todos os baralhos',L:q.L,M:sMix(q.R,q.N),cur:null,shown:false,t0:0,done:0,ok:0,ms:0,undo:[],typed:''};
  let el=$('#study');if(!el){el=document.createElement('div');el.id='study';document.body.appendChild(el)}
  document.documentElement.classList.add('studying');
- /* o voltar do celular fecha o estudo em vez de sair da página */
- if(!(history.state&&history.state.study))try{history.pushState({study:1},'')}catch(e){}
+ /* o voltar do celular fecha o estudo em vez de sair da página (reaproveita entrada de folha se veio de uma) */
+ if(history.state&&history.state.mvLayer)try{history.replaceState({study:1},'')}catch(e){}
+ else if(!(history.state&&history.state.study))try{history.pushState({study:1},'')}catch(e){}
  sNext();
 }
 const sLive=x=>{const n=S.cards.includes(x[0])?x[0]:null;return n&&(n.c||[]).includes(x[1])&&!x[1].susp&&!(x[1].bur&&x[1].bur>=sday())};
@@ -201,7 +202,7 @@ export function sAct(a){
 }
 export function sClose(pop){
  if(!SQ)return;try{speechSynthesis.cancel()}catch(e){}
- if(!pop&&history.state&&history.state.study)try{history.back()}catch(e){}
+ if(!pop&&history.state&&history.state.study)safeBack();
  SQ=null;const el=$('#study');if(el)el.innerHTML='';document.documentElement.classList.remove('studying');try{hTrim()}catch(e){}flushSaves();render();
 }
 export function sRemap(){

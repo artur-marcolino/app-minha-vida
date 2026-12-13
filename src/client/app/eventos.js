@@ -14,7 +14,7 @@ import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from 
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
 import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
-import { autoCat, backupDlg, closeLayer, DEF, doneTask, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, prefsDlg, previewImport, remove, sheet, shrink, toast } from './dialogos.js';
+import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, scrollFormErr, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
 /* ---------- events ---------- */
@@ -60,8 +60,8 @@ export function __init_eventos() {
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,id=b.dataset.id,mod=b.dataset.mod;
-  if(a==='close'&&e.target!==b&&!e.target.closest('.grab'))return;
-  if(a==='go'){if($('#layer').innerHTML)closeLayer();location.hash=b.dataset.r;return}
+  if(a==='close'&&b.classList.contains('ov')&&e.target!==b)return;
+  if(a==='go'){if($('#layer').innerHTML)goHash(b.dataset.r);else location.hash=b.dataset.r;return}
   if(a==='more')return moreMenu();
   if(a==='newmenu')return newMenu();
   if(a==='cmdk')return cmdk();
@@ -79,7 +79,7 @@ export function __init_eventos() {
   if(a==='sdeckopt')return openDeckForm(id);
   if(a==='sdeckdel'){if(b.dataset.sure)sDeckDel(id);else{b.dataset.sure=1;b.textContent='Confirmar: apagar o baralho e os cards';buzz(8)}return}
   if(a==='scard')return openCardForm(null,{deck:b.dataset.deck});
-  if(a==='scards'){closeLayer();ui.est='cards';ui.cdk=id||'';ui.cf='all';ui.cq='';ui.cn=100;if(route()!=='estudos')location.hash='estudos';else go(render);return}
+  if(a==='scards'){ui.est='cards';ui.cdk=id||'';ui.cf='all';ui.cq='';ui.cn=100;if(route()!=='estudos')goHash('estudos');else{closeLayer();go(render)}return}
   if(a==='simp')return sImport(b.dataset.deck||'');
   if(a==='simptpl')return dl(STPL,'modelo-cards.txt');
   if(a==='simpgo')return sImpGo();
@@ -138,10 +138,10 @@ export function __init_eventos() {
   if(a==='ngdel'){const g=S.ngroups.find(x=>x.id===id);if(!g)return;const ids=S.notes.filter(n=>n.grp===g.id).map(n=>n.id),was=ui.ng;
    S.ngroups=S.ngroups.filter(x=>x!==g);S.notes.forEach(n=>{if(n.grp===g.id)delete n.grp});if(ui.ng===g.id)setNG('all');save('notes');closeLayer();render();
    toast(`Grupo ${g.name} apagado${ids.length?'; as notas ficaram sem grupo':''}`,()=>{S.ngroups.push(g);S.notes.forEach(n=>{if(ids.includes(n.id))n.grp=g.id});setNG(was);save('notes');render()});return}
-  if(a==='opennote'){if($('#layer').innerHTML)closeLayer();return openNote(id,b)}
-  if(a==='closenote'){go(()=>{ui.note=null;render()},'soft');return}
+  if(a==='opennote'){if($('#layer').innerHTML&&route()!=='notas'){ui.note=id;goHash('notas');return}if($('#layer').innerHTML)closeLayer();return openNote(id,b)}
+  if(a==='closenote'){ui.note=null;popSub('note');go(render,'soft');return}
   if(a==='pin'){const n=S.notes.find(x=>x.id===ui.note);n.pinned=!n.pinned;save('notes');render();if(n.pinned)toast('Fixada no Hoje');return}
-  if(a==='delnote'){const nid=ui.note;ui.note=null;remove('notes',nid);return}
+  if(a==='delnote'){const nid=ui.note;ui.note=null;popSub('note');remove('notes',nid);return}
   if(a==='copynote'){const n=S.notes.find(x=>x.id===ui.note);navigator.clipboard?.writeText((n.title?n.title+'\n\n':'')+n.body).then(()=>toast('Nota copiada'),()=>toast('Não foi possível copiar'));return}
   if(a==='clearex'){closeLayer();const old=JSON.parse(JSON.stringify(S));MODS.forEach(m=>{S[m]=S[m].filter(x=>!x.ex);save(m)});render();toast('Exemplos apagados',()=>{__set_S(old);MODS.forEach(save);render()});return}
   if(a==='backup')return backupDlg();
@@ -169,7 +169,7 @@ export function __init_eventos() {
    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar exclusão';buzz(8);return}
    b.disabled=true;b.textContent='Excluindo…';
    const input={eventId:ev.gid};if(ev.guests)input.notificationLevel=$('#g-notify')?.checked?'ALL':'NONE';
-   tools.callTool(GS,'delete_event',input).then(()=>{gRefresh();closeLayer();toast('Excluído do Google Agenda')}).catch(err=>{b.disabled=false;b.textContent='Excluir';delete b.dataset.sure;f.querySelector('#g-err').textContent=gErr(err,'excluir')});return}
+   tools.callTool(GS,'delete_event',input).then(()=>{gRefresh();closeLayer();toast('Excluído do Google Agenda')}).catch(err=>{b.disabled=false;b.textContent='Excluir';delete b.dataset.sure;const ge=f.querySelector('#g-err');if(ge){ge.textContent=gErr(err,'excluir');scrollFormErr(ge)}});return}
   if(a==='psync')return pSync(true);
   /* zzz */
   if(a==='zreload'){zInit(true);return}
@@ -327,14 +327,14 @@ export function __init_eventos() {
     else{
      const ed=ev.allDay?d.date:addDays(ev.edate||ev.sdate,daysBetween(ev.sdate,d.date));let end=d.end;
      if(!end){const [h,m]=d.time.split(':').map(Number);end=h>=23?'23:59':pad(h+1)+':'+pad(m)}
-     if(ed===d.date&&end<=d.time){err.textContent='O fim precisa ser depois do início.';return}
+     if(ed===d.date&&end<=d.time){err.textContent='O fim precisa ser depois do início.';scrollFormErr(err);return}
      input.startTime=`${d.date}T${d.time}:00`;input.endTime=`${ed}T${end}:00`;if(ev.allDay)input.allDay=false;
     }
    }
    if(Object.keys(input).length===1){closeLayer();return}
    if(ev.guests)input.notificationLevel=f.querySelector('#g-notify')?.checked?'ALL':'NONE';
    btn.disabled=true;btn.textContent='Salvando…';err.textContent='';
-   tools.callTool(GS,'update_event',input).then(()=>{gRefresh();if(input.startTime){ui.sel=d.date;ui.cal=ym(d.date)}closeLayer();render();toast('Alterado no Google Agenda')}).catch(x=>{btn.disabled=false;btn.textContent='Salvar';err.textContent=gErr(x,'salvar')});
+   tools.callTool(GS,'update_event',input).then(()=>{gRefresh();if(input.startTime){ui.sel=d.date;ui.cal=ym(d.date)}closeLayer();render();toast('Alterado no Google Agenda')}).catch(x=>{btn.disabled=false;btn.textContent='Salvar';err.textContent=gErr(x,'salvar');scrollFormErr(err)});
    return;
   }
   if(f.dataset.form==='habit'){
@@ -403,6 +403,18 @@ export function __init_eventos() {
   box.scrollTop+=l.getBoundingClientRect().top-box.getBoundingClientRect().top-34;
  },true);
  document.addEventListener('keydown',e=>{
+  // prende o foco (Tab / Shift+Tab) dentro da folha aberta
+  if(e.key==='Tab'){
+   const dlg=$('#layer .dlg');
+   if(dlg&&!dlg.classList.contains('out')){
+    const list=[...dlg.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null&&getComputedStyle(el).visibility!=='hidden');
+    if(!list.length){e.preventDefault();return}
+    const first=list[0],last=list[list.length-1],cur=document.activeElement;
+    if(e.shiftKey){if(cur===dlg||!dlg.contains(cur)||cur===first){e.preventDefault();last.focus()}}
+    else{if(!dlg.contains(cur)||cur===last){e.preventDefault();first.focus()}}
+    return;
+   }
+  }
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();cmdk();return}
   if($('#ckq')&&document.activeElement===$('#ckq')){

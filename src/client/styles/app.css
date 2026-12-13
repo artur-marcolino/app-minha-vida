@@ -431,7 +431,7 @@ button.row.ibtn:focus-visible{outline:2px solid var(--azure);outline-offset:-2px
 .gcol i{display:block;width:36px;height:36px;border-radius:50%;background:var(--c);transition:transform .3s var(--spring),box-shadow .2s}
 .gcol input:checked+i{box-shadow:0 0 0 3px #0f1736,0 0 0 5px var(--c);transform:scale(.86)}
 .gcol input:focus-visible+i{outline:2px solid var(--azure);outline-offset:7px}
-.editor{display:flex;flex-direction:column;gap:10px;min-height:60vh}
+.editor{display:flex;flex-direction:column;gap:10px;min-height:60vh;min-height:60dvh}
 .etools{display:flex;gap:8px;flex-wrap:wrap}
 .editor .title{font-size:26px;font-weight:700;letter-spacing:-.02em;border:0;border-radius:0;padding:4px 0;background:none;box-shadow:none;min-height:0}
 .editor .title:focus{box-shadow:none}
@@ -443,7 +443,14 @@ button.row.ibtn:focus-visible{outline:2px solid var(--azure);outline-offset:-2px
 .ov.top{place-items:start center;padding-top:12vh}
 /* folhas e diálogos: superfície quase sólida para leitura; o blur é só enfeite (no Android sem blur o texto de trás vazava) */
 .ov .dlg.glass{background:color-mix(in oklab,#0e1740 95%,transparent);overscroll-behavior:contain}
-.dlg{width:min(480px,100%);max-height:88vh;overflow:auto;display:grid;gap:14px;padding:22px;border-radius:28px;animation:pop .34s var(--ease-sheet) both}
+.dlg{width:min(480px,100%);max-height:88vh;max-height:88dvh;overflow:auto;display:grid;gap:14px;padding:22px;border-radius:28px;animation:pop .34s var(--ease-sheet) both}
+.dlg:focus{outline:none}
+/* botão fechar (X) 44x44 no canto superior direito de toda folha */
+.dlg-x{position:absolute;top:12px;right:12px;z-index:3;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--ink2);display:grid;place-items:center;transition:background .16s var(--ease-out),color .16s,transform .2s var(--ease-out)}
+.dlg-x:hover{background:rgb(255 255 255/.09);color:var(--ink)}
+.dlg-x:active{transform:scale(.92)}
+.dlg-x svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.dlg>h2:first-of-type,.dlg>.hm-mdlg-head,.dlg>.hdet>.hdh,.dlg>.invd>h2:first-of-type,.dlg>.zzz-dhead{padding-right:40px}
 .dlg h2{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:8px}
 .dlg label{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
 .dlg fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
@@ -475,11 +482,12 @@ button.row.ibtn:focus-visible{outline:2px solid var(--azure);outline-offset:-2px
 .menu{display:grid;gap:2px}
 .menu .nv{min-height:48px}
 .cmdk{width:min(620px,100%);padding:8px;gap:0}
-.ckin{display:flex;align-items:center;gap:10px;padding:6px 12px 10px;border-bottom:.5px solid var(--line)}
+.cmdk .dlg-x{top:6px;right:6px}
+.ckin{display:flex;align-items:center;gap:10px;padding:6px 48px 10px 12px;border-bottom:.5px solid var(--line)}
 .ckin svg{width:18px;height:18px;stroke:var(--ink3);fill:none;stroke-width:1.8}
 .ckin input{border:0;background:none;box-shadow:none;padding:6px 0;font-size:17px}
 .ckin input:focus{box-shadow:none}
-.cklist{max-height:52vh;overflow:auto;padding:6px 0}
+.cklist{max-height:52vh;max-height:52dvh;overflow:auto;padding:6px 0}
 .ckit{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:12px;min-height:42px;color:var(--ink)}
 .ckit svg{width:18px;height:18px;stroke:var(--ink2);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ckit small{margin-left:auto;color:var(--ink3);font-size:12.5px}
@@ -614,10 +622,10 @@ button.row.ibtn:focus-visible{outline:2px solid var(--azure);outline-offset:-2px
  .fab:active{transform:scale(.88)}
  .fab svg{width:26px;height:26px}
  .fab{view-transition-name:fab}
- .toast{top:calc(10px + var(--sat));bottom:auto;animation-name:tdn}
- .toast.out{animation-name:tdnout}
- body:has(#layer .ov) .fab{opacity:0;transform:scale(.6);pointer-events:none}
- body:has(#layer .ov) .tabbar{opacity:0;transform:translateY(24px);pointer-events:none}
+ .toast{top:auto;bottom:calc(84px + var(--sab));animation-name:tin}
+ .toast.out{animation-name:tout}
+ body:has(#layer .ov,.hm-shell.open,.notes.open) .fab,html.kb-open .fab{opacity:0;transform:scale(.6);pointer-events:none}
+ body:has(#layer .ov,.hm-shell.open,.notes.open) .tabbar,html.kb-open .tabbar{opacity:0;transform:translateY(24px);pointer-events:none}
  .tabbar{transition:opacity .2s var(--ease-out),transform .28s var(--ease-out)}
  .banner{display:grid;grid-template-columns:auto minmax(0,1fr)}
  .banner .btn{grid-column:1/-1;margin-left:0}
@@ -635,9 +643,14 @@ button.row.ibtn:focus-visible{outline:2px solid var(--azure);outline-offset:-2px
  .etools .gsel{order:5;flex:1 1 100%}
  .etools .gsel select{flex:1;max-width:none}
  .wrap:has(.notes.open) .ph{display:none}
+ main:has(.notes.open){padding-bottom:calc(18px + var(--sab))}
  .ov{place-items:end center;padding:0}
  .ov.top{place-items:start center;padding:calc(12px + var(--sat)) 10px 0}
- .dlg{width:100%;max-height:92vh;border-radius:28px 28px 0 0;padding:10px 18px calc(22px + var(--sab));animation:up .38s var(--ease-sheet) both}
+ .dlg{width:100%;max-height:92vh;max-height:92dvh;border-radius:28px 28px 0 0;padding:10px 18px calc(22px + var(--sab));animation:up .38s var(--ease-sheet) both}
+ .dlg-x{top:10px;right:10px}
+ /* rodapé de botões fixo na base da folha ao rolar ou abrir teclado */
+ .dlg:has(>.btns:last-child,>.hdet>.btns:last-child){padding-bottom:0}
+ .dlg>.btns:last-child,.dlg>.hdet>.btns:last-child{position:sticky;bottom:0;z-index:2;margin:4px -18px 0;padding:12px 18px calc(16px + var(--sab));background:#0e1740;border-top:.5px solid var(--line)}
  .cmdk{border-radius:22px;padding:8px;animation:pop .32s var(--ease-sheet) both}
  .dlg.out{animation:down .2s var(--ease-in) both}
  .grab{display:block;width:40px;height:5px;border-radius:3px;background:rgb(255 255 255/.25);margin:0 auto 4px;touch-action:none;padding:0;border:0;box-sizing:content-box;background-clip:content-box;padding:8px 30px}
@@ -1370,11 +1383,10 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
  .hm-shell:not(.open) .hm-chat{display:none}
  .hm-shell.open .hm-side{display:none}
  .hm-wrap:has(.hm-shell.open) .ph,.hm-wrap:has(.hm-shell.open) .hm-uso{display:none}
- main:has(.hm-shell.open){padding:calc(8px + var(--sat)) 8px calc(82px + var(--sab));overflow:hidden;display:flex;flex-direction:column;height:100%}
+ main:has(.hm-shell.open){padding:calc(8px + var(--sat)) 8px calc(8px + var(--sab));overflow:hidden;display:flex;flex-direction:column;height:100%}
  .hm-wrap:has(.hm-shell.open){flex:1;min-height:0;height:100%;gap:0}
  .hm-shell.open{flex:1;min-height:0;height:100%;display:flex;flex-direction:column}
  .hm-shell.open .hm-chat{flex:1;min-height:0;height:100%}
- body:has(.hm-shell.open) .fab{opacity:0;transform:scale(.6);pointer-events:none}
  .hm-utoggle{padding:7px 10px}
  .hm-wpct{font-size:21px}
  .hm-chead{padding:8px 10px}
@@ -1446,7 +1458,7 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 /* botão e lista de arquivos da conversa */
 .hm-files-btn{position:relative}
 .hm-fbadge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--violet);color:#090d22;font-size:10.5px;font-weight:750;line-height:17px;text-align:center;pointer-events:none}
-.hm-flist{display:grid;gap:6px;max-height:56vh;overflow-y:auto}
+.hm-flist{display:grid;gap:6px;max-height:56vh;max-height:56dvh;overflow-y:auto}
 .hm-flist-empty{margin:4px 0}
 .hm-flist-item{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border-radius:13px;border:.5px solid var(--line);background:rgb(4 8 26/.42);color:var(--ink);text-align:left;transition:background .16s var(--ease-out),border-color .16s}
 .hm-flist-item:hover{background:rgb(255 255 255/.06);border-color:color-mix(in oklab,var(--violet) 45%,var(--line2))}
@@ -1604,7 +1616,7 @@ form[data-form=zag] :is(input,select):disabled{opacity:.55;cursor:not-allowed}
 .hm-fila-x{flex:none;width:40px;height:40px;display:grid;place-items:center;background:none;border:0;color:var(--ink3);border-radius:10px;cursor:pointer}
 .hm-fila-x svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
 @media (prefers-reduced-motion:reduce){.hm-work-spin,.hm-step.run .hm-step-ic{animation:none}}
-.hm-fila{max-height:34vh;overflow-y:auto}
+.hm-fila{max-height:34vh;max-height:34dvh;overflow-y:auto}
 
 /* uso dos planos enxuto: todos os planos de uma vez, uma coluna por plano */
 .hm-utoggle{padding:6px 8px 6px 10px;min-height:0;gap:6px}

@@ -10,7 +10,7 @@ import { hAdd, hHist, hRm } from './estudos-historico.js';
 import { allIds, sCnt, sLog, sQueue, sStates, sStk } from './estudos-fila.js';
 import { sNext, sOpen, SQ, sRender } from './estudos-sessao.js';
 import { render } from './zzz.js';
-import { closeLayer, sheet, toast } from './dialogos.js';
+import { closeLayer, goHash, sheet, toast } from './dialogos.js';
 
 /* ---------- navegador de cards ---------- */
 function nState(n){
@@ -84,8 +84,8 @@ export function sDeckSave(f){
  const opt={nw:num('nw',0,9999,20),rv:num('rv',0,99999,200),ret:RETS.includes(+g('ret'))?+g('ret'):.9,st:mins(g('st')).join(' '),rs:mins(g('rs')).join(' '),max:num('max',1,36500,36500),ord:g('ord')==='rnd'?'rnd':'add',bury:fd.get('bury')?1:0,tts:TTS.some(t=>t[0]===g('tts'))?g('tts'):'',tta:fd.get('tta')?1:0,tol:['e','n','f'].includes(g('tol'))?g('tol'):'n'};
  const icon=hHas(g('icon'))?g('icon'):'',color=GCOL.some(c=>c[0]===g('color'))?g('color'):'mint',desc=g('desc').slice(0,400);
  if(d)Object.assign(d,{name,icon,color,desc,opt});else{d={id:uid(),name,icon,color,desc,opt,cr:Date.now()};S.decks.push(d)}
- save('decks');closeLayer();
- if(route()!=='estudos')location.hash='estudos';else render();
+ save('decks');
+ if(route()!=='estudos')goHash('estudos');else{closeLayer();render()}
  toast(id?'Baralho salvo':`Baralho “${name}” criado. Agora é só adicionar cards.`);
 }
 export function sDeckDel(id){

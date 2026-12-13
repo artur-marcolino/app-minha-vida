@@ -5,7 +5,7 @@ import { save } from './armazenamento.js';
 import { route } from './ajudantes.js';
 import { CZ1, czN, nCards, plain, trunc, TYL } from './estudos-fsrs.js';
 import { render } from './zzz.js';
-import { closeLayer, sheet, toast } from './dialogos.js';
+import { closeLayer, goHash, sheet, toast } from './dialogos.js';
 
 /* ---------- importar: um card por linha, "pergunta ; resposta" ---------- */
 export const STPL=`# Modelo para importar cards no Minha Vida
@@ -97,7 +97,7 @@ export function sImpGo(){
  const have=new Set(S.cards.filter(n=>n.deck===dk).map(n=>norm(plain(n.f)))),add=[],now=Date.now();let dup=0;
  P.items.forEach((x,i)=>{const k=norm(plain(x.f));if(have.has(k)){dup++;return}have.add(k);add.push(nCards({id:uid()+i.toString(36),deck:dk,t:x.t==='c'?'c':mode,f:x.f.slice(0,4000),b:x.b.slice(0,4000),tags:x.tags,cr:now+i}))});
  S.cards.push(...add);save('cards');if(created)save('decks');
- closeLayer();ui.est='hub';if(route()!=='estudos')location.hash='estudos';else render();
+ ui.est='hub';if(route()!=='estudos')goHash('estudos');else{closeLayer();render()}
  const dn=(S.decks.find(d=>d.id===dk)||{}).name||'';
  toast(`${add.length} ${pl(add.length,'nota importada','notas importadas')} em ${dn}${dup?` (${dup} ${pl(dup,'repetida ignorada','repetidas ignoradas')})`:''}`,()=>{const ids=new Set(add.map(n=>n.id));S.cards=S.cards.filter(n=>!ids.has(n.id));save('cards');if(created){S.decks=S.decks.filter(d=>d!==created);save('decks')}render()});
 }
