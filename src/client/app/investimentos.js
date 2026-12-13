@@ -126,7 +126,7 @@ const modeBox=()=>{
  if(!RATES)return `<p class="meta">${window.MV&&MV.rates?'Buscando o CDI no Banco Central…':'A previsão precisa do app instalado (ele busca o CDI no Banco Central).'}</p>`;
  const fs=RATES.focus&&RATES.focus.selic,anos=fs&&Object.entries(fs.anos).sort().filter(([y])=>y>=today().slice(0,4)).slice(0,3);
  const txt=invMode==='focus'&&anos&&anos.length?`Boletim Focus de ${fdy(fs.data)}: Selic de ${anos.map(([y,v])=>pct2(v/100)+' no fim de '+y).join(', ')}.`:`CDI de ${pct2(RATES.cdi/100)} ao ano (Banco Central${RATES.cdiEm?', '+fdy(RATES.cdiEm):''}), mantido até o fim.`;
- return `<div class="seg" role="group" aria-label="Previsão com"><button type="button" data-act="invmode" data-v="hoje" aria-pressed="${invMode==='hoje'}">CDI de hoje</button><button type="button" data-act="invmode" data-v="focus" aria-pressed="${invMode==='focus'}" ${fs?'':'disabled'}>Projeção do mercado</button></div><p class="meta" style="margin:-4px 0 0">${txt}</p>`;
+ return `<div class="seg" role="group" aria-label="Previsão com"><button type="button" data-act="invmode" data-v="hoje" aria-pressed="${invMode==='hoje'}">CDI de hoje</button><button type="button" data-act="invmode" data-v="focus" aria-pressed="${invMode==='focus'}" ${fs?'':'disabled'}>Projeção do mercado</button></div><p class="meta tight">${txt}</p>`;
 };
 const msRow=m=>`<div class="row"><div class="grow"><span class="ttl">${m.lb}</span><div class="meta">${m.lb==='Hoje'?(m.d===today()?'hoje':'posição de '+fdy(m.d)):fdy(m.d)}${m.irp!=null?' · IR '+pct1(m.irp):''}${m.iof>0.005?' + IOF '+brl(m.iof):''}</div></div><div class="rt"><span class="money">${brl(m.liq)}</span><span class="meta">bruto ${brl(m.bruto)}</span></div></div>`;
 function invBody(x){
@@ -134,15 +134,15 @@ function invBody(x){
  const chips=[x.sub||x.tipo,x.taxa,x.isento?'Isento de IR':'',x.liq?(x.liq<=t?'Liquidez diária':'Resgate a partir de '+fdy(x.liq)):'',/^(CDB|LCI|LCA|LC|RDB|LIG)$/.test(x.sub)?'Garantia do FGC':''].filter(Boolean);
  const info=[x.emissor&&!norm(x.nome).includes(norm(x.emissor))?esc(x.emissor):'',x.compra?`aplicado em ${fdy(x.compra)} (há ${daysBetween(x.compra,t)} dias)`:'',x.venc?`vence em ${fdy(x.venc)} (daqui a ${daysBetween(t,x.venc)} dias)`:''].filter(Boolean).join(' · ');
  const tax=now.ir+now.iof;
- let h=`<h2>${esc(x.nome)}</h2><div class="chips">${chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}</div>${info?`<p class="meta" style="margin:-4px 0 0">${info}</p>`:''}
+ let h=`<h2>${esc(x.nome)}</h2><div class="chips">${chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}</div>${info?`<p class="meta tight">${info}</p>`:''}
  <div class="figs sm">${x.aplicado!=null?`<div class="fig"><div class="k">Aplicado</div><div class="v">${brl(x.aplicado)}</div></div>`:''}<div class="fig"><div class="k">Bruto hoje</div><div class="v">${brl(now.bruto)}</div></div><div class="fig"><div class="k">IR${now.iof>0.005?' + IOF':''}${now.irp!=null?' ('+pct1(now.irp)+')':''}</div><div class="v">−${brl(tax)}</div></div><div class="fig"><div class="k">Líquido hoje</div><div class="v">${brl(now.liq)}</div></div></div>`;
- if(now.g!=null)h+=`<p class="meta" style="margin:-4px 0 0">Rendeu ${brl(now.liq-x.aplicado)} líquido até agora (${pct2((now.liq-x.aplicado)/x.aplicado)}).${now.iof>0.005?' Nos primeiros 30 dias o IOF come boa parte do rendimento; depois ele zera.':''}</p>`;
+ if(now.g!=null)h+=`<p class="meta tight">Rendeu ${brl(now.liq-x.aplicado)} líquido até agora (${pct2((now.liq-x.aplicado)/x.aplicado)}).${now.iof>0.005?' Nos primeiros 30 dias o IOF come boa parte do rendimento; depois ele zera.':''}</p>`;
  h+=`<h3 class="sh">Previsão</h3>`+modeBox();
  if(D){
   const e=D.ms[D.ms.length-1],nb=D.bounds[0];
   h+=`<div class="chart"></div>`;
   if(x.aplicado!=null){const gl=e.liq-x.aplicado,days=Math.max(1,e.held??daysBetween(x.compra||t,e.d)),aa=Math.pow(e.liq/x.aplicado,365.25/days)-1;
-   h+=`<p class="meta" style="margin:0">${x.venc?'No vencimento':'Em 2 anos'} (${fdy(e.d)}): <b class="hl">${brl(e.liq)}</b> líquido, ${brl(gl)} a mais do que você aplicou (${pct2(gl/x.aplicado)}; ${pct2(aa)} ao ano, já sem IR).</p>`}
+   h+=`<p class="meta m0">${x.venc?'No vencimento':'Em 2 anos'} (${fdy(e.d)}): <b class="hl">${brl(e.liq)}</b> líquido, ${brl(gl)} a mais do que você aplicou (${pct2(gl/x.aplicado)}; ${pct2(aa)} ao ano, já sem IR).</p>`}
   h+=`<div class="rows">${D.ms.map(msRow).join('')}</div>`;
   if(nb)h+=`<p class="meta tip">Se resgatar antes de ${fdy(nb.d)}, o IR é de ${pct1(irRate(daysBetween(x.compra,addDays(nb.d,-1))))} sobre o rendimento. A partir desse dia cai para ${pct1(nb.p)}${D.bounds.length>1?`, e continua caindo até 15% depois de 2 anos`:''}.</p>`;
   h+=`<p class="meta small">Previsão, não garantia. ${invEst(x)?'Este investimento não informa a taxa: a conta supõe 100% do CDI. ':''}Considera o IR pela tabela regressiva${x.aplicado!=null?' e o IOF dos primeiros 30 dias':''}, com dias úteis aproximados. Os valores de hoje vêm da corretora pela Pluggy.</p>`;
@@ -151,7 +151,7 @@ function invBody(x){
 }
 function portBody(){
  const D=portData(),t=today(),L=B.inv,now=L.reduce((a,x)=>a+x.valor,0);
- let h=`<h2>Previsão da carteira</h2><p class="meta" style="margin:-4px 0 0">${L.length} ${pl(L.length,'investimento')} · valores líquidos, já descontado o IR</p>`+modeBox();
+ let h=`<h2>Previsão da carteira</h2><p class="meta tight">${L.length} ${pl(L.length,'investimento')} · valores líquidos, já descontado o IR</p>`+modeBox();
  if(D){
   const y1={liq:L.reduce((a,x)=>a+invAtDate(x,addDays(t,365)).liq,0)},e=D.pts[D.pts.length-1];
   h+=`<div class="figs sm"><div class="fig"><div class="k">Hoje</div><div class="v">${brl(now)}</div></div><div class="fig"><div class="k">Em 1 ano</div><div class="v">${brl(y1.liq)}</div></div><div class="fig"><div class="k">Em ${fdy(e.d)}</div><div class="v">${brl(e.liq)}</div></div></div><div class="chart"></div>`;
@@ -184,7 +184,7 @@ export function invSec(){
  const figs=`<div class="figs pat sm"><div class="fig"><div class="k">Líquido hoje</div><div class="v">${brl(tot)}</div></div>${ap.length?`<div class="fig"><div class="k">Já rendeu</div><div class="v ${gan<0?'neg':'in'}">${gan<0?'−':'+'}${brl(Math.abs(gan))}</div></div>`:''}${y1!=null?`<div class="fig"><div class="k">Em 1 ano</div><div class="v">${brl(y1)}</div></div>`:''}</div>`;
  const rows=sh.map(x=>{const g=x.aplicado!=null?x.valor-x.aplicado:null;const meta=[x.sub||x.tipo,x.taxa,x.emissor&&!norm(x.nome).includes(norm(x.emissor))?x.emissor:'',x.venc?'vence '+fdy(x.venc):''].filter(Boolean).join(' · ');
   return `<button type="button" class="row ibtn" data-act="inv" data-id="${esc(x.id)}"><div class="grow"><span class="ttl">${esc(x.nome)}</span><div class="meta">${esc(meta)}</div></div><div class="rt"><span class="money">${brl(x.valor)}</span>${g!=null&&Math.abs(g)>=0.01?`<span class="meta ${g<0?'warn':'up'}">${g<0?'−':'+'}${brl(Math.abs(g))}</span>`:''}</div></button>`}).join('');
- return sec('Investimentos',`<button type="button" class="btn sm" data-act="inv" data-id="*">${ic('trend')}Previsão</button>`,figs+rows+(L.length>sh.length?`<button class="btn sm" style="margin:8px 10px 0" data-act="invall">Mostrar todos (${L.length})</button>`:'')+'<p class="meta" style="margin:8px 10px 0">Valores líquidos, já sem IR e IOF. Toque num investimento para ver o imposto, a liquidez e a previsão até o vencimento.</p>','gold');
+ return sec('Investimentos',`<button type="button" class="btn sm" data-act="inv" data-id="*">${ic('trend')}Previsão</button>`,figs+rows+(L.length>sh.length?`<button class="btn sm mt-2 mx-pad" data-act="invall">Mostrar todos (${L.length})</button>`:'')+'<p class="meta hint-pad">Valores líquidos, já sem IR e IOF. Toque num investimento para ver o imposto, a liquidez e a previsão até o vencimento.</p>','gold');
 }
 export function cardBillsSec(){
  const cards=B.acc.filter(a=>a.tipo==='cartao');if(!cards.length)return '';
@@ -193,11 +193,11 @@ export function cardBillsSec(){
   const hist=B.bills.filter(b=>b.contaId===c.id).slice(0,ui.billAll?12:4);
   const fe=nextDue(c.fechamento),ve=nextDue(c.vencimento),when=[fe?'fecha '+rel(fe):'',ve?'vence '+rel(ve):''].filter(Boolean).join(' · ');
   const open=c.saldo!=null?`<div class="row"><div class="grow"><span class="ttl">Fatura aberta</span><div class="meta">${when||'em andamento'}</div></div><span class="chip due">atual</span><span class="money">${brl(c.saldo)}</span></div>`:'';
-  return (cards.length>1?`<p class="meta" style="margin:6px 10px 2px">${esc(c.nome)}${c.final?' · final '+esc(c.final):''}</p>`:'')+open+hist.map(b=>{
+  return (cards.length>1?`<p class="meta hint-sub">${esc(c.nome)}${c.final?' · final '+esc(c.final):''}</p>`:'')+open+hist.map(b=>{
    const paid=b.total>0&&b.pago>=b.total-0.01,st=paid?'<span class="chip ok">paga</span>':b.venc>=t?`<span class="chip due">vence ${rel(b.venc)}</span>`:'';
    return `<div class="row"><div class="grow"><span class="ttl">${up1(MES[+b.venc.slice(5,7)-1])}${b.venc.slice(0,4)!==t.slice(0,4)?' '+b.venc.slice(0,4):''}</span><div class="meta">${b.venc>=t?'vence':'venceu'} ${fdate(b.venc)}${b.minimo&&!paid?' · mínimo '+brl(b.minimo):''}</div></div>${st}<span class="money">${brl(b.total)}</span></div>`}).join('');
  }).join('');
- const more=!ui.billAll&&cards.some(c=>B.bills.filter(b=>b.contaId===c.id).length>4)?'<button class="btn sm" style="margin:8px 10px 0" data-act="billall">Ver faturas antigas</button>':'';
+ const more=!ui.billAll&&cards.some(c=>B.bills.filter(b=>b.contaId===c.id).length>4)?'<button class="btn sm mt-2 mx-pad" data-act="billall">Ver faturas antigas</button>':'';
  return sec('Faturas do cartão','',body+more,'gold');
 }
 export function bankCard(){
@@ -207,7 +207,7 @@ export function bankCard(){
  const info=Pb.st==='err'?`<span class="warn">${esc(Pb.msg)}</span>`:B.err?`<span class="warn">A última busca no banco falhou: ${esc(B.err)}</span>`:B.at?(()=>{const pAt=Math.max(0,...B.con.map(c=>Date.parse(c.atualizadoEm)||0));const r=relTime(pAt);return B.v===2&&pAt?`Atualiza sozinho. Dados do banco atualizados ${/^\d/.test(r)?'em '+r:r}, pela Pluggy (Open Finance).`:`Sincronizado ${relTime(B.at)} pela Pluggy (Open Finance)`})():'Conecte seu banco pela Pluggy: os lançamentos e o saldo entram sozinhos.';
  const t=bankTotals(),inv=B.inv.length>0;
  const figs=B.acc.length?`<div class="figs pat"><div class="fig"><div class="k">Patrimônio</div><div class="v ${t.p<0?'neg':''}">${brl(t.p)}</div></div><div class="fig"><div class="k">Em conta</div><div class="v">${brl(t.c)}</div></div>${inv?`<div class="fig"><div class="k">Investido</div><div class="v">${brl(t.i)}</div></div>`:''}${t.k?`<div class="fig"><div class="k">Fatura do cartão</div><div class="v">−${brl(t.k)}</div></div>`:''}</div>`:'';
- return sec('Banco',btn,`${figs}${accs?`<div class="bank" style="--n:${Math.max(3,Math.min(4,B.acc.length))}">${accs}</div>`:''}${bad.map(c=>`<p class="meta warn" style="margin:0 0 8px">A conexão ${esc(c.banco||'do banco')} precisa ser renovada na Pluggy${c.erro?': '+esc(c.erro):''}.</p>`).join('')}<p class="meta" style="margin:0">${info}</p>`,'gold','fspan');
+ return sec('Banco',btn,`${figs}${accs?`<div class="bank" style="--n:${Math.max(3,Math.min(4,B.acc.length))}">${accs}</div>`:''}${bad.map(c=>`<p class="meta warn mb-2">A conexão ${esc(c.banco||'do banco')} precisa ser renovada na Pluggy${c.erro?': '+esc(c.erro):''}.</p>`).join('')}<p class="meta m0">${info}</p>`,'gold','fspan');
 }
 
 

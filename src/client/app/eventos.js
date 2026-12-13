@@ -153,16 +153,16 @@ export function __init_eventos() {
   if(a==='gview'){const ev=G.ev.find(x=>x.id===id);if(!ev)return;
    const ro=ev.canEdit?'':'disabled';
    $('#layer').innerHTML=sheet(`<h2>${ev.canEdit?'Editar evento':'Evento'}<span class="gtag">Google</span></h2>
-   ${ev.canEdit?'':'<p class="meta" style="margin:0">Você foi convidado para este evento. Só quem organizou pode alterar.</p>'}
+   ${ev.canEdit?'':'<p class="meta m0">Você foi convidado para este evento. Só quem organizou pode alterar.</p>'}
    <label for="g-title">Título<input type="text" id="g-title" name="title" value="${esc(ev.title)}" required ${ro}></label>
    <label for="g-date">Data${ev.allDay&&daysBetween(ev.sdate,ev.edate)>1?' de início':''}<input type="date" id="g-date" name="date" value="${esc(ev.sdate)}" required ${ro}></label>
    <div class="two"><label for="g-time">Início<input type="time" id="g-time" name="time" value="${esc(ev.time)}" ${ro}></label><label for="g-end">Fim<input type="time" id="g-end" name="end" value="${esc(ev.end)}" ${ro}></label></div>
-   ${ev.canEdit?'<p class="meta" style="margin:-6px 0 0">Sem horário, o evento fica como dia inteiro.</p>':''}
+   ${ev.canEdit?'<p class="meta tight">Sem horário, o evento fica como dia inteiro.</p>':''}
    <details ${ev.loc||ev.note?'open':''}><summary>Local e descrição</summary><div>
    <label for="g-loc">Local<input type="text" id="g-loc" name="loc" value="${esc(ev.loc)}" ${ro}></label>
    <label for="g-note">Descrição<textarea id="g-note" name="note" rows="4" ${ro}>${esc(ev.note)}</textarea></label></div></details>
    ${ev.canEdit&&ev.guests?`<label class="inl"><input type="checkbox" class="ck" id="g-notify" checked style="--c:var(--azure)"> Avisar ${ev.guests} ${pl(ev.guests,'convidado')} por e-mail</label>`:''}
-   ${ev.rec&&ev.canEdit?'<p class="meta" style="margin:0">Este evento se repete: a mudança vale só para este dia.</p>':''}
+   ${ev.rec&&ev.canEdit?'<p class="meta m0">Este evento se repete: a mudança vale só para este dia.</p>':''}
    <p class="err" id="g-err"></p>
    <div class="btns">${ev.canEdit?'<button type="button" class="btn danger" data-act="gdel">Excluir</button>':''}${ev.link?`<a class="btn" href="${esc(ev.link)}" target="_blank" rel="noopener">Abrir no Google</a>`:''}${ev.meet?`<a class="btn" href="${esc(ev.meet)}" target="_blank" rel="noopener">Entrar no Meet</a>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">${ev.canEdit?'Cancelar':'Fechar'}</button>${ev.canEdit?'<button class="btn pri">Salvar</button>':''}</div>`,'Evento do Google Agenda','form',`data-form="gedit" data-id="${esc(ev.id)}"`);
    return}

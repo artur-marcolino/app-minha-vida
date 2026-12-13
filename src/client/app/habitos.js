@@ -329,10 +329,10 @@ function habBody(h){
  const plan=h.cue?`<p class="hpl">Depois de <b>${esc(h.cue)}</b>, eu vou <b>${esc(nm)}</b>.</p>`:`<p class="hpl">Ligue este hábito a algo que você já faz, como “depois de tomar café, eu vou ${esc(nm)}”. <button type="button" class="link" data-act="hedit" data-id="${h.id}"><b>Definir gatilho</b></button></p>`;
  const ser=hScores(h);
  return `<div class="hdh"><span class="hico">${hIco(h)}</span><div><h2>${esc(h.name)}</h2><div class="chips">${chips}</div></div></div>
- ${plan}${h.why?`<p class="meta" style="margin:-6px 0 0">Por quê: ${esc(h.why)}</p>`:''}
+ ${plan}${h.why?`<p class="meta tight">Por quê: ${esc(h.why)}</p>`:''}
  <div class="figs sm"><div class="fig"><div class="k">Força</div><div class="v">${hpc(sc)}</div></div><div class="fig"><div class="k">Sequência</div><div class="v">${st}<span class="of"> ${h.freq==='w'?pl(st,'sem.','sem.'):h.freq==='s'?pl(st,'vez','vezes'):pl(st,'dia')}</span></div></div><div class="fig"><div class="k">Recorde</div><div class="v">${best}</div></div><div class="fig"><div class="k">Constância 30 dias</div><div class="v">${rate==null?'—':hpc(rate)}</div></div></div>
  <div class="hform"><div class="hfh"><span>Formação do hábito</span><b>${reps>=66?`${reps} repetições: passou da média`:`${reps} de ~66 repetições`}</b></div><span class="hbar big"><i style="width:${Math.min(100,reps/66*100).toFixed(1)}%"></i></span><p class="meta small">Num estudo da UCL, as pessoas levaram em média 66 dias para um hábito ficar automático (de 18 a 254, conforme a pessoa e o hábito). ${reps>=66?'Agora é manter: a força mostra se ele continua firme.':'Falhar um dia não atrapalhou; o que conta é repetir.'}</p></div>
- <h3 class="sh">Calendário</h3>${hCal(h)}${g?'<p class="meta small" style="margin-top:-6px">Toque num dia para marcar a meta inteira ou limpar. A quantidade do dia de hoje se ajusta com − e + na lista.</p>':''}
+ <h3 class="sh">Calendário</h3>${hCal(h)}${g?'<p class="meta small tight">Toque num dia para marcar a meta inteira ou limpar. A quantidade do dia de hoje se ajusta com − e + na lista.</p>':''}
  <h3 class="sh">Força ao longo do tempo</h3>${ser.length>1?'<div class="chart hchart"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>'}<p class="meta small">${age} ${pl(age,'dia')} desde o início. Feito todo dia, um hábito chega a 80% de força em cerca de um mês.</p>
  ${h.freq!=='w'?`<h3 class="sh">Dias da semana</h3>${hWdays([h])}`:''}
  <div class="btns"><button type="button" class="btn danger" data-act="hdel" data-id="${h.id}">Excluir</button><span class="sp"></span><button type="button" class="btn" data-act="harch" data-id="${h.id}">${h.arch?'Reativar':'Arquivar'}</button><button type="button" class="btn pri" data-act="hedit" data-id="${h.id}">Editar</button></div>`;
@@ -377,7 +377,7 @@ export function openHabitForm(id,preset,back){
   <div class="hsub w"><div class="seg">${[1,2,3,4,5,6].map(i=>rd('n',i,hN(h),i+'×')).join('')}</div><span class="meta">Você escolhe os dias; vale bater a meta da semana (domingo a sábado).</span></div>
  </fieldset>
  <fieldset><legend>Quando</legend><div class="seg">${[['','Qualquer'],['m','Manhã'],['t','Tarde'],['n','Noite']].map(([v,l])=>rd('part',v,h.part||'',l)).join('')}</div></fieldset>
- <details id="hgoal"${g?' open':''}><summary>Meta de quantidade (opcional)</summary><div><div class="hrow2"><label for="f-goal">Por dia<input id="f-goal" name="goal" type="number" min="1" max="9999" step="1" inputmode="numeric" value="${g||''}" placeholder="Ex.: 8"></label><label for="f-unit">Unidade<input id="f-unit" name="unit" type="text" maxlength="20" value="${esc(h.unit||'')}" placeholder="copos, páginas, min"></label></div><p class="meta" style="margin:0">Com meta, você marca aos poucos (+1) e o dia conta quando chega lá.</p></div></details>
+ <details id="hgoal"${g?' open':''}><summary>Meta de quantidade (opcional)</summary><div><div class="hrow2"><label for="f-goal">Por dia<input id="f-goal" name="goal" type="number" min="1" max="9999" step="1" inputmode="numeric" value="${g||''}" placeholder="Ex.: 8"></label><label for="f-unit">Unidade<input id="f-unit" name="unit" type="text" maxlength="20" value="${esc(h.unit||'')}" placeholder="copos, páginas, min"></label></div><p class="meta m0">Com meta, você marca aos poucos (+1) e o dia conta quando chega lá.</p></div></details>
  <details${h.cue||h.why?' open':''}><summary>Plano: gatilho e motivo</summary><div>
   <label for="f-cue">Depois de… (algo que você já faz)<input id="f-cue" name="cue" type="text" maxlength="120" value="${esc(h.cue||'')}" placeholder="tomar o café da manhã" autocomplete="off"></label>
   <label for="f-why">Por que isso importa para você?<textarea id="f-why" name="why" rows="2" maxlength="240">${esc(h.why||'')}</textarea></label>
@@ -426,7 +426,7 @@ export function __init_habitos() {
   const L=hAct(),A=S.habits.filter(h=>h.arch),t=today();
   const btn=`<button class="btn pri dk" data-act="new" data-mod="habits">${ic('plus')}Hábito</button>`;
   const arch=A.length?`<div class="harch"><button type="button" class="btn sm" data-act="harchs" aria-expanded="${!!ui.harch}">${ui.harch?'Esconder arquivados':'Arquivados ('+A.length+')'}</button>${ui.harch?`<div class="hcards">${A.map(h=>hCard(h)).join('')}</div>`:''}</div>`:'';
-  if(!L.length){HABV=null;return `<div class="wrap">${ph('Hábitos','Crie, acompanhe e veja seus hábitos ficarem mais fortes.',btn)}${hEmpty()}${arch?`<section class="card" style="--c:var(--cyan);margin-top:18px">${arch}</section>`:''}</div>`}
+  if(!L.length){HABV=null;return `<div class="wrap">${ph('Hábitos','Crie, acompanhe e veja seus hábitos ficarem mais fortes.',btn)}${hEmpty()}${arch?`<section class="card mt-4" style="--c:var(--cyan)">${arch}</section>`:''}</div>`}
   const ser=new Map(L.map(h=>[h,hCached(h,'sc',()=>hScores(h))])),ST=new Map(L.map(h=>[h,hStart(h)]));
   const stats=L.map(h=>{const s=ser.get(h);return {h,sc:s.length?s[s.length-1].v:0,st:hCached(h,'st',()=>hStreak(h)),rate:hCached(h,'rate',()=>hRate(h))}});
   const due=L.filter(h=>hDue(h,t)),dn=due.filter(h=>hDone(h,t)).length;

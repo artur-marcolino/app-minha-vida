@@ -37,7 +37,7 @@ export function sBrowse(){
   return `<button type="button" class="crow" data-act="cedit" data-id="${n.id}"><span class="cft"><span class="ttl">${esc(trunc(plain(n.f)))}</span><span class="meta">${esc(trunc(plain(n.b)))||'&nbsp;'}</span></span><span class="cside">${n.fl?ic('hoje','cfl'):''}<span class="chip">${TYL[n.t]||'Básico'}${k>1?` · ${k} cards`:''}</span><span class="cst ${s[1]}">${s[0]}</span><span class="cdk">${gdot(d.color||'mint')}${esc(d.name||'')}</span></span></button>`}).join('');
  return sec('Cards',`<span class="cnt" id="ccnt">${L.length}</span>`,`<div class="cbar"><div class="srch">${ic('search')}<input type="search" id="cq" value="${esc(ui.cq||'')}" placeholder="Buscar nos cards e etiquetas" autocomplete="off" aria-label="Buscar nos cards"></div><select id="cdk" aria-label="Baralho"><option value="">Todos os baralhos</option>${S.decks.map(d=>`<option value="${d.id}"${d.id===dk?' selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
  <div id="cres" class="part"><div class="chips cflt">${CFL.map(([v,l])=>`<button type="button" class="chip" data-act="cflt" data-v="${v}" aria-pressed="${f===v}">${l}</button>`).join('')}</div>
- <div class="clist">${rows||empty(q||f!=='all'?'Nenhum card com esse filtro.':'Nenhum card ainda.')}</div>${L.length>lim?`<button type="button" class="btn sm" data-act="cmore" style="margin:10px 10px 0">Mostrar mais (${L.length-lim})</button>`:''}</div>`,'mint','fspan');
+ <div class="clist">${rows||empty(q||f!=='all'?'Nenhum card com esse filtro.':'Nenhum card ainda.')}</div>${L.length>lim?`<button type="button" class="btn sm mt-2 mx-pad" data-act="cmore">Mostrar mais (${L.length-lim})</button>`:''}</div>`,'mint','fspan');
 }
 
 /* ---------- baralho: resumo, opções, excluir ---------- */
@@ -45,7 +45,7 @@ export function openDeck(id){
  const d=S.decks.find(x=>x.id===id);if(!d)return;
  const q=sCnt([id]),notes=S.cards.filter(n=>n.deck===id),st=sStates(notes),nc=st.nw+st.lr+st.yg+st.mt+st.su,lg=sLog(30,id),r=lg.rv?Math.round(lg.rok/lg.rv*100):null,o=dOpt(d);
  $('#layer').innerHTML=sheet(`<div class="hdet sdk" style="--c:var(--${d.color||'mint'})"><div class="hdh"><span class="hico">${hSvg(dIcon(d))}</span><div><h2>${esc(d.name)}</h2><div class="chips"><span class="chip">${notes.length} ${pl(notes.length,'nota')} · ${nc} ${pl(nc,'card')}</span><span class="chip">${o.nw} novos por dia</span>${o.tts?`<span class="chip">voz: ${esc((TTS.find(t=>t[0]===o.tts)||['',o.tts])[1])}</span>`:''}</div></div></div>
- ${d.desc?`<p class="meta" style="margin:0;white-space:pre-line">${esc(d.desc)}</p>`:''}
+ ${d.desc?`<p class="meta m0 pre-line">${esc(d.desc)}</p>`:''}
  <div class="figs sm">${SCOL.map(([k,c,l])=>`<div class="fig"><div class="k">${l}</div><div class="v" style="color:var(--${c})">${q[k]}</div></div>`).join('')}<div class="fig"><div class="k">Acertos 30 dias</div><div class="v">${r==null?'—':r+'%'}</div></div></div>
  ${sStk(st)}
  <button type="button" class="btn pri sgo" data-act="sstudy" data-k="${id}" ${q.tot?'':'disabled'}>${q.tot?`Estudar agora · ${q.tot} ${pl(q.tot,'card')}`:'Nada para hoje neste baralho'}</button>
@@ -59,10 +59,10 @@ export function openDeckForm(id){
  <label for="f-name">Nome<input id="f-name" name="name" type="text" value="${esc(d.name)}" required maxlength="60" autocomplete="off" placeholder="Ex.: Inglês, Concurso, Anatomia"></label>
  <label for="f-ddesc">Descrição (opcional)<textarea id="f-ddesc" name="desc" rows="2" maxlength="400">${esc(d.desc||'')}</textarea></label>
  ${hPick(d.name,d.icon,col,'livro')}
- <details${id?' open':''}><summary>Limites por dia</summary><div><div class="hrow2"><label for="f-nw">Cards novos por dia<input id="f-nw" name="nw" type="number" min="0" max="9999" inputmode="numeric" value="${o.nw}"></label><label for="f-rv">Revisões por dia (máximo)<input id="f-rv" name="rv" type="number" min="0" max="99999" inputmode="numeric" value="${o.rv}"></label></div><p class="meta" style="margin:0">Cada card novo volta algumas vezes nas semanas seguintes. Com 20 novos por dia, espere umas 100 a 200 revisões diárias depois de um mês.</p></div></details>
+ <details${id?' open':''}><summary>Limites por dia</summary><div><div class="hrow2"><label for="f-nw">Cards novos por dia<input id="f-nw" name="nw" type="number" min="0" max="9999" inputmode="numeric" value="${o.nw}"></label><label for="f-rv">Revisões por dia (máximo)<input id="f-rv" name="rv" type="number" min="0" max="99999" inputmode="numeric" value="${o.rv}"></label></div><p class="meta m0">Cada card novo volta algumas vezes nas semanas seguintes. Com 20 novos por dia, espere umas 100 a 200 revisões diárias depois de um mês.</p></div></details>
  <details><summary>Memória e passos</summary><div>
   <label for="f-ret">Acertos desejados<select id="f-ret" name="ret">${RETS.map(v=>`<option value="${v}"${Math.abs(v-o.ret)<.001?' selected':''}>${Math.round(v*100)}%${v===.9?' (recomendado)':''}</option>`).join('')}</select></label>
-  <p class="meta" style="margin:-6px 0 0">A chance de você lembrar de um card quando ele volta. Mais alto deixa as revisões mais frequentes.</p>
+  <p class="meta tight">A chance de você lembrar de um card quando ele volta. Mais alto deixa as revisões mais frequentes.</p>
   <div class="hrow2"><label for="f-st">Passos para aprender (min)<input id="f-st" name="st" type="text" value="${esc(o.st)}" placeholder="1 10" autocomplete="off"></label><label for="f-rs">Passos depois de errar (min)<input id="f-rs" name="rs" type="text" value="${esc(o.rs)}" placeholder="10" autocomplete="off"></label></div>
   <label for="f-max">Intervalo máximo (dias)<input id="f-max" name="max" type="number" min="1" max="36500" inputmode="numeric" value="${o.max}"></label>
   <fieldset><legend>Ordem dos cards novos</legend><div class="seg">${rd('ord','add',o.ord,'Na ordem em que criei')}${rd('ord','rnd',o.ord,'Aleatória')}</div></fieldset>
@@ -70,8 +70,8 @@ export function openDeckForm(id){
  </div></details>
  <details${o.tol!=='n'?' open':''}><summary>Cards de digitar</summary><div><fieldset><legend>Como conferir a resposta digitada</legend><div class="seg">${rd('tol','e',o.tol,'Exata')}${rd('tol','n',o.tol,'Normal')}${rd('tol','f',o.tol,'Flexível')}</div></fieldset>
   <ul class="tolx"><li><b>Exata:</b> só ignora maiúsculas, como no Anki.</li><li><b>Normal</b> (recomendado): aceita também sem acento ou pontuação, erros pequenos de digitação e respostas alternativas separadas por / ; ou vírgula no verso.</li><li><b>Flexível:</b> além disso, aceita outra ordem das palavras, sem artigos, e alternativas com “ou”.</li></ul>
-  <p class="meta" style="margin:0">O app só sugere a nota: você sempre escolhe o botão. Datas e números precisam estar exatos.</p></div></details>
- <details${o.tts?' open':''}><summary>Voz</summary><div><label for="f-tts">Ler a frente dos cards em voz alta<select id="f-tts" name="tts"><option value="">Desligado</option>${TTS.map(([v,l])=>`<option value="${v}"${o.tts===v?' selected':''}>${l}</option>`).join('')}</select></label><label class="chk"><input type="checkbox" name="tta"${o.tta?' checked':''}>Ler sozinho quando o card aparece</label><p class="meta" style="margin:0">Usa a voz do seu aparelho. Bom para idiomas: escreva a palavra na frente.</p></div></details>
+  <p class="meta m0">O app só sugere a nota: você sempre escolhe o botão. Datas e números precisam estar exatos.</p></div></details>
+ <details${o.tts?' open':''}><summary>Voz</summary><div><label for="f-tts">Ler a frente dos cards em voz alta<select id="f-tts" name="tts"><option value="">Desligado</option>${TTS.map(([v,l])=>`<option value="${v}"${o.tts===v?' selected':''}>${l}</option>`).join('')}</select></label><label class="chk"><input type="checkbox" name="tta"${o.tta?' checked':''}>Ler sozinho quando o card aparece</label><p class="meta m0">Usa a voz do seu aparelho. Bom para idiomas: escreva a palavra na frente.</p></div></details>
  <div class="btns">${id?`<button type="button" class="btn danger" data-act="sdeckdel" data-id="${id}">Excluir baralho</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">${id?'Salvar':'Criar'}</button></div>`,id?'Opções do baralho':'Novo baralho','form',`style="--c:var(--${col})" data-form="deck" data-id="${id||''}"`);
  setTimeout(()=>{const el=$('#f-name');el&&!id&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }
@@ -98,9 +98,9 @@ export function sMore(k){
  const ids=k==='all'?allIds():[k],a3=sQueue(ids,3).R.length,a7=sQueue(ids,7).R.length;
  let left=0;const day=sday();for(const n of S.cards){if(!ids.includes(n.deck))continue;for(const c of n.c||[])if(!c.susp&&!c.st&&!(c.bur&&c.bur>=day))left++}
  const q=sCnt(ids);left=Math.max(0,left-q.nw);
- $('#layer').innerHTML=sheet(`<h2>Estudar mais</h2><p class="meta" style="margin:0">Para hoje, quando você quer adiantar. Os limites dos outros dias continuam iguais.</p>
+ $('#layer').innerHTML=sheet(`<h2>Estudar mais</h2><p class="meta m0">Para hoje, quando você quer adiantar. Os limites dos outros dias continuam iguais.</p>
  <div class="menu">${[['n10','plus',`Mais 10 cards novos hoje`,left],['n20','plus',`Mais 20 cards novos hoje`,left],['a3','trend',`Adiantar as revisões dos próximos 3 dias`,a3],['a7','trend',`Adiantar as revisões da próxima semana`,a7]].map(([x,i,l,n])=>`<button class="nv" type="button" data-act="smorex" data-k="${k}" data-x="${x}" ${n?'':'disabled'}>${ic(i)}<span class="lb">${l} <span class="meta">(${n} ${pl(n,'disponível','disponíveis')})</span></span></button>`).join('')}</div>
- <p class="meta" style="margin:0">Revisar antes da hora conta, mas o intervalo cresce menos.</p><div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Fechar</button></div>`,'Estudar mais');
+ <p class="meta m0">Revisar antes da hora conta, mas o intervalo cresce menos.</p><div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Fechar</button></div>`,'Estudar mais');
 }
 export function sMoreGo(k,x){
  const ids=k==='all'?allIds():[k],day=sday();
@@ -142,7 +142,7 @@ export function openCardForm(nid,op={}){
  <label for="f-front"><span><span class="lf-n">Frente</span><span class="lf-c">Texto com as partes escondidas</span></span><textarea id="f-front" name="f" rows="3" maxlength="4000" placeholder="Ex.: Capital da Austrália">${esc(n?n.f:'')}</textarea></label>
  <div class="czbar"><button type="button" class="btn sm" data-act="czwrap">[…] Omitir a seleção</button><button type="button" class="btn sm" data-act="czwrap" data-same="1">Mesma omissão</button><span class="meta">Ctrl+Shift+C</span></div>
  <label for="f-back"><span><span class="lb-n">Verso</span><span class="lb-y">Resposta (o que você vai digitar)</span><span class="lb-c">Extra, aparece na resposta (opcional)</span></span><textarea id="f-back" name="b" rows="3" maxlength="4000" placeholder="Ex.: Camberra">${esc(n?n.b||'':'')}</textarea></label>
- <p class="meta" style="margin:-4px 0 0">Use **negrito** e *itálico* para destacar. ${n?'':'Ctrl+Enter adiciona e já abre o próximo.'}</p>
+ <p class="meta tight">Use **negrito** e *itálico* para destacar. ${n?'':'Ctrl+Enter adiciona e já abre o próximo.'}</p>
  ${info}
  <div class="btns">${n?`<button type="button" class="btn danger" data-act="cdel" data-id="${n.id}">Excluir</button>`:'<span class="cadd" aria-live="polite"></span>'}<span class="sp"></span><button type="button" class="btn" data-act="close">${n?'Cancelar':'Fechar'}</button><button class="btn pri">${n?'Salvar':'Adicionar'}</button></div>`,n?'Editar card':'Adicionar cards','form',`data-form="card" data-id="${n?n.id:''}"`);
  setTimeout(()=>{const el=$('#f-front');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);

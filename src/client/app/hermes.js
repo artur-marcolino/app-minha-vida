@@ -619,7 +619,7 @@ export function hmOpenFilesSheet() {
   const c = convById(cid);
   $('#layer').innerHTML = sheet(`
     <h2>Arquivos da conversa</h2>
-    ${c && c.titulo ? `<p class="meta" style="margin:-6px 0 0">${esc(c.titulo)}</p>` : ''}
+    ${c && c.titulo ? `<p class="meta tight">${esc(c.titulo)}</p>` : ''}
     <div id="hm-files-list" class="hm-flist" data-cid="${esc(cid)}">${filesSheetListHTML(cid)}</div>
     <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>
   `, 'Arquivos da conversa');
@@ -1686,7 +1686,7 @@ export function hmOpenDeleteConfirm(id) {
   if (!c) return;
   $('#layer').innerHTML = sheet(`
     <h2>Apagar conversa</h2>
-    <p class="meta" style="margin:0">Tem certeza que deseja apagar “${esc(c.titulo || 'Nova conversa')}”? As mensagens e os arquivos dela serão removidos.</p>
+    <p class="meta m0">Tem certeza que deseja apagar “${esc(c.titulo || 'Nova conversa')}”? As mensagens e os arquivos dela serão removidos.</p>
     <div class="btns">
       <span class="sp"></span>
       <button type="button" class="btn" data-act="close">Cancelar</button>

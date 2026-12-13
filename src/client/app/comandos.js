@@ -37,7 +37,7 @@ export function cmdk(){
  $('#layer').innerHTML=`<div class="ov top" data-act="close"><div class="dlg glass cmdk" role="dialog" aria-modal="true" aria-label="Buscar ou criar" tabindex="-1"><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button><div class="ckin">${ic('search')}<input type="text" id="ckq" placeholder="Buscar ou criar…" autocomplete="off" aria-label="Buscar ou criar" role="combobox" aria-controls="cklist" aria-expanded="true"></div><div class="cklist" id="cklist" role="listbox"></div><div class="ckfoot">↑ ↓ para escolher · Enter para abrir · Esc para fechar</div></div></div>`;
  ck.i=0;ckRender('');setTimeout(()=>$('#ckq')&&$('#ckq').focus(),20);
 }
-export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta" style="padding:10px 12px">Nada encontrado.</p>'}
+export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta pad-sm">Nada encontrado.</p>'}
 export function ckRun(i){const x=ck.items[i];if(x)x.run()}
 export function newNote(){const wasOpen=!!ui.note;const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas'){subAfterNav();goHash('notas')}else{closeLayer();if(!wasOpen)pushSub('note');go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
 export function ngDlg(gid,noteId){
@@ -46,7 +46,7 @@ export function ngDlg(gid,noteId){
  $('#layer').innerHTML=sheet(`<h2>${g?'Editar grupo':'Novo grupo'}</h2>
  <label for="ng-name">Nome<input type="text" id="ng-name" name="name" maxlength="40" value="${esc(g?g.name:'')}" placeholder="Ex.: Trabalho, Viagens, Receitas" autocomplete="off"></label>
  <fieldset><legend>Cor</legend><div class="gcols">${GCOL.map(([c,l])=>`<label class="gcol" style="--c:var(--${c})" title="${l}"><input type="radio" name="color" value="${c}"${c===col?' checked':''} aria-label="${l}"><i></i></label>`).join('')}</div></fieldset>
- ${g?`<p class="meta" style="margin:0">${n?`${n} ${pl(n,'nota')} neste grupo. Apagar o grupo não apaga as notas: elas ficam sem grupo.`:'Nenhuma nota neste grupo.'}</p>`:noteId?'<p class="meta" style="margin:0">A nota aberta vai para este grupo.</p>':''}
+ ${g?`<p class="meta m0">${n?`${n} ${pl(n,'nota')} neste grupo. Apagar o grupo não apaga as notas: elas ficam sem grupo.`:'Nenhuma nota neste grupo.'}</p>`:noteId?'<p class="meta m0">A nota aberta vai para este grupo.</p>':''}
  <div class="btns">${g?`<button type="button" class="btn danger" data-act="ngdel" data-id="${g.id}">Apagar grupo</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${g?'Salvar':'Criar grupo'}</button></div>`,g?'Editar grupo':'Novo grupo','form',`data-form="ng" data-id="${g?g.id:''}" data-note="${esc(noteId||'')}"`);
  setTimeout(()=>{const el=$('#ng-name');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }

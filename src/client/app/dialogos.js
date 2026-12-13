@@ -265,7 +265,7 @@ async function readFile(f){const buf=await f.arrayBuffer();let t=new TextDecoder
 export function importDlg(){
  imp={rows:[]};
  $('#layer').innerHTML=sheet(`<h2>Importar extrato do banco</h2>
- <p class="meta" style="margin:0">No app ou site do seu banco, exporte o extrato em <b>OFX</b> (Money/Quicken) ou <b>CSV</b> e escolha o arquivo aqui. Lançamentos repetidos são ignorados.</p>
+ <p class="meta m0">No app ou site do seu banco, exporte o extrato em <b>OFX</b> (Money/Quicken) ou <b>CSV</b> e escolha o arquivo aqui. Lançamentos repetidos são ignorados.</p>
  <label for="impf">Arquivo do extrato<input type="file" id="impf" accept=".ofx,.csv,.txt,.qfx"></label>
  <label class="inl"><input type="checkbox" id="impcard" class="ck"> É fatura de cartão (valores positivos são gastos)</label>
  <div id="impprev" class="meta"></div>
@@ -285,7 +285,7 @@ export async function previewImport(){
 }
 export function backupDlg(){
  $('#layer').innerHTML=sheet(`<h2>Backup dos dados</h2>
- <p class="meta" style="margin:0">Copie o texto para guardar uma cópia. Para restaurar, cole um backup e toque em Restaurar (substitui tudo).</p>
+ <p class="meta m0">Copie o texto para guardar uma cópia. Para restaurar, cole um backup e toque em Restaurar (substitui tudo).</p>
  <textarea id="bk" rows="8" aria-label="Dados em texto">${esc(JSON.stringify(S))}</textarea>
  <div class="btns"><button type="button" class="btn" data-act="bkcopy">Copiar</button><button type="button" class="btn danger" data-act="bkload">Restaurar</button><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Backup');
 }
@@ -346,14 +346,14 @@ export function moreMenu(){
   <button class="nv mrow" type="button" data-act="prefs">${ic('ajustes')}<span class="mtxt"><span class="lb">Mascote e ajustes</span><span class="msub">Aparência, dados e conta</span></span></button>
   ${MV.canInstall()?`<button class="nv mrow" type="button" data-act="install">${ic('plus')}<span class="mtxt"><span class="lb">Instalar o app</span><span class="msub">Atalho na tela inicial</span></span></button>`:''}
  </div></div>
- <p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
+ <p class="meta m0 mx-pad">${esc(sy)}</p>`,'Mais');
 }
 export function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent,email=(MV.me()||{}).email||'';
  $('#layer').innerHTML=sheet(`<h2>Mascote e ajustes</h2>
  <div class="mgroup"><div class="msec">Aparência</div>
-  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua mascote">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta" style="margin:4px 0 0">${PREF.img?'Aparece no topo do Hoje. Fica salva só na sua conta.':'A estrela do estandarte, mascote do app. Você pode trocar por uma imagem sua; ela fica salva só na sua conta.'}</p>
-  <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" accept="image/png,image/jpeg,image/webp" style="position:absolute;opacity:0;width:1px;height:1px">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
+  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua mascote">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Aparece no topo do Hoje. Fica salva só na sua conta.':'A estrela do estandarte, mascote do app. Você pode trocar por uma imagem sua; ela fica salva só na sua conta.'}</p>
+  <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
  </div>
  <div class="mgroup"><div class="msec">Dados</div>
   <div class="pinfo">

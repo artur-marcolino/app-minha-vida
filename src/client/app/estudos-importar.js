@@ -65,12 +65,12 @@ export function sImport(deck){
  const ds=S.decks.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'}));
  ui.impcsv=false;
  $('#layer').innerHTML=sheet(`<h2>Importar cards</h2>
- <p class="meta" style="margin:0">Um card por linha, com a <b>pergunta ; resposta</b>. Também vale separar com <b>|</b> ou tab. Uma terceira coluna, se houver, vira etiquetas.</p>
+ <p class="meta m0">Um card por linha, com a <b>pergunta ; resposta</b>. Também vale separar com <b>|</b> ou tab. Uma terceira coluna, se houver, vira etiquetas.</p>
  <pre class="iex">Capital da França ; Paris
 to look forward to ; estar ansioso por
 O coração tem {{c1::quatro}} cavidades</pre>
- <p class="meta" style="margin:-4px 0 0">Linhas com {{c1::…}} viram cards de omissão. Arquivos exportados do Anki como “Notas em texto simples (.txt)” também funcionam.</p>
- <div class="btns" style="margin:0"><label class="btn sm" for="simpf">${ic('imp')}Escolher arquivo</label><input type="file" id="simpf" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" style="position:absolute;opacity:0;width:1px;height:1px"><button type="button" class="btn sm" data-act="simptpl">Baixar modelo</button></div>
+ <p class="meta tight">Linhas com {{c1::…}} viram cards de omissão. Arquivos exportados do Anki como “Notas em texto simples (.txt)” também funcionam.</p>
+ <div class="btns m0"><label class="btn sm" for="simpf">${ic('imp')}Escolher arquivo</label><input type="file" id="simpf" class="sr-only" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values"><button type="button" class="btn sm" data-act="simptpl">Baixar modelo</button></div>
  <label for="simpt">Ou cole aqui<textarea id="simpt" rows="7" placeholder="pergunta ; resposta" spellcheck="false"></textarea></label>
  <div class="hrow2"><label for="simpd">Baralho<select id="simpd"><option value="__new">Criar um baralho novo</option>${ds.map(d=>`<option value="${d.id}"${d.id===deck?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label for="simpn" class="simpn">Nome do baralho novo<input id="simpn" type="text" value="Importados" maxlength="60" autocomplete="off"></label></div>
  <fieldset><legend>Cards de pergunta e resposta</legend><div class="seg"><label><input type="radio" name="simpm" value="b" checked>Só de ida</label><label><input type="radio" name="simpm" value="r">Ida e volta</label><label><input type="radio" name="simpm" value="y">Digitar</label></div></fieldset>

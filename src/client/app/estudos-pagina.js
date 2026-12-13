@@ -22,13 +22,13 @@ export function drawStudy(){
 let stRT;/* (vai para __init_estudos_pagina) */
 function sEmpty(){
  return `<section class="card hnew snew" style="--c:var(--mint)"><div class="ch"><h2>Aprenda uma vez, lembre por anos</h2></div>
- <p class="sub" style="margin:0 10px">Cada card tem uma pergunta e uma resposta. O app mostra o card de novo logo antes de você esquecer: primeiro em minutos, depois em dias, depois em meses. É a repetição espaçada, o método do Anki.</p>
+ <p class="sub mx-pad">Cada card tem uma pergunta e uma resposta. O app mostra o card de novo logo antes de você esquecer: primeiro em minutos, depois em dias, depois em meses. É a repetição espaçada, o método do Anki.</p>
  <ul class="htips"><li><span><b>Crie um baralho</b> para cada assunto: inglês, concurso, faculdade.</span></li><li><span><b>Adicione cards</b> ou importe uma lista no formato <code>pergunta ; resposta</code>.</span></li><li><span><b>Estude um pouco todo dia.</b> O app mostra só o que está vencendo, e você responde se lembrou.</span></li></ul>
- <div class="btns" style="margin:0 10px"><button type="button" class="btn pri" data-act="sdeck">${ic('plus')}Criar baralho</button><button type="button" class="btn" data-act="simp">${ic('imp')}Importar cards</button><button type="button" class="btn" data-act="sexample">Experimentar um baralho de exemplo</button></div></section>`;
+ <div class="btns mx-pad"><button type="button" class="btn pri" data-act="sdeck">${ic('plus')}Criar baralho</button><button type="button" class="btn" data-act="simp">${ic('imp')}Importar cards</button><button type="button" class="btn" data-act="sexample">Experimentar um baralho de exemplo</button></div></section>`;
 }
 export function sToday(){
  const q=sCnt(allIds()),done=sDone();
- if(!S.cards.length)return `<div class="stoday ok">${mascot('happy',44)}<span>Seus baralhos ainda não têm cards.</span></div><button type="button" class="btn sm" data-act="scard" style="margin:8px 10px 0">${ic('plus')}Adicionar cards</button>`;
+ if(!S.cards.length)return `<div class="stoday ok">${mascot('happy',44)}<span>Seus baralhos ainda não têm cards.</span></div><button type="button" class="btn sm mt-2 mx-pad" data-act="scard">${ic('plus')}Adicionar cards</button>`;
  if(!q.tot){const day=sday(),a=dstart(addDays(day,1)),b=dstart(addDays(day,2));let tm=0;for(const n of S.cards)for(const c of n.c||[])if(!c.susp&&c.st===2&&c.due>=a&&c.due<b)tm++;
   return `<div class="stoday ok">${mascot('proud',44)}<span>${done?`${done} ${pl(done,'card revisado','cards revisados')} hoje. Tudo em dia!`:'Nada para revisar agora.'}${tm?` Amanhã: ${tm} ${pl(tm,'card')}.`:''}</span></div>`}
  return `<div class="stoday"><div class="sbig">${SCOL.map(([k,c,l])=>`<span style="--c:var(--${c})"><b>${q[k]}</b>${l.toLowerCase()}</span>`).join('')}</div><p class="meta">${q.tot} ${pl(q.tot,'card')} para hoje, uns ${Math.max(1,Math.ceil(q.tot*sSec()/60))} min${done?` · ${done} já ${pl(done,'revisado','revisados')}`:''}.</p><button type="button" class="btn pri" data-act="sstudy" data-k="all">Estudar agora</button></div>`;
@@ -68,7 +68,7 @@ export function __init_estudos_pagina() {
   const fsum=fc.slice(1,8).reduce((a,b)=>a+b,0);
   const st=sStates(S.cards),tot30=l30.a.reduce((a,b)=>a+b,0);
   const ans=tot30?`<div class="wdl sans30">${SGR.map(([l,c],i)=>`<div class="wdr" style="--c:var(--${c})"><span class="k">${l}</span><span class="hbar"><i style="width:${(l30.a[i]/tot30*100).toFixed(1)}%"></i></span><b>${l30.a[i]} <span class="of">${Math.round(l30.a[i]/tot30*100)}%</span></b></div>`).join('')}</div>
-   <div class="figs sm" style="margin-top:14px"><div class="fig"><div class="k">Acertos nas revisões</div><div class="v">${ret==null?'—':ret+'%'}</div></div><div class="fig"><div class="k">Cards jovens</div><div class="v">${l30.ry?Math.round(l30.ryok/l30.ry*100)+'%':'—'}</div></div><div class="fig"><div class="k">Cards maduros</div><div class="v">${l30.rv-l30.ry?Math.round((l30.rok-l30.ryok)/(l30.rv-l30.ry)*100)+'%':'—'}</div></div></div>
+   <div class="figs sm mt-3"><div class="fig"><div class="k">Acertos nas revisões</div><div class="v">${ret==null?'—':ret+'%'}</div></div><div class="fig"><div class="k">Cards jovens</div><div class="v">${l30.ry?Math.round(l30.ryok/l30.ry*100)+'%':'—'}</div></div><div class="fig"><div class="k">Cards maduros</div><div class="v">${l30.rv-l30.ry?Math.round((l30.rok-l30.ryok)/(l30.rv-l30.ry)*100)+'%':'—'}</div></div></div>
    <p class="meta small">O app mira em ${Math.round(DOPT.ret*100)}% de acertos (dá para mudar nas opções de cada baralho). Bem abaixo disso, vale criar cards mais simples.</p>`:'<p class="meta">Aparece depois das primeiras revisões.</p>';
   const [heat]=sHeat(pd);
   return `<div class="wrap">${head}${tabs}<div class="fgrid hub tpanel">${sum}
@@ -76,7 +76,7 @@ export function __init_estudos_pagina() {
   ${sec('Revisões','<span class="cnt">últimos 30 dias</span>',sBars(past,ptip,plb,'Cards revisados por dia nos últimos 30 dias',29),'mint')}
   ${sec('Previsão','<span class="cnt">próximos 30 dias</span>',sBars(fc,ftip,['hoje',fdate(addDays(day,15)),fdate(addDays(day,29))],'Cards que vencem por dia nos próximos 30 dias',0)+`<p class="meta small">${fsum} ${pl(fsum,'card')} nos próximos 7 dias, fora hoje.</p>`,'azure')}
   ${sec('Seus cards',`<span class="cnt">${st.nw+st.lr+st.yg+st.mt+st.su}</span>`,sStk(st)+'<p class="meta small">Jovens voltam em menos de 21 dias; maduros, em 21 dias ou mais (já estão bem guardados).</p>','mint')}
-  ${sec('Respostas','<span class="cnt">últimos 30 dias</span>',ans+'<button type="button" class="btn sm" data-act="stab" data-v="stats" style="margin-top:12px">'+ic('trend')+'Ver todas as estatísticas</button>','mint')}
+  ${sec('Respostas','<span class="cnt">últimos 30 dias</span>',ans+'<button type="button" class="btn sm mt-3" data-act="stab" data-v="stats">'+ic('trend')+'Ver todas as estatísticas</button>','mint')}
   ${sec('Mapa do ano','',heat,'mint','fspan')}
   </div></div>`;
  };
