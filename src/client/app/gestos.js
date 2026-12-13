@@ -5,7 +5,7 @@ import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
 import { hmBackToList, hmCloseViewer, hmHasOpenConv, hmViewerIsOpen } from './hermes.js';
-import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, payBill, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
+import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, payBill, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
 let sw=null,drag=null;
@@ -116,6 +116,78 @@ export function __init_gestos() {
  document.addEventListener('pointercancel',swEnd);
  document.addEventListener('click',e=>{const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}},true);
 
+ // FAB: toque longo (~450 ms) ou clique direito sempre abre o menu Criar completo, sem disparar o toque curto
+ const fabEl=$('.fab');
+ let fabLP=null,fabSkipUntil=0;
+ const clearFabLP=()=>{if(fabLP){clearTimeout(fabLP.t);fabLP=null}};
+ if(fabEl){
+  fabEl.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='mouse'&&e.button!==0)return;
+   if(!e.isPrimary||fabLP)return; // segundo dedo não reinicia o gesto do primeiro
+   fabSkipUntil=0;
+   const st={id:e.pointerId,x:e.clientX,y:e.clientY,fired:false,t:0};
+   st.t=setTimeout(()=>{
+    if(fabLP!==st||isLayerOpen())return;
+    st.fired=true;fabSkipUntil=Date.now()+700;
+    buzz(14);newMenu();
+   },450);
+   fabLP=st;
+  },{passive:true});
+  document.addEventListener('pointermove',e=>{
+   if(!fabLP||fabLP.fired||e.pointerId!==fabLP.id)return;
+   // arrastou o dedo: não é toque longo nem toque curto (o click que vier ao soltar é ignorado)
+   if(Math.hypot(e.clientX-fabLP.x,e.clientY-fabLP.y)>10){fabSkipUntil=Date.now()+700;clearFabLP()}
+  },{passive:true});
+  const endFabLP=e=>{
+   if(!fabLP||e.pointerId!==fabLP.id)return;
+   if(fabLP.fired)fabSkipUntil=Date.now()+500;
+   clearFabLP();
+  };
+  document.addEventListener('pointerup',endFabLP);
+  document.addEventListener('pointercancel',endFabLP);
+  // navegar (Voltar, troca de aba) ou sair da janela cancela um toque longo pendente
+  for(const ev of ['hashchange','popstate','blur'])addEventListener(ev,clearFabLP);
+  fabEl.addEventListener('contextmenu',e=>{
+   e.preventDefault();
+   const already=(fabLP&&fabLP.fired)||Date.now()<fabSkipUntil;
+   if(fabLP){clearTimeout(fabLP.t);fabLP.fired=true}
+   if(already)return;
+   fabSkipUntil=Date.now()+700;
+   buzz(14);newMenu();
+  });
+  fabEl.addEventListener('click',e=>{
+   if(Date.now()<fabSkipUntil){fabSkipUntil=0;e.preventDefault();e.stopPropagation()}
+  },true);
+ }
+
+ // FAB: some ao rolar para baixo e volta ao rolar para cima (só no celular <=760px)
+ const mainEl=$('#main');
+ let fabY=0,fabDown=0,fabUp=0,fabRaf=0;
+ const setFabHide=hide=>{
+  const root=document.documentElement;
+  if(root.classList.contains('fab-hide')===hide)return;
+  root.classList.toggle('fab-hide',hide);
+  syncChromeInert();
+ };
+ const resetFabScroll=()=>{fabY=mainEl?mainEl.scrollTop:0;fabDown=0;fabUp=0;setFabHide(false)};
+ if(mainEl){
+  mainEl.addEventListener('scroll',()=>{
+   if(fabRaf)return;
+   fabRaf=requestAnimationFrame(()=>{
+    fabRaf=0;
+    if(!matchMedia('(max-width:760px)').matches){
+     setFabHide(false);fabY=mainEl.scrollTop;fabDown=0;fabUp=0;return;
+    }
+    const y=Math.max(0,mainEl.scrollTop);
+    const maxS=Math.max(0,mainEl.scrollHeight-mainEl.clientHeight);
+    const dy=y-fabY;fabY=y;
+    if(y<40||maxS<=40||(maxS-y)<40){fabDown=0;fabUp=0;setFabHide(false);return}
+    if(dy>0){fabDown+=dy;fabUp=0;if(fabDown>24)setFabHide(true)}
+    else if(dy<0){fabUp+=-dy;fabDown=0;if(fabUp>12)setFabHide(false)}
+   });
+  },{passive:true});
+ }
+
  // detecta teclado virtual aberto (suporta resizes-visual e interactive-widget=resizes-content)
  let baseH=window.innerHeight,baseW=window.innerWidth;
  const syncKb=()=>{
@@ -126,6 +198,7 @@ export function __init_gestos() {
   }else if(window.innerHeight>baseH){baseH=window.innerHeight}
   const shrunk=(window.innerHeight-h>150)||(baseH-h>150);
   document.documentElement.classList.toggle('kb-open',focused&&shrunk);
+  if(!matchMedia('(max-width:760px)').matches)document.documentElement.classList.remove('fab-hide');
   syncChromeInert();
  };
  if(window.visualViewport)window.visualViewport.addEventListener('resize',syncKb);
@@ -133,7 +206,7 @@ export function __init_gestos() {
  document.addEventListener('focusin',()=>setTimeout(syncKb,60));
  document.addEventListener('focusout',()=>setTimeout(syncKb,60));
 
- addEventListener('hashchange',()=>{if(isLayerOpen())closeLayer(true);if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0},'page')});
+ addEventListener('hashchange',()=>{if(isLayerOpen())closeLayer(true);if(SQ)sClose(true);go(()=>{render();$('#main').scrollTop=0;resetFabScroll()},'page')});
  // botão/gesto Voltar e Avançar: fecha folha, visualizador, estudo ou tela interna mobile e limpa entradas fantasmas
  addEventListener('popstate',()=>{
   if(consumeExpectedBack(isStateLive)){

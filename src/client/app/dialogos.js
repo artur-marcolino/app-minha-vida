@@ -4,14 +4,15 @@ import { AUTO, autoCat, descKey, PFIX } from '../../shared/categorias.ts';
 import { $, addDays, brl, CATS, esc, pad, pl, reduce, today, uid, ym } from './base.js';
 
 export { AUTO, autoCat, PFIX };
-import { estela, ic, mascot, PREF, S, ui } from './identidade.js';
+import { estela, ic, mascot, PREF, ROUTES, S, ui } from './identidade.js';
 import { G, tools } from './google.js';
 import { B, pSkip, relTime } from './banco.js';
 import { save } from './armazenamento.js';
-import { billDue, buzz, hasEx } from './ajudantes.js';
+import { billDue, buzz, hasEx, route } from './ajudantes.js';
 import { openHabitForm } from './habitos.js';
 import { openCardForm } from './estudos-baralho.js';
-import { navHTML, render } from './zzz.js';
+import { newNote } from './comandos.js';
+import { render } from './zzz.js';
 
 /* ---------- dialogs and sheets ---------- */
 export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
@@ -131,17 +132,19 @@ export function syncChromeInert(){
  const layerOn=isLayerOpen();
  for(const sel of ['#main','.side']){const el=$(sel);if(el)el.inert=layerOn}
  const mobile=matchMedia('(max-width:760px)').matches;
+ const rootCl=document.documentElement.classList;
  const hideChrome=layerOn||(mobile&&(
-  document.documentElement.classList.contains('kb-open')||
-  document.documentElement.classList.contains('studying')||
+  rootCl.contains('kb-open')||
+  rootCl.contains('studying')||
   !!$('.notes.open,.hm-shell.open,#hm-viewer-modal')
  ));
- for(const sel of ['.tabbar','.fab']){
+ const hideFab=hideChrome||(mobile&&(rootCl.contains('fab-off')||rootCl.contains('fab-hide')));
+ for(const [sel,hide] of [['.tabbar',hideChrome],['.fab',hideFab]]){
   const el=$(sel);if(!el)continue;
-  el.inert=hideChrome;
+  el.inert=hide;
   const targets=sel==='.fab'?[el]:el.querySelectorAll('button,a');
   for(const b of targets){
-   if(hideChrome)b.setAttribute('tabindex','-1');
+   if(hide)b.setAttribute('tabindex','-1');
    else b.removeAttribute('tabindex');
   }
  }
@@ -286,25 +289,93 @@ export function backupDlg(){
  <textarea id="bk" rows="8" aria-label="Dados em texto">${esc(JSON.stringify(S))}</textarea>
  <div class="btns"><button type="button" class="btn" data-act="bkcopy">Copiar</button><button type="button" class="btn danger" data-act="bkload">Restaurar</button><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Backup');
 }
+// Ação contextual do botão + (FAB) por aba; null esconde o FAB na aba.
+export const FAB_ACOES={
+ hoje:{label:'Criar novo',run:()=>newMenu()},
+ tarefas:{label:'Nova tarefa',run:()=>openForm('tasks')},
+ financas:{label:'Novo lançamento',run:()=>openForm('tx')},
+ agenda:{label:'Novo compromisso',run:()=>openForm('events',null,{date:ui.sel||today()})},
+ notas:{label:'Nova nota',run:()=>newNote()},
+ habitos:{label:'Novo hábito',run:()=>openForm('habits')},
+ estudos:{label:()=>S.decks.length?'Novo card':'Novo baralho',run:()=>openForm('cards')},
+ hermes:null,
+ zzz:null
+};
+export function syncFab(r=route()){
+ const fab=$('.fab');if(!fab)return;
+ const cfg=Object.hasOwn(FAB_ACOES,r)?FAB_ACOES[r]:FAB_ACOES.hoje;
+ const off=!cfg;
+ document.documentElement.classList.toggle('fab-off',off);
+ if(!off){
+  const lbl=typeof cfg.label==='function'?cfg.label():cfg.label;
+  fab.setAttribute('aria-label',lbl);
+  fab.setAttribute('title',lbl);
+ }else{
+  fab.removeAttribute('title');
+ }
+}
+export function runFab(){
+ const r=route();
+ const cfg=Object.hasOwn(FAB_ACOES,r)?FAB_ACOES[r]:FAB_ACOES.hoje;
+ if(cfg&&cfg.run)cfg.run();
+}
 export function newMenu(){
  const T=[['tasks','Tarefa','tarefas','crimson'],['events','Compromisso','agenda','azure'],['tx','Gasto','financas','gold'],['note','Nota','notas','lav'],['habits','Hábito','habitos','cyan'],['bills','Conta fixa','bill','gold'],['cards','Card de estudo','estudos','mint']];
  $('#layer').innerHTML=sheet(`<h2>Criar</h2><div class="tiles">${T.map(([m,l,i,c])=>`<button type="button" class="tile" style="--c:var(--${c})" ${m==='note'?'data-act="newnote"':`data-act="new" data-mod="${m}"`}>${ic(i)}${l}</button>`).join('')}</div>`,'Criar');
 }
+const MORE_AREAS=[
+ ['hermes','Agente pessoal e planos de IA'],
+ ['notas','Anotações rápidas e grupos'],
+ ['habitos','Rotinas diárias, força e constância'],
+ ['estudos','Cards e revisão espaçada'],
+ ['zzz','Agentes, bateria, farm e sinais']
+];
 export function moreMenu(){
- const sy=$('#sync').lastElementChild.textContent;
- $('#layer').innerHTML=sheet(`<h2>Mais</h2><div class="menu">${navHTML(['hermes','notas','habitos','estudos','zzz'],false)}<button class="nv" type="button" data-act="prefs">${ic('hoje')}<span class="lb">Mascote e ajustes</span></button><button class="nv" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button><button class="nv" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup dos dados</span></button>${MV.canInstall()?`<button class="nv" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar no celular</span></button>`:''}</div><p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
+ const sy=$('#sync').lastElementChild.textContent,cur=route();
+ const areas=MORE_AREAS.map(([k,desc])=>{
+  const R=ROUTES.find(x=>x[0]===k);if(!R)return '';
+  return `<button class="nv mrow" type="button" data-act="go" data-r="${k}" style="--c:var(--${R[2]})"${k===cur?' aria-current="page"':''}>${ic(k)}<span class="mtxt"><span class="lb">${R[1]}</span><span class="msub">${desc}</span></span></button>`;
+ }).join('');
+ $('#layer').innerHTML=sheet(`<h2>Mais</h2>
+ <div class="mgroup"><div class="msec">Áreas</div><div class="menu">${areas}</div></div>
+ <div class="mgroup"><div class="msec">Ferramentas</div><div class="menu">
+  <button class="nv mrow" type="button" data-act="import">${ic('imp')}<span class="mtxt"><span class="lb">Importar extrato</span><span class="msub">Arquivos OFX ou CSV do banco</span></span></button>
+  <button class="nv mrow" type="button" data-act="backup">${ic('bk')}<span class="mtxt"><span class="lb">Backup</span><span class="msub">Exportar ou restaurar seus dados</span></span></button>
+ </div></div>
+ <div class="mgroup"><div class="msec">App</div><div class="menu">
+  <button class="nv mrow" type="button" data-act="prefs">${ic('ajustes')}<span class="mtxt"><span class="lb">Mascote e ajustes</span><span class="msub">Aparência, dados e conta</span></span></button>
+  ${MV.canInstall()?`<button class="nv mrow" type="button" data-act="install">${ic('plus')}<span class="mtxt"><span class="lb">Instalar o app</span><span class="msub">Atalho na tela inicial</span></span></button>`:''}
+ </div></div>
+ <p class="meta" style="margin:0 10px">${esc(sy)}</p>`,'Mais');
 }
 export function prefsDlg(){
- const sy=$('#sync').lastElementChild.textContent;
+ const sy=$('#sync').lastElementChild.textContent,email=(MV.me()||{}).email||'';
  $('#layer').innerHTML=sheet(`<h2>Mascote e ajustes</h2>
- <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua mascote">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta" style="margin:4px 0 0">${PREF.img?'Aparece no topo do Hoje. Fica salva só na sua conta.':'A estrela do estandarte, mascote do app. Você pode trocar por uma imagem sua; ela fica salva só na sua conta.'}</p>
- <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" accept="image/png,image/jpeg,image/webp" style="position:absolute;opacity:0;width:1px;height:1px">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
- <div class="prow"><span>Sincronização</span><span>${esc(sy)}</span></div>
- <div class="prow"><span>Google Agenda</span><span>${G.st==='ok'?'conectado':G.st==='off'?'indisponível':G.st==='ask'?'<button type="button" class="btn sm" data-act="gask">Conectar</button>':'com aviso'}</span></div>
- <div class="prow"><span>Banco (Pluggy)</span><span>${B.at?'sincronizado '+relTime(B.at):'ainda não sincronizado'}</span></div>
- <div class="prow"><span>Conta</span><span>${esc((MV.me()||{}).email||'')}</span></div>
- <div class="btns">${MV.canInstall()?'<button type="button" class="btn" data-act="install">Instalar app</button>':''}<button type="button" class="btn" data-act="logout">Sair da conta</button><button type="button" class="btn" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">Sair de todos os aparelhos</button></div>
- <div class="btns"><button type="button" class="btn" data-act="backup">${ic('bk')}Backup</button><button type="button" class="btn" data-act="import">${ic('imp')}Importar extrato</button>${hasEx()?'<button type="button" class="btn danger" data-act="clearex">Apagar exemplos</button>':''}<span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Mascote e ajustes');
+ <div class="mgroup"><div class="msec">Aparência</div>
+  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua mascote">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta" style="margin:4px 0 0">${PREF.img?'Aparece no topo do Hoje. Fica salva só na sua conta.':'A estrela do estandarte, mascote do app. Você pode trocar por uma imagem sua; ela fica salva só na sua conta.'}</p>
+  <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" accept="image/png,image/jpeg,image/webp" style="position:absolute;opacity:0;width:1px;height:1px">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
+ </div>
+ <div class="mgroup"><div class="msec">Dados</div>
+  <div class="pinfo">
+   <div class="prow"><span>Sincronização</span><span>${esc(sy)}</span></div>
+   <div class="prow"><span>Google Agenda</span><span>${G.st==='ok'?'conectado':G.st==='off'?'indisponível':G.st==='ask'?'<button type="button" class="btn sm" data-act="gask">Conectar</button>':'com aviso'}</span></div>
+   <div class="prow"><span>Banco (Pluggy)</span><span>${B.at?'sincronizado '+relTime(B.at):'ainda não sincronizado'}</span></div>
+  </div>
+  <div class="menu">
+   <button class="nv mrow" type="button" data-act="backup">${ic('bk')}<span class="mtxt"><span class="lb">Backup e exportar</span><span class="msub">Copiar ou restaurar seus dados</span></span></button>
+   <button class="nv mrow" type="button" data-act="import">${ic('imp')}<span class="mtxt"><span class="lb">Importar extrato</span><span class="msub">Arquivos OFX ou CSV do banco</span></span></button>
+   ${hasEx()?`<button class="nv mrow danger" type="button" data-act="clearex">${ic('trash')}<span class="mtxt"><span class="lb">Apagar exemplos</span><span class="msub">Remove os dados de demonstração</span></span></button>`:''}
+  </div>
+ </div>
+ <div class="mgroup"><div class="msec">Conta</div>
+  ${email?`<div class="pinfo"><div class="prow"><span>E-mail</span><span>${esc(email)}</span></div></div>`:''}
+  <div class="menu">
+   ${MV.canInstall()?`<button class="nv mrow" type="button" data-act="install">${ic('plus')}<span class="mtxt"><span class="lb">Instalar o app</span><span class="msub">Atalho na tela inicial</span></span></button>`:''}
+   <button class="nv mrow" type="button" data-act="logout">${ic('logout')}<span class="mtxt"><span class="lb">Sair da conta</span><span class="msub">Encerra a sessão neste aparelho</span></span></button>
+   <button class="nv mrow danger" type="button" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">${ic('logout')}<span class="mtxt"><span class="lb">Sair de todos os aparelhos</span><span class="msub">Encerra a sessão em qualquer aparelho</span></span></button>
+  </div>
+ </div>
+ <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Mascote e ajustes');
 }
 export function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const Z=320,c=document.createElement('canvas');c.width=Z;c.height=Z;const x=c.getContext('2d'),s=Math.max(Z/img.width,Z/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(Z-w)/2,h>Z?-(h-Z)*.06:(Z-h)/2,w,h);URL.revokeObjectURL(u);let d=c.toDataURL('image/webp',.84);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 

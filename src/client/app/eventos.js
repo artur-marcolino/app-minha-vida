@@ -14,7 +14,7 @@ import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from 
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
 import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
-import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, scrollFormErr, sheet, shrink, toast } from './dialogos.js';
+import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 
 /* ---------- events ---------- */
@@ -63,6 +63,7 @@ export function __init_eventos() {
   if(a==='close'&&b.classList.contains('ov')&&e.target!==b)return;
   if(a==='go'){if($('#layer').innerHTML)goHash(b.dataset.r);else location.hash=b.dataset.r;return}
   if(a==='more')return moreMenu();
+  if(a==='fab')return runFab();
   if(a==='newmenu')return newMenu();
   if(a==='cmdk')return cmdk();
   if(a==='ckrun')return ckRun(+b.dataset.i);
@@ -147,7 +148,7 @@ export function __init_eventos() {
   if(a==='backup')return backupDlg();
   if(a==='gask'){MV.login();return}
   if(a==='logout')return MV.logout();
-  if(a==='logoutall'){const b=e.target.closest('[data-act]');if(b.dataset.armed){MV.logout(true);return}b.dataset.armed='1';const t=b.textContent;b.textContent='Toque de novo para sair de todos';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t;b.classList.remove('danger')}},4000);return}
+  if(a==='logoutall'){const lb=b.querySelector('.lb')||b;if(b.dataset.armed){MV.logout(true);return}b.dataset.armed='1';const t=lb.textContent,wasDanger=b.classList.contains('danger');lb.textContent='Toque de novo para sair de todos';b.classList.add('danger');buzz(8);setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;lb.textContent=t;if(!wasDanger)b.classList.remove('danger')}},4000);return}
   if(a==='install')return MV.install().then(r=>{if(r==='ios')toast('No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.')});
   if(a==='gview'){const ev=G.ev.find(x=>x.id===id);if(!ev)return;
    const ro=ev.canEdit?'':'disabled';

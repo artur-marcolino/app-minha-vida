@@ -9,7 +9,7 @@ import { V } from './telas.js';
 import { drawHab } from './habitos.js';
 import { drawStudy } from './estudos-pagina.js';
 import { dl } from './estudos-baralho.js';
-import { sheet, syncChromeInert, toast } from './dialogos.js';
+import { sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
 
 /* ---------- Zenless Zone Zero (ZZZ) ---------- */
 const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
@@ -1074,6 +1074,8 @@ export function render(){
  if(r==='habitos')requestAnimationFrame(drawHab);
  if(r==='estudos')requestAnimationFrame(drawStudy);
  if(r==='zzz')zStartTick();else clearInterval(zTick);
+ if(routeChanged)document.documentElement.classList.remove('fab-hide');
+ syncFab(r);
  syncChromeInert();
  if(keep&&$('#'+keep))$('#'+keep).focus();
 }

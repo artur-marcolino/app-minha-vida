@@ -21,7 +21,7 @@ function cmdItems(q){
  base.push({t:'Nova nota',i:'notas',run:newNote},{t:'Novo card de estudo',i:'estudos',run:()=>openCardForm()},{t:'Estudar agora',i:'estudos',sub:'Estudos',run:()=>{closeLayer();sOpen('all')}},{t:'Estatísticas de estudo',i:'trend',sub:'Estudos',run:()=>{ui.est='stats';if(route()!=='estudos')goHash('estudos');else{closeLayer();render()}}},{t:'Importar cards',i:'imp',sub:'Estudos',run:()=>sImport()},{t:'Equipes e Farm (ZZZ)',i:'zzz',sub:'ZZZ',run:()=>{zUi.tab='equipes';if(route()!=='zzz')goHash('zzz');else{closeLayer();render()}}},{t:'Sincronizar HoYoLAB (ZZZ)',i:'sync',sub:'ZZZ',run:()=>{if(route()!=='zzz')goHash('zzz');else closeLayer();zSyncNow()}});
  if(ZD.st==='idle')zInit();
  if((MV.me()||{}).bank)base.push({t:'Sincronizar banco',i:'sync',run:()=>{closeLayer();pSync(true)}});
- base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Mascote e ajustes',i:'hoje',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
+ base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Mascote e ajustes',i:'ajustes',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
  const nav=ROUTES.map(([k,l])=>({t:'Ir para '+l,i:k,sub:'Área',run:()=>goHash(k)}));
  let all=[...base,...nav];
  if(!nq)return all;
