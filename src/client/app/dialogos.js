@@ -374,7 +374,7 @@ export function gavetaMenu(){
  const syOk=!!(syEl&&syEl.classList.contains('ok'));
  $('#layer').innerHTML=sheet(`
   <div class="gav-head">${marca(20)}<span class="marca-txt">Minha Vida</span></div>
-  <button class="gav-hm" type="button" data-act="hmnewgo">Nova conversa com o Hermes</button>
+  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com o Hermes">Nova conversa</button>
   <nav class="nav" aria-label="Áreas">${navHTML(ROUTES.map(x=>x[0]),false)}</nav>
   <div class="gav-tools">${gavetaToolsHTML(false)}</div>
   <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav');

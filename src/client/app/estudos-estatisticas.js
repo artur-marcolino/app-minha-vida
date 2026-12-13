@@ -41,7 +41,7 @@ function sStack(rows,lbl,aria){
 }
 const stRows=(L,tot)=>`<div class="wdl sans30">${L.map(([l,v,c])=>`<div class="wdr" style="--c:var(--${c||'mint'})"><span class="k">${l}</span><span class="hbar"><i style="width:${tot?(v/tot*100).toFixed(1):0}%"></i></span><b>${v} <span class="of">${tot?Math.round(v/tot*100):0}%</span></b></div>`).join('')}</div>`;
 export let SRET=null;
-const sRing=(p,l)=>{const C=2*Math.PI*26;return `<div class="ring" role="img" aria-label="${p==null?'Sem respostas':Math.round(p*100)+'% '+l}"><svg viewBox="0 0 64 64" width="72" height="72"><circle cx="32" cy="32" r="26" class="rt"/><circle cx="32" cy="32" r="26" class="rp" stroke-dasharray="${((p||0)*C).toFixed(1)} ${C.toFixed(1)}"/><path d="${sp(32,32,10)}" class="rs${p!=null&&p>=.9?' full':''}"/></svg><span><b>${p==null?'—':Math.round(p*100)+'%'}</b> ${l}</span></div>`};
+const sRing=(p,l)=>{const C=2*Math.PI*26;return `<div class="ring" role="img" aria-label="${p==null?'Sem respostas':Math.round(p*100)+'% '+l}"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="26" class="rt"/><circle cx="32" cy="32" r="26" class="rp" stroke-dasharray="${((p||0)*C).toFixed(1)} ${C.toFixed(1)}"/></svg><span><b>${p==null?'—':Math.round(p*100)+'%'}</b> ${l}</span></div>`};
 export function sStats(){
  const per=SPER.some(p=>p[0]===String(ui.ssp))?String(ui.ssp):'30',k=S.decks.some(d=>d.id===ui.ssd)?ui.ssd:'',dk=k?S.decks.find(d=>d.id===k):null;
  const t=sday(),first=S.revlog.reduce((m,e)=>(!k||e.k===k)&&e.d<m?e.d:m,t);
@@ -60,7 +60,7 @@ export function sStats(){
  const kpi=`<section class="card fspan hsum ssum sst" style="--c:var(--mint)">${sRing(ret??all,ret!=null?'de acertos nas revisões':'de acertos')}
   <div class="figs"><div class="fig"><div class="k">Acertos em tudo</div><div class="v">${sPct(all)}</div></div><div class="fig"><div class="k">Respostas</div><div class="v">${A.n}</div></div><div class="fig"><div class="k">Tempo estudando</div><div class="v">${A.n?sTime(A.t):'—'}</div></div>
   <div class="fig"><div class="k">Por card</div><div class="v">${A.n?Math.round(A.t/A.n/1000)+' s':'—'}</div></div><div class="fig"><div class="k">Cards novos</div><div class="v">${A.nw}</div></div><div class="fig"><div class="k">Dias estudados</div><div class="v">${sd}<span class="of"> de ${span}</span></div></div><div class="fig"><div class="k">Comparado a antes</div><div class="v">${pret==null?'—':`<span class="sdl ${dlt>0?'up':dlt<0?'dn':''}">${dlt>0?'+':''}${dlt} p.p.</span>`}</div></div><div class="fig"><div class="k">Sequência</div><div class="v">${streak}<span class="of"> · recorde ${best}</span></div></div></div>
-  <p class="hins">${mascot(ret==null||ret>=goal-.02?'happy':'worried',40)}<span>${esc(say)}</span></p></section>`;
+  <p class="hins"><span>${esc(say)}</span></p></section>`;
  /* ao longo do tempo */
  const B=sBk(from,t),agg=B.map(b=>{const o={n:0,nw:0,rv:0,rok:0};for(let d=b.a;d<=b.b;d=addDays(d,1)){const x=A.days.get(d);if(x){o.n+=x.n;o.nw+=x.nw;o.rv+=x.rv;o.rok+=x.rok}}return o});
  const pts=B.map((b,i)=>({d:b.a,l:b.l,v:agg[i].rv?agg[i].rok/agg[i].rv:null,n:agg[i].rv,ok:agg[i].rok})).filter(p=>p.v!=null);

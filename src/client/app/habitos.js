@@ -211,20 +211,41 @@ const hAllDone=()=>{const t=today(),L=hAct().filter(h=>hDue(h,t));return L.lengt
 function hDayStat(L,ST,d){let du=0,dn=0;for(const h of L){if(d<ST.get(h))continue;const ok=hDone(h,d);if(h.freq==='w'){if(ok){du++;dn++}continue}if(!hSched(h,d))continue;du++;if(ok)dn++}return [dn,du]}
 
 /* ---------- hábitos: pedaços da tela ---------- */
+const hCheckSvg='<svg viewBox="0 0 24 24" class="h-chk-ic" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>';
+const hMinusSvg='<svg viewBox="0 0 24 24" class="h-pm-ic" aria-hidden="true"><path d="M6 12h12"/></svg>';
+const hPlusSvg='<svg viewBox="0 0 24 24" class="h-pm-ic" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
+const hIsTime=h=>/^(min|mins|minuto|minutos|h|hr|hrs|hora|horas|seg|segs|segundo|segundos)$/i.test(String(h.unit||'').trim());
+function hRingSvg(p,done){
+ const C=100.53,dash=(Math.min(100,Math.max(0,p))/100*C).toFixed(1);
+ return `<svg viewBox="0 0 40 40" class="h-ring${done?' on':''}" aria-hidden="true"><circle cx="20" cy="20" r="16" class="h-rt"/><circle cx="20" cy="20" r="16" class="h-rp" stroke-dasharray="${dash} ${C}"/>${done?'<path d="M14.5 20.4l3.6 3.6 7.4-7.8" class="h-rc"/>':''}</svg>`;
+}
 function hItem(h,compact){
- const t=today(),done=hDone(h,t),g=hGoal(h),raw=hRaw(h,t),st=hStreak(h),miss=hMissed(h),p=Math.round(hVal(h,t)*100),sub=[];
- if(g)sub.push(`${raw} de ${g}${hUnit(h)}`);
- if(h.freq==='w'){const c=wkCount(h,wkStart(t));sub.push(c>=hN(h)?`meta da semana batida (${c}/${hN(h)})`:`${c} de ${hN(h)} nesta semana`)}
- if(st)sub.push(`${hStrTxt(h,st)} ${hSeg(h,st)}`);
- else if(!compact&&h.cue)sub.push('depois de '+esc(h.cue));
- if(!sub.length)sub.push(done?'feito hoje':'comece hoje');
- return `<div class="hck${done?' on':''}" style="--c:var(--${hc(h)})"><button type="button" class="hq" style="--p:${p}" data-act="hdo" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar hoje':'marcar como feito hoje'}">${hIco(h)}</button>
- <button type="button" class="link grow" data-act="hopen" data-id="${h.id}"><span class="ttl">${esc(h.name)}</span><span class="meta">${sub.join(' · ')}</span>${g?`<span class="hbar"><i style="width:${p}%"></i></span>`:''}</button>
- ${miss?'<span class="chip due" title="Ficou sem fazer no último dia previsto">não falhe 2×</span>':''}${g?`<div class="hpm"><button type="button" data-act="hinc" data-id="${h.id}" data-v="-1" aria-label="${esc(h.name)}: menos 1" ${raw?'':'disabled'}>−</button><button type="button" data-act="hinc" data-id="${h.id}" data-v="1" aria-label="${esc(h.name)}: mais 1">+</button></div>`:''}</div>`;
+ const t=today(),done=hDone(h,t),g=hGoal(h),raw=hRaw(h,t),miss=hMissed(h),p=Math.round(hVal(h,t)*100);
+ const isTime=g>0&&hIsTime(h),isDots=g>0&&!isTime&&g<=12;
+ let meta='';
+ if(g)meta=`${raw} de ${g}${hUnit(h)}`;
+ else if(h.freq==='w'){const c=wkCount(h,wkStart(t));meta=c>=hN(h)?`${c} de ${hN(h)} na semana`:`${c} de ${hN(h)} nesta semana`}
+ else meta=done?'feito hoje':'ainda não';
+ if(miss)meta+=` · <span class="h-miss">não falhe 2×</span>`;
+ const prog=isDots?`<span class="h-dots" aria-hidden="true">${Array.from({length:g},(_,i)=>`<i class="${i<raw?(done?'on gold':'on'):''}"></i>`).join('')}</span>`
+  :g?`<span class="hbar${done?' on':''}"><i style="width:${p}%"></i></span>`:'';
+ let ctrl='';
+ if(!g){
+  ctrl=`<button type="button" class="hq hq-bool${done?' on':''}" data-act="hdo" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar hoje':'marcar como feito hoje'}">${done?hCheckSvg:''}</button>`;
+ }else if(isTime){
+  ctrl=`<div class="h-ctrls">${raw>0&&!done?`<button type="button" class="h-step" data-act="hinc" data-id="${h.id}" data-v="-1" aria-label="${esc(h.name)}: menos 1">${hMinusSvg}</button>`:''}${!done?`<button type="button" class="h-step" data-act="hinc" data-id="${h.id}" data-v="1" aria-label="${esc(h.name)}: mais 1">${hPlusSvg}</button>`:''}<button type="button" class="hq hq-ring${done?' on':''}" data-act="hdo" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar hoje':'marcar meta completa'}">${hRingSvg(p,done)}</button></div>`;
+ }else if(done){
+  ctrl=`<button type="button" class="hq hq-done on" data-act="hdo" data-id="${h.id}" aria-pressed="true" aria-label="${esc(h.name)}: desmarcar hoje">${hCheckSvg}</button>`;
+ }else{
+  ctrl=`<div class="h-ctrls">${raw>0?`<button type="button" class="h-step" data-act="hinc" data-id="${h.id}" data-v="-1" aria-label="${esc(h.name)}: menos 1">${hMinusSvg}</button>`:''}<button type="button" class="h-step h-plus" data-act="hinc" data-id="${h.id}" data-v="1" aria-label="${esc(h.name)}: mais 1">${hPlusSvg}</button></div>`;
+ }
+ return `<div class="hck${done?' on':''}${compact?' compact':''}" data-htype="${!g?'bool':isTime?'time':isDots?'dots':'bar'}">
+ <button type="button" class="link grow h-main" data-act="hopen" data-id="${h.id}"><span class="h-top"><span class="ttl">${esc(h.name)}</span><span class="meta">${meta}</span></span>${prog}</button>
+ ${ctrl}</div>`;
 }
 export function hToday(compact){
  const L=hAct(),t=today();
- if(!L.length)return empty('Nenhum hábito ainda. Crie um e acompanhe sua evolução.');
+ if(!L.length)return '<p class="meta hoff">Nenhum hábito ainda.</p>';
  const on=L.filter(h=>hSched(h,t)),off=L.filter(h=>!hSched(h,t));
  const groups=['m','t','n',''].map(p=>[p,on.filter(h=>(h.part||'')===p)]).filter(g=>g[1].length),multi=groups.length>1&&!compact;
  return `<div class="hlist">${groups.map(([p,l])=>(multi?`<h3 class="hgrp">${HPART[p]}</h3>`:'')+l.map(h=>hItem(h,compact)).join('')).join('')}${!on.length?'<p class="meta hoff">Nenhum hábito previsto para hoje.</p>':''}${off.length?`<p class="meta hoff">Folga hoje: ${off.map(h=>esc(h.name)).join(', ')}</p>`:''}</div>`;
@@ -232,10 +253,10 @@ export function hToday(compact){
 const hCellCls=(h,d,st,t)=>{const v=hVal(h,d);return v>=1?'on':v>0?'part':d>t?'fut':!hSched(h,d)?'off':d<st?'pre':d===t?'':'miss'};
 function hWeek(L){
  const t=today(),days=Array.from({length:7},(_,i)=>addDays(t,i-6));
- const head=`<div class="wkr wkh" aria-hidden="true"><span class="wkh-sp"></span><div class="wkcells">${days.map(d=>`<span class="wkc${d===t?' today':''}"><b>${WD1[parse(d).getDay()]}</b>${parse(d).getDate()}</span>`).join('')}</div><span class="wkh-sp"></span></div>`;
+ const head=`<div class="wkr wkh" aria-hidden="true"><span class="wkh-sp"></span><div class="wkcells">${days.map(d=>`<span class="wkc${d===t?' today':''}">${WD1[parse(d).getDay()]}</span>`).join('')}</div></div>`;
  return `<div class="wkg">${head}${L.map(h=>{
-  const st=hStart(h),c=days.filter(d=>hDone(h,d)).length,goal=h.freq==='w'?hN(h):Math.max(1,days.filter(d=>d>=st&&hSched(h,d)).length);
-  return `<div class="wkr" style="--c:var(--${hc(h)})"><div class="wkr-head"><button type="button" class="link wkn" data-act="hopen" data-id="${h.id}" title="${esc(h.name)}">${hIco(h)}<span class="ttl">${esc(h.name)}</span></button><span class="wkt${c>=goal?' ok':''}">${c}/${goal}</span></div><div class="wkcells">${days.map(d=>{const cls=hCellCls(h,d,st,t),v=hVal(h,d);
+  const st=hStart(h);
+  return `<div class="wkr"><button type="button" class="link wkn" data-act="hopen" data-id="${h.id}" title="${esc(h.name)}"><span class="ttl">${esc(h.name)}</span></button><div class="wkcells">${days.map(d=>{const cls=hCellCls(h,d,st,t),v=hVal(h,d);
    return `<button type="button" class="cell ${cls}${d===t?' today':''}" style="--p:${Math.round(v*100)}" data-act="hlog" data-id="${h.id}" data-d="${d}" ${d>t?'disabled':''} aria-pressed="${v>=1}" aria-label="${esc(h.name)}, ${SEM[parse(d).getDay()]} ${fdate(d)}${v>=1?': feito':v>0?': parcial':cls==='off'?': folga':''}"></button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
 function hWdays(L,weeks=12){
@@ -268,10 +289,11 @@ function hCard(h,x){
  <span class="meta hcf">${x.st?`${hStrTxt(h,x.st)} ${hSeg(h,x.st)}`:'Sem sequência agora'}${x.rate!=null?' · constância '+hpc(x.rate):''}</span></button>`;
 }
 function hEmpty(){
- return `<section class="card hnew" style="--c:var(--cyan)"><div class="ch"><h2>Comece seu primeiro hábito</h2></div>
- <ul class="htips"><li><span><b>Comece pequeno.</b> Uma versão de 2 minutos já conta; no começo, aparecer importa mais do que fazer muito.</span></li><li><span><b>Ligue a algo que você já faz.</b> “Depois de tomar café, eu vou ler uma página.”</span></li><li><span><b>Nunca falhe duas vezes.</b> Um dia perdido não apaga nada; o que pesa é a repetição.</span></li></ul>
- <p class="meta">Escolha um modelo ou crie o seu:</p><div class="chips">${HTPL.map((x,i)=>`<button type="button" class="chip" data-act="hnewt" data-i="${i}">${hSvg(x.icon)}${x.name}</button>`).join('')}</div>
- <div><button type="button" class="btn pri" data-act="new" data-mod="habits">${ic('plus')}Criar hábito</button></div></section>`;
+ return `<section class="card hnew hab-empty">
+ <h2 class="hab-empty-t">Comece seu primeiro hábito</h2>
+ <p class="meta m0">Uma versão de dois minutos já conta. Ligue a algo que você já faz todos os dias.</p>
+ <div class="chips">${HTPL.map((x,i)=>`<button type="button" class="chip" data-act="hnewt" data-i="${i}">${hSvg(x.icon)}${x.name}</button>`).join('')}</div>
+ <div><button type="button" class="btn hab-outline" data-act="new" data-mod="habits">${ic('plus')}Criar hábito</button></div></section>`;
 }
 function hInsight(L,stats,due,dn){
  if(due.length&&dn===due.length)return ['proud','Dia completo: todos os hábitos de hoje feitos. É assim que eles ficam fortes.'];
@@ -350,18 +372,23 @@ export function hSet(h,d,v,el){
  if(v>0)h.log[d]=hGoal(h)?v:true;else delete h.log[d];
  delete h.ex;save('habits');
  const now=hDone(h,d);
+ if(el&&el.classList){
+  const row=el.closest('.hck');
+  if(now&&!was){el.classList.add('on','h-settle');if(row)row.classList.add('on')}
+  else if(!now&&was){el.classList.remove('on','h-settle');if(row)row.classList.remove('on')}
+ }
  if(now&&!was){
-  buzz(8);burst(el,getComputedStyle(document.documentElement).getPropertyValue('--'+hc(h)).trim()||'#8fe6f2',8);
+  buzz(8);
   if(d===t){
    const st=hStreak(h),M=h.freq==='w'?[2,4,8,12,26,52]:h.freq==='s'?[5,10,20,30,50,100]:[3,7,14,21,30,50,66,100,200,365];
    const fresh=h.freq!=='w'||wkCount(h,wkStart(t))===hN(h);let msg='';
-   if(fresh&&M.includes(st))msg=st===66&&h.freq!=='w'?`66 seguidos de ${h.name}: a média para um hábito ficar automático!`:`${hStrTxt(h,st)} ${hSeg(h)} de ${h.name}. Que constelação!`;
+   if(fresh&&M.includes(st))msg=st===66&&h.freq!=='w'?`66 seguidos de ${h.name}: a média para um hábito ficar automático!`:`${hStrTxt(h,st)} ${hSeg(h)} de ${h.name}.`;
    else if(!wasAll&&hAllDone())msg='Dia completo! Todos os hábitos de hoje feitos.';
    if(msg)setTimeout(()=>toast(msg,null,'proud'),300);
   }
  }else if(v>0)buzz(5);
  if($('.hdet'))hRefresh();
- softRender(now&&!was?160:0);
+ softRender(now&&!was?220:0);
 }
 /* ---------- hábito: criar e editar ---------- */
 export function openHabitForm(id,preset,back){
@@ -424,15 +451,14 @@ export function hTpl(f,x){
 export function __init_habitos() {
  V.habitos=()=>{
   const L=hAct(),A=S.habits.filter(h=>h.arch),t=today();
-  const btn=`<button class="btn pri dk" data-act="new" data-mod="habits">${ic('plus')}Hábito</button>`;
+  const btn=`<button class="btn dk hab-outline" data-act="new" data-mod="habits">${ic('plus')}Novo hábito</button>`;
   const arch=A.length?`<div class="harch"><button type="button" class="btn sm" data-act="harchs" aria-expanded="${!!ui.harch}">${ui.harch?'Esconder arquivados':'Arquivados ('+A.length+')'}</button>${ui.harch?`<div class="hcards">${A.map(h=>hCard(h)).join('')}</div>`:''}</div>`:'';
-  if(!L.length){HABV=null;return `<div class="wrap">${ph('Hábitos','Crie, acompanhe e veja seus hábitos ficarem mais fortes.',btn)}${hEmpty()}${arch?`<section class="card mt-4" style="--c:var(--cyan)">${arch}</section>`:''}</div>`}
+  if(!L.length){HABV=null;return `<div class="wrap hab-page">${ph('Hábitos','Pequenas repetições constroem o que fica.',btn)}${hEmpty()}${arch?`<section class="hab-sec">${arch}</section>`:''}</div>`}
   const ser=new Map(L.map(h=>[h,hCached(h,'sc',()=>hScores(h))])),ST=new Map(L.map(h=>[h,hStart(h)]));
   const stats=L.map(h=>{const s=ser.get(h);return {h,sc:s.length?s[s.length-1].v:0,st:hCached(h,'st',()=>hStreak(h)),rate:hCached(h,'rate',()=>hRate(h))}});
   const due=L.filter(h=>hDue(h,t)),dn=due.filter(h=>hDone(h,t)).length;
   const avg=stats.reduce((a,x)=>a+x.sc,0)/L.length,rs=stats.filter(x=>x.rate!=null),rate=rs.length?rs.reduce((a,x)=>a+x.rate,0)/rs.length:null;
   const m0=ym(t)+'-01';let mon=0;for(const h of L)for(const k in h.log||{})if(k>=m0&&k<=t&&hDone(h,k))mon++;
-  const [mood,ins]=hInsight(L,stats,due,dn);
   /* força média por dia nos últimos 90 dias (só conta hábitos que já existiam no dia) */
   const allK=L.map(h=>h.id+hSig(h)).join('#');
   if(hMemoAll.k!==allK){
@@ -443,17 +469,20 @@ export function __init_habitos() {
   const {pts,hh}=hMemoAll.v;
   HABV={pts,marks:L.map(h=>({d:ST.get(h),label:esc(h.name)+' começou',icon:HI[hIc(h)][3]})).filter(m=>m.d>pts[0]?.d&&m.d<=t)};
   const [heat,act,perf]=hh;
-  const sum=`<section class="card fspan hsum" style="--c:var(--cyan)">${ring(dn,due.length,'hábitos',0)}
-   <div class="figs"><div class="fig"><div class="k">Hoje</div><div class="v">${dn}<span class="of">/${due.length}</span></div></div><div class="fig"><div class="k">Força média</div><div class="v">${hpc(avg)}</div></div><div class="fig"><div class="k">Constância 30 dias</div><div class="v">${rate==null?'—':hpc(rate)}</div></div><div class="fig"><div class="k">Feitos no mês</div><div class="v">${mon}</div></div></div>
-   <p class="hins">${mascot(mood,40)}<span>${esc(ins)}</span></p></section>`;
-  return `<div class="wrap">${ph('Hábitos','Marque o que fez hoje e acompanhe cada hábito ficando mais forte.',btn)}<div class="fgrid hub">${sum}
-  ${sec('Hoje',`<span class="cnt">${dn} de ${due.length}</span>`,hToday(false),'cyan')}
-  ${sec('Últimos 7 dias','',hWeek(L)+'<p class="meta small">Toque num dia para marcar ou desmarcar.</p>','cyan')}
-  ${sec('Evolução','<span class="cnt">força média, 90 dias</span>',(pts.length>1?'<div class="chart hchart" id="hch"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>')+'<p class="meta small">A força sobe a cada vez que você faz e cai devagar quando falha: um dia perdido não zera nada. O + marca quando um hábito novo começou (ele entra do zero e puxa a média).</p>','cyan')}
-  ${sec('Dias da semana','<span class="cnt">últimas 12 semanas</span>',hWdays(L),'cyan')}
-  ${sec('Mapa do ano','',heat.replace('<div class="hleg" aria-hidden="true">',`<div class="hleg"><span class="hls">${act} ${pl(act,'dia com hábito feito','dias com hábito feito')} · ${perf} ${pl(perf,'dia completo','dias completos')}</span><span aria-hidden="true" class="hlk">`).replace('Mais</div></div>','Mais</span></div></div>'),'cyan','fspan')}
-  ${sec('Seus hábitos',`<span class="cnt">${L.length}</span>`,`<div class="hcards">${stats.map(x=>hCard(x.h,x)).join('')}</div>${arch}`,'cyan','fspan')}
-  </div></div>`;
+  const dayNm=up1(SEM[parse(t).getDay()]);
+  const sub=`${dayNm} · ${dn} de ${due.length} ${pl(dn,'feito','feitos')}`;
+  return `<div class="wrap hab-page">${ph('Hábitos',sub,btn)}
+  <section class="hab-sec hab-today" aria-label="Hábitos de hoje">${hToday(false)}</section>
+  <section class="hab-sec hab-week" aria-label="Últimos 7 dias"><h2 class="hab-h2">Últimos 7 dias</h2>${hWeek(L)}</section>
+  <details class="hab-more" id="hab-more"><summary><span>Evolução e histórico</span><span class="meta">força ${hpc(avg)}${rate!=null?' · 30 dias '+hpc(rate):''} · ${mon} no mês</span></summary>
+   <div class="hab-more-body">
+    <div class="hab-block"><h3 class="hab-h2">Evolução (90 dias)</h3>${pts.length>1?'<div class="chart hchart" id="hch"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>'}</div>
+    <div class="hab-block"><h3 class="hab-h2">Dias da semana</h3>${hWdays(L)}</div>
+    <div class="hab-block"><h3 class="hab-h2">Mapa do ano</h3>${heat.replace('<div class="hleg" aria-hidden="true">',`<div class="hleg"><span class="hls">${act} ${pl(act,'dia com hábito feito','dias com hábito feito')} · ${perf} ${pl(perf,'dia completo','dias completos')}</span><span aria-hidden="true" class="hlk">`).replace('Mais</div></div>','Mais</span></div></div>')}</div>
+    ${arch}
+   </div>
+  </details></div>`;
  };
  addEventListener('resize',()=>{clearTimeout(habRT);habRT=setTimeout(()=>{if(route()==='habitos')drawHab();drawHabD()},150)});
+ document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='hab-more'&&e.target.open)requestAnimationFrame(drawHab)},true);
 }

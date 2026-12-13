@@ -181,10 +181,10 @@ export function invSec(){
  loadRates();
  const tot=L.reduce((a,x)=>a+(+x.valor||0),0),ap=L.filter(x=>x.aplicado!=null),gan=ap.reduce((a,x)=>a+x.valor-x.aplicado,0),sh=ui.invAll?L:L.slice(0,6);
  const y1=RATES?L.reduce((a,x)=>a+invAtDate(x,addDays(today(),365)).liq,0):null;
- const figs=`<div class="figs pat sm"><div class="fig"><div class="k">Líquido hoje</div><div class="v">${brl(tot)}</div></div>${ap.length?`<div class="fig"><div class="k">Já rendeu</div><div class="v ${gan<0?'neg':'in'}">${gan<0?'−':'+'}${brl(Math.abs(gan))}</div></div>`:''}${y1!=null?`<div class="fig"><div class="k">Em 1 ano</div><div class="v">${brl(y1)}</div></div>`:''}</div>`;
+ const figs=`<div class="figs pat sm"><div class="fig"><div class="k">Líquido hoje</div><div class="v">${brl(tot)}</div></div>${ap.length?`<div class="fig"><div class="k">Já rendeu</div><div class="v${gan<0?' neg':''}">${gan<0?'−':'+'}${brl(Math.abs(gan))}</div></div>`:''}${y1!=null?`<div class="fig"><div class="k">Em 1 ano</div><div class="v">${brl(y1)}</div></div>`:''}</div>`;
  const rows=sh.map(x=>{const g=x.aplicado!=null?x.valor-x.aplicado:null;const meta=[x.sub||x.tipo,x.taxa,x.emissor&&!norm(x.nome).includes(norm(x.emissor))?x.emissor:'',x.venc?'vence '+fdy(x.venc):''].filter(Boolean).join(' · ');
-  return `<button type="button" class="row ibtn" data-act="inv" data-id="${esc(x.id)}"><div class="grow"><span class="ttl">${esc(x.nome)}</span><div class="meta">${esc(meta)}</div></div><div class="rt"><span class="money">${brl(x.valor)}</span>${g!=null&&Math.abs(g)>=0.01?`<span class="meta ${g<0?'warn':'up'}">${g<0?'−':'+'}${brl(Math.abs(g))}</span>`:''}</div></button>`}).join('');
- return sec('Investimentos',`<button type="button" class="btn sm" data-act="inv" data-id="*">${ic('trend')}Previsão</button>`,figs+rows+(L.length>sh.length?`<button class="btn sm mt-2 mx-pad" data-act="invall">Mostrar todos (${L.length})</button>`:'')+'<p class="meta hint-pad">Valores líquidos, já sem IR e IOF. Toque num investimento para ver o imposto, a liquidez e a previsão até o vencimento.</p>','gold');
+  return `<button type="button" class="row ibtn fn-row-in" data-act="inv" data-id="${esc(x.id)}"><div class="grow"><span class="ttl">${esc(x.nome)}</span><div class="meta">${esc(meta)}</div></div><div class="rt"><span class="money">${brl(x.valor)}</span>${g!=null&&Math.abs(g)>=0.01?`<span class="meta${g<0?' neg':''}">${g<0?'−':'+'}${brl(Math.abs(g))}</span>`:''}</div></button>`}).join('');
+ return sec('Investimentos',`<button type="button" class="hj-act" data-act="inv" data-id="*">${ic('trend')}Previsão</button>`,figs+`<div class="limpo-list">${rows}</div>`+(L.length>sh.length?`<button type="button" class="limpo-text-btn" data-act="invall">Mostrar todos (${L.length})</button>`:'')+'<p class="meta fn-note">Valores líquidos, já sem IR e IOF. Toque num investimento para ver imposto, liquidez e previsão.</p>','gold','fn-sec');
 }
 export function cardBillsSec(){
  const cards=B.acc.filter(a=>a.tipo==='cartao');if(!cards.length)return '';
@@ -192,22 +192,23 @@ export function cardBillsSec(){
  const body=cards.map(c=>{
   const hist=B.bills.filter(b=>b.contaId===c.id).slice(0,ui.billAll?12:4);
   const fe=nextDue(c.fechamento),ve=nextDue(c.vencimento),when=[fe?'fecha '+rel(fe):'',ve?'vence '+rel(ve):''].filter(Boolean).join(' · ');
-  const open=c.saldo!=null?`<div class="row"><div class="grow"><span class="ttl">Fatura aberta</span><div class="meta">${when||'em andamento'}</div></div><span class="chip due">atual</span><span class="money">${brl(c.saldo)}</span></div>`:'';
-  return (cards.length>1?`<p class="meta hint-sub">${esc(c.nome)}${c.final?' · final '+esc(c.final):''}</p>`:'')+open+hist.map(b=>{
-   const paid=b.total>0&&b.pago>=b.total-0.01,st=paid?'<span class="chip ok">paga</span>':b.venc>=t?`<span class="chip due">vence ${rel(b.venc)}</span>`:'';
-   return `<div class="row"><div class="grow"><span class="ttl">${up1(MES[+b.venc.slice(5,7)-1])}${b.venc.slice(0,4)!==t.slice(0,4)?' '+b.venc.slice(0,4):''}</span><div class="meta">${b.venc>=t?'vence':'venceu'} ${fdate(b.venc)}${b.minimo&&!paid?' · mínimo '+brl(b.minimo):''}</div></div>${st}<span class="money">${brl(b.total)}</span></div>`}).join('');
+  const open=c.saldo!=null?`<div class="row fn-row-in"><div class="grow"><span class="ttl">Fatura aberta</span><div class="meta">${when||'em andamento'} · atual</div></div><span class="money">${brl(c.saldo)}</span></div>`:'';
+  return (cards.length>1?`<p class="meta fn-sub-h">${esc(c.nome)}${c.final?' · final '+esc(c.final):''}</p>`:'')+`<div class="limpo-list">${open}${hist.map(b=>{
+   const paid=b.total>0&&b.pago>=b.total-0.01,st=paid?'paga':b.venc>=t?`vence ${rel(b.venc)}`:'';
+   const sub=[`${b.venc>=t?'vence':'venceu'} ${fdate(b.venc)}`,b.minimo&&!paid?'mínimo '+brl(b.minimo):'',st].filter(Boolean).join(' · ');
+   return `<div class="row fn-row-in"><div class="grow"><span class="ttl">${up1(MES[+b.venc.slice(5,7)-1])}${b.venc.slice(0,4)!==t.slice(0,4)?' '+b.venc.slice(0,4):''}</span><div class="meta">${sub}</div></div><span class="money${paid?' paid':''}">${brl(b.total)}</span></div>`}).join('')}</div>`;
  }).join('');
- const more=!ui.billAll&&cards.some(c=>B.bills.filter(b=>b.contaId===c.id).length>4)?'<button class="btn sm mt-2 mx-pad" data-act="billall">Ver faturas antigas</button>':'';
- return sec('Faturas do cartão','',body+more,'gold');
+ const more=!ui.billAll&&cards.some(c=>B.bills.filter(b=>b.contaId===c.id).length>4)?'<button type="button" class="limpo-text-btn" data-act="billall">Ver faturas antigas</button>':'';
+ return sec('Faturas do cartão','',body+more,'gold','fn-sec');
 }
 export function bankCard(){
  const bad=B.con.filter(c=>c.status&&!/^(UPDATED|UPDATING)$/.test(c.status));
- const accs=B.acc.map(a=>`<div class="acc"><div class="k">${ic(a.tipo==='cartao'?'card':'bank')}<span>${esc(a.nome)}${a.final?' · final '+esc(a.final):''}</span></div><div class="v ${a.tipo==='conta'&&a.saldo<0?'neg':''}">${a.saldo!=null?brl(a.saldo):'—'}</div><div class="meta">${a.tipo==='cartao'?'Fatura atual'+(nextDue(a.vencimento)?' · vence '+rel(nextDue(a.vencimento)):'')+(a.disponivel!=null?' · disponível '+brl(a.disponivel):''):'Saldo em conta'}</div></div>`).join('');
- const btn=(MV.me()||{}).bank?`<button class="btn sm" data-act="psync" ${Pb.st==='sync'?'disabled':''}>${ic('sync')}${Pb.st==='sync'?'Sincronizando…':'Sincronizar'}</button>`:'';
+ const accs=B.acc.map(a=>`<div class="acc"><div class="acc-l"><div class="k">${ic(a.tipo==='cartao'?'card':'bank')}<span>${esc(a.nome)}${a.final?' · final '+esc(a.final):''}</span></div><div class="meta">${a.tipo==='cartao'?'Fatura atual'+(nextDue(a.vencimento)?' · vence '+rel(nextDue(a.vencimento)):'')+(a.disponivel!=null?' · disponível '+brl(a.disponivel):''):'Saldo em conta'}</div></div><div class="v${a.tipo==='conta'&&a.saldo<0?' neg':''}">${a.saldo!=null?brl(a.saldo):'—'}</div></div>`).join('');
+ const btn=(MV.me()||{}).bank?`<button type="button" class="hj-act" data-act="psync" ${Pb.st==='sync'?'disabled':''}>${ic('sync')}${Pb.st==='sync'?'Sincronizando…':'Sincronizar'}</button>`:'';
  const info=Pb.st==='err'?`<span class="warn">${esc(Pb.msg)}</span>`:B.err?`<span class="warn">A última busca no banco falhou: ${esc(B.err)}</span>`:B.at?(()=>{const pAt=Math.max(0,...B.con.map(c=>Date.parse(c.atualizadoEm)||0));const r=relTime(pAt);return B.v===2&&pAt?`Atualiza sozinho. Dados do banco atualizados ${/^\d/.test(r)?'em '+r:r}, pela Pluggy (Open Finance).`:`Sincronizado ${relTime(B.at)} pela Pluggy (Open Finance)`})():'Conecte seu banco pela Pluggy: os lançamentos e o saldo entram sozinhos.';
  const t=bankTotals(),inv=B.inv.length>0;
- const figs=B.acc.length?`<div class="figs pat"><div class="fig"><div class="k">Patrimônio</div><div class="v ${t.p<0?'neg':''}">${brl(t.p)}</div></div><div class="fig"><div class="k">Em conta</div><div class="v">${brl(t.c)}</div></div>${inv?`<div class="fig"><div class="k">Investido</div><div class="v">${brl(t.i)}</div></div>`:''}${t.k?`<div class="fig"><div class="k">Fatura do cartão</div><div class="v">−${brl(t.k)}</div></div>`:''}</div>`:'';
- return sec('Banco',btn,`${figs}${accs?`<div class="bank" style="--n:${Math.max(3,Math.min(4,B.acc.length))}">${accs}</div>`:''}${bad.map(c=>`<p class="meta warn mb-2">A conexão ${esc(c.banco||'do banco')} precisa ser renovada na Pluggy${c.erro?': '+esc(c.erro):''}.</p>`).join('')}<p class="meta m0">${info}</p>`,'gold','fspan');
+ const figs=B.acc.length?`<div class="figs pat"><div class="fig"><div class="k">Patrimônio</div><div class="v${t.p<0?' neg':''}">${brl(t.p)}</div></div><div class="fig"><div class="k">Em conta</div><div class="v">${brl(t.c)}</div></div>${inv?`<div class="fig"><div class="k">Investido</div><div class="v">${brl(t.i)}</div></div>`:''}${t.k?`<div class="fig"><div class="k">Fatura do cartão</div><div class="v">−${brl(t.k)}</div></div>`:''}</div>`:'';
+ return sec('Banco',btn,`${figs}${accs?`<div class="bank" style="--n:${Math.max(3,Math.min(4,B.acc.length))}">${accs}</div>`:''}${bad.map(c=>`<p class="meta warn mb-2">A conexão ${esc(c.banco||'do banco')} precisa ser renovada na Pluggy${c.erro?': '+esc(c.erro):''}.</p>`).join('')}<p class="meta fn-note">${info}</p>`,'gold','fspan fn-sec');
 }
 
 

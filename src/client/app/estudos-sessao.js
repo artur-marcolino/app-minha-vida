@@ -37,7 +37,7 @@ export function sNext(){
  SQ.cur=x;SQ.shown=false;SQ.t0=now;SQ.typed='';SQ.tv=null;
  sRender();
  if(x&&sSide(x)==='q'&&dOpt(deckOf(x[0])).tta)setTimeout(()=>sSay(),250);
- if(!x&&SQ.done){setTimeout(()=>{const m=$('.sfin .estela,.sfin .mimg');burst(m,'#56dcab',14)},120);buzz([10,40,10])}
+ if(!x&&SQ.done){buzz([10,40,10])}
 }
 const sSide=x=>x[0].t==='r'&&x[1].o===1?'a':'q';
 function sQA(n,c){
@@ -116,31 +116,33 @@ function tyCmp(typed,exp,v){
  if(v.k==='typo')return `<div class="tyc"><p class="tyv q">Quase! Parece só um erro de digitação, então conta como certo.</p>${tyDiff(T,v.alt,v.alt===E?'Resposta certa':'Resposta aceita')}${full}</div>`;
  return `<div class="tyc"><p class="tyv no">Não bateu com a resposta.</p>${tyDiff(T,v.alt,v.alt===E?'Resposta certa':'Resposta mais parecida')}${full}</div>`;
 }
+const SLBL=['De novo','Difícil','Bom','Fácil'];
 export function sRender(){
  const el=$('#study');if(!el||!SQ)return;
  if(!SQ.cur){el.innerHTML=sDoneHTML();return}
  const [n,c]=SQ.cur,dk=deckOf(n)||{},o=dOpt(dk),[q,a]=sQA(n,c),st=c.st||0,ty=n.t==='y',wr=!ty&&sWr(),mine=!ty&&String(SQ.typed||'').trim();
  const cnt={nw:SQ.M.filter(x=>!x[1].st).length,lr:SQ.L.length,rv:SQ.M.filter(x=>x[1].st===2).length},cur=st===0?'nw':st===2?'rv':'lr';cnt[cur]++;
- const tot=SQ.done+cnt.nw+cnt.lr+cnt.rv,pct=tot?SQ.done/tot*100:0,pv=SQ.shown?sPrev(c,Date.now(),o):null;
+ const tot=SQ.done+cnt.nw+cnt.lr+cnt.rv,step=Math.min(tot,SQ.done+1),pct=tot?SQ.done/tot*100:0,pv=SQ.shown?sPrev(c,Date.now(),o):null;
  const say=!!o.tts&&'speechSynthesis' in window&&(sSide(SQ.cur)==='q'||SQ.shown);
- el.innerHTML=`<div class="stdy" role="dialog" aria-modal="true" aria-label="Estudando ${esc(SQ.title)}" style="--c:var(--${dk.color||'mint'})" tabindex="-1">
- <header class="stop"><button type="button" class="btn icon" data-act="sclose" aria-label="Fechar o estudo" title="Fechar (Esc)">${ic('x')}</button>
-  <div class="sttl"><b>${esc(SQ.title)}</b><span class="scnt" aria-label="${cnt.nw} novos, ${cnt.lr} aprendendo, ${cnt.rv} para revisar">${SCOL.map(([k,col,l])=>`<i class="${k===cur?'cur':''}" style="--c:var(--${col})" title="${l}">${cnt[k]}</i>`).join('')}</span></div>
-  <div class="stools">${say?`<button type="button" class="btn icon" data-act="ssay" aria-label="Ouvir" title="Ouvir (R)">${ic('sound')}</button>`:''}<button type="button" class="btn icon swr" data-act="swr" aria-pressed="${ty||wr}" aria-label="Escrever a resposta antes de ver" title="${ty?'Este card é de digitar':'Escrever a resposta antes de ver (W)'}"${ty?' disabled':''}>${ic('kbd')}</button><button type="button" class="btn icon" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)"${SQ.undo.length?'':' disabled'}>${ic('undo')}</button><button type="button" class="btn icon" data-act="smenu" aria-label="Mais ações do card" title="Mais ações">${ic('mais')}</button></div></header>
+ el.innerHTML=`<div class="stdy" role="dialog" aria-modal="true" aria-label="Estudando ${esc(SQ.title)}" tabindex="-1">
+ <header class="stop"><button type="button" class="btn icon s-tb" data-act="sclose" aria-label="Fechar o estudo" title="Fechar (Esc)">${ic('x')}</button>
+  <div class="sttl"><span class="sstep" aria-label="Card ${step} de ${tot}">${step} de ${tot}</span></div>
+  <div class="stools">${say?`<button type="button" class="btn icon s-tb" data-act="ssay" aria-label="Ouvir" title="Ouvir (R)">${ic('sound')}</button>`:''}<button type="button" class="btn icon s-tb swr" data-act="swr" aria-pressed="${ty||wr}" aria-label="Escrever a resposta antes de ver" title="${ty?'Este card é de digitar':'Escrever a resposta antes de ver (W)'}"${ty?' disabled':''}>${ic('kbd')}</button><button type="button" class="btn icon s-tb" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)"${SQ.undo.length?'':' disabled'}>${ic('undo')}</button><button type="button" class="btn icon s-tb" data-act="smenu" aria-label="Mais ações do card" title="Mais ações">${ic('mais')}</button></div></header>
  <div class="sprog" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>
- <div class="sbody"><article class="sface${SQ.shown?' on':''}">${n.fl?`<span class="sflag">${ic('hoje')}Marcado</span>`:''}
+ <div class="sbody"><article class="sface${SQ.shown?' on':''}">
+  <div class="sdeck-lbl">${esc(dk.name||SQ.title)}${n.fl?' · marcado':''}</div>
   <div class="sq">${q}</div>
   ${(ty||wr)&&!SQ.shown?`<input type="text" id="sty" class="sty" placeholder="${ty?'Digite a resposta':'Escreva a sua resposta'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Sua resposta" enterkeyhint="done">`:''}
-  ${SQ.shown?`<div class="sdiv" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${sp(12,12,8)}"/></svg></div>${ty?tyCmp(SQ.typed,plain(n.b),SQ.tv):`${mine?`<div class="tyc tyme"><div class="tyl">Você escreveu</div><div>${esc(mine)}</div></div>`:''}<div class="sa">${a}</div>`}`:''}
+  ${SQ.shown?`<div class="sdiv" aria-hidden="true"></div>${ty?tyCmp(SQ.typed,plain(n.b),SQ.tv):`${mine?`<div class="tyc tyme"><div class="tyl">Você escreveu</div><div class="tytxt">${esc(mine)}</div></div>`:''}<div class="sa">${a}</div>`}`:''}
  </article></div>
- <footer class="sfoot">${SQ.shown?`<div class="sans" role="group" aria-label="Quanto você lembrou?">${SGR.map(([l,col],i)=>`<button type="button" class="sgb${SQ.tv&&SQ.tv.sug===i+1?' sug':''}" style="--c:var(--${col})" data-act="sans" data-g="${i+1}" aria-label="${l}, volta em ${pv[i]}${SQ.tv&&SQ.tv.sug===i+1?', sugerido':''}"><span class="lb">${l}</span><span class="iv">${pv[i]}</span><kbd>${i+1}${!wr&&(SQ.tv?SQ.tv.sug:3)===i+1?' · espaço':''}</kbd></button>`).join('')}</div>`:`<button type="button" class="btn pri sshow" data-act="sshow">Mostrar resposta<kbd>espaço</kbd></button>`}</footer></div>`;
+ <footer class="sfoot">${SQ.shown?`<div class="sans" role="group" aria-label="Quanto você lembrou?">${SGR.map((_,i)=>`<button type="button" class="sgb${SQ.tv&&SQ.tv.sug===i+1?' sug':''}" data-act="sans" data-g="${i+1}" aria-label="${SLBL[i]}, volta em ${pv[i]}${SQ.tv&&SQ.tv.sug===i+1?', sugerido':''}"><span class="lb">${SLBL[i]}</span><span class="iv">${pv[i]}</span><kbd>${i+1}${!wr&&(SQ.tv?SQ.tv.sug:3)===i+1?' · espaço':''}</kbd></button>`).join('')}</div>`:`<button type="button" class="btn pri sshow" data-act="sshow">Mostrar resposta<kbd>espaço</kbd></button>`}</footer></div>`;
  if((ty||wr)&&!SQ.shown)setTimeout(()=>{const i=$('#sty');i&&i.focus()},30);else{const s=el.querySelector('.stdy');s&&s.focus({preventScroll:true})}
 }
 function sDoneHTML(){
  const now=Date.now(),nx=SQ.L.length?Math.min(...SQ.L.map(x=>x[1].due)):0,acc=SQ.done?Math.round(SQ.ok/SQ.done*100):0,mn=Math.max(1,Math.round(SQ.ms/6e4));
  const day=sday(),a=dstart(addDays(day,1)),b=dstart(addDays(day,2));let tm=0;for(const n of S.cards){if(!SQ.ids.includes(n.deck))continue;for(const c of n.c||[])if(!c.susp&&c.st===2&&c.due>=a&&c.due<b)tm++}
- return `<div class="stdy" role="dialog" aria-modal="true" aria-label="Estudo concluído" style="--c:var(--mint)" tabindex="-1"><header class="stop"><button type="button" class="btn icon" data-act="sclose" aria-label="Fechar o estudo">${ic('x')}</button><div class="sttl"><b>${esc(SQ.title)}</b></div><div class="stools"><button type="button" class="btn icon" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)"${SQ.undo.length?'':' disabled'}>${ic('undo')}</button></div></header><div class="sprog" aria-hidden="true"><i style="width:100%"></i></div>
- <div class="sbody"><div class="sfin">${mascot(SQ.done?'proud':'happy',96)}<h2>${SQ.done?'Parabéns! Por agora é só.':'Nada para estudar agora.'}</h2>
+ return `<div class="stdy" role="dialog" aria-modal="true" aria-label="Estudo concluído" tabindex="-1"><header class="stop"><button type="button" class="btn icon s-tb" data-act="sclose" aria-label="Fechar o estudo">${ic('x')}</button><div class="sttl"><span class="sstep">${esc(SQ.title)}</span></div><div class="stools"><button type="button" class="btn icon s-tb" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)"${SQ.undo.length?'':' disabled'}>${ic('undo')}</button></div></header><div class="sprog" aria-hidden="true"><i style="width:100%"></i></div>
+ <div class="sbody"><div class="sfin"><h2>${SQ.done?'Por agora é só.':'Nada para estudar agora.'}</h2>
  ${SQ.done?`<div class="figs sm"><div class="fig"><div class="k">Respostas</div><div class="v">${SQ.done}</div></div><div class="fig"><div class="k">Acertos</div><div class="v">${acc}%</div></div><div class="fig"><div class="k">Tempo</div><div class="v">${mn} min</div></div></div>`:''}
  <p class="meta">${nx?`${SQ.L.length} ${pl(SQ.L.length,'card ainda em aprendizado volta','cards ainda em aprendizado voltam')} em ${mLbl(Math.max(0,(nx-now)/MINMS))}. `:''}${tm?`Amanhã: ${tm} ${pl(tm,'revisão','revisões')}.`:'Amanhã tem pouco ou nada para revisar.'}</p>
  <div class="btns">${nx?`<button type="button" class="btn" data-act="sagain">Estudar os que faltam agora</button>`:''}<button type="button" class="btn" data-act="smore" data-k="${SQ.k}">Estudar mais</button><button type="button" class="btn pri" data-act="sclose">Fechar</button></div></div></div></div>`;

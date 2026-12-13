@@ -152,7 +152,7 @@ function zBannerCard(b,s,alvoId){
   <div class="zzz-bhead">
    <div class="zzz-btitle"><b>${esc(b.titulo)}</b><div class="meta">${esc(b.fase)} · v${esc(b.versao||'3.4')} · ${s.st==='breve'?'Início: '+zFmtDateBR(b.inicio):'Fim: '+zFmtDateBR(b.fim)}</div></div>
    <div class="zzz-bact"><span class="zzz-cd" data-zcd="${esc(s.st==='breve'?b.inicio:b.fim)}" data-zmode="${s.st}">${esc(s.lbl)}</span>
-   <button type="button" class="btn sm${want?' pri':''}" data-act="zbwant" data-id="${esc(b.id)}">${want?'Quero ✓':'Quero'}</button></div>
+   <button type="button" class="btn sm${want?' z-want-on':''}" data-act="zbwant" data-id="${esc(b.id)}" aria-pressed="${want}">${want?'No objetivo':'Quero'}</button></div>
   </div>
   <div class="zzz-bfeat">
    ${ags.map(a=>`<button type="button" class="zzz-bitem" data-act="zag" data-id="${a.id}">${zImg(a.icone,a.nome,'sm',ZEL_COL[a.el],ZRK_COL[a.rank])}<div class="zzz-binfo"><div class="zzz-nm">${esc(a.nome)}</div><div class="zzz-sub"><span class="zzz-dot" style="--ec:${ZEL_COL[a.el]}"></span>${esc(ZD.dados.elementos[a.el]?.nome||'')} · ${esc(ZD.dados.especialidades[a.esp]?.nome||'')}</div></div></button>`).join('')}
@@ -640,7 +640,7 @@ function zSinaisView(){
    <div class="zzz-ev-list">${evs.map(e=>{const ini=Date.parse(e.ini),fim=Date.parse(e.fim),on=now>=ini,got=Number(e.got)||0,tot=Number(e.mono)||0,falta=Math.max(0,tot-got),ep=tot>0?Math.min(100,Math.round(got/tot*100)):0;return `<div class="zzz-ev-row${falta===0?' done':''}">
     <div class="zzz-ev-main">
      <div class="zzz-ev-top"><span class="ttl">${esc(e.nome)}</span><span class="zzz-cd" data-zcd="${esc(on?e.fim:e.ini)}" data-zmode="${on?'ativo':'breve'}">${on?'Termina em '+zFmtCd(fim-now):'Começa em '+zFmtCd(ini-now)}</span></div>
-     <div class="zzz-ev-meta"><span>${zFmtInt(got)} / ${zFmtInt(tot)} Policromos</span>${falta?`<span class="zzz-ev-rem">+${zFmtInt(falta)} restantes</span>`:'<span class="zzz-ev-ok">tudo pego ✓</span>'}</div>
+     <div class="zzz-ev-meta"><span>${zFmtInt(got)} / ${zFmtInt(tot)} Policromos</span>${falta?`<span class="zzz-ev-rem">+${zFmtInt(falta)} restantes</span>`:'<span class="zzz-ev-ok">tudo pego</span>'}</div>
      ${tot>0?`<div class="hbar zzz-evbar" style="--c:${falta?'var(--amber)':'var(--mint)'}"><i style="width:${ep}%"></i></div>`:''}
     </div>
    </div>`}).join('')}</div>
@@ -761,56 +761,17 @@ function zFmtFullAt(ms,now=Date.now()){
  const hm=pad(d.getHours())+':'+pad(d.getMinutes());
  return (sameDay?'Enche hoje às ':'Enche amanhã às ')+hm+' ('+zFmtCd(ms-now)+')';
 }
-function zBatWeekCard(){
- const cfg=zCfg(),now=Date.now(),bat=zBatteryState(now),rs=zResetTimes(now);
- const pct=Math.min(100,Math.round(bat.cur/bat.max*100));
- // Contador semanal da Caça Notória (reseta junto com weeklyAt)
- const wkKey=String(rs.weeklyAt);
- const nhDone=cfg.nhWk===wkKey?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0;
- const hl=bat.src==='hoyolab',n=bat.note||{};
- // Diárias lidas da conta (notas da HoYoLAB)
- const VHS={SaleStateNo:['Locadora fechada: abra hoje',0],SaleStateDoing:['Locadora aberta',1],SaleStateDone:['Locadora: receita para coletar',0]};
- const daily=hl?[
-  n.vitMax?[`Atividade diária ${n.vit||0}/${n.vitMax}`,(n.vit||0)>=n.vitMax]:null,
-  n.cardSign?[n.cardSign==='CardSignDone'?'Raspadinha feita':'Raspadinha pendente',n.cardSign==='CardSignDone']:null,
-  VHS[n.vhs]||null,
-  n.bounty?[`Comissões ${n.bounty.cur}/${n.bounty.max}`,n.bounty.cur>=n.bounty.max]:null,
-  n.weekly?[`Semanal ${n.weekly.cur}/${n.weekly.max}`,n.weekly.cur>=n.weekly.max]:null,
- ].filter(Boolean):[];
- return sec('Bateria e semana',`<span class="meta">${hl?'HoYoLAB · '+relTime(n.at||cfg.syncAt):'Manual (1 a cada 6 min)'}</span>`,`
-  <div class="zzz-bat-wrap">
-   <div class="zzz-bat-hero">
-    <div class="zzz-bat-main">
-     <div class="zzz-bat-top">
-      <div class="zzz-bat-num"><b>${bat.cur}</b><span class="meta">/ ${bat.max} bateria</span></div>
-      <span class="zzz-bat-st ${bat.fullInMs<=1000?'full':''}">${esc(zFmtFullAt(bat.fullAt,now))}</span>
-     </div>
-     <div class="hbar big zzz-bat-bar" style="--c:var(--amber)"><i style="width:${pct}%"></i></div>
-    </div>
-    ${hl?`<button type="button" class="btn sm zzz-bat-btn" data-act="znote" ${zUi.noteBusy?'disabled':''}>${ic('sync')}${zUi.noteBusy?'Lendo…':'Atualizar bateria'}</button>`
-    :`<div class="zzz-bat-man">
-     <button type="button" class="btn sm" data-act="zbatadd" data-v="-40">−40</button>
-     <button type="button" class="btn sm" data-act="zbatadd" data-v="-60">−60</button>
-     <button type="button" class="btn sm" data-act="zbatadd" data-v="60">+60 Café</button>
-     <input type="number" id="z-bat" class="zzz-bat-in" min="0" max="240" value="${bat.cur}" aria-label="Bateria atual">
-    </div>`}
-   </div>
-   ${daily.length?`<div class="zzz-daily-sec"><div class="zzz-micro">Rotina de hoje</div><div class="zzz-daily-list">${daily.map(([t,ok])=>`<span class="zzz-badge zzz-daily-pill ${ok?'cap':'below'}"><i class="zzz-pdot"></i>${esc(t)}</span>`).join('')}</div></div>`:''}
-   <div class="zzz-resets">
-    <div class="fig zzz-reset"><div class="k">Reset diário</div><div class="v" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
-    <div class="fig zzz-reset"><div class="k">Reset semanal / Caça Notória</div><div class="v" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
-    <div class="fig zzz-reset"><div class="k">Shiyu Defense</div><div class="v" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
-    <div class="fig zzz-reset"><div class="k">Deadly Assault</div><div class="v" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
-   </div>
-   <div class="zzz-nh-bar">
-    <span class="meta">Caça Notória grátis desta semana: <b>${nhDone} / 3</b>${hl?' <span class="zzz-nh-hint">(marque manualmente)</span>':''}</span>
-    <div class="zzz-nh-btns">
-     ${[1,2,3].map(n=>`<button type="button" class="btn sm${nhDone>=n?' pri':''}" data-act="znh" data-n="${n}" data-wk="${wkKey}">${n}ª</button>`).join('')}
-     ${nhDone>0?`<button type="button" class="btn sm" data-act="znh" data-n="0" data-wk="${wkKey}">Zerar</button>`:''}
-    </div>
-   </div>
-  </div>
- `,'amber','fspan');
+function zFmtFullShort(ms,now=Date.now()){
+ if(ms<=now+1000)return 'bateria cheia';
+ const d=new Date(ms),t=new Date(now);
+ const sameDay=d.getFullYear()===t.getFullYear()&&d.getMonth()===t.getMonth()&&d.getDate()===t.getDate();
+ const hm=pad(d.getHours())+':'+pad(d.getMinutes());
+ return (sameDay?'cheia às ':'cheia amanhã às ')+hm;
+}
+const zShortStep=s=>String(s||'').replace(/^Simulação HIA:\s*/i,'').replace(/^Desafio de Especialista:\s*/i,'').replace(/^Caça Notória \((?:grátis|extra)\):\s*/i,'');
+function zBatRing(pct){
+ const C=163.36,dash=(Math.min(100,Math.max(0,pct))/100*C).toFixed(1);
+ return `<svg viewBox="0 0 64 64" class="zzz-ring" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="zzz-rt"/><circle cx="32" cy="32" r="26" class="zzz-rp" stroke-dasharray="${dash} ${C}"/></svg>`;
 }
 export function zTodayCard(){
  if(ZD.st==='idle'&&S.zzz.length&&!zTodayCard.q){zTodayCard.q=1;(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{zTodayCard.q=0;if(ZD.st==='idle')zInit()},{timeout:2500})}
@@ -837,34 +798,103 @@ export function zTodayCard(){
  `,'amber','h-zzz','zzz');
 }
 function zVisao(){
- const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),now=Date.now(),bat=zBatteryState(now),rs=zResetTimes(now);
+ const pct=Math.min(100,Math.round(bat.cur/bat.max*100));
+ const wkKey=String(rs.weeklyAt);
+ const nhDone=cfg.nhWk===wkKey?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0;
+ const hl=bat.src==='hoyolab',n=bat.note||{};
+ const VHS={SaleStateNo:['Locadora fechada: abra hoje',0],SaleStateDoing:['Locadora aberta',1],SaleStateDone:['Locadora: receita para coletar',0]};
+ const daily=hl?[
+  n.vitMax?[`Atividade diária ${n.vit||0}/${n.vitMax}`,(n.vit||0)>=n.vitMax]:null,
+  n.cardSign?[n.cardSign==='CardSignDone'?'Raspadinha feita':'Raspadinha pendente',n.cardSign==='CardSignDone']:null,
+  VHS[n.vhs]||null,
+  n.bounty?[`Comissões ${n.bounty.cur}/${n.bounty.max}`,n.bounty.cur>=n.bounty.max]:null,
+  n.weekly?[`Semanal ${n.weekly.cur}/${n.weekly.max}`,n.weekly.cur>=n.weekly.max]:null,
+ ].filter(Boolean):[];
+ const vitCur=hl&&n.vitMax?Number(n.vit)||0:null,vitMax=hl&&n.vitMax?Number(n.vitMax)||400:400;
+ const vitPct=vitCur!=null?Math.min(100,Math.round(vitCur/vitMax*100)):0;
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
  const wOwned=zOwnedWps(),bbOwned=zOwnedBbs(),teams=zTeams();
- const belowHtml=below.length?`<div class="zzz-grid">${below.slice(0,8).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div>${below.length>8?`<button type="button" class="btn sm mt-3" data-act="ztab" data-v="agentes">Ver todos os ${below.length} agentes abaixo do teto</button>`:''}`
-  :owned.length?empty('Todos os seus agentes cadastrados já estão no nível máximo para o seu Inter-Knot!','proud')
-  :empty('Marque os agentes que você possui na aba Agentes para acompanhar o progresso e o nível máximo.');
+ const tm=teams[0]||null;
+ // Agente em destaque no Plano de hoje: prioriza agente da 1ª equipe abaixo do teto, depois possuído abaixo do teto, depois catálogo
+ const tmAgs=tm?(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean):[];
+ const featAg=tmAgs.find(a=>(zAgRec(a.id)?.lv||1)<cap.nivelMax)||tmAgs[0]||(below[0]&&ZD.agMap[below[0].aid])||(owned[0]&&ZD.agMap[owned[0].aid])||ZD.agMap[1601]||ZD.dados.agentes[0];
+ const featRec=featAg?zAgRec(featAg.id):null;
+ const featLv=featRec?.lv||1;
+ const planMats=tm?zTeamMats(tm):(featAg?zNeedForAgent(featAg,featRec||{owned:false,lv:featLv,promo:zPromoForLv(featLv-1),core:0,sk:[1,1,1,1,1]},{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}):{});
+ const plan=zBuildFarmPlan(planMats),d1=plan.days[0]||null;
+ const planSteps=d1?d1.steps.slice(0,4):[];
+ const planBat=d1?d1.usada:0;
+ const featMeta=featLv<cap.nivelMax?`nível ${featLv} → ${cap.nivelMax}${planBat?` · usa ${planBat} de bateria`:''}`:(planBat?`nível ${featLv} · usa ${planBat} de bateria`:`nível ${featLv} · no teto`);
+ const batBox=`<section class="zzz-bat-surface" aria-label="Bateria">
+  <div class="zzz-bat-row">
+   <div class="zzz-bat-copy">
+    <div class="zzz-k-lbl">Bateria</div>
+    <div class="zzz-bat-num"><b>${bat.cur}</b><span class="meta">/ ${bat.max}</span></div>
+    <div class="zzz-bat-st${bat.fullInMs<=1000?' full':''}">${esc(zFmtFullShort(bat.fullAt,now))}</div>
+   </div>
+   ${zBatRing(pct)}
+  </div>
+  ${hl?`<div class="zzz-bat-foot"><span class="meta">HoYoLAB · ${relTime(n.at||cfg.syncAt)}</span><button type="button" class="btn sm zzz-bat-btn" data-act="znote" ${zUi.noteBusy?'disabled':''}>${ic('sync')}${zUi.noteBusy?'Lendo…':'Atualizar bateria'}</button></div>`
+  :`<div class="zzz-bat-man">
+   <button type="button" class="btn sm" data-act="zbatadd" data-v="-40">−40</button>
+   <button type="button" class="btn sm" data-act="zbatadd" data-v="-60">−60</button>
+   <button type="button" class="btn sm" data-act="zbatadd" data-v="60">+60 Café</button>
+   <input type="number" id="z-bat" class="zzz-bat-in" min="0" max="240" value="${bat.cur}" aria-label="Bateria atual">
+  </div>`}
+ </section>`;
+ const dailySec=`<section class="zzz-sec" aria-label="Diárias">
+  <div class="zzz-daily-top"><span class="zzz-sec-title">Diárias</span><span class="meta">${vitCur!=null?`${vitCur} de ${vitMax}`:`${nhDone} de 3 semanal`}</span></div>
+  <div class="zzz-thin-bar"><i style="width:${vitCur!=null?vitPct:Math.round(nhDone/3*100)}%"></i></div>
+  ${daily.length?`<div class="zzz-daily-list">${daily.map(([t,ok])=>`<span class="zzz-badge zzz-daily-pill ${ok?'cap':'below'}"><i class="zzz-pdot"></i>${esc(t)}</span>`).join('')}</div>`:''}
+ </section>`;
+ const planSec=`<section class="zzz-sec" aria-label="Plano de hoje">
+  <h2 class="zzz-h2">Plano de hoje</h2>
+  ${featAg?`<button type="button" class="zzz-plan-ag" data-act="zag" data-id="${featAg.id}">
+   ${zImg(featAg.icone,featAg.nome,'round',ZEL_COL[featAg.el],ZRK_COL[featAg.rank])}
+   <div class="zzz-plan-info"><div class="zzz-plan-nm">${esc(featAg.nome)}</div><div class="meta">${esc(featMeta)}</div></div>
+   <span class="zzz-plan-chev" aria-hidden="true">${ic('right')}</span>
+  </button>`:''}
+  ${planSteps.length?`<div class="zzz-plan-list">${planSteps.map(st=>`<div class="zzz-plan-row"><span class="zzz-plan-step">${esc(zShortStep(st.titulo))}</span><span class="zzz-plan-cost">${st.bat?st.bat:'grátis'}</span></div>`).join('')}</div>`:'<p class="meta m0">Metas atuais concluídas.</p>'}
+  ${tm?`<button type="button" class="btn pri zzz-cta" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar para Tarefas</button>`
+  :`<button type="button" class="btn pri zzz-cta" data-act="ztmnew">Montar equipe para Tarefas</button>`}
+ </section>`;
+ const acctSec=`<section class="zzz-sec" aria-label="Conta e resets">
+  <div class="zzz-acct-line">
+   <div><div class="zzz-sec-title">${esc(cap.patente)}</div><div class="meta">Teto de agente Nv. ${cap.nivelMax}${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</div></div>
+   ${cfg.ikAt?`<span class="zzz-badge cap">IK ${cfg.interKnot} · da conta</span>`:`<label class="zzz-ik-in"><span>Inter-Knot</span><input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>`}
+  </div>
+  <div class="zzz-meta-grid">
+   <div><span class="meta">Meus agentes</span><b>${owned.length}/${ZD.dados.agentes.length}</b></div>
+   <div><span class="meta">No teto do IK</span><b>${atCap.length}/${owned.length}</b></div>
+   <div><span class="meta">Meus motores</span><b>${wOwned.length}</b></div>
+   ${bbOwned.length?`<div><span class="meta">Meus Bangboos</span><b>${bbOwned.length}/${(ZD.dados.bangboos||[]).length}</b></div>`:''}
+   <div><span class="meta">Equipes</span><b>${teams.length}</b></div>
+  </div>
+  <div class="zzz-resets">
+   <div class="fig zzz-reset"><div class="k">Reset diário</div><div class="v" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
+   <div class="fig zzz-reset"><div class="k">Reset semanal / Caça Notória</div><div class="v" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
+   <div class="fig zzz-reset"><div class="k">Shiyu Defense</div><div class="v" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
+   <div class="fig zzz-reset"><div class="k">Deadly Assault</div><div class="v" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
+  </div>
+  <div class="zzz-nh-bar">
+   <span class="meta">Caça Notória grátis desta semana: <b>${nhDone} / 3</b></span>
+   <div class="zzz-nh-btns">
+    ${[1,2,3].map(x=>`<button type="button" class="btn sm${nhDone>=x?' on':''}" data-act="znh" data-n="${x}" data-wk="${wkKey}">${x}ª</button>`).join('')}
+    ${nhDone>0?`<button type="button" class="btn sm" data-act="znh" data-n="0" data-wk="${wkKey}">Zerar</button>`:''}
+   </div>
+  </div>
+ </section>`;
+ const belowHtml=below.length?`<section class="zzz-sec" aria-label="Agentes abaixo do teto"><div class="zzz-sec-head"><h2 class="zzz-h2">Abaixo do teto</h2><span class="meta">${below.length}</span></div><div class="zzz-grid">${below.slice(0,6).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div>${below.length>6?`<button type="button" class="btn sm mt-3" data-act="ztab" data-v="agentes">Ver todos os ${below.length} agentes</button>`:''}</section>`:'';
  return `
- ${cfg.syncErr?`<div class="banner no-print mb-3"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente normalmente.</span></div>`:''}
- <div class="fgrid">
-  <section class="card fspan zzz-hero-card" style="--c:var(--amber)">
-   <div class="zzz-acct-bar">
-    <div class="zzz-acct-id">
-     <div class="zzz-acct-title"><b>${esc(cap.patente)}</b><span class="zzz-acct-ik">IK ${cfg.interKnot||50} / 60</span></div>
-     <div class="meta">Teto de agente: <b>Nv. ${cap.nivelMax}</b>${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</div>
-    </div>
-    ${cfg.ikAt?`<span class="zzz-badge cap">IK ${cfg.interKnot} · da conta</span>`:`<label class="zzz-ik-in"><span>Inter-Knot</span><input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>`}
-   </div>
-   <div class="zzz-kpis zzz-kpis-acct">
-    <div class="zzz-kpi"><div class="k">Meus agentes</div><div class="v">${owned.length}<span class="of">/ ${ZD.dados.agentes.length}</span></div></div>
-    <div class="zzz-kpi"><div class="k">No teto do IK</div><div class="v in">${atCap.length}<span class="of">/ ${owned.length}</span></div></div>
-    <div class="zzz-kpi"><div class="k">Meus motores</div><div class="v">${wOwned.length}</div></div>
-    ${bbOwned.length?`<div class="zzz-kpi"><div class="k">Meus Bangboos</div><div class="v">${bbOwned.length}<span class="of">/ ${(ZD.dados.bangboos||[]).length}</span></div></div>`:''}
-    <div class="zzz-kpi"><div class="k">Equipes</div><div class="v">${teams.length}</div></div>
-   </div>
-  </section>
-  ${zBatWeekCard()}
-  ${sec('Banner atual e próximos',`<span class="meta">${zCal()?.banners?.length?'Calendário da HoYoLAB':'v'+esc(ZD.dados.versao)}</span>`,zRenderBanners(false),'amber','fspan')}
-  ${sec('Agentes abaixo do teto do Inter-Knot',below.length?`<span class="cnt">${below.length}</span>`:'',belowHtml,'amber','fspan')}
+ ${cfg.syncErr?`<div class="banner no-print mb-3"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente.</span></div>`:''}
+ <div class="zzz-visao">
+  ${batBox}
+  ${dailySec}
+  ${planSec}
+  ${acctSec}
+  <section class="zzz-sec" aria-label="Banners"><div class="zzz-sec-head"><h2 class="zzz-h2">Banner atual e próximos</h2><span class="meta">${zCal()?.banners?.length?'Calendário da HoYoLAB':'v'+esc(ZD.dados.versao)}</span></div>${zRenderBanners(false)}</section>
+  ${belowHtml}
  </div>`;
 }
 function zAgCard(a,rec,cap){
@@ -962,56 +992,97 @@ export function zOpenAg(aid){
  const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
  const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'',facNm=ZD.dados.faccoes[a.fac]?.nome||'';
  const wps=ZD.dados.motores.slice().sort((x,y)=>(x.esp===a.esp?0:1)-(y.esp===a.esp?0:1)||({S:0,A:1,B:2}[x.rank]-{S:0,A:1,B:2}[y.rank])||x.nome.localeCompare(y.nome,'pt-BR'));
- const atCap=rec.owned&&(rec.lv||1)>=cap.nivelMax;
+ const curLv=rec.lv||1,atCap=rec.owned&&curLv>=cap.nivelMax,lvPct=Math.min(100,Math.round(curLv/Math.max(1,cap.nivelMax)*100));
  // Agente lido da conta: nível, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB; aqui só as metas de discos
  const hl=rec.src==='hoyolab'&&rec.owned,ro=hl?' disabled':'';
- const matsCap=rec.owned?zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}):{};
+ const matsCap=zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax});
+ const agPlan=zBuildFarmPlan(matsCap),bat=zBatteryState(Date.now());
+ const planTasks=agPlan.tasks.filter(t=>t.farmavel&&t.runs>0).sort((x,y)=>x.prio-y.prio||y.batTotal-x.batTotal).slice(0,5);
+ const d1Bat=agPlan.days[0]?.usada||0;
  const matEntries=Object.entries(matsCap).sort((x,y)=>Number(x[0])-Number(y[0]));
+ const tm=zTeams().find(t=>(t.ags||[]).includes(a.id))||null;
+ const tmMates=tm?(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean):[];
+ const heroPath=a.retrato||a.icone;
+ const init=esc(zInitials(a.nome));
+ const wpCur=rec.wid?ZD.wpMap[rec.wid]:null;
+ const metaTags=[
+  `Rank ${a.rank}`,
+  a.elEsp||elNm,
+  espNm
+ ].filter(Boolean).join(' · ');
  $('#layer').innerHTML=sheet(`
-  <div class="zzz-dhead">
-   ${zImg(a.retrato||a.icone,a.nome,'lg',elCol,rkCol)}
-   <div class="zzz-dinfo">
-    <div class="zzz-dtitle"><span class="zzz-rk" style="--rk:${rkCol}">${a.rank}</span><h2>${esc(a.nome)}</h2>${rec.owned?`<span class="zzz-badge ${atCap?'cap':'below'}">${atCap?'No teto do Inter-Knot (Nv. '+cap.nivelMax+')':'Abaixo do teto (máx. Nv. '+cap.nivelMax+')'}</span>`:''}</div>
-    <div class="zzz-sub mt-1"><span class="zzz-dot" style="--ec:${elCol}"></span>${esc(a.elEsp?a.elEsp+' ('+elNm+')':elNm)} · ${esc(espNm)} · ${esc(facNm)}</div>
-    ${a.motorSig&&ZD.wpMap[a.motorSig]?`<p class="meta mt-1">Motor assinatura: <b>${esc(ZD.wpMap[a.motorSig].nome)}</b></p>`:''}
-    ${a.adicional?.texto?`<p class="meta mt-1">Habilidade adicional: ${esc(a.adicional.texto)}</p>`:''}
+  <div class="zag-hero">
+   <div class="zag-media">${heroPath?`<img class="zag-portrait" src="/zzz/img/${esc(heroPath)}" alt="${esc(a.nome)}" data-zinit="${init}">`:`<span>${init}</span>`}</div>
+   <div class="zag-grad" aria-hidden="true"></div>
+   <button type="button" class="zag-back" data-act="close" aria-label="Voltar">${ic('left')}</button>
+   <div class="zag-hero-txt">
+    <h2 class="zag-name">${esc(a.nome)}</h2>
+    <p class="zag-sub">${esc(metaTags)}${facNm?' · '+esc(facNm):''}</p>
    </div>
   </div>
-  <div class="zzz-fsec">
-   ${hl?`<input type="hidden" name="owned" value="1"><p class="meta m0"><span class="zzz-badge cap mr-1">Da conta</span>Nível, mindscape, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB a cada sincronização${rec.detAt?' (lidos '+relTime(rec.detAt)+')':''}. Aqui você escolhe só as metas de discos.</p>`
-   :`<label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--amber)"> <b>Possuo este agente na minha conta</b></label>`}
-   <div class="two">
-    <label>Nível do agente (1–60)<input type="number" name="lv" id="za-lv" min="1" max="60" value="${rec.lv||1}"${ro}></label>
-    <label>Promoção (0–5)<input type="number" name="promo" id="za-pr" min="0" max="5" value="${rec.promo??zPromoForLv((rec.lv||1)-1)}"${ro}></label>
-   </div>
-   <div class="two">
-    <label>Mindscape (0–6)<input type="number" name="mind" min="0" max="6" value="${rec.mind||0}"${ro}></label>
-    <label>Habilidade do Núcleo (Core)<select name="core"${ro}>${ZCORE.map((l,i)=>`<option value="${i}"${(rec.core||0)===i?' selected':''}>${i===0?'Não liberado':l+' (nível '+i+')'}</option>`).join('')}</select></label>
-   </div>
-   <div><div class="meta mb-1">Níveis das habilidades (1–12)</div>
-   <div class="zzz-sgrid">${ZSK_NM.map((nm,i)=>`<label>${nm}<input type="number" name="sk${i}" min="1" max="12" value="${rec.sk?.[i]||1}"${ro}></label>`).join('')}</div></div>
-   <div class="zzz-fsec">
-    <b>Motor equipado (W-Engine)</b>
-    <label>Motor<select name="wid"${ro}><option value="0">Nenhum motor equipado</option>${wps.map(w=>`<option value="${w.id}"${Number(rec.wid)===w.id?' selected':''}>${w.esp===a.esp?'★ ':''}[${w.rank}] ${esc(w.nome)} (${esc(ZD.dados.especialidades[w.esp]?.nome||'')})</option>`).join('')}</select></label>
-    <div class="two">
-     <label>Nível do motor (1–60)<input type="number" name="wlv" min="1" max="60" value="${rec.wlv||1}"${ro}></label>
-     <label>Refinamento (1–5)<input type="number" name="wref" min="1" max="5" value="${rec.wref||1}"${ro}></label>
+  <div class="zag-body">
+   <section class="zag-lv-sec" aria-label="Progresso de nível">
+    <div class="zag-lv-head"><span class="zag-lv-cur">Nível ${curLv}</span><span class="meta">meta ${cap.nivelMax}</span></div>
+    <div class="zag-lv-bar"><i style="width:${lvPct}%"></i><span class="zag-lv-dot" aria-hidden="true"></span></div>
+   </section>
+   <section class="zag-sec" aria-label="Materiais para evoluir">
+    <h3 class="zag-h3">${atCap?'Evolução concluída':'Para chegar ao '+cap.nivelMax}</h3>
+    ${planTasks.length?`<div class="zag-plan-list">${planTasks.map(t=>`<div class="zag-plan-row"><span class="zag-plan-nm">${esc(zShortStep(t.titulo))}</span><span class="meta zag-plan-q">${t.runs} ${pl(t.runs,'carta','cartas')}${t.batTotal?' · '+t.batTotal:' · grátis'}</span></div>`).join('')}</div>
+     <p class="meta m0">${d1Bat?`Usa ${d1Bat} de ${bat.cur} de bateria hoje`:`Total estimado: ${zFmtInt(agPlan.totalBat)} de bateria`}</p>`
+    :`<p class="meta m0">${rec.owned?'Agente já está no teto do seu Inter-Knot.':'Marque este agente na edição abaixo para acompanhar o progresso.'}</p>`}
+   </section>
+   ${tmMates.length?`<section class="zag-sec" aria-label="Equipe">
+    <h3 class="zag-h3">Equipe · ${esc(tm.nome)}</h3>
+    <div class="zag-team">${tmMates.map(m=>`<button type="button" class="zag-mate${m.id===a.id?' cur':''}" data-act="zag" data-id="${m.id}">${zImg(m.icone,m.nome,'round',ZEL_COL[m.el],ZRK_COL[m.rank])}<span>${esc(m.nome)}</span></button>`).join('')}</div>
+   </section>`:''}
+   ${wpCur||a.motorSig&&ZD.wpMap[a.motorSig]?`<section class="zag-sec" aria-label="Equipamento">
+    <h3 class="zag-h3">Equipamento</h3>
+    <div class="zag-plan-list">
+     ${wpCur?`<div class="zag-plan-row"><span class="zag-plan-nm">${esc(wpCur.nome)}</span><span class="meta zag-plan-q">Nv. ${rec.wlv||1} · Ref. ${rec.wref||1}</span></div>`:''}
+     ${!wpCur&&a.motorSig&&ZD.wpMap[a.motorSig]?`<div class="zag-plan-row"><span class="zag-plan-nm">Assinatura: ${esc(ZD.wpMap[a.motorSig].nome)}</span><span class="meta zag-plan-q">Motor ${ZD.wpMap[a.motorSig].rank}</span></div>`:''}
+     ${rec.owned?`<div class="zag-plan-row"><span class="zag-plan-nm">Núcleo e Mindscape</span><span class="meta zag-plan-q">Core ${ZCORE[rec.core||0]} · M${rec.mind||0}</span></div>`:''}
     </div>
-   </div>
-   <div class="zzz-fsec">
-    <div class="zzz-disc-head"><b>Discos (Drive Discs · 4 + 2)</b>
-     <div class="seg w-auto"><label><input type="radio" name="dst" value="andamento"${rec.dst!=='pronto'?' checked':''}>Em andamento</label><label><input type="radio" name="dst" value="pronto"${rec.dst==='pronto'?' checked':''}>Pronto</label></div>
+   </section>`:''}
+   ${tm?`<button type="button" class="btn pri zzz-cta" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar plano para Tarefas</button>`
+   :`<button type="submit" class="btn pri zzz-cta">Salvar agente</button>`}
+   <details class="zag-edit"><summary>Editar níveis, motor e discos</summary>
+    <div class="zag-edit-body">
+     ${hl?`<input type="hidden" name="owned" value="1"><p class="meta m0"><span class="zzz-badge cap mr-1">Da conta</span>Nível, mindscape, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB${rec.detAt?' (lidos '+relTime(rec.detAt)+')':''}. Aqui você escolhe só as metas de discos.</p>`
+     :`<label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--c-ouro)"> <span>Possuo este agente na minha conta</span></label>`}
+     <div class="two">
+      <label>Nível do agente (1–60)<input type="number" name="lv" id="za-lv" min="1" max="60" value="${rec.lv||1}"${ro}></label>
+      <label>Promoção (0–5)<input type="number" name="promo" id="za-pr" min="0" max="5" value="${rec.promo??zPromoForLv((rec.lv||1)-1)}"${ro}></label>
+     </div>
+     <div class="two">
+      <label>Mindscape (0–6)<input type="number" name="mind" min="0" max="6" value="${rec.mind||0}"${ro}></label>
+      <label>Habilidade do Núcleo (Core)<select name="core"${ro}>${ZCORE.map((l,i)=>`<option value="${i}"${(rec.core||0)===i?' selected':''}>${i===0?'Não liberado':l+' (nível '+i+')'}</option>`).join('')}</select></label>
+     </div>
+     <div><div class="meta mb-1">Níveis das habilidades (1–12)</div>
+     <div class="zzz-sgrid">${ZSK_NM.map((nm,i)=>`<label>${nm}<input type="number" name="sk${i}" min="1" max="12" value="${rec.sk?.[i]||1}"${ro}></label>`).join('')}</div></div>
+     <div class="zzz-fsec">
+      <b>Motor equipado (W-Engine)</b>
+      <label>Motor<select name="wid"${ro}><option value="0">Nenhum motor equipado</option>${wps.map(w=>`<option value="${w.id}"${Number(rec.wid)===w.id?' selected':''}>${w.esp===a.esp?'★ ':''}[${w.rank}] ${esc(w.nome)} (${esc(ZD.dados.especialidades[w.esp]?.nome||'')})</option>`).join('')}</select></label>
+      <div class="two">
+       <label>Nível do motor (1–60)<input type="number" name="wlv" min="1" max="60" value="${rec.wlv||1}"${ro}></label>
+       <label>Refinamento (1–5)<input type="number" name="wref" min="1" max="5" value="${rec.wref||1}"${ro}></label>
+      </div>
+     </div>
+     <div class="zzz-fsec">
+      <div class="zzz-disc-head"><b>Discos (Drive Discs · 4 + 2)</b>
+       <div class="seg w-auto"><label><input type="radio" name="dst" value="andamento"${rec.dst!=='pronto'?' checked':''}>Em andamento</label><label><input type="radio" name="dst" value="pronto"${rec.dst==='pronto'?' checked':''}>Pronto</label></div>
+      </div>
+      ${(()=>{const ds=ZD.dados.discos||[],opt=sel=>`<option value="0">— Nenhum —</option>`+ds.map(d=>`<option value="${d.id}"${Number(sel)===d.id?' selected':''}>${esc(d.nome)}</option>`).join('');
+       const curIcons=[rec.d4,rec.d2].map(id=>ZD.dsMap[id]).filter(Boolean);
+       return `${curIcons.length?`<div class="zzz-disc-cur">${curIcons.map((d,idx)=>`<div class="zzz-mat sm">${d.icone?`<img src="/zzz/img/${esc(d.icone)}" alt="">`:''}<span><b>${idx===0?'4×':'2×'}</b> ${esc(d.nome)}</span></div>`).join('')}</div>`:''}
+       <div class="two"><label>Em uso · 4 peças<select name="d4"${ro}>${opt(rec.d4)}</select></label><label>Em uso · 2 peças<select name="d2"${ro}>${opt(rec.d2)}</select></label></div>
+       <div class="two"><label>Objetivo · 4 peças<select name="d4g">${opt(rec.d4g)}</select></label><label>Objetivo · 2 peças<select name="d2g">${opt(rec.d2g)}</select></label></div>`})()}
+     </div>
+     ${rec.owned&&matEntries.length?`<details><summary>Todos os materiais até Nv. ${cap.nivelMax}</summary><div class="zzz-mats mt-2">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(it?.nome||id)}</div>${f?`<div class="meta">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
+     <div class="btns zag-edit-btns">${hl?'':`<button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button>`}<span class="sp"></span><button type="submit" class="btn${tm?'':' pri'}">Salvar agente</button></div>
     </div>
-    ${(()=>{const ds=ZD.dados.discos||[],opt=sel=>`<option value="0">— Nenhum —</option>`+ds.map(d=>`<option value="${d.id}"${Number(sel)===d.id?' selected':''}>${esc(d.nome)}</option>`).join('');
-     const curIcons=[rec.d4,rec.d2].map(id=>ZD.dsMap[id]).filter(Boolean);
-     return `${curIcons.length?`<div class="zzz-disc-cur">${curIcons.map((d,idx)=>`<div class="zzz-mat sm">${d.icone?`<img src="/zzz/img/${esc(d.icone)}" alt="">`:''}<span><b>${idx===0?'4×':'2×'}</b> ${esc(d.nome)}</span></div>`).join('')}</div>`:''}
-     <div class="two"><label>Em uso · 4 peças<select name="d4"${ro}>${opt(rec.d4)}</select></label><label>Em uso · 2 peças<select name="d2"${ro}>${opt(rec.d2)}</select></label></div>
-     <div class="two"><label>Objetivo · 4 peças<select name="d4g">${opt(rec.d4g)}</select></label><label>Objetivo · 2 peças<select name="d2g">${opt(rec.d2g)}</select></label></div>`})()}
-   </div>
-   ${rec.owned&&matEntries.length?`<details><summary>Materiais para evoluir até o teto (Nv. ${cap.nivelMax}, Hab. 11, Núcleo F)</summary><div class="zzz-mats mt-2">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(it?.nome||id)}</div>${f?`<div class="meta">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
+   </details>
   </div>
-  <div class="btns">${hl?'':`<button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button>`}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar agente</button></div>
- `,esc(a.nome),'form',`data-form="zag" data-id="${a.id}"`,'wide');
+ `,esc(a.nome),'form',`data-form="zag" data-id="${a.id}"`,'zag-page');
 }
 export function zOpenWp(wid){
  const w=ZD.wpMap[wid];if(!w)return;
@@ -1117,13 +1188,14 @@ export function __init_zzz() {
  addEventListener('resize',()=>{if(route()==='zzz')syncZTabsFade()});
  V.zzz=()=>{
   if(ZD.st==='idle')zInit();
-  if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;
-  if(ZD.st==='err')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<section class="card" style="--c:var(--amber)">${empty(ZD.err,'worried')}<button type="button" class="btn mt-2" data-act="zreload">Tentar novamente</button></section></div>`;
+  if(ZD.st==='load')return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<p class="meta">Carregando dados do ZZZ…</p></div>`;
+  if(ZD.st==='err')return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<p class="meta">${esc(ZD.err)}</p><button type="button" class="btn mt-2" data-act="zreload">Tentar novamente</button></div>`;
   zAutoNote();zAutoGacha();
   const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
   const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['sinais','Sinais e Desejos'],['relatorio','Relatório']];
   const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='sinais'?zSinaisView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
-  return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)',`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`,`<button type="button" class="btn sm no-print" data-act="zsync" ${zUi.syncing?'disabled':''}>${ic('sync')}${zUi.syncing?'Sincronizando…':'Sincronizar HoYoLAB'}</button><button type="button" class="btn sm dk no-print" data-act="ztab" data-v="relatorio">${ic('print')}Relatório</button>`)}
+  const zSub=cfg.syncAt?`Sincronizado ${relTime(cfg.syncAt)} · Inter-Knot ${cfg.interKnot||50}`:`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`;
+  return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)',zSub,`<button type="button" class="btn icon zzz-sync-btn no-print" data-act="zsync" aria-label="Sincronizar HoYoLAB" title="Sincronizar HoYoLAB" ${zUi.syncing?'disabled':''}>${ic('sync')}</button>`)}
    <div class="zzz-tabs-wrap"><div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>{const on=zUi.tab===k;return `<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${on}">${on?'<span class="ztab-pill"></span>':''}<span>${l}</span></button>`}).join('')}</div></div>
    <div class="tpanel zzz-panel">${body}</div>
   </div>`;
