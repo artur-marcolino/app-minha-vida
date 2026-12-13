@@ -1,7 +1,7 @@
 // Minha Vida · dialogos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
 import { AUTO, autoCat, descKey, PFIX } from '../../shared/categorias.ts';
-import { $, addDays, brl, CATS, esc, pad, pl, reduce, today, uid, ym } from './base.js';
+import { $, addDays, brl, CATS, esc, pad, pl, reduce, today, TRANSF, uid, ym } from './base.js';
 
 export { AUTO, autoCat, PFIX };
 import { estela, ic, mascot, PREF, ROUTES, S, ui } from './identidade.js';
@@ -19,17 +19,38 @@ export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" dat
 const FORMS={
  events:{t:'Compromisso',f:[['title','Título','text'],['date','Data','date'],['time','Hora (opcional)','time'],['note','Observação','textarea',null,1]]},
  tasks:{t:'Tarefa',f:[['title','Tarefa','text'],['due','Prazo','due'],['prio','Prioridade','seg',[['1','Alta'],['2','Média'],['3','Baixa']],1]]},
- tx:{t:'Lançamento',f:[['type','Tipo','seg',[['out','Gasto'],['in','Receita']]],['amount','Valor (R$)','money'],['desc','Descrição','text'],['cat','Categoria','select',CATS.map(c=>[c,c]),1],['date','Data','date',null,1]]},
+ tx:{t:'Lançamento',f:[['amount','Valor','txmoney'],['type','Tipo','seg',[['out','Gasto'],['in','Receita']]],['desc','Descrição','text'],['cat','Categoria','select',CATS.map(c=>[c,c]),1],['date','Data','date',null,1]]},
  bills:{t:'Conta fixa',f:[['name','Nome da conta','text'],['amount','Valor (R$)','money'],['day','Vence todo dia','number'],['cat','Categoria','select',CATS.map(c=>[c,c]),1]]},
  habits:{t:'Hábito',f:[['name','Hábito','text']]}
 };
 export const DEF={events:()=>({title:'',date:ui.sel||today(),time:'',note:''}),tasks:()=>({title:'',due:'',prio:2,done:false}),tx:()=>({type:'out',desc:'',amount:'',cat:'Outros',date:today()}),bills:()=>({name:'',amount:'',day:10,cat:'Contas',paid:{}}),habits:()=>({name:'',log:{}})};
-function field([k,l,ty,opts],item){
+const TX_CAT_FALLBACK=['Mercado','Restaurantes','Transporte','Contas'];
+function txTopCats(type){
+ const lim=addDays(today(),-60),cnt={};
+ for(const x of S.tx){
+  if(x.type!==type||!x.date||x.date<lim||!x.cat||x.cat===TRANSF||!CATS.includes(x.cat))continue;
+  cnt[x.cat]=(cnt[x.cat]||0)+1;
+ }
+ const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR')).map(x=>x[0]).slice(0,4);
+ for(const c of TX_CAT_FALLBACK)if(top.length<4&&!top.includes(c))top.push(c);
+ return top;
+}
+export function txCatChips(type,cur){
+ return txTopCats(type==='in'?'in':'out').map(c=>`<button type="button" class="chip" data-act="txcat" data-v="${esc(c)}" aria-pressed="${cur===c}">${esc(c)}</button>`).join('');
+}
+function field([k,l,ty,opts],item,mod='',isLast=false){
+ if(ty==='txmoney'){
+  const val=item[k]!==''?String(item[k]).replace('.',','):'';
+  return `<div class="tx-amt-wrap"><label for="f-${k}" class="tx-amt-lbl">${l}</label><div class="tx-amt-box"><span class="tx-amt-cur" aria-hidden="true">R$</span><input id="f-${k}" name="${k}" type="text" value="${esc(val)}" inputmode="decimal" enterkeyhint="next" placeholder="0,00" pattern="[0-9]+([.,][0-9]{1,2})?" autocomplete="off" required></div></div>`;
+ }
  if(ty==='seg')return `<fieldset><legend>${l}</legend><div class="seg">${opts.map(([v,t])=>`<label><input type="radio" name="${k}" value="${v}" ${String(item[k])===v?'checked':''}>${t}</label>`).join('')}</div></fieldset>`;
  if(ty==='due'){const t=today(),cur=item.due||'';return `<fieldset><legend>${l}</legend><div class="chips">${[['Hoje',t],['Amanhã',addDays(t,1)],['Em 1 semana',addDays(t,7)],['Sem prazo','']].map(([tt,v])=>`<button type="button" class="chip" data-act="duechip" data-v="${v}" aria-pressed="${cur===v}">${tt}</button>`).join('')}<input type="date" id="f-due" name="due" value="${esc(cur)}" aria-label="Data do prazo"></div></fieldset>`}
  if(ty==='textarea')return `<label for="f-${k}">${l}<textarea id="f-${k}" name="${k}" rows="3">${esc(item[k])}</textarea></label>`;
  if(ty==='select')return `<label for="f-${k}">${l}<select id="f-${k}" name="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(item[k])===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
- return `<label for="f-${k}">${l}<input id="f-${k}" name="${k}" type="${ty==='money'?'text':ty}" value="${esc(ty==='money'&&item[k]!==''?String(item[k]).replace('.',','):item[k])}" ${ty==='number'?'min="1" max="31" step="1" inputmode="numeric"':ty==='money'?'inputmode="decimal" placeholder="0,00" pattern="[0-9]+([.,][0-9]{1,2})?"':''} ${['title','desc','name','amount'].includes(k)?'required':''} ${k==='title'||k==='name'||k==='desc'?'autocomplete="off"':''}></label>`;
+ const eh=mod==='tx'?(k==='desc'?' enterkeyhint="next"':isLast?' enterkeyhint="done"':''):'';
+ const inp=`<label for="f-${k}">${l}<input id="f-${k}" name="${k}" type="${ty==='money'?'text':ty}" value="${esc(ty==='money'&&item[k]!==''?String(item[k]).replace('.',','):item[k])}" ${ty==='number'?'min="1" max="31" step="1" inputmode="numeric"':ty==='money'?'inputmode="decimal" placeholder="0,00" pattern="[0-9]+([.,][0-9]{1,2})?"':''}${eh} ${['title','desc','name','amount'].includes(k)?'required':''} ${k==='title'||k==='name'||k==='desc'?'autocomplete="off"':''}></label>`;
+ if(mod==='tx'&&k==='desc')return `${inp}<div class="chips txcats" id="tx-cats" role="group" aria-label="Categorias sugeridas">${txCatChips(item.type||'out',item.cat)}</div>`;
+ return inp;
 }
 export function openForm(mod,id,preset,errMsg){
  if(mod==='habits')return openHabitForm(id,preset);
@@ -37,14 +58,20 @@ export function openForm(mod,id,preset,errMsg){
  const item=id?S[mod].find(x=>x.id===id):Object.assign(DEF[mod](),preset||{});
  if(!item)return;
  const F=FORMS[mod],main=F.f.filter(f=>!f[4]),adv=F.f.filter(f=>f[4]);
+ const lastF=F.f[F.f.length-1];
  const g=mod==='events'&&!id&&tools&&G.st!=='off';
  $('#layer').innerHTML=sheet(`<h2>${id?'Editar':'Novo'}: ${F.t.toLowerCase()}</h2>
- ${main.map(f=>field(f,item)).join('')}
- ${adv.length?`<details><summary>Mais opções</summary><div>${adv.map(f=>field(f,item)).join('')}</div></details>`:''}
+ ${main.map(f=>field(f,item,mod,f===lastF)).join('')}
+ ${adv.length?`<details><summary>Mais opções</summary><div>${adv.map(f=>field(f,item,mod,f===lastF)).join('')}</div></details>`:''}
  ${g?`<label class="inl"><input type="checkbox" class="ck" id="f-google" ${preset&&preset.google===false?'':'checked'} style="--c:var(--azure)"> Salvar no Google Agenda</label>`:''}
  <p class="err" id="f-err">${esc(errMsg||'')}</p>
  <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`);
- setTimeout(()=>{const el=$('.dlg input:not([type=radio]):not([type=checkbox]),.dlg select');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
+ // Novo lançamento: foca o valor inclusive no celular para abrir o teclado numérico de imediato
+ if(mod==='tx'&&!id){const amt=$('#f-amount');if(amt)try{amt.focus()}catch(e){}}
+ setTimeout(()=>{
+  if(mod==='tx'&&!id){const amt=$('#f-amount');if(amt&&document.activeElement!==amt)try{amt.focus()}catch(e){}return}
+  const el=$('.dlg input:not([type=radio]):not([type=checkbox]),.dlg select');el&&matchMedia('(pointer:fine)').matches&&el.focus();
+ },40);
 }
 /* ---------- pilha única de histórico, foco e inert nas camadas ---------- */
 let layerOpen=false,prevFocus=null,backPending=false,pendingState=null,reconcileDepth=0;

@@ -53,7 +53,11 @@ export function gBar(){
  if(G.st==='load')return '<div class="gbar">Google Agenda carregando…</div>';
  if(G.st==='ok')return `<div class="gbar">Google Agenda conectado · atualizado ${at}</div>`;
  if(G.st==='ask')return `<div class="gbar"><span>${esc(G.msg)}</span><button class="btn sm" data-act="gask">Conectar Google Agenda</button></div>`;
- return `<div class="gbar"><span class="warn">${esc(G.msg)}</span>${G.st==='stale'&&at?' · mostrando dados de '+at:''}</div>`;
+ if(G.st==='err'||G.st==='stale'){
+  const txt=G.st==='stale'?`${G.msg?G.msg+' ':''}Mostrando o que já tinha.${at?' ('+at+')':''}`:(G.msg||'Não consegui atualizar o Google Agenda agora.');
+  return `<div class="gbar"><div class="warn gwarn" role="alert"><span class="grow">${esc(txt)}</span><button type="button" class="btn sm" data-act="gretry">Tentar de novo</button></div></div>`;
+ }
+ return '';
 }
 export async function gCreate(d){
  const allDay=!d.time;

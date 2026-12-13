@@ -834,7 +834,7 @@ export function zTodayCard(){
    <div class="fig"><div class="k">Banner acabando</div><div class="v zzz-v-sm c-amber">${soon?esc(soon.b.titulo):'—'}</div><div class="meta">${soon?esc(soon.s.lbl):(ZD.st==='load'?'Carregando…':'Nenhum banner ativo')}</div></div>
    <div class="fig"><div class="k">Farm do dia</div><div class="meta c-ink mt-1">${esc(farmTxt)}</div></div>
   </div>
- `,'amber','h-zzz');
+ `,'amber','h-zzz','zzz');
 }
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);

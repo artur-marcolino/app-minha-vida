@@ -1,6 +1,6 @@
 // Minha Vida · ajudantes. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { brl, daysTo, esc, fdate, MODS, pad, reduce, rel, today, TRANSF, ym } from './base.js';
-import { empty, estela, mascot, PREF, ROUTES, S, sp } from './identidade.js';
+import { empty, estela, ic, mascot, PREF, ROUTES, S, sp } from './identidade.js';
 
 /* ---------- helpers ---------- */
 export const route=()=>{const h=location.hash.slice(1);return ROUTES.some(r=>r[0]===h)?h:'hoje'};
@@ -13,7 +13,27 @@ export const pendBills=m=>S.bills.filter(b=>!b.paid?.[m]);
 export const lateTasks=()=>S.tasks.filter(x=>!x.done&&x.due&&x.due<=today());
 export const byTime=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
 export const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-export const sec=(title,extra,body,tint='royal',cls='')=>`<section class="card ${cls}" style="--c:var(--${tint})"><div class="ch"><h2>${title}</h2>${extra?`<div class="x">${extra}</div>`:''}</div>${body}</section>`;
+export const HOJE_REC_KEY='mv.hoje.rec';
+// cópia em memória: se o armazenamento falhar (modo privado, cota cheia), o card ainda abre e fecha nesta sessão
+let hojeRecMem=null;
+export function getHojeRec(){
+ if(hojeRecMem)return hojeRecMem.slice();
+ try{const r=JSON.parse(localStorage.getItem(HOJE_REC_KEY)||'[]');hojeRecMem=Array.isArray(r)?r.filter(x=>typeof x==='string'):[]}catch(e){hojeRecMem=[]}
+ return hojeRecMem.slice();
+}
+export function toggleHojeRec(id){
+ const list=getHojeRec(),i=list.indexOf(id);
+ if(i>=0)list.splice(i,1);else list.push(id);
+ hojeRecMem=list.slice();
+ try{localStorage.setItem(HOJE_REC_KEY,JSON.stringify(list))}catch(e){}
+ return i<0;
+}
+export const sec=(title,extra,body,tint='royal',cls='',colId='')=>{
+ if(colId&&!matchMedia('(max-width:760px)').matches)colId=''; // recolher é só no celular
+ if(!colId)return `<section class="card ${cls}" style="--c:var(--${tint})"><div class="ch"><h2>${title}</h2>${extra?`<div class="x">${extra}</div>`:''}</div>${body}</section>`;
+ const rec=getHojeRec().includes(colId),cid=esc(colId);
+ return `<section class="card ${cls} h-col${rec?' rec':''}" style="--c:var(--${tint})" data-hcol="${cid}"><div class="ch"><h2 class="ch-h"><button type="button" class="ch-tog" data-act="htog" data-id="${cid}" aria-expanded="${!rec}" aria-controls="hc-${cid}"><span class="ch-t">${title}</span><span class="ch-chev" aria-hidden="true">${ic('down')}</span></button></h2>${extra?`<div class="x">${extra}</div>`:''}</div><div class="cbody" id="hc-${cid}">${body}</div></section>`;
+};
 export const ph=(title,sub,act)=>`<header class="ph"><div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${act?`<div class="act">${act}</div>`:''}</header>`;
 export const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 export function go(fn,kind='page'){

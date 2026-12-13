@@ -5,7 +5,7 @@ import { $, esc, pad, reduce } from './base.js';
 import { empty, ic } from './identidade.js';
 import { gRefresh } from './google.js';
 import { connect } from './armazenamento.js';
-import { buzz, ph, route } from './ajudantes.js';
+import { buzz, getHojeRec, ph, route } from './ajudantes.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
 import { closeLayer, popSub, pushSub, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
@@ -1334,9 +1334,15 @@ export function hmTodayCard() {
       <p class="meta hm-today-empty">${hm.statusLoading ? 'Verificando uso dos planos…' : 'Ainda sem leitura de uso · toque para abrir o Hermes'}</p>
     </a>`;
   }
-  return `<section id="hm-today-card" class="card hm-today" style="--c:var(--violet)">
+  // recolher é só no celular (no computador o card fica sempre aberto e sem botão)
+  if (!matchMedia('(max-width:760px)').matches) return `<section id="hm-today-card" class="card hm-today" style="--c:var(--violet)">
     <div class="ch"><h2>Planos de IA</h2><div class="x"><a class="btn sm" href="#hermes">Abrir</a></div></div>
     ${body}
+  </section>`;
+  const rec = getHojeRec().includes('hm');
+  return `<section id="hm-today-card" class="card hm-today h-col${rec ? ' rec' : ''}" style="--c:var(--violet)" data-hcol="hm">
+    <div class="ch"><h2 class="ch-h"><button type="button" class="ch-tog" data-act="htog" data-id="hm" aria-expanded="${!rec}" aria-controls="hc-hm"><span class="ch-t">Planos de IA</span><span class="ch-chev" aria-hidden="true">${ic('down')}</span></button></h2><div class="x"><a class="btn sm" href="#hermes">Abrir</a></div></div>
+    <div class="cbody" id="hc-hm">${body}</div>
   </section>`;
 }
 

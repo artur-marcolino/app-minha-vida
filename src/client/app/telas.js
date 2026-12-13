@@ -38,22 +38,28 @@ export function __init_telas() {
   else if(evs.length||open.length)say=[evs.length?`${evs.length} ${pl(evs.length,'compromisso')}`:'',open.length?`${open.length} ${pl(open.length,'tarefa')}`:''].filter(Boolean).join(' e ')+' hoje.'+(up?` Próximo: ${up.title} às ${up.time}.`:'');
   else say='Dia livre. Bom para adiantar algo ou descansar.';
   const bank=B.acc.filter(a=>a.tipo==='conta'&&a.saldo!=null).reduce((a,b)=>a+b.saldo,0);
-  return `<div class="wrap">${exBanner()}
+  const nowAct=up?(up.g&&!up.pend&&!up.ok?`data-act="gview" data-id="${esc(up.id)}"`:up.pend||up.ok?'':`data-act="edit" data-mod="events" data-id="${esc(up.id)}"`):'',nowTag=nowAct?'button type="button"':'div';
+  const nowUp=up?`<${nowTag} class="h-now-item" ${nowAct}><span class="t now">${esc(up.time)}</span><span class="h-now-txt grow"><span class="h-now-k">Próximo</span><span class="ttl">${esc(up.title)}${up.g?'<span class="gtag">Google</span>':''}</span></span></${nowAct?'button':'div'}>`:'';
+  const nowLate=late.length?`<a class="h-now-item late" href="#tarefas"><span class="chip late">${late.length} ${pl(late.length,'atrasada')}</span><span class="h-now-txt grow"><span class="h-now-k">Em atraso</span><span class="ttl">${esc(late[0].title)}${late.length>1?` e +${late.length-1}`:''}</span></span></a>`:'';
+  const nowBlock=(nowUp||nowLate)?`<section class="card h-now" style="--c:var(--${up?'azure':'crimson'})" aria-label="Agora e próximo"><div class="h-now-list">${nowUp}${nowLate}</div></section>`:'';
+  return `<div class="wrap hoje-wrap">${exBanner()}
   <section class="hero"><div class="hm">${heroPic(mood)}</div><div><p class="hi">${greet}</p><h1>${SEM[d.getDay()][0].toUpperCase()+SEM[d.getDay()].slice(1)}, ${d.getDate()} de ${MES[d.getMonth()]}</h1><p class="say">${esc(say)}</p></div>${ring(doneN,tks.length)}</section>
+  ${nowBlock}
   <div class="dgrid${pin?' pin':''}${S.decks.length?' es':''}">
    ${hmTodayCard()}
    ${sec('Agenda de hoje',`<button class="btn sm" data-act="new" data-mod="events">${ic('plus')}Compromisso</button>`,`${G.st==='ask'?gBar():''}${evList(evs,'Nada marcado para hoje.')}${next.length?`<h3>Próximos dias</h3>${next.map(e=>`<div class="row"><span class="chip">${rel(e.date)}${e.time?' · '+e.time:''}</span><button class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${e.id}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="gtag">Google</span>':''}</button></div>`).join('')}`:''}`,'azure','h-ag')}
-   ${sec('Hábitos',`<a class="btn sm" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb')}
-   ${sec('Tarefas de hoje',open.length?`<span class="cnt">${open.length}</span>`:'',`${tks.length?tks.map(taskRow).join(''):empty('Nada pendente para hoje.','proud')}<form class="qa" data-form="quicktask"><input type="text" id="qt-hoje" placeholder="Nova tarefa para hoje" aria-label="Nova tarefa para hoje"><button class="btn icon" aria-label="Adicionar tarefa">${ic('plus')}</button></form>`,'crimson','h-tk')}
-   ${sec(`Dinheiro em ${MES[d.getMonth()]}`,`<a class="btn sm" href="#financas">Abrir</a>`,`<div class="figs"><div class="fig"><div class="k">Saldo do mês</div><div class="v ${s.b<0?'neg':'in'}">${brl(s.b)}</div></div><div class="fig"><div class="k">${B.acc.length?'Nas suas contas':'Gastos'}</div><div class="v">${brl(B.acc.length?bank:s.o)}</div></div></div>${bills.length?`<h3>Contas a vencer</h3>${bills.map(b=>billRow(b,m)).join('')}`:'<p class="meta mt-2">Nenhuma conta nos próximos 7 dias.</p>'}`,'gold','h-dn')}
-   ${S.decks.length?sec('Estudos',`<a class="btn sm" href="#estudos">Abrir</a>`,sToday(),'mint','h-es'):''}
-   ${pin?sec('Nota fixada','',`<button class="link pin-note" data-act="opennote" data-id="${pin.id}"><span class="ttl">${esc(pin.title||'Sem título')}</span><div class="meta pre-line mt-1">${esc(pin.body.slice(0,220))}</div></button>`,'lav','h-nt'):''}
+   ${sec('Hábitos',`<a class="btn sm" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb','hb')}
+   ${sec('Tarefas de hoje',open.length?`<span class="cnt">${open.length}</span>`:'',`${tks.length?tks.map(taskRow).join(''):empty('Nada pendente para hoje.','proud')}<form class="qa" data-form="quicktask"><input type="text" id="qt-hoje" placeholder="Nova tarefa — ex.: dentista sexta" aria-label="Nova tarefa para hoje"><button class="btn icon" aria-label="Adicionar tarefa">${ic('plus')}</button></form><p class="meta qt-hint" data-qthint="qt-hoje" aria-live="polite" hidden></p>`,'crimson','h-tk')}
+   ${sec(`Dinheiro em ${MES[d.getMonth()]}`,`<a class="btn sm" href="#financas">Abrir</a>`,`<div class="figs"><div class="fig"><div class="k">Saldo do mês</div><div class="v ${s.b<0?'neg':'in'}">${brl(s.b)}</div></div><div class="fig"><div class="k">${B.acc.length?'Nas suas contas':'Gastos'}</div><div class="v">${brl(B.acc.length?bank:s.o)}</div></div></div>${bills.length?`<h3>Contas a vencer</h3>${bills.map(b=>billRow(b,m)).join('')}`:'<p class="meta mt-2">Nenhuma conta nos próximos 7 dias.</p>'}`,'gold','h-dn','dn')}
+   ${S.decks.length?sec('Estudos',`<a class="btn sm" href="#estudos">Abrir</a>`,sToday(),'mint','h-es','es'):''}
+   ${pin?sec('Nota fixada','',`<button class="link pin-note" data-act="opennote" data-id="${pin.id}"><span class="ttl">${esc(pin.title||'Sem título')}</span><div class="meta pre-line mt-1">${esc(pin.body.slice(0,220))}</div></button>`,'lav','h-nt','nt'):''}
    ${zTodayCard()}
   </div></div>`;
  };
  V.agenda=()=>{
   const [y,mo]=ui.cal.split('-').map(Number),first=new Date(y,mo-1,1),start=addDays(ymd(first),-first.getDay());
-  const cells=Array.from({length:42},(_,i)=>addDays(start,i));
+  const daysInMonth=new Date(y,mo,0).getDate(),nCells=Math.ceil((first.getDay()+daysInMonth)/7)*7;
+  const cells=Array.from({length:nCells},(_,i)=>addDays(start,i));
   const m=ui.cal,bdays={};S.bills.forEach(b=>{bdays[billDue(b,m)]=1});
   gWatch();
   const sel=ui.sel,evs=allEv().filter(e=>e.date===sel).sort(byTime),tks=S.tasks.filter(x=>x.due===sel),bl=S.bills.filter(b=>billDue(b,ym(sel))===sel);
@@ -70,7 +76,7 @@ export function __init_telas() {
   const groups=f==='done'?[['Concluídas',list]]:[['Atrasadas',list.filter(x=>x.due&&x.due<t)],['Hoje',list.filter(x=>x.due===t)],['Próximas',list.filter(x=>x.due>t)],['Sem prazo',list.filter(x=>!x.due)]];
   const pend=S.tasks.filter(x=>!x.done).length,dn=S.tasks.length-pend;
   return `<div class="wrap">${ph('Tarefas',`${pend} ${pl(pend,'pendente')} · ${dn} ${pl(dn,'concluída')}`,`<div class="seg" role="group" aria-label="Filtro">${[['pend','Pendentes'],['hoje','Para hoje'],['done','Concluídas']].map(([k,l])=>`<button data-act="tf" data-f="${k}" aria-pressed="${f===k}">${f===k?'<span class="seg-pill"></span>':''}<span>${l}</span></button>`).join('')}</div>`)}
-  <section class="card tpanel" style="--c:var(--crimson)"><form class="qa qa-top" data-form="quicktask"><input type="text" id="qt-main" placeholder="O que precisa ser feito?" aria-label="Nova tarefa"><button class="btn pri">Adicionar</button></form>
+  <section class="card tpanel" style="--c:var(--crimson)"><form class="qa qa-top" data-form="quicktask"><input type="text" id="qt-main" placeholder="Nova tarefa — ex.: dentista sexta" aria-label="Nova tarefa"><button class="btn pri">Adicionar</button></form><p class="meta qt-hint" data-qthint="qt-main" aria-live="polite" hidden></p>
   ${groups.filter(g=>g[1].length).map(([n,l])=>`<h3 class="${n==='Atrasadas'?'late':''}">${n} · ${l.length}</h3>${l.map(taskRow).join('')}`).join('')||empty(f==='done'?'Nenhuma tarefa concluída ainda.':'Nada pendente. Aproveite o céu limpo.','proud')}
   ${f==='done'&&list.length?'<button class="btn sm danger mt-3" data-act="cleardone">Apagar concluídas</button>':''}
   <p class="meta hint-pad">No celular, deslize uma tarefa para a direita para concluir e para a esquerda para excluir.</p></section></div>`;
