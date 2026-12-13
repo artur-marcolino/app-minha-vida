@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../src/worker.js';
-import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref } from '../../src/hermes.js';
+import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref, custoUSD, anexarCustos } from '../../src/hermes.js';
 
 /* ---------- D1 falso em memória (só o SQL que a ponte usa) ---------- */
 function fakeDb() {
@@ -22,12 +22,16 @@ function fakeDb() {
           if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
           if (s.startsWith("SELECT v FROM kv WHERE k = 'hermes_pref'")) return t.kv.get('hermes_pref') || null;
+          if (s.startsWith('SELECT modelo FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT created FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
           return null;
         },
         async all() {
           if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv ORDER BY')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
           if (s.includes('FROM hermes_runs WHERE conv_id = ? AND fim IS NULL')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && !r.fim && r.created > a[1]).sort((x, y) => x.created - y.created) };
           if (s.includes('FROM hermes_runs WHERE fim IS NULL')) return { results: [...t.runs.values()].filter(r => !r.fim && r.created > a[0]) };
+          if (s.startsWith('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND uso IS NULL')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && r.uso == null && r.created > a[1]).sort((x, y) => x.created - y.created) };
+          if (s.startsWith('SELECT texto, uso, modelo FROM hermes_runs')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && r.uso != null).sort((x, y) => x.created - y.created) };
           return { results: [] };
         },
         async run() {
@@ -35,7 +39,8 @@ function fakeDb() {
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
-          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], fim: null });
+          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], modelo: a[5] ?? null, fim: null });
+          else if (s.startsWith('UPDATE hermes_runs SET uso = ?')) t.runs.get(a[1]).uso = a[0];
           else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) Object.assign(t.runs.get(a[2]), { status: a[0], fim: t.runs.get(a[2]).fim || a[1] });
           else if (s.startsWith('UPDATE hermes_runs SET status = ? WHERE')) t.runs.get(a[1]).status = a[0];
           else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
@@ -66,7 +71,7 @@ function fakeHermes({ offline = false } = {}) {
       if (p === '/api/sessions' && m === 'POST') return j({ session: { id: 'api_123_abcdef' } }, 201);
       if (p === '/v1/runs' && m === 'POST') { const id = 'run_0123456789abcd' + String(n++).padStart(2, '0'); runStatus[id] = n === 1 ? 'running' : 'queued'; return j({ run_id: id, status: 'started' }, 202); }
       const rs = p.match(/^\/v1\/runs\/(run_[a-z0-9]+)$/);
-      if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]], ...(runPend[rs[1]] ? { pending_controls: runPend[rs[1]], execution_generation: 2 } : {}) }) : j({}, 404);
+      if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]], ...(runStatus[rs[1]] === 'completed' ? { usage: { input_tokens: 41000, output_tokens: 200, cache_read_tokens: 30000 } } : {}), ...(runPend[rs[1]] ? { pending_controls: runPend[rs[1]], execution_generation: 2 } : {}) }) : j({}, 404);
       if (p.endsWith('/messages')) return j({ data: [
         { id: 1, role: 'user', content: 'oi' },
         { id: 2, role: 'assistant', content: '', reasoning: 'segredo interno', tool_calls: [{ function: { name: 'terminal', arguments: '{"command":"cat senha.txt"}' } }] },
@@ -202,17 +207,64 @@ test('limite de mensagens por minuto', async () => {
   assert.equal(r.status, 429);
 });
 
-test('histórico não expõe raciocínio nem saída de ferramentas', () => {
+test('histórico mostra o pensamento do modelo, mas não argumentos nem saídas de ferramentas', () => {
   const m = limparMensagens([
     { id: 1, role: 'user', content: 'oi' },
-    { id: 2, role: 'assistant', content: '', reasoning: 'segredo', tool_calls: [{ function: { name: 'terminal', arguments: 'cat senha' } }] },
+    { id: 2, role: 'assistant', content: '', reasoning: 'Vou olhar a agenda primeiro.', tool_calls: [{ function: { name: 'terminal', arguments: 'cat senha' } }] },
     { id: 3, role: 'tool', content: 'senha123' },
     { id: 4, role: 'assistant', content: 'Olá!' },
+    { id: 5, role: 'assistant', content: '', reasoning_content: 'só pensei' },
   ]);
-  assert.equal(m.length, 3);
+  assert.equal(m.length, 4);
   assert.deepEqual(m[1].ferramentas, ['terminal']);
+  assert.equal(m[1].pensamento, 'Vou olhar a agenda primeiro.');
+  assert.equal(m[2].pensamento, undefined);
+  assert.equal(m[3].pensamento, 'só pensei');
   const s = JSON.stringify(m);
-  assert.ok(!s.includes('segredo') && !s.includes('senha') && !s.includes('cat '));
+  assert.ok(!s.includes('senha') && !s.includes('cat '));
+});
+
+test('custo equivalente na API: preço por modelo, cache mais barato, padrão do computador', () => {
+  const c = custoUSD('claude-opus-5-5', { input_tokens: 41771, output_tokens: 201 });
+  assert.equal(c.modelo, 'claude-opus-5-5');
+  assert.equal(c.usd, Math.round((41771 * 4 + 201 * 20) / 1e6 * 10000) / 10000);
+  const cache = custoUSD('claude-opus-5-5', { input_tokens: 41771, output_tokens: 201, cache_read_tokens: 40000 });
+  assert.ok(cache.usd < c.usd / 3);
+  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).modelo, 'gpt-6.3-astra');
+  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).usd, 8);
+  assert.equal(custoUSD('claude-opus-5-5', {}), null);
+  assert.equal(custoUSD('claude-opus-5-5', null), null);
+});
+
+test('custo vai para a última resposta do turno certo', () => {
+  const msgs = [
+    { papel: 'dono', texto: 'oi' }, { papel: 'hermes', texto: 'passo' }, { papel: 'hermes', texto: 'Olá!' },
+    { papel: 'dono', texto: 'e  agora?\n[[arquivo:arq_x]]' }, { papel: 'hermes', texto: 'Feito.' },
+  ];
+  const total = anexarCustos(msgs, [{ texto: 'oi', custo: { usd: 0.1 } }, { texto: 'e agora? [[arquivo:arq_x]]', custo: { usd: 0.25 } }, { texto: 'sumiu', custo: { usd: 0.05 } }]);
+  assert.equal(msgs[1].custo, undefined);
+  assert.equal(msgs[2].custo.usd, 0.1);
+  assert.equal(msgs[4].custo.usd, 0.25);
+  assert.equal(total, 0.4);
+});
+
+test('conversa guarda o uso ao terminar e devolve o custo no histórico; passos trazem o pensamento', async () => {
+  const { go, DB, HERMES: H } = setup();
+  await hashSessao(DB);
+  DB.t.conv.set('api_123_abcdef', { id: 'api_123_abcdef', title: 'x', created: 1, updated: 1 });
+  const e = await (await go('/api/hermes/conversas/api_123_abcdef/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) })).json();
+  H.runStatus[e.run_id] = 'completed';
+  const j = await (await go('/api/hermes/conversas/api_123_abcdef/mensagens')).json();
+  assert.ok(DB.t.runs.get(e.run_id).uso.includes('41000'));
+  const resp = j.mensagens.filter(x => x.papel === 'hermes').at(-1);
+  assert.equal(resp.texto, 'Olá!');
+  assert.equal(resp.pensamento, 'pensando');
+  assert.ok(resp.custo && resp.custo.usd > 0 && resp.custo.modelo === 'gpt-6.3-astra');
+  assert.equal(j.custoTotal, resp.custo.usd);
+  const st = await (await go('/api/hermes/execucoes/' + e.run_id)).json();
+  assert.equal(st.custo.usd, resp.custo.usd);
+  const p = await (await go('/api/hermes/execucoes/' + e.run_id + '/passos')).json();
+  assert.ok(Array.isArray(p.passos));
 });
 
 test('uso: só com o token do agente, e o app lê depois', async () => {
