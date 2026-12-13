@@ -1,6 +1,6 @@
 // Minha Vida · comandos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
-import { $, brl, esc, fdate, norm, pl, uid, ym } from './base.js';
+import { $, brl, esc, fdate, norm, pl, rel, today, uid, ym } from './base.js';
 import { GCOL, ic, ngOf, ROUTES, S, ui } from './identidade.js';
 import { allEv } from './google.js';
 import { pSync } from './banco.js';
@@ -8,10 +8,11 @@ import { save } from './armazenamento.js';
 import { go, route } from './ajudantes.js';
 import { deckOf, plain, trunc } from './estudos-fsrs.js';
 import { openCardForm } from './estudos-baralho.js';
-import { sOpen } from './estudos-sessao.js';
+import { sOpen, SQ } from './estudos-sessao.js';
 import { sImport } from './estudos-importar.js';
 import { render, ZD, zInit, zOpenAg, zSyncNow, zUi } from './zzz.js';
-import { backupDlg, closeLayer, goHash, importDlg, openForm, prefsDlg, pushSub, sheet, toast } from './dialogos.js';
+import { backupDlg, closeLayer, goHash, importDlg, isLayerOpen, openForm, prefsDlg, pushSub, sheet, toast } from './dialogos.js';
+import { parseQuickTask } from './quickparse.js';
 
 /* ---------- command palette (Ctrl/⌘ K) ---------- */
 export let ck={items:[],i:0};
@@ -26,16 +27,25 @@ function cmdItems(q){
  let all=[...base,...nav];
  if(!nq)return all;
  const hits=[...S.tasks.filter(t=>norm(t.title).includes(nq)).slice(0,4).map(t=>({t:t.title,i:'tarefas',sub:t.done?'Tarefa feita':'Tarefa',run:()=>openForm('tasks',t.id)})),
-  ...S.notes.filter(n=>norm(n.title+' '+n.body).includes(nq)).slice(0,4).map(n=>({t:n.title||'Sem título',i:'notas',sub:(ngOf(n)||{}).name||'Nota',run:()=>{if(route()!=='notas'){ui.note=n.id;goHash('notas')}else{closeLayer();openNote(n.id)}}})),
+  ...S.notes.filter(n=>norm(n.title+' '+n.body).includes(nq)).slice(0,4).map(n=>({t:n.title||'Sem título',i:'notas',sub:(ngOf(n)||{}).name||'Nota',run:()=>openNote(n.id)})),
   ...allEv().filter(e=>!e.pend&&norm(e.title).includes(nq)).slice(0,4).map(e=>({t:e.title,i:'agenda',sub:fdate(e.date)+(e.time?' · '+e.time:''),run:()=>{ui.sel=e.date;ui.cal=ym(e.date);if(route()!=='agenda')goHash('agenda');else{closeLayer();go(render)}}})),
   ...S.tx.filter(x=>norm(x.desc).includes(nq)).slice(0,3).map(x=>({t:x.desc,i:'financas',sub:brl(x.amount)+' · '+fdate(x.date),run:()=>openForm('tx',x.id)})),
   ...S.cards.filter(n=>norm(plain(n.f)+' '+plain(n.b)).includes(nq)).slice(0,3).map(n=>({t:trunc(plain(n.f),70),i:'estudos',sub:'Card · '+((deckOf(n)||{}).name||''),run:()=>openCardForm(n.id)})),
   ...(ZD.dados?.agentes||[]).filter(a=>norm(a.nome+' '+a.en).includes(nq)).slice(0,5).map(a=>({t:a.nome,i:'zzz',sub:`Agente ${a.rank} · ${ZD.dados.elementos[a.el]?.nome||''}`,run:()=>{zUi.tab='agentes';if(route()!=='zzz')goHash('zzz');else{closeLayer();render()}setTimeout(()=>zOpenAg(a.id),40)}}))];
- return [{t:`Criar tarefa “${q.trim()}”`,i:'plus',sub:'Enter',run:()=>{S.tasks.push({id:uid(),title:q.trim(),due:'',prio:2,done:false});save('tasks');closeLayer();render();toast('Tarefa criada')}},...hits,...all.filter(x=>norm(x.t).includes(nq))].slice(0,14);
+ const cmds=all.filter(x=>norm(x.t).includes(nq));
+ const raw=q.trim(),p=parseQuickTask(raw,today()),subP=[];
+ if(p.due)subP.push(rel(p.due));
+ if(p.prio===1)subP.push('alta');else if(p.prio===3)subP.push('baixa');
+ const create={t:`Criar tarefa “${p.title}”`,i:'plus',sub:subP.length?'Nova tarefa · '+subP.join(' · '):'Nova tarefa',run:()=>{S.tasks.push({id:uid(),title:p.title,due:p.due,prio:p.prio,done:false});save('tasks');closeLayer();render();toast(p.due?`Tarefa criada (${rel(p.due)})`:'Tarefa criada',null,null,{ms:2400,clearOnNav:true})}};
+ return [...hits,...cmds].slice(0,13).concat(create);
 }
 export function cmdk(){
+ if(SQ)return;
+ if(isLayerOpen()&&$('#layer form'))return;
  $('#layer').innerHTML=`<div class="ov top" data-act="close"><div class="dlg glass cmdk" role="dialog" aria-modal="true" aria-label="Buscar ou criar" tabindex="-1"><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button><div class="ckin">${ic('search')}<input type="text" id="ckq" placeholder="Buscar ou criar…" autocomplete="off" aria-label="Buscar ou criar" role="combobox" aria-controls="cklist" aria-expanded="true"></div><div class="cklist" id="cklist" role="listbox"></div><div class="ckfoot">↑ ↓ para escolher · Enter para abrir · Esc para fechar</div></div></div>`;
- ck.i=0;ckRender('');setTimeout(()=>$('#ckq')&&$('#ckq').focus(),20);
+ ck.i=0;ckRender('');
+ const inp=$('#ckq');if(inp)inp.focus();
+ setTimeout(()=>{const q=$('#ckq');if(q&&document.activeElement!==q)q.focus()},20);
 }
 export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta pad-sm">Nada encontrado.</p>'}
 export function ckRun(i){const x=ck.items[i];if(x)x.run()}
@@ -54,12 +64,18 @@ export function ngDlg(gid,noteId){
    para o Voltar do celular levar à lista de notas e não à aba anterior. */
 function subAfterNav(){addEventListener('hashchange',()=>setTimeout(()=>{if(route()==='notas'&&ui.note)pushSub('note')},260),{once:true})}
 export function openNote(id,src){
- if(route()!=='notas'){ui.note=id;subAfterNav();location.hash='notas';return}
+ if(route()!=='notas'){ui.note=id;subAfterNav();if(isLayerOpen()||$('#layer').innerHTML)goHash('notas');else location.hash='notas';return}
+ if(isLayerOpen()||$('#layer').innerHTML)closeLayer();
  const wasOpen=!!ui.note;
  ui.note=id;
  if(!wasOpen)pushSub('note');
  const t=src&&src.querySelector('.ttl');if(t)t.style.viewTransitionName='note-hero';
- const vt=go(()=>{render();const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero'});
+ const vt=go(()=>{
+  if(matchMedia('(max-width:760px)').matches&&document.activeElement===$('#nq'))$('#nq').blur();
+  render();
+  if(matchMedia('(max-width:760px)').matches){const m=$('#main');if(m)m.scrollTop=0}
+  const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero';
+ });
  if(vt)vt.finished.finally(()=>{const n=$('#ntitle');if(n)n.style.viewTransitionName=''});
 }
 

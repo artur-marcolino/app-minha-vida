@@ -1,10 +1,18 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v33';
+const V = 'mv-v34';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...ASSETS];
 // Imagens (retratos do ZZZ, ícones) não mudam de uma versão para outra: ficam num cache próprio, que sobrevive às publicações.
 const IMG = 'mv-img-1';
+// Parâmetros de fluxo de autenticação na raiz passam direto para a rede;
+// outros (como /?atalho=1 ou /?erro=acesso, lido por api.js na URL) usam o shell em cache.
+const AUTH_QUERY = new Set(['code', 'state', 'auth', 'oauth', 'token', 'id_token', 'access_token', 'login', 'logout', 'session']);
+
+function hasAuthQuery(url) {
+  for (const k of url.searchParams.keys()) if (AUTH_QUERY.has(k.toLowerCase())) return true;
+  return false;
+}
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -13,45 +21,91 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+// Cache primeiro (sem rede em hit): navegação na raiz usa o shell da versão V.
+// Em miss, faz fallback para a rede sem gravar o HTML no cache V, para não misturar
+// HTML de outra versão com os assets desta versão (o shell só é gravado no install).
+async function shell(req) {
+  const c = await caches.open(V), hit = await c.match('/');
+  if (hit) return hit;
+  return fetch(req);
+}
+
+// Cache primeiro (sem rede em hit): assets locais com hash do build no cache da versão V.
+async function asset(e, req) {
+  const c = await caches.open(V), hit = await c.match(req);
+  if (hit) return hit;
+  const r = await fetch(req);
+  const ct = (r.headers && r.headers.get && r.headers.get('content-type')) || '';
+  if (r.ok && r.status === 200 && !/text\/html/i.test(ct)) e.waitUntil(c.put(req, r.clone()).catch(() => { }));
+  return r;
+}
+
 // Rede primeiro (4 s); se a rede demorar ou cair, serve o que está guardado. A resposta da rede que chegar depois
 // ainda atualiza o cache (e.waitUntil segura o service worker vivo até gravar).
-async function fresh(e, req, key) {
+async function fresh(e, req, store = true) {
   const c = await caches.open(V);
-  const net = fetch(req).then(r => { if (r.ok) e.waitUntil(c.put(key || req, r.clone())); return r; });
-  e.waitUntil(net.catch(() => { }));
+  let save = Promise.resolve();
+  const net = fetch(req).then(r => {
+    if (store && r.ok && r.status === 200) save = c.put(req, r.clone()).catch(() => { });
+    return r;
+  });
+  e.waitUntil(net.then(() => save, () => { }));
+  let t;
   try {
-    return await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error('lento')), 4000))]);
+    return await Promise.race([net, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('lento')), 4000); })]);
   } catch (err) {
-    const hit = await c.match(key || req);
+    const hit = await c.match(req);
     if (hit) return hit;
     return net; // nada guardado: espera a rede mesmo
+  } finally {
+    clearTimeout(t);
   }
 }
-// Cache primeiro: imagens e ícones. Na falta, busca e guarda.
+
+// Cache primeiro: imagens e ícones. Na falta, busca e guarda no cache próprio (sobrevive às publicações).
 async function img(e, req) {
   const c = await caches.open(IMG), hit = await c.match(req);
   if (hit) return hit;
+  const vHit = await (await caches.open(V)).match(req);
+  if (vHit) return vHit;
   const r = await fetch(req);
-  if (r.ok) e.waitUntil(c.put(req, r.clone()));
+  if (r.ok && r.status === 200) e.waitUntil(c.put(req, r.clone()).catch(() => { }));
   return r;
 }
-async function cached(req) {
+
+// Fontes do Google: serve do cache quando existir e atualiza em segundo plano; em miss, busca na rede.
+async function font(e, req) {
   const c = await caches.open(V), hit = await c.match(req);
-  const net = fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }).catch(() => hit);
-  return hit || net;
+  let save = Promise.resolve();
+  const net = fetch(req).then(r => {
+    if ((r.ok && r.status === 200) || r.type === 'opaque') save = c.put(req, r.clone()).catch(() => { });
+    return r;
+  });
+  e.waitUntil(net.then(() => save, () => { }));
+  if (hit) return hit;
+  return net;
 }
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   if (url.origin === location.origin) {
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-    if (req.mode === 'navigate') { e.respondWith(fresh(e, req, url.pathname === '/' ? '/' : undefined)); return; }
+    if (/^\/(api|auth|hooks)(\/|$)/.test(url.pathname)) return;
+    if (req.mode === 'navigate') {
+      if (url.pathname === '/') {
+        if (hasAuthQuery(url)) return;
+        e.respondWith(shell(req));
+        return;
+      }
+      e.respondWith(fresh(e, req));
+      return;
+    }
     if (url.pathname.startsWith('/zzz/img/') || url.pathname.startsWith('/icons/')) { e.respondWith(img(e, req)); return; }
-    // nome com hash: o conteúdo nunca muda, então o que está guardado vale
-    if (url.pathname.startsWith('/assets/')) { e.respondWith(cached(req)); return; }
-    e.respondWith(fresh(e, req));
+    // nome com hash: o conteúdo nunca muda, então o que está guardado vale (sem buscar na rede em hit)
+    if (url.pathname.startsWith('/assets/')) { e.respondWith(asset(e, req)); return; }
+    // raiz fora de navegação não sobrescreve o shell versionado em V
+    e.respondWith(fresh(e, req, url.pathname !== '/'));
     return;
   }
-  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(cached(req));
+  if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(font(e, req));
 });

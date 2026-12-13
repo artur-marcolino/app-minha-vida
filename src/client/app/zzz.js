@@ -1,6 +1,6 @@
 // Minha Vida · zzz. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
-import { $, addDays, daysTo, esc, norm, pad, pl, rel, today, uid, ym } from './base.js';
+import { $, addDays, daysTo, esc, norm, pad, pl, reduce, rel, today, uid, ym } from './base.js';
 import { empty, ic, ROUTES, S, TABS } from './identidade.js';
 import { relTime } from './banco.js';
 import { connect, save } from './armazenamento.js';
@@ -1050,12 +1050,25 @@ export function navHTML(keys,mobile){
  const badge={tarefas:lateTasks().filter(x=>x.due<today()).length,financas:S.bills.filter(b=>!b.paid?.[ym(today())]&&daysTo(billDue(b,ym(today())))<0).length};
  return keys.map(k=>{const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];const cur=k===act;return `<button class="nv" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" style="--c:var(--${R[2]})" ${cur?'aria-current="page"':''}>${cur?'<span class="pillbg"></span>':''}${ic(k)}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`}).join('');
 }
+function syncZTabsFade(){
+ const wrap=$('.zzz-tabs-wrap'),sc=wrap&&wrap.querySelector('.zzz-tabs');
+ if(!wrap||!sc)return;
+ const update=()=>{
+  const max=sc.scrollWidth-sc.clientWidth;
+  wrap.dataset.sl=sc.scrollLeft>4?'1':'0';
+  wrap.dataset.sr=max-sc.scrollLeft>4?'1':'0';
+ };
+ if(!sc.dataset.fadeBound){sc.dataset.fadeBound='1';sc.addEventListener('scroll',update,{passive:true})}
+ update();
+}
 let lastRoute='',lastZTab='';
 export function render(){
  const r=route(),routeChanged=r!==lastRoute,zTabChanged=r==='zzz'&&zUi.tab!==lastZTab;
  lastRoute=r;if(r==='zzz')lastZTab=zUi.tab;
  zIdx=null;
- document.documentElement.style.setProperty('--tint',ROUTES.find(x=>x[0]===r)[3]);
+ const R=ROUTES.find(x=>x[0]===r)||ROUTES[0];
+ document.title=`${R[1]} · Minha Vida`;
+ document.documentElement.style.setProperty('--tint',R[3]);
  $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  $('#tbar').innerHTML=navHTML(TABS,true);
  const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input'].includes(document.activeElement.id)?document.activeElement.id:null;
@@ -1067,9 +1080,14 @@ export function render(){
   const dp=$('#main .daypanel');
   if(dp){dp.dataset.enter='list';setTimeout(()=>{if(dp.isConnected)delete dp.dataset.enter},380)}
  }
- if(r==='zzz'&&(routeChanged||zTabChanged)){
-  const curTab=$('.zzz-tabs button[aria-pressed="true"]');
-  if(curTab&&curTab.scrollIntoView)requestAnimationFrame(()=>{try{curTab.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}catch(e){}});
+ if(r==='zzz'){
+  requestAnimationFrame(()=>{
+   if(routeChanged||zTabChanged){
+    const curTab=$('.zzz-tabs button[aria-pressed="true"]');
+    if(curTab&&curTab.scrollIntoView)try{curTab.scrollIntoView({behavior:reduce&&reduce.matches?'auto':'smooth',inline:'center',block:'nearest'})}catch(e){}
+   }
+   syncZTabsFade();
+  });
  }
  if(r==='habitos')requestAnimationFrame(drawHab);
  if(r==='estudos')requestAnimationFrame(drawStudy);
@@ -1097,6 +1115,7 @@ export function __set_zIdx(v) { return (zIdx = v); }
 export function __init_zzz() {
  document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG'||t.dataset.zinit==null)return;const p=t.parentNode;t.remove();if(p)p.textContent=t.dataset.zinit},true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInterval(zTick);else if(route()==='zzz')zStartTick()});
+ addEventListener('resize',()=>{if(route()==='zzz')syncZTabsFade()});
  V.zzz=()=>{
   if(ZD.st==='idle')zInit();
   if(ZD.st==='load')return `<div class="wrap">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<section class="card" style="--c:var(--amber)">${empty('Carregando dados do ZZZ…')}</section></div>`;

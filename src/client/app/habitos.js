@@ -232,11 +232,11 @@ export function hToday(compact){
 const hCellCls=(h,d,st,t)=>{const v=hVal(h,d);return v>=1?'on':v>0?'part':d>t?'fut':!hSched(h,d)?'off':d<st?'pre':d===t?'':'miss'};
 function hWeek(L){
  const t=today(),days=Array.from({length:7},(_,i)=>addDays(t,i-6));
- const head=`<div class="wkr wkh" aria-hidden="true"><span></span>${days.map(d=>`<span class="wkc${d===t?' today':''}"><b>${WD1[parse(d).getDay()]}</b>${parse(d).getDate()}</span>`).join('')}<span></span></div>`;
+ const head=`<div class="wkr wkh" aria-hidden="true"><span class="wkh-sp"></span><div class="wkcells">${days.map(d=>`<span class="wkc${d===t?' today':''}"><b>${WD1[parse(d).getDay()]}</b>${parse(d).getDate()}</span>`).join('')}</div><span class="wkh-sp"></span></div>`;
  return `<div class="wkg">${head}${L.map(h=>{
   const st=hStart(h),c=days.filter(d=>hDone(h,d)).length,goal=h.freq==='w'?hN(h):Math.max(1,days.filter(d=>d>=st&&hSched(h,d)).length);
-  return `<div class="wkr" style="--c:var(--${hc(h)})"><button type="button" class="link wkn" data-act="hopen" data-id="${h.id}" title="${esc(h.name)}">${hIco(h)}<span class="ttl">${esc(h.name)}</span></button>${days.map(d=>{const cls=hCellCls(h,d,st,t),v=hVal(h,d);
-   return `<button type="button" class="cell ${cls}${d===t?' today':''}" style="--p:${Math.round(v*100)}" data-act="hlog" data-id="${h.id}" data-d="${d}" ${d>t?'disabled':''} aria-pressed="${v>=1}" aria-label="${esc(h.name)}, ${SEM[parse(d).getDay()]} ${fdate(d)}${v>=1?': feito':v>0?': parcial':cls==='off'?': folga':''}"></button>`}).join('')}<span class="wkt${c>=goal?' ok':''}">${c}/${goal}</span></div>`}).join('')}</div>`;
+  return `<div class="wkr" style="--c:var(--${hc(h)})"><div class="wkr-head"><button type="button" class="link wkn" data-act="hopen" data-id="${h.id}" title="${esc(h.name)}">${hIco(h)}<span class="ttl">${esc(h.name)}</span></button><span class="wkt${c>=goal?' ok':''}">${c}/${goal}</span></div><div class="wkcells">${days.map(d=>{const cls=hCellCls(h,d,st,t),v=hVal(h,d);
+   return `<button type="button" class="cell ${cls}${d===t?' today':''}" style="--p:${Math.round(v*100)}" data-act="hlog" data-id="${h.id}" data-d="${d}" ${d>t?'disabled':''} aria-pressed="${v>=1}" aria-label="${esc(h.name)}, ${SEM[parse(d).getDay()]} ${fdate(d)}${v>=1?': feito':v>0?': parcial':cls==='off'?': folga':''}"></button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
 function hWdays(L,weeks=12){
  const t=today(),a=addDays(t,-(weeks*7-1)),du=[0,0,0,0,0,0,0],dn=[0,0,0,0,0,0,0];

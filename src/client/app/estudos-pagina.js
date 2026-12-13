@@ -21,10 +21,19 @@ export function drawStudy(){
 }
 let stRT;/* (vai para __init_estudos_pagina) */
 function sEmpty(){
- return `<section class="card hnew snew" style="--c:var(--mint)"><div class="ch"><h2>Aprenda uma vez, lembre por anos</h2></div>
- <p class="sub mx-pad">Cada card tem uma pergunta e uma resposta. O app mostra o card de novo logo antes de você esquecer: primeiro em minutos, depois em dias, depois em meses. É a repetição espaçada, o método do Anki.</p>
- <ul class="htips"><li><span><b>Crie um baralho</b> para cada assunto: inglês, concurso, faculdade.</span></li><li><span><b>Adicione cards</b> ou importe uma lista no formato <code>pergunta ; resposta</code>.</span></li><li><span><b>Estude um pouco todo dia.</b> O app mostra só o que está vencendo, e você responde se lembrou.</span></li></ul>
- <div class="btns mx-pad"><button type="button" class="btn pri" data-act="sdeck">${ic('plus')}Criar baralho</button><button type="button" class="btn" data-act="simp">${ic('imp')}Importar cards</button><button type="button" class="btn" data-act="sexample">Experimentar um baralho de exemplo</button></div></section>`;
+ return `<section class="card hnew snew" style="--c:var(--mint)">
+ <div class="snew-head">${mascot('happy',56)}<div class="snew-txt"><h2>Comece seu primeiro baralho</h2><p class="meta m0">Cards de pergunta e resposta que voltam logo antes de você esquecer (repetição espaçada).</p></div></div>
+ <div class="snew-acts">
+  <button type="button" class="btn pri" data-act="sdeck">${ic('plus')}Criar baralho</button>
+  <button type="button" class="btn snew-ex" data-act="sexample">${ic('estudos')}Baralho de exemplo</button>
+  <button type="button" class="btn" data-act="simp">${ic('imp')}Importar lista</button>
+ </div>
+ <ul class="snew-pts">
+  <li><b>Um por assunto</b><span>Inglês, concurso ou faculdade</span></li>
+  <li><b>Importe fácil</b><span>Aceita <code>pergunta ; resposta</code></span></li>
+  <li><b>Ritmo diário</b><span>Revise só o que vence hoje</span></li>
+ </ul>
+</section>`;
 }
 export function sToday(){
  const q=sCnt(allIds()),done=sDone();
@@ -39,9 +48,10 @@ export function sToday(){
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_estudos_pagina() {
  V.estudos=()=>{
+  const hasDecks=S.decks.length>0;
   const btn=`<button class="btn" data-act="simp">${ic('imp')}Importar</button><button class="btn" data-act="sdeck">${ic('plus')}Baralho</button><button class="btn pri dk" data-act="scard">${ic('plus')}Card</button>`;
-  const head=ph('Estudos','Cards que voltam na hora certa para você lembrar por mais tempo.',btn);
-  if(!S.decks.length)return `<div class="wrap">${head}${sEmpty()}</div>`;
+  const head=ph('Estudos','Cards que voltam na hora certa para você lembrar por mais tempo.',hasDecks?btn:'');
+  if(!hasDecks)return `<div class="wrap">${head}${sEmpty()}</div>`;
   const tabs=`<div class="seg stabs" role="group" aria-label="Ver">${[['hub','Visão geral'],['cards',`Cards<span class="of">${S.cards.length}</span>`],['stats','Estatísticas']].map(([v,l])=>{const on=(ui.est||'hub')===v;return `<button type="button" data-act="stab" data-v="${v}" aria-pressed="${on}">${on?'<span class="seg-pill"></span>':''}<span>${l}</span></button>`}).join('')}</div>`;
   if(ui.est==='cards')return `<div class="wrap">${head}${tabs}<div class="fgrid hub tpanel">${sBrowse()}</div></div>`;
   if(ui.est==='stats')return `<div class="wrap">${head}${tabs}<div class="tpanel">${sStats()}</div></div>`;

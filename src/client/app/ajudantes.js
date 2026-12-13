@@ -49,19 +49,20 @@ export function go(fn,kind='page'){
 
 export function taskRow(t){
  const late=t.due&&t.due<today()&&!t.done;
- return `<div class="sw" data-sw="task" data-id="${t.id}"><div class="row ${t.done?'done':''}" style="--c:var(--crimson)"><input type="checkbox" class="ck" data-act="tdone" data-id="${t.id}" ${t.done?'checked':''} aria-label="Concluir ${esc(t.title)}">
- <button class="link grow" data-act="edit" data-mod="tasks" data-id="${t.id}"><span class="ttl">${esc(t.title)}</span></button>
- ${t.prio==1&&!t.done?'<span class="flag" title="Prioridade alta" role="img" aria-label="Prioridade alta"></span>':''}${t.due?`<span class="chip ${late?'late':''}">${late?'atrasada · ':''}${rel(t.due)}</span>`:''}</div></div>`;
+ const prio=t.prio==1&&!t.done?'<span class="flag" title="Prioridade alta" role="img" aria-label="Prioridade alta"></span>':'';
+ const due=t.due?`<span class="chip ${late?'late':''}">${late?'atrasada · ':''}${rel(t.due)}</span>`:'';
+ return `<div class="sw" data-sw="task" data-id="${t.id}"><div class="row row-task ${t.done?'done':''}" style="--c:var(--crimson)"><input type="checkbox" class="ck" data-act="tdone" data-id="${t.id}" ${t.done?'checked':''} aria-label="Concluir ${esc(t.title)}">
+ <button class="link grow task-main" data-act="edit" data-mod="tasks" data-id="${t.id}"><span class="ttl">${esc(t.title)}</span>${prio||due?`<span class="task-meta">${prio}${due}</span>`:''}</button></div></div>`;
 }
 export function billRow(b,m){
  const due=billDue(b,m),paid=!!b.paid?.[m],dt=daysTo(due);
  const st=paid?'<span class="chip ok">paga</span>':dt<0?`<span class="chip late">atrasada ${-dt}d</span>`:dt===0?'<span class="chip late">vence hoje</span>':`<span class="chip due">vence ${rel(due)}</span>`;
- return `<div class="sw" data-sw="bill" data-id="${b.id}" data-m="${m}"><div class="row" style="--c:var(--gold)"><input type="checkbox" class="ck" data-act="bpay" data-id="${b.id}" data-m="${m}" ${paid?'checked':''} aria-label="Marcar ${esc(b.name)} como paga">
- <button class="link grow" data-act="edit" data-mod="bills" data-id="${b.id}"><span class="ttl">${esc(b.name)}</span> <span class="meta bd">dia ${b.day}</span></button>${st}<span class="money">${brl(b.amount)}</span></div></div>`;
+ return `<div class="sw" data-sw="bill" data-id="${b.id}" data-m="${m}"><div class="row row-bill" style="--c:var(--gold)"><input type="checkbox" class="ck" data-act="bpay" data-id="${b.id}" data-m="${m}" ${paid?'checked':''} aria-label="Marcar ${esc(b.name)} como paga">
+ <button class="link grow bill-main" data-act="edit" data-mod="bills" data-id="${b.id}"><span class="bill-info"><span class="ttl">${esc(b.name)}</span><span class="meta bd">dia ${b.day}</span></span><span class="bill-st">${st}</span><span class="money">${brl(b.amount)}</span></button></div></div>`;
 }
 export function txRow(x){
  const tf=x.cat===TRANSF;
- return `<div class="sw" data-sw="tx" data-id="${x.id}"><div class="row"><span class="chip dk">${fdate(x.date)}</span><button class="link grow" data-act="edit" data-mod="tx" data-id="${x.id}"><span class="ttl">${esc(x.desc)}</span> <span class="meta"><span class="mo">${fdate(x.date)} · </span>${esc(x.cat)}${x.bank?' · '+esc(x.bank):''}</span></button><span class="money ${tf?'tf':x.type==='in'?'in':''}">${tf?'↔':x.type==='in'?'+':'−'} ${brl(x.amount)}</span></div></div>`;
+ return `<div class="sw" data-sw="tx" data-id="${x.id}"><div class="row row-tx"><span class="chip dk">${fdate(x.date)}</span><button class="link grow tx-main" data-act="edit" data-mod="tx" data-id="${x.id}"><span class="ttl">${esc(x.desc)}</span><span class="meta"><span class="mo">${fdate(x.date)} · </span>${esc(x.cat)}${x.bank?' · '+esc(x.bank):''}</span></button><span class="money ${tf?'tf':x.type==='in'?'in':''}">${tf?'↔':x.type==='in'?'+':'−'} ${brl(x.amount)}</span></div></div>`;
 }
 export function evList(list,emptyTxt='Nada marcado.'){
  if(!list.length)return empty(emptyTxt,'sleepy');

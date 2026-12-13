@@ -5,7 +5,7 @@ import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
 import { hmBackToList, hmCloseViewer, hmHasOpenConv, hmViewerIsOpen } from './hermes.js';
-import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, payBill, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
+import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
 let sw=null,drag=null;
@@ -49,8 +49,6 @@ function swEnd(e){
  if(cancel||s.dead||!s.arm)return;
  const k=s.host.dataset.sw,id=s.host.dataset.id;
  if(k==='task'){if(s.arm===1){const t=S.tasks.find(x=>x.id===id);if(t)doneTask(id,!t.done,s.host.querySelector('.ck'))}else setTimeout(()=>remove('tasks',id),120)}
- else if(k==='tx'&&s.arm===-1)setTimeout(()=>remove('tx',id),120);
- else if(k==='bill'&&s.arm===1){const c=s.host.querySelector('.ck');payBill(id,s.host.dataset.m,!c.checked,c)}
 }
 /* (vai para __init_gestos) *//* (vai para __init_gestos) */
 /* (vai para __init_gestos) */
@@ -75,7 +73,7 @@ export function __init_gestos() {
    }
    return;
   }
-  const host=e.target.closest('.sw');if(!host)return;
+  const host=e.target.closest('.sw[data-sw="task"]');if(!host)return;
   sw={host,id:e.pointerId,row:host.querySelector('.row'),x:e.clientX,y:e.clientY,dx:0,on:false,dead:false,arm:0,bg:null};
  },{passive:true});
  // impede scroll/pull-to-refresh do navegador ao puxar a folha para baixo
@@ -102,14 +100,12 @@ export function __init_gestos() {
    return;
   }
   if(!sw||sw.dead||e.pointerId!==sw.id)return;
-  const dx=e.clientX-sw.x,dy=e.clientY-sw.y,k=sw.host.dataset.sw;
+  const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
   if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw.dead=true;return}if(Math.abs(dx)<12)return;sw.on=true;sw.host.classList.add('drag');
-   const R=k==='task'?(sw.row.classList.contains('done')?'Reabrir':'Concluir'):k==='bill'?(sw.host.querySelector('.ck').checked?'Desmarcar':'Paga'):'',L=k==='bill'?'':'Excluir';
-   sw.bg=document.createElement('div');sw.bg.className='swbg';sw.bg.innerHTML=`<span>${R}</span><span>${L}</span>`;sw.host.prepend(sw.bg);sw.row.style.transition='none'}
-  let x=dx;const canR=k!=='tx',canL=k!=='bill';
-  if((x>0&&!canR)||(x<0&&!canL))x=x*.15;
-  sw.dx=x;sw.row.style.transform=`translateX(${x}px)`;
-  const arm=x>84&&canR?1:x<-84&&canL?-1:0;
+   const R=sw.row.classList.contains('done')?'Reabrir':'Concluir';
+   sw.bg=document.createElement('div');sw.bg.className='swbg';sw.bg.innerHTML=`<span>${R}</span><span>Excluir</span>`;sw.host.prepend(sw.bg);sw.row.style.transition='none'}
+  sw.dx=dx;sw.row.style.transform=`translateX(${dx}px)`;
+  const arm=dx>84?1:dx<-84?-1:0;
   if(arm!==sw.arm){sw.arm=arm;if(arm)buzz(9);sw.bg.className='swbg'+(arm===1?' on-r':arm===-1?' on-l':'')}
  },{passive:true});
  document.addEventListener('pointerup',swEnd);

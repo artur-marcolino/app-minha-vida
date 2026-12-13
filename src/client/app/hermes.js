@@ -177,6 +177,7 @@ const hm = {
   vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
   sending: false,
   unreadBelow: false,
+  atBottom: true,
 };
 
 const isMobile = () => matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches;
@@ -482,6 +483,8 @@ function patchMsgsOnlyDOM(cid) {
   if (near) scrollMsgsBottom(true);
   else {
     box.scrollTop = prevTop;
+    hm.atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) <= 48;
+    syncBoxMetrics(box);
     updateScrollBtnDOM();
   }
   updateFilesBadgeDOM();
@@ -1455,10 +1458,58 @@ function updateScrollBtnDOM() {
   if (dot) dot.hidden = !hm.unreadBelow;
 }
 
+let hmLayoutRaf = 0;
+let lastBoxW = 0;
+let lastBoxH = 0;
+
+// A barra lateral e o painel de uso podem mudar o espaço do chat mesmo
+// depois do resize da janela. Acompanhe a caixa real, não só a viewport.
+let observedBox = null;
+const boxObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (target !== observedBox || !target.isConnected) continue;
+    if (target.clientWidth !== lastBoxW || target.clientHeight !== lastBoxH) scheduleHmLayoutSync();
+  }
+});
+
+function syncBoxMetrics(box) {
+  if (boxObserver && observedBox !== box) {
+    boxObserver.disconnect();
+    observedBox = box;
+    if (box) boxObserver.observe(box);
+  }
+  if (!box) { lastBoxW = 0; lastBoxH = 0; return; }
+  lastBoxW = box.clientWidth;
+  lastBoxH = box.clientHeight;
+}
+
+function syncHmViewportLayout() {
+  hmLayoutRaf = 0;
+  if (route() !== 'hermes') return;
+  const inp = $('#hm-input');
+  if (inp) hmResizeInput(inp);
+  const box = $('#hm-msgs');
+  if (box) {
+    if (hm.atBottom) {
+      box.scrollTop = box.scrollHeight;
+      hm.unreadBelow = false;
+    }
+    syncBoxMetrics(box);
+    updateScrollBtnDOM();
+  }
+}
+
+function scheduleHmLayoutSync() {
+  if (route() !== 'hermes' || hmLayoutRaf) return;
+  hmLayoutRaf = requestAnimationFrame(syncHmViewportLayout);
+}
+
 export function hmScrollToBottom() {
   const box = $('#hm-msgs');
   if (!box) return;
   hm.unreadBelow = false;
+  hm.atBottom = true;
+  syncBoxMetrics(box);
   box.scrollTo({ top: box.scrollHeight, behavior: reduce && reduce.matches ? 'auto' : 'smooth' });
   const btn = $('#hm-scroll-btn');
   if (btn) btn.hidden = true;
@@ -1486,16 +1537,6 @@ function patchChatDOM(opts = {}) {
     shell.classList.toggle('open', !!hm.convId);
     syncChromeInert();
   }
-  if (opts.scroll || wasNear) {
-    // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
-    grudarNoFim();
-  } else if (prevTop != null) {
-    const newBox = $('#hm-msgs');
-    if (newBox) newBox.scrollTop = prevTop;
-    updateScrollBtnDOM();
-  } else {
-    updateScrollBtnDOM();
-  }
   const inp = $('#hm-input');
   if (inp) {
     hmResizeInput(inp);
@@ -1505,6 +1546,25 @@ function patchChatDOM(opts = {}) {
         try { inp.setSelectionRange(selStart, selEnd); } catch {}
       }
     }
+  }
+  if (opts.scroll || wasNear) {
+    // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
+    grudarNoFim();
+  } else if (prevTop != null) {
+    const newBox = $('#hm-msgs');
+    if (newBox) {
+      newBox.scrollTop = prevTop;
+      hm.atBottom = (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight) <= 48;
+      syncBoxMetrics(newBox);
+    }
+    updateScrollBtnDOM();
+  } else {
+    const newBox = $('#hm-msgs');
+    if (newBox) {
+      hm.atBottom = (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight) <= 48;
+      syncBoxMetrics(newBox);
+    }
+    updateScrollBtnDOM();
   }
 }
 
@@ -1516,6 +1576,8 @@ function grudarNoFim() {
   if (!box) return;
   box.scrollTop = box.scrollHeight;
   hm.unreadBelow = false;
+  hm.atBottom = true;
+  syncBoxMetrics(box);
   clearTimeout(grudeTimer);
   const ate = Date.now() + 900;
   let ultimo = box.scrollTop;
@@ -1524,6 +1586,7 @@ function grudarNoFim() {
     if (box.scrollTop < ultimo - 40) return; // a pessoa rolou para cima
     box.scrollTop = box.scrollHeight;
     ultimo = box.scrollTop;
+    syncBoxMetrics(box);
     if (Date.now() < ate) grudeTimer = setTimeout(passo, 60);
     else updateScrollBtnDOM();
   };
@@ -2463,17 +2526,33 @@ export function hmInputChange(el) {
   if (!el) return;
   if (hm.convId) hm.draftByConv[hm.convId] = el.value;
   hmResizeInput(el);
+  const box = $('#hm-msgs');
+  if (box) {
+    if (hm.atBottom) box.scrollTop = box.scrollHeight;
+    syncBoxMetrics(box);
+    updateScrollBtnDOM();
+  }
   updateSendBtnState();
 }
 
 export function hmResizeInput(el) {
-  if (!el) return;
+  if (!el || !el.isConnected || el.clientWidth === 0) return;
+  const prevScroll = el.scrollTop;
   el.style.height = 'auto';
-  const lh = parseFloat(getComputedStyle(el).lineHeight) || 22;
-  const maxH = Math.round(lh * 6 + 18);
-  const h = Math.min(el.scrollHeight, maxH);
+  el.style.overflowY = 'hidden';
+  const cs = getComputedStyle(el);
+  const lh = parseFloat(cs.lineHeight) || 22;
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const cssBorderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  const boxBorderY = Math.max(0, el.offsetHeight - el.clientHeight);
+  const borderY = Math.max(Math.ceil(cssBorderY), boxBorderY);
+  const maxH = Math.ceil(lh * 6 + padY + borderY);
+  const needH = Math.ceil(el.scrollHeight + borderY);
+  const h = Math.min(needH, maxH);
   el.style.height = h + 'px';
-  el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+  const overflow = needH > maxH;
+  el.style.overflowY = overflow ? 'auto' : 'hidden';
+  if (overflow) el.scrollTop = prevScroll;
 }
 
 export function hmKeyDown(e) {
@@ -2730,8 +2809,20 @@ export function __init_hermes() {
 
   // acompanha rolagem da lista de mensagens para mostrar/ocultar o botão "ir para o fim"
   document.addEventListener('scroll', e => {
-    if (e.target && e.target.id === 'hm-msgs') updateScrollBtnDOM();
+    if (e.target && e.target.id === 'hm-msgs') {
+      const box = e.target;
+      const sameSize = lastBoxW > 0 && box.clientWidth === lastBoxW && box.clientHeight === lastBoxH;
+      if (sameSize || lastBoxW === 0) {
+        hm.atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) <= 48;
+        syncBoxMetrics(box);
+      }
+      updateScrollBtnDOM();
+    }
   }, true);
+
+  // ao redimensionar a viewport, recalcula a altura do rascunho e mantém no fim quem já estava no fim
+  addEventListener('resize', scheduleHmLayoutSync);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleHmLayoutSync);
 
   // colar imagem ou arquivo direto na caixa de mensagem
   document.addEventListener('paste', e => {
@@ -2788,6 +2879,7 @@ export function __init_hermes() {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
     } else {
+      syncBoxMetrics(null);
       hmStopPoll();
       pararLeitura();
       if (gravando()) pararGravacao(true);

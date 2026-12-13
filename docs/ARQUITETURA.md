@@ -192,10 +192,11 @@ O `api.bcb.gov.br` e o `olinda.bcb.gov.br` recusam (403) pedidos vindos da Cloud
 
 - **Pré-cache:** `/`, `/manifest.webmanifest`, os ícones e todos os arquivos de `dist/assets/` (incluídos automaticamente pelo Vite na lista `ASSETS`, inclusive o Web Worker do FSRS).
 - **Assets com hash (`/assets/*`):** "cache primeiro" (conteúdo imutável) com `Cache-Control: public, max-age=31536000, immutable` em `_headers`.
-- **Páginas e arquivos do próprio site:** "rede primeiro" com limite de 4 s. Se a rede falhar ou demorar, usa o cache; a resposta que chegar depois ainda atualiza o cache (`e.waitUntil`).
+- **Navegação na raiz:** prioriza o HTML pré-carregado da versão ativa, sem esperar a rede. Parâmetros de autenticação passam direto para a rede. A página aberta não é recarregada à força; após uma atualização do service worker, a nova interface aparece na próxima abertura.
+- **Demais páginas e arquivos do próprio site:** "rede primeiro" com limite de 4 s. Se a rede falhar ou demorar, usa o cache; a resposta que chegar depois ainda atualiza o cache (`e.waitUntil`).
 - **Imagens (`/zzz/img/*`, `/icons/*`):** "cache primeiro" num cache próprio (`mv-img-1`) que sobrevive às publicações. O `_headers` também manda `Cache-Control: public, max-age=2592000` para elas.
 - **Google Fonts:** "cache primeiro".
-- **`/api/*` e `/auth/*`:** nunca passam pelo cache.
+- **`/api/*`, `/auth/*` e `/hooks/*`:** nunca passam pelo cache.
 - **Ao publicar:** a versão `V` (que recebe também o hash dos assets no build) faz o service worker apagar os caches antigos (`activate`), menos o das imagens. `_headers` impede o cache do próprio `sw.js` (`no-cache`), para o navegador sempre achar a versão nova.
 
 ## Segurança: resumo

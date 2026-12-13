@@ -23,7 +23,7 @@ const FORMS={
  bills:{t:'Conta fixa',f:[['name','Nome da conta','text'],['amount','Valor (R$)','money'],['day','Vence todo dia','number'],['cat','Categoria','select',CATS.map(c=>[c,c]),1]]},
  habits:{t:'Hábito',f:[['name','Hábito','text']]}
 };
-export const DEF={events:()=>({title:'',date:ui.sel||today(),time:'',note:''}),tasks:()=>({title:'',due:'',prio:2,done:false}),tx:()=>({type:'out',desc:'',amount:'',cat:'Outros',date:today()}),bills:()=>({name:'',amount:'',day:10,cat:'Contas',paid:{}}),habits:()=>({name:'',log:{}})};
+export const DEF={events:()=>({title:'',date:route()==='agenda'?(ui.sel||today()):today(),time:'',note:''}),tasks:()=>({title:'',due:'',prio:2,done:false}),tx:()=>({type:'out',desc:'',amount:'',cat:'Outros',date:today()}),bills:()=>({name:'',amount:'',day:10,cat:'Contas',paid:{}}),habits:()=>({name:'',log:{}})};
 const TX_CAT_FALLBACK=['Mercado','Restaurantes','Transporte','Contas'];
 function txTopCats(type){
  const lim=addDays(today(),-60),cnt={};
@@ -226,14 +226,16 @@ export function learnCat(it){
  setTimeout(()=>toast(`Mudei também ${sim.length} ${pl(sim.length,'parecido')} para ${it.cat}. Os próximos virão assim.`,()=>{old.forEach(([x,c])=>{x.cat=c;x.man=1});save('tx');render()}),350);
 }
 let undoT;
-export function toast(msg,undo,mood){
+export function toast(msg,undo,mood,opts){
  clearTimeout(undoT);const el=document.createElement('div');el.className='toast glass'+(mood?' m':'');el.setAttribute('role','status');
+ if(!undo&&opts&&opts.clearOnNav){el.dataset.navclear='1';el.dataset.route=route()}
  el.innerHTML=`${mood?mascot(mood,40):''}<span class="tx"></span>${undo?'<button type="button">Desfazer</button>':''}`;el.querySelector('.tx').textContent=msg;
  document.querySelectorAll('.toast').forEach(t=>t.remove());document.body.appendChild(el);
  const bye=()=>{if(!el.isConnected)return;if(reduce.matches){el.remove();return}el.classList.add('out');setTimeout(()=>el.remove(),220)};
  if(undo)el.querySelector('button').onclick=()=>{undo();bye()};
  // toast com Desfazer fica no mínimo 6 s na tela
- undoT=setTimeout(bye,undo?6000:mood?3600:5000);
+ const ms=undo?Math.max(6000,opts&&opts.ms||0):(opts&&opts.ms||(mood?3600:5000));
+ undoT=setTimeout(bye,ms);
 }
 export function burst(el,color,n=10){
  if(reduce.matches||!el)return;
@@ -364,6 +366,9 @@ export function moreMenu(){
   return `<button class="nv mrow" type="button" data-act="go" data-r="${k}" style="--c:var(--${R[2]})"${k===cur?' aria-current="page"':''}>${ic(k)}<span class="mtxt"><span class="lb">${R[1]}</span><span class="msub">${desc}</span></span></button>`;
  }).join('');
  $('#layer').innerHTML=sheet(`<h2>Mais</h2>
+ <div class="mgroup"><div class="menu">
+  <button class="nv mrow" type="button" data-act="cmdk">${ic('search')}<span class="mtxt"><span class="lb">Buscar ou criar</span><span class="msub">Tarefas, notas, agenda, finanças e ações</span></span></button>
+ </div></div>
  <div class="mgroup"><div class="msec">Áreas</div><div class="menu">${areas}</div></div>
  <div class="mgroup"><div class="msec">Ferramentas</div><div class="menu">
   <button class="nv mrow" type="button" data-act="import">${ic('imp')}<span class="mtxt"><span class="lb">Importar extrato</span><span class="msub">Arquivos OFX ou CSV do banco</span></span></button>
@@ -413,6 +418,13 @@ export function __init_dialogos() {
  if(isAppHistState(history.state)){
   try{history.replaceState(null,'',location.href)}catch(e){}
  }
+ // limpa confirmações simples marcadas com clearOnNav ao mudar de área, preservando avisos importantes e Desfazer
+ addEventListener('hashchange',()=>{
+  const cur=route();
+  document.querySelectorAll('.toast[data-navclear="1"]').forEach(t=>{
+   if(t.dataset.route!==cur){clearTimeout(undoT);t.remove()}
+  });
+ });
  const L=$('#layer');if(!L)return;
  // observa centralmente toda abertura/troca/fechamento de camada em #layer
  new MutationObserver(()=>{

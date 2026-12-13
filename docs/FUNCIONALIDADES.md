@@ -14,7 +14,8 @@ Cada tela, o que ela faz e onde está no código. O código do navegador fica mo
 - **Celular:**
   - barra de abas embaixo e botão-estrela para criar;
   - **folhas** (sheets) que se arrastam para fechar;
-  - **gestos** de arrastar para os lados nos itens (concluir, excluir);
+  - **Mais → Buscar ou criar** abre a mesma busca global do computador;
+  - **gestos** nas tarefas: para a direita conclui ou reabre, para a esquerda exclui. Lançamentos e contas não mudam com um deslize;
   - o botão voltar do Android fecha diálogos e o estudo (`history.pushState`).
 - **Desfazer:** quase toda exclusão mostra um aviso (`toast`) com "Desfazer".
 - **Identidade visual "Estandarte":**
@@ -54,7 +55,7 @@ No computador, as áreas da grade são `"ag tk" / "hb dn" / "nt nt"`. No celular
 - Seções: Atrasadas, Hoje, Próximas, Sem prazo e Concluídas.
 - Prioridade alta, média ou baixa.
 - Prazo com atalhos (Hoje, Amanhã, Em 1 semana, Sem prazo).
-- Criação rápida pelo campo do topo ou por Ctrl K.
+- Criação rápida pelo campo do topo ou pela busca global. Na busca, Enter prioriza o primeiro resultado existente. A opção de criar tarefa aparece no fim e interpreta data e prioridade.
 
 ## Notas (`V.notas`)
 
