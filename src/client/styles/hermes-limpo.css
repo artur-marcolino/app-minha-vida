@@ -357,3 +357,6 @@
  .hm-rec-bars.idle i{animation:none !important;opacity:1}
  .hm-pensou-chev{transition:none !important}
 }
+
+/* espaço entre o valor e "na API" (o espaço do texto some dentro do flex) */
+.hm-custo .hm-custo-api{margin-left:.3em}

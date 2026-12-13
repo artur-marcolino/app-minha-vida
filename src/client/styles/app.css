@@ -1817,3 +1817,6 @@ div.part{display:contents}
  .hm-att-x,.hm-fila-x{width:var(--tap);height:var(--tap)}
  .zzz-flt select,.gsel select{font-size:16px}
 }
+
+/* limpo: títulos das folhas em serifa leve */
+#layer .dlg h2{font-family:var(--f-serifa);font-weight:300;font-size:24px;letter-spacing:-.01em}

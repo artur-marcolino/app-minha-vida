@@ -95,27 +95,27 @@ const ATALHOS = [
 ];
 
 const FERRAMENTAS = {
-  terminal: { nome: 'terminal', fazendo: 'Usando terminal' },
-  bash: { nome: 'terminal', fazendo: 'Usando terminal' },
-  shell: { nome: 'terminal', fazendo: 'Usando terminal' },
-  read_file: { nome: 'leitura de arquivo', fazendo: 'Lendo arquivo' },
-  write_file: { nome: 'escrita de arquivo', fazendo: 'Escrevendo arquivo' },
-  edit_file: { nome: 'edição de arquivo', fazendo: 'Editando arquivo' },
-  patch: { nome: 'edição de arquivo', fazendo: 'Editando arquivo' },
-  search_files: { nome: 'busca em arquivos', fazendo: 'Buscando em arquivos' },
-  list_files: { nome: 'arquivos', fazendo: 'Listando arquivos' },
-  browser_exec: { nome: 'navegador', fazendo: 'Usando navegador' },
-  browser_navigate: { nome: 'navegador', fazendo: 'Abrindo página no navegador' },
-  browser_snapshot: { nome: 'navegador', fazendo: 'Lendo página no navegador' },
-  browser_click: { nome: 'navegador', fazendo: 'Interagindo no navegador' },
-  web_search: { nome: 'pesquisa', fazendo: 'Pesquisando na web' },
-  web_extract: { nome: 'leitura de página', fazendo: 'Lendo página' },
-  fetch: { nome: 'web', fazendo: 'Consultando endereço' },
-  memory: { nome: 'memória', fazendo: 'Consultando memória' },
-  execute_code: { nome: 'código', fazendo: 'Executando código' },
-  delegate_task: { nome: 'subagente', fazendo: 'Delegando tarefa' },
-  schedule_cronjob: { nome: 'agendamento', fazendo: 'Agendando tarefa' },
-  vision_analyze: { nome: 'imagem', fazendo: 'Analisando imagem' },
+  terminal: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
+  bash: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
+  shell: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
+  read_file: { nome: 'leitura de arquivo', fazendo: 'Lendo arquivo', feito: 'Leu um arquivo' },
+  write_file: { nome: 'escrita de arquivo', fazendo: 'Escrevendo arquivo', feito: 'Escreveu um arquivo' },
+  edit_file: { nome: 'edição de arquivo', fazendo: 'Editando arquivo', feito: 'Editou um arquivo' },
+  patch: { nome: 'edição de arquivo', fazendo: 'Editando arquivo', feito: 'Editou um arquivo' },
+  search_files: { nome: 'busca em arquivos', fazendo: 'Buscando em arquivos', feito: 'Buscou em arquivos' },
+  list_files: { nome: 'arquivos', fazendo: 'Listando arquivos', feito: 'Listou arquivos' },
+  browser_exec: { nome: 'navegador', fazendo: 'Usando navegador', feito: 'Usou o navegador' },
+  browser_navigate: { nome: 'navegador', fazendo: 'Abrindo página no navegador', feito: 'Abriu uma página' },
+  browser_snapshot: { nome: 'navegador', fazendo: 'Lendo página no navegador', feito: 'Leu uma página' },
+  browser_click: { nome: 'navegador', fazendo: 'Interagindo no navegador', feito: 'Interagiu no navegador' },
+  web_search: { nome: 'pesquisa', fazendo: 'Pesquisando na web', feito: 'Pesquisou na web' },
+  web_extract: { nome: 'leitura de página', fazendo: 'Lendo página', feito: 'Leu uma página' },
+  fetch: { nome: 'web', fazendo: 'Consultando endereço', feito: 'Consultou um endereço' },
+  memory: { nome: 'memória', fazendo: 'Consultando memória', feito: 'Consultou a memória' },
+  execute_code: { nome: 'código', fazendo: 'Executando código', feito: 'Executou código' },
+  delegate_task: { nome: 'subagente', fazendo: 'Delegando tarefa', feito: 'Delegou uma tarefa' },
+  schedule_cronjob: { nome: 'agendamento', fazendo: 'Agendando tarefa', feito: 'Agendou uma tarefa' },
+  vision_analyze: { nome: 'imagem', fazendo: 'Analisando imagem', feito: 'Analisou uma imagem' },
 };
 
 const ACAO_TXT = {
@@ -383,6 +383,12 @@ function fmtConvTempo(ms) {
 function toolLabel(name) {
   const k = String(name || '').trim();
   return (FERRAMENTAS[k] && FERRAMENTAS[k].nome) || k;
+}
+
+// etapa concluída, no passado ("Rodou um comando"); ferramenta desconhecida: "Usou <nome>"
+function toolDone(name) {
+  const k = String(name || '').trim();
+  return (FERRAMENTAS[k] && FERRAMENTAS[k].feito) || `Usou ${k || 'uma ferramenta'}`;
 }
 
 function toolDoing(name) {
@@ -2452,7 +2458,7 @@ function trabalhoHTML(m) {
       ${ocultas ? `<li class="hm-step more">+ ${ocultas} etapa${ocultas > 1 ? 's' : ''} antes</li>` : ''}
       ${etapas.slice(-MAX).map(e => `<li class="hm-step ${e.fim ? (e.erro ? 'err' : 'ok') : 'run'}">
         <span class="hm-step-ic" aria-hidden="true">${e.fim ? (e.erro ? hmSvg('x') : hmSvg('check')) : ''}</span>
-        <span class="hm-step-tx"><b>${esc(toolLabel(e.tool))}</b>${e.prev ? `<span class="hm-step-pv">${esc(e.prev)}</span>` : ''}</span>
+        <span class="hm-step-tx"><b>${esc(e.fim ? toolDone(e.tool) : toolDoing(e.tool).replace(/…$/, ""))}</b>${e.prev ? `<span class="hm-step-pv">${esc(e.prev)}</span>` : ''}</span>
         ${e.fim ? `<span class="hm-step-d">${esc(fmtDur(e.fim - e.ini))}</span>` : ''}
       </li>`).join('')}
     </ol>` : ''}
@@ -2809,7 +2815,7 @@ function mudancasHTML(list) {
 function passosListaHTML(itens) {
   return `<ol class="hm-passos">${itens.map(i => i.tipo === 'pensamento'
     ? `<li class="hm-passo pens"><span class="hm-passo-ic" aria-hidden="true"></span><p class="hm-passo-p">${esc(i.texto)}</p></li>`
-    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true">${i.fim ? (i.erro ? hmSvg('x') : hmSvg('check')) : ''}</span><span class="hm-passo-f">${esc(i.fim ? toolLabel(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
+    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true">${i.fim ? (i.erro ? hmSvg('x') : hmSvg('check')) : ''}</span><span class="hm-passo-f">${esc(i.fim ? toolDone(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini && i.fim - i.ini >= 1000 ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
 }
 function pensouHTML(m) {
   if (m.papel === 'dono' || !m.passos || !m.passos.length) return '';
