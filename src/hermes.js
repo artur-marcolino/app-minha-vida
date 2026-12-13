@@ -481,9 +481,25 @@ export async function hermesRoute(req, env, url) {
     const b = await corpo(req, 4096);
     // pelo app só dá para aprovar uma vez ou negar: "sempre" fica restrito ao computador
     if (b.escolha !== 'once' && b.escolha !== 'deny') throw new HttpError(400, 'bad_request', 'Escolha inválida.');
-    const body = { choice: b.escolha };
-    if (b.request_id != null) body.request_id = str(b.request_id, 120);
-    await hjson(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+    const pedido = b.request_id != null ? str(b.request_id, 256) : '';
+    // O Hermes atual (session authority) só aceita {request_id, execution_generation, choice}, com o
+    // request_id = prompt_id do pedido pendente na execução. Busca os dois na própria execução.
+    const s = await hjson(env, '/v1/runs/' + e.run_id);
+    let body = { choice: b.escolha };
+    if (Array.isArray(s.pending_controls)) {
+      const pend = s.pending_controls.filter(x => x && x.kind === 'approval' && typeof x.prompt_id === 'string');
+      const alvo = pend.find(x => x.prompt_id === pedido) || (pend.length === 1 ? pend[0] : null);
+      if (!alvo) throw new HttpError(409, 'approval_not_pending', pend.length ? 'Há mais de um pedido; atualize a conversa e tente de novo.' : 'Esse pedido já expirou ou já foi respondido.');
+      const ger = Number.isInteger(alvo.execution_generation) ? alvo.execution_generation : s.execution_generation;
+      body = { request_id: alvo.prompt_id, execution_generation: ger, choice: b.escolha };
+    } else if (pedido) body.request_id = pedido;
+    const ra = await hfetch(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+    if (ra.status === 404 || ra.status === 409) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+    if (!ra.ok) {
+      const det = await ra.json().catch(() => ({}));
+      const cod = det && det.error && det.error.code ? ' ' + str(det.error.code, 40) : '';
+      throw new HttpError(502, 'hermes_error', 'O Hermes recusou a aprovação (' + ra.status + cod + ').');
+    }
     return json({ ok: true });
   }
 

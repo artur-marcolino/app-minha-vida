@@ -53,9 +53,10 @@ function fakeDb() {
 function fakeHermes({ offline = false } = {}) {
   const calls = [];
   const runStatus = {};
+  const runPend = {}; // run_id -> pending_controls (Hermes com session authority)
   let n = 0;
   return {
-    calls, runStatus,
+    calls, runStatus, runPend,
     async fetch(u, init = {}) {
       const url = new URL(u), p = url.pathname, m = init.method || 'GET';
       calls.push({ p, m, auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null, lastId: new Headers(init.headers).get('last-event-id') });
@@ -65,7 +66,7 @@ function fakeHermes({ offline = false } = {}) {
       if (p === '/api/sessions' && m === 'POST') return j({ session: { id: 'api_123_abcdef' } }, 201);
       if (p === '/v1/runs' && m === 'POST') { const id = 'run_0123456789abcd' + String(n++).padStart(2, '0'); runStatus[id] = n === 1 ? 'running' : 'queued'; return j({ run_id: id, status: 'started' }, 202); }
       const rs = p.match(/^\/v1\/runs\/(run_[a-z0-9]+)$/);
-      if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]] }) : j({}, 404);
+      if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]], ...(runPend[rs[1]] ? { pending_controls: runPend[rs[1]], execution_generation: 2 } : {}) }) : j({}, 404);
       if (p.endsWith('/messages')) return j({ data: [
         { id: 1, role: 'user', content: 'oi' },
         { id: 2, role: 'assistant', content: '', reasoning: 'segredo interno', tool_calls: [{ function: { name: 'terminal', arguments: '{"command":"cat senha.txt"}' } }] },
@@ -73,7 +74,15 @@ function fakeHermes({ offline = false } = {}) {
         { id: 4, role: 'assistant', content: 'Olá!', reasoning: 'pensando' },
       ] });
       if (p.endsWith('/events')) return new Response('id: 0\ndata: {"event":"message.delta","delta":"Olá"}\n\n', { headers: { 'content-type': 'text/event-stream' } });
-      if (p.endsWith('/approval')) return j({ ok: true });
+      if (p.endsWith('/approval')) {
+        const id = p.split('/')[3];
+        if (runPend[id]) {
+          const b = JSON.parse(init.body);
+          if (Object.keys(b).sort().join() !== 'choice,execution_generation,request_id') return j({ error: { code: 'invalid_params' } }, 400);
+          if (!runPend[id].some(x => x.prompt_id === b.request_id)) return j({ error: { code: 'approval_not_pending' } }, 409);
+        }
+        return j({ ok: true });
+      }
       if (p.endsWith('/stop')) return j({ ok: true });
       return j({}, 404);
     },
@@ -147,6 +156,25 @@ test('criar conversa, mandar mensagem, acompanhar e aprovar', async () => {
   const ap = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'r1' }) });
   assert.equal(ap.status, 200);
   assert.deepEqual(HERMES.calls.at(-1).body, { choice: 'once', request_id: 'r1' });
+});
+
+test('aprovação no Hermes com session authority usa prompt_id e execution_generation da execução', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const { run_id } = await (await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) })).json();
+  HERMES.runPend[run_id] = [{ kind: 'approval', prompt_id: 'p_abc', execution_generation: 2, command: 'rm x', choices: ['once', 'deny'] }];
+  // o app pode ter um id diferente (ex.: o do evento SSE ou um provisório): o servidor usa o pedido pendente
+  const ap = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'req-0' }) });
+  assert.equal(ap.status, 200);
+  assert.deepEqual(HERMES.calls.at(-1).body, { request_id: 'p_abc', execution_generation: 2, choice: 'once' });
+  // pedido que já expirou: 409 com mensagem clara, sem chamar /approval
+  HERMES.runPend[run_id] = [];
+  const n = HERMES.calls.length;
+  const ex = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'deny', request_id: 'p_abc' }) });
+  assert.equal(ex.status, 409);
+  assert.match((await ex.json()).error.message, /expirou/);
+  assert.ok(!HERMES.calls.slice(n).some(x => x.p.endsWith('/approval')));
 });
 
 test('aprovação "sempre" não é aceita pelo app', async () => {
