@@ -177,6 +177,7 @@ const hm = {
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
   vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
   custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
+  audioDur: {}, // { [fileId]: segundos } duração conhecida de cada áudio
   sending: false,
   unreadBelow: false,
   atBottom: true,
@@ -578,10 +579,111 @@ const VOZ_SVG = {
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
   som: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   parar: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
+  compose: '<path d="M12 4.5H6a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2V12"/><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4z"/>',
+  arrowup: '<path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/>',
+  stopsq: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
+  play: '<path d="M8.5 6.2L18 12l-9.5 5.8z" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="7" y="6" width="3.5" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="6" width="3.5" height="12" rx="1" fill="currentColor" stroke="none"/>',
+  camera: '<path d="M4 8.5a2 2 0 0 1 2-2h2.2l1.3-2h5l1.3 2H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.2"/>',
 };
 const vozSvg = n => n === 'send2' ? ic('send') : VOZ_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${VOZ_SVG[n]}</svg>` : hmSvg(n);
 
-// Áudio (mensagem de voz ou arquivo de áudio): player na própria conversa e, se houver, a transcrição embaixo
+function fmtAudioSec(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.round(sec);
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+}
+
+// 28 alturas estáveis (5..24 px) derivadas do id do arquivo
+function audioWaveBars(id) {
+  let h = 2166136261;
+  const s = String(id || 'audio');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const bars = [];
+  for (let i = 0; i < 28; i++) {
+    h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+    const env = Math.sin(((i + 0.5) / 28) * Math.PI);
+    const raw = ((h >>> 0) % 100) / 100;
+    bars.push(Math.round(5 + (raw * 0.68 + env * 0.32) * 19));
+  }
+  return bars;
+}
+
+function syncAudioCardDOM(audio) {
+  if (!audio) return;
+  const card = audio.closest('.hm-aud');
+  if (!card) return;
+  const fid = audio.dataset.fid || '';
+  if (Number.isFinite(audio.duration) && audio.duration > 0) hm.audioDur[fid] = audio.duration;
+  const dur = (Number.isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (hm.audioDur[fid] || 0);
+  const cur = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  const playing = !audio.paused && !audio.ended;
+  const ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
+  const pct = Math.round(ratio * 100);
+  card.classList.toggle('playing', playing);
+  const btn = card.querySelector('.hm-aud-btn');
+  if (btn) {
+    btn.setAttribute('aria-label', playing ? 'Pausar áudio' : 'Tocar áudio');
+    const c = btn.querySelector('.hm-aud-circle');
+    if (c) c.innerHTML = vozSvg(playing ? 'pause' : 'play');
+  }
+  const wave = card.querySelector('.hm-aud-wave');
+  if (wave) {
+    wave.setAttribute('aria-valuenow', String(pct));
+    const bars = wave.querySelectorAll('.hm-aud-bar');
+    const filled = ratio > 0 ? Math.max(1, Math.round(ratio * bars.length)) : 0;
+    bars.forEach((b, idx) => b.classList.toggle('on', idx < filled));
+  }
+  const tm = card.querySelector('.hm-aud-t');
+  if (tm) {
+    const show = (playing || (cur > 0 && !audio.ended)) ? cur : dur;
+    tm.textContent = show > 0 ? fmtAudioSec(show) : '0:00';
+  }
+}
+
+function pararAudioAtual(exceto) {
+  document.querySelectorAll('audio.hm-aud-el').forEach(a => {
+    if (a !== exceto && !a.paused) {
+      try { a.pause(); } catch {}
+      syncAudioCardDOM(a);
+    }
+  });
+}
+
+export function hmAudioToggle(fid, btn) {
+  const card = (btn && btn.closest('.hm-aud')) || document.querySelector(`.hm-voz[data-fid="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(fid) : fid}"] .hm-aud`);
+  const audio = card && card.querySelector('audio.hm-aud-el');
+  if (!audio) return;
+  if (audio.paused || audio.ended) {
+    pararLeitura();
+    pararAudioAtual(audio);
+    if (audio.ended) audio.currentTime = 0;
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } else {
+    audio.pause();
+  }
+  syncAudioCardDOM(audio);
+}
+
+export function hmAudioSeek(fid, el, e) {
+  const card = el && el.closest('.hm-aud');
+  const audio = card && card.querySelector('audio.hm-aud-el');
+  if (!audio || !el || !e) return;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const dur = (Number.isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (hm.audioDur[fid] || 0);
+  if (dur > 0) {
+    audio.currentTime = ratio * dur;
+    syncAudioCardDOM(audio);
+  }
+}
+
+// Áudio (mensagem de voz ou arquivo de áudio): cápsula própria com forma de onda e transcrição embaixo
 function audioCardHTML(cid, f) {
   const recente = Date.now() - (f.criado || 0) < 10 * 60000;
   const tr = f.transcricao
@@ -589,8 +691,19 @@ function audioCardHTML(cid, f) {
     : f.origem === 'dono' && recente && hm.runs[cid]
       ? `<p class="hm-voz-tr pend"><span class="hm-pulse"></span>Transcrevendo…</p>`
       : '';
-  return `<div class="hm-voz">
-    <audio class="hm-voz-a" controls preload="metadata" src="${fileUrl(f.id)}" aria-label="${esc(f.nome)}"></audio>
+  const bars = audioWaveBars(f.id);
+  const dur = hm.audioDur[f.id] || 0;
+  return `<div class="hm-voz" data-fid="${esc(f.id)}">
+    <div class="hm-aud">
+      <audio class="hm-aud-el" preload="metadata" hidden src="${fileUrl(f.id)}" data-fid="${esc(f.id)}" aria-label="${esc(f.nome)}"></audio>
+      <button type="button" class="hm-aud-btn" data-act="hmaudio" data-fid="${esc(f.id)}" aria-label="Tocar áudio">
+        <span class="hm-aud-circle" aria-hidden="true">${vozSvg('play')}</span>
+      </button>
+      <div class="hm-aud-wave" role="slider" tabindex="0" data-act="hmaudioseek" data-fid="${esc(f.id)}" aria-label="Progresso do áudio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        ${bars.map(h => `<i class="hm-aud-bar" style="height:${h}px"></i>`).join('')}
+      </div>
+      <span class="hm-aud-t">${dur > 0 ? esc(fmtAudioSec(dur)) : '0:00'}</span>
+    </div>
     ${tr}
   </div>`;
 }
@@ -737,19 +850,32 @@ function updateSendBtnState() {
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
   const txt = inp ? inp.value.trim() : (hm.draftByConv[hm.convId] || '').trim();
+  const run = hm.convId ? hm.runs[hm.convId] : null;
+  const showStop = !!(run && !txt && !hasReady && !uploading);
   if (hint) hint.hidden = !uploading;
   if (!btn) return;
+  const circ = btn.querySelector('.hm-send-circle');
+  if (showStop) {
+    btn.classList.add('is-stop');
+    btn.dataset.act = 'hmstop';
+    btn.dataset.run = run.runId;
+    btn.disabled = !!run.stopping;
+    btn.title = run.stopping ? 'Parando…' : 'Parar resposta';
+    btn.setAttribute('aria-label', run.stopping ? 'Parando resposta' : 'Parar resposta');
+    if (circ) circ.innerHTML = vozSvg('stopsq');
+    return;
+  }
+  btn.classList.remove('is-stop');
+  btn.dataset.act = 'hmsend';
+  delete btn.dataset.run;
   btn.disabled = hm.sending || uploading || (!txt && !hasReady);
+  if (circ) circ.innerHTML = vozSvg('arrowup');
   if (uploading) {
     btn.title = 'Enviando anexos…';
     btn.setAttribute('aria-label', 'Enviando anexos…');
-    const sp = btn.querySelector('span');
-    if (sp) sp.textContent = 'Enviando…';
   } else {
     btn.removeAttribute('title');
     btn.setAttribute('aria-label', 'Enviar mensagem');
-    const sp = btn.querySelector('span');
-    if (sp) sp.textContent = 'Enviar';
   }
 }
 
@@ -777,8 +903,47 @@ export async function hmTriggerAttach() {
     const created = await hmNewConv();
     if (!created) return;
   }
-  const inp = $('#hm-file-in');
+  const cid = hm.convId;
+  const recent = convFilesList(cid).slice(0, 4);
+  $('#layer').innerHTML = sheet(`
+    <h2 class="hm-att-dlg-h">Anexar</h2>
+    <div class="hm-att-opts" role="group" aria-label="Escolher origem do anexo">
+      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="cam">
+        <span class="hm-att-opt-c" aria-hidden="true">${vozSvg('camera')}</span>
+        <span class="hm-att-opt-l">Câmera</span>
+      </button>
+      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="img">
+        <span class="hm-att-opt-c" aria-hidden="true">${hmSvg('img')}</span>
+        <span class="hm-att-opt-l">Fotos</span>
+      </button>
+      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="file">
+        <span class="hm-att-opt-c" aria-hidden="true">${hmSvg('doc')}</span>
+        <span class="hm-att-opt-l">Arquivo</span>
+      </button>
+    </div>
+    ${recent.length ? `<div class="hm-att-rec">
+      <div class="hm-att-rec-h">Arquivos desta conversa</div>
+      <div class="hm-att-rec-grid">
+        ${recent.map(f => {
+          const img = isDisplayImage(f.tipo);
+          const kind = fileIconKind(f.tipo, f.nome);
+          return `<button type="button" class="hm-att-rec-th" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir ${esc(f.nome)}" title="${esc(f.nome)}">
+            ${img
+              ? `<img src="${fileUrl(f.id)}" loading="lazy" alt="${esc(f.nome)}">`
+              : `<span class="hm-att-rec-ic">${hmSvg(kind)}</span><span class="hm-att-rec-nm">${esc(fileTypeLabel(f.tipo, f.nome))}</span>`}
+          </button>`;
+        }).join('')}
+      </div>
+    </div>` : ''}
+    <p class="hm-att-lim">Até ${MAX_ANEXOS} arquivos, 20 MB cada</p>
+  `, 'Anexar', 'div', '', 'hm-att-dlg');
+}
+
+export function hmAttachPick(kind) {
+  const id = kind === 'cam' ? '#hm-file-cam' : kind === 'img' ? '#hm-file-img' : '#hm-file-in';
+  const inp = $(id) || $('#hm-file-in');
   if (inp) inp.click();
+  if ($('#layer').innerHTML) closeLayer();
 }
 
 async function uploadChip(chip, rawFile) {
@@ -1621,6 +1786,8 @@ function patchLiveBubbleDOM(cid, msg) {
   } else {
     el.removeAttribute('aria-busy');
   }
+  const curDet = el.querySelector('details.hm-pensou');
+  if (curDet) msg.pensouAberto = curDet.open;
   el.innerHTML = msgBubbleInnerHTML(msg, cid);
   if (near) scrollMsgsBottom(true);
   else {
@@ -2237,13 +2404,13 @@ function filaHTML(cid) {
   const fila = hm.fila[cid] || [];
   if (!fila.length) return '';
   return `<div class="hm-fila" role="list" aria-label="Mensagens na fila">
-    <div class="hm-fila-h">${fila.length === 1 ? '1 mensagem na fila' : `${fila.length} mensagens na fila`} <span class="meta">· o Hermes responde quando terminar a atual</span></div>
+    <div class="hm-fila-h">${fila.length === 1 ? 'Na fila' : `Na fila · ${fila.length}`}</div>
     ${fila.map((x, i) => {
       const anexos = (String(x.texto).match(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g) || []).length;
       const t = String(x.texto || '').replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').replace(/\s+/g, ' ').trim();
       const rot = t || (anexos ? (anexos === 1 ? 'Anexo ou mensagem de voz' : `${anexos} anexos`) : 'Mensagem');
       return `<div class="hm-fila-i${x.cancelando ? ' off' : ''}" role="listitem">
-        <span class="hm-fila-n">${i + 1}</span>
+        <span class="hm-fila-n" aria-hidden="true">${i + 1}</span>
         <span class="hm-fila-t" title="${esc(rot)}">${esc(rot)}${t && anexos ? ` <span class="meta">+ ${anexos} anexo${anexos > 1 ? 's' : ''}</span>` : ''}</span>
         <button type="button" class="hm-fila-x" data-act="hmfilax" data-run="${esc(x.run_id)}" aria-label="Tirar da fila"${x.cancelando ? ' disabled' : ''}>${hmSvg('x')}</button>
       </div>`;
@@ -2272,26 +2439,25 @@ function trabalhoHTML(m) {
   const etapas = m.etapas || [];
   const MAX = 6;
   const ocultas = Math.max(0, etapas.length - MAX);
-  const agora = m.statusTool ? toolDoing(m.statusTool) : m.texto ? 'Escrevendo…' : 'Pensando…';
+  const agora = m.statusTool ? toolDoing(m.statusTool) : m.texto ? 'Escrevendo…' : etapas.length ? 'Trabalhando' : 'Pensando…';
   const pensando = ultimoPensamento(m.passos);
   return `<div class="hm-work" role="status" aria-live="polite">
     <div class="hm-work-h">
       <span class="hm-work-spin" aria-hidden="true"></span>
-      <span class="hm-work-tt">Trabalhando</span>
+      <span class="hm-work-tt">${esc(agora)}</span>
       <span class="hm-work-t" data-hm-desde="${Number(m.desde) || Date.now()}">${fmtDur(Date.now() - (Number(m.desde) || Date.now()))}</span>
-      ${run ? `<button type="button" class="btn sm hm-work-stop" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="Parar resposta"${run.stopping ? ' disabled' : ''}>${ic('stop')}<span>${run.stopping ? 'Parando…' : 'Parar'}</span></button>` : ''}
+      ${run ? `<button type="button" class="hm-work-stop" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="${run.stopping ? 'Parando resposta' : 'Parar resposta'}" title="${run.stopping ? 'Parando…' : 'Parar'}"${run.stopping ? ' disabled' : ''}><span class="hm-stop-ring" aria-hidden="true">${vozSvg('stopsq')}</span></button>` : ''}
     </div>
     ${etapas.length ? `<ol class="hm-steps">
       ${ocultas ? `<li class="hm-step more">+ ${ocultas} etapa${ocultas > 1 ? 's' : ''} antes</li>` : ''}
       ${etapas.slice(-MAX).map(e => `<li class="hm-step ${e.fim ? (e.erro ? 'err' : 'ok') : 'run'}">
-        <span class="hm-step-ic" aria-hidden="true"></span>
+        <span class="hm-step-ic" aria-hidden="true">${e.fim ? (e.erro ? hmSvg('x') : hmSvg('check')) : ''}</span>
         <span class="hm-step-tx"><b>${esc(toolLabel(e.tool))}</b>${e.prev ? `<span class="hm-step-pv">${esc(e.prev)}</span>` : ''}</span>
         ${e.fim ? `<span class="hm-step-d">${esc(fmtDur(e.fim - e.ini))}</span>` : ''}
       </li>`).join('')}
     </ol>` : ''}
     ${pensando ? `<p class="hm-work-pens">${esc(pensando)}</p>` : ''}
-    ${(m.passos || []).some(p => p.pensamento) ? `<details class="hm-pensou vivo"><summary class="hm-pensou-s"><span class="hm-pensou-tx">Ver pensamento e etapas</span><span class="hm-pensou-chev" aria-hidden="true"></span></summary>${passosListaHTML(linhaDoTempo(m.etapas, m.passos))}</details>` : ''}
-    <div class="hm-work-now">${esc(agora)}</div>
+    ${(m.passos || []).some(p => p.pensamento) ? `<details class="hm-pensou vivo"${m.pensouAberto ? ' open' : ''}><summary class="hm-pensou-s" data-act="hmpensou" data-mid="${esc(m.id)}"><span class="hm-pensou-tx">Ver pensamento e etapas</span><span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>${passosListaHTML(linhaDoTempo(m.etapas, m.passos))}</details>` : ''}
   </div>`;
 }
 
@@ -2328,6 +2494,7 @@ function atualizarBotoesOuvir() {
 }
 
 export function hmOuvir(mid) {
+  pararAudioAtual();
   const list = (hm.convId && hm.msgsByConv[hm.convId]) || [];
   const msg = list.find(m => String(m.id) === String(mid));
   if (!msg) return;
@@ -2642,13 +2809,21 @@ function mudancasHTML(list) {
 function passosListaHTML(itens) {
   return `<ol class="hm-passos">${itens.map(i => i.tipo === 'pensamento'
     ? `<li class="hm-passo pens"><span class="hm-passo-ic" aria-hidden="true"></span><p class="hm-passo-p">${esc(i.texto)}</p></li>`
-    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true"></span><span class="hm-passo-f">${esc(i.fim ? toolLabel(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
+    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true">${i.fim ? (i.erro ? hmSvg('x') : hmSvg('check')) : ''}</span><span class="hm-passo-f">${esc(i.fim ? toolLabel(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
 }
 function pensouHTML(m) {
   if (m.papel === 'dono' || !m.passos || !m.passos.length) return '';
   const itens = linhaDoTempo([], m.passos);
   if (!itens.length) return '';
-  return `<details class="hm-pensou"><summary class="hm-pensou-s"><span class="hm-pensou-tx">${esc(resumoPassos(m.passos, m.duracao))}</span><span class="hm-pensou-chev" aria-hidden="true"></span></summary>${passosListaHTML(itens)}</details>`;
+  return `<details class="hm-pensou"${m.pensouAberto ? ' open' : ''}><summary class="hm-pensou-s" data-act="hmpensou" data-mid="${esc(m.id)}"><span class="hm-pensou-tx">${esc(resumoPassos(m.passos, m.duracao))}</span><span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>${passosListaHTML(itens)}</details>`;
+}
+
+export function hmTogglePensou(mid, btn) {
+  const cid = hm.convId;
+  const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
+  if (!m) return;
+  const det = btn && btn.closest('details.hm-pensou');
+  m.pensouAberto = det ? !det.open : !m.pensouAberto;
 }
 
 export function hmOpenCusto(mid) {
@@ -2693,6 +2868,7 @@ function msgBubbleInnerHTML(m, cid) {
         ${m.em ? `<span class="hm-mtime">${esc(fmtMsgHora(m.em))}</span>` : ''}
         ${toolsMeta && !(m.passos && m.passos.length) ? `<span class="hm-tools"${toolsMeta.title ? ` title="${esc(toolsMeta.title)}"` : ''}>${esc(toolsMeta.text)}</span>` : ''}
         ${custo ? `<button type="button" class="hm-custo" data-act="hmcusto" data-mid="${esc(m.id)}" aria-label="Custo de referência na API: ${esc(custo)}. Ver detalhes">${esc(custo)}<span class="hm-custo-api"> na API</span></button>` : ''}
+        ${hasCopy ? '<span class="hm-mact-sp" aria-hidden="true"></span>' : ''}
         ${hasCopy && leituraSuportada() ? `<button type="button" class="hm-copy-btn hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>` : ''}
         ${hasCopy ? `<button type="button" class="hm-copy-btn" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>` : ''}
       </div>`
@@ -2732,11 +2908,11 @@ function chatPaneHTML() {
   const msgs = hm.msgsByConv[c.id] || [];
   const run = hm.runs[c.id];
   const draft = hm.draftByConv[c.id] || '';
-  const filesCount = convFilesList(c.id).length;
   const emptyConv = !hm.convLoading && !hm.convErr && !msgs.length && !run && !hm.pendingAtts.length;
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
-  const sendDisabled = hm.sending || uploading || (!draft.trim() && !hasReady);
+  const showStop = !!(run && !draft.trim() && !hasReady && !uploading);
+  const sendDisabled = showStop ? !!run.stopping : (hm.sending || uploading || (!draft.trim() && !hasReady));
 
   const mLbl = modelChipLabel();
 
@@ -2745,11 +2921,13 @@ function chatPaneHTML() {
     <div class="hm-chead">
       <button type="button" class="btn sm icon back" data-act="hmback" aria-label="Voltar para a lista de conversas">${ic('left')}</button>
       <div class="hm-ctitle-w">
-        <b class="hm-ctitle" title="${esc(c.titulo || 'Nova conversa')}">${esc(c.titulo || 'Nova conversa')}</b>
+        <button type="button" class="hm-ctitle-btn" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções da conversa: ${esc(c.titulo || 'Nova conversa')}">
+          <span class="hm-ctitle" title="${esc(c.titulo || 'Nova conversa')}">${esc(c.titulo || 'Nova conversa')}</span>
+          <span class="hm-ctitle-chev" aria-hidden="true">${hmSvg('down')}</span>
+        </button>
       </div>
       <div class="hm-cacts">
-        <button type="button" class="btn sm icon hm-files-btn" data-act="hmfiles" aria-label="${filesCount ? `Arquivos da conversa (${filesCount})` : 'Arquivos da conversa'}" title="Arquivos da conversa"${filesCount ? '' : ' hidden'}>${hmSvg('files')}${filesCount ? `<span class="hm-fbadge">${filesCount > 99 ? '99+' : filesCount}</span>` : ''}</button>
-        <button type="button" class="btn sm icon hm-more-btn" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Mais opções da conversa" title="Mais opções">${ic('mais')}</button>
+        <button type="button" class="btn sm icon hm-new-btn" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
       </div>
     </div>
     <div class="hm-msgs-wrap">
@@ -2768,25 +2946,27 @@ function chatPaneHTML() {
       </button>
     </div>
     <div class="hm-foot">
+      <input type="file" id="hm-file-in" multiple hidden>
+      <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="hm-file-img" accept="image/*" multiple hidden>
       ${emptyConv ? `<div class="hm-chips" role="group" aria-label="Atalhos rápidos">
         ${ATALHOS.map(t => `<button type="button" class="hm-chip" data-act="hmchip" data-txt="${esc(t)}">${esc(t)}</button>`).join('')}
       </div>` : ''}
       <div id="hm-fila-slot">${filaHTML(c.id)}</div>
-      <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
-      <div class="hm-comp-bar">
-        <button type="button" id="hm-model-chip" class="hm-mchip" data-act="hmmodelos" aria-label="Escolher modelo e esforço: ${esc(mLbl)}">
-          ${hmSvg('sliders')}
-          <span class="hm-mchip-lbl">${esc(mLbl)}</span>
-          ${hmSvg('down')}
-        </button>
-        <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando anexos…</span>
-      </div>
-      ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-comp">
-        <input type="file" id="hm-file-in" multiple hidden>
-        <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${hmSvg('clip')}</button>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${run ? 'Mensagem (entra na fila)' : 'Mensagem'}" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
-        ${vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
-        ${`<button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send" data-act="hmsend" aria-label="${uploading ? 'Enviando anexos…' : 'Enviar mensagem'}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}>${ic('send')}<span>${uploading ? 'Enviando…' : 'Enviar'}</span></button>`}
+      ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-comp hm-composer">
+        <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${msgs.length ? 'Responder ao Hermes' : 'Pergunte ao Hermes'}" aria-label="Mensagem para o Hermes">${esc(draft)}</textarea>
+        <div class="hm-comp-row">
+          <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${ic('plus')}</button>
+          <button type="button" id="hm-model-chip" class="hm-mchip" data-act="hmmodelos" aria-label="Escolher modelo e esforço: ${esc(mLbl)}">
+            <span class="hm-mchip-lbl">${esc(mLbl)}</span>
+            <span class="hm-mchip-chev" aria-hidden="true">${hmSvg('down')}</span>
+          </button>
+          <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
+          <span class="hm-comp-sp" aria-hidden="true"></span>
+          ${vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
+          <button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send${showStop ? ' is-stop' : ''}" data-act="${showStop ? 'hmstop' : 'hmsend'}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${showStop ? (run.stopping ? 'Parando resposta' : 'Parar resposta') : (uploading ? 'Enviando anexos…' : 'Enviar mensagem')}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-send-circle" aria-hidden="true">${vozSvg(showStop ? 'stopsq' : 'arrowup')}</span></button>
+        </div>
       </div>`}
     </div>`;
 }
@@ -2930,6 +3110,40 @@ export function __init_hermes() {
     }
   });
 
+  // controle de áudio próprio: eventos de mídia em fase de captura (não borbulham) + teclado no slider
+  const onAudioEv = e => {
+    const t = e.target;
+    if (!t || !t.classList || !t.classList.contains('hm-aud-el')) return;
+    if (e.type === 'ended') {
+      try { t.currentTime = 0; } catch {}
+    }
+    syncAudioCardDOM(t);
+  };
+  for (const ev of ['loadedmetadata', 'durationchange', 'timeupdate', 'play', 'pause', 'ended']) {
+    document.addEventListener(ev, onAudioEv, true);
+  }
+  document.addEventListener('keydown', e => {
+    const wave = e.target && e.target.closest && e.target.closest('.hm-aud-wave');
+    if (!wave) return;
+    const card = wave.closest('.hm-aud');
+    const audio = card && card.querySelector('audio.hm-aud-el');
+    if (!audio) return;
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      hmAudioToggle(wave.dataset.fid || '', card.querySelector('.hm-aud-btn'));
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const dur = (Number.isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (hm.audioDur[wave.dataset.fid || ''] || 0);
+      if (dur > 0) {
+        const step = Math.max(2, dur * 0.05);
+        audio.currentTime = Math.max(0, Math.min(dur, (audio.currentTime || 0) + (e.key === 'ArrowRight' ? step : -step)));
+        syncAudioCardDOM(audio);
+      }
+    }
+  });
+
   // para o polling ao sair da aba ou quando a página fica escondida
   addEventListener('hashchange', () => {
     if (route() === 'hermes') {
@@ -2939,6 +3153,7 @@ export function __init_hermes() {
       syncBoxMetrics(null);
       hmStopPoll();
       pararLeitura();
+      pararAudioAtual();
       if (gravando()) pararGravacao(true);
       if (hmViewerIsOpen()) hmCloseViewer(true);
     }

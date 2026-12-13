@@ -7,7 +7,8 @@ const MAX_SEG = 300; // 5 minutos por mensagem
 const LER_KEY = 'mv.hermes.lerVoz';
 
 /* ---------- gravação ---------- */
-const rec = { mr: null, stream: null, chunks: [], inicio: 0, timer: null, ctx: null, raf: 0, mime: '', onFim: null, cancelado: false };
+const REC_BARS = 22;
+const rec = { mr: null, stream: null, chunks: [], inicio: 0, timer: null, ctx: null, raf: 0, mime: '', onFim: null, cancelado: false, barras: Array(REC_BARS).fill(5) };
 
 export function vozSuportada() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
@@ -41,16 +42,31 @@ function medir() {
     an.fftSize = 512;
     src.connect(an);
     const buf = new Uint8Array(an.fftSize);
-    const loop = () => {
+    let lastAt = 0;
+    const loop = now => {
       if (!rec.mr) return;
       an.getByteTimeDomainData(buf);
       let pico = 0;
       for (const v of buf) pico = Math.max(pico, Math.abs(v - 128));
       const el = document.getElementById('hm-rec-lvl');
       if (el) el.style.transform = `scaleX(${Math.min(1, 0.08 + pico / 70).toFixed(3)})`;
+      if (!lastAt || now - lastAt >= 85) {
+        lastAt = now;
+        const h = Math.round(4 + Math.min(1, pico / 56) * 24);
+        rec.barras.shift();
+        rec.barras.push(h);
+        const box = document.getElementById('hm-rec-bars');
+        if (box) {
+          box.classList.remove('idle');
+          const kids = box.children;
+          for (let i = 0; i < kids.length && i < rec.barras.length; i++) {
+            kids[i].style.height = rec.barras[i] + 'px';
+          }
+        }
+      }
       rec.raf = requestAnimationFrame(loop);
     };
-    loop();
+    rec.raf = requestAnimationFrame(loop);
   } catch { }
 }
 
@@ -59,7 +75,7 @@ function limpar() {
   cancelAnimationFrame(rec.raf);
   try { rec.stream && rec.stream.getTracks().forEach(t => t.stop()); } catch { }
   try { rec.ctx && rec.ctx.close(); } catch { }
-  Object.assign(rec, { mr: null, stream: null, chunks: [], timer: null, ctx: null, raf: 0 });
+  Object.assign(rec, { mr: null, stream: null, chunks: [], timer: null, ctx: null, raf: 0, barras: Array(REC_BARS).fill(5) });
 }
 
 // Começa a gravar. onFim(file) é chamado ao terminar (null se cancelado ou vazio). onEstado() redesenha a interface.
@@ -114,12 +130,14 @@ export function pararGravacao(cancelar) {
 }
 
 export function gravacaoHTML(svg) {
+  const tempo = rec.inicio ? fmtTempo((Date.now() - rec.inicio) / 1000) : '0:00';
+  const barras = rec.barras.map(h => `<i style="height:${h}px"></i>`).join('');
   return `<div id="hm-rec" class="hm-rec" role="group" aria-label="Gravando mensagem de voz">
-    <button type="button" class="btn icon hm-rec-x" data-act="hmgravcancel" aria-label="Cancelar gravação" title="Cancelar">${svg('trash')}</button>
+    <button type="button" class="btn icon hm-rec-x" data-act="hmgravcancel" aria-label="Cancelar gravação" title="Cancelar">${svg('x')}</button>
     <span class="hm-rec-dot" aria-hidden="true"></span>
-    <span id="hm-rec-t" class="hm-rec-t" aria-live="off">0:00</span>
-    <span class="hm-rec-meter" aria-hidden="true"><i id="hm-rec-lvl"></i></span>
-    <button type="button" class="btn pri hm-sbtn hm-rec-ok" data-act="hmgravenviar" aria-label="Enviar mensagem de voz">${svg('send2')}<span>Enviar</span></button>
+    <span id="hm-rec-t" class="hm-rec-t" aria-live="off">${tempo}</span>
+    <span id="hm-rec-bars" class="hm-rec-meter hm-rec-bars idle" aria-hidden="true">${barras}</span>
+    <button type="button" class="btn pri hm-sbtn hm-rec-ok" data-act="hmgravenviar" aria-label="Enviar mensagem de voz" title="Enviar áudio"><span class="hm-send-circle" aria-hidden="true">${svg('arrowup')}</span></button>
   </div>`;
 }
 

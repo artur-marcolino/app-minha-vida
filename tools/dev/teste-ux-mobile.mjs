@@ -28,7 +28,7 @@ try {
   await sleep(1400);
   const script = await js(`new URL(document.querySelector('script[type=module]').src).pathname`);
   assert(existsSync(new URL('../../dist' + script, import.meta.url)), 'Build antigo no navegador');
-  await click('#tbar [data-act=more]');
+  await click('[data-act=menu]');
   await click('#layer [data-act=cmdk]');
   assert.equal(await js('document.activeElement.id'), 'ckq');
   await c.type('mercado');
@@ -42,7 +42,7 @@ try {
   assert(celulas.length >= 7 && Math.min(...celulas) >= 32, `Semana desalinhada: ${celulas}`);
   await rota('agenda');
   await click('.day:not(.out):not(.today)');
-  await click('.fab');
+  await click('[data-act=fab]');
   assert(await js(`document.querySelector('#f-date').value === document.querySelector('.day.sel').dataset.d`));
   await key('Escape'); await sleep(400);
   await rota('hoje');

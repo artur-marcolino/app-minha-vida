@@ -13,7 +13,7 @@ import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDec
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
-import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
+import { hmAddFiles, hmAttachPick, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmTogglePensou, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 import { parseQuickTask } from './quickparse.js';
@@ -104,6 +104,7 @@ export function __init_eventos() {
    const g=S.ngroups.find(x=>x.id===v)||null;if(g)n.grp=g.id;else delete n.grp;if(ui.ng!=='all')setNG(g?g.id:'none');save('notes');render();toast(g?'Movida para '+g.name:'Nota sem grupo');return}
   if(id==='f-due')document.querySelectorAll('[data-act=duechip]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===e.target.value));
   if(id==='hm-file-in'){hmAddFiles(e.target.files);e.target.value='';return}
+  if(id==='hm-file-cam'||id==='hm-file-img'){hmAddFiles(e.target.files);e.target.value='';return}
   if(id==='mimg'){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>15e6){toast('Imagem grande demais (máx. 15 MB)');return}shrink(f).then(d=>{PREF.img=d;prefSave();prefsDlg();render();toast('Mascote atualizada')}).catch(()=>toast('Não consegui abrir essa imagem'))}
  });
  document.addEventListener('click',e=>{
@@ -304,6 +305,11 @@ export function __init_eventos() {
   if(a==='hmfiles'){hmOpenFilesSheet();return}
   if(a==='hmattach'){hmTriggerAttach();return}
   if(a==='hmattdel'){hmRemoveAtt(b.dataset.lid);return}
+  if(a==='hmcusto'){hmOpenCusto(b.dataset.mid);return}
+  if(a==='hmpensou'){hmTogglePensou(b.dataset.mid,b);return}
+  if(a==='hmaudio'){hmAudioToggle(b.dataset.fid,b);return}
+  if(a==='hmaudioseek'){hmAudioSeek(b.dataset.fid,b,e);return}
+  if(a==='hmattpick'){hmAttachPick(b.dataset.kind);return}
   if(a==='import')return importDlg();
   if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
   if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
