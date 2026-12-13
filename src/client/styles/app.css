@@ -723,6 +723,8 @@ button.row.ibtn{width:100%;border:0;color:inherit;font:inherit;text-align:left;c
  .fab svg{width:26px;height:26px}
  .fab{view-transition-name:fab}
  .toast{top:auto;bottom:calc(84px + var(--sab));animation-name:tin}
+ /* com folha aberta, o rodapé dela fica embaixo: o aviso vai para o topo para não cobrir campos e botões */
+ body:has(#layer .ov) .toast{top:calc(12px + env(safe-area-inset-top));bottom:auto}
  .toast.out{animation-name:tout}
  body:has(#layer .ov:not([data-closing]),.hm-shell.open,.notes.open) .fab,html.kb-open .fab,html.fab-off .fab,html.fab-hide .fab{opacity:0;transform:scale(.6);pointer-events:none}
  @media (prefers-reduced-motion:reduce){.fab:active,body:has(#layer .ov:not([data-closing]),.hm-shell.open,.notes.open) .fab,html.kb-open .fab,html.fab-off .fab,html.fab-hide .fab{transform:none}}
