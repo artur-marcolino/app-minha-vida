@@ -33,8 +33,9 @@ const P={
  ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
  logout:'<path d="M9 4.5H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H9M15.5 16l4-4-4-4M19.5 12H9.5"/>',
  trash:'<path d="M5 7h14M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
- left:'<path d="M14.5 6l-6 6 6 6"/>',right:'<path d="M9.5 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',bill:'<path d="M6.5 3.5h11v17l-2.75-1.8-2.75 1.8-2.75-1.8-2.75 1.8z"/><path d="M9.5 8.5h5M9.5 12h5"/>'};
+ left:'<path d="M14.5 6l-6 6 6 6"/>',right:'<path d="M9.5 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',bill:'<path d="M6.5 3.5h11v17l-2.75-1.8-2.75 1.8-2.75-1.8-2.75 1.8z"/><path d="M9.5 8.5h5M9.5 12h5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 export const ic=(k,c='')=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
+export const marca=(sz=20)=>`<svg class="marca-est" viewBox="-10 -10 20 20" width="${sz}" height="${sz}" aria-hidden="true"><path d="M0 -9C1.4 -2.7 2.7 -1.4 9 0C2.7 1.4 1.4 2.7 0 9C-1.4 2.7 -2.7 1.4 -9 0C-2.7 -1.4 -1.4 -2.7 0 -9Z" fill="currentColor"/></svg>`;
 const BODY=sp(60,60,54,.28,.5);
 export function estela(mood='happy',size=96){
  const eyes=mood==='proud'?'<path d="M46.5 59.5q4.5-5.5 9 0" stroke="#d9a63a"/><path d="M64.5 59.5q4.5-5.5 9 0" stroke="#4f9bf0"/>'
@@ -85,8 +86,8 @@ export function __set_backend(v) { return (backend = v); }
 
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_identidade() {
- (function stars(){let s=7,r=()=>(s=s*16807%2147483647)/2147483647,h='';for(let i=0;i<46;i++){const z=r()<.15?9+r()*6:2.5+r()*4;h+=`<use href="#spk" x="${(r()*1000).toFixed(0)}" y="${(r()*700).toFixed(0)}" width="${z.toFixed(1)}" height="${z.toFixed(1)}" color="${r()<.2?'#e4c07a':'#c9d6ff'}" opacity="${(.15+r()*.45).toFixed(2)}"/>`}$('#stars').innerHTML=h})();
- if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent))$('#kbd').textContent='⌘K';
+ (function stars(){const st=$('#stars');if(!st)return;let s=7,r=()=>(s=s*16807%2147483647)/2147483647,h='';for(let i=0;i<46;i++){const z=r()<.15?9+r()*6:2.5+r()*4;h+=`<use href="#spk" x="${(r()*1000).toFixed(0)}" y="${(r()*700).toFixed(0)}" width="${z.toFixed(1)}" height="${z.toFixed(1)}" color="${r()<.2?'#e4c07a':'#c9d6ff'}" opacity="${(.15+r()*.45).toFixed(2)}"/>`}st.innerHTML=h})();
+ const kbd=$('#kbd');if(kbd&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent))kbd.textContent='⌘K';
  try{ui.ng=localStorage.getItem('minhavida.ng')||'all'}catch(e){}
  try{const r=JSON.parse(localStorage.getItem('minhavida.prefs')||'null');if(r&&typeof r.img==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(r.img))PREF.img=r.img}catch(e){}
 }

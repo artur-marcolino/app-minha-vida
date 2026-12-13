@@ -1,5 +1,6 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
+import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos, ultimoPensamento } from './hermes-pensamento.js';
 import { MV } from '../api.js';
 import { $, esc, pad, reduce } from './base.js';
 import { empty, ic } from './identidade.js';
@@ -175,6 +176,7 @@ const hm = {
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
   vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
+  custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
   sending: false,
   unreadBelow: false,
   atBottom: true,
@@ -1742,21 +1744,7 @@ export function hmRetryConv() {
 /* ---------- histórico: como o servidor guarda x como a tela mostra ----------
    O Hermes grava uma mensagem por passo (texto, chamada de ferramenta, mais texto...). Na tela, cada resposta é
    uma bolha só: mensagens seguidas do Hermes são juntadas. */
-function juntarTurnos(list) {
-  const out = [];
-  for (const m of list) {
-    const prev = out[out.length - 1];
-    if (prev && prev.papel === 'hermes' && m.papel === 'hermes' && !prev.live && !m.live) {
-      prev.texto = [prev.texto.trim(), (m.texto || '').trim()].filter(Boolean).join('\n\n');
-      for (const f of m.ferramentas || []) if (!prev.ferramentas.includes(f)) prev.ferramentas.push(f);
-      prev.em = m.em || prev.em;
-      prev.id = m.id;
-    } else {
-      out.push({ ...m, ferramentas: [...(m.ferramentas || [])] });
-    }
-  }
-  return out;
-}
+// juntarTurnos (turno = mensagens seguidas do Hermes, com passos, custo e duração) vem de hermes-pensamento.js
 
 // Enquanto uma resposta está ao vivo, a bolha ao vivo recebe os eventos desde o início e refaz tudo o que o Hermes
 // já gravou desta resposta. Então o que vem depois da mensagem do dono que começou a resposta sai do histórico
@@ -1791,12 +1779,15 @@ export async function hmLoadMessages(id, opts = {}) {
       texto: typeof m.texto === 'string' ? m.texto : '',
       ferramentas: Array.isArray(m.ferramentas) ? m.ferramentas : [],
       em: m.em || null,
+      pensamento: typeof m.pensamento === 'string' ? m.pensamento : '',
+      custo: m.custo && typeof m.custo.usd === 'number' ? m.custo : null,
     }));
     // preserva a bolha ao vivo caso já exista uma resposta rodando para esta conversa
     if (activeRun && activeRun.msg) list = semRespostaAtual(list, activeRun.inicio);
     list = juntarTurnos(list);
     if (activeRun && activeRun.msg) list.push(activeRun.msg);
     hm.msgsByConv[id] = list;
+    hm.custoTotal[id] = typeof r.custoTotal === 'number' ? r.custoTotal : 0;
     setConvFiles(id, r.arquivos || []);
     if (r.conversa && r.conversa.titulo) {
       const c = convById(id);
@@ -1835,6 +1826,7 @@ export function hmOpenConvMenu(id) {
       <button type="button" class="nv" data-act="hmfiles">${hmSvg('files')}<span class="lb">Arquivos da conversa</span>${filesCount ? `<span class="meta hm-menu-cnt">${filesCount}</span>` : ''}</button>
       <button type="button" class="nv danger" data-act="hmdel" data-id="${esc(c.id)}">${hmSvg('trash')}<span class="lb">Apagar conversa</span></button>
     </div>
+    ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É só referência: você usa o plano.</p>` : ''}
   `, 'Opções da conversa');
 }
 
@@ -1919,6 +1911,7 @@ function closeRun(cid, clearStorage) {
   if (run) {
     try { run.es && run.es.close(); } catch {}
     if (run.timer) clearTimeout(run.timer);
+    if (run.passosTimer) clearTimeout(run.passosTimer);
     run.fechado = true;
     delete hm.runs[cid];
   }
@@ -2151,6 +2144,27 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     };
   };
   abrir();
+
+  // O fluxo ao vivo não traz o raciocínio do modelo: a cada 2,5 s pergunta ao servidor os passos já gravados
+  // desta execução (pensamento + ferramentas). Pausa com o app em segundo plano; para quando a execução fecha.
+  const sondarPassos = async () => {
+    run.passosTimer = null;
+    if (!vivo()) return;
+    if (!document.hidden && !run.sondando) {
+      run.sondando = true;
+      try {
+        const r = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/passos');
+        if (vivo() && Array.isArray(r.passos)) {
+          const antes = JSON.stringify(botMsg.passos || []);
+          botMsg.passos = r.passos;
+          if (JSON.stringify(r.passos) !== antes) patchLiveBubbleDOM(cid, botMsg);
+        }
+      } catch { /* sem passos agora: tenta de novo na próxima */ }
+      run.sondando = false;
+    }
+    if (vivo()) run.passosTimer = setTimeout(sondarPassos, 2500);
+  };
+  run.passosTimer = setTimeout(sondarPassos, 1200);
 }
 
 // Pergunta ao servidor o que está rodando e o que está na fila nesta conversa. Funciona depois de fechar e abrir
@@ -2259,6 +2273,7 @@ function trabalhoHTML(m) {
   const MAX = 6;
   const ocultas = Math.max(0, etapas.length - MAX);
   const agora = m.statusTool ? toolDoing(m.statusTool) : m.texto ? 'Escrevendo…' : 'Pensando…';
+  const pensando = ultimoPensamento(m.passos);
   return `<div class="hm-work" role="status" aria-live="polite">
     <div class="hm-work-h">
       <span class="hm-work-spin" aria-hidden="true"></span>
@@ -2274,6 +2289,8 @@ function trabalhoHTML(m) {
         ${e.fim ? `<span class="hm-step-d">${esc(fmtDur(e.fim - e.ini))}</span>` : ''}
       </li>`).join('')}
     </ol>` : ''}
+    ${pensando ? `<p class="hm-work-pens">${esc(pensando)}</p>` : ''}
+    ${(m.passos || []).some(p => p.pensamento) ? `<details class="hm-pensou vivo"><summary class="hm-pensou-s"><span class="hm-pensou-tx">Ver pensamento e etapas</span><span class="hm-pensou-chev" aria-hidden="true"></span></summary>${passosListaHTML(linhaDoTempo(m.etapas, m.passos))}</details>` : ''}
     <div class="hm-work-now">${esc(agora)}</div>
   </div>`;
 }
@@ -2294,6 +2311,7 @@ function novaBolhaAoVivo(runId) {
     aviso: '',
     reconectando: false,
     etapas: [],
+    passos: [],
     desde: Date.now(),
   };
 }
@@ -2619,6 +2637,43 @@ function mudancasHTML(list) {
   </div>`;
 }
 
+// Pensamento e etapas de uma resposta pronta: recolhido por padrão, como "Pensou por 42 s · 5 etapas".
+// O pensamento é texto puro (nunca markdown), com as quebras de linha preservadas.
+function passosListaHTML(itens) {
+  return `<ol class="hm-passos">${itens.map(i => i.tipo === 'pensamento'
+    ? `<li class="hm-passo pens"><span class="hm-passo-ic" aria-hidden="true"></span><p class="hm-passo-p">${esc(i.texto)}</p></li>`
+    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true"></span><span class="hm-passo-f">${esc(i.fim ? toolLabel(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
+}
+function pensouHTML(m) {
+  if (m.papel === 'dono' || !m.passos || !m.passos.length) return '';
+  const itens = linhaDoTempo([], m.passos);
+  if (!itens.length) return '';
+  return `<details class="hm-pensou"><summary class="hm-pensou-s"><span class="hm-pensou-tx">${esc(resumoPassos(m.passos, m.duracao))}</span><span class="hm-pensou-chev" aria-hidden="true"></span></summary>${passosListaHTML(itens)}</details>`;
+}
+
+export function hmOpenCusto(mid) {
+  const cid = hm.convId;
+  const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
+  if (!m || !m.custo) return;
+  const c = m.custo;
+  const total = hm.custoTotal[cid] || 0;
+  const linha = (rot, val) => `<div class="hm-custo-l"><span>${rot}</span><b>${val}</b></div>`;
+  $('#layer').innerHTML = sheet(`
+    <h2>Custo de referência</h2>
+    <p class="hm-custo-big">${esc(fmtCusto(c.usd))}</p>
+    <div class="hm-custo-tab">
+      ${linha('Modelo', esc(c.modelo || ''))}
+      ${linha('Entrada', esc(fmtTokens(c.entrada)) + ' tokens')}
+      ${c.cacheLido ? linha('Cache lido', esc(fmtTokens(c.cacheLido)) + ' tokens') : ''}
+      ${c.cacheGravado ? linha('Cache gravado', esc(fmtTokens(c.cacheGravado)) + ' tokens') : ''}
+      ${linha('Saída', esc(fmtTokens(c.saida)) + ' tokens')}
+      ${total ? linha('Total desta conversa', esc(fmtCusto(total))) : ''}
+    </div>
+    <p class="meta">Quanto esta resposta custaria pagando a API do provedor, pelo preço de tabela. Não é cobrança: você usa o seu plano.</p>
+    <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Fechar</button></div>
+  `, 'Custo de referência na API');
+}
+
 function msgBubbleInnerHTML(m, cid) {
   const me = m.papel === 'dono';
   const live = !!m.live;
@@ -2632,16 +2687,18 @@ function msgBubbleInnerHTML(m, cid) {
     : '';
   const toolStatus = '';
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
-  const botFoot = !me && !live && (m.em || toolsMeta || hasCopy)
+  const custo = !me && !live && m.custo ? fmtCusto(m.custo.usd) : '';
+  const botFoot = !me && !live && (m.em || toolsMeta || hasCopy || custo)
     ? `<div class="hm-mact">
         ${m.em ? `<span class="hm-mtime">${esc(fmtMsgHora(m.em))}</span>` : ''}
-        ${toolsMeta ? `<span class="hm-tools"${toolsMeta.title ? ` title="${esc(toolsMeta.title)}"` : ''}>${esc(toolsMeta.text)}</span>` : ''}
+        ${toolsMeta && !(m.passos && m.passos.length) ? `<span class="hm-tools"${toolsMeta.title ? ` title="${esc(toolsMeta.title)}"` : ''}>${esc(toolsMeta.text)}</span>` : ''}
+        ${custo ? `<button type="button" class="hm-custo" data-act="hmcusto" data-mid="${esc(m.id)}" aria-label="Custo de referência na API: ${esc(custo)}. Ver detalhes">${esc(custo)}<span class="hm-custo-api"> na API</span></button>` : ''}
         ${hasCopy && leituraSuportada() ? `<button type="button" class="hm-copy-btn hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>` : ''}
         ${hasCopy ? `<button type="button" class="hm-copy-btn" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>` : ''}
       </div>`
     : '';
   return `<div class="hm-bubble">
-      ${live ? trabalhoHTML(m) : ''}
+      ${live ? trabalhoHTML(m) : pensouHTML(m)}
       ${body}
       ${toolStatus}
       ${approvalsHTML(m.approvals)}

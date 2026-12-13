@@ -4,7 +4,7 @@ import { AUTO, autoCat, descKey, PFIX } from '../../shared/categorias.ts';
 import { $, addDays, brl, CATS, esc, pad, pl, reduce, today, TRANSF, uid, ym } from './base.js';
 
 export { AUTO, autoCat, PFIX };
-import { estela, ic, mascot, PREF, ROUTES, S, ui } from './identidade.js';
+import { estela, ic, marca, mascot, PREF, ROUTES, S, ui } from './identidade.js';
 import { G, tools } from './google.js';
 import { B, pSkip, relTime } from './banco.js';
 import { save } from './armazenamento.js';
@@ -12,7 +12,7 @@ import { billDue, buzz, hasEx, route } from './ajudantes.js';
 import { openHabitForm } from './habitos.js';
 import { openCardForm } from './estudos-baralho.js';
 import { newNote } from './comandos.js';
-import { render } from './zzz.js';
+import { navHTML, render } from './zzz.js';
 
 /* ---------- dialogs and sheets ---------- */
 export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
@@ -160,20 +160,23 @@ export function syncChromeInert(){
  for(const sel of ['#main','.side']){const el=$(sel);if(el)el.inert=layerOn}
  const mobile=matchMedia('(max-width:760px)').matches;
  const rootCl=document.documentElement.classList;
- const hideChrome=layerOn||(mobile&&(
-  rootCl.contains('kb-open')||
-  rootCl.contains('studying')||
+ const hideTop=layerOn||rootCl.contains('studying')||(mobile&&(
   !!$('.notes.open,.hm-shell.open,#hm-viewer-modal')
  ));
- const hideFab=hideChrome||(mobile&&(rootCl.contains('fab-off')||rootCl.contains('fab-hide')));
- for(const [sel,hide] of [['.tabbar',hideChrome],['.fab',hideFab]]){
-  const el=$(sel);if(!el)continue;
-  el.inert=hide;
-  const targets=sel==='.fab'?[el]:el.querySelectorAll('button,a');
-  for(const b of targets){
-   if(hide)b.setAttribute('tabindex','-1');
+ const top=$('.topbar');
+ if(top){
+  top.inert=hideTop;
+  for(const b of top.querySelectorAll('button,a')){
+   if(hideTop)b.setAttribute('tabindex','-1');
    else b.removeAttribute('tabindex');
   }
+ }
+ const add=$('.tb-add');
+ if(add){
+  const hideAdd=hideTop||rootCl.contains('fab-off');
+  add.inert=hideAdd;
+  if(hideAdd)add.setAttribute('tabindex','-1');
+  else add.removeAttribute('tabindex');
  }
 }
 function onLayerOpen(o){
@@ -331,10 +334,12 @@ export const FAB_ACOES={
  zzz:null
 };
 export function syncFab(r=route()){
- const fab=$('.fab');if(!fab)return;
+ const fab=$('.tb-add');if(!fab)return;
  const cfg=Object.hasOwn(FAB_ACOES,r)?FAB_ACOES[r]:FAB_ACOES.hoje;
  const off=!cfg;
  document.documentElement.classList.toggle('fab-off',off);
+ fab.hidden=off;
+ fab.inert=off;
  if(!off){
   const lbl=typeof cfg.label==='function'?cfg.label():cfg.label;
   fab.setAttribute('aria-label',lbl);
@@ -352,34 +357,29 @@ export function newMenu(){
  const T=[['tasks','Tarefa','tarefas','crimson'],['events','Compromisso','agenda','azure'],['tx','Gasto','financas','gold'],['note','Nota','notas','lav'],['habits','Hábito','habitos','cyan'],['bills','Conta fixa','bill','gold'],['cards','Card de estudo','estudos','mint']];
  $('#layer').innerHTML=sheet(`<h2>Criar</h2><div class="tiles">${T.map(([m,l,i,c])=>`<button type="button" class="tile" style="--c:var(--${c})" ${m==='note'?'data-act="newnote"':`data-act="new" data-mod="${m}"`}>${ic(i)}${l}</button>`).join('')}</div>`,'Criar');
 }
-const MORE_AREAS=[
- ['hermes','Agente pessoal e planos de IA'],
- ['notas','Anotações rápidas e grupos'],
- ['habitos','Rotinas diárias, força e constância'],
- ['estudos','Cards e revisão espaçada'],
- ['zzz','Agentes, bateria, farm e sinais']
-];
-export function moreMenu(){
- const sy=$('#sync').lastElementChild.textContent,cur=route();
- const areas=MORE_AREAS.map(([k,desc])=>{
-  const R=ROUTES.find(x=>x[0]===k);if(!R)return '';
-  return `<button class="nv mrow" type="button" data-act="go" data-r="${k}" style="--c:var(--${R[2]})"${k===cur?' aria-current="page"':''}>${ic(k)}<span class="mtxt"><span class="lb">${R[1]}</span><span class="msub">${desc}</span></span></button>`;
- }).join('');
- $('#layer').innerHTML=sheet(`<h2>Mais</h2>
- <div class="mgroup"><div class="menu">
-  <button class="nv mrow" type="button" data-act="cmdk">${ic('search')}<span class="mtxt"><span class="lb">Buscar ou criar</span><span class="msub">Tarefas, notas, agenda, finanças e ações</span></span></button>
- </div></div>
- <div class="mgroup"><div class="msec">Áreas</div><div class="menu">${areas}</div></div>
- <div class="mgroup"><div class="msec">Ferramentas</div><div class="menu">
-  <button class="nv mrow" type="button" data-act="import">${ic('imp')}<span class="mtxt"><span class="lb">Importar extrato</span><span class="msub">Arquivos OFX ou CSV do banco</span></span></button>
-  <button class="nv mrow" type="button" data-act="backup">${ic('bk')}<span class="mtxt"><span class="lb">Backup</span><span class="msub">Exportar ou restaurar seus dados</span></span></button>
- </div></div>
- <div class="mgroup"><div class="msec">App</div><div class="menu">
-  <button class="nv mrow" type="button" data-act="prefs">${ic('ajustes')}<span class="mtxt"><span class="lb">Mascote e ajustes</span><span class="msub">Aparência, dados e conta</span></span></button>
-  ${MV.canInstall()?`<button class="nv mrow" type="button" data-act="install">${ic('plus')}<span class="mtxt"><span class="lb">Instalar o app</span><span class="msub">Atalho na tela inicial</span></span></button>`:''}
- </div></div>
- <p class="meta m0 mx-pad">${esc(sy)}</p>`,'Mais');
+export function gavetaToolsHTML(showKbd=false){
+ const kbd=showKbd?`<kbd id="kbd">${/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌘K':'Ctrl K'}</kbd>`:'';
+ return `<div class="gav-sec">Ferramentas</div>
+ <div class="gav-tlist">
+  <button class="nv tool" type="button" data-act="cmdk">${ic('search')}<span class="lb">Buscar ou criar</span>${kbd}</button>
+  <button class="nv tool" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button>
+  <button class="nv tool" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup e exportar</span></button>
+  <button class="nv tool" type="button" data-act="prefs">${ic('ajustes')}<span class="lb">Ajustes</span></button>
+  ${MV.canInstall()?`<button class="nv tool" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar app</span></button>`:''}
+ </div>`;
 }
+export function gavetaMenu(){
+ const syEl=$('#sync');
+ const sy=syEl&&syEl.lastElementChild?syEl.lastElementChild.textContent:'';
+ const syOk=!!(syEl&&syEl.classList.contains('ok'));
+ $('#layer').innerHTML=sheet(`
+  <div class="gav-head">${marca(20)}<span class="marca-txt">Minha Vida</span></div>
+  <button class="gav-hm" type="button" data-act="hmnewgo">Nova conversa com o Hermes</button>
+  <nav class="nav" aria-label="Áreas">${navHTML(ROUTES.map(x=>x[0]),false)}</nav>
+  <div class="gav-tools">${gavetaToolsHTML(false)}</div>
+  <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav');
+}
+export function moreMenu(){return gavetaMenu()}
 export function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent,email=(MV.me()||{}).email||'';
  $('#layer').innerHTML=sheet(`<h2>Mascote e ajustes</h2>

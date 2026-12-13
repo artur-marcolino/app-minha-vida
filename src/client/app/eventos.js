@@ -14,7 +14,7 @@ import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from 
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
 import { hmAddFiles, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
-import { autoCat, backupDlg, closeLayer, DEF, doneTask, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
+import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 import { parseQuickTask } from './quickparse.js';
 
@@ -32,15 +32,7 @@ function revealDayPanel(){
  const main=$('#main'),dp=main&&main.querySelector('.daypanel');
  if(!main||!dp)return;
  const mr=main.getBoundingClientRect(),dr=dp.getBoundingClientRect();
- const tb=$('.tabbar'),tbVis=tb&&getComputedStyle(tb).display!=='none';
- const fab=$('.fab'),fabVis=fab&&getComputedStyle(fab).display!=='none'&&!document.documentElement.classList.contains('fab-off');
- let visBot=tbVis?Math.min(mr.bottom,tb.getBoundingClientRect().top-12):mr.bottom-12;
- if(fabVis){
-  const fr=fab.getBoundingClientRect();
-  // considera a altura real do FAB mesmo se estiver recolhido por .fab-hide, pois perto do fim da rolagem ele reaparece
-  const fabTop=Math.min(fr.top,(fr.top+fr.bottom)/2-(fab.offsetHeight||58)/2);
-  visBot=Math.min(visBot,fabTop-12);
- }
+ const visBot=mr.bottom-12;
  const visTop=mr.top+8;
  const panelH=dr.bottom-dr.top,visH=visBot-visTop;
  let delta=0;
@@ -119,7 +111,22 @@ export function __init_eventos() {
   const a=b.dataset.act,id=b.dataset.id,mod=b.dataset.mod;
   if(a==='close'&&b.classList.contains('ov')&&e.target!==b)return;
   if(a==='go'){if($('#layer').innerHTML)goHash(b.dataset.r);else location.hash=b.dataset.r;return}
+  if(a==='menu')return gavetaMenu();
   if(a==='more')return moreMenu();
+  if(a==='hmnewgo'){
+   const goNew=()=>hmNewConv();
+   if(route()==='hermes'){
+    if(isLayerOpen()||$('#layer').innerHTML)closeLayer();
+    goNew();
+   }else{
+    let fired=false;
+    const once=()=>{if(fired)return;fired=true;setTimeout(goNew,0)};
+    addEventListener('hashchange',once,{once:true});
+    if(isLayerOpen()||$('#layer').innerHTML)goHash('hermes');
+    else location.hash='hermes';
+   }
+   return;
+  }
   if(a==='fab')return runFab();
   if(a==='newmenu')return newMenu();
   if(a==='cmdk')return cmdk();

@@ -8,7 +8,7 @@ import { hmBackToList, hmCloseViewer, hmHasOpenConv, hmViewerIsOpen } from './he
 import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
-let sw=null,drag=null;
+let sw=null,drag=null,gavDrag=null,gavSwiped=0;
 const TOP_SEL='.grab,.dlg>h2,.dlg>.hm-mdlg-head,.hdet>.hdh,.invd>h2:first-child,.zzz-dhead';
 const INTERACTIVE_SEL='input,textarea,select,option,[contenteditable],button,a,label,summary,audio,video,.seg,.chips,.hm-mopts,.hm-ef-seg,.hdays,.hicons,.gcols,.chart svg,[role=button],[role=radio],[role=switch],[role=checkbox],[role=slider],[role=option]';
 const NO_KB=new Set(['checkbox','radio','button','submit','reset','file','range','color','hidden','image']);
@@ -31,6 +31,16 @@ function atTopScroll(el,stopAt){
 }
 function swEnd(e){
  const cancel=!!(e&&e.type==='pointercancel');
+ if(gavDrag){
+  if(e&&e.pointerId!=null&&gavDrag.id!=null&&e.pointerId!==gavDrag.id)return;
+  const {d,dx,on,dead}=gavDrag;
+  gavDrag=null;
+  d.style.transition='';
+  if(on)gavSwiped=Date.now();
+  if(!cancel&&!dead&&on&&dx<-70)closeLayer();
+  else d.style.transform='';
+  return;
+ }
  if(drag){
   if(e&&e.pointerId!=null&&drag.id!=null&&e.pointerId!==drag.id)return;
   const {d,dy,on,dead}=drag;
@@ -64,6 +74,11 @@ export function __init_gestos() {
   const d=e.target.closest('.dlg');
   if(d){
    if(d.classList.contains('out')||d.closest('.ov')?.dataset.closing||e.target.closest('.dlg-x'))return;
+   // A gaveta lateral não usa arrasto vertical de folha; deslizar para a esquerda fecha
+   if(d.classList.contains('gav')){
+    gavDrag={d,id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,on:false,dead:false};
+    return;
+   }
    const fromGrab=!!e.target.closest('.grab');
    if(!fromGrab&&e.target.closest(INTERACTIVE_SEL))return;
    const inTop=fromGrab||!!e.target.closest(TOP_SEL);
@@ -76,8 +91,13 @@ export function __init_gestos() {
   const host=e.target.closest('.sw[data-sw="task"]');if(!host)return;
   sw={host,id:e.pointerId,row:host.querySelector('.row'),x:e.clientX,y:e.clientY,dx:0,on:false,dead:false,arm:0,bg:null};
  },{passive:true});
- // impede scroll/pull-to-refresh do navegador ao puxar a folha para baixo
+ // impede scroll/pull-to-refresh do navegador ao puxar a folha para baixo ou a gaveta para a esquerda
  document.addEventListener('touchmove',e=>{
+  if(gavDrag&&!gavDrag.dead){
+   if(e.touches.length>1){gavDrag.dead=true;gavDrag.d.style.transition='';gavDrag.d.style.transform='';return}
+   if(gavDrag.on)e.preventDefault();
+   return;
+  }
   if(!drag||drag.dead)return;
   if(e.touches.length>1){drag.dead=true;drag.d.style.transition='';drag.d.style.transform='';return}
   if(drag.on){e.preventDefault();return}
@@ -86,6 +106,18 @@ export function __init_gestos() {
   if(dy>4&&dy>Math.abs(dx))e.preventDefault();
  },{passive:false});
  document.addEventListener('pointermove',e=>{
+  if(gavDrag){
+   if(gavDrag.dead||e.pointerId!==gavDrag.id)return;
+   const dx=e.clientX-gavDrag.x,dy=e.clientY-gavDrag.y;
+   if(!gavDrag.on){
+    if(dx>6||(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx))){gavDrag.dead=true;return}
+    if(dx>-10)return;
+    gavDrag.on=true;gavDrag.x=e.clientX;gavDrag.d.style.transition='none';
+   }
+   gavDrag.dx=Math.min(0,e.clientX-gavDrag.x);
+   gavDrag.d.style.transform=`translateX(${gavDrag.dx}px)`;
+   return;
+  }
   if(drag){
    if(drag.dead||e.pointerId!==drag.id)return;
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
@@ -110,10 +142,13 @@ export function __init_gestos() {
  },{passive:true});
  document.addEventListener('pointerup',swEnd);
  document.addEventListener('pointercancel',swEnd);
- document.addEventListener('click',e=>{const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}},true);
+ document.addEventListener('click',e=>{
+  if(gavSwiped&&Date.now()-gavSwiped<350&&e.target.closest('.gav')){gavSwiped=0;e.preventDefault();e.stopPropagation();return}
+  const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}
+ },true);
 
- // FAB: toque longo (~450 ms) ou clique direito sempre abre o menu Criar completo, sem disparar o toque curto
- const fabEl=$('.fab');
+ // Botão criar (+): toque longo (~450 ms) ou clique direito sempre abre o menu Criar completo, sem disparar o toque curto
+ const fabEl=$('.tb-add')||$('.fab');
  let fabLP=null,fabSkipUntil=0;
  const clearFabLP=()=>{if(fabLP){clearTimeout(fabLP.t);fabLP=null}};
  if(fabEl){

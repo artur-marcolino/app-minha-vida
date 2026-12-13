@@ -9,7 +9,7 @@ import { V } from './telas.js';
 import { drawHab } from './habitos.js';
 import { drawStudy } from './estudos-pagina.js';
 import { dl } from './estudos-baralho.js';
-import { sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
+import { gavetaToolsHTML, sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
 
 /* ---------- Zenless Zone Zero (ZZZ) ---------- */
 const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
@@ -1048,7 +1048,7 @@ export function zOpenWp(wid){
 export function navHTML(keys,mobile){
  const r=route(),act=mobile&&!TABS.includes(r)?'mais':r;
  const badge={tarefas:lateTasks().filter(x=>x.due<today()).length,financas:S.bills.filter(b=>!b.paid?.[ym(today())]&&daysTo(billDue(b,ym(today())))<0).length};
- return keys.map(k=>{const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];const cur=k===act;return `<button class="nv" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" style="--c:var(--${R[2]})" ${cur?'aria-current="page"':''}>${cur?'<span class="pillbg"></span>':''}${ic(k)}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`}).join('');
+ return keys.map(k=>{const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];const cur=k===act;return `<button class="nv" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" ${cur?'aria-current="page"':''}>${ic(k)}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`}).join('');
 }
 function syncZTabsFade(){
  const wrap=$('.zzz-tabs-wrap'),sc=wrap&&wrap.querySelector('.zzz-tabs');
@@ -1068,9 +1068,8 @@ export function render(){
  zIdx=null;
  const R=ROUTES.find(x=>x[0]===r)||ROUTES[0];
  document.title=`${R[1]} · Minha Vida`;
- document.documentElement.style.setProperty('--tint',R[3]);
- $('#snav').innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
- $('#tbar').innerHTML=navHTML(TABS,true);
+ const sn=$('#snav');if(sn)sn.innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
+ const st=$('#stools');if(st)st.innerHTML=gavetaToolsHTML(true);
  const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input'].includes(document.activeElement.id)?document.activeElement.id:null;
  $('#main').innerHTML=V[r]();
  if(routeChanged){
