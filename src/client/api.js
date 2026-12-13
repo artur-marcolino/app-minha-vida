@@ -380,11 +380,10 @@ function hideInstall(save) {
 }
 function showInstall() {
   if (instEl || gated || !me || standalone() || dismissed() || !(installEvt || ios())) return;
-  if (document.querySelector('#layer .ov')) { setTimeout(showInstall, 4000); return; } // não atrapalha um formulário aberto
   const iosMode = !installEvt;
   const el = document.createElement('div');
   el.className = 'mv-inst glass';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Instalar o app');
+  el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Instalar o app');
   el.innerHTML = `<img src="/icons/icon-192.png" width="46" height="46" alt="">
 <div class="tx"><b>Instale o Minha Vida</b><span>${iosMode ? 'Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'Ganha um ícone na tela inicial e abre em tela cheia, até sem internet.'}</span></div>
 <div class="bt"><button type="button" class="btn sm" data-i="no">${iosMode ? 'Entendi' : 'Agora não'}</button>${iosMode ? '' : '<button type="button" class="btn pri sm" data-i="ok">Instalar</button>'}</div>`;
@@ -395,9 +394,25 @@ function showInstall() {
     hideInstall(false);
     if ((await MV.install()) === false) try { localStorage.setItem(DISMISS, String(Date.now())); } catch (x) { }
   });
-  document.body.appendChild(el);
   instEl = el;
+  placeInstall();
 }
+/* O convite é um card dentro da tela Hoje (antes flutuava fixo e cobria o conteúdo de todas as telas).
+   Cada render troca o #main inteiro; o observador recoloca o card no topo de Hoje. */
+const isHoje = () => !location.hash || location.hash === '#hoje';
+function placeInstall() {
+  if (!instEl) return;
+  const w = document.querySelector('#main > .wrap');
+  if (!isHoje() || !w) { instEl.remove(); return; }
+  if (instEl.parentNode === w) return;
+  const ph = w.querySelector(':scope > .ph');
+  w.insertBefore(instEl, ph ? ph.nextSibling : w.firstChild);
+}
+const watchMain = () => {
+  const m = document.getElementById('main');
+  if (m) new MutationObserver(placeInstall).observe(m, { childList: true });
+};
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', watchMain); else watchMain();
 addEventListener('beforeinstallprompt', () => setTimeout(showInstall, 2500));
 addEventListener('appinstalled', () => hideInstall(false));
 ready.then(m => { if (m) setTimeout(showInstall, 2500); });
