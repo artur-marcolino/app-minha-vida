@@ -42,7 +42,7 @@ export function __init_telas() {
 
   const agendaBody=`${G.st==='ask'?gBar():''}${evList(evs,'Nada marcado para hoje.',{clean:true})}${next.length?`<h3 class="limpo-sec-h hj-sub-h">Próximos dias</h3><div class="limpo-list">${next.map(e=>`<div class="row hj-next-day"><span class="hj-nd-when">${rel(e.date)}${e.time?' · '+e.time:''}</span><button type="button" class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${e.id}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="meta"> · Google</span>':''}</button></div>`).join('')}</div>`:''}`;
 
-  const moneyBody=`<div class="hj-figs"><div class="hj-fig"><span class="hj-fk">Saldo do mês</span><span class="hj-fv${s.b<0?' neg':''}">${brl(s.b)}</span></div><div class="hj-fig"><span class="hj-fk">${B.acc.length?'Nas suas contas':'Gastos'}</span><span class="hj-fv">${brl(B.acc.length?bank:s.o)}</span></div></div>${bills.length?`<h3 class="limpo-sec-h hj-sub-h">Contas a vencer</h3><div class="limpo-list">${bills.map(b=>billRow(b,m)).join('')}</div>`:'<p class="limpo-empty">Nenhuma conta nos próximos 7 dias.</p>'}`;
+  const moneyBody=`<div class="hj-figs"><div class="hj-fig"><span class="hj-fk">Saldo do mês</span><span class="hj-fv${!HIDE&&s.b<0?' neg':''}">${brl(s.b)}</span></div><div class="hj-fig"><span class="hj-fk">${B.acc.length?'Nas suas contas':'Gastos'}</span><span class="hj-fv">${brl(B.acc.length?bank:s.o)}</span></div></div>${bills.length?`<h3 class="limpo-sec-h hj-sub-h">Contas a vencer</h3><div class="limpo-list">${bills.map(b=>billRow(b,m)).join('')}</div>`:'<p class="limpo-empty">Nenhuma conta nos próximos 7 dias.</p>'}`;
 
   const pinPrev=pin?pin.body.trim().replace(/\s+/g,' ').slice(0,180):'';
 
@@ -109,8 +109,9 @@ export function __init_telas() {
    return `<section class="ag-up-sec"><h2 class="limpo-sec-h">${lbl}</h2>${evList(g.items,'',{clean:true})}</section>`;
   }).join('')}</div>`:'';
 
-  const selDate=parse(sel);
-  const selHead=sel===t?'':`<h2 class="limpo-sec-h ag-day-h">${up1(SEM[selDate.getDay()])}, ${fdate(sel)}</h2>`;
+  const selDate=parse(sel),isDesk=matchMedia('(min-width:1100px)').matches;
+  const selLbl=sel===tmr?`Amanhã, ${fdate(sel)}`:sel===addDays(t,-1)?`Ontem, ${fdate(sel)}`:`${up1(SEM[selDate.getDay()])}, ${fdate(sel)}`;
+  const selHead=sel===t?'':`<h2 class="limpo-sec-h ag-day-h">${selLbl}</h2>`;
 
   return `<div class="wrap limpo-tela limpo-agenda">
    <header class="ag-head">
@@ -121,7 +122,10 @@ export function __init_telas() {
       <button type="button" class="limpo-act-btn dk" data-act="new" data-mod="events" data-d="${sel}">${ic('plus')}Compromisso</button>
      </div>
     </div>
-    <details class="ag-mes"${ym(sel)!==m?' open':''}>
+   </header>
+   <div class="ag-grid">
+    <nav class="ag-wk" aria-label="Semana">${week.map((c,i)=>`<button type="button" class="day ag-wday${c===t?' today':''}${c===sel?' sel':''}" data-act="sel" data-d="${c}" aria-label="${up1(SEM[i])}, ${fdate(c)}"${c===sel?' aria-current="date"':''}><span class="ag-wd">${wds[i]}</span><span class="ag-wn">${parse(c).getDate()}</span><span class="ag-wdot${hasAny(c)?' on':''}" aria-hidden="true"></span></button>`).join('')}</nav>
+    <details class="ag-mes"${ym(sel)!==m||isDesk?' open':''}>
      <summary class="ag-mes-tog"><span>${up1(MES[mo-1])} de ${y}</span>${ic('down')}</summary>
      <section class="calcard ag-cal-box" aria-label="Calendário do mês">
       <div class="ag-cal-nav">
@@ -137,18 +141,17 @@ export function __init_telas() {
       <div class="legend"><span><i class="lg-ev"></i>compromisso</span>${G.st==='ok'||G.st==='stale'?'<span><i class="lg-gg"></i>Google Agenda</span>':''}<span><i class="lg-tk"></i>tarefa</span><span><i class="lg-bl"></i>conta</span></div>
      </section>
     </details>
-   </header>
-   <nav class="ag-wk" aria-label="Semana">${week.map((c,i)=>`<button type="button" class="day ag-wday${c===t?' today':''}${c===sel?' sel':''}" data-act="sel" data-d="${c}" aria-label="${up1(SEM[i])}, ${fdate(c)}"${c===sel?' aria-current="date"':''}><span class="ag-wd">${wds[i]}</span><span class="ag-wn">${parse(c).getDate()}</span><span class="ag-wdot${hasAny(c)?' on':''}" aria-hidden="true"></span></button>`).join('')}</nav>
-   ${gBar()}
-   <div class="tpanel ag-body">
-    <section class="daypanel" aria-label="Dia selecionado">
-     ${selHead}
-     ${evList(evs,sel===t?'Nada marcado para hoje.':'Nada marcado para este dia.',{showNow:sel===t,clean:true})}
-     ${tks.length?`<h3 class="limpo-sec-h">Tarefas</h3><div class="limpo-list">${tks.map(x=>taskRow(x,{hideToday:sel===t})).join('')}</div>`:''}
-     ${bl.length?`<h3 class="limpo-sec-h">Contas</h3><div class="limpo-list">${bl.map(b=>billRow(b,ym(sel))).join('')}</div>`:''}
-     <button type="button" class="ag-add" data-act="new" data-mod="events" data-d="${sel}">${ic('plus')}Marcar neste dia</button>
-    </section>
-    ${upHtml}
+    <div class="tpanel ag-body">
+     ${gBar()}
+     <section class="daypanel" aria-label="Dia selecionado">
+      ${selHead}
+      ${evList(evs,sel===t?'Nada marcado para hoje.':'Dia livre.',{showNow:sel===t,clean:true})}
+      ${tks.length?`<h3 class="limpo-sec-h">Tarefas</h3><div class="limpo-list">${tks.map(x=>taskRow(x,{hideToday:sel===t})).join('')}</div>`:''}
+      ${bl.length?`<h3 class="limpo-sec-h">Contas</h3><div class="limpo-list">${bl.map(b=>billRow(b,ym(sel))).join('')}</div>`:''}
+      <button type="button" class="ag-add" data-act="new" data-mod="events" data-d="${sel}">${ic('plus')}Marcar neste dia</button>
+     </section>
+     ${upHtml}
+    </div>
    </div>
   </div>`;
  };
@@ -161,7 +164,9 @@ export function __init_telas() {
    ?[['Feitas',list]]
    :[['Atrasadas',list.filter(x=>x.due&&x.due<t)],['Hoje',list.filter(x=>x.due===t)],['Próximos dias',list.filter(x=>x.due>t)],['Sem data',list.filter(x=>!x.due)]];
   const pend=S.tasks.filter(x=>!x.done).length,dn=S.tasks.length-pend;
-  const body=groups.filter(g=>g[1].length).map(([n,l])=>`<section class="tk-grp-sec"><h3 class="limpo-sec-h${n==='Atrasadas'?' late':''}">${n}</h3><div class="limpo-list">${l.map(x=>taskRow(x,{hideToday:n==='Hoje'})).join('')}</div></section>`).join('');
+  let tkSt=0;
+  const body=groups.filter(g=>g[1].length).map(([n,l])=>`<section class="tk-grp-sec"><h3 class="limpo-sec-h${n==='Atrasadas'?' late':''}">${n}</h3><div class="limpo-list">${l.map(x=>taskRow(x,{hideToday:n==='Hoje',st:tkSt<8?tkSt++:-1})).join('')}</div></section>`).join('');
+  const emptyTk=f==='done'?'Nenhuma tarefa concluída ainda.':f==='hoje'?'Tudo tranquilo para hoje.':'Nada pendente por aqui.';
   return `<div class="wrap limpo-tela limpo-tarefas">
    <header class="limpo-head">
     <h1>Tarefas</h1>
@@ -173,7 +178,7 @@ export function __init_telas() {
      <form class="qa tk-qa" data-form="quicktask"><input type="text" id="qt-main" placeholder="Nova tarefa" aria-label="Nova tarefa"><button type="submit" class="tk-qa-btn" aria-label="Adicionar tarefa">${ic('plus')}</button></form>
     </div>
     <p class="meta qt-hint" data-qthint="qt-main" aria-live="polite" hidden></p>
-    ${body||`<p class="limpo-empty">${f==='done'?'Nenhuma tarefa feita ainda.':'Nada pendente por aqui.'}</p>`}
+    ${body||`<p class="limpo-empty limpo-empty-lg">${emptyTk}</p>`}
     ${f==='done'&&list.length?'<button type="button" class="limpo-text-btn danger mt-3" data-act="cleardone">Apagar concluídas</button>':''}
     <p class="meta swipe-hint"${matchMedia('(pointer:coarse),(hover:none)').matches?'':' hidden'}>Deslize uma tarefa para a direita para concluir ou para a esquerda para excluir.</p>
    </div>
@@ -195,7 +200,7 @@ export function __init_telas() {
    const dt=fmtShortDate(n.updated);
    return `<button type="button" class="nitem" data-act="opennote" data-id="${n.id}" aria-current="${n.id===ui.note}"><span class="ttl">${n.pinned?`<span class="nt-pin-mark" aria-hidden="true">${icExtra('pin')}</span>`:''}${esc(n.title||'Sem título')}</span><span class="nt-prev fl">${esc(prev||'Sem texto')}</span><span class="nt-meta">${x?gdot(x.color)+esc(x.name)+' · ':''}${dt}</span></button>`;
   };
-  const nada=q?'<p class="limpo-empty">Nenhuma nota encontrada.</p>':g?`<p class="limpo-empty">Nenhuma nota em ${esc(g.name)} ainda.</p><button type="button" class="hj-act" data-act="newnote">${ic('plus')}Nota neste grupo</button>`:'<p class="limpo-empty">Nenhuma nota ainda.</p>';
+  const nada=q?'<p class="limpo-empty limpo-empty-lg">Nenhuma nota encontrada.</p>':g?`<div class="nt-empty-msg"><p class="limpo-empty">Nenhuma nota em ${esc(g.name)} ainda.</p><button type="button" class="hj-act" data-act="newnote">${ic('plus')}Nota neste grupo</button></div>`:'<p class="limpo-empty limpo-empty-lg">Um lugar calmo para suas ideias.</p>';
   const sel=cur?`<span class="gsel">${gdot(cg?cg.color:'ink3')}<select id="ngsel" aria-label="Grupo da nota"><option value="">Sem grupo</option>${G.map(x=>`<option value="${x.id}"${cur.grp===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Novo grupo…</option></select></span>`:'';
   return `<div class="wrap limpo-tela limpo-notas">
    <header class="ph limpo-ph">
@@ -217,7 +222,7 @@ export function __init_telas() {
      <div class="nt-ed-meta">${sel}<span class="nt-ed-sep" aria-hidden="true">·</span><span class="nt-ed-date">${fmtShortDate(cur.updated)}</span></div>
      <input class="title" type="text" id="ntitle" value="${esc(cur.title)}" placeholder="Título" aria-label="Título da nota">
      <textarea id="nbody" placeholder="Escreva aqui..." aria-label="Texto da nota">${esc(cur.body)}</textarea>`
-     :'<div class="nt-empty-ed"><p class="limpo-empty">Escolha uma nota ou crie uma nova.</p></div>'}</section>
+     :`<div class="nt-empty-ed"><p class="limpo-empty">Escolha uma nota ou comece uma nova.</p><button type="button" class="hj-act nt-empty-btn" data-act="newnote">${ic('plus')}Nova nota</button></div>`}</section>
    </div>
   </div>`;
  };
@@ -243,7 +248,8 @@ export function __init_telas() {
   const pFree=HIDE?0:livre>0?Math.max(0,100-pOut-pPend):0;
   const curY=parse(t).getFullYear();
 
-  return `<div class="wrap limpo-tela limpo-financas">
+  let txSt=0;
+  return `<div class="wrap limpo-tela limpo-financas${HIDE?' is-hidden':''}">
    <header class="fn-top">
     <h1>Finanças</h1>
     <div class="fn-top-acts">
@@ -259,9 +265,9 @@ export function __init_telas() {
       <span class="fn-mname">${up1(MES[mo-1])}${y!==curY?' '+y:''}</span>
       <button type="button" class="fn-ic-btn sm" data-act="fin" data-n="1" aria-label="Próximo mês">${ic('right')}</button>
      </div>
-     <div class="fn-big${livre<0?' neg':''}">${brl(livre)}</div>
-     <p class="fn-big-sub">livres depois das contas</p>
-     <div class="fn-bar" aria-hidden="true"><span class="fn-b-out" style="width:${pOut.toFixed(1)}%"></span><span class="fn-b-pend" style="width:${pPend.toFixed(1)}%"></span><span class="fn-b-free" style="width:${pFree.toFixed(1)}%"></span></div>
+     <div class="fn-big${!HIDE&&livre<0?' neg':''}${HIDE?' is-hidden':''}">${brl(livre)}</div>
+     <p class="fn-big-sub">livres depois das contas${HIDE?' · valores ocultos':''}</p>
+     <div class="fn-bar${HIDE?' is-hidden':''}" aria-hidden="true"><span class="fn-b-out" style="width:${pOut.toFixed(1)}%"></span><span class="fn-b-pend" style="width:${pPend.toFixed(1)}%"></span><span class="fn-b-free" style="width:${pFree.toFixed(1)}%"></span></div>
      <div class="fn-tri">
       <div class="fn-stat"><span class="fn-k">Entrou</span><span class="fn-v">${brl(s.i)}</span></div>
       <div class="fn-stat"><span class="fn-k">Gastos</span><span class="fn-v">${brl(s.o)}</span></div>
@@ -272,7 +278,7 @@ export function __init_telas() {
      <div class="fn-col-main">
       <section class="fn-sec" aria-label="Lançamentos">
        <div class="hj-sec-h"><h2>Últimos lançamentos</h2>${txs.length?`<span class="hj-sec-cnt">${txs.length}</span>`:''}</div>
-       ${byDay.length?byDay.map(g=>`<div class="fn-day"><h3 class="fn-day-h">${dayLbl(g.date)}</h3><div class="limpo-list">${g.items.map(x=>txRow(x,{grouped:true})).join('')}</div></div>`).join(''):'<p class="limpo-empty">Nenhum lançamento neste mês.</p>'}
+       ${byDay.length?byDay.map(g=>`<div class="fn-day"><h3 class="fn-day-h">${dayLbl(g.date)}</h3><div class="limpo-list">${g.items.map(x=>txRow(x,{grouped:true,st:txSt<8?txSt++:-1})).join('')}</div></div>`).join(''):'<p class="limpo-empty limpo-empty-lg">Nenhum lançamento neste mês.</p>'}
        ${txs.length>shown.length?`<button type="button" class="limpo-text-btn" data-act="txall">Ver tudo (${txs.length})</button>`:''}
        ${txs.some(x=>x.cat===TRANSF)?'<p class="meta fn-note">Transferências (fatura, aplicações, entre contas suas) não entram como gasto nem receita.</p>':''}
       </section>
@@ -280,10 +286,9 @@ export function __init_telas() {
      <div class="fn-col-side">
       <section class="fn-sec" aria-label="Contas a pagar">
        <div class="hj-sec-h"><h2>Contas a pagar</h2><button type="button" class="hj-act" data-act="new" data-mod="bills">${ic('plus')}Conta</button></div>
-       ${S.bills.length?`<div class="limpo-list">${S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>billRow(b,m)).join('')}</div>`:'<p class="limpo-empty">Cadastre aluguel, luz, internet e marque quando pagar.</p>'}
-       <p class="meta fn-note">Marcar como paga lança o gasto no mês.</p>
+       ${S.bills.length?`<div class="limpo-list">${S.bills.slice().sort((a,b)=>a.day-b.day).map(b=>billRow(b,m)).join('')}</div><p class="meta fn-note">Marcar como paga lança o gasto no mês.</p>`:'<p class="limpo-empty">Nenhuma conta fixa cadastrada.</p>'}
       </section>
-      ${cats.length?`<section class="fn-sec" aria-label="Para onde foi o dinheiro"><div class="hj-sec-h"><h2>Para onde foi</h2></div><div class="bars fn-bars">${cats.map(([c,v])=>`<div class="bar"><span class="fn-cat-nm">${esc(c)}</span><span class="fn-cat-tr"><i style="width:${(v/max*100).toFixed(1)}%"></i></span><span class="money">${brl(v)}</span></div>`).join('')}</div></section>`:''}
+      ${cats.length?`<section class="fn-sec" aria-label="Para onde foi o dinheiro"><div class="hj-sec-h"><h2>Para onde foi</h2></div><div class="bars fn-bars">${cats.map(([c,v])=>`<div class="bar"><span class="fn-cat-nm">${esc(c)}</span><span class="fn-cat-tr"><i style="width:${HIDE?0:(v/max*100).toFixed(1)}%"></i></span><span class="money">${brl(v)}</span></div>`).join('')}</div></section>`:''}
       ${bankCard()}
       ${cardBillsSec()}
       ${invSec()}

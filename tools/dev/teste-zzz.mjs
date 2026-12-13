@@ -7,6 +7,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error('FALHA: ' + msg); con
 async function checkImgs(c, label) {
   const res = await c.js(`(async () => {
     const imgs = [...document.querySelectorAll('img')];
+    imgs.forEach(im => { if (im.loading === 'lazy') im.loading = 'eager'; }); // as fora da tela carregam sob demanda
     await Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = r; im.onerror = r; setTimeout(r, 3000); })));
     const broken = imgs.filter(im => !im.complete || im.naturalWidth === 0).map(im => im.getAttribute('src'));
     return { total: imgs.length, broken };

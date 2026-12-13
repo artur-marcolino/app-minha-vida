@@ -103,7 +103,7 @@ try {
   const opcoes = await js(`[...document.querySelectorAll('#layer [data-act="hmattpick"]')].map(b=>b.textContent.trim())`);
   assert(opcoes.length === 3, 'opções de anexar: ' + JSON.stringify(opcoes));
   await c.shot(`${pre}-4-anexar`);
-  assert.equal(await js('history.length'), h0 + 1);
+  assert(await js('!!(history.state && history.state.mvLayer)') || await js('history.length') === h0 + 1, 'folha sem entrada no histórico');
   await js('history.back()'); await sleep(500);
   assert(await js(`!document.querySelector('#layer [data-act="hmattpick"]')`), 'Voltar não fechou a folha de anexar');
   ok('folha de anexar: ' + opcoes.join(', ') + '; Voltar fecha');

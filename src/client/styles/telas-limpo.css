@@ -1,6 +1,8 @@
 /* Redesenho limpo: telas principais (Hoje, Agenda, Tarefas, Notas e Finanças). Carregado depois de app.css. */
 
-/* ---------- base compartilhada das 5 telas ---------- */
+/* ================================================================
+   0. BASE COMPARTILHADA DAS 5 TELAS
+   ================================================================ */
 .limpo-tela{max-width:720px;margin:0 auto}
 .limpo-tela h1,.limpo-tela .ph h1{
  font-family:var(--f-serifa);
@@ -21,7 +23,7 @@
 .limpo-head{margin:4px 0 20px}
 .limpo-ph{margin:4px 0 20px;align-items:flex-end}
 
-/* Remove caixas/cartões e estrelas decorativas nas listas e seções leves */
+/* Remove cartões e estrelas decorativas nas listas e seções leves */
 .limpo-tela .card{
  background:transparent;
  border:0;
@@ -49,8 +51,8 @@
 }
 .limpo-tela .ch h2::before,
 .limpo-tela .ch-t::before{content:none;display:none}
-.limpo-tela .ch-tog{min-height:44px;padding:0}
-.limpo-tela .ch-chev{color:var(--c-texto2)}
+.limpo-tela .ch-tog{width:auto;min-height:44px;padding:0;gap:6px}
+.limpo-tela .ch-chev{margin-left:0;color:var(--c-texto2)}
 .limpo-tela .h-col.rec>.ch{margin-bottom:0}
 .limpo-sec-h.late{color:var(--c-atraso)}
 
@@ -156,16 +158,27 @@
  .limpo-text-btn.danger:hover{color:var(--c-atraso)}
 }
 
+/* Estados vazios: texto curto e humano em serifa leve, sem mascote */
 .limpo-empty{
- font-size:var(--t-meta);
- font-weight:400;
+ font-family:var(--f-serifa);
+ font-size:var(--t-ui-l);
+ font-weight:300;
  color:var(--c-texto2);
- margin:4px 0 0;
+ margin:6px 0 0;
  line-height:1.5;
 }
-.limpo-tela .empty{padding:4px 0;gap:0;font-size:var(--t-meta);color:var(--c-texto2)}
+.limpo-empty-lg{margin:28px 0 8px}
+.limpo-tela .empty{
+ padding:12px 0;
+ gap:0;
+ font-family:var(--f-serifa);
+ font-size:var(--t-ui-l);
+ font-weight:300;
+ color:var(--c-texto2);
+}
 .limpo-tela .empty .estela,
 .limpo-tela .empty .mimg{display:none}
+
 .limpo-banner{
  background:var(--c-sup);
  border:0;
@@ -183,7 +196,7 @@
  font-size:var(--t-meta);
 }
 
-/* ---------- círculo de marcar tarefa/conta com visto animado ---------- */
+/* Círculo de marcar tarefa/conta com visto animado (stroke-dashoffset 240ms) */
 .ck-wrap{
  position:relative;
  display:inline-grid;
@@ -259,9 +272,12 @@
  outline-offset:3px;
 }
 
-/* ---------- linhas de lista limpas (sem cartão e sem pílulas coloridas) ---------- */
+/* Listas limpas (sem cartão e sem pílulas coloridas) */
 .limpo-list{display:flex;flex-direction:column;gap:2px}
-.limpo-tela .sw{border-radius:12px}
+.limpo-tela .sw{
+ margin-inline:-11px;
+ border-radius:12px;
+}
 .limpo-tela .sw.drag .row{background:var(--c-sup)}
 .limpo-tela .swbg{
  background:var(--c-sup);
@@ -274,12 +290,16 @@
 .limpo-tela .swbg.on-l{background:color-mix(in oklab,var(--c-atraso) 22%,var(--c-fundo));color:var(--c-atraso)}
 
 .limpo-tela .row{
+ align-items:center;
  min-height:48px;
  padding:8px 0;
  gap:8px;
  border-radius:12px;
  background:transparent;
 }
+.limpo-tela .sw>.row{padding:8px 11px}
+.limpo-tela .row-task,
+.limpo-tela .row-bill{align-items:center;gap:4px}
 @media (hover:hover){
  .limpo-tela .row:hover{background:color-mix(in oklab,var(--c-sup) 42%,transparent)}
 }
@@ -304,6 +324,8 @@
  color:var(--c-texto2);
  text-decoration:none;
 }
+
+/* Tarefas (taskRow) */
 .limpo-tela .task-main{
  display:flex;
  flex-wrap:wrap;
@@ -396,7 +418,7 @@
  font-variant-numeric:tabular-nums;
 }
 .limpo-tela .tl .t.ad{font-size:var(--t-meta);font-weight:400;color:var(--c-texto2)}
-.limpo-tela .tl .t.now{color:var(--c-ouro)}
+.limpo-tela .tl .t.now{color:var(--c-texto)}
 .limpo-tela .tl>li>.link{
  min-height:44px;
  padding:4px 0;
@@ -447,15 +469,28 @@
 }
 .limpo-tela .gbar .warn{
  background:transparent;
- border:1px solid color-mix(in oklab,var(--c-atraso) 35%,transparent);
+ border:1px solid var(--c-linha);
  border-radius:14px;
  padding:10px 14px;
+ color:var(--c-texto2);
+ align-items:center;
+}
+.limpo-tela .gbar .warn::before{
+ background:transparent;
+ border-color:var(--c-tom);
+ color:var(--c-texto2);
+ font-weight:500;
 }
 .limpo-tela .gbar .btn.sm{
  min-height:44px;
  background:transparent;
- border-color:var(--c-tom);
+ border:1px solid var(--c-linha);
+ color:var(--c-texto);
  font-size:var(--t-meta);
+ font-weight:500;
+}
+@media (hover:hover){
+ .limpo-tela .gbar .btn.sm:hover{background:var(--c-sup);border-color:var(--c-tom)}
 }
 
 /* ================================================================
@@ -483,14 +518,20 @@
  display:flex;
  align-items:baseline;
  gap:16px;
- width:100%;
+ width:calc(100% + 16px);
  min-height:44px;
- padding:2px 0;
+ padding:4px 8px;
+ margin:0 -8px;
  border:0;
  border-radius:12px;
  background:transparent;
  color:inherit;
  text-align:left;
+ transition:background .16s var(--ease-out);
+}
+@media (hover:hover){
+ button.hj-next-row:hover,
+ .hj-next-late:hover{background:color-mix(in oklab,var(--c-sup2) 70%,transparent)}
 }
 .hj-next-time{
  font-family:var(--f-serifa);
@@ -529,16 +570,20 @@
  align-items:center;
  justify-content:space-between;
  gap:12px;
- width:100%;
+ width:calc(100% + 16px);
  min-height:44px;
- padding:4px 0 0;
+ padding:6px 8px;
+ margin:0 -8px;
+ border-radius:12px;
  text-decoration:none;
  color:inherit;
+ transition:background .16s var(--ease-out);
 }
 .hj-next-row+.hj-next-late{
  padding-top:14px;
  margin-top:4px;
  border-top:1px solid var(--c-linha);
+ border-radius:0 0 12px 12px;
 }
 .hj-late-k{
  font-size:var(--t-meta);
@@ -575,7 +620,7 @@
  font-weight:400;
  color:var(--c-texto);
 }
-.hj-qa input[type=text]:focus{border:0;box-shadow:none}
+.hj-qa input[type=text]:focus{border:0;box-shadow:none;outline:none}
 .hj-qa-btn{
  width:44px;
  height:44px;
@@ -653,47 +698,24 @@
 .limpo-hoje .h-zzz,
 .limpo-hoje .hm-today{order:0}
 
-.limpo-hoje .hck{
- padding:6px 0;
- min-height:52px;
- gap:12px;
- border-radius:12px;
-}
-.limpo-hoje .hck:hover{background:transparent}
-.limpo-hoje .hq{
- width:44px;
- height:44px;
- background:var(--c-sup);
-}
-.limpo-hoje .hq[aria-pressed=true]{background:var(--c-sup2)}
-.limpo-hoje .hq[aria-pressed=true]::after{background:var(--c-ouro)}
-.limpo-hoje .hck .hbar{height:4px;background:var(--c-sup);box-shadow:none}
-.limpo-hoje .hck .hbar i{background:var(--c-texto2)}
-.limpo-hoje .hck .chip{
- background:transparent;
- border:0;
- padding:0;
- color:var(--c-texto2);
- font-weight:400;
-}
-.limpo-hoje .hpm button{
- width:44px;
- height:44px;
- border:1px solid var(--c-linha);
- background:transparent;
- color:var(--c-texto);
- font-size:16px;
-}
-.limpo-hoje .hoff{margin:8px 0 0;font-size:var(--t-meta);color:var(--c-texto2)}
+.limpo-hoje .hlist{gap:14px}
+.limpo-hoje .hoff{margin:6px 0 0;font-size:var(--t-meta);color:var(--c-texto2)}
 
+.limpo-hoje .stoday{padding:0}
 .limpo-hoje .stoday .estela,
 .limpo-hoje .stoday .mimg{display:none}
-.limpo-hoje .stoday .btn.pri{
- background:var(--c-sup);
- border:1px solid var(--c-linha);
- color:var(--c-texto);
+.limpo-hoje .stoday .btn{
  min-height:44px;
+ padding:0 14px;
+ border-radius:12px;
+ border:1px solid var(--c-linha);
+ background:transparent;
+ color:var(--c-texto);
  font-size:var(--t-meta);
+ font-weight:500;
+}
+@media (hover:hover){
+ .limpo-hoje .stoday .btn:hover{background:var(--c-sup);border-color:var(--c-tom)}
 }
 
 .limpo-hoje .hm-today-link{padding:0}
@@ -717,7 +739,8 @@
  gap:12px 20px;
 }
 .limpo-hoje .h-zzz .fig .k{font-size:var(--t-meta);color:var(--c-texto2)}
-.limpo-hoje .h-zzz .fig .v{
+.limpo-hoje .h-zzz .fig .v,
+.limpo-hoje .h-zzz .c-amber{
  font-size:var(--t-ui-l);
  font-weight:400;
  letter-spacing:0;
@@ -728,7 +751,7 @@
 /* ================================================================
    2. AGENDA
    ================================================================ */
-.ag-head{margin:4px 0 20px}
+.ag-head{margin:4px 0 6px}
 .ag-head-top{
  display:flex;
  align-items:baseline;
@@ -737,7 +760,18 @@
 }
 .ag-head-acts{display:flex;align-items:center;gap:8px}
 
-.ag-mes{margin:2px 0 0}
+/* No celular, ag-wk vem antes no DOM (.day/.day.sel sempre visíveis), mas ag-mes sobe acima visualmente */
+.ag-grid{display:flex;flex-direction:column}
+.ag-mes{order:1;margin:0 0 14px}
+.ag-wk{
+ order:2;
+ display:grid;
+ grid-template-columns:repeat(7,minmax(0,1fr));
+ gap:0;
+ margin:0 0 28px;
+}
+.ag-body{order:3;min-width:0}
+
 .ag-mes-tog{
  list-style:none;
  display:inline-flex;
@@ -766,9 +800,9 @@
 .ag-mes[open] .ag-mes-tog{color:var(--c-texto)}
 .ag-mes[open] .ag-mes-tog svg{transform:rotate(180deg)}
 
-/* Calendário do mês (expansível) — única superfície da Agenda quando aberto */
+/* Calendário do mês — única superfície da Agenda quando aberto */
 .ag-cal-box{
- margin:8px 0 8px;
+ margin:6px 0 8px;
  background:var(--c-sup);
  border-radius:18px;
  padding:16px;
@@ -804,7 +838,12 @@
  text-align:center;
  box-shadow:none;
 }
-.ag-cal-box .day.sel{
+.ag-cal-box .day.out{opacity:.42}
+@media (hover:hover){
+ .ag-cal-box .day:hover{background:color-mix(in oklab,var(--c-sup2) 70%,transparent)}
+}
+.ag-cal-box .day.sel,
+.ag-cal-box .day.sel:hover{
  background:var(--c-sup2);
  box-shadow:none;
  view-transition-name:none;
@@ -820,34 +859,34 @@
  padding:0;
  border-radius:50%;
 }
-.ag-cal-box .day.today .num{
+.ag-cal-box .day.sel .num{
+ font-weight:500;
+ color:var(--c-texto);
+}
+.ag-cal-box .day.today .num,
+.ag-cal-box .day.today.sel .num{
  background:transparent;
  box-shadow:inset 0 0 0 1.5px var(--c-ouro);
  color:var(--c-ouro);
 }
-.ag-cal-box .dots{justify-content:center;gap:2px}
-.ag-cal-box .dots i{width:4px;height:4px;background:var(--c-texto2)}
+.ag-cal-box .dots{justify-content:center;gap:2px;min-height:5px}
+.ag-cal-box .dots i{width:4px;height:4px;background:var(--c-texto)}
 .ag-cal-box .dots i.gg{background:transparent;box-shadow:inset 0 0 0 1.2px var(--c-texto2)}
-.ag-cal-box .dots i.tk{background:var(--c-atraso)}
-.ag-cal-box .dots i.bl{background:var(--c-ouro)}
+.ag-cal-box .dots i.tk{background:var(--c-texto2)}
+.ag-cal-box .dots i.bl{width:4px;height:4px;border-radius:1.2px;background:var(--c-tom)}
 .ag-cal-box .legend{
  margin-top:12px;
- gap:12px;
+ gap:10px 14px;
  font-size:var(--t-meta);
  color:var(--c-texto2);
 }
-.ag-cal-box .legend .lg-ev{background:var(--c-texto2)}
-.ag-cal-box .legend .lg-gg{box-shadow:inset 0 0 0 1.3px var(--c-texto2)}
-.ag-cal-box .legend .lg-tk{background:var(--c-atraso)}
-.ag-cal-box .legend .lg-bl{background:var(--c-ouro)}
+.ag-cal-box .legend i{width:6px;height:6px;margin-right:5px}
+.ag-cal-box .legend .lg-ev{background:var(--c-texto)}
+.ag-cal-box .legend .lg-gg{background:transparent;box-shadow:inset 0 0 0 1.3px var(--c-texto2)}
+.ag-cal-box .legend .lg-tk{background:var(--c-texto2)}
+.ag-cal-box .legend .lg-bl{border-radius:1.5px;background:var(--c-tom)}
 
 /* Faixa horizontal de 7 dias */
-.ag-wk{
- display:grid;
- grid-template-columns:repeat(7,minmax(0,1fr));
- gap:0;
- margin:0 0 28px;
-}
 .ag-wday{
  border:0;
  background:transparent;
@@ -884,7 +923,8 @@
 @media (hover:hover){
  .ag-wday:hover .ag-wn{background:color-mix(in oklab,var(--c-sup) 65%,transparent)}
 }
-.ag-wday.sel{
+.ag-wday.sel,
+.ag-wday.sel:hover{
  background:transparent;
  box-shadow:none;
  view-transition-name:selday;
@@ -913,6 +953,7 @@
 .ag-wday.sel .ag-wdot.on{background:var(--c-texto2)}
 .ag-wday.today .ag-wdot.on{background:var(--c-ouro)}
 
+/* Painel do dia e próximos dias */
 .ag-day-h{margin-bottom:10px}
 .limpo-agenda .daypanel .limpo-sec-h{margin-top:24px;margin-bottom:6px}
 .limpo-agenda .daypanel .ag-day-h{margin-top:0}
@@ -1003,7 +1044,7 @@
  font-weight:400;
  color:var(--c-texto);
 }
-.tk-qa input[type=text]:focus{border:0;box-shadow:none}
+.tk-qa input[type=text]:focus{border:0;box-shadow:none;outline:none}
 .tk-qa-btn{
  width:44px;
  height:44px;
@@ -1040,7 +1081,7 @@
 }
 
 /* ================================================================
-   4. NOTAS
+   4. NOTAS (lista e nota aberta)
    ================================================================ */
 .nt-search{
  display:flex;
@@ -1073,7 +1114,7 @@
  font-weight:400;
  color:var(--c-texto);
 }
-.nt-search input[type=search]:focus{border:0;box-shadow:none}
+.nt-search input[type=search]:focus{border:0;box-shadow:none;outline:none}
 
 .limpo-notas .ngroups{
  gap:6px;
@@ -1101,6 +1142,7 @@
  color:var(--c-texto2);
  box-shadow:none;
 }
+.limpo-notas .ngroups .chip.add svg{stroke-width:1.6}
 .limpo-notas .nghead{
  padding:0 0 8px;
  min-height:44px;
@@ -1140,7 +1182,7 @@
 .nt-pin-mark{
  display:inline-flex;
  align-items:center;
- color:var(--c-ouro);
+ color:var(--c-texto2);
  flex:none;
 }
 .nt-pin-mark svg{
@@ -1172,20 +1214,23 @@
  color:var(--c-texto2);
  margin-top:2px;
 }
-@media (min-width:761px){
- .limpo-notas .nitem{padding:12px 14px}
- .limpo-notas .nitem:hover{background:color-mix(in oklab,var(--c-sup) 65%,transparent)}
- .limpo-notas .nitem[aria-current=true]{background:var(--c-sup)}
+.nt-empty-msg{
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ gap:4px;
+ margin-top:20px;
 }
+.nt-empty-msg .hj-act{margin-left:-8px}
 
-/* Editor da nota aberta */
+/* Editor da nota aberta (.notes.open / #ntitle / #nbody) */
 .nt-editor{
  display:flex;
  flex-direction:column;
  gap:0;
  background:transparent;
  border:0;
- padding:0;
+ padding:0 0 24px;
  min-height:70dvh;
 }
 .limpo-notas .etools{
@@ -1193,7 +1238,7 @@
  align-items:center;
  gap:2px;
  flex-wrap:nowrap;
- margin:0 -10px 18px;
+ margin:0 -10px 20px;
 }
 .nt-saved{
  margin-left:auto;
@@ -1223,7 +1268,7 @@
  stroke-linecap:round;
  stroke-linejoin:round;
 }
-.nt-ic-btn.on{color:var(--c-ouro)}
+.nt-ic-btn.on{background:var(--c-sup);color:var(--c-texto)}
 @media (hover:hover){
  .nt-ic-btn:hover{color:var(--c-texto);background:color-mix(in oklab,var(--c-sup) 70%,transparent)}
  .nt-ic-btn.danger:hover{color:var(--c-atraso)}
@@ -1244,13 +1289,16 @@
  min-height:44px;
  gap:6px;
 }
+.limpo-notas .gsel:focus-within{box-shadow:none}
 .limpo-notas .gsel select{
  min-height:44px;
  padding:0 6px 0 0;
  font-size:var(--t-meta);
+ font-weight:400;
  color:var(--c-texto2);
  max-width:14em;
 }
+.limpo-notas .gsel select option{background:var(--c-sup);color:var(--c-texto)}
 .nt-ed-sep{color:var(--c-tom)}
 .nt-ed-date{font-size:var(--t-meta);color:var(--c-texto2)}
 
@@ -1262,12 +1310,22 @@
  letter-spacing:-.015em;
  color:var(--c-texto);
  caret-color:var(--c-ouro);
- padding:2px 0 16px;
+ padding:2px 0 18px;
  border:0;
  border-radius:0;
  background:transparent;
  box-shadow:none;
  min-height:44px;
+}
+.limpo-notas .editor .title::placeholder,
+.limpo-notas .editor textarea::placeholder{
+ color:color-mix(in oklab,var(--c-texto2) 60%,transparent);
+}
+.limpo-notas .editor .title:focus,
+.limpo-notas .editor textarea:focus{
+ border:0;
+ box-shadow:none;
+ outline:none;
 }
 .limpo-notas .editor textarea{
  flex:1;
@@ -1284,13 +1342,26 @@
  min-height:54dvh;
  resize:none;
 }
-.nt-empty-ed{margin:auto;padding:48px 0;text-align:center}
+.nt-empty-ed{
+ margin:auto;
+ padding:48px 0;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ gap:10px;
+ text-align:center;
+}
+.nt-empty-btn{margin-right:0}
 
 @media (max-width:760px){
  .limpo-notas .gsel select{font-size:16px}
  .limpo-notas .nt-ed-meta .gsel{order:0;flex:0 1 auto}
 }
 @media (min-width:761px){
+ .limpo-notas .nitem{padding:12px 14px}
+ .limpo-notas .nitem:hover{background:color-mix(in oklab,var(--c-sup) 65%,transparent)}
+ .limpo-notas .nitem[aria-current=true]{background:var(--c-sup)}
+ .limpo-notas .etools{margin:0 -10px 14px 0}
  .limpo-notas .nt-saved{margin-left:0;margin-right:auto}
 }
 
@@ -1330,7 +1401,7 @@
  stroke-linecap:round;
  stroke-linejoin:round;
 }
-.fn-ic-btn[aria-pressed=true]{color:var(--c-ouro)}
+.fn-ic-btn[aria-pressed=true]{background:var(--c-sup);color:var(--c-texto)}
 @media (hover:hover){
  .fn-ic-btn:hover{color:var(--c-texto);background:color-mix(in oklab,var(--c-sup) 70%,transparent)}
 }
@@ -1359,6 +1430,7 @@
  color:var(--c-texto);
 }
 .fn-big.neg{color:var(--c-atraso)}
+.fn-big.is-hidden{color:var(--c-texto2);letter-spacing:.04em}
 .fn-big-sub{
  font-size:var(--t-meta);
  font-weight:400;
@@ -1374,6 +1446,7 @@
  gap:2px;
  margin-bottom:16px;
 }
+.fn-bar.is-hidden{gap:0;opacity:.45}
 .fn-b-out,.fn-b-pend,.fn-b-free{display:block;height:100%;border-radius:999px}
 .fn-b-out{background:var(--c-texto2)}
 .fn-b-pend{background:var(--c-tom)}
@@ -1387,12 +1460,14 @@
 .fn-stat{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fn-k{font-size:var(--t-meta);color:var(--c-texto2)}
 .fn-v{
- font-size:clamp(14px,4vw,16px);
+ font-size:clamp(13px,3.8vw,16px);
  font-weight:400;
  color:var(--c-texto);
  font-variant-numeric:tabular-nums;
  white-space:nowrap;
 }
+.limpo-financas.is-hidden .fn-v,
+.limpo-financas.is-hidden .money{color:var(--c-texto2)}
 
 .fn-layout{display:flex;flex-direction:column;gap:36px}
 .fn-col-main,.fn-col-side{display:flex;flex-direction:column;gap:36px;min-width:0}
@@ -1426,6 +1501,7 @@
  background:var(--c-sup);
  overflow:hidden;
 }
+.limpo-financas.is-hidden .fn-cat-tr{opacity:.45}
 .fn-cat-tr i{
  display:block;
  height:100%;
@@ -1483,23 +1559,52 @@
 }
 
 /* ================================================================
-   DESKTOP (>= 1100px, barra lateral 264px)
+   6. DESKTOP (>= 1100px, barra lateral 264px)
    ================================================================ */
 @media (min-width:1100px){
  .limpo-hoje,
+ .limpo-agenda,
  .limpo-notas,
  .limpo-financas{max-width:1020px}
+
+ /* Hoje: A seguir + Para hoje à esquerda, Agenda/Hábitos/Contas à direita */
  .hj-layout{
   display:grid;
   grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
   gap:48px;
   align-items:start;
  }
+
+ /* Agenda: semana + painel do dia à esquerda, calendário do mês aberto à direita */
+ .limpo-agenda .ag-head{margin:4px 0 24px}
+ .ag-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  grid-template-rows:auto 1fr;
+  column-gap:48px;
+  align-items:start;
+ }
+ .ag-wk{grid-column:1;grid-row:1;order:0}
+ .ag-body{grid-column:1;grid-row:2;order:0}
+ .ag-mes{
+  grid-column:2;
+  grid-row:1 / span 2;
+  order:0;
+  position:sticky;
+  top:16px;
+  margin:0;
+ }
+ .ag-mes[open]>.ag-mes-tog{display:none}
+ .ag-mes[open] .ag-cal-box{margin:0}
+
+ /* Notas: lista à esquerda, editor confortável à direita */
  .limpo-notas .notes{
-  grid-template-columns:minmax(250px,320px) minmax(0,1fr);
-  gap:44px;
+  grid-template-columns:minmax(260px,320px) minmax(0,1fr);
+  gap:48px;
  }
  .limpo-notas .nt-editor{max-width:640px}
+
+ /* Finanças: resumo no topo, lançamentos à esquerda, contas/categorias/banco à direita */
  .fn-hero{max-width:560px}
  .fn-layout{
   display:grid;
@@ -1510,7 +1615,7 @@
 }
 
 /* ================================================================
-   AJUSTES PARA TELAS ESTREITAS (360px)
+   7. TELAS ESTREITAS (<= 380px / 360px)
    ================================================================ */
 @media (max-width:380px){
  .limpo-tela .tl>li{grid-template-columns:56px minmax(0,1fr)}
@@ -1518,62 +1623,108 @@
  .hj-next-row{gap:12px}
  .hj-next-time{font-size:24px}
  .ag-wn{width:36px;height:36px}
+ .ag-cal-box{margin-inline:-8px;padding:14px 8px}
+ .ag-cal-box .cal{gap:0}
+ .fn-tri{gap:8px}
  .fn-bars .bar{grid-template-columns:minmax(0,6.8em) minmax(0,1fr) max-content;gap:8px}
 }
 
 /* ================================================================
-   MOVIMENTO: entradas discretas (220ms, 6px, escalonado 20ms, max 8)
+   8. MOVIMENTO E ACESSIBILIDADE
+      Entradas discretas: opacity + translateY 6px, 220ms,
+      escalonado 20ms, máximo 8 itens.
    ================================================================ */
 @keyframes limpo-in{
  from{opacity:0;transform:translateY(6px)}
  to{opacity:1;transform:none}
 }
 @media (prefers-reduced-motion:no-preference){
- .limpo-tela[data-enter=page] .card,
- .limpo-tela[data-enter=page] .nlist{animation:none}
+ .wrap.limpo-tela[data-enter=page] .card,
+ .wrap.limpo-tela[data-enter=page] .notes>.nlist,
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(n+9),
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(n+9),
+ .wrap.limpo-tela .daypanel[data-enter=list] .sw:nth-child(n+9),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st=off]{animation:none}
 
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(-n+8),
- .limpo-tela[data-enter=page] .tl>li:nth-child(-n+8),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(-n+8),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(-n+8){
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(-n+8),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(-n+8),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(-n+8),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(-n+8),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st]:not([data-st=off]),
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(-n+8),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(-n+8){
   animation:limpo-in 220ms var(--ease-out) both;
  }
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(1),
- .limpo-tela[data-enter=page] .tl>li:nth-child(1),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(1),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(1){animation-delay:0ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(2),
- .limpo-tela[data-enter=page] .tl>li:nth-child(2),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(2),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(2){animation-delay:20ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(3),
- .limpo-tela[data-enter=page] .tl>li:nth-child(3),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(3),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(3){animation-delay:40ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(4),
- .limpo-tela[data-enter=page] .tl>li:nth-child(4),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(4),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(4){animation-delay:60ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(5),
- .limpo-tela[data-enter=page] .tl>li:nth-child(5),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(5),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(5){animation-delay:80ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(6),
- .limpo-tela[data-enter=page] .tl>li:nth-child(6),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(6),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(6){animation-delay:100ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(7),
- .limpo-tela[data-enter=page] .tl>li:nth-child(7),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(7),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(7){animation-delay:120ms}
- .limpo-tela[data-enter=page] .limpo-list>:nth-child(8),
- .limpo-tela[data-enter=page] .tl>li:nth-child(8),
- .limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(8),
- .limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(8){animation-delay:140ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(1),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(1),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(1),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(1),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="0"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(1),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(1){animation-delay:0ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(2),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(2),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(2),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(2),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="1"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(2),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(2){animation-delay:20ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(3),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(3),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(3),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(3),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="2"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(3),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(3){animation-delay:40ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(4),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(4),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(4),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(4),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="3"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(4),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(4){animation-delay:60ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(5),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(5),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(5),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(5),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="4"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(5),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(5){animation-delay:80ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(6),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(6),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(6),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(6),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="5"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(6),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(6){animation-delay:100ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(7),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(7),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(7),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(7),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="6"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(7),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(7){animation-delay:120ms}
+
+ .wrap.limpo-tela[data-enter=page] .limpo-list>:not([data-st]):nth-child(8),
+ .wrap.limpo-tela[data-enter=page] .tl>li:nth-child(8),
+ .wrap.limpo-tela[data-enter=page] .fn-bars>.bar:nth-child(8),
+ .wrap.limpo-tela[data-enter=page] .bank>.acc:nth-child(8),
+ .wrap.limpo-tela[data-enter=page] .sw[data-st="7"],
+ .wrap.limpo-tela .daypanel[data-enter=list] .tl>li:nth-child(8),
+ .wrap.limpo-tela .daypanel[data-enter=list] .limpo-list>:nth-child(8){animation-delay:140ms}
 }
 @media (prefers-reduced-motion:reduce){
  .limpo-tela .limpo-list>*,
  .limpo-tela .tl>li,
+ .limpo-tela .fn-bars>.bar,
+ .limpo-tela .bank>.acc,
  .ck-ui,
  .ck-ring,
  .ck-tick{

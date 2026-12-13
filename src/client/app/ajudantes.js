@@ -82,7 +82,8 @@ export function taskRow(t,opts={}){
  const prio=t.prio==1&&!t.done?'<span class="prio-dot" title="Prioridade alta" role="img" aria-label="Prioridade alta"></span>':'';
  const hideDue=opts.hideToday&&t.due===today()&&!late;
  const due=t.due&&!hideDue?`<span class="tk-due${late?' late':''}">${late?'atrasada · ':''}${rel(t.due)}</span>`:'';
- return `<div class="sw" data-sw="task" data-id="${t.id}"><div class="row row-task${t.done?' done':''}">${ckBox({act:'tdone',id:t.id,checked:t.done,label:`Concluir ${t.title}`})}<button type="button" class="link grow task-main" data-act="edit" data-mod="tasks" data-id="${t.id}"><span class="ttl">${esc(t.title)}</span>${prio||due?`<span class="task-meta">${prio}${due}</span>`:''}</button></div></div>`;
+ const st=opts.st==null?'':opts.st>=0&&opts.st<8?` data-st="${opts.st}"`:' data-st="off"';
+ return `<div class="sw" data-sw="task" data-id="${t.id}"${st}><div class="row row-task${t.done?' done':''}">${ckBox({act:'tdone',id:t.id,checked:t.done,label:`Concluir ${t.title}`})}<button type="button" class="link grow task-main" data-act="edit" data-mod="tasks" data-id="${t.id}"><span class="ttl">${esc(t.title)}</span>${prio||due?`<span class="task-meta">${prio}${due}</span>`:''}</button></div></div>`;
 }
 export function billRow(b,m){
  const due=billDue(b,m),paid=!!b.paid?.[m],dt=daysTo(due);
@@ -95,7 +96,8 @@ export function txRow(x,opts={}){
  const sub=opts.grouped?`${esc(x.cat)}${x.bank?' · '+esc(x.bank):''}`:`${fdate(x.date)} · ${esc(x.cat)}${x.bank?' · '+esc(x.bank):''}`;
  const mCls=tf?'tf':x.type==='in'?'tx-in':'tx-out';
  const sign=tf?'↔':x.type==='in'?'+':'−';
- return `<div class="sw" data-sw="tx" data-id="${x.id}"><div class="row row-tx"><button type="button" class="link grow tx-main" data-act="edit" data-mod="tx" data-id="${x.id}"><span class="ttl">${esc(x.desc)}</span><span class="meta">${sub}</span></button><span class="money ${mCls}">${sign} ${brl(x.amount)}</span></div></div>`;
+ const st=opts.st==null?'':opts.st>=0&&opts.st<8?` data-st="${opts.st}"`:' data-st="off"';
+ return `<div class="sw" data-sw="tx" data-id="${x.id}"${st}><div class="row row-tx"><button type="button" class="link grow tx-main" data-act="edit" data-mod="tx" data-id="${x.id}"><span class="ttl">${esc(x.desc)}</span><span class="meta">${sub}</span></button><span class="money ${mCls}">${sign} ${brl(x.amount)}</span></div></div>`;
 }
 export function evList(list,emptyTxt='Nada marcado.',opts={}){
  const t=today(),n=nowHM();

@@ -228,7 +228,7 @@ function hItem(h,compact){
  else meta=done?'feito hoje':'ainda não';
  if(miss)meta+=` · <span class="h-miss">não falhe 2×</span>`;
  const prog=isDots?`<span class="h-dots" aria-hidden="true">${Array.from({length:g},(_,i)=>`<i class="${i<raw?(done?'on gold':'on'):''}"></i>`).join('')}</span>`
-  :g?`<span class="hbar${done?' on':''}"><i style="width:${p}%"></i></span>`:'';
+  :g&&!isTime?`<span class="hbar${done?' on':''}"><i style="width:${p}%"></i></span>`:'';
  let ctrl='';
  if(!g){
   ctrl=`<button type="button" class="hq hq-bool${done?' on':''}" data-act="hdo" data-id="${h.id}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar hoje':'marcar como feito hoje'}">${done?hCheckSvg:''}</button>`;
@@ -245,7 +245,7 @@ function hItem(h,compact){
 }
 export function hToday(compact){
  const L=hAct(),t=today();
- if(!L.length)return '<p class="meta hoff">Nenhum hábito ainda.</p>';
+ if(!L.length)return '<p class="meta hoff">Nenhum hábito por aqui ainda.</p>';
  const on=L.filter(h=>hSched(h,t)),off=L.filter(h=>!hSched(h,t));
  const groups=['m','t','n',''].map(p=>[p,on.filter(h=>(h.part||'')===p)]).filter(g=>g[1].length),multi=groups.length>1&&!compact;
  return `<div class="hlist">${groups.map(([p,l])=>(multi?`<h3 class="hgrp">${HPART[p]}</h3>`:'')+l.map(h=>hItem(h,compact)).join('')).join('')}${!on.length?'<p class="meta hoff">Nenhum hábito previsto para hoje.</p>':''}${off.length?`<p class="meta hoff">Folga hoje: ${off.map(h=>esc(h.name)).join(', ')}</p>`:''}</div>`;

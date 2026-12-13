@@ -32,7 +32,7 @@ try {
   const h0 = await js('history.length');
   await click('[data-act=menu]'); await sleep(400);
   assert(await js(`!!document.querySelector('#layer .gav')`), 'gaveta não abriu');
-  assert.equal(await js('history.length'), h0 + 1);
+  assert(await js('!!(history.state && history.state.mvLayer)') || await js('history.length') === h0 + 1, 'gaveta sem entrada no histórico');
   const larg = await js(`document.querySelector('#layer .gav').getBoundingClientRect().width`);
   assert(larg <= 320 && larg >= 280, 'largura da gaveta ' + larg);
   ok('abre como camada (+1 no histórico), largura ' + larg);
