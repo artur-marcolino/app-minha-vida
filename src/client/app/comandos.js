@@ -22,7 +22,7 @@ function cmdItems(q){
  base.push({t:'Nova nota',i:'notas',run:newNote},{t:'Novo card de estudo',i:'estudos',run:()=>openCardForm()},{t:'Estudar agora',i:'estudos',sub:'Estudos',run:()=>{closeLayer();sOpen('all')}},{t:'Estatísticas de estudo',i:'trend',sub:'Estudos',run:()=>{ui.est='stats';if(route()!=='estudos')goHash('estudos');else{closeLayer();render()}}},{t:'Importar cards',i:'imp',sub:'Estudos',run:()=>sImport()},{t:'Equipes e Farm (ZZZ)',i:'zzz',sub:'ZZZ',run:()=>{zUi.tab='equipes';if(route()!=='zzz')goHash('zzz');else{closeLayer();render()}}},{t:'Sincronizar HoYoLAB (ZZZ)',i:'sync',sub:'ZZZ',run:()=>{if(route()!=='zzz')goHash('zzz');else closeLayer();zSyncNow()}});
  if(ZD.st==='idle')zInit();
  if((MV.me()||{}).bank)base.push({t:'Sincronizar banco',i:'sync',run:()=>{closeLayer();pSync(true)}});
- base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Mascote e ajustes',i:'ajustes',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
+ base.push({t:'Importar extrato',i:'imp',run:importDlg},{t:'Aparência e ajustes',i:'ajustes',sub:'Tema e conta',run:prefsDlg},{t:'Backup dos dados',i:'bk',run:backupDlg});
  const nav=ROUTES.map(([k,l])=>({t:'Ir para '+l,i:k,sub:'Área',run:()=>goHash(k)}));
  let all=[...base,...nav];
  if(!nq)return all;
@@ -49,7 +49,22 @@ export function cmdk(){
 }
 export function ckRender(q){ck.items=cmdItems(q);if(ck.i>=ck.items.length)ck.i=0;$('#cklist').innerHTML=ck.items.map((x,i)=>`<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${i}" aria-selected="${i===ck.i}">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub?`<small>${esc(x.sub)}</small>`:''}</button>`).join('')||'<p class="meta pad-sm">Nada encontrado.</p>'}
 export function ckRun(i){const x=ck.items[i];if(x)x.run()}
-export function newNote(){const wasOpen=!!ui.note;const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas'){subAfterNav();goHash('notas')}else{closeLayer();if(!wasOpen)pushSub('note');go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
+// Notas criadas neste aparelho que ainda não receberam texto. Ao sair do editor sem escrever nada,
+// elas somem em vez de virar "Sem título" na lista. Só as criadas aqui: nunca apaga rascunho de outro aparelho.
+const notasNovas=new Set();
+export function descartarNotasVazias(){
+ if(!notasNovas.size)return false;
+ const antes=S.notes.length;
+ const ficam=S.notes.filter(n=>{
+  if(!notasNovas.has(n.id))return true;
+  if((n.title||'').trim()||(n.body||'').trim()){notasNovas.delete(n.id);return true}
+  if(n.id===ui.note)return true;
+  notasNovas.delete(n.id);return false;
+ });
+ if(ficam.length===antes)return false;
+ S.notes.splice(0,antes,...ficam);save('notes');return true;
+}
+export function newNote(){descartarNotasVazias();const wasOpen=!!ui.note;const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};notasNovas.add(n.id);if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas'){subAfterNav();goHash('notas')}else{closeLayer();if(!wasOpen)pushSub('note');go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
 export function ngDlg(gid,noteId){
  const g=gid?S.ngroups.find(x=>x.id===gid):null;if(gid&&!g)return;
  const col=g?g.color:GCOL[S.ngroups.length%GCOL.length][0],n=g?S.notes.filter(x=>x.grp===g.id).length:0;

@@ -13,6 +13,7 @@ import { openHabitForm } from './habitos.js';
 import { openCardForm } from './estudos-baralho.js';
 import { newNote } from './comandos.js';
 import { navHTML, render } from './zzz.js';
+import { temaControlesHTML } from './estela-tema.js';
 
 /* ---------- dialogs and sheets ---------- */
 export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
@@ -25,6 +26,20 @@ const FORMS={
 };
 export const DEF={events:()=>({title:'',date:route()==='agenda'?(ui.sel||today()):today(),time:'',note:''}),tasks:()=>({title:'',due:'',prio:2,done:false}),tx:()=>({type:'out',desc:'',amount:'',cat:'Outros',date:today()}),bills:()=>({name:'',amount:'',day:10,cat:'Contas',paid:{}}),habits:()=>({name:'',log:{}})};
 const TX_CAT_FALLBACK=['Mercado','Restaurantes','Transporte','Contas'];
+const MONEY_PAT='\\s*(?:[1-9][0-9]{0,2}(?:\\.[0-9]{3})+(?:,[0-9]{1,2})?|0*[1-9][0-9]*(?:[.,][0-9]{1,2})?|0+[.,](?:[1-9][0-9]?|0[1-9]))\\s*';
+const MONEY_TITLE='Digite um valor maior que zero, como 45,90, 1.234,56 ou 1234.56';
+const MONEY_RE=/^(?:[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?|0*[1-9]\d*(?:[.,]\d{1,2})?|0+[.,](?:[1-9]\d?|0[1-9]))$/;
+const MONEY_ZERO_RE=/^(?:0+(?:\.0{3})*(?:,0{1,2})?|0+(?:[.,]0{1,2})?)$/;
+export function parseMoneyInput(raw,mod='tx'){
+ const s=String(raw??'').trim();
+ if(!s)return {ok:false,err:'Informe um valor maior que zero, como 45,90 ou 1.234,56.'};
+ if(/^[-−(]|-$/.test(s))return {ok:false,err:mod==='tx'?'Digite um valor positivo. Use Gasto ou Receita para escolher o tipo.':'Digite um valor positivo maior que zero.'};
+ if(MONEY_ZERO_RE.test(s))return {ok:false,err:'Informe um valor maior que zero.'};
+ if(!MONEY_RE.test(s))return {ok:false,err:'Valor inválido. Use números como 45,90, 1.234,56 ou 1234.56.'};
+ const n=num(s);
+ if(!Number.isFinite(n)||n<=0)return {ok:false,err:'Informe um valor maior que zero.'};
+ return {ok:true,value:n};
+}
 function txTopCats(type){
  const lim=addDays(today(),-60),cnt={};
  for(const x of S.tx){
@@ -41,14 +56,14 @@ export function txCatChips(type,cur){
 function field([k,l,ty,opts],item,mod='',isLast=false){
  if(ty==='txmoney'){
   const val=item[k]!==''?String(item[k]).replace('.',','):'';
-  return `<div class="tx-amt-wrap"><label for="f-${k}" class="tx-amt-lbl">${l}</label><div class="tx-amt-box"><span class="tx-amt-cur" aria-hidden="true">R$</span><input id="f-${k}" name="${k}" type="text" value="${esc(val)}" inputmode="decimal" enterkeyhint="next" placeholder="0,00" pattern="[0-9]+([.,][0-9]{1,2})?" autocomplete="off" required></div></div>`;
+  return `<div class="tx-amt-wrap"><label for="f-${k}" class="tx-amt-lbl">${l}</label><div class="tx-amt-box"><span class="tx-amt-cur" aria-hidden="true">R$</span><input id="f-${k}" name="${k}" type="text" value="${esc(val)}" inputmode="decimal" enterkeyhint="next" placeholder="0,00" pattern="${MONEY_PAT}" title="${MONEY_TITLE}" autocomplete="off" required></div></div>`;
  }
  if(ty==='seg')return `<fieldset><legend>${l}</legend><div class="seg">${opts.map(([v,t])=>`<label><input type="radio" name="${k}" value="${v}" ${String(item[k])===v?'checked':''}>${t}</label>`).join('')}</div></fieldset>`;
  if(ty==='due'){const t=today(),cur=item.due||'';return `<fieldset><legend>${l}</legend><div class="chips">${[['Hoje',t],['Amanhã',addDays(t,1)],['Em 1 semana',addDays(t,7)],['Sem prazo','']].map(([tt,v])=>`<button type="button" class="chip" data-act="duechip" data-v="${v}" aria-pressed="${cur===v}">${tt}</button>`).join('')}<input type="date" id="f-due" name="due" value="${esc(cur)}" aria-label="Data do prazo"></div></fieldset>`}
  if(ty==='textarea')return `<label for="f-${k}">${l}<textarea id="f-${k}" name="${k}" rows="3">${esc(item[k])}</textarea></label>`;
  if(ty==='select')return `<label for="f-${k}">${l}<select id="f-${k}" name="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(item[k])===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
  const eh=mod==='tx'?(k==='desc'?' enterkeyhint="next"':isLast?' enterkeyhint="done"':''):'';
- const inp=`<label for="f-${k}">${l}<input id="f-${k}" name="${k}" type="${ty==='money'?'text':ty}" value="${esc(ty==='money'&&item[k]!==''?String(item[k]).replace('.',','):item[k])}" ${ty==='number'?'min="1" max="31" step="1" inputmode="numeric"':ty==='money'?'inputmode="decimal" placeholder="0,00" pattern="[0-9]+([.,][0-9]{1,2})?"':''}${eh} ${['title','desc','name','amount'].includes(k)?'required':''} ${k==='title'||k==='name'||k==='desc'?'autocomplete="off"':''}></label>`;
+ const inp=`<label for="f-${k}">${l}<input id="f-${k}" name="${k}" type="${ty==='money'?'text':ty}" value="${esc(ty==='money'&&item[k]!==''?String(item[k]).replace('.',','):item[k])}" ${ty==='number'?'min="1" max="31" step="1" inputmode="numeric"':ty==='money'?`inputmode="decimal" placeholder="0,00" pattern="${MONEY_PAT}" title="${MONEY_TITLE}"`:''}${eh} ${['title','desc','name','amount'].includes(k)?'required':''} ${k==='title'||k==='name'||k==='desc'?'autocomplete="off"':''}></label>`;
  if(mod==='tx'&&k==='desc')return `${inp}<div class="chips txcats" id="tx-cats" role="group" aria-label="Categorias sugeridas">${txCatChips(item.type||'out',item.cat)}</div>`;
  return inp;
 }
@@ -64,8 +79,8 @@ export function openForm(mod,id,preset,errMsg){
  ${main.map(f=>field(f,item,mod,f===lastF)).join('')}
  ${adv.length?`<details><summary>Mais opções</summary><div>${adv.map(f=>field(f,item,mod,f===lastF)).join('')}</div></details>`:''}
  ${g?`<label class="inl"><input type="checkbox" class="ck" id="f-google" ${preset&&preset.google===false?'':'checked'} style="--c:var(--azure)"> Salvar no Google Agenda</label>`:''}
- <p class="err" id="f-err">${esc(errMsg||'')}</p>
- <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`);
+ <p class="err" id="f-err" role="alert">${esc(errMsg||'')}</p>
+ <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`);
  // Novo lançamento: foca o valor inclusive no celular para abrir o teclado numérico de imediato
  if(mod==='tx'&&!id){const amt=$('#f-amount');if(amt)try{amt.focus()}catch(e){}}
  setTimeout(()=>{
@@ -157,7 +172,7 @@ export function goHash(r){
 export function scrollFormErr(el){if(el&&el.textContent&&el.textContent.trim())try{el.scrollIntoView({block:'nearest'})}catch(e){}}
 export function syncChromeInert(){
  const layerOn=isLayerOpen();
- for(const sel of ['#main','.side']){const el=$(sel);if(el)el.inert=layerOn}
+ for(const sel of ['#main','.side','.skip-link']){const el=$(sel);if(el)el.inert=layerOn}
  const mobile=matchMedia('(max-width:760px)').matches;
  const rootCl=document.documentElement.classList;
  const hideTop=layerOn||rootCl.contains('studying')||(mobile&&(
@@ -177,6 +192,16 @@ export function syncChromeInert(){
   add.inert=hideAdd;
   if(hideAdd)add.setAttribute('tabindex','-1');
   else add.removeAttribute('tabindex');
+ }
+ const enav=$('#estela-nav');
+ if(enav){
+  const hideNav=layerOn||!mobile||rootCl.contains('studying')||rootCl.contains('kb-open')||!!$('.notes.open,.hm-shell.open,#hm-viewer-modal');
+  enav.inert=hideNav;
+  enav.setAttribute('aria-hidden',String(hideNav));
+  for(const b of enav.querySelectorAll('button,a')){
+   if(hideNav)b.setAttribute('tabindex','-1');
+   else b.removeAttribute('tabindex');
+  }
  }
 }
 function onLayerOpen(o){
@@ -361,7 +386,7 @@ export function gavetaToolsHTML(showKbd=false){
  const kbd=showKbd?`<kbd id="kbd">${/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌘K':'Ctrl K'}</kbd>`:'';
  return `<div class="gav-sec">Ferramentas</div>
  <div class="gav-tlist">
-  <button class="nv tool" type="button" data-act="cmdk">${ic('search')}<span class="lb">Buscar ou criar</span>${kbd}</button>
+  <button class="nv tool" type="button" data-act="cmdk">${ic('search')}<span class="lb">${showKbd?'Buscar':'Buscar ou criar'}</span>${kbd}</button>
   <button class="nv tool" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button>
   <button class="nv tool" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup e exportar</span></button>
   <button class="nv tool" type="button" data-act="prefs">${ic('ajustes')}<span class="lb">Ajustes</span></button>
@@ -373,8 +398,8 @@ export function gavetaMenu(){
  const sy=syEl&&syEl.lastElementChild?syEl.lastElementChild.textContent:'';
  const syOk=!!(syEl&&syEl.classList.contains('ok'));
  $('#layer').innerHTML=sheet(`
-  <div class="gav-head">${marca(20)}<span class="marca-txt">Minha Vida</span></div>
-  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com o Hermes">Nova conversa</button>
+  <div class="gav-head"><span class="marca-box" aria-hidden="true">${marca(20)}</span><span class="marca-txt">Estela</span></div>
+  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Estela">Nova conversa</button>
   <nav class="nav" aria-label="Áreas">${navHTML(ROUTES.map(x=>x[0]),false)}</nav>
   <div class="gav-tools">${gavetaToolsHTML(false)}</div>
   <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav');
@@ -382,9 +407,10 @@ export function gavetaMenu(){
 export function moreMenu(){return gavetaMenu()}
 export function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent,email=(MV.me()||{}).email||'';
- $('#layer').innerHTML=sheet(`<h2>Mascote e ajustes</h2>
+ $('#layer').innerHTML=sheet(`<h2>Aparência e ajustes</h2>
  <div class="mgroup"><div class="msec">Aparência</div>
-  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua mascote">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Aparece no topo do Hoje. Fica salva só na sua conta.':'A estrela do estandarte, mascote do app. Você pode trocar por uma imagem sua; ela fica salva só na sua conta.'}</p>
+  ${temaControlesHTML()}
+  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua imagem">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Imagem personalizada salva só na sua conta.':'Você pode escolher uma imagem própria para usar como avatar pessoal; ela fica salva só na sua conta.'}</p>
   <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
  </div>
  <div class="mgroup"><div class="msec">Dados</div>
@@ -407,7 +433,7 @@ export function prefsDlg(){
    <button class="nv mrow danger" type="button" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">${ic('logout')}<span class="mtxt"><span class="lb">Sair de todos os aparelhos</span><span class="msub">Encerra a sessão em qualquer aparelho</span></span></button>
   </div>
  </div>
- <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Mascote e ajustes');
+ <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Aparência e ajustes');
 }
 export function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const Z=320,c=document.createElement('canvas');c.width=Z;c.height=Z;const x=c.getContext('2d'),s=Math.max(Z/img.width,Z/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(Z-w)/2,h>Z?-(h-Z)*.06:(Z-h)/2,w,h);URL.revokeObjectURL(u);let d=c.toDataURL('image/webp',.84);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 

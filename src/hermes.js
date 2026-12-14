@@ -11,7 +11,7 @@
 //   PATCH  /api/hermes/conversas/:id                  renomeia {titulo}
 //   DELETE /api/hermes/conversas/:id                  apaga
 //   GET    /api/hermes/conversas/:id/mensagens        histórico (texto, ferramentas, pensamento do modelo e custo equivalente na API)
-//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto} -> {run_id}
+//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto, modo?, confirmarYolo?} -> {run_id, status, modo}
 //   GET    /api/hermes/conversas/:id/execucoes        execuções em andamento e na fila (o Hermes enfileira por conversa)
 //   GET    /api/hermes/execucoes/:run                 situação de uma execução (+ custo quando termina)
 //   GET    /api/hermes/execucoes/:run/passos          o que o modelo já pensou e as ferramentas que chamou nesta execução
@@ -31,6 +31,7 @@ import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apaga
 // Contexto mandado ao Hermes em toda mensagem que vem do app.
 const INSTRUCOES = [
   'Esta mensagem veio do app Minha Vida (provavelmente pelo celular do dono, fora de casa).',
+  'No app, você atende pelo nome Estela (Estela é o nome da agente e do chat no app); preserve os contratos e nomes técnicos das skills, comandos, arquivos e marcadores.',
   'Responda em português do Brasil, direto e curto, pensando numa tela pequena. O app mostra markdown (títulos, listas, tabelas, código, links).',
   'Para ler ou mudar tarefas, notas, compromissos, hábitos, contas fixas, lançamentos ou o Google Agenda do app, use a skill minha-vida-app.',
   'Antes de apagar qualquer coisa, ou de editar lançamentos e contas já registrados, descreva a mudança e peça confirmação ao dono numa mensagem; só faça depois do sim.',
@@ -38,10 +39,38 @@ const INSTRUCOES = [
   'O dono lê o seu raciocínio no app: quando pensar antes de responder, pense em português do Brasil.',
 ].join(' ');
 
-// Instruções de cada mensagem: as fixas + como trocar arquivos nesta conversa + os anexos que vieram junto.
+// Escopo de permissão por envio: smart (padrão), manual ou yolo (só com confirmação explícita).
+// Nunca altera o perfil global do Hermes — vale somente para o run criado neste envio.
+export function modoEnvio(b) {
+  const o = b && typeof b === 'object' ? b : {};
+  if (o.modo == null) return 'smart';
+  if (o.modo === 'smart' || o.modo === 'manual') return o.modo;
+  if (o.modo === 'yolo') {
+    if (o.confirmarYolo !== true) throw new HttpError(400, 'bad_request', 'O modo YOLO exige confirmação explícita neste envio.');
+    return 'yolo';
+  }
+  throw new HttpError(400, 'bad_request', 'Modo de permissão inválido.');
+}
+
+export function instrucaoModo(modo) {
+  if (modo === 'manual') {
+    return 'Escopo de permissão somente para este envio: MANUAL (vale apenas para esta execução; não altera o perfil do Hermes nem outras execuções). '
+      + 'Leituras, buscas, consultas e análises podem ser feitas normalmente. '
+      + 'ANTES de alterar qualquer estado (arquivos, comandos que modificam o sistema, dados do app, agenda ou ações externas), '
+      + 'descreva claramente o plano do que pretende mudar e peça um "sim" explícito ao dono; só execute a alteração depois desse consentimento explícito em resposta posterior.';
+  }
+  if (modo === 'yolo') {
+    return 'Escopo de permissão somente para este envio: YOLO (vale apenas para esta execução; nunca altera permissões globais nem o perfil do Hermes). '
+      + 'Apenas para este run, o dono autorizou o app a aceitar automaticamente os pedidos de aprovação das ferramentas repassados pelo servidor. '
+      + 'Isso NÃO muda as regras obrigatórias: antes de apagar qualquer coisa, ou de editar lançamentos e contas já registrados, continue descrevendo a mudança e pedindo confirmação ao dono numa mensagem.';
+  }
+  return '';
+}
+
+// Instruções de cada mensagem: as fixas + escopo do envio + como trocar arquivos nesta conversa + os anexos que vieram junto.
 const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-export function instrucoes(convId, anexos = [], extra = '') {
-  const partes = [INSTRUCOES, extra,
+export function instrucoes(convId, anexos = [], extra = '', modo = 'smart') {
+  const partes = [INSTRUCOES, instrucaoModo(modo), extra,
     `ID desta conversa no app: ${convId}.`,
     'Para mandar ao dono um arquivo que você gerou ou achou (imagem, .md, PDF, planilha, código etc.), rode',
     `\`minha_vida.py arquivo enviar <caminho> --conversa ${convId}\` (skill minha-vida-app) e ponha na resposta o marcador que ele devolver,`,
@@ -397,7 +426,7 @@ export function anexarCustos(msgs, runs) {
 async function guardarUso(env, runId, s) {
   const u = s && s.usage && typeof s.usage === 'object' ? s.usage : null;
   const uso = u ? JSON.stringify({ input_tokens: inteiro(u.input_tokens), output_tokens: inteiro(u.output_tokens), cache_read_tokens: inteiro(u.cache_read_tokens), cache_write_tokens: inteiro(u.cache_write_tokens) }) : '{}';
-  await env.DB.prepare('UPDATE hermes_runs SET uso = ? WHERE run_id = ?').bind(uso, runId).run();
+  await env.DB.prepare('UPDATE hermes_runs SET uso = ? WHERE run_id = ? AND uso IS NULL').bind(uso, runId).run();
 }
 
 // Execuções desta conversa que terminaram sem o uso guardado ainda (ex.: o app só soube pelo fim do fluxo)
@@ -412,7 +441,7 @@ async function completarUso(env, convId) {
       const s = await resp.json().catch(() => ({}));
       const st = String(s.status || '').toLowerCase();
       if (!TERMINAIS.has(st)) continue;
-      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = COALESCE(fim, ?) WHERE run_id = ?').bind(st, Date.now(), r.run_id).run();
+      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), r.run_id).run();
       await guardarUso(env, r.run_id, s);
     } catch { return; } // computador desligado: tenta de novo na próxima vez
   }
@@ -433,11 +462,146 @@ async function custosDaConversa(env, convId) {
    marca o fim das que acabaram; assim o app, mesmo aberto depois, sabe o que está rodando e o que está na fila. */
 const TERMINAIS = new Set(['completed', 'failed', 'cancelled', 'canceled', 'interrupted', 'expired', 'error']);
 const JANELA_ABERTA = 12 * 3600e3;
+const JANELA_YOLO = 2 * 3600e3;
+const MAX_ACOMPANHAR_RUNS = 10;
+const MAX_ACOMPANHAR_SUBREQUESTS = 20;
+const TIMEOUT_ACOMPANHAR = 4000;
+const PRAZO_ACOMPANHAR = 20000;
+// Expiração curta de recuperação do claim de escolha: maior que os timeouts do hfetch (TIMEOUT_API = 15 s; até 2 chamadas no fluxo do dono).
+export const CLAIM_ESCOLHA_TTL = 35000;
+
+const geracaoValida = v => Number.isInteger(v) && v >= 0;
+function promptIdValido(v) {
+  return typeof v === 'string' && v.length > 0 && v.length <= 256 && v.trim() === v;
+}
+function geracaoControle(ctrl, runObj) {
+  const temCtrl = ctrl && ctrl.execution_generation !== undefined && ctrl.execution_generation !== null;
+  const temRun = runObj && runObj.execution_generation !== undefined && runObj.execution_generation !== null;
+  if (temCtrl && !geracaoValida(ctrl.execution_generation)) return null;
+  if (temRun && !geracaoValida(runObj.execution_generation)) return null;
+  if (temCtrl && temRun && ctrl.execution_generation !== runObj.execution_generation) return null;
+  if (temCtrl) return ctrl.execution_generation;
+  if (temRun) return runObj.execution_generation;
+  return null;
+}
+function yoloVigente(created, now = Date.now()) {
+  return Number.isFinite(created) && created > 0 && created <= now + 60e3 && (now - created) <= JANELA_YOLO;
+}
+
+function novaChaveClaim(prefixo) {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return prefixo + ':' + crypto.randomUUID();
+  }
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return prefixo + ':' + [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function extrairAlvosYolo(s, runId, convId) {
+  const alvos = [];
+  let falhou = false;
+  let temOutroControle = false;
+  if (!Array.isArray(s.pending_controls) || !s.pending_controls.length) {
+    return { alvos, falhou, temOutroControle };
+  }
+  const vistos = new Set();
+  for (const ctrl of s.pending_controls) {
+    if (!ctrl || typeof ctrl !== 'object' || Array.isArray(ctrl) || ctrl.kind !== 'approval') {
+      temOutroControle = true;
+      continue;
+    }
+    if (!promptIdValido(ctrl.prompt_id) || vistos.has(ctrl.prompt_id)) {
+      falhou = true;
+      continue;
+    }
+    if (ctrl.run_id != null && ctrl.run_id !== runId) {
+      falhou = true;
+      continue;
+    }
+    if (ctrl.session_id != null && ctrl.session_id !== convId) {
+      falhou = true;
+      continue;
+    }
+    if (ctrl.choices != null && (!Array.isArray(ctrl.choices) || !ctrl.choices.includes('once'))) {
+      falhou = true;
+      continue;
+    }
+    const ger = geracaoControle(ctrl, s);
+    if (ger === null) {
+      falhou = true;
+      continue;
+    }
+    vistos.add(ctrl.prompt_id);
+    alvos.push({ prompt_id: ctrl.prompt_id, ger });
+  }
+  return { alvos, falhou, temOutroControle };
+}
+
+async function tomarClaimCron(env, runId, convId, chave, agora) {
+  const ate = agora + CLAIM_ESCOLHA_TTL;
+  const minCreated = agora - JANELA_YOLO;
+  const maxCreated = agora + 60e3;
+  const upd = await env.DB.prepare(
+    `UPDATE hermes_runs
+     SET escolha_claim = ?,
+         escolha_ate = ?
+     WHERE run_id = ?
+       AND conv_id = ?
+       AND modo = 'yolo'
+       AND fim IS NULL
+       AND created > 0
+       AND created >= ?
+       AND created <= ?
+       AND EXISTS (SELECT 1 FROM hermes_conv c WHERE c.id = hermes_runs.conv_id)
+       AND (escolha_claim IS NULL OR escolha_ate IS NULL OR escolha_ate <= ?)`
+  ).bind(chave, ate, runId, convId, minCreated, maxCreated, agora).run();
+  return !!(upd && upd.meta && Number(upd.meta.changes) > 0);
+}
+
+async function tomarClaimDono(env, runId, convId, escolha, chave, agora) {
+  const ate = agora + CLAIM_ESCOLHA_TTL;
+  const sql = escolha === 'deny'
+    ? `UPDATE hermes_runs
+       SET escolha_claim = ?,
+           escolha_ate = ?,
+           modo = CASE WHEN modo = 'yolo' THEN 'smart' ELSE modo END
+       WHERE run_id = ?
+         AND conv_id = ?
+         AND fim IS NULL
+         AND EXISTS (SELECT 1 FROM hermes_conv c WHERE c.id = hermes_runs.conv_id)
+         AND (escolha_claim IS NULL OR escolha_ate IS NULL OR escolha_ate <= ?)`
+    : `UPDATE hermes_runs
+       SET escolha_claim = ?,
+           escolha_ate = ?
+       WHERE run_id = ?
+         AND conv_id = ?
+         AND fim IS NULL
+         AND EXISTS (SELECT 1 FROM hermes_conv c WHERE c.id = hermes_runs.conv_id)
+         AND (escolha_claim IS NULL OR escolha_ate IS NULL OR escolha_ate <= ?)`;
+  const upd = await env.DB.prepare(sql).bind(chave, ate, runId, convId, agora).run();
+  if (upd && upd.meta && Number(upd.meta.changes) > 0) return { ok: true };
+  const row = await env.DB.prepare(
+    `SELECT r.fim, r.escolha_claim, r.escolha_ate, c.id AS conv_existente
+     FROM hermes_runs r
+     LEFT JOIN hermes_conv c ON c.id = r.conv_id
+     WHERE r.run_id = ? AND r.conv_id = ?`
+  ).bind(runId, convId).first();
+  if (!row || row.fim != null || row.conv_existente !== convId) {
+    return { ok: false, encerrado: true };
+  }
+  return { ok: false, encerrado: false };
+}
+
+async function liberarClaimEscolha(env, runId, chave) {
+  await env.DB.prepare(
+    'UPDATE hermes_runs SET escolha_claim = NULL, escolha_ate = NULL WHERE run_id = ? AND escolha_claim = ?'
+  ).bind(runId, chave).run().catch(() => {});
+}
+
 export async function execucoesAbertas(env, convId) {
   const lim = Date.now() - JANELA_ABERTA;
   const q = convId
-    ? env.DB.prepare('SELECT run_id, conv_id, created, texto, status FROM hermes_runs WHERE conv_id = ? AND fim IS NULL AND created > ? ORDER BY created').bind(convId, lim)
-    : env.DB.prepare('SELECT run_id, conv_id, created, texto, status FROM hermes_runs WHERE fim IS NULL AND created > ? ORDER BY created LIMIT 30').bind(lim);
+    ? env.DB.prepare('SELECT run_id, conv_id, created, texto, status, modo FROM hermes_runs WHERE conv_id = ? AND fim IS NULL AND created > ? ORDER BY created').bind(convId, lim)
+    : env.DB.prepare('SELECT run_id, conv_id, created, texto, status, modo FROM hermes_runs WHERE fim IS NULL AND created > ? ORDER BY created LIMIT 30').bind(lim);
   const { results } = await q.all();
   const abertas = [];
   for (const r of results || []) {
@@ -448,14 +612,255 @@ export async function execucoesAbertas(env, convId) {
       else if (resp.ok) { s = await resp.json().catch(() => ({})); st = String(s.status || '').toLowerCase(); }
     } catch { st = null; } // computador desligado: mantém como estava
     if (st && TERMINAIS.has(st)) {
-      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ?').bind(st, Date.now(), r.run_id).run();
+      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), r.run_id).run();
       await guardarUso(env, r.run_id, s);
       continue;
     }
-    if (st && st !== r.status) await env.DB.prepare('UPDATE hermes_runs SET status = ? WHERE run_id = ?').bind(st, r.run_id).run();
-    abertas.push({ run_id: r.run_id, conversa: r.conv_id, criado: r.created, texto: r.texto || '', status: st || r.status || 'desconhecido', offline: st == null });
+    if (st && st !== r.status) await env.DB.prepare('UPDATE hermes_runs SET status = ? WHERE run_id = ? AND fim IS NULL').bind(st, r.run_id).run();
+    const modoEfetivo = r.modo === 'yolo' && !yoloVigente(r.created, Date.now()) ? 'smart' : (r.modo || 'smart');
+    abertas.push({ run_id: r.run_id, conversa: r.conv_id, criado: r.created, texto: r.texto || '', status: st || r.status || 'desconhecido', modo: modoEfetivo, offline: st == null });
   }
   return abertas;
+}
+
+// Reconcilia até 10 execuções abertas (chamado a cada minuto pelo cron).
+// Atualiza status, fim e uso (inclusive completed, para notificações) sem baixar nada quando não há runs abertos.
+// Para modo YOLO recém-autorizado (máx. 2 horas), com conversa existente e run/sessão correspondentes, serializa
+// a escolha por execução no D1 (claim atômico com chave única) e aceita apenas pending_controls kind === 'approval'
+// com prompt_id e execution_generation válidos (choice: 'once'). Falha fechado.
+export async function acompanharEstela(env) {
+  const resumo = { verificados: 0, aprovados: 0, finalizados: 0, erros: 0, concluidos: [] };
+  if (!env || !env.DB) return resumo;
+  const inicio = Date.now();
+  const lim = inicio - JANELA_ABERTA;
+  const { results } = await env.DB.prepare(
+    'SELECT r.run_id, r.conv_id, r.created, r.status, r.modo, c.id AS conv_existente '
+    + 'FROM hermes_runs r '
+    + 'LEFT JOIN hermes_conv c ON c.id = r.conv_id '
+    + 'WHERE r.fim IS NULL AND r.created > ? '
+    + 'ORDER BY r.created LIMIT ?'
+  ).bind(lim, MAX_ACOMPANHAR_RUNS).all();
+  const abertas = Array.isArray(results) ? results : [];
+  if (!abertas.length || !hermesConfigured(env)) return resumo;
+
+  let subreqs = 0;
+  for (const r of abertas) {
+    if (subreqs >= MAX_ACOMPANHAR_SUBREQUESTS || Date.now() - inicio >= PRAZO_ACOMPANHAR) break;
+    if (!r || !ID_RUN.test(r.run_id) || !ID_CONVERSA.test(r.conv_id)) continue;
+
+    let resp;
+    try {
+      subreqs++;
+      resp = await hfetch(env, '/v1/runs/' + r.run_id, {}, TIMEOUT_ACOMPANHAR);
+    } catch {
+      resumo.erros++;
+      continue;
+    }
+    resumo.verificados++;
+
+    if (resp.status === 404) {
+      const fimAgora = Date.now();
+      const upd = await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL')
+        .bind('expired', fimAgora, r.run_id).run();
+      await guardarUso(env, r.run_id, null);
+      if (!upd || !upd.meta || upd.meta.changes > 0) resumo.finalizados++;
+      continue;
+    }
+    if (!resp.ok) {
+      resumo.erros++;
+      continue;
+    }
+
+    const s = await resp.json().catch(() => null);
+    if (!s || typeof s !== 'object' || Array.isArray(s)) {
+      resumo.erros++;
+      continue;
+    }
+    if (s.run_id != null && s.run_id !== r.run_id) {
+      resumo.erros++;
+      continue;
+    }
+    if (s.session_id != null && s.session_id !== r.conv_id) {
+      resumo.erros++;
+      continue;
+    }
+
+    const st = str(s.status, 30).trim().toLowerCase();
+    if (!st) {
+      resumo.erros++;
+      continue;
+    }
+
+    const convValida = ID_CONVERSA.test(r.conv_id) && r.conv_existente === r.conv_id;
+
+    if (TERMINAIS.has(st)) {
+      const fimAgora = Date.now();
+      const upd = await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL')
+        .bind(st, fimAgora, r.run_id).run();
+      await guardarUso(env, r.run_id, s);
+      if (!upd || !upd.meta || upd.meta.changes > 0) {
+        resumo.finalizados++;
+        if (st === 'completed' && convValida) {
+          resumo.concluidos.push({ run_id: r.run_id, conv_id: r.conv_id, status: st, fim: fimAgora });
+        }
+      }
+      continue;
+    }
+
+    const agora = Date.now();
+    const podeYolo = r.modo === 'yolo'
+      && convValida
+      && s.run_id === r.run_id
+      && s.session_id === r.conv_id
+      && yoloVigente(r.created, agora)
+      && st === 'waiting_for_approval'
+      && Array.isArray(s.pending_controls)
+      && s.pending_controls.length > 0;
+
+    let aprovouAlgum = false;
+    let falhouAprovacao = false;
+    let temOutroControle = false;
+    let statusFinal = st;
+    let claimContestado = false;
+
+    if (podeYolo) {
+      const pre = extrairAlvosYolo(s, r.run_id, r.conv_id);
+      falhouAprovacao = pre.falhou;
+      temOutroControle = pre.temOutroControle;
+
+      if (pre.alvos.length > 0) {
+        if (subreqs >= MAX_ACOMPANHAR_SUBREQUESTS || Date.now() - inicio >= PRAZO_ACOMPANHAR) {
+          falhouAprovacao = true;
+        } else {
+          const agoraClaim = Date.now();
+          const chaveClaim = novaChaveClaim('cron');
+          const claimOk = await tomarClaimCron(env, r.run_id, r.conv_id, chaveClaim, agoraClaim);
+          if (!claimOk) {
+            falhouAprovacao = true;
+            claimContestado = true;
+          } else {
+            try {
+              // Com o claim adquirido, reconsulta o Hermes e reconfere vínculo, sessão e pending_controls antes de aprovar
+              if (subreqs >= MAX_ACOMPANHAR_SUBREQUESTS || Date.now() - inicio >= PRAZO_ACOMPANHAR) {
+                falhouAprovacao = true;
+              } else {
+                let resp2 = null;
+                try {
+                  subreqs++;
+                  resp2 = await hfetch(env, '/v1/runs/' + r.run_id, {}, TIMEOUT_ACOMPANHAR);
+                } catch {
+                  falhouAprovacao = true;
+                  resumo.erros++;
+                }
+
+                if (resp2) {
+                  if (resp2.status === 404) {
+                    const fimAgora = Date.now();
+                    const upd = await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL')
+                      .bind('expired', fimAgora, r.run_id).run();
+                    await guardarUso(env, r.run_id, null);
+                    if (!upd || !upd.meta || upd.meta.changes > 0) resumo.finalizados++;
+                    continue;
+                  }
+                  if (!resp2.ok) {
+                    falhouAprovacao = true;
+                    resumo.erros++;
+                  } else {
+                    const s2 = await resp2.json().catch(() => null);
+                    const st2 = s2 && typeof s2 === 'object' && !Array.isArray(s2)
+                      ? str(s2.status, 30).trim().toLowerCase()
+                      : '';
+                    if (!s2 || typeof s2 !== 'object' || Array.isArray(s2)
+                      || !st2
+                      || s2.run_id !== r.run_id
+                      || s2.session_id !== r.conv_id) {
+                      falhouAprovacao = true;
+                      resumo.erros++;
+                    } else if (TERMINAIS.has(st2)) {
+                      const fimAgora = Date.now();
+                      const upd = await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL')
+                        .bind(st2, fimAgora, r.run_id).run();
+                      await guardarUso(env, r.run_id, s2);
+                      if (!upd || !upd.meta || upd.meta.changes > 0) {
+                        resumo.finalizados++;
+                        if (st2 === 'completed' && convValida) {
+                          resumo.concluidos.push({ run_id: r.run_id, conv_id: r.conv_id, status: st2, fim: fimAgora });
+                        }
+                      }
+                      continue;
+                    } else if (st2 !== 'waiting_for_approval') {
+                      statusFinal = st2;
+                      falhouAprovacao = false;
+                      temOutroControle = false;
+                    } else {
+                      const pos = extrairAlvosYolo(s2, r.run_id, r.conv_id);
+                      falhouAprovacao = pos.falhou;
+                      temOutroControle = pos.temOutroControle;
+
+                      for (const alvo of pos.alvos) {
+                        if (subreqs >= MAX_ACOMPANHAR_SUBREQUESTS || Date.now() - inicio >= PRAZO_ACOMPANHAR) {
+                          falhouAprovacao = true;
+                          break;
+                        }
+                        // Reconfere no D1: mesmo claim vigente, modo yolo, fim NULL, janela YOLO e vínculo com a conversa
+                        const agoraLoop = Date.now();
+                        const atual = await env.DB.prepare(
+                          `SELECT r.modo, r.fim, r.created, r.escolha_claim, r.escolha_ate, c.id AS conv_existente
+                           FROM hermes_runs r
+                           LEFT JOIN hermes_conv c ON c.id = r.conv_id
+                           WHERE r.run_id = ? AND r.conv_id = ?`
+                        ).bind(r.run_id, r.conv_id).first();
+                        if (!atual
+                          || atual.fim != null
+                          || atual.modo !== 'yolo'
+                          || atual.conv_existente !== r.conv_id
+                          || atual.escolha_claim !== chaveClaim
+                          || !Number.isFinite(atual.escolha_ate)
+                          || atual.escolha_ate <= agoraLoop
+                          || !yoloVigente(atual.created, agoraLoop)) {
+                          falhouAprovacao = true;
+                          break;
+                        }
+                        try {
+                          subreqs++;
+                          const ra = await hfetch(env, '/v1/runs/' + r.run_id + '/approval', {
+                            method: 'POST',
+                            body: JSON.stringify({ request_id: alvo.prompt_id, execution_generation: alvo.ger, choice: 'once' }),
+                          }, TIMEOUT_ACOMPANHAR);
+                          if (ra.ok) {
+                            aprovouAlgum = true;
+                            resumo.aprovados++;
+                          } else {
+                            falhouAprovacao = true;
+                            if (ra.status !== 404 && ra.status !== 409) resumo.erros++;
+                          }
+                        } catch {
+                          falhouAprovacao = true;
+                          resumo.erros++;
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            } finally {
+              await liberarClaimEscolha(env, r.run_id, chaveClaim);
+            }
+          }
+        }
+      }
+    }
+
+    if (!claimContestado) {
+      const novoStatus = (aprovouAlgum && !falhouAprovacao && !temOutroControle) ? 'running' : statusFinal;
+      if (novoStatus !== r.status) {
+        await env.DB.prepare('UPDATE hermes_runs SET status = ? WHERE run_id = ? AND fim IS NULL')
+          .bind(novoStatus, r.run_id).run();
+      }
+    }
+  }
+
+  return resumo;
 }
 
 async function limiteOk(env) {
@@ -569,6 +974,7 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'POST') {
     const c = await conversa(env, r[1]);
     const b = await corpo(req);
+    const modo = modoEnvio(b);
     const texto = str(b.texto, MAX_TEXTO + 1).trim();
     const anexos = await anexosDaConversa(env, c.id, b.anexos);
     if (!texto && !anexos.length) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
@@ -577,18 +983,18 @@ export async function hermesRoute(req, env, url) {
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const pref = aplicarPref(await lerPref(env));
-    const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: c.id, instructions: instrucoes(c.id, anexos, pref.linha), ...pref.corpo }) });
+    const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: c.id, instructions: instrucoes(c.id, anexos, pref.linha, modo), ...pref.corpo }) });
     const runId = run && run.run_id;
     if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
     const now = Date.now();
     // início do que foi mandado (com os marcadores): o app mostra na fila e acha a mensagem no histórico
     const resumo = str(input.replace(/\s+/g, ' '), 200);
-    await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo) VALUES (?, ?, ?, ?, ?, ?)').bind(runId, c.id, now, resumo, str(run.status || 'started', 30), pref.corpo.model || null).run();
+    await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, c.id, now, resumo, str(run.status || 'started', 30), pref.corpo.model || null, modo).run();
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
     else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
     await env.DB.prepare('DELETE FROM hermes_runs WHERE created < ?').bind(now - 7 * 864e5).run();
-    return json({ run_id: runId, status: run.status || 'started' }, 202);
+    return json({ run_id: runId, status: run.status || 'started', modo }, 202);
   }
 
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)$/);
@@ -598,7 +1004,7 @@ export async function hermesRoute(req, env, url) {
     const st = str(s.status, 30).toLowerCase();
     let custo = null;
     if (TERMINAIS.has(st)) {
-      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = COALESCE(fim, ?) WHERE run_id = ?').bind(st, Date.now(), e.run_id).run();
+      await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), e.run_id).run();
       await guardarUso(env, e.run_id, s);
       const mod = await env.DB.prepare('SELECT modelo FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
       custo = custoUSD((mod && mod.modelo) || MODELO_PADRAO, s.usage);
@@ -642,7 +1048,10 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/parar$/);
   if (r && m === 'POST') {
     const e = await execucao(env, r[1]);
+    // Desarma YOLO antes de qualquer chamada ao gateway, mas continua enviando /stop mesmo com claim ativo
+    await env.DB.prepare("UPDATE hermes_runs SET modo = 'smart' WHERE run_id = ? AND modo = 'yolo' AND fim IS NULL").bind(e.run_id).run();
     await hjson(env, '/v1/runs/' + e.run_id + '/stop', { method: 'POST', body: '{}' });
+    await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind('cancelled', Date.now(), e.run_id).run();
     return json({ ok: true });
   }
 
@@ -652,26 +1061,72 @@ export async function hermesRoute(req, env, url) {
     const b = await corpo(req, 4096);
     // pelo app só dá para aprovar uma vez ou negar: "sempre" fica restrito ao computador
     if (b.escolha !== 'once' && b.escolha !== 'deny') throw new HttpError(400, 'bad_request', 'Escolha inválida.');
-    const pedido = b.request_id != null ? str(b.request_id, 256) : '';
-    // O Hermes atual (session authority) só aceita {request_id, execution_generation, choice}, com o
-    // request_id = prompt_id do pedido pendente na execução. Busca os dois na própria execução.
-    const s = await hjson(env, '/v1/runs/' + e.run_id);
-    let body = { choice: b.escolha };
-    if (Array.isArray(s.pending_controls)) {
-      const pend = s.pending_controls.filter(x => x && x.kind === 'approval' && typeof x.prompt_id === 'string');
-      const alvo = pend.find(x => x.prompt_id === pedido) || (pend.length === 1 ? pend[0] : null);
-      if (!alvo) throw new HttpError(409, 'approval_not_pending', pend.length ? 'Há mais de um pedido; atualize a conversa e tente de novo.' : 'Esse pedido já expirou ou já foi respondido.');
-      const ger = Number.isInteger(alvo.execution_generation) ? alvo.execution_generation : s.execution_generation;
-      body = { request_id: alvo.prompt_id, execution_generation: ger, choice: b.escolha };
-    } else if (pedido) body.request_id = pedido;
-    const ra = await hfetch(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
-    if (ra.status === 404 || ra.status === 409) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
-    if (!ra.ok) {
-      const det = await ra.json().catch(() => ({}));
-      const cod = det && det.error && det.error.code ? ' ' + str(det.error.code, 40) : '';
-      throw new HttpError(502, 'hermes_error', 'O Hermes recusou a aprovação (' + ra.status + cod + ').');
+    const pedido = b.request_id != null ? str(b.request_id, 256).trim() : '';
+
+    const agoraClaim = Date.now();
+    const chaveClaim = novaChaveClaim('dono');
+    const claim = await tomarClaimDono(env, e.run_id, e.conv_id, b.escolha, chaveClaim, agoraClaim);
+    if (!claim.ok) {
+      if (b.escolha === 'deny') {
+        await env.DB.prepare("UPDATE hermes_runs SET modo = 'smart' WHERE run_id = ? AND modo = 'yolo' AND fim IS NULL").bind(e.run_id).run();
+      }
+      if (claim.encerrado) {
+        throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+      }
+      if (b.escolha === 'deny') {
+        throw new HttpError(409, 'approval_in_progress', 'Já existe uma decisão em andamento para esta execução; o modo automático foi desativado para os próximos pedidos, mas não é possível desfazer o pedido já em curso.');
+      }
+      throw new HttpError(409, 'approval_in_progress', 'Já existe uma decisão em andamento para esta execução. Aguarde um instante e atualize a conversa.');
     }
-    return json({ ok: true });
+
+    try {
+      // O Hermes atual (session authority) só aceita {request_id, execution_generation, choice}, com o
+      // request_id = prompt_id do pedido pendente na execução. Busca os dois na própria execução.
+      const s = await hjson(env, '/v1/runs/' + e.run_id);
+      if (s.run_id != null && s.run_id !== e.run_id) throw new HttpError(409, 'approval_not_pending', 'Essa execução mudou; atualize a conversa.');
+      if (s.session_id != null && s.session_id !== e.conv_id) throw new HttpError(409, 'approval_not_pending', 'Essa execução não pertence a esta conversa.');
+      const st = str(s.status, 30).trim().toLowerCase();
+      if (TERMINAIS.has(st)) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+      let body = { choice: b.escolha };
+      if (Array.isArray(s.pending_controls)) {
+        const pend = s.pending_controls.filter(x => x && typeof x === 'object' && x.kind === 'approval' && promptIdValido(x.prompt_id));
+        // Se o app mandou um id real de pedido (e não o provisório req-N do SSE), exige correspondência exata
+        // para não confundir um pedido vencido com um pedido novo da mesma execução.
+        const provisorio = !pedido || /^req-\d+$/.test(pedido);
+        const alvo = pend.find(x => x.prompt_id === pedido) || (provisorio && pend.length === 1 ? pend[0] : null);
+        if (!alvo) {
+          throw new HttpError(409, 'approval_not_pending',
+            provisorio && pend.length > 1
+              ? 'Há mais de um pedido; atualize a conversa e tente de novo.'
+              : 'Esse pedido já expirou ou já foi respondido.');
+        }
+        if (alvo.run_id != null && alvo.run_id !== e.run_id) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+        if (alvo.session_id != null && alvo.session_id !== e.conv_id) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+        const ger = geracaoControle(alvo, s);
+        if (ger === null) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou está incompleto.');
+        if (b.execution_generation != null && b.execution_generation !== ger) {
+          throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+        }
+        body = { request_id: alvo.prompt_id, execution_generation: ger, choice: b.escolha };
+      } else if (pedido) body.request_id = pedido;
+      const vigente = await env.DB.prepare(
+        'SELECT fim, escolha_claim, escolha_ate FROM hermes_runs WHERE run_id = ? AND conv_id = ?'
+      ).bind(e.run_id, e.conv_id).first();
+      const agoraEnvio = Date.now();
+      if (!vigente || vigente.fim != null || vigente.escolha_claim !== chaveClaim || !Number.isFinite(vigente.escolha_ate) || vigente.escolha_ate <= agoraEnvio) {
+        throw new HttpError(409, 'approval_in_progress', 'A decisão expirou ou foi substituída por outra em andamento. Atualize a conversa.');
+      }
+      const ra = await hfetch(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+      if (ra.status === 404 || ra.status === 409) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
+      if (!ra.ok) {
+        const det = await ra.json().catch(() => ({}));
+        const cod = det && det.error && det.error.code ? ' ' + str(det.error.code, 40) : '';
+        throw new HttpError(502, 'hermes_error', 'O Hermes recusou a aprovação (' + ra.status + cod + ').');
+      }
+      return json({ ok: true });
+    } finally {
+      await liberarClaimEscolha(env, e.run_id, chaveClaim);
+    }
   }
 
   const ra = await arquivosDono(req, env, url, conversa);

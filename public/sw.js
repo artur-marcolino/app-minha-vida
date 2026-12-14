@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v36';
+const V = 'mv-v37';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
@@ -110,4 +110,59 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(font(e, req));
+});
+
+// Avisos push da Estela: mensagem genérica sem conteúdo pessoal, agrupada por run.
+const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
+const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
+const validConv = v => typeof v === 'string' && ID_CONVERSA.test(v);
+const validRun = v => typeof v === 'string' && ID_RUN.test(v);
+
+self.addEventListener('push', e => {
+  let payload = null;
+  if (e.data) {
+    try { payload = e.data.json(); } catch { payload = null; }
+  }
+  const conversa = payload && validConv(payload.conversa) ? payload.conversa : null;
+  const run = payload && validRun(payload.run) ? payload.run : null;
+  const tag = run ? 'estela-run-' + run : (conversa ? 'estela-conv-' + conversa : 'estela-aviso');
+  e.waitUntil(self.registration.showNotification('Estela', {
+    body: 'Uma resposta ficou pronta.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag,
+    renotify: false,
+    data: { conversa, run },
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const d = e.notification && e.notification.data && typeof e.notification.data === 'object' ? e.notification.data : {};
+  const conversa = validConv(d.conversa) ? d.conversa : null;
+  const run = validRun(d.run) ? d.run : null;
+  const destino = conversa ? '/?conversa=' + encodeURIComponent(conversa) + '#hermes' : '/#hermes';
+
+  e.waitUntil((async () => {
+    const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const mesmas = lista.filter(c => {
+      try {
+        const u = new URL(c.url);
+        return u.origin === self.location.origin && u.pathname === '/';
+      } catch {
+        return false;
+      }
+    });
+    const alvo = mesmas.find(c => c.focused) || mesmas.find(c => c.visibilityState === 'visible') || mesmas[0] || null;
+    if (alvo) {
+      try { if ('focus' in alvo) await alvo.focus(); } catch {}
+      try {
+        alvo.postMessage({ type: 'estela:abrir-conversa', conversa, run });
+        return;
+      } catch {}
+    }
+    if (self.clients.openWindow) {
+      await self.clients.openWindow(destino);
+    }
+  })());
 });

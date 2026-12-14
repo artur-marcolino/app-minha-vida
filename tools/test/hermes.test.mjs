@@ -24,10 +24,36 @@ function fakeDb() {
           if (s.startsWith("SELECT v FROM kv WHERE k = 'hermes_pref'")) return t.kv.get('hermes_pref') || null;
           if (s.startsWith('SELECT modelo FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
           if (s.startsWith('SELECT created FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT fim, escolha_claim, escolha_ate FROM hermes_runs WHERE run_id')) {
+            const row = t.runs.get(a[0]);
+            return row && row.conv_id === a[1]
+              ? { fim: row.fim ?? null, escolha_claim: row.escolha_claim ?? null, escolha_ate: row.escolha_ate ?? null }
+              : null;
+          }
+          if (s.includes('FROM hermes_runs r LEFT JOIN hermes_conv c')) {
+            const row = t.runs.get(a[0]);
+            if (!row || row.conv_id !== a[1]) return null;
+            return {
+              ...row,
+              fim: row.fim ?? null,
+              escolha_claim: row.escolha_claim ?? null,
+              escolha_ate: row.escolha_ate ?? null,
+              conv_existente: t.conv.has(row.conv_id) ? row.conv_id : null,
+            };
+          }
           return null;
         },
         async all() {
           if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv ORDER BY')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
+          if (s.includes('FROM hermes_runs r LEFT JOIN hermes_conv c')) {
+            return {
+              results: [...t.runs.values()]
+                .filter(r => r.fim == null && r.created > a[0])
+                .sort((x, y) => x.created - y.created)
+                .slice(0, a[1])
+                .map(r => ({ ...r, conv_existente: t.conv.has(r.conv_id) ? r.conv_id : null })),
+            };
+          }
           if (s.includes('FROM hermes_runs WHERE conv_id = ? AND fim IS NULL')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && !r.fim && r.created > a[1]).sort((x, y) => x.created - y.created) };
           if (s.includes('FROM hermes_runs WHERE fim IS NULL')) return { results: [...t.runs.values()].filter(r => !r.fim && r.created > a[0]) };
           if (s.startsWith('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND uso IS NULL')) return { results: [...t.runs.values()].filter(r => r.conv_id === a[0] && r.uso == null && r.created > a[1]).sort((x, y) => x.created - y.created) };
@@ -39,10 +65,41 @@ function fakeDb() {
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
-          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], modelo: a[5] ?? null, fim: null });
-          else if (s.startsWith('UPDATE hermes_runs SET uso = ?')) t.runs.get(a[1]).uso = a[0];
-          else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) Object.assign(t.runs.get(a[2]), { status: a[0], fim: t.runs.get(a[2]).fim || a[1] });
-          else if (s.startsWith('UPDATE hermes_runs SET status = ? WHERE')) t.runs.get(a[1]).status = a[0];
+          else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], modelo: a[5] ?? null, modo: a[6] ?? 'smart', fim: null, escolha_claim: null, escolha_ate: null });
+          else if (s.startsWith('UPDATE hermes_runs SET uso = ?')) { const row = t.runs.get(a[1]); if (row && (!s.includes('uso IS NULL') || row.uso == null)) row.uso = a[0]; }
+          else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) { const row = t.runs.get(a[2]); if (row && row.fim == null) Object.assign(row, { status: a[0], fim: a[1] }); }
+          else if (s.startsWith('UPDATE hermes_runs SET status = ? WHERE')) { const row = t.runs.get(a[1]); if (row && (!s.includes('fim IS NULL') || row.fim == null)) row.status = a[0]; }
+          else if (s.startsWith('UPDATE hermes_runs SET escolha_claim = NULL, escolha_ate = NULL')) {
+            const row = t.runs.get(a[0]);
+            if (row && row.escolha_claim === a[1]) {
+              row.escolha_claim = null;
+              row.escolha_ate = null;
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          else if (s.startsWith('UPDATE hermes_runs SET escolha_claim = ?, escolha_ate = ?')) {
+            const isCron = s.includes("AND modo = 'yolo'");
+            const isDeny = s.includes("modo = CASE WHEN modo = 'yolo' THEN 'smart' ELSE modo END");
+            const [chave, ate, runId, convId] = a;
+            const agora = isCron ? a[6] : a[4];
+            const row = t.runs.get(runId);
+            const convOk = !s.includes('EXISTS (SELECT 1 FROM hermes_conv') || t.conv.has(convId);
+            const livre = row && (row.escolha_claim == null || row.escolha_ate == null || row.escolha_ate <= agora);
+            const yoloOk = !isCron || (row && row.modo === 'yolo' && row.created > 0 && row.created >= a[4] && row.created <= a[5]);
+            if (row && row.conv_id === convId && row.fim == null && convOk && livre && yoloOk) {
+              row.escolha_claim = chave;
+              row.escolha_ate = ate;
+              if (isDeny && row.modo === 'yolo') row.modo = 'smart';
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          else if (s.startsWith("UPDATE hermes_runs SET modo = 'smart'")) {
+            const row = t.runs.get(a[0]);
+            if (row && row.modo === 'yolo' && row.fim == null) { row.modo = 'smart'; return { meta: { changes: 1 } }; }
+            return { meta: { changes: 0 } };
+          }
           else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
           else if (s.startsWith('INSERT INTO kv')) t.kv.set(s.includes("'hermes_pref'") ? 'hermes_pref' : 'hermes_uso', { v: a[0], at: a[1] });
@@ -152,7 +209,9 @@ test('criar conversa, mandar mensagem, acompanhar e aprovar', async () => {
   assert.deepEqual(HERMES.calls.find(x => x.p === '/api/sessions').body, {});
   const e = await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'Resuma meu dia' }) });
   assert.equal(e.status, 202);
-  const { run_id } = await e.json();
+  const { run_id, modo } = await e.json();
+  assert.equal(modo, 'smart');
+  assert.equal(DB.t.runs.get(run_id).modo, 'smart');
   assert.equal(DB.t.conv.get(c.id).title, 'Resuma meu dia');
   const ev = await go('/api/hermes/execucoes/' + run_id + '/eventos', { headers: { 'last-event-id': '3' } });
   assert.equal(ev.headers.get('content-type'), 'text/event-stream; charset=utf-8');
@@ -169,7 +228,12 @@ test('aprovação no Hermes com session authority usa prompt_id e execution_gene
   const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
   const { run_id } = await (await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) })).json();
   HERMES.runPend[run_id] = [{ kind: 'approval', prompt_id: 'p_abc', execution_generation: 2, command: 'rm x', choices: ['once', 'deny'] }];
-  // o app pode ter um id diferente (ex.: o do evento SSE ou um provisório): o servidor usa o pedido pendente
+  // pedido vencido (id real diferente do pendente atual): não confunde com o pedido novo
+  const n0 = HERMES.calls.length;
+  const old = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'p_antigo' }) });
+  assert.equal(old.status, 409);
+  assert.ok(!HERMES.calls.slice(n0).some(x => x.p.endsWith('/approval')));
+  // o app pode ter um id provisório (req-0, quando o SSE não mandou id): o servidor usa o único pedido pendente
   const ap = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'req-0' }) });
   assert.equal(ap.status, 200);
   assert.deepEqual(HERMES.calls.at(-1).body, { request_id: 'p_abc', execution_generation: 2, choice: 'once' });
@@ -379,4 +443,50 @@ test('fila: computador desligado mantém o último estado conhecido', async () =
   const ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
   assert.equal(ex.length, 1);
   assert.equal(ex[0].offline, true);
+});
+
+test('fakeDb: aprovação serializa claim concorrente com 409, libera no finally e execucoesAbertas rebaixa yolo expirado', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const { run_id } = await (await go('/api/hermes/conversas/' + c.id + '/enviar', {
+    method: 'POST',
+    body: JSON.stringify({ texto: 'tarefa', modo: 'yolo', confirmarYolo: true }),
+  })).json();
+  HERMES.runPend[run_id] = [{ kind: 'approval', prompt_id: 'p_1', execution_generation: 2, choices: ['once', 'deny'] }];
+
+  // Bloqueia a primeira chamada de aprovação enquanto uma segunda concorrente chega
+  let entrou;
+  const noApproval = new Promise(res => { entrou = res; });
+  let liberar;
+  const pausa = new Promise(res => { liberar = res; });
+  const origFetch = HERMES.fetch.bind(HERMES);
+  HERMES.fetch = async (u, init) => {
+    if (new URL(u).pathname.endsWith('/approval')) {
+      entrou();
+      await pausa;
+    }
+    return origFetch(u, init);
+  };
+
+  const p1 = go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'once', request_id: 'p_1' }) });
+  await noApproval;
+  assert.ok(DB.t.runs.get(run_id).escolha_claim);
+
+  // Segunda decisão concorrente recebe 409 e, por ser deny, desarma YOLO para os próximos pedidos
+  const p2 = await go('/api/hermes/execucoes/' + run_id + '/aprovacao', { method: 'POST', body: JSON.stringify({ escolha: 'deny', request_id: 'p_1' }) });
+  assert.equal(p2.status, 409);
+  assert.equal(DB.t.runs.get(run_id).modo, 'smart');
+
+  liberar();
+  assert.equal((await p1).status, 200);
+  assert.equal(DB.t.runs.get(run_id).escolha_claim, null);
+  assert.equal(DB.t.runs.get(run_id).escolha_ate, null);
+
+  // YOLO expirado (> 2h) aparece como smart em /execucoes
+  DB.t.runs.get(run_id).modo = 'yolo';
+  DB.t.runs.get(run_id).created = Date.now() - (2 * 3600e3 + 60e3);
+  const ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].modo, 'smart');
 });

@@ -1,0 +1,2827 @@
+/* Estela · redesign das 7 áreas: Agenda, Tarefas, Notas, Finanças, Hábitos, Estudos e ZZZ.
+   Carregado após estela.css; escopado estritamente às áreas e folhas próprias (sem afetar shell, Hoje ou chat). */
+
+/* ==========================================================================
+   0. FUNDAÇÃO COMPARTILHADA DAS 7 ÁREAS (tipografia, controles, paletas)
+   ========================================================================== */
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) {
+  --es-ok: var(--es-sucesso, #56dcab);
+  --es-on-acc: var(--es-contraste, var(--c-fundo));
+  --es-line-soft: color-mix(in oklab, var(--c-linha) 72%, transparent);
+  --es-hover: color-mix(in oklab, var(--c-sup2) 65%, transparent);
+}
+
+:is(.stdy, .zag-page, .hdet, .invd, .sdk) {
+  --es-ok: var(--es-sucesso, #56dcab);
+  --es-on-acc: var(--es-contraste, var(--c-fundo));
+  --es-line-soft: color-mix(in oklab, var(--c-linha) 72%, transparent);
+  --es-hover: color-mix(in oklab, var(--c-sup2) 65%, transparent);
+}
+
+html[data-theme=light] :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .stdy, .zag-page, .hdet, .invd, .sdk) {
+  --es-ok: var(--es-sucesso, #167a58);
+  --es-on-acc: var(--es-contraste, #ffffff);
+  --es-shadow-sm: 0 1px 2px rgb(15 23 41 / .05), 0 4px 12px rgb(15 23 41 / .03);
+}
+
+/* Títulos de página em Newsreader 500 (28–36px) */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) :is(h1, .ph h1) {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(29px, 3.8vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--c-texto);
+  margin: 0;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) :is(.sub, .limpo-sub) {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--c-texto2);
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) .ph {
+  margin: 4px 0 22px;
+  align-items: flex-end;
+  gap: 10px 16px;
+}
+
+/* Cabeçalhos de seção fortes em Newsreader 500 (20–24px) */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) :is(.limpo-sec-h, .hj-sec-h h2, .ch h2),
+:is(.hab-page, .est-page, .zzz-page) :is(.hab-h2, .est-h2, .zzz-h2, .zzz-sec-title, .ch h2) {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(20px, 2.2vw, 22px);
+  line-height: 1.22;
+  letter-spacing: -.015em;
+  color: var(--c-texto);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) .limpo-sec-h.late {
+  color: var(--c-atraso);
+}
+
+/* Textos de item e metadados (Instrument Sans 15–17, mínimo 13 rótulos) */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) .ttl {
+  font-family: var(--f-ui);
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--c-texto);
+  line-height: 1.35;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) .meta {
+  font-size: max(13px, var(--t-meta));
+  color: var(--c-texto2);
+  line-height: 1.4;
+}
+
+/* Estados vazios em serifa calma */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page) :is(.limpo-empty, .empty) {
+  font-family: var(--f-serifa);
+  font-weight: 400;
+  font-size: 17px;
+  color: var(--c-texto2);
+  line-height: 1.5;
+}
+
+/* Botões nas 7 áreas: contraste garantido no claro e escuro, alvo >= 44px */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn,
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) .limpo-act-btn {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-sup);
+  color: var(--c-texto);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), color .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.pri {
+  background: var(--c-ouro);
+  border-color: transparent;
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.danger {
+  color: var(--c-atraso);
+  border-color: color-mix(in oklab, var(--c-atraso) 38%, var(--c-linha));
+}
+
+@media (hover: hover) {
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn:not([disabled]):not(.pri):hover,
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) .limpo-act-btn:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.pri:not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-ouro) 88%, var(--c-texto));
+    border-color: transparent;
+  }
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) .hj-act {
+  color: var(--c-ouro);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas) .hj-act:hover {
+    color: var(--c-ouro);
+    background: color-mix(in oklab, var(--c-ouro) 11%, transparent);
+  }
+}
+
+/* Campos e seletores com contraste consistente no tema claro e escuro */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) :is(input[type=text], input[type=search], input[type=number], input[type=date], input[type=time], select, textarea) {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+  box-shadow: none;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) :is(input[type=text], input[type=search], input[type=number], input[type=date], input[type=time], select, textarea)::placeholder {
+  color: var(--c-texto2);
+  opacity: .8;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) :is(input[type=text], input[type=search], input[type=number], input[type=date], input[type=time], select, textarea):focus {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 16%, transparent);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) select option {
+  background: var(--c-sup);
+  color: var(--c-texto);
+}
+
+/* Checks animados (Agenda, Tarefas, Finanças) — estado concluído em --es-sucesso */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .ck-ring {
+  stroke: var(--c-tom);
+  stroke-width: 1.7;
+  transition: fill 200ms var(--ease-out), stroke 200ms var(--ease-out);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .ck-tick {
+  stroke: var(--es-on-acc);
+  stroke-width: 2.2;
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .row-task:has(.prio-dot, .tk-due.late):not(.done) .ck-ring,
+:is(.limpo-agenda, .limpo-financas) .row-bill:has(.bl-st.late):not(.done) .ck-ring {
+  stroke: var(--c-atraso);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) :is(.ck-wrap .ck:checked+.ck-ui, .row.done .ck-wrap .ck-ui) .ck-ring {
+  fill: var(--es-ok);
+  stroke: var(--es-ok);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .ck-wrap .ck:checked+.ck-ui {
+  animation: es-check-pop 240ms var(--ease-out);
+}
+
+@keyframes es-check-pop {
+  0% { transform: scale(.86); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .row.done .ttl {
+  color: var(--c-texto2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--c-texto2) 55%, transparent);
+}
+
+/* Swipe feedback com contraste nas duas paletas */
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .swbg {
+  background: var(--c-sup2);
+  color: var(--c-texto2);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .swbg.on-r {
+  background: color-mix(in oklab, var(--es-ok) 18%, var(--c-sup));
+  color: var(--es-ok);
+}
+
+:is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .swbg.on-l {
+  background: color-mix(in oklab, var(--c-atraso) 18%, var(--c-sup));
+  color: var(--c-atraso);
+}
+
+/* Gráficos SVG e tooltips adaptados para claro e escuro */
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cg {
+  stroke: var(--c-linha);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cy,
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cxl {
+  fill: var(--c-texto2);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cref {
+  stroke: var(--c-tom);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cl {
+  fill: var(--c-texto2);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cv {
+  fill: var(--c-texto);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cx {
+  stroke: var(--c-tom);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cm,
+:is(.hab-page, .est-page, .hdet, .invd) .chart .cdot {
+  stroke: var(--c-fundo);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .ctip,
+:is(.hab-page, .est-page) .htip {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+  box-shadow: 0 8px 24px rgb(0 0 0 / .22);
+}
+
+html[data-theme=light] :is(.hab-page, .est-page, .hdet, .invd) .chart .ctip,
+html[data-theme=light] :is(.hab-page, .est-page) .htip {
+  box-shadow: 0 6px 20px rgb(15 23 41 / .12);
+}
+
+:is(.hab-page, .est-page, .hdet, .invd) .chart .ctip b {
+  color: var(--c-texto);
+}
+
+/* ==========================================================================
+   1. AGENDA (.limpo-agenda) — linha do tempo com horários alinhados e blocos
+   ========================================================================== */
+
+.limpo-agenda .ag-head {
+  margin: 4px 0 8px;
+}
+
+.limpo-agenda .ag-mes {
+  margin: 0 0 10px;
+}
+
+.limpo-agenda .ag-mes-tog {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+.limpo-agenda .ag-mes[open] .ag-mes-tog {
+  color: var(--c-texto);
+}
+
+/* Faixa semanal de 7 dias com pílula selecionada de alto contraste */
+.limpo-agenda .ag-wk {
+  gap: 4px;
+  padding-bottom: 14px;
+  margin: 0 0 22px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.limpo-agenda .ag-wday {
+  min-height: 70px;
+  padding: 7px 2px;
+  border-radius: 14px;
+  gap: 4px;
+  transition: background .18s var(--ease-out), color .18s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.limpo-agenda .ag-wd {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+.limpo-agenda .ag-wn {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  .limpo-agenda .ag-wday:not(.sel):hover {
+    background: var(--c-sup);
+  }
+  .limpo-agenda .ag-wday:not(.sel):hover .ag-wn {
+    background: transparent;
+  }
+}
+
+.limpo-agenda .ag-wday.today:not(.sel) {
+  background: color-mix(in oklab, var(--c-ouro) 10%, transparent);
+}
+
+.limpo-agenda .ag-wday.today:not(.sel) .ag-wd,
+.limpo-agenda .ag-wday.today:not(.sel) .ag-wn {
+  color: var(--c-ouro);
+  box-shadow: none;
+}
+
+.limpo-agenda .ag-wday.sel,
+.limpo-agenda .ag-wday.sel:hover,
+.limpo-agenda .ag-wday.today.sel {
+  background: var(--c-ouro);
+}
+
+.limpo-agenda .ag-wday.sel .ag-wd,
+.limpo-agenda .ag-wday.sel .ag-wn,
+.limpo-agenda .ag-wday.today.sel .ag-wn {
+  background: transparent;
+  box-shadow: none;
+  color: var(--es-on-acc);
+  font-weight: 700;
+}
+
+.limpo-agenda .ag-wdot {
+  width: 5px;
+  height: 5px;
+}
+
+.limpo-agenda .ag-wdot.on {
+  background: var(--c-ouro);
+}
+
+.limpo-agenda .ag-wday.sel .ag-wdot.on,
+.limpo-agenda .ag-wday.today.sel .ag-wdot.on {
+  background: var(--es-on-acc);
+}
+
+/* Calendário do mês */
+.limpo-agenda .ag-cal-box {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.limpo-agenda .ag-cal-box .monthnav b {
+  font-family: var(--f-serifa);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+.limpo-agenda .ag-cal-box .day {
+  border-radius: 12px;
+  transition: background .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.limpo-agenda .ag-cal-box .day.sel,
+.limpo-agenda .ag-cal-box .day.sel:hover {
+  background: var(--c-ouro);
+}
+
+.limpo-agenda .ag-cal-box .day.sel .num,
+.limpo-agenda .ag-cal-box .day.today.sel .num {
+  color: var(--es-on-acc);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.limpo-agenda .ag-cal-box .day.sel .dots i {
+  background: var(--es-on-acc);
+}
+
+.limpo-agenda .ag-cal-box .day.sel .dots i.gg {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.2px var(--es-on-acc);
+}
+
+.limpo-agenda .ag-cal-box .dots i { background: var(--c-ouro); }
+.limpo-agenda .ag-cal-box .dots i.tk { background: var(--c-atraso); }
+.limpo-agenda .ag-cal-box .dots i.bl { background: var(--es-ok); }
+.limpo-agenda .ag-cal-box .legend .lg-ev { background: var(--c-ouro); }
+.limpo-agenda .ag-cal-box .legend .lg-tk { background: var(--c-atraso); }
+.limpo-agenda .ag-cal-box .legend .lg-bl { background: var(--es-ok); }
+
+/* Aviso Google Agenda discreto */
+.limpo-agenda .gbar .warn {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+/* Cabeçalho do dia e linha do tempo estruturada */
+.limpo-agenda .ag-day-h {
+  margin: 0 0 14px;
+}
+
+.limpo-agenda .daypanel .tl {
+  gap: 10px;
+}
+
+.limpo-agenda .daypanel .tl > li {
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  padding: 0;
+  border-radius: 0;
+}
+
+.limpo-agenda .daypanel .tl .t {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.limpo-agenda .daypanel .tl .t.ad {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+.limpo-agenda .daypanel .tl .t.now {
+  color: var(--c-ouro);
+  font-weight: 700;
+}
+
+.limpo-agenda .daypanel .tl > li > .link,
+.limpo-agenda .daypanel .tl > li > .tl-static {
+  min-height: 54px;
+  padding: 12px 15px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-shadow-sm, none);
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .limpo-agenda .daypanel .tl > li > .link:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+}
+
+.limpo-agenda .daypanel .tl > li:has(.t.now) > :is(.link, .tl-static) {
+  border-color: color-mix(in oklab, var(--c-ouro) 55%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-ouro) 7%, var(--c-sup));
+  box-shadow: inset 3px 0 0 var(--c-ouro), var(--es-shadow-sm, 0 0 0 transparent);
+}
+
+.limpo-agenda .daypanel .tl > li > .link .ttl,
+.limpo-agenda .daypanel .tl > li > .tl-static .ttl {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+/* Linha indicadora de "Agora" */
+.limpo-agenda .daypanel .tl > li.tl-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.limpo-agenda .tl-now-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 22%, transparent);
+}
+
+.limpo-agenda .tl-now-txt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ouro);
+}
+
+.limpo-agenda .tl-now-line {
+  height: 1.5px;
+  background: color-mix(in oklab, var(--c-ouro) 48%, var(--c-linha));
+}
+
+/* Tarefas e Contas no dia selecionado */
+.limpo-agenda .daypanel .limpo-sec-h {
+  margin: 26px 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.limpo-agenda .daypanel .ag-day-h {
+  margin: 0 0 14px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.limpo-agenda .daypanel .limpo-list > .sw {
+  border-bottom: 1px solid var(--es-line-soft);
+  border-radius: 0;
+}
+
+.limpo-agenda .daypanel .limpo-list > .sw:last-child {
+  border-bottom: 0;
+}
+
+/* Botão Marcar neste dia */
+.limpo-agenda .ag-add {
+  margin: 18px 0 0;
+  padding: 0 16px;
+  border: 1px dashed var(--c-tom);
+  border-radius: 12px;
+  color: var(--c-texto2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .limpo-agenda .ag-add:hover {
+    border-color: var(--c-ouro);
+    color: var(--c-ouro);
+    background: color-mix(in oklab, var(--c-ouro) 7%, transparent);
+  }
+}
+
+/* Próximos dias: hierarquia mais leve que o dia ativo */
+.limpo-agenda .ag-upcoming {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--c-linha);
+  gap: 24px;
+}
+
+.limpo-agenda .ag-up-sec .limpo-sec-h {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.limpo-agenda .ag-up-sec .tl {
+  gap: 2px;
+}
+
+.limpo-agenda .ag-up-sec .tl > li {
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--es-line-soft);
+  border-radius: 0;
+}
+
+.limpo-agenda .ag-up-sec .tl > li:last-child {
+  border-bottom: 0;
+}
+
+.limpo-agenda .ag-up-sec .tl .t {
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+/* ==========================================================================
+   2. TAREFAS (.limpo-tarefas) — grupos por prazo, títulos grandes, feitos
+   ========================================================================== */
+
+/* Filtro segmentado no topo */
+.limpo-tarefas .tk-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 18px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 14px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.limpo-tarefas .limpo-pill {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-texto2);
+  transition: background .18s var(--ease-out), color .18s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.limpo-tarefas .limpo-pill[aria-pressed=true] {
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.limpo-tarefas .limpo-pill:active {
+  transform: scale(.98);
+}
+
+/* Entrada rápida destacada */
+.limpo-tarefas .tk-qa-box {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 16px;
+  padding: 5px 6px 5px 16px;
+  margin-bottom: 8px;
+  box-shadow: var(--es-shadow-sm, none);
+  transition: border-color .16s var(--ease-out), box-shadow .16s var(--ease-out);
+}
+
+.limpo-tarefas .tk-qa-box:focus-within {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 14%, transparent);
+}
+
+.limpo-tarefas .tk-qa input[type=text] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.limpo-tarefas .tk-qa input[type=text]:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.limpo-tarefas .tk-qa-btn {
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  border-radius: 12px;
+  transition: background .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .limpo-tarefas .tk-qa-btn:hover {
+    color: var(--es-on-acc);
+    background: color-mix(in oklab, var(--c-ouro) 88%, var(--c-texto));
+  }
+}
+
+.limpo-tarefas .tk-qa-btn:active {
+  transform: scale(.94);
+}
+
+/* Grupos por prazo: Atrasadas em superfície dedicada; demais com títulos grandes e divisórias */
+.limpo-tarefas .tk-grp-sec {
+  margin-top: 26px;
+}
+
+.limpo-tarefas .tk-grp-sec .limpo-sec-h {
+  margin: 0 0 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) {
+  margin-top: 20px;
+  padding: 14px 16px 8px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--c-atraso) 7%, var(--c-sup));
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 34%, var(--c-linha));
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .limpo-sec-h.late {
+  border-bottom-color: color-mix(in oklab, var(--c-atraso) 24%, var(--c-linha));
+}
+
+.limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw {
+  margin-inline: -6px;
+}
+
+.limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw > .row {
+  padding-inline: 6px;
+}
+
+.limpo-tarefas .limpo-list {
+  gap: 0;
+}
+
+.limpo-tarefas .limpo-list > .sw {
+  border-bottom: 1px solid var(--es-line-soft);
+  border-radius: 0;
+}
+
+.limpo-tarefas .limpo-list > .sw:last-child {
+  border-bottom: 0;
+}
+
+.limpo-tarefas .row-task {
+  min-height: 52px;
+  padding-block: 10px;
+}
+
+.limpo-tarefas .task-main {
+  gap: 4px 12px;
+}
+
+.limpo-tarefas .task-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  margin-left: auto;
+}
+
+.limpo-tarefas .prio-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.limpo-tarefas .tk-due {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--c-texto2);
+}
+
+.limpo-tarefas .tk-due.late {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--c-atraso) 14%, transparent);
+  color: var(--c-atraso);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (max-width: 520px) {
+  .limpo-tarefas .row-task:has(.tk-due.late) {
+    align-items: flex-start;
+  }
+
+  .limpo-tarefas .row-task:has(.tk-due.late) .ck-wrap {
+    margin-top: -5px;
+  }
+
+  .limpo-tarefas .row-task:has(.tk-due.late) .task-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .limpo-tarefas .row-task:has(.tk-due.late) .task-main .ttl {
+    flex: none;
+    width: 100%;
+  }
+
+  .limpo-tarefas .row-task:has(.tk-due.late) .task-meta {
+    margin-left: 0;
+  }
+}
+
+/* ==========================================================================
+   3. NOTAS (.limpo-notas) — fixadas em destaque, grupos/recentes e editor
+   ========================================================================== */
+
+.limpo-notas .nt-search {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 14px;
+  padding: 0 14px;
+  min-height: 46px;
+  margin-bottom: 14px;
+  box-shadow: var(--es-shadow-sm, none);
+  transition: border-color .16s var(--ease-out), box-shadow .16s var(--ease-out);
+}
+
+.limpo-notas .nt-search:focus-within {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 14%, transparent);
+}
+
+.limpo-notas .nt-search input[type=search] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.limpo-notas .nt-search input[type=search]:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+/* Pílulas de grupos */
+.limpo-notas .ngroups {
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.limpo-notas .ngroups .chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-sup);
+  color: var(--c-texto2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), color .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.limpo-notas .ngroups .chip[aria-pressed=true] {
+  background: var(--c-ouro);
+  border-color: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.limpo-notas .ngroups .chip[aria-pressed=true] .n {
+  color: color-mix(in oklab, var(--es-on-acc) 78%, transparent);
+  font-weight: 500;
+}
+
+.limpo-notas .ngroups .chip[aria-pressed=true] .gdot {
+  box-shadow: 0 0 0 1.5px var(--es-on-acc);
+}
+
+.limpo-notas .ngroups .chip.add {
+  background: transparent;
+  border: 1px dashed var(--c-tom);
+  color: var(--c-texto2);
+}
+
+.limpo-notas .nghead {
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.limpo-notas .nghead b {
+  font-family: var(--f-serifa);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+/* Lista: nota fixada em superfície destacada vs notas recentes com divisórias */
+.limpo-notas .nt-items {
+  gap: 0;
+}
+
+.limpo-notas .nitem {
+  border-radius: 0;
+  padding: 15px 4px;
+  background: transparent;
+  border-bottom: 1px solid var(--es-line-soft);
+  gap: 5px;
+}
+
+.limpo-notas .nitem:last-child {
+  border-bottom: 0;
+}
+
+.limpo-notas .nitem .ttl {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+/* Nota fixada: cartão editorial com borda ouro e título em serifa */
+.limpo-notas .nitem:has(.nt-pin-mark) {
+  background: var(--c-sup);
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 42%, var(--c-linha));
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  box-shadow: inset 0 2px 0 color-mix(in oklab, var(--c-ouro) 55%, transparent), var(--es-shadow-sm, 0 0 0 transparent);
+}
+
+.limpo-notas .nitem:has(.nt-pin-mark) .ttl {
+  font-family: var(--f-serifa);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.24;
+  white-space: normal;
+  overflow: visible;
+}
+
+.limpo-notas .nitem:has(.nt-pin-mark) .nt-prev {
+  -webkit-line-clamp: 3;
+}
+
+.limpo-notas .nt-pin-mark {
+  color: var(--c-ouro);
+}
+
+.limpo-notas .nt-meta {
+  font-size: 13px;
+  color: var(--c-texto2);
+  margin-top: 3px;
+}
+
+@media (min-width: 761px) {
+  .limpo-notas .nitem:not(:has(.nt-pin-mark)) {
+    padding: 13px 12px;
+    border-radius: 12px;
+  }
+  .limpo-notas .nitem:not(:has(.nt-pin-mark)):hover {
+    background: var(--es-hover);
+  }
+  .limpo-notas .nitem[aria-current=true] {
+    background: var(--c-sup);
+    border-radius: 14px;
+    border-color: color-mix(in oklab, var(--c-ouro) 38%, var(--c-linha));
+    box-shadow: inset 3px 0 0 var(--c-ouro);
+  }
+}
+
+/* Editor da nota aberta */
+.limpo-notas .etools {
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.limpo-notas .nt-ic-btn {
+  color: var(--c-texto2);
+}
+
+.limpo-notas .nt-ic-btn.on {
+  background: color-mix(in oklab, var(--c-ouro) 16%, var(--c-sup));
+  color: var(--c-ouro);
+}
+
+.limpo-notas .gsel {
+  background: var(--c-sup2);
+  border: 1px solid var(--c-linha);
+  border-radius: 999px;
+  padding: 0 10px 0 12px;
+  min-height: 44px;
+}
+
+.limpo-notas .gsel select {
+  background: transparent;
+  border: 0;
+  color: var(--c-texto);
+  font-weight: 500;
+}
+
+.limpo-notas .gsel select:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.limpo-notas .editor .title {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(26px, 5vw, 32px);
+  line-height: 1.18;
+  color: var(--c-texto);
+  background: transparent;
+  border: 0;
+  padding: 4px 0 14px;
+}
+
+.limpo-notas .editor textarea {
+  font-family: var(--f-serifa);
+  font-size: 17px;
+  line-height: 1.68;
+  color: var(--c-texto);
+  background: transparent;
+  border: 0;
+}
+
+.limpo-notas .editor :is(.title, textarea):focus {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+@media (min-width: 761px) {
+  .limpo-notas .nt-editor {
+    background: var(--c-sup);
+    border: 1px solid var(--c-linha);
+    border-radius: 20px;
+    padding: 20px 26px 28px;
+    box-shadow: var(--es-shadow-sm, none);
+  }
+}
+
+/* ==========================================================================
+   4. FINANÇAS (.limpo-financas) — saldo em destaque e extrato por dia alinhado
+   ========================================================================== */
+
+.limpo-financas .fn-top {
+  margin: 4px 0 18px;
+}
+
+.limpo-financas .fn-ic-btn {
+  border: 1px solid transparent;
+  color: var(--c-texto2);
+}
+
+.limpo-financas .fn-ic-btn[aria-pressed=true] {
+  background: color-mix(in oklab, var(--c-ouro) 16%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--c-ouro) 40%, transparent);
+  color: var(--c-ouro);
+}
+
+/* Cartão principal do saldo livre do mês */
+.limpo-financas .fn-hero {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 20px;
+  padding: 18px 20px 20px;
+  margin: 0 0 28px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.limpo-financas .fn-mnav {
+  margin: 0 0 10px -10px;
+}
+
+.limpo-financas .fn-mname {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.limpo-financas .fn-big {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(32px, 9vw, 42px);
+  line-height: 1.06;
+  letter-spacing: -.02em;
+  color: var(--c-texto);
+}
+
+.limpo-financas .fn-big.neg {
+  color: var(--c-atraso);
+}
+
+.limpo-financas .fn-big-sub {
+  font-size: 13.5px;
+  color: var(--c-texto2);
+  margin: 6px 0 16px;
+}
+
+/* Barra segmentada do fluxo mensal */
+.limpo-financas .fn-bar {
+  height: 8px;
+  background: var(--c-sup2);
+  gap: 3px;
+  margin-bottom: 16px;
+}
+
+.limpo-financas .fn-b-out {
+  background: color-mix(in oklab, var(--c-texto2) 78%, var(--c-texto));
+}
+
+.limpo-financas .fn-b-pend {
+  background: var(--c-ouro);
+}
+
+.limpo-financas .fn-b-free {
+  background: var(--es-ok);
+}
+
+.limpo-financas .fn-tri {
+  padding-top: 14px;
+  border-top: 1px solid var(--c-linha);
+  gap: 10px;
+}
+
+.limpo-financas .fn-k {
+  font-size: 13px;
+  color: var(--c-texto2);
+}
+
+.limpo-financas .fn-v {
+  font-size: clamp(13px, 3.6vw, 16px);
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.limpo-financas:not(.is-hidden) .fn-tri .fn-stat:first-child .fn-v {
+  color: var(--es-ok);
+}
+
+.limpo-financas:not(.is-hidden) .fn-tri .fn-stat:last-child .fn-v {
+  color: var(--c-ouro);
+}
+
+/* Extrato por dia com faixa de data e valores tabulares alinhados */
+.limpo-financas .fn-day {
+  margin-top: 16px;
+}
+
+.limpo-financas .fn-day-h {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  margin: 0 0 4px;
+  border-radius: 10px;
+  background: var(--c-sup);
+  border: 1px solid var(--es-line-soft);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-texto2);
+}
+
+.limpo-financas .fn-day .limpo-list,
+.limpo-financas .fn-sec .limpo-list {
+  gap: 0;
+}
+
+.limpo-financas .fn-day .limpo-list > .sw,
+.limpo-financas .fn-sec .limpo-list > .sw,
+.limpo-financas .fn-sec .limpo-list > .fn-row-in {
+  border-bottom: 1px solid var(--es-line-soft);
+  border-radius: 0;
+}
+
+.limpo-financas .fn-day .limpo-list > .sw:last-child,
+.limpo-financas .fn-sec .limpo-list > .sw:last-child,
+.limpo-financas .fn-sec .limpo-list > .fn-row-in:last-child {
+  border-bottom: 0;
+}
+
+.limpo-financas .money {
+  font-size: 15.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--c-texto);
+}
+
+.limpo-financas:not(.is-hidden) .money.tx-in {
+  color: var(--es-ok);
+}
+
+.limpo-financas .money.tx-out {
+  color: var(--c-texto);
+}
+
+.limpo-financas .money.tf,
+.limpo-financas .money.paid {
+  color: var(--c-texto2);
+  font-weight: 500;
+}
+
+/* Categorias (Para onde foi) */
+.limpo-financas .fn-bars {
+  gap: 12px;
+}
+
+.limpo-financas .fn-cat-nm {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+.limpo-financas .fn-cat-tr {
+  height: 6px;
+  background: var(--c-sup2);
+}
+
+.limpo-financas .fn-cat-tr i {
+  background: var(--c-ouro);
+}
+
+.limpo-financas .fn-bars .money {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+/* Banco, Faturas e Investimentos */
+.limpo-financas .figs {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.limpo-financas .fig .v {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.limpo-financas .acc {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+.limpo-financas .acc:last-child {
+  border-bottom: 0;
+}
+
+.limpo-financas .acc .k {
+  font-weight: 500;
+}
+
+.limpo-financas .acc .v {
+  font-weight: 600;
+}
+
+/* Folha de detalhe de investimento (.invd) no tema claro/escuro */
+.invd .seg {
+  background: var(--c-sup2);
+  border: 1px solid var(--c-linha);
+  box-shadow: none;
+}
+
+.invd .seg button[aria-pressed=true] {
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  box-shadow: none;
+}
+
+.invd .meta.tip {
+  background: color-mix(in oklab, var(--c-ouro) 11%, var(--c-sup));
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 28%, var(--c-linha));
+  color: var(--c-texto);
+}
+
+/* ==========================================================================
+   5. HÁBITOS (.hab-page e .hdet) — semana em grade e progresso de hoje
+   ========================================================================== */
+
+.hab-page .hab-empty {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 20px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.hab-page .hab-empty-t {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 24px;
+}
+
+.hab-page .hab-empty .chip {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+.hab-page .hab-empty .btn.hab-outline {
+  background: var(--c-ouro);
+  border-color: transparent;
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+/* Progresso de hoje */
+.hab-page .hlist {
+  gap: 0;
+}
+
+.hab-page .hlist h3.hgrp {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 20px;
+  color: var(--c-texto);
+  margin: 22px 0 4px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.hab-page .hlist h3.hgrp:first-child {
+  margin-top: 0;
+}
+
+.hab-page .hck {
+  padding: 13px 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+.hab-page .hck:last-of-type {
+  border-bottom: 0;
+}
+
+.hab-page .hck .ttl {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+.hab-page .hck .meta {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+.hab-page .hck.on .meta {
+  color: var(--es-ok);
+}
+
+/* Pontos e barras de progresso */
+.hab-page .h-dots {
+  gap: 7px;
+}
+
+.hab-page .h-dots i {
+  width: 10px;
+  height: 10px;
+  border-color: var(--c-tom);
+}
+
+.hab-page .h-dots i.on {
+  background: var(--c-ouro);
+  border-color: var(--c-ouro);
+}
+
+.hab-page .h-dots i.on.gold {
+  background: var(--es-ok);
+  border-color: var(--es-ok);
+}
+
+.hab-page .hck .hbar {
+  height: 7px;
+  background: var(--c-sup2);
+}
+
+.hab-page .hck .hbar i {
+  background: var(--c-ouro);
+}
+
+.hab-page .hck .hbar.on i {
+  background: var(--es-ok);
+}
+
+/* Controles de marcar / incrementar (>= 44px) */
+.hab-page .h-step {
+  background: var(--c-sup);
+  border: 1px solid var(--c-tom);
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  .hab-page .h-step:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-ouro);
+    color: var(--c-ouro);
+  }
+}
+
+.hab-page .hck .hq-bool::before {
+  width: 28px;
+  height: 28px;
+  border: 1.8px solid var(--c-tom);
+}
+
+.hab-page .hck .hq-bool.on::before {
+  border-color: var(--es-ok);
+  background: var(--es-ok);
+}
+
+.hab-page .hck .hq-bool .h-chk-ic {
+  width: 15px;
+  height: 15px;
+  color: var(--es-on-acc);
+  stroke-width: 2.4;
+}
+
+.hab-page .hck .hq-done {
+  background: color-mix(in oklab, var(--es-ok) 15%, var(--c-sup));
+  border: 1px solid color-mix(in oklab, var(--es-ok) 45%, transparent);
+  color: var(--es-ok);
+}
+
+.hab-page .h-ring .h-rp {
+  stroke: var(--c-ouro);
+  stroke-width: 2.6;
+}
+
+.hab-page .h-ring .h-rt {
+  stroke-width: 2.6;
+}
+
+.hab-page .h-ring.on .h-rp,
+.hab-page .h-ring .h-rc {
+  stroke: var(--es-ok);
+}
+
+/* Superfície da semana (Últimos 7 dias) com quadrados arredondados */
+.hab-page .hab-week {
+  margin-top: 28px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 20px;
+  padding: 18px 12px 14px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.hab-page .hab-week .hab-h2 {
+  margin: 0 0 14px;
+}
+
+.hab-page .wkg {
+  gap: 8px;
+}
+
+.hab-page .wkr {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+.hab-page .wkr:last-child,
+.hab-page .wkr.wkh {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.hab-page .wkh-sp {
+  display: none;
+}
+
+.hab-page .wkn {
+  min-height: 44px;
+}
+
+.hab-page .wkn .ttl {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+.hab-page .wkcells {
+  grid-template-columns: repeat(7, minmax(32px, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
+.hab-page .wkc {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 0;
+  border-radius: 8px;
+}
+
+.hab-page .wkc.today {
+  background: color-mix(in oklab, var(--c-ouro) 15%, transparent);
+  color: var(--c-ouro);
+  font-weight: 700;
+}
+
+.hab-page .wkg .cell {
+  min-width: 32px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.hab-page .wkg .cell::before {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1.5px solid var(--c-linha);
+  background: var(--c-fundo);
+}
+
+.hab-page .wkg .cell.on::before {
+  background: color-mix(in oklab, var(--es-ok) 18%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--es-ok) 65%, transparent);
+}
+
+.hab-page .wkg .cell.on::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 6px;
+  border-left: 2px solid var(--es-ok);
+  border-bottom: 2px solid var(--es-ok);
+  transform: rotate(-45deg) translate(1px, -1px);
+  background: transparent;
+  clip-path: none;
+}
+
+.hab-page .wkg .cell.on.today::before {
+  background: var(--es-ok);
+  border-color: var(--es-ok);
+}
+
+.hab-page .wkg .cell.on.today::after {
+  border-color: var(--es-on-acc);
+}
+
+.hab-page .wkg .cell.part::before {
+  border-color: var(--c-ouro);
+  background: linear-gradient(to top, color-mix(in oklab, var(--c-ouro) 55%, transparent) calc(var(--p, 50) * 1%), var(--c-fundo) 0);
+}
+
+.hab-page .wkg .cell:is(.off, .pre, .fut)::before {
+  border-style: dashed;
+  border-color: var(--c-linha);
+  background: transparent;
+  opacity: .55;
+}
+
+.hab-page .wkg .cell.today:not(.on)::before {
+  border: 1.8px dashed var(--c-ouro);
+  background: color-mix(in oklab, var(--c-ouro) 8%, var(--c-fundo));
+}
+
+@media (min-width: 560px) {
+  .hab-page .hab-week {
+    padding: 18px 16px 14px;
+  }
+  .hab-page .wkr {
+    grid-template-columns: minmax(140px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+  .hab-page .wkh-sp {
+    display: block;
+  }
+  .hab-page .wkcells {
+    grid-template-columns: repeat(7, 38px);
+    gap: 4px;
+    width: auto;
+  }
+}
+
+/* Evolução e histórico recolhível + mapa do ano seguro no tema claro */
+.hab-page .hab-more {
+  margin-top: 28px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 18px;
+  padding: 12px 18px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.hab-page .hab-more > summary > span:first-child {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 20px;
+}
+
+.hab-page .hab-more .wdr .hbar,
+.hdet .wdr .hbar {
+  height: 7px;
+  background: var(--c-sup2);
+  box-shadow: none;
+}
+
+.hab-page .hab-more .wdr .hbar i,
+.hdet .wdr .hbar i {
+  background: var(--c-ouro);
+}
+
+.hab-page .hab-more :is(.hgr, .hleg) i {
+  background: var(--c-sup2);
+}
+
+.hab-page .hab-more .hgr i.pre {
+  background: color-mix(in oklab, var(--c-linha) 45%, transparent);
+}
+
+.hab-page .hab-more .hgr i.td {
+  outline-color: var(--c-texto);
+}
+
+.hab-page .hab-more :is(.hgr, .hleg) i.l1 { background: color-mix(in oklab, var(--es-ok) 25%, var(--c-sup2)); }
+.hab-page .hab-more :is(.hgr, .hleg) i.l2 { background: color-mix(in oklab, var(--es-ok) 50%, var(--c-sup2)); }
+.hab-page .hab-more :is(.hgr, .hleg) i.l3 { background: color-mix(in oklab, var(--es-ok) 75%, var(--c-sup2)); }
+.hab-page .hab-more :is(.hgr, .hleg) i.l4 { background: var(--es-ok); }
+
+/* Folha de detalhe do hábito (.hdet) */
+.hdet .hdh h2 {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 26px;
+}
+
+.hdet .hico {
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-sup2));
+  color: var(--c-ouro);
+}
+
+.hdet .chips .chip {
+  background: var(--c-sup2);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+.hdet .hpl {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+.hdet .hcal button {
+  background: var(--c-sup2);
+  color: var(--c-texto2);
+}
+
+.hdet .hcal button.on {
+  background: var(--es-ok);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.hdet .hcal button.part {
+  background: linear-gradient(to top, color-mix(in oklab, var(--c-ouro) 50%, transparent) calc(var(--p) * 1%), var(--c-sup2) 0);
+  color: var(--c-texto);
+}
+
+.hdet .hcal button.off {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--c-linha);
+}
+
+.hdet .hcal button.fut,
+.hdet .hcal button.pre {
+  background: color-mix(in oklab, var(--c-linha) 35%, transparent);
+}
+
+.hdet .hcal button.today {
+  box-shadow: inset 0 0 0 1.8px var(--c-ouro);
+  color: var(--c-texto);
+}
+
+/* ==========================================================================
+   6. ESTUDOS (.est-page, .stdy, .sdk) — revisão, baralhos e sessão limpa
+   ========================================================================== */
+
+/* Estado inicial (sem baralhos) */
+.est-page .est-empty {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.est-page .est-empty-t {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 26px;
+}
+
+.est-page .est-empty .snew-acts [data-act=sdeck] {
+  background: var(--c-ouro);
+  border-color: transparent;
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.est-page .est-empty code {
+  background: var(--c-sup2);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+/* Sub-abas de Estudos */
+.est-page .stabs {
+  border-bottom: 1px solid var(--c-linha);
+  margin: 0 0 24px;
+}
+
+.est-page .stabs button {
+  font-size: 15px;
+  color: var(--c-texto2);
+}
+
+.est-page .stabs button[aria-pressed="true"] {
+  color: var(--c-texto);
+  font-weight: 600;
+}
+
+.est-page .stabs .seg-pill {
+  height: 2.5px;
+  background: var(--c-ouro);
+}
+
+/* Cartão hero de revisão diária */
+.est-page .est-hub > .est-hero {
+  /* No desktop o grid media o hero pela largura mínima e esticava o cartão com vazios. */
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-self: start;
+}
+.est-page .est-hub > .est-hero .est-hero-txt {
+  flex: none;
+}
+.est-page .est-hero {
+  background: var(--c-sup);
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 32%, var(--c-linha));
+  border-radius: 20px;
+  padding: 22px;
+  gap: 16px 20px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.est-page .est-hero-n {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(28px, 6vw, 34px);
+  line-height: 1.1;
+  color: var(--c-ouro);
+}
+
+.est-page .est-hero .btn {
+  background: var(--c-ouro);
+  border-color: transparent;
+  color: var(--es-on-acc);
+  font-weight: 600;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+}
+
+@media (hover: hover) {
+  .est-page .est-hero .btn:not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-ouro) 88%, var(--c-texto));
+    border-color: transparent;
+  }
+}
+
+@media (max-width: 520px) {
+  .est-page .est-hero .btn {
+    width: 100%;
+  }
+}
+
+/* Baralhos */
+.est-page .est-sec {
+  margin-top: 30px;
+}
+
+.est-page .est-h2 {
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.est-page .dks {
+  gap: 0;
+}
+
+.est-page .dkr {
+  padding: 13px 4px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--es-line-soft);
+  border-radius: 0;
+  transition: background .16s var(--ease-out);
+}
+
+.est-page .dkr:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) {
+  .est-page .dkr:hover {
+    background: var(--es-hover);
+    border-radius: 12px;
+    padding-inline: 10px;
+    margin-inline: -6px;
+  }
+}
+
+.est-page .dkt .ttl {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.est-page .est-dk-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.est-page .est-dk-btn:not([disabled]) {
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--c-ouro) 42%, var(--c-linha));
+  color: var(--c-ouro);
+}
+
+@media (hover: hover) {
+  .est-page .est-dk-btn:not([disabled]):hover {
+    background: var(--c-ouro);
+    border-color: var(--c-ouro);
+    color: var(--es-on-acc);
+  }
+}
+
+.est-page .est-dk-btn[disabled] {
+  background: transparent;
+  border-color: var(--c-linha);
+  color: var(--es-ok);
+  opacity: .85;
+}
+
+.est-page .est-foot-acts .btn {
+  background: var(--c-sup);
+  border-color: var(--c-linha);
+  color: var(--c-texto);
+}
+
+/* Navegador de cards */
+.est-cards-panel .cflt .chip {
+  background: var(--c-sup);
+  border-color: var(--c-linha);
+  color: var(--c-texto2);
+  font-weight: 500;
+}
+
+.est-cards-panel .cflt .chip[aria-pressed="true"] {
+  background: var(--c-ouro);
+  border-color: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.est-page .crow {
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+@media (hover: hover) {
+  .est-page .crow:hover {
+    background: var(--es-hover);
+    border-radius: 10px;
+  }
+}
+
+.est-page .cft .ttl {
+  font-weight: 500;
+}
+
+.est-page .cside .chip {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+.est-page .cst { font-weight: 600; }
+.est-page .cst.nw { color: var(--c-ouro); }
+.est-page .cst.lr { color: var(--c-atraso); }
+.est-page .cst.rv { color: var(--es-ok); }
+.est-page .cst.su,
+.est-page .cst.ok { color: var(--c-texto2); }
+
+/* Estatísticas de Estudos */
+.est-stats-panel .sflt .seg {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+}
+
+.est-stats-panel .sflt .seg button[aria-pressed="true"] {
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.est-stats-panel .card.sst {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.est-stats-panel .sst .ring .rp {
+  stroke: var(--es-ok);
+  stroke-width: 4;
+}
+
+.est-stats-panel .sdl.up { color: var(--es-ok); }
+.est-stats-panel .sdl.dn { color: var(--c-atraso); }
+
+.est-page .sbars .sbg {
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.est-page .sbars .sbg i::before {
+  background: color-mix(in oklab, var(--es-ok) 72%, var(--c-sup2));
+}
+
+.est-page .sbars .sbg i.z::before {
+  background: var(--c-linha);
+}
+
+.est-page .sbars .sbg i.td::before {
+  background: var(--c-ouro);
+}
+
+.est-page .sbg.stk i span:first-child { background: var(--c-texto2); }
+.est-page .sbg.stk i span:nth-child(2) { background: var(--c-atraso); }
+.est-page .sbg.stk i span:last-child { background: var(--es-ok); }
+
+.est-stats-panel .wdr .hbar,
+.est-stats-panel .sdkr .hbar {
+  height: 7px;
+  background: var(--c-sup2);
+  box-shadow: none;
+}
+
+.est-stats-panel .wdr .hbar i,
+.est-stats-panel .sdkr .hbar i {
+  background: var(--c-ouro);
+}
+
+/* Detalhe do baralho (.sdk) */
+.sdk .sstk {
+  background: var(--c-sup2);
+}
+
+.sdk .tile {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  .sdk .tile:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+}
+
+/* Sessão de estudo em tela cheia (.stdy) — claro e escuro */
+.stdy {
+  background: var(--c-fundo);
+  color: var(--c-texto);
+}
+
+.stdy .sprog {
+  height: 3px;
+  background: var(--c-linha);
+}
+
+.stdy .sprog i {
+  background: var(--c-ouro);
+}
+
+.stdy .sface {
+  width: min(600px, 100%);
+  padding: clamp(24px, 5vw, 44px) clamp(20px, 4vw, 36px);
+  border-radius: 22px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.stdy .sdeck-lbl {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-ouro);
+  margin-bottom: 16px;
+}
+
+.stdy .sq {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(24px, 3.6vw, 31px);
+  color: var(--c-texto);
+}
+
+.stdy .sdiv {
+  width: 56px;
+  background: var(--c-linha);
+}
+
+.stdy .sa {
+  font-family: var(--f-serifa);
+  font-weight: 400;
+  font-size: clamp(18px, 2.3vw, 22px);
+  color: var(--c-texto);
+}
+
+.stdy .sface code {
+  background: var(--c-sup2);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+.stdy .cz.on {
+  background: color-mix(in oklab, var(--c-ouro) 15%, var(--c-sup2));
+  color: var(--c-texto);
+  border-bottom: 2px solid var(--c-ouro);
+}
+
+.stdy .tyc .ok,
+.stdy .tyok,
+.stdy .tyv { color: var(--es-ok); }
+.stdy .tyc .bad,
+.stdy .tyv.no { color: var(--c-atraso); }
+.stdy .tyc .miss,
+.stdy .tyv.q { color: var(--c-ouro); }
+
+.stdy .sfoot .sshow {
+  border-radius: 16px;
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.stdy .sshow kbd {
+  color: color-mix(in oklab, var(--es-on-acc) 82%, transparent);
+  border-color: color-mix(in oklab, var(--es-on-acc) 35%, transparent);
+}
+
+.stdy .sgb {
+  border-radius: 16px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-sup);
+  color: var(--c-texto);
+  padding: 10px 6px;
+}
+
+.stdy .sgb[data-g="1"] {
+  border-color: color-mix(in oklab, var(--c-atraso) 45%, var(--c-linha));
+}
+
+.stdy .sgb[data-g="1"] .lb {
+  color: var(--c-atraso);
+}
+
+.stdy .sgb[data-g="3"] {
+  border-color: color-mix(in oklab, var(--es-ok) 45%, var(--c-linha));
+}
+
+.stdy .sgb[data-g="3"] .lb {
+  color: var(--es-ok);
+}
+
+.stdy .sgb[data-g="4"] {
+  border-color: color-mix(in oklab, var(--c-ouro) 45%, var(--c-linha));
+}
+
+.stdy .sgb[data-g="4"] .lb {
+  color: var(--c-ouro);
+}
+
+.stdy .sgb.sug {
+  background: color-mix(in oklab, var(--c-ouro) 12%, var(--c-sup));
+  border-color: var(--c-ouro);
+}
+
+.stdy .sfin h2 {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+}
+
+.stdy .sfin .figs {
+  border: 1px solid var(--c-linha);
+}
+
+/* ==========================================================================
+   7. ZENLESS ZONE ZERO (.zzz-page e .zag-page) — cores de jogo e retrato legível
+   ========================================================================== */
+
+.zzz-page .ph .zzz-sync-btn {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+/* Abas horizontais ZZZ */
+.zzz-page .zzz-tabs-wrap {
+  margin: 0 0 24px;
+}
+
+.zzz-page .zzz-tabs {
+  border-bottom: 1px solid var(--c-linha);
+}
+
+.zzz-page .zzz-tabs button {
+  font-size: 15px;
+  color: var(--c-texto2);
+}
+
+.zzz-page .zzz-tabs button[aria-pressed="true"] {
+  color: var(--c-texto);
+  font-weight: 600;
+}
+
+.zzz-page .ztab-pill {
+  height: 2.5px;
+  background: var(--c-ouro);
+}
+
+/* Visão geral */
+.zzz-page .zzz-visao {
+  gap: 28px;
+}
+
+/* Cartão de Bateria */
+.zzz-page .zzz-bat-surface {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.zzz-page .zzz-bat-surface .zzz-bat-num b {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 40px;
+  color: var(--c-texto);
+}
+
+.zzz-page .zzz-bat-surface .zzz-bat-st.full {
+  color: var(--es-ok);
+  font-weight: 500;
+}
+
+.zzz-page .zzz-ring .zzz-rt {
+  stroke: var(--c-linha);
+  stroke-width: 4;
+}
+
+.zzz-page .zzz-ring .zzz-rp {
+  stroke: var(--c-ouro);
+  stroke-width: 4;
+}
+
+.zzz-page .zzz-bat-surface .zzz-bat-man .btn.sm {
+  background: var(--c-fundo);
+  border-color: var(--c-linha);
+  color: var(--c-texto);
+  border-radius: 12px;
+}
+
+.zzz-page .zzz-bat-surface .zzz-bat-man input.zzz-bat-in {
+  background: var(--c-fundo);
+  border-color: var(--c-linha);
+  color: var(--c-texto);
+  font-weight: 600;
+}
+
+/* Diárias e Plano de hoje */
+.zzz-page .zzz-thin-bar {
+  height: 6px;
+  background: var(--c-sup2);
+}
+
+.zzz-page .zzz-thin-bar i {
+  background: var(--c-ouro);
+}
+
+.zzz-page .zzz-badge {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.zzz-page .zzz-badge.cap {
+  background: color-mix(in oklab, var(--es-ok) 14%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--es-ok) 36%, var(--c-linha));
+  color: var(--es-ok);
+}
+
+.zzz-page .zzz-badge.below {
+  background: color-mix(in oklab, var(--c-ouro) 13%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--c-ouro) 36%, var(--c-linha));
+  color: var(--c-ouro);
+}
+
+.zzz-page .zzz-badge.obt {
+  background: var(--c-sup2);
+  border-color: var(--c-linha);
+  color: var(--c-texto);
+}
+
+/* Agente do plano de hoje com anel de elemento do jogo */
+.zzz-page .zzz-plan-ag {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: var(--es-shadow-sm, none);
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .zzz-page .zzz-plan-ag:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+}
+
+.zzz-page .zzz-plan-ag .zzz-av.round {
+  border: 2px solid color-mix(in oklab, var(--ec, var(--c-ouro)) 65%, var(--c-linha));
+  background: var(--c-sup2);
+}
+
+.zzz-page .zzz-plan-nm {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-plan-list {
+  gap: 0;
+}
+
+.zzz-page .zzz-plan-row {
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+.zzz-page .zzz-plan-row:last-child {
+  border-bottom: 0;
+}
+
+.zzz-page .zzz-plan-step {
+  font-weight: 500;
+}
+
+.zzz-page .zzz-plan-cost {
+  color: var(--c-ouro);
+  font-weight: 600;
+}
+
+:is(.zzz-page, .zag-page) .btn.pri.zzz-cta {
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+/* Conta, resets e Caça Notória */
+.zzz-page .zzz-meta-grid {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.zzz-page .zzz-meta-grid b {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.zzz-page .zzz-resets {
+  gap: 10px;
+}
+
+.zzz-page .zzz-reset {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+}
+
+.zzz-page .zzz-reset .v {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-nh-btns .btn.sm {
+  border-radius: 10px;
+  background: var(--c-sup);
+  border-color: var(--c-linha);
+  color: var(--c-texto);
+}
+
+.zzz-page .zzz-nh-btns .btn.sm.on {
+  background: var(--c-ouro);
+  border-color: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+/* Preservação das cores de jogo ZZZ (Rank S/A/B e atributos --ec) nas duas paletas */
+:is(.zzz-page, .zag-page) .zzz-rk {
+  background: color-mix(in oklab, var(--rk, var(--c-ouro)) 20%, transparent);
+  border: 1px solid color-mix(in oklab, var(--rk, var(--c-ouro)) 55%, transparent);
+  color: var(--rk, var(--c-ouro));
+  font-weight: 700;
+}
+
+html[data-theme=light] :is(.zzz-page, .zag-page) .zzz-rk {
+  background: color-mix(in oklab, var(--rk, var(--c-ouro)) 18%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--rk, var(--c-ouro)) 52%, var(--c-linha));
+  color: color-mix(in oklab, var(--rk, var(--c-ouro)) 58%, var(--c-texto));
+}
+
+.zzz-page .zzz-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--ec, var(--c-ouro));
+  opacity: 1;
+}
+
+/* Catálogo de Agentes e Motores */
+.zzz-page .zzz-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .zzz-page .zzz-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 960px) {
+  .zzz-page .zzz-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.zzz-page .zzz-card {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 16px;
+  padding: 14px;
+  gap: 10px;
+  box-shadow: var(--es-shadow-sm, none);
+  transition: border-color .18s var(--ease-out), background .18s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.zzz-page .zzz-card.owned {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ec, var(--c-ouro)) 10%, var(--c-sup)), var(--c-sup) 68%);
+  border: 1px solid color-mix(in oklab, var(--ec, var(--c-ouro)) 42%, var(--c-linha));
+}
+
+@media (hover: hover) {
+  .zzz-page .zzz-card:hover {
+    background: var(--c-sup2);
+    border-color: color-mix(in oklab, var(--ec, var(--c-ouro)) 62%, var(--c-tom));
+    border-radius: 16px;
+    padding: 14px;
+    margin-inline: 0;
+    width: 100%;
+    box-shadow: var(--es-shadow-sm, none);
+  }
+}
+
+.zzz-page .zzz-card .zzz-av,
+.zzz-dhead .zzz-av {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in oklab, var(--ec, var(--c-ouro)) 52%, var(--c-linha));
+  background: color-mix(in oklab, var(--ec, var(--c-ouro)) 16%, var(--c-sup2));
+}
+
+.zzz-page .zzz-nm {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.zzz-page .zzz-lv {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.zzz-page .zzz-card .zzz-badge {
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--c-fundo);
+  border: 1px solid var(--es-line-soft);
+  color: var(--c-texto2);
+}
+
+.zzz-page .zzz-card .zzz-badge.cap {
+  background: color-mix(in oklab, var(--es-ok) 14%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--es-ok) 36%, var(--c-linha));
+  color: var(--es-ok);
+}
+
+.zzz-page .zzz-card .zzz-badge.below {
+  background: color-mix(in oklab, var(--c-ouro) 13%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--c-ouro) 36%, var(--c-linha));
+  color: var(--c-ouro);
+}
+
+/* Banners, Equipes, Farm, Sinais e Relatório */
+.zzz-page .zzz-bcard {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.zzz-page .zzz-bcard.want {
+  border-color: color-mix(in oklab, var(--c-ouro) 60%, var(--c-linha));
+}
+
+.zzz-page .zzz-btitle b {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-bitem {
+  background: var(--c-fundo);
+  border: 1px solid var(--es-line-soft);
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+.zzz-page .z-want-on {
+  background: color-mix(in oklab, var(--c-ouro) 15%, var(--c-sup));
+  border-color: var(--c-ouro);
+  color: var(--c-ouro);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-kpi-surface {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.zzz-page .zzz-kpi .v {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-kpi .v.zzz-v-hi {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  color: var(--c-ouro);
+}
+
+.zzz-page .zzz-tcard {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 18px;
+  box-shadow: var(--es-shadow-sm, none);
+}
+
+.zzz-page .zzz-tcard.sel {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 1px var(--c-ouro);
+}
+
+.zzz-page .zzz-tnm {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-syn-dot.on {
+  color: var(--es-ok);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-syn-dot.off {
+  color: var(--c-atraso);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-day {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.zzz-page .zzz-dayh b {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-daybar,
+.zzz-page .zzz-pbar,
+.zzz-page .zzz-evbar {
+  background: var(--c-sup2);
+  box-shadow: none;
+}
+
+.zzz-page .zzz-daybar i,
+.zzz-page .zzz-pbar i,
+.zzz-page .zzz-evbar i {
+  background: var(--c-ouro);
+}
+
+.zzz-page .zzz-dstep .b {
+  color: var(--c-ouro);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-mat.rk-s {
+  background: color-mix(in oklab, #f2a83b 12%, var(--c-sup));
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+
+.zzz-page .zzz-mat img {
+  background: var(--c-sup2);
+}
+
+.zzz-page .zzz-subtabs {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+}
+
+.zzz-page .zzz-subtabs button[aria-pressed="true"] {
+  background: var(--c-ouro);
+  color: var(--es-on-acc);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-ev-rem {
+  color: var(--c-ouro);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-ev-ok {
+  color: var(--es-ok);
+  font-weight: 600;
+}
+
+.zzz-page .zzz-tbl tbody tr:hover {
+  background: var(--es-hover);
+}
+
+.zzz-page .zzz-tbl th {
+  font-weight: 600;
+}
+
+.zzz-page .zzz-tbl b {
+  font-weight: 600;
+}
+
+/* Página do Agente ZZZ (.zag-page) — retrato com título sempre legível nas duas paletas */
+html[data-theme=light] .ov:has(.zag-page) {
+  background: rgb(15 23 41 / .54);
+}
+
+.zag-page .zag-hero {
+  background: #101729;
+}
+
+.zag-page .zag-media {
+  color: rgb(242 238 228 / .55);
+}
+
+/* Gradiente escuro cinematográfico sobre o retrato: garante contraste >= 10:1 no claro e escuro */
+.zag-page .zag-grad {
+  background: linear-gradient(
+    to bottom,
+    rgb(10 15 30 / .44) 0%,
+    rgb(10 15 30 / .08) 26%,
+    rgb(10 15 30 / .24) 52%,
+    rgb(10 15 30 / .84) 80%,
+    rgb(10 15 30 / .96) 100%
+  );
+}
+
+.zag-page .zag-back {
+  color: #f5f2eb;
+}
+
+.zag-page .zag-back::before {
+  background: rgb(10 15 30 / .68);
+  border: 1px solid rgb(255 255 255 / .18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+@media (hover: hover) {
+  .zag-page .zag-back:hover::before {
+    background: rgb(10 15 30 / .86);
+  }
+}
+
+.zag-page .zag-hero-txt {
+  padding: 0 22px 18px;
+}
+
+.zag-page .zag-name {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: clamp(32px, 9vw, 42px);
+  line-height: 1.06;
+  color: #f5f2eb;
+  text-shadow: 0 2px 16px rgb(0 0 0 / .6);
+}
+
+.zag-page .zag-sub {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgb(245 242 235 / .84);
+  text-shadow: 0 1px 10px rgb(0 0 0 / .55);
+}
+
+.zag-page .zag-body {
+  background: var(--c-fundo);
+  color: var(--c-texto);
+  padding: 22px 22px calc(36px + var(--sab));
+  gap: 24px;
+}
+
+.zag-page .zag-h3 {
+  font-family: var(--f-serifa);
+  font-weight: 500;
+  font-size: 20px;
+  color: var(--c-texto);
+}
+
+.zag-page .zag-lv-cur {
+  font-weight: 600;
+}
+
+.zag-page .zag-lv-bar {
+  height: 6px;
+  background: var(--c-sup2);
+}
+
+.zag-page .zag-lv-bar i {
+  background: var(--c-ouro);
+}
+
+.zag-page .zag-plan-list {
+  gap: 0;
+}
+
+.zag-page .zag-plan-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--es-line-soft);
+}
+
+.zag-page .zag-plan-row:last-child {
+  border-bottom: 0;
+}
+
+.zag-page .zag-plan-nm {
+  font-weight: 500;
+}
+
+.zag-page .zag-mate .zzz-av.round {
+  border: 2px solid color-mix(in oklab, var(--ec, var(--c-ouro)) 62%, var(--c-linha));
+  background: var(--c-sup2);
+}
+
+.zag-page .zag-mate span {
+  font-weight: 500;
+}
+
+.zag-page .zag-edit > summary {
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+/* ==========================================================================
+   8. COMPOSIÇÃO DESKTOP DELIBERADA E TELAS ESTREITAS (360px)
+   ========================================================================== */
+
+@media (min-width: 1020px) {
+  .hab-page {
+    max-width: 1020px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 24px 36px;
+    align-items: start;
+  }
+  .hab-page > .ph,
+  .hab-page > .hab-empty,
+  .hab-page > .hab-more,
+  .hab-page > .hab-sec:not(.hab-today):not(.hab-week) {
+    grid-column: 1 / -1;
+  }
+  .hab-page .hab-week {
+    margin-top: 0;
+  }
+
+  .est-page {
+    max-width: 980px;
+  }
+  .est-page .est-hub {
+    display: grid;
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: 28px 36px;
+    align-items: start;
+  }
+  .est-page .est-hub .est-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .est-page .est-hub .est-hero .btn {
+    width: 100%;
+  }
+  .est-page .est-hub .est-sec {
+    margin-top: 0;
+  }
+
+  .zzz-page {
+    max-width: 1020px;
+  }
+  .zzz-page .zzz-visao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 32px;
+    align-items: start;
+  }
+  .zzz-page .zzz-visao > section[aria-label="Banners"],
+  .zzz-page .zzz-visao > section[aria-label="Agentes abaixo do teto"] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) {
+  .limpo-financas .fn-hero {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    column-gap: 32px;
+    padding: 22px 26px;
+  }
+  .limpo-financas .fn-hero .fn-mnav { grid-column: 1; grid-row: 1; }
+  .limpo-financas .fn-hero .fn-big { grid-column: 1; grid-row: 2; }
+  .limpo-financas .fn-hero .fn-big-sub { grid-column: 1; grid-row: 3; margin: 6px 0 0; }
+  .limpo-financas .fn-hero .fn-tri {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    padding: 4px 0 4px 28px;
+    border-top: 0;
+    border-left: 1px solid var(--c-linha);
+    gap: 16px;
+  }
+  .limpo-financas .fn-hero .fn-bar {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin: 18px 0 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .limpo-agenda,
+  .limpo-notas,
+  .limpo-financas {
+    max-width: 1060px;
+  }
+  .limpo-tarefas {
+    max-width: 780px;
+  }
+}
+
+@media (max-width: 380px) {
+  .limpo-agenda .daypanel .tl > li,
+  .limpo-agenda .ag-up-sec .tl > li {
+    grid-template-columns: 50px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .limpo-agenda .ag-cal-box {
+    margin-inline: 0;
+    padding: 14px 8px;
+  }
+  .limpo-agenda .ag-wn {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+  .limpo-financas .fn-hero {
+    padding: 16px;
+  }
+  .hab-page .hab-week {
+    padding: 16px 10px 12px;
+  }
+  .hab-page .wkcells {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .hab-page .wkg .cell {
+    min-width: 0;
+  }
+  .hab-page .wkg .cell::before {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .stdy .sgb {
+    padding: 10px 3px;
+  }
+  .stdy .sgb .lb {
+    font-size: 13px;
+  }
+}
+
+/* ==========================================================================
+   9. RESPEITO ESTRITO A REDUÇÃO DE MOVIMENTO
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-financas) .ck-wrap .ck:checked+.ck-ui {
+    animation: none;
+  }
+  :is(.limpo-agenda, .limpo-tarefas, .limpo-notas, .limpo-financas, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) :is(.btn, .limpo-act-btn, .limpo-pill, .ag-wday, .day, .chip, .nitem, .dkr, .crow, .zzz-card, .zzz-plan-ag, .cell, .cell::before, .sgb, .tk-qa-btn) {
+    transition: none;
+    transform: none;
+  }
+}

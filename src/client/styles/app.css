@@ -1601,7 +1601,6 @@ div.part{display:contents}
  .hm-scroll-btn{right:var(--sp-3);bottom:var(--sp-3)}
  .hm-foot{padding:6px 10px var(--sp-2);gap:6px}
  .hm-sbtn{padding:var(--sp-2) var(--sp-3)}
- .hm-sbtn.hm-send span{display:none}
 }
 /* markdown, cartões de arquivo, anexos e visualizador de artefatos */
 .md-p{margin:0}

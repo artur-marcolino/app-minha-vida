@@ -1,11 +1,15 @@
-// Minha Vida · identidade. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
+// Estela · identidade. Veja docs/ARQUITETURA.md.
 import { $, esc, MODS, today, ym } from './base.js';
 import { toast } from './dialogos.js';
+import estelaAvatarUrl from '../estela/estela-avatar.webp';
+
+export { estelaAvatarUrl };
 
 /* ---------- identity: the four-pointed star, icons and Estela ---------- */
 export const sp=(x,y,r,fa=.1,fb=.32)=>{const a=r*fa,b=r*fb;return `M${x} ${y-r}C${x+a} ${y-b} ${x+b} ${y-a} ${x+r} ${y}C${x+b} ${y+a} ${x+a} ${y+b} ${x} ${y+r}C${x-a} ${y+b} ${x-b} ${y+a} ${x-r} ${y}C${x-b} ${y-a} ${x-a} ${y-b} ${x} ${y-r}Z`};
 const P={
- hoje:'<path d="M12 3c.6 4.6 3.4 7.4 8 8-4.6.6-7.4 3.4-8 8-.6-4.6-3.4-7.4-8-8 4.6-.6 7.4-3.4 8-8z"/>',
+ hoje:'<path d="M4.5 10.5L12 4l7.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-5.5h-4v5.5H6A1.5 1.5 0 0 1 4.5 19z"/>',
+ grade:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
  agenda:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  tarefas:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/>',
  notas:'<path d="M6.5 3.5h8l3.5 3.5v13.5h-11.5z"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h3.5"/>',
@@ -52,8 +56,8 @@ export const empty=(txt,mood='happy')=>`<div class="empty">${mascot(mood,56)}<sp
 /* (vai para __init_identidade) */
 /* (vai para __init_identidade) */
 
-export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['hermes','Hermes','violet','#a87dff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
-export const TABS=['hoje','agenda','tarefas','financas','mais'];
+export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['hermes','Estela','violet','#a87dff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
+export const TABS=['hoje','agenda','hermes','tarefas','mais'];
 
 export let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],zzz:[],ngroups:[]};
 /* módulos novos (estudos) chegam vazios em dados e backups antigos */

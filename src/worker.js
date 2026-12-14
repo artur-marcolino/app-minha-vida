@@ -17,9 +17,12 @@ import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZ
 import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
+import { pushRoute, cronEstela } from './push.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
+// Gatilho de cron só da Estela (acompanhar execuções + enviar Web Push)
+const ESTELA_CRON = '* * * * *';
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
 const TZ = 'America/Sao_Paulo';
@@ -43,6 +46,10 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
+    if (event.cron === ESTELA_CRON) {
+      ctx.waitUntil(cronEstela(env).then(r => console.log('estela (agendado)', JSON.stringify(r)), e => console.error('estela (agendado)', e && (e.code || e.name) || 'erro')));
+      return;
+    }
     if (event.cron === ZZZ_CRON) {
       if (zzzConfigured(env)) ctx.waitUntil(syncZzz(env, { reason: 'cron' }).then(r => console.log('zzz (agendado)', JSON.stringify(r)), e => console.error('zzz (agendado)', e.message)));
       return;
@@ -239,12 +246,12 @@ async function api(req, env, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
   const sess = await session(req, env);
   if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
-  const res = await apiRoute(req, env, url);
+  const res = await apiRoute(req, env, url, sess.hash);
   if (sess.renew) res.headers.append('Set-Cookie', sess.renew);
   return res;
 }
 
-async function apiRoute(req, env, url) {
+async function apiRoute(req, env, url, sessHash) {
   const m = req.method;
   const p = url.pathname;
 
@@ -253,6 +260,7 @@ async function apiRoute(req, env, url) {
     return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env), hermes: hermesConfigured(env) });
   }
 
+  if (p === '/api/hermes/push') return await pushRoute(req, env, url, sessHash);
   if (p.startsWith('/api/hermes/')) return await hermesRoute(req, env, url);
 
   if (p === '/api/docs' && m === 'GET') {

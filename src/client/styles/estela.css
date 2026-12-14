@@ -1,0 +1,946 @@
+/* Estela · tokens de tema (escuro/claro), shell, navegação persistente, diálogos e motion global.
+   Carregado antes de estela-areas.css, estela-hub.css e estela-chat.css. */
+
+/* ================================================================
+   1. TOKENS DE TEMA (ESCURO E CLARO) + REMAPEAMENTO LEGADO
+   ================================================================ */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-fundo: #0c1427;
+  --c-sup: #192844;
+  --c-sup2: #243758;
+  --c-texto: #f5f7ff;
+  --c-texto2: #bbc9e1;
+  --c-ouro: #ffda90;
+  --c-atraso: #ff9aab;
+  --c-linha: #354765;
+  --c-tom: #475d82;
+  --es-sucesso: #88e1c5;
+  --es-contraste: #0c1427;
+
+  --es-nav-h: 64px;
+  --es-nav-bg: color-mix(in oklab, var(--c-sup) 48%, var(--c-fundo));
+  --es-scrim: rgb(5 10 22 / .66);
+  --es-sh-float: 0 14px 36px rgb(3 7 18 / .45);
+  --es-field-bg: color-mix(in oklab, var(--c-fundo) 78%, var(--c-sup));
+
+  --surface-0: var(--c-fundo);
+  --surface-1: var(--c-sup);
+  --surface-2: var(--c-sup);
+  --surface-3: var(--c-sup2);
+  --surface-glass: var(--c-sup);
+  --well: color-mix(in oklab, var(--c-fundo) 62%, var(--c-sup));
+  --well-2: color-mix(in oklab, var(--c-fundo) 72%, var(--c-sup));
+  --bg: var(--c-fundo);
+  --bg2: var(--c-fundo);
+  --ink: var(--c-texto);
+  --ink2: var(--c-texto2);
+  --ink3: color-mix(in oklab, var(--c-texto2) 86%, var(--c-fundo));
+  --danger-ink: var(--c-atraso);
+  --on-color: var(--es-contraste);
+  --line: var(--c-linha);
+  --line2: var(--c-tom);
+  --card: var(--c-sup);
+  --gold: var(--c-ouro);
+  --crimson: var(--c-atraso);
+  --mint: var(--es-sucesso);
+  --m: 20px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-fundo: #f2f4f9;
+  --c-sup: #ffffff;
+  --c-sup2: #e8edf6;
+  --c-texto: #14223c;
+  --c-texto2: #4b5973;
+  --c-ouro: #932449;
+  --c-atraso: #ae233e;
+  --c-linha: #cdd5e2;
+  --c-tom: #99a7be;
+  --es-sucesso: #106854;
+  --es-contraste: #ffffff;
+
+  --es-nav-bg: var(--c-sup);
+  --es-scrim: rgb(20 34 60 / .36);
+  --es-sh-float: 0 14px 36px rgb(20 34 60 / .12);
+  --es-field-bg: #f7f9fc;
+
+  --surface-0: var(--c-fundo);
+  --surface-1: var(--c-sup);
+  --surface-2: var(--c-sup);
+  --surface-3: var(--c-sup2);
+  --surface-glass: var(--c-sup);
+  --well: #eef1f7;
+  --well-2: #f5f7fb;
+  --bg: var(--c-fundo);
+  --bg2: var(--c-fundo);
+  --ink: var(--c-texto);
+  --ink2: var(--c-texto2);
+  --ink3: var(--c-texto2);
+  --danger-ink: var(--c-atraso);
+  --on-color: var(--es-contraste);
+  --line: var(--c-linha);
+  --line2: var(--c-tom);
+  --card: var(--c-sup);
+  --gold: var(--c-ouro);
+  --crimson: var(--c-atraso);
+  --mint: var(--es-sucesso);
+}
+
+@media (min-width: 761px) {
+  :root {
+    --es-nav-h: 0px;
+  }
+}
+
+/* ================================================================
+   2. TIPOGRAFIA E CONTRASTE BASE
+   ================================================================ */
+h1,
+.ph h1,
+.hero h1,
+.marca-txt,
+#layer .dlg h2,
+.gate h1 {
+  font-weight: 500;
+}
+
+.btn.pri {
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .btn.pri:not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-ouro) 90%, #fff);
+  }
+  :root[data-theme="light"] .btn.pri:not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-ouro) 88%, #000);
+  }
+  :root[data-theme="light"] .btn:not(.pri):not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-sup2) 86%, var(--c-texto));
+    border-color: var(--c-tom);
+  }
+}
+
+.tb-add-c {
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+}
+
+@media (hover: hover) {
+  :root[data-theme="light"] .tb-add:hover .tb-add-c {
+    background: color-mix(in oklab, var(--c-ouro) 88%, #000);
+  }
+}
+
+.ck-tick {
+  stroke: var(--es-contraste);
+}
+
+.ck:checked {
+  background: var(--c-ouro);
+  border-color: var(--c-ouro);
+}
+
+.ck:checked::after {
+  background: var(--es-contraste);
+}
+
+/* ================================================================
+   3. SHELL: PULAR AO CONTEÚDO, MARCA, SIDEBAR DESKTOP, GAVETA E TOPBAR
+   ================================================================ */
+.skip-link {
+  position: fixed;
+  top: calc(10px + var(--sat));
+  left: calc(12px + var(--sal));
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--es-sh-float);
+  transform: translateY(-180%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 160ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--c-texto);
+  outline-offset: 2px;
+}
+
+#main:focus-visible {
+  outline: 2px solid var(--c-ouro);
+  outline-offset: -2px;
+}
+
+.side {
+  padding: 12px 14px 10px;
+}
+
+.side .gav-head {
+  padding: 2px 8px 10px;
+}
+
+.side .gav-hm {
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+
+.side .nav {
+  gap: 1px;
+}
+
+.side .nav .nv {
+  min-height: 44px;
+}
+
+.side .nv-estela {
+  margin-block: 2px;
+}
+
+.side .gav-tools {
+  margin-top: 10px;
+  gap: 1px;
+}
+
+.side .gav-sec {
+  padding: 0 12px 3px;
+  line-height: 1.2;
+}
+
+.side .gav-tlist {
+  gap: 1px;
+}
+
+.side .gav-foot {
+  padding-top: 8px;
+}
+
+.side .sync {
+  padding: 4px 12px;
+  line-height: 1.25;
+}
+
+.gav-head {
+  gap: 11px;
+  padding: 6px 8px 18px;
+}
+
+.marca-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-sup));
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 28%, var(--c-linha));
+}
+
+.marca-est {
+  width: 18px;
+  height: 18px;
+  color: var(--c-ouro);
+}
+
+.marca-txt {
+  font-size: 23px;
+  letter-spacing: -.015em;
+  color: var(--c-texto);
+}
+
+.gav-hm {
+  min-height: 44px;
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 34%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-ouro) 10%, var(--c-sup));
+  color: var(--c-texto);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .gav-hm:hover {
+    background: color-mix(in oklab, var(--c-ouro) 16%, var(--c-sup));
+    border-color: color-mix(in oklab, var(--c-ouro) 52%, var(--c-linha));
+  }
+}
+
+/* Estela se destaca pelo retrato; o fundo fica só para a página atual */
+.nv-estela {
+  margin-block: 4px;
+  border: 1px solid transparent;
+  color: var(--c-texto);
+  font-weight: 500;
+}
+
+.nv-estela[aria-current="page"] {
+  background: var(--c-sup);
+  border-color: color-mix(in oklab, var(--c-ouro) 50%, var(--c-linha));
+  color: var(--c-texto);
+}
+
+.nv-av {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  margin-inline: -3px;
+  border: 1.5px solid color-mix(in oklab, var(--c-ouro) 55%, var(--c-linha));
+  background: var(--c-sup2);
+  display: block;
+}
+
+.nv-estela[aria-current="page"] .nv-av {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--c-ouro) 22%, transparent);
+}
+
+.nv-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  display: block;
+}
+
+.sync.ok i {
+  background: var(--es-sucesso);
+}
+
+.topbar {
+  min-height: calc(52px + var(--sat));
+  padding: var(--sat) calc(16px + var(--sar)) 0 calc(10px + var(--sal));
+  background: var(--c-fundo);
+}
+
+@media (min-width: 1100px) {
+  .topbar {
+    padding-inline: clamp(16px, 3.4vw, 44px);
+  }
+}
+
+.ov:has(.gav) {
+  background: var(--es-scrim);
+}
+
+.ov .dlg.gav {
+  background: var(--c-fundo);
+  border-right: 1px solid var(--c-linha);
+  box-shadow: var(--es-sh-float);
+}
+
+/* ================================================================
+   4. NAVEGAÇÃO MÓVEL PERSISTENTE (#estela-nav)
+   ================================================================ */
+.estela-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .app {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "main" "nav";
+  }
+
+  main {
+    padding: 10px calc(18px + var(--sar)) 28px calc(18px + var(--sal));
+  }
+
+  .estela-nav {
+    grid-area: nav;
+    position: relative;
+    z-index: var(--z-tabbar);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    height: calc(var(--es-nav-h) + var(--sab));
+    padding: 0 var(--sar) var(--sab) var(--sal);
+    background: var(--es-nav-bg);
+    border-top: 1px solid var(--c-linha);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  .es-nav-ind {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 20%;
+    height: 3px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    transform: translateX(calc(var(--es-nav-i, 0) * 100%));
+    transition: transform 260ms var(--ease-out);
+    view-transition-name: es-nav-ind;
+  }
+
+  .es-nav-ind::after {
+    content: "";
+    width: 28px;
+    height: 3px;
+    border-radius: 0 0 999px 999px;
+    background: var(--c-ouro);
+  }
+
+  :root[data-vt] .es-nav-ind {
+    transition: none;
+  }
+
+  .es-ni {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: var(--tap);
+    padding: 6px 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--c-texto2);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.15;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+
+  .es-ni svg {
+    width: 22px;
+    height: 22px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .es-ni .lb {
+    font-size: 13px;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .es-ni:active {
+    transform: scale(.94);
+  }
+
+  .es-ni[aria-current="page"] {
+    color: var(--c-ouro);
+    font-weight: 600;
+  }
+
+  .es-ni-estela {
+    padding-top: 4px;
+    gap: 2px;
+  }
+
+  .es-nav-av {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1.5px solid var(--c-tom);
+    background: var(--c-sup2);
+    display: block;
+    transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
+
+  .es-nav-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 15%;
+    display: block;
+  }
+
+  .es-ni-estela[aria-current="page"] .es-nav-av {
+    border: 2px solid var(--c-ouro);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--c-ouro) 22%, transparent);
+  }
+
+  .es-ni-dot {
+    position: absolute;
+    top: 9px;
+    left: calc(50% + 9px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c-atraso);
+    pointer-events: none;
+  }
+
+  .es-ni-dot[hidden] {
+    display: none;
+  }
+
+  /* Oculta dock em telas dedicadas, conversa aberta, estudo ou escrita no teclado */
+  html.studying .estela-nav,
+  html.kb-open .estela-nav,
+  body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .estela-nav,
+  body:has(#main :is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"])):focus) .estela-nav {
+    display: none;
+  }
+
+  /* Toast acima da barra móvel quando visível */
+  .toast {
+    bottom: calc(var(--es-nav-h) + var(--sab) + 12px);
+  }
+
+  html.kb-open .toast,
+  body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .toast {
+    bottom: calc(16px + var(--sab));
+  }
+}
+
+@media print {
+  .estela-nav {
+    display: none !important;
+  }
+}
+
+/* ================================================================
+   5. CONTROLE DE TEMA EM AJUSTES (prefsDlg)
+   ================================================================ */
+.es-tema-row {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.es-tema-lbl {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+.es-tema-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+}
+
+.es-tema-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--c-texto2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .es-tema-btn:hover {
+    color: var(--c-texto);
+  }
+}
+
+.es-tema-btn:active {
+  transform: scale(.97);
+}
+
+.es-tema-btn[aria-pressed="true"] {
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+  font-weight: 600;
+}
+
+/* ================================================================
+   6. AUDITORIA DE LEGIBILIDADE: LOGIN, FORMULÁRIOS, SHEETS E TOAST
+   ================================================================ */
+.gate {
+  background: var(--c-fundo);
+  color: var(--c-texto);
+}
+
+.gate .card {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  border-radius: 24px;
+  padding: 32px 26px;
+  box-shadow: var(--es-sh-float);
+}
+
+.gate-marca {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-sup2));
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 32%, var(--c-linha));
+}
+
+.gate-marca .marca-est {
+  width: 30px;
+  height: 30px;
+}
+
+.gate h1 {
+  font-size: 32px;
+  color: var(--c-texto);
+}
+
+.gate .g {
+  background: #ffffff;
+  color: #14223c;
+  border: 1px solid var(--c-linha);
+  box-shadow: 0 2px 6px rgb(20 34 60 / .08);
+}
+
+.gate small {
+  color: var(--c-texto2);
+}
+
+.gate a {
+  color: var(--c-ouro);
+  text-underline-offset: 3px;
+}
+
+.ov {
+  background: var(--es-scrim);
+}
+
+.ov .dlg.glass {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  box-shadow: var(--es-sh-float);
+}
+
+.grab {
+  /* só a cor: o atalho "background" zerava o background-clip e pintava a área de toque inteira */
+  background-color: var(--c-tom);
+}
+
+.dlg-x {
+  color: var(--c-texto2);
+}
+
+@media (hover: hover) {
+  .dlg-x:hover {
+    background: var(--c-sup2);
+    color: var(--c-texto);
+  }
+}
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+select,
+textarea {
+  border: 1px solid var(--c-linha);
+  background: var(--es-field-bg);
+  box-shadow: none;
+  color: var(--c-texto);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 18%, transparent);
+}
+
+select option {
+  background: var(--c-sup);
+  color: var(--c-texto);
+}
+
+.tx-amt-box {
+  border: 1px solid var(--c-linha);
+  background: var(--es-field-bg);
+  box-shadow: none;
+}
+
+.tx-amt-box:focus-within {
+  border-color: var(--c-ouro);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-ouro) 18%, transparent);
+}
+
+.tx-amt-box:has(input:focus-visible) {
+  outline-color: var(--c-ouro);
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"],
+input[aria-invalid="true"]:focus,
+select[aria-invalid="true"]:focus,
+textarea[aria-invalid="true"]:focus {
+  border-color: var(--c-atraso);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-atraso) 22%, transparent);
+}
+
+.tx-amt-box:has(input[aria-invalid="true"]),
+.tx-amt-box:has(input[aria-invalid="true"]):focus-within {
+  border-color: var(--c-atraso);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-atraso) 22%, transparent);
+}
+
+.tx-amt-box:has(input[aria-invalid="true"]:focus-visible) {
+  outline-color: var(--c-atraso);
+}
+
+.tx-amt-box:has(input[aria-invalid="true"]) .tx-amt-cur {
+  color: var(--c-atraso);
+}
+
+.dlg .err {
+  color: var(--c-atraso);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Ergonomia do chat Estela: alvo >= 44px e sem repetições redundantes de "Nova conversa" no desktop */
+#hm-shell .hm-side-h .btn.pri,
+#hm-shell .hm-cempty .btn.pri {
+  min-height: 44px;
+}
+
+#hm-shell .hm-cempty .btn.pri {
+  padding: 0 16px;
+}
+
+@media (min-width: 761px) {
+  #hm-shell .hm-side-h .x,
+  #hm-shell .hm-cempty .btn.pri,
+  #hm-shell .hm-empty-chat .es-pri-btn,
+  #hm-shell .hm-chead .hm-new-btn {
+    display: none;
+  }
+}
+
+.seg {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  box-shadow: none;
+}
+
+.seg button[aria-pressed="true"]:not(:has(.seg-pill)),
+.seg label:has(input:checked) {
+  background: var(--c-sup2);
+  color: var(--c-texto);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .seg button[aria-pressed="true"]:not(:has(.seg-pill)),
+:root[data-theme="light"] .seg label:has(input:checked) {
+  background: var(--c-sup);
+  box-shadow: 0 1px 3px rgb(20 34 60 / .1);
+}
+
+.chips .chip {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+.chips .chip[aria-pressed="true"] {
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.tile {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+}
+
+.hdays span,
+.hicons span,
+.hauto span {
+  background: var(--c-fundo);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto2);
+}
+
+.hdays input:checked + span,
+.hicons input:checked + span,
+.hauto input:checked + span {
+  background: var(--c-ouro);
+  color: var(--es-contraste);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.ckin:focus-within {
+  border-bottom-color: var(--c-ouro);
+}
+
+.ckin:has(input:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--c-ouro);
+}
+
+@media (hover: hover) {
+  .ckit:hover {
+    background: var(--c-sup2);
+  }
+}
+
+.ckit:active {
+  background: var(--c-sup2);
+}
+
+.ckit[aria-selected="true"] {
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-sup));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-ouro) 34%, transparent);
+}
+
+.toast {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+  box-shadow: var(--es-sh-float);
+}
+
+.toast button {
+  background: var(--c-sup2);
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  .toast button:hover {
+    background: color-mix(in oklab, var(--c-sup2) 84%, var(--c-texto));
+  }
+}
+
+.mv-inst {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+.mv-inst .tx {
+  color: var(--c-texto2);
+}
+
+.mv-inst .tx > b {
+  color: var(--c-texto);
+}
+
+.banner {
+  background: var(--c-sup);
+  border: 1px solid var(--c-linha);
+  color: var(--c-texto);
+}
+
+.btn.danger.hm-del-btn {
+  background: color-mix(in oklab, var(--c-atraso) 14%, var(--c-sup));
+  border-color: color-mix(in oklab, var(--c-atraso) 45%, transparent);
+  color: var(--c-atraso);
+}
+
+/* Ajustes pontuais para hovers e linhas legadas no modo claro */
+:root[data-theme="light"] .done .ttl {
+  text-decoration-color: color-mix(in oklab, var(--c-texto2) 45%, transparent);
+}
+
+:root[data-theme="light"] .chip:not([aria-pressed="true"]),
+:root[data-theme="light"] .gtag,
+:root[data-theme="light"] .zzz-badge {
+  background: var(--c-sup2);
+}
+
+@media (hover: hover) {
+  :root[data-theme="light"] .row:hover,
+  :root[data-theme="light"] .tl li:hover,
+  :root[data-theme="light"] .h-now-item:hover,
+  :root[data-theme="light"] .hm-utoggle:hover,
+  :root[data-theme="light"] .hm-copy-btn:hover {
+    background: color-mix(in oklab, var(--c-sup2) 72%, transparent);
+  }
+}
+
+/* ================================================================
+   7. MOTION GLOBAL COERENTE (ROTAS, FOLHAS, TOQUE E REDUÇÃO)
+   ================================================================ */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(page) {
+    animation: 140ms var(--ease-in) both vt-page-out;
+  }
+
+  ::view-transition-new(page) {
+    animation: 220ms var(--ease-out) both vt-page-in;
+  }
+
+  ::view-transition-group(es-nav-ind) {
+    animation-duration: 260ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  ::view-transition-old(es-nav-ind),
+  ::view-transition-new(es-nav-ind) {
+    animation: none;
+    height: 100%;
+  }
+
+  .dlg {
+    animation-duration: 260ms;
+  }
+
+  .dlg.out {
+    animation-duration: 160ms;
+  }
+
+  .ov {
+    animation-duration: 180ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-nav-ind {
+    transition: none !important;
+    view-transition-name: none;
+  }
+
+  .es-ni:active,
+  .es-tema-btn:active {
+    transform: none !important;
+  }
+}

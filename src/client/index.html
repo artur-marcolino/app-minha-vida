@@ -3,22 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0F1729">
-<meta name="description" content="Agenda, tarefas, notas, finanças e hábitos num lugar só.">
+<meta name="theme-color" content="#0c1427">
+<meta name="description" content="Agenda, tarefas, notas, finanças, hábitos e estudos com a Estela.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Minha Vida">
+<meta name="apple-mobile-web-app-title" content="Estela">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Minha Vida</title>
+<title>Estela</title>
 <link rel="preload" href="/fonts/InstrumentSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./styles/app.css">
 <link rel="stylesheet" href="./styles/telas-limpo.css">
 <link rel="stylesheet" href="./styles/areas-limpo.css">
 <link rel="stylesheet" href="./styles/hermes-limpo.css">
+<link rel="stylesheet" href="./styles/estela.css">
+<link rel="stylesheet" href="./styles/estela-areas.css">
+<link rel="stylesheet" href="./styles/estela-hub.css">
+<link rel="stylesheet" href="./styles/estela-chat.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -31,9 +35,10 @@
 </defs></svg>
 <div class="mesh" aria-hidden="true"><svg id="stars" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice"></svg></div>
 <div class="app">
+ <a class="skip-link" href="#main" data-act="skipmain">Pular para o conteúdo</a>
  <aside class="side" aria-label="Navegação">
-  <div class="gav-head"><svg class="marca-est" viewBox="-10 -10 20 20" width="20" height="20" aria-hidden="true"><path d="M0 -9C1.4 -2.7 2.7 -1.4 9 0C2.7 1.4 1.4 2.7 0 9C-1.4 2.7 -2.7 1.4 -9 0C-2.7 -1.4 -1.4 -2.7 0 -9Z" fill="currentColor"/></svg><span class="marca-txt">Minha Vida</span></div>
-  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com o Hermes">Nova conversa</button>
+  <div class="gav-head"><span class="marca-box" aria-hidden="true"><svg class="marca-est" viewBox="-10 -10 20 20" width="20" height="20"><path d="M0 -9C1.4 -2.7 2.7 -1.4 9 0C2.7 1.4 1.4 2.7 0 9C-1.4 2.7 -2.7 1.4 -9 0C-2.7 -1.4 -1.4 -2.7 0 -9Z" fill="currentColor"/></svg></span><span class="marca-txt">Estela</span></div>
+  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Estela">Nova conversa</button>
   <nav class="nav" id="snav" aria-label="Áreas"></nav>
   <div class="gav-tools" id="stools"></div>
   <div class="gav-foot">
@@ -47,6 +52,7 @@
   <button class="tb-btn tb-add" id="tb-add" type="button" data-act="fab" aria-label="Criar novo" title="Criar novo"><span class="tb-add-c" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
  </header>
  <main id="main" tabindex="-1"></main>
+ <nav class="estela-nav" id="estela-nav" aria-label="Navegação principal"></nav>
 </div>
 <div id="layer"></div>
 <script type="module" src="./main.js"></script>

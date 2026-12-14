@@ -1,15 +1,22 @@
 // Minha Vida · telas. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
+import estelaDia from '../estela/estela-dia.webp';
+import estelaNoite from '../estela/estela-noite.webp';
 import { addDays, brl, daysTo, esc, fdate, HIDE, MES, norm, parse, pl, rel, SEM, today, TRANSF, ym, ymd } from './base.js';
-import { gdot, ic, ngOf, ngSorted, S, ui } from './identidade.js';
+import { gdot, ic, marca, ngOf, ngSorted, S, ui } from './identidade.js';
 import { allEv, G, gBar, gWatch } from './google.js';
 import { B } from './banco.js';
 import { bankCard, cardBillsSec, invSec } from './investimentos.js';
-import { billDue, billRow, byTime, evList, exBanner, fmtShortDate, icExtra, monthTx, nowHM, pendBills, sec, sums, taskRow, txRow, untilHM, up1 } from './ajudantes.js';
+import { billDue, billRow, byTime, ckBox, evList, exBanner, fmtShortDate, icExtra, monthTx, nowHM, pendBills, sec, sums, taskRow, txRow, untilHM, up1 } from './ajudantes.js';
 import { hToday } from './habitos.js';
-import { sToday } from './estudos-pagina.js';
+import { allIds, sCnt, sDone, sSec } from './estudos-fila.js';
 import { zTodayCard } from './zzz.js';
 import { hmTodayCard } from './hermes.js';
+import { descartarNotasVazias } from './comandos.js';
+
+const IC_MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>';
+const IC_BOOK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5c-2.2-1.6-5-2-8-1.5v13c3-.5 5.8 0 8 1.5m0-13c2.2-1.6 5-2 8-1.5v13c-3-.5-5.8 0-8 1.5m0-13v13"/></svg>';
+const portraitImg=()=>`<img class="es-art es-art-dark" src="${estelaNoite}" alt="" decoding="async"><img class="es-art es-art-light" src="${estelaDia}" alt="" decoding="async">`;
 
 /* ---------- views ---------- */
 export const V={};
@@ -19,58 +26,170 @@ export function __init_telas() {
  V.hoje=()=>{
   const t=today(),d=parse(t),m=ym(t),s=sums(m),h=new Date().getHours();
   const evs=allEv().filter(e=>e.date===t).sort(byTime);
-  const tks=S.tasks.filter(x=>x.due&&x.due<=t&&(!x.done||x.due===t)).sort((a,b)=>a.done-b.done||a.prio-b.prio);
+  const tks=S.tasks.filter(x=>x.due&&x.due<=t&&(!x.done||x.due===t)).sort((a,b)=>{
+   const al=!a.done&&a.due<t?0:1,bl=!b.done&&b.due<t?0:1;
+   return a.done-b.done||al-bl||a.prio-b.prio;
+  });
   const open=tks.filter(x=>!x.done),late=open.filter(x=>x.due<t),doneN=tks.length-open.length;
   const bills=S.bills.filter(b=>!b.paid?.[m]&&daysTo(billDue(b,m))<=7).sort((a,b)=>a.day-b.day);
   const pin=S.notes.find(n=>n.pinned);
   const next=allEv().filter(e=>e.date>t&&e.date<=addDays(t,7)).sort(byTime).slice(0,3);
-  const n=nowHM(),up=evs.find(e=>e.time&&e.time>=n);
+  const n=nowHM(),up=evs.find(e=>e.time&&e.time>=n),featEv=up||evs.find(e=>!e.time)||null;
   const greet=h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+  const periodSub=h<5?'Acompanhando sua madrugada':h<12?'Acompanhando sua manhã':h<18?'Acompanhando sua tarde':'Acompanhando sua noite';
   const rawName=String((MV&&MV.me&&MV.me()?.name)||'').trim();
   const firstName=rawName?rawName.split(/\s+/)[0]:'';
-  const greetTxt=firstName?`${greet}, ${firstName}`:greet;
-  const dateTxt=`${up1(SEM[d.getDay()])}, ${d.getDate()} de ${MES[d.getMonth()]}`;
-  const progTxt=tks.length?` · ${doneN} de ${tks.length} ${pl(tks.length,'tarefa')}`:'';
+  const greetHtml=firstName?`${esc(greet)}, <span class="es-name">${esc(firstName)}</span>`:esc(greet);
+  const dateShort=`${up1(SEM[d.getDay()].slice(0,3))}, ${d.getDate()} de ${MES[d.getMonth()]}`;
+  const dateFull=`${up1(SEM[d.getDay()])}, ${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`;
   const bank=B.acc.filter(a=>a.tipo==='conta'&&a.saldo!=null).reduce((a,b)=>a+b.saldo,0);
 
-  const nowAct=up?(up.g&&!up.pend&&!up.ok?`data-act="gview" data-id="${esc(up.id)}"`:up.pend||up.ok?'':`data-act="edit" data-mod="events" data-id="${esc(up.id)}"`):'',nowTag=nowAct?'button type="button"':'div';
-  const upSub=up?[esc((up.loc||up.note||'').slice(0,70)),up.g?'Google':''].filter(Boolean).join(' · '):'';
-  const upRel=up?untilHM(up.time):'';
-  const nowUp=up?`<${nowTag} class="hj-next-row"${nowAct?' '+nowAct:''}><span class="hj-next-time">${esc(up.time)}</span><span class="hj-next-txt grow"><span class="hj-next-ttl">${esc(up.title)}</span>${upSub?`<span class="hj-next-sub">${upSub}</span>`:''}</span>${upRel?`<span class="hj-next-in">${esc(upRel)}</span>`:''}</${nowAct?'button':'div'}>`:'';
-  const nowLate=late.length?`<a class="hj-next-late" href="#tarefas" data-act="tlate"><span class="hj-next-txt grow"><span class="hj-late-k">Atrasada${late.length>1?` · ${late.length} tarefas`:''}</span><span class="hj-next-ttl">${esc(late[0].title)}${late.length>1?` e +${late.length-1}`:''}</span></span><span class="hj-late-when">${rel(late[0].due)}</span></a>`:'';
-  const nowBlock=(nowUp||nowLate)?`<section class="hj-next" aria-label="A seguir"><div class="hj-next-h">A seguir</div>${nowUp}${nowLate}</section>`:'';
+  const upRel=up?up1(untilHM(up.time)):'';
+  let nextCard='';
+  if(featEv){
+   const featRel=featEv.time?up1(untilHM(featEv.time)):'Hoje';
+   const featAct=featEv.g&&!featEv.pend&&!featEv.ok?`data-act="gview" data-id="${esc(featEv.id)}"`:featEv.pend||featEv.ok?'':`data-act="edit" data-mod="events" data-id="${esc(featEv.id)}"`;
+   const featSub=[esc((featEv.loc||featEv.note||'').slice(0,72)),featEv.g?'Google':''].filter(Boolean).join(' · ');
+   const featBtn=featEv.g&&/^https:\/\//i.test(featEv.meet||'')
+    ?`<a class="es-next-btn" href="${esc(featEv.meet)}" target="_blank" rel="noopener">Entrar</a>`
+    :featAct?`<button type="button" class="es-next-btn" ${featAct}>Abrir</button>`:'';
+   const infoOpen=featAct?`<button type="button" class="es-next-info" ${featAct}>`:'<div class="es-next-info">';
+   const infoClose=featAct?'</button>':'</div>';
+   nextCard=`<section class="es-next${featBtn?'':' no-act'}" aria-label="Próximo compromisso">
+    <span class="es-next-k">Próximo compromisso</span>
+    <span class="es-next-pill"><i class="es-pill-dot" aria-hidden="true"></i>${esc(featRel)}</span>
+    <div class="es-next-when"><span class="es-next-time${featEv.time?'':' is-ad'}">${featEv.time?esc(featEv.time):'Dia todo'}</span>${featEv.time&&featEv.end&&featEv.end!==featEv.time?`<span class="es-next-end">até ${esc(featEv.end)}</span>`:''}</div>
+    ${infoOpen}<span class="es-next-ttl">${esc(featEv.title)}</span>${featSub?`<span class="es-next-sub">${featSub}</span>`:''}${infoClose}
+    ${featBtn?`<div class="es-next-act">${featBtn}</div>`:''}
+   </section>`;
+  }
 
-  const agendaBody=`${G.st==='ask'?gBar():''}${evList(evs,'Nada marcado para hoje.',{clean:true})}${next.length?`<h3 class="limpo-sec-h hj-sub-h">Próximos dias</h3><div class="limpo-list">${next.map(e=>`<div class="row hj-next-day"><span class="hj-nd-when">${rel(e.date)}${e.time?' · '+e.time:''}</span><button type="button" class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${e.id}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="meta"> · Google</span>':''}</button></div>`).join('')}</div>`:''}`;
+  const hojeTask=x=>{
+   const isLate=!!(x.due&&x.due<t&&!x.done),isPrio=x.prio==1&&!x.done;
+   const sub=isLate&&isPrio?'Prioritária · atrasada':isLate?'Atrasada':isPrio?'Prioritária':'';
+   const right=x.done?'<span class="es-tk-st is-done">Feita</span>':isLate?`<span class="es-tk-st is-late">${esc(rel(x.due))}</span>`:'';
+   return `<div class="sw" data-sw="task" data-id="${esc(x.id)}"><div class="row row-task es-tk-row${x.done?' done':''}${isPrio?' is-prio':''}${isLate?' is-late':''}">${ckBox({act:'tdone',id:x.id,checked:x.done,label:`Concluir ${x.title}`})}<button type="button" class="link grow es-tk-btn" data-act="edit" data-mod="tasks" data-id="${esc(x.id)}"><span class="es-tk-copy"><span class="ttl">${esc(x.title)}</span>${sub?`<span class="es-tk-sub${isLate||isPrio?' is-warn':''}">${sub}</span>`:''}</span>${right}</button></div></div>`;
+  };
+  const taskCnt=tks.length?`<span class="es-sec-cnt">${doneN} de ${tks.length}</span>`:'';
+  const lateLink=late.length?`<a class="es-late-link" href="#tarefas" data-act="tlate">${late.length} ${pl(late.length,'atrasada')}</a>`:'';
 
-  const moneyBody=`<div class="hj-figs"><div class="hj-fig"><span class="hj-fk">Saldo do mês</span><span class="hj-fv${!HIDE&&s.b<0?' neg':''}">${brl(s.b)}</span></div><div class="hj-fig"><span class="hj-fk">${B.acc.length?'Nas suas contas':'Gastos'}</span><span class="hj-fv">${brl(B.acc.length?bank:s.o)}</span></div></div>${bills.length?`<h3 class="limpo-sec-h hj-sub-h">Contas a vencer</h3><div class="limpo-list">${bills.map(b=>billRow(b,m)).join('')}</div>`:'<p class="limpo-empty">Nenhuma conta nos próximos 7 dias.</p>'}`;
+  const hasDecks=S.decks.length>0;
+  const sQ=hasDecks?sCnt(allIds()):{tot:0},sDn=hasDecks?sDone():0;
+  const sDecksDue=hasDecks?S.decks.filter(dk=>sCnt([dk.id]).tot>0).length:0;
+  const sMin=sQ.tot?Math.max(1,Math.ceil(sQ.tot*sSec()/60)):0;
+  let studyCard='';
+  if(hasDecks){
+   if(!S.cards.length){
+    studyCard=`<section class="es-rev" aria-label="Revisão de estudos"><a class="es-rev-all" href="#estudos"><span class="es-rev-ic" aria-hidden="true">${IC_BOOK}</span><span class="es-rev-copy"><span class="es-rev-ttl">Revisão de hoje</span><span class="es-rev-sub">Seus baralhos ainda não têm cartões</span></span></a><button type="button" class="hj-act es-rev-add" data-act="scard">${ic('plus')}Adicionar</button></section>`;
+   }else if(sQ.tot>0){
+    const sSub=`${sDecksDue} ${pl(sDecksDue,'baralho')}${sMin?` · ~${sMin} min`:''}${sDn?` · ${sDn} já ${pl(sDn,'feito','feitos')}`:''}`;
+    studyCard=`<section class="es-rev" aria-label="Revisão de estudos"><button type="button" class="es-rev-go" data-act="sstudy" data-k="all"><span class="es-rev-ic" aria-hidden="true">${IC_BOOK}</span><span class="es-rev-copy"><span class="es-rev-ttl">Revisão de hoje</span><span class="es-rev-sub">${sSub}</span></span><span class="es-rev-stat"><strong class="es-rev-n">${sQ.tot}</strong><span class="es-rev-u">${pl(sQ.tot,'cartão','cartões')}</span></span></button><a class="es-rev-link" href="#estudos" aria-label="Abrir Estudos"><span class="es-rev-link-txt">Abrir Estudos</span>${ic('right')}</a></section>`;
+   }else{
+    const sSub=sDn?`${sDn} ${pl(sDn,'cartão revisado','cartões revisados')} hoje · tudo em dia`:`${S.decks.length} ${pl(S.decks.length,'baralho')} · tudo em dia`;
+    studyCard=`<section class="es-rev is-done" aria-label="Revisão de estudos"><a class="es-rev-all" href="#estudos"><span class="es-rev-ic" aria-hidden="true">${IC_BOOK}</span><span class="es-rev-copy"><span class="es-rev-ttl">Revisão de hoje</span><span class="es-rev-sub">${sSub}</span></span><span class="es-rev-ok">Em dia</span><span class="es-rev-chev" aria-hidden="true">${ic('right')}</span></a></section>`;
+   }
+  }
+
+  const agItem=e=>{
+   const isUp=e===up;
+   const info=esc((e.loc||e.note||'').slice(0,88));
+   const metaTxt=e.g?[info,'Google'].filter(Boolean).join(' · '):info;
+   const act=e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${esc(e.id)}"`;
+   const cardOpen=act?`<button type="button" class="es-tl-card" ${act}>`:'<div class="es-tl-card">';
+   const cardClose=act?'</button>':'</div>';
+   return `<li class="es-tl-item${isUp?' is-up':''}${e.pend?' pend':''}"><span class="es-tl-t${e.time?'':' is-ad'}"><span>${e.time?esc(e.time):'Dia todo'}</span>${e.time&&e.end&&e.end!==e.time?`<small>${esc(e.end)}</small>`:''}</span><span class="es-tl-rail" aria-hidden="true"><i class="es-tl-dot"></i></span>${cardOpen}<span class="es-tl-top"><span class="ttl">${esc(e.title)}</span>${isUp&&upRel?`<span class="es-tl-in">${esc(upRel)}</span>`:''}</span>${metaTxt?`<span class="es-tl-meta">${metaTxt}</span>`:e.pend?'<span class="es-tl-meta">Google · salvando…</span>':''}${cardClose}</li>`;
+  };
+  const agendaList=evs.length?`<ol class="es-tl">${evs.map(agItem).join('')}</ol>`:'<p class="limpo-empty">Nada marcado para hoje.</p>';
+  const nextDaysHtml=next.length?`<h3 class="limpo-sec-h hj-sub-h">Próximos dias</h3><div class="limpo-list es-div-list">${next.map(e=>`<div class="row hj-next-day"><span class="hj-nd-when">${esc(rel(e.date))}${e.time?' · '+esc(e.time):''}</span><button type="button" class="link grow" ${e.g&&!e.pend&&!e.ok?`data-act="gview" data-id="${esc(e.id)}"`:e.pend||e.ok?'':`data-act="edit" data-mod="events" data-id="${esc(e.id)}"`}><span class="ttl">${esc(e.title)}</span>${e.g?'<span class="meta"> · Google</span>':''}</button></div>`).join('')}</div>`:'';
+
+  const moneyBody=`<div class="hj-figs${HIDE?' is-hidden':''}"><div class="hj-fig"><span class="hj-fk">Saldo do mês</span><span class="hj-fv${!HIDE&&s.b<0?' neg':''}">${brl(s.b)}</span></div><div class="hj-fig"><span class="hj-fk">${B.acc.length?'Nas suas contas':'Gastos'}</span><span class="hj-fv">${brl(B.acc.length?bank:s.o)}</span></div></div>${bills.length?`<h3 class="limpo-sec-h hj-sub-h">Contas a vencer</h3><div class="limpo-list es-div-list">${bills.map(b=>billRow(b,m)).join('')}</div>`:'<p class="limpo-empty">Nenhuma conta nos próximos 7 dias.</p>'}`;
 
   const pinPrev=pin?pin.body.trim().replace(/\s+/g,' ').slice(0,180):'';
 
+  const prefix=firstName?`${esc(firstName)}, `:'';
+  const extras=[];
+  if(late.length)extras.push(`${late.length} ${pl(late.length,'tarefa atrasada','tarefas atrasadas')}`);
+  else if(open.length)extras.push(`${open.length} ${pl(open.length,'tarefa aberta','tarefas abertas')}`);
+  if(sQ.tot)extras.push(`${sQ.tot} ${pl(sQ.tot,'cartão','cartões')} para revisar`);
+  if(bills.length)extras.push(`${bills.length} ${pl(bills.length,'conta a vencer','contas a vencer')}`);
+  let ctxLead='',ctxNote='';
+  if(up){
+   ctxLead=`${prefix}seu próximo compromisso é <em>${esc(up.title)}</em> às ${esc(up.time)}.`;
+   ctxNote=extras.length?`No radar de hoje: ${extras.join(' · ')}.`:'Fora isso, o restante do dia está tranquilo.';
+  }else if(late.length){
+   ctxLead=`${prefix}você tem ${late.length} ${pl(late.length,'tarefa atrasada','tarefas atrasadas')} pedindo atenção.`;
+   const rest=extras.slice(1);
+   ctxNote=rest.length?`Também para hoje: ${rest.join(' · ')}.`:'Abra uma conversa para reorganizar as prioridades.';
+  }else if(open.length||sQ.tot){
+   const mainPts=[];
+   if(open.length)mainPts.push(`${open.length} ${pl(open.length,'tarefa aberta','tarefas abertas')}`);
+   if(sQ.tot)mainPts.push(`${sQ.tot} ${pl(sQ.tot,'cartão','cartões')} de estudo`);
+   ctxLead=`${prefix}você tem ${mainPts.join(' e ')} para hoje.`;
+   ctxNote=bills.length?`Há também ${bills.length} ${pl(bills.length,'conta a vencer','contas a vencer')} nos próximos dias.`:'Quando quiser organizar o dia, é só chamar.';
+  }else if(tks.length&&!open.length){
+   ctxLead=`${prefix}todas as tarefas de hoje já foram concluídas.`;
+   ctxNote=bills.length?`Lembrete: ${bills.length} ${pl(bills.length,'conta a vencer','contas a vencer')} nos próximos dias.`:'Sem pendências abertas por agora.';
+  }else{
+   ctxLead=`${prefix}seu dia está livre por enquanto.`;
+   ctxNote='Adicione compromissos ou tarefas, ou comece uma conversa quando quiser planejar.';
+  }
+
   return `<div class="wrap hoje-wrap limpo-tela limpo-hoje">
-  <header class="hj-head">
-   <h1>${esc(greetTxt)}</h1>
-   <p class="hj-meta">${dateTxt}${progTxt}</p>
-  </header>
-  <div class="hj-layout">
-   <div class="hj-main">
-    ${nowBlock}
-    <section class="hj-sec h-tk" aria-label="Para hoje">
-     <div class="hj-sec-h"><h2>Para hoje</h2>${open.length?`<span class="hj-sec-cnt">${open.length} ${pl(open.length,'aberta')}</span>`:''}</div>
-     ${tks.length?`<div class="limpo-list">${tks.map(x=>taskRow(x,{hideToday:true})).join('')}</div>`:'<p class="limpo-empty">Nada pendente para hoje.</p>'}
-     <form class="qa hj-qa" data-form="quicktask"><input type="text" id="qt-hoje" placeholder="Nova tarefa" aria-label="Nova tarefa para hoje"><button type="submit" class="hj-qa-btn" aria-label="Adicionar tarefa">${ic('plus')}</button></form>
-     <p class="meta qt-hint" data-qthint="qt-hoje" aria-live="polite" hidden></p>
-    </section>
-   </div>
-   <div class="hj-side">
-    ${sec('Agenda de hoje',`<button type="button" class="hj-act" data-act="new" data-mod="events">${ic('plus')}Compromisso</button>`,agendaBody,'azure','h-ag')}
-    ${sec('Hábitos',`<a class="hj-act" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb','hb')}
-    ${sec(`Contas e dinheiro`, `<a class="hj-act" href="#financas">Abrir</a>`,moneyBody,'gold','h-dn','dn')}
-    ${pin?sec('Nota fixada','',`<button type="button" class="link hj-pin" data-act="opennote" data-id="${pin.id}"><span class="ttl">${esc(pin.title||'Sem título')}</span>${pinPrev?`<span class="hj-pin-body">${esc(pinPrev)}</span>`:''}</button>`,'lav','h-nt','nt'):''}
-    ${S.decks.length?sec('Estudos',`<a class="hj-act" href="#estudos">Abrir</a>`,sToday(),'mint','h-es','es'):''}
-    ${hmTodayCard()}
-    ${zTodayCard()}
+  <div class="hj-center">
+   <header class="es-hero">
+    <div class="es-hero-art" aria-hidden="true">${portraitImg()}</div>
+    <div class="es-hero-copy">
+     <div class="es-hero-brand">${marca(18)}<span>Estela</span></div>
+     <p class="es-hero-date"><span class="es-dt-m">${dateShort}</span><span class="es-dt-d">${dateFull}</span></p>
+     <h1>${greetHtml}</h1>
+     <button type="button" class="es-cta es-hero-cta" data-act="hmnewgo">${IC_MIC}<span>Falar com a Estela</span></button>
+    </div>
+   </header>
+   <div class="hj-body">
+    ${nextCard}
+    <div class="hj-core">
+     <section class="hj-sec es-tasks-sec h-tk" aria-label="Tarefas de hoje">
+      <div class="hj-sec-h"><h2>Tarefas de hoje</h2><div class="es-sec-meta">${lateLink}${taskCnt}</div></div>
+      <div class="es-tasks-panel">
+       ${tks.length?`<div class="limpo-list es-div-list">${tks.map(hojeTask).join('')}</div>`:'<p class="limpo-empty es-tk-empty">Nada pendente para hoje.</p>'}
+       <form class="qa hj-qa" data-form="quicktask"><button type="submit" class="hj-qa-btn" aria-label="Adicionar tarefa">${ic('plus')}</button><input type="text" id="qt-hoje" placeholder="Adicionar tarefa" aria-label="Nova tarefa para hoje"></form>
+       <p class="meta qt-hint" data-qthint="qt-hoje" aria-live="polite" hidden></p>
+      </div>
+     </section>
+     ${studyCard}
+     <section class="hj-sec es-agenda-sec h-ag" aria-label="Agenda do dia">
+      <div class="hj-sec-h"><h2>Agenda do dia</h2><div class="es-sec-meta">${evs.length?`<span class="es-ag-cnt">${evs.length} ${pl(evs.length,'evento')}</span>`:''}<button type="button" class="hj-act" data-act="new" data-mod="events">${ic('plus')}Compromisso</button></div></div>
+      ${G.st==='ask'?gBar():''}
+      ${agendaList}
+      ${nextDaysHtml}
+     </section>
+    </div>
+    <div class="hj-more">
+     ${sec('Hábitos',`<a class="hj-act" href="#habitos">Ver todos</a>`,hToday(true),'cyan','h-hb','hb')}
+     ${sec('Contas e dinheiro',`<a class="hj-act" href="#financas">Abrir</a>`,moneyBody,'gold','h-dn','dn')}
+     ${pin?sec('Nota fixada','',`<button type="button" class="link hj-pin" data-act="opennote" data-id="${esc(pin.id)}"><span class="ttl">${esc(pin.title||'Sem título')}</span>${pinPrev?`<span class="hj-pin-body">${esc(pinPrev)}</span>`:''}</button>`,'lav','h-nt','nt'):''}
+     ${zTodayCard()}
+    </div>
    </div>
   </div>
+  <aside class="es-aside" aria-label="Estela e planos de IA">
+   <section class="es-aside-card" aria-label="Assistente Estela">
+    <div class="es-aside-hero">
+     <div class="es-aside-art" aria-hidden="true">${portraitImg()}</div>
+     <div class="es-aside-id">
+      <div class="es-aside-nm">Estela</div>
+      <div class="es-aside-sub">${periodSub}</div>
+     </div>
+    </div>
+    <div class="es-aside-body">
+     <p class="es-aside-lead">${ctxLead}</p>
+     <p class="es-aside-note">${ctxNote}</p>
+     <button type="button" class="es-aside-cta" data-act="hmnewgo">${IC_MIC}<span>Falar com a Estela</span></button>
+     <a class="es-aside-link" href="#hermes"><span>Abrir conversas</span>${ic('right')}</a>
+    </div>
+   </section>
+   ${hmTodayCard()}
+  </aside>
   ${exBanner()}
   </div>`;
  };
@@ -186,6 +305,7 @@ export function __init_telas() {
  };
 
  V.notas=()=>{
+  descartarNotasVazias();
   const G=ngSorted(),cnt=id=>S.notes.filter(n=>id==='none'?!ngOf(n):n.grp===id).length,none=G.length?cnt('none'):0;
   if((ui.ng!=='all'&&ui.ng!=='none'&&!S.ngroups.some(g=>g.id===ui.ng))||(ui.ng==='none'&&!none))ui.ng='all';
   const q=norm(ui.q),g=S.ngroups.find(x=>x.id===ui.ng)||null,inG=n=>ui.ng==='all'||(ui.ng==='none'?!ngOf(n):n.grp===ui.ng);

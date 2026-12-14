@@ -286,7 +286,7 @@
 .hm-att-prog{position:absolute;left:0;bottom:0;height:2px;background:var(--c-ouro);transition:width .15s linear}
 
 /* textarea do composer */
-.hm-composer .hm-input{width:100%;min-height:28px;max-height:168px;padding:4px 8px 4px 2px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--c-texto);font-family:var(--f-ui);font-size:16px;font-weight:400;line-height:1.45;resize:none;outline:none}
+.hm-composer .hm-input{flex:none;width:100%;min-height:28px;max-height:168px;padding:4px 8px 4px 2px;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--c-texto);font-family:var(--f-ui);font-size:16px;font-weight:400;line-height:1.45;resize:none;outline:none}
 .hm-composer .hm-input:focus{border:0;box-shadow:none;outline:none}
 .hm-composer .hm-input::placeholder{color:var(--c-texto2)}
 .hm-composer .hm-input:focus-visible{outline:none}

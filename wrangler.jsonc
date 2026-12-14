@@ -21,6 +21,6 @@
   "vpc_services": [
     { "binding": "HERMES", "service_id": "01a26b1d-acc4-7242-bebf-d48882ae74ec", "remote": true }
   ],
-  "triggers": { "crons": ["17 */4 * * *", "47 */4 * * *"] },
+  "triggers": { "crons": ["17 */4 * * *", "47 */4 * * *", "* * * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

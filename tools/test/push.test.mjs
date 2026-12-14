@@ -1,0 +1,605 @@
+// Testes funcionais do servidor Web Push da PWA Estela (src/push.js + src/worker.js + migrations/0010_push.sql)
+// rodando contra SQLite real em memória (node:sqlite) e criptografia WebPush real (@block65/webcrypto-web-push).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import worker from '../../src/worker.js';
+import {
+  VAPID_SUBJECT,
+  PUSH_TTL,
+  MAX_SUBS,
+  MAX_PUSHES_POR_CRON,
+  MAX_ATTEMPTS,
+  provedorPermitido,
+  processarPushPendentes,
+  cronEstela,
+} from '../../src/push.js';
+
+const sql01 = readFileSync(new URL('../../migrations/0001_init.sql', import.meta.url), 'utf8');
+const sql04 = readFileSync(new URL('../../migrations/0004_hermes.sql', import.meta.url), 'utf8');
+const sql10 = readFileSync(new URL('../../migrations/0010_push.sql', import.meta.url), 'utf8');
+const sql11 = readFileSync(new URL('../../migrations/0011_permissoes.sql', import.meta.url), 'utf8');
+const sql12 = readFileSync(new URL('../../migrations/0012_escolha.sql', import.meta.url), 'utf8');
+
+const ORIGIN = 'https://app.test';
+const enc = new TextEncoder();
+
+function makeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(sql01);
+  db.exec(sql04);
+  // Colunas adicionadas em migrações intermediárias (0008/0009) usadas por hermes.js e pelo índice 0010
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN texto TEXT');
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN status TEXT');
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN fim INTEGER');
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN modelo TEXT');
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN uso TEXT');
+  db.exec(sql10);
+  db.exec(sql11);
+  db.exec(sql12);
+
+  const prepare = sql => {
+    let args = [];
+    const stmt = {
+      bind(...a) { args = a; return stmt; },
+      async first() { return db.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: db.prepare(sql).all(...args) }; },
+      async run() {
+        const r = db.prepare(sql).run(...args);
+        return { meta: { changes: Number(r.changes) || 0 } };
+      },
+      _execSync() {
+        const s = db.prepare(sql);
+        if (/^\s*SELECT\b|\bRETURNING\b/i.test(sql)) return { results: s.all(...args) };
+        const r = s.run(...args);
+        return { meta: { changes: Number(r.changes) || 0 } };
+      },
+    };
+    return stmt;
+  };
+
+  return {
+    raw: db,
+    prepare,
+    async batch(list) {
+      db.exec('BEGIN');
+      try {
+        const out = list.map(s => s._execSync());
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+}
+
+function b64url(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function sha256Hex(s) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+  return [...h].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function criarSessao(DB, token = 'sessao-dono-1', expires = Date.now() + 864e5 * 180) {
+  const hash = await sha256Hex(token);
+  DB.raw.prepare('INSERT INTO sessions (hash, created, expires, ua) VALUES (?, ?, ?, ?)').run(hash, Date.now(), expires, 'test-ua');
+  return { token, hash };
+}
+
+async function gerarVapid() {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const rawPub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const jwkPriv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  return { publicKey: b64url(rawPub), privateKey: jwkPriv.d };
+}
+
+async function gerarInscricao(endpoint = 'https://fcm.googleapis.com/fcm/send/aparelho-1') {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const rawPub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const auth = crypto.getRandomValues(new Uint8Array(16));
+  return {
+    json: {
+      endpoint,
+      expirationTime: null,
+      keys: { p256dh: b64url(rawPub), auth: b64url(auth) },
+    },
+    privateKey: kp.privateKey,
+    publicKeyBytes: rawPub,
+    authBytes: auth,
+  };
+}
+
+// Decifra um corpo RFC 8291 (aes128gcm) para provar criptografia real e auditar o payload exato
+async function decifrarAes128Gcm(bodyBytes, sub) {
+  const u8 = bodyBytes instanceof Uint8Array ? bodyBytes : new Uint8Array(bodyBytes);
+  const salt = u8.slice(0, 16);
+  const idLen = u8[20];
+  assert.equal(idLen, 65, 'chave efêmera do servidor deve ter 65 bytes (P-256 descomprimida)');
+  const serverPubBytes = u8.slice(21, 21 + idLen);
+  const ciphertext = u8.slice(21 + idLen);
+
+  const serverPub = await crypto.subtle.importKey('raw', serverPubBytes, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: serverPub }, sub.privateKey, 256);
+
+  const keyInfo = new Uint8Array([...enc.encode('WebPush: info\0'), ...sub.publicKeyBytes, ...serverPubBytes]);
+  const sharedKey = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
+  const ikm = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sub.authBytes, info: keyInfo }, sharedKey, 256);
+
+  const ikmKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const cekBytes = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: aes128gcm\0') }, ikmKey, 128);
+  const nonceBytes = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('Content-Encoding: nonce\0') }, ikmKey, 96);
+
+  const cek = await crypto.subtle.importKey('raw', cekBytes, { name: 'AES-GCM', length: 128 }, false, ['decrypt']);
+  const plainPadded = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonceBytes }, cek, ciphertext));
+
+  let end = plainPadded.length;
+  while (end > 0 && plainPadded[end - 1] === 0) end--;
+  assert.equal(plainPadded[end - 1], 0x02, 'delimitador final RFC 8188 deve ser 0x02');
+  return new TextDecoder().decode(plainPadded.slice(0, end - 1));
+}
+
+function decodificarJwtPayload(authHeader) {
+  const m = String(authHeader || '').match(/^vapid t=([^,]+),\s*k=(.+)$/);
+  assert.ok(m, 'cabeçalho Authorization deve seguir o esquema vapid (RFC 8292)');
+  const seg = m[1].split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const padded = seg + '='.repeat((4 - (seg.length % 4)) % 4);
+  return { payload: JSON.parse(atob(padded)), key: m[2] };
+}
+
+function reqPush(method, { token, origin = ORIGIN, body, headers = {} } = {}) {
+  const h = new Headers(headers);
+  if (token) h.set('cookie', 'mv_s=' + token);
+  if (origin !== null) h.set('origin', origin);
+  if (body !== undefined && !h.has('content-type')) h.set('content-type', 'application/json');
+  return new Request(ORIGIN + '/api/hermes/push', {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+  });
+}
+
+function inserirConversaERun(DB, { convId = 'conv_estela_01', title = 'Assunto secreto do dono', runId = 'run_aaaaaaaaaaaa01', texto = 'Senha e plano confidencial', status = 'completed', created, fim }) {
+  const now = Date.now();
+  const c = created ?? now;
+  const f = fim === undefined ? now : fim;
+  DB.raw.prepare('INSERT OR REPLACE INTO hermes_conv (id, title, created, updated) VALUES (?, ?, ?, ?)').run(convId, title, c, c);
+  DB.raw.prepare('INSERT OR REPLACE INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES (?, ?, ?, ?, ?, ?)').run(runId, convId, c, texto, status, f);
+}
+
+/* ---------- 1. Contratos HTTP, autenticação, sameOrigin e provedores ---------- */
+test('GET/PUT/DELETE /api/hermes/push: autenticação, sameOrigin, contratos e provedores conhecidos', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const sess = await criarSessao(DB, 'tok-contratos');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+
+  // Sem login -> 401
+  assert.equal((await worker.fetch(reqPush('GET', { origin: null }), env, {})).status, 401);
+  // Sem mesma origem em PUT/DELETE -> 403
+  assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, origin: 'https://evil.example', body: {} }), env, {})).status, 403);
+  assert.equal((await worker.fetch(reqPush('DELETE', { token: sess.token, origin: null, body: {} }), env, {})).status, 403);
+
+  // GET autenticado devolve apenas a chave pública (nunca a privada)
+  const rGet = await worker.fetch(reqPush('GET', { token: sess.token, origin: null }), env, {});
+  assert.equal(rGet.status, 200);
+  const jGet = await rGet.json();
+  assert.deepEqual(jGet, { chave: vapid.publicKey });
+  assert.ok(!JSON.stringify(jGet).includes(vapid.privateKey));
+
+  // GET sem chave configurada -> { chave: null }
+  const rSemChave = await worker.fetch(reqPush('GET', { token: sess.token, origin: null }), { DB }, {});
+  assert.equal(rSemChave.status, 200);
+  assert.deepEqual(await rSemChave.json(), { chave: null });
+
+  // PUT aceita PushSubscription.toJSON() direto para FCM, Mozilla, Apple e Windows
+  const endpoints = [
+    'https://fcm.googleapis.com/fcm/send/abc123',
+    'https://updates.push.services.mozilla.com/wpush/v2/def456',
+    'https://web.push.apple.com/Qghi789',
+    'https://wns2-bl2p.notify.windows.com/w/?token=BQYAA123',
+  ];
+  for (const ep of endpoints) {
+    const sub = await gerarInscricao(ep);
+    const rPut = await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {});
+    assert.equal(rPut.status, 200);
+    assert.deepEqual(await rPut.json(), { ok: true });
+  }
+  const rows = DB.raw.prepare('SELECT session_hash FROM push_subs').all();
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every(r => r.session_hash === sess.hash));
+
+  // DELETE remove pelo endpoint e é idempotente
+  const rDel1 = await worker.fetch(reqPush('DELETE', { token: sess.token, body: { endpoint: endpoints[0] } }), env, {});
+  assert.equal(rDel1.status, 200);
+  assert.deepEqual(await rDel1.json(), { ok: true });
+  assert.equal(DB.raw.prepare('SELECT COUNT(*) AS n FROM push_subs').get().n, 3);
+
+  const rDel2 = await worker.fetch(reqPush('DELETE', { token: sess.token, body: { endpoint: endpoints[0] } }), env, {});
+  assert.equal(rDel2.status, 200);
+  assert.deepEqual(await rDel2.json(), { ok: true });
+
+  // Método não suportado -> 405
+  assert.equal((await worker.fetch(reqPush('POST', { token: sess.token, body: {} }), env, {})).status, 405);
+});
+
+/* ---------- 2. Validação, allowlist HTTPS, limites e proteção em repouso ---------- */
+test('Validação estrita: allowlist HTTPS, chaves inválidas, corpo grande, limite de aparelhos e cifra em repouso', async () => {
+  const DB = makeD1();
+  const sess = await criarSessao(DB, 'tok-validacao');
+  const env = { DB, TOKEN_ENC_KEY: 'segredo-local-apenas-para-teste-unitario' };
+  const valida = await gerarInscricao();
+
+  // Allowlist de provedores
+  assert.equal(provedorPermitido('fcm.googleapis.com'), true);
+  assert.equal(provedorPermitido('updates.push.services.mozilla.com'), true);
+  assert.equal(provedorPermitido('web.push.apple.com'), true);
+  assert.equal(provedorPermitido('db5p.notify.windows.com'), true);
+  assert.equal(provedorPermitido('fcm.googleapis.com.evil.com'), false);
+  assert.equal(provedorPermitido('evil-fcm.googleapis.com'), false);
+  assert.equal(provedorPermitido('localhost'), false);
+  assert.equal(provedorPermitido('127.0.0.1'), false);
+  assert.equal(provedorPermitido('notify.windows.com'), false);
+
+  const ruins = [
+    { ...valida.json, endpoint: 'http://fcm.googleapis.com/fcm/send/1' },
+    { ...valida.json, endpoint: 'https://evil.example/push/1' },
+    { ...valida.json, endpoint: 'https://127.0.0.1/push/1' },
+    { ...valida.json, endpoint: 'https://user:pass@fcm.googleapis.com/fcm/send/1' },
+    { ...valida.json, endpoint: 'https://fcm.googleapis.com:8443/fcm/send/1' },
+    { ...valida.json, endpoint: 'https://fcm.googleapis.com/' },
+    { ...valida.json, keys: { p256dh: 'curta', auth: valida.json.keys.auth } },
+    { ...valida.json, keys: { p256dh: valida.json.keys.p256dh, auth: 'curta' } },
+    { ...valida.json, expirationTime: Date.now() - 1000 },
+    { ...valida.json, expirationTime: 'amanha' },
+  ];
+  for (const body of ruins) {
+    const r = await worker.fetch(reqPush('PUT', { token: sess.token, body }), env, {});
+    assert.equal(r.status, 400, 'deveria rejeitar payload inválido: ' + JSON.stringify(body.endpoint || body.expirationTime));
+  }
+
+  // Corpo maior que 4 KB -> 413
+  const grande = JSON.stringify({ ...valida.json, extra: 'x'.repeat(5000) });
+  const r413 = await worker.fetch(reqPush('PUT', { token: sess.token, body: grande }), env, {});
+  assert.equal(r413.status, 413);
+
+  // Com TOKEN_ENC_KEY, endpoint/p256dh/auth ficam cifrados (enc1:) no banco
+  const rOk = await worker.fetch(reqPush('PUT', { token: sess.token, body: valida.json }), env, {});
+  assert.equal(rOk.status, 200);
+  const salvo = DB.raw.prepare('SELECT endpoint, p256dh, auth FROM push_subs').get();
+  assert.ok(salvo.endpoint.startsWith('enc1:'));
+  assert.ok(salvo.p256dh.startsWith('enc1:'));
+  assert.ok(salvo.auth.startsWith('enc1:'));
+  assert.ok(!salvo.endpoint.includes('fcm.googleapis.com'));
+
+  // Limite de MAX_SUBS aparelhos ativos (o 1º já existe; preenche até MAX_SUBS e rejeita o próximo com 429)
+  for (let i = 2; i <= MAX_SUBS; i++) {
+    const s = await gerarInscricao('https://fcm.googleapis.com/fcm/send/dev-' + i);
+    const r = await worker.fetch(reqPush('PUT', { token: sess.token, body: s.json }), env, {});
+    assert.equal(r.status, 200);
+  }
+  const extra = await gerarInscricao('https://fcm.googleapis.com/fcm/send/dev-extra');
+  assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, body: extra.json }), env, {})).status, 429);
+  // Atualizar um aparelho já cadastrado continua funcionando mesmo no limite
+  assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, body: valida.json }), env, {})).status, 200);
+});
+
+/* ---------- 3. WebPush real criptografado, privacidade e redirect: 'error' ---------- */
+test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject correto, redirect:error e zero conteúdo do dono', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const sess = await criarSessao(DB, 'tok-privacidade');
+  const env = {
+    DB,
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
+    TOKEN_ENC_KEY: 'chave-cifra-teste-privacidade',
+  };
+
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/aparelho-privado');
+  assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {})).status, 200);
+
+  const agora = Date.now() + 5000;
+  const segredoDono = 'CPF-999-CONTEUDO-CONFIDENCIAL-DO-DONO';
+  const tituloSecreto = 'TITULO-PRIVADO-MEDICO';
+  inserirConversaERun(DB, {
+    convId: 'conv_priv_123',
+    title: tituloSecreto,
+    runId: 'run_priv00000001',
+    texto: segredoDono,
+    status: 'completed',
+    created: agora - 2000,
+    fim: agora,
+  });
+
+  const chamadas = [];
+  const logs = [];
+  const origLog = console.log;
+  const origErr = console.error;
+  console.log = (...a) => logs.push(a.join(' '));
+  console.error = (...a) => logs.push(a.join(' '));
+  try {
+    const r = await cronEstela(env, {
+      now: agora + 1000,
+      acompanhar: async () => 0,
+      fetch: async (url, init) => {
+        chamadas.push({ url, init });
+        return new Response(null, { status: 201 });
+      },
+    });
+    assert.equal(r.enviadas, 1);
+    assert.equal(r.falhas, 0);
+  } finally {
+    console.log = origLog;
+    console.error = origErr;
+  }
+
+  assert.equal(chamadas.length, 1);
+  const { url, init } = chamadas[0];
+  assert.equal(url, sub.json.endpoint);
+  assert.equal(init.method, 'post');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.headers.ttl, String(PUSH_TTL));
+  assert.equal(init.headers['content-encoding'], 'aes128gcm');
+
+  // VAPID RFC 8292: subject, aud e chave pública
+  const jwt = decodificarJwtPayload(init.headers.authorization);
+  assert.equal(jwt.key, vapid.publicKey);
+  assert.equal(jwt.payload.sub, VAPID_SUBJECT);
+  assert.equal(jwt.payload.aud, 'https://fcm.googleapis.com');
+
+  // Corpo bruto está cifrado (não contém nem run_id nem texto do dono em claro)
+  const bruto = new TextDecoder().decode(init.body);
+  assert.ok(!bruto.includes(segredoDono));
+  assert.ok(!bruto.includes(tituloSecreto));
+  assert.ok(!bruto.includes('run_priv00000001'));
+
+  // Decifra RFC 8291 e valida que o payload JSON é estritamente { conversa, run }
+  const decifrado = JSON.parse(await decifrarAes128Gcm(init.body, sub));
+  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001' });
+
+  // Logs não vazam conteúdo do dono, endpoint nem chaves
+  const todoLog = logs.join('\n');
+  assert.ok(!todoLog.includes(segredoDono));
+  assert.ok(!todoLog.includes(tituloSecreto));
+  assert.ok(!todoLog.includes(sub.json.endpoint));
+  assert.ok(!todoLog.includes(vapid.privateKey));
+});
+
+/* ---------- 4. Não notificar histórico anterior à inscrição, nem sessões expiradas/deslogadas ---------- */
+test('Ignora histórico anterior à inscrição, status não completed e sessões expiradas ou deslogadas', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const t0 = Date.UTC(2026, 11, 13, 15, 20, 0);
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+
+  const sAtiva = await criarSessao(DB, 'sess-ativa', t0 + 864e5);
+  const sExpirada = await criarSessao(DB, 'sess-expirada', t0 - 1000);
+  const sDeslogada = await criarSessao(DB, 'sess-deslogada', t0 + 864e5);
+
+  const subAtiva = await gerarInscricao('https://fcm.googleapis.com/fcm/send/ativa');
+  const subExpirada = await gerarInscricao('https://updates.push.services.mozilla.com/wpush/v2/expirada');
+  const subDeslogada = await gerarInscricao('https://web.push.apple.com/Qdeslogada');
+
+  // Insere diretamente com created controlado = t0
+  for (const [sub, hash] of [[subAtiva, sAtiva.hash], [subExpirada, sExpirada.hash], [subDeslogada, sDeslogada.hash]]) {
+    DB.raw.prepare(
+      'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+    ).run(await sha256Hex(sub.json.endpoint), hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0, t0);
+  }
+  // Simula logout de sDeslogada
+  DB.raw.prepare('DELETE FROM sessions WHERE hash = ?').run(sDeslogada.hash);
+
+  // 1) Run histórico finalizado ANTES da inscrição -> ignorar
+  inserirConversaERun(DB, { convId: 'conv_hist', runId: 'run_hist00000001', status: 'completed', created: t0 - 10_000, fim: t0 - 5000 });
+  // 2) Run com erro / rodando -> ignorar
+  inserirConversaERun(DB, { convId: 'conv_err', runId: 'run_fail00000001', status: 'failed', created: t0 + 100, fim: t0 + 200 });
+  inserirConversaERun(DB, { convId: 'conv_run', runId: 'run_open00000001', status: 'running', created: t0 + 100, fim: null });
+  // 3) Run iniciado antes, mas concluído DEPOIS da inscrição -> notificar apenas a sessão ativa!
+  inserirConversaERun(DB, { convId: 'conv_ok', runId: 'run_done00000001', status: 'completed', created: t0 - 2000, fim: t0 + 500 });
+
+  const destinos = [];
+  const r = await processarPushPendentes(env, {
+    now: t0 + 1000,
+    fetch: async url => {
+      destinos.push(url);
+      return new Response(null, { status: 201 });
+    },
+  });
+
+  assert.equal(r.enviadas, 1);
+  assert.deepEqual(destinos, [subAtiva.json.endpoint]);
+
+  // Faxina remove as duas inscrições de sessões inválidas (expirada e deslogada)
+  await processarPushPendentes(env, { now: t0 + 2000, limpar: true, fetch: async () => new Response(null, { status: 201 }) });
+  assert.equal(DB.raw.prepare('SELECT COUNT(*) AS n FROM push_subs').get().n, 1);
+});
+
+/* ---------- 5. Deduplicação, claim atômico concorrente, retentativa limitada, 410/404 e teto ---------- */
+test('Dedup, claim atômico sob concorrência, retentativa limitada, remoção 410/404 e teto por cron', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const t0 = Date.UTC(2026, 11, 13, 16, 15, 0);
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sess = await criarSessao(DB, 'sess-dedup', t0 + 864e5);
+
+  const subOk = await gerarInscricao('https://fcm.googleapis.com/fcm/send/ok-concorrente');
+  const subGone = await gerarInscricao('https://wns2-bl2p.notify.windows.com/w/?token=gone410');
+  for (const sub of [subOk, subGone]) {
+    DB.raw.prepare(
+      'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+    ).run(await sha256Hex(sub.json.endpoint), sess.hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0, t0);
+  }
+  inserirConversaERun(DB, { convId: 'conv_d1', runId: 'run_dedup0000001', status: 'completed', created: t0, fim: t0 + 100 });
+
+  // Concorrência: duas execuções paralelas sobre o mesmo run; subOk recebe só 1x, subGone (410) é removida
+  let enviosOk = 0;
+  let enviosGone = 0;
+  const fetchConcorrente = async url => {
+    await new Promise(res => setTimeout(res, 15));
+    if (url === subGone.json.endpoint) { enviosGone++; return new Response(null, { status: 410 }); }
+    enviosOk++;
+    return new Response(null, { status: 201 });
+  };
+  const [a, b] = await Promise.all([
+    processarPushPendentes(env, { now: t0 + 200, fetch: fetchConcorrente }),
+    processarPushPendentes(env, { now: t0 + 200, fetch: fetchConcorrente }),
+  ]);
+  assert.equal(enviosOk, 1, 'claim atômico garante entrega única mesmo em concorrência');
+  assert.equal(enviosGone, 1);
+  assert.equal(a.enviadas + b.enviadas, 1);
+  assert.equal(a.removidas + b.removidas, 1);
+  assert.equal(DB.raw.prepare('SELECT COUNT(*) AS n FROM push_subs').get().n, 1, 'inscrição 410 removida');
+
+  // Nova execução: subOk já recebeu run_dedup0000001 -> 0 envios (dedup)
+  const rDup = await processarPushPendentes(env, { now: t0 + 500, fetch: async () => { enviosOk++; return new Response(null, { status: 201 }); } });
+  assert.equal(rDup.enviadas, 0);
+  assert.equal(enviosOk, 1);
+
+  // Retentativa limitada: 503 falha até MAX_ATTEMPTS (3), respeitando backoff, e depois vira dead
+  inserirConversaERun(DB, { convId: 'conv_ret', runId: 'run_retry0000001', status: 'completed', created: t0 + 1000, fim: t0 + 1000 });
+  let tentativas = 0;
+  const fail503 = async () => { tentativas++; return new Response(null, { status: 503 }); };
+
+  await processarPushPendentes(env, { now: t0 + 1100, fetch: fail503 });
+  assert.equal(tentativas, 1);
+  // Antes do backoff (30 s depois) não tenta de novo
+  await processarPushPendentes(env, { now: t0 + 31_100, fetch: fail503 });
+  assert.equal(tentativas, 1);
+  // Após 1º backoff (+60 s) -> tentativa 2
+  await processarPushPendentes(env, { now: t0 + 62_000, fetch: fail503 });
+  assert.equal(tentativas, 2);
+  // Após 2º backoff (+180 s) -> tentativa 3 -> vira dead
+  await processarPushPendentes(env, { now: t0 + 250_000, fetch: fail503 });
+  assert.equal(tentativas, MAX_ATTEMPTS);
+  const stDead = DB.raw.prepare("SELECT status, attempts FROM push_deliveries WHERE run_id = 'run_retry0000001'").get();
+  assert.equal(stDead.status, 'dead');
+  assert.equal(stDead.attempts, MAX_ATTEMPTS);
+  // Nunca mais tenta depois de dead
+  await processarPushPendentes(env, { now: t0 + 999_000, fetch: fail503 });
+  assert.equal(tentativas, MAX_ATTEMPTS);
+
+  // 404 também remove a inscrição e evita subrequests repetidos para o mesmo aparelho no lote
+  const sub404 = await gerarInscricao('https://updates.push.services.mozilla.com/wpush/v2/notfound404');
+  DB.raw.prepare(
+    'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+  ).run(await sha256Hex(sub404.json.endpoint), sess.hash, sub404.json.endpoint, sub404.json.keys.p256dh, sub404.json.keys.auth, t0 + 1_100_000, t0 + 1_100_000);
+  inserirConversaERun(DB, { convId: 'conv_404', runId: 'run_404a00000001', status: 'completed', created: t0 + 1_100_100, fim: t0 + 1_100_100 });
+  inserirConversaERun(DB, { convId: 'conv_404', runId: 'run_404b00000002', status: 'completed', created: t0 + 1_100_200, fim: t0 + 1_100_200 });
+  let hits404 = 0;
+  const r404 = await processarPushPendentes(env, {
+    now: t0 + 1_101_000,
+    fetch: async url => {
+      if (url === sub404.json.endpoint) { hits404++; return new Response(null, { status: 404 }); }
+      return new Response(null, { status: 201 });
+    },
+  });
+  assert.equal(hits404, 1, 'após 404 no 1º run, pula o 2º run do mesmo aparelho sem gastar subrequest');
+  assert.equal(r404.removidas, 1);
+
+  // Teto de MAX_PUSHES_POR_CRON (20) por execução
+  const tLote = t0 + 1_500_000;
+  for (let i = 0; i < MAX_PUSHES_POR_CRON + 5; i++) {
+    inserirConversaERun(DB, {
+      convId: 'conv_lote',
+      runId: 'run_lote000000' + String(i).padStart(2, '0'),
+      status: 'completed',
+      created: tLote + i,
+      fim: tLote + i,
+    });
+  }
+  let hitsLote = 0;
+  const rLote = await processarPushPendentes(env, {
+    now: tLote + 1000,
+    fetch: async () => { hitsLote++; return new Response(null, { status: 201 }); },
+  });
+  assert.equal(hitsLote, MAX_PUSHES_POR_CRON);
+  assert.equal(rLote.enviadas, MAX_PUSHES_POR_CRON);
+});
+
+/* ---------- 6. Cron * * * * *: chama acompanharEstela antes e não interfere nos outros crons ---------- */
+test('Cron * * * * *: executa acompanharEstela antes do push, tolera falha dele e não interfere nos crons de banco/ZZZ', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const t0 = Date.UTC(2026, 11, 13, 18, 10, 0);
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sess = await criarSessao(DB, 'sess-cron', t0 + 864e5);
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/cron-dev');
+  DB.raw.prepare(
+    'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+  ).run(await sha256Hex(sub.json.endpoint), sess.hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0, t0);
+
+  // Run 1 ainda rodando (vai concluir durante acompanharEstela); Run 2 já finalizado via cliente
+  inserirConversaERun(DB, { convId: 'conv_c1', runId: 'run_cron00000001', status: 'running', created: t0 + 100, fim: null });
+  inserirConversaERun(DB, { convId: 'conv_c2', runId: 'run_cli000000002', status: 'completed', created: t0 + 200, fim: t0 + 300 });
+
+  const ordem = [];
+  const r1 = await cronEstela(env, {
+    now: t0 + 1000,
+    acompanhar: async () => {
+      ordem.push('acompanhar');
+      DB.raw.prepare("UPDATE hermes_runs SET status = 'completed', fim = ? WHERE run_id = 'run_cron00000001'").run(t0 + 500);
+      return 1;
+    },
+    fetch: async () => {
+      ordem.push('push');
+      return new Response(null, { status: 201 });
+    },
+  });
+  assert.equal(r1.acompanhadas, 1);
+  assert.equal(r1.enviadas, 2);
+  assert.deepEqual(ordem, ['acompanhar', 'push', 'push']);
+
+  // Mesmo se acompanharEstela falhar (computador offline), runs já completed via cliente ainda são notificados
+  inserirConversaERun(DB, { convId: 'conv_c3', runId: 'run_cli000000003', status: 'completed', created: t0 + 2000, fim: t0 + 2100 });
+  const origErr = console.error;
+  console.error = () => {};
+  let r2;
+  try {
+    r2 = await cronEstela(env, {
+      now: t0 + 3000,
+      acompanhar: async () => { throw new Error('hermes offline'); },
+      fetch: async () => new Response(null, { status: 201 }),
+    });
+  } finally {
+    console.error = origErr;
+  }
+  assert.equal(r2.enviadas, 1);
+
+  // Integração com worker.scheduled: '* * * * *' dispara push; '47 */4 * * *' (ZZZ sem config) não dispara push
+  const nowReal = Date.now();
+  DB.raw.prepare('UPDATE push_subs SET created = ?').run(nowReal - 10_000);
+  DB.raw.prepare('UPDATE sessions SET expires = ?').run(nowReal + 864e5);
+  inserirConversaERun(DB, { convId: 'conv_sched', runId: 'run_sched0000001', status: 'completed', created: nowReal - 5000, fim: nowReal - 1000 });
+
+  let chamadasFetch = 0;
+  const origFetch = globalThis.fetch;
+  const origLog = console.log;
+  globalThis.fetch = async url => {
+    if (url === sub.json.endpoint) chamadasFetch++;
+    return new Response(null, { status: 201 });
+  };
+  console.log = () => {};
+  try {
+    // Cron do ZZZ (sem credenciais ZZZ): não deve tocar nos pushes da Estela
+    const pendZzz = [];
+    await worker.scheduled({ cron: '47 */4 * * *' }, env, { waitUntil: p => pendZzz.push(p) });
+    await Promise.all(pendZzz);
+    assert.equal(chamadasFetch, 0);
+
+    // Cron da Estela ('* * * * *'): deve entregar o push pendente
+    const pendEstela = [];
+    await worker.scheduled({ cron: '* * * * *' }, env, { waitUntil: p => pendEstela.push(p) });
+    await Promise.all(pendEstela);
+    assert.equal(chamadasFetch, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+    console.log = origLog;
+  }
+});

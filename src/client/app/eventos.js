@@ -14,7 +14,8 @@ import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from 
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
 import { hmAddFiles, hmAttachPick, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmTogglePensou, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
-import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, num, openForm, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
+import { hmAbrirConversaAviso, hmCancelarEnvioManual, hmCancelarYolo, hmConfirmarEnvioManual, hmConfirmarYolo, hmDesativarYolo, hmFecharAvisoInterno, hmOpenPermSheet, hmSetModo, hmToggleAvisos } from './estela-controles.js';
+import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, openForm, parseMoneyInput, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 import { parseQuickTask } from './quickparse.js';
 
@@ -26,6 +27,33 @@ function fmtQuickDue(iso){
 }
 function syncTxCatChips(val){
  document.querySelectorAll('[data-act=txcat]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===val));
+}
+function resetItemValidity(f){
+ if(!f||f.dataset.form!=='item')return;
+ for(const c of f.elements)if(c.setCustomValidity)c.setCustomValidity('');
+}
+function clearFieldErr(el){
+ if(!el||!el.form||el.form.dataset.form!=='item')return;
+ if(el.setCustomValidity)el.setCustomValidity('');
+ if(!el.hasAttribute('aria-invalid'))return;
+ el.removeAttribute('aria-invalid');
+ el.removeAttribute('aria-describedby');
+ const er=el.form.querySelector('#f-err');
+ if(er&&(er.dataset.for===el.id||!el.form.querySelector('[aria-invalid="true"]'))){
+  er.textContent='';
+  delete er.dataset.for;
+ }
+}
+function itemFieldErrMsg(el,mod){
+ if(el.name==='amount')return parseMoneyInput(el.value,mod).err;
+ if(el.validity&&el.validity.valueMissing){
+  if(el.name==='desc')return 'Informe uma descrição.';
+  if(el.name==='title')return 'Informe um título.';
+  if(el.name==='name')return 'Informe um nome.';
+  return 'Preencha este campo.';
+ }
+ if(el.name==='day')return 'Informe um dia entre 1 e 31.';
+ return el.validationMessage||'Confira os campos destacados.';
 }
 function revealDayPanel(){
  if(route()!=='agenda'||!matchMedia('(max-width:980px)').matches)return;
@@ -74,6 +102,7 @@ let nT;
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_eventos() {
  document.addEventListener('change',e=>{
+  clearFieldErr(e.target);
   const id=e.target.id;
   if(id==='impf'||id==='impcard')return previewImport();
   if(e.target.dataset&&e.target.dataset.papel){hmSetPref('papeis',e.target.dataset.papel,e.target.value);return}
@@ -107,9 +136,37 @@ export function __init_eventos() {
   if(id==='hm-file-cam'||id==='hm-file-img'){hmAddFiles(e.target.files);e.target.value='';return}
   if(id==='mimg'){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>15e6){toast('Imagem grande demais (máx. 15 MB)');return}shrink(f).then(d=>{PREF.img=d;prefSave();prefsDlg();render();toast('Mascote atualizada')}).catch(()=>toast('Não consegui abrir essa imagem'))}
  });
+ document.addEventListener('invalid',e=>{
+  const el=e.target,f=el&&el.form;
+  if(!f||f.dataset.form!=='item')return;
+  e.preventDefault();
+  const msg=itemFieldErrMsg(el,f.dataset.mod);
+  if(el.setCustomValidity)el.setCustomValidity(msg);
+  el.setAttribute('aria-invalid','true');
+  const first=f.querySelector(':invalid');
+  if(el===first){
+   el.setAttribute('aria-describedby','f-err');
+   const er=f.querySelector('#f-err');
+   if(er){er.dataset.for=el.id||'';er.textContent=msg;scrollFormErr(er)}
+   try{el.focus()}catch(err){}
+  }else{
+   el.removeAttribute('aria-describedby');
+  }
+ },true);
  document.addEventListener('click',e=>{
+  const subBtn=e.target.closest('form[data-form="item"] button[type="submit"],form[data-form="item"] button:not([type])');
+  if(subBtn&&subBtn.form)resetItemValidity(subBtn.form);
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,id=b.dataset.id,mod=b.dataset.mod;
+  if(a==='skipmain'){
+   e.preventDefault();
+   const m=$('#main');
+   if(m){
+    if(!m.hasAttribute('tabindex'))m.setAttribute('tabindex','-1');
+    try{m.focus()}catch(err){}
+   }
+   return;
+  }
   if(a==='close'&&b.classList.contains('ov')&&e.target!==b)return;
   if(a==='go'){if($('#layer').innerHTML)goHash(b.dataset.r);else location.hash=b.dataset.r;return}
   if(a==='menu')return gavetaMenu();
@@ -310,6 +367,16 @@ export function __init_eventos() {
   if(a==='hmaudio'){hmAudioToggle(b.dataset.fid,b);return}
   if(a==='hmaudioseek'){hmAudioSeek(b.dataset.fid,b,e);return}
   if(a==='hmattpick'){hmAttachPick(b.dataset.kind);return}
+  if(a==='hmperm'){hmOpenPermSheet();return}
+  if(a==='hmsetmodo'){hmSetModo(b.dataset.val);return}
+  if(a==='hmyoloconfirm'){hmConfirmarYolo();return}
+  if(a==='hmyolocancel'){hmCancelarYolo();return}
+  if(a==='hmyoloff'){hmDesativarYolo();return}
+  if(a==='hmavisos'){hmToggleAvisos();return}
+  if(a==='hmconfsend'){hmConfirmarEnvioManual();return}
+  if(a==='hmconfcancel'){hmCancelarEnvioManual();return}
+  if(a==='ecopenconv'){hmAbrirConversaAviso(id);return}
+  if(a==='eccloseaviso'){hmFecharAvisoInterno();return}
   if(a==='import')return importDlg();
   if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
   if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -438,7 +505,21 @@ export function __init_eventos() {
   }
   if(f.dataset.form==='item'){
    const mod=f.dataset.mod,id=f.dataset.id,d=Object.fromEntries(new FormData(f));
-   ['amount'].forEach(k=>{if(k in d)d[k]=num(d[k])});
+   if('amount' in d){
+    const res=parseMoneyInput(d.amount,mod);
+    if(!res.ok){
+     const amt=f.querySelector('#f-amount'),er=f.querySelector('#f-err');
+     if(amt){
+      amt.setCustomValidity(res.err);
+      amt.setAttribute('aria-invalid','true');
+      amt.setAttribute('aria-describedby','f-err');
+      try{amt.focus()}catch(err){}
+     }
+     if(er){er.dataset.for=amt&&amt.id||'';er.textContent=res.err;scrollFormErr(er)}
+     return;
+    }
+    d.amount=res.value;
+   }
    if('day' in d)d.day=Math.max(1,Math.min(31,parseInt(d.day)||1));
    if('prio' in d)d.prio=+d.prio;
    const gbox=f.querySelector('#f-google');
@@ -457,6 +538,7 @@ export function __init_eventos() {
   }
  });
  document.addEventListener('input',e=>{
+  clearFieldErr(e.target);
   const id=e.target.id;
   if(id==='ckq'){ck.i=0;ckRender(e.target.value);return}
   if(id==='hisq'){hFind(e.target);return}
@@ -485,6 +567,7 @@ export function __init_eventos() {
  });
  document.addEventListener('keydown',e=>{
   if(e.target.id==='f-amount'&&e.key==='Enter'&&e.target.closest('form[data-mod=tx]')){e.preventDefault();const desc=$('#f-desc');desc&&desc.focus();return}
+  if(e.key==='Enter'&&e.target&&e.target.form&&e.target.form.dataset.form==='item')resetItemValidity(e.target.form);
   if(e.target.id==='hm-input'){hmKeyDown(e);return}
   if(e.target.id!=='hisq'||e.key!=='Enter')return;
   e.preventDefault();

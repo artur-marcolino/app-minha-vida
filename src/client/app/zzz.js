@@ -1,7 +1,7 @@
 // Minha Vida · zzz. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
 import { $, addDays, daysTo, esc, norm, pad, pl, reduce, rel, today, uid, ym } from './base.js';
-import { empty, ic, ROUTES, S, TABS } from './identidade.js';
+import { empty, estelaAvatarUrl, ic, ROUTES, S, TABS } from './identidade.js';
 import { relTime } from './banco.js';
 import { connect, save } from './armazenamento.js';
 import { billDue, buzz, lateTasks, ph, route, sec } from './ajudantes.js';
@@ -1120,7 +1120,41 @@ export function zOpenWp(wid){
 export function navHTML(keys,mobile){
  const r=route(),act=mobile&&!TABS.includes(r)?'mais':r;
  const badge={tarefas:lateTasks().filter(x=>x.due<today()).length,financas:S.bills.filter(b=>!b.paid?.[ym(today())]&&daysTo(billDue(b,ym(today())))<0).length};
- return keys.map(k=>{const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];const cur=k===act;return `<button class="nv" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" ${cur?'aria-current="page"':''}>${ic(k)}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`}).join('');
+ return keys.map(k=>{
+  const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];
+  const cur=k===act,isEs=k==='hermes';
+  const lead=isEs?`<span class="nv-av" aria-hidden="true"><img src="${estelaAvatarUrl}" alt="" width="24" height="24" decoding="async"></span>`:ic(k);
+  return `<button class="nv${isEs?' nv-estela':''}" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" ${cur?'aria-current="page"':''}>${lead}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`;
+ }).join('');
+}
+const DOCK_TABS=['hoje','agenda','hermes','tarefas','mais'];
+function syncEstelaNav(r){
+ const nav=$('#estela-nav');if(!nav)return;
+ if(!nav.dataset.ready){
+  nav.dataset.ready='1';
+  nav.innerHTML=`<span class="es-nav-ind" aria-hidden="true"></span>
+   <a class="es-ni" href="#hoje" data-r="hoje">${ic('hoje')}<span class="lb">Hoje</span></a>
+   <a class="es-ni" href="#agenda" data-r="agenda">${ic('agenda')}<span class="lb">Agenda</span></a>
+   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-av" aria-hidden="true"><img src="${estelaAvatarUrl}" alt="" width="30" height="30" decoding="async"></span><span class="lb">Estela</span></a>
+   <a class="es-ni" href="#tarefas" data-r="tarefas">${ic('tarefas')}<span class="es-ni-dot" aria-hidden="true" hidden></span><span class="lb">Tarefas</span></a>
+   <button class="es-ni" type="button" data-act="menu" data-r="mais">${ic('grade')}<span class="lb">Mais</span></button>`;
+  nav.addEventListener('click',e=>{
+   const a=e.target.closest('a.es-ni');
+   if(a&&a.getAttribute('aria-current')==='page'){
+    const m=$('#main');if(m)m.scrollTo({top:0,behavior:reduce&&reduce.matches?'auto':'smooth'});
+   }
+  });
+ }
+ const act=DOCK_TABS.includes(r)?r:'mais';
+ const idx=DOCK_TABS.indexOf(act);
+ nav.style.setProperty('--es-nav-i',String(idx>=0?idx:0));
+ const late=lateTasks().filter(x=>x.due<today()).length;
+ const dot=nav.querySelector('.es-ni-dot');
+ if(dot)dot.hidden=!late;
+ for(const el of nav.querySelectorAll('.es-ni')){
+  if(el.dataset.r===act)el.setAttribute('aria-current','page');
+  else el.removeAttribute('aria-current');
+ }
 }
 function syncZTabsFade(){
  const wrap=$('.zzz-tabs-wrap'),sc=wrap&&wrap.querySelector('.zzz-tabs');
@@ -1139,9 +1173,10 @@ export function render(){
  lastRoute=r;if(r==='zzz')lastZTab=zUi.tab;
  zIdx=null;
  const R=ROUTES.find(x=>x[0]===r)||ROUTES[0];
- document.title=`${R[1]} · Minha Vida`;
+ document.title=R[0]==='hermes'?'Estela':`${R[1]} · Estela`;
  const sn=$('#snav');if(sn)sn.innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  const st=$('#stools');if(st)st.innerHTML=gavetaToolsHTML(true);
+ syncEstelaNav(r);
  const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input'].includes(document.activeElement.id)?document.activeElement.id:null;
  $('#main').innerHTML=V[r]();
  if(routeChanged){

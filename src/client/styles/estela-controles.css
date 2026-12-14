@@ -1,0 +1,750 @@
+/* Estela · controles de permissão por conversa, avisos push e notificação interna.
+   Importado por src/client/app/estela-controles.js (tema claro/escuro, móvel e desktop). */
+
+/* ---------- seletor compacto no compositor (#hm-permissao) ---------- */
+.hm-comp-row {
+  min-width: 0;
+}
+
+.hm-comp-row .hm-mchip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ec-perm-btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  max-width: 146px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-texto2);
+  font-family: var(--f-ui);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), color .16s var(--ease-out), transform .14s var(--ease-out);
+}
+
+.ec-perm-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.ec-perm-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-perm-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--es-sucesso, var(--c-ouro));
+  flex: none;
+}
+
+@media (hover: hover) {
+  .ec-perm-btn:hover {
+    background: var(--c-sup2);
+    color: var(--c-texto);
+  }
+}
+
+.ec-perm-btn:active {
+  transform: scale(.97);
+}
+
+.ec-perm-btn.ec-m-manual {
+  background: color-mix(in oklab, var(--c-ouro) 13%, transparent);
+  border-color: color-mix(in oklab, var(--c-ouro) 42%, var(--c-linha));
+  color: var(--c-texto);
+}
+
+.ec-perm-btn.ec-m-manual svg {
+  color: var(--c-ouro);
+}
+
+@media (hover: hover) {
+  .ec-perm-btn.ec-m-manual:hover {
+    background: color-mix(in oklab, var(--c-ouro) 20%, transparent);
+    border-color: var(--c-ouro);
+  }
+}
+
+.ec-perm-btn.ec-m-yolo {
+  background: color-mix(in oklab, var(--c-atraso) 16%, transparent);
+  border-color: color-mix(in oklab, var(--c-atraso) 56%, transparent);
+  color: var(--c-atraso);
+  font-weight: 600;
+}
+
+.ec-perm-btn.ec-m-yolo svg {
+  color: var(--c-atraso);
+}
+
+@media (hover: hover) {
+  .ec-perm-btn.ec-m-yolo:hover {
+    background: color-mix(in oklab, var(--c-atraso) 24%, transparent);
+    border-color: var(--c-atraso);
+  }
+}
+
+.ec-perm-btn.is-live .ec-perm-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-atraso);
+  flex: none;
+  animation: ec-pulse 1.3s ease-in-out infinite;
+}
+
+/* ---------- faixa compacta de indicação YOLO acima do compositor ---------- */
+#hm-modo-slot:empty {
+  display: none;
+}
+
+.ec-yolo-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 46%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-atraso) 11%, var(--c-sup));
+  color: var(--c-texto);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.ec-yolo-bar-ic {
+  width: 18px;
+  height: 18px;
+  color: var(--c-atraso);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ec-yolo-bar-ic svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ec-yolo-bar.is-live .ec-yolo-bar-ic {
+  animation: ec-pulse 1.3s ease-in-out infinite;
+}
+
+.ec-yolo-bar-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.ec-yolo-bar-tx b {
+  font-weight: 600;
+  color: var(--c-atraso);
+}
+
+.ec-yolo-bar-tx span {
+  font-size: 12.5px;
+  color: var(--c-texto2);
+}
+
+.ec-yolo-bar .btn.sm {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 13px;
+  background: var(--c-fundo);
+  border-color: color-mix(in oklab, var(--c-atraso) 40%, var(--c-linha));
+  color: var(--c-texto);
+}
+
+/* selo discreto YOLO no cabeçalho de execução ao vivo */
+.ec-live-yolo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 50%, transparent);
+  background: color-mix(in oklab, var(--c-atraso) 14%, transparent);
+  color: var(--c-atraso);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* ---------- folha "Permissões e avisos" ---------- */
+.ec-sheet {
+  width: min(520px, 100%);
+}
+
+.ec-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  /* reserva o canto do botão fechar (.dlg-x, 44 px a 10–16 px da borda) */
+  padding-right: 52px;
+}
+
+.ec-sheet-head h2 {
+  margin: 0;
+}
+
+.ec-sheet-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-fundo);
+  color: var(--c-texto2);
+  font-family: var(--f-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ec-sheet-state.is-manual {
+  border-color: color-mix(in oklab, var(--c-ouro) 45%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-ouro) 12%, var(--c-fundo));
+  color: var(--c-ouro);
+}
+
+.ec-sheet-state.is-yolo {
+  border-color: color-mix(in oklab, var(--c-atraso) 52%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-atraso) 14%, var(--c-fundo));
+  color: var(--c-atraso);
+}
+
+.ec-sheet-body {
+  display: grid;
+  gap: 18px;
+}
+
+.ec-sec {
+  display: grid;
+  gap: 10px;
+}
+
+.ec-sec + .ec-sec {
+  padding-top: 16px;
+  border-top: 1px solid var(--c-linha);
+}
+
+.ec-sec-h {
+  margin: 0;
+  padding: 0;
+  font-family: var(--f-ui);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+.ec-sec-sub {
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto2);
+}
+
+/* cartões de modo */
+.ec-modes {
+  display: grid;
+  gap: 8px;
+}
+
+.ec-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-fundo);
+  color: var(--c-texto);
+  text-align: left;
+  transition: background .16s var(--ease-out), border-color .16s var(--ease-out), transform .12s var(--ease-out);
+}
+
+@media (hover: hover) {
+  .ec-mode:hover {
+    background: var(--c-sup2);
+    border-color: var(--c-tom);
+  }
+}
+
+.ec-mode:active {
+  transform: scale(.99);
+}
+
+.ec-mode[aria-checked="true"] {
+  border-color: var(--c-ouro);
+  background: color-mix(in oklab, var(--c-ouro) 10%, var(--c-sup));
+}
+
+.ec-mode.is-yolo-opt[aria-checked="true"],
+.ec-mode.is-yolo-opt.is-pending {
+  border-color: color-mix(in oklab, var(--c-atraso) 65%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-atraso) 11%, var(--c-sup));
+}
+
+.ec-mode-radio {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.6px solid var(--c-tom);
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: border-color .16s var(--ease-out);
+}
+
+.ec-mode[aria-checked="true"] .ec-mode-radio {
+  border-color: var(--c-ouro);
+}
+
+.ec-mode[aria-checked="true"] .ec-mode-radio::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-ouro);
+}
+
+.ec-mode.is-yolo-opt[aria-checked="true"] .ec-mode-radio,
+.ec-mode.is-yolo-opt.is-pending .ec-mode-radio {
+  border-color: var(--c-atraso);
+}
+
+.ec-mode.is-yolo-opt[aria-checked="true"] .ec-mode-radio::after {
+  background: var(--c-atraso);
+}
+
+.ec-mode-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.ec-mode-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ec-mode-nm {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--c-texto);
+  line-height: 1.25;
+}
+
+.ec-mode-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-sup2);
+  color: var(--c-texto2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ec-mode-tag.caution {
+  background: color-mix(in oklab, var(--c-atraso) 16%, transparent);
+  color: var(--c-atraso);
+  font-weight: 600;
+}
+
+.ec-mode-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto2);
+}
+
+.ec-mode-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--c-texto2);
+  opacity: .9;
+}
+
+/* painel de confirmação explícita de risco do YOLO */
+.ec-yolo-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 52%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-atraso) 10%, var(--c-fundo));
+}
+
+.ec-yolo-confirm-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-atraso);
+  margin: 0;
+}
+
+.ec-yolo-confirm-h svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.ec-yolo-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto);
+}
+
+.ec-yolo-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.ec-yolo-go {
+  background: var(--c-atraso);
+  border-color: transparent;
+  color: var(--es-contraste, #ffffff);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .ec-yolo-go:not([disabled]):hover {
+    background: color-mix(in oklab, var(--c-atraso) 86%, var(--c-texto));
+    border-color: transparent;
+  }
+}
+
+.ec-yolo-live-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 40%, var(--c-linha));
+  background: color-mix(in oklab, var(--c-atraso) 8%, var(--c-fundo));
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto);
+}
+
+/* ---------- seção de notificações do aparelho (#hm-avisos) ---------- */
+.ec-push-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-fundo);
+}
+
+.ec-push-sw {
+  padding: 4px 0;
+  min-height: 44px;
+}
+
+.ec-push-sw[disabled] {
+  opacity: .68;
+  cursor: default;
+}
+
+.ec-push-txt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.ec-push-title {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--c-texto);
+  line-height: 1.3;
+}
+
+.ec-push-sub {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--c-texto2);
+  line-height: 1.35;
+}
+
+.ec-push-sub.ok {
+  color: var(--es-sucesso, var(--c-ouro));
+}
+
+.ec-push-sub.err {
+  color: var(--c-atraso);
+}
+
+.ec-push-help {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto2);
+}
+
+.ec-push-err {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--c-atraso) 42%, transparent);
+  background: color-mix(in oklab, var(--c-atraso) 10%, var(--c-sup));
+  color: var(--c-atraso);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- folha de confirmação de envio (modo Perguntar) ---------- */
+.ec-send-dlg {
+  width: min(480px, 100%);
+}
+
+.ec-send-prev {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--c-linha);
+  background: var(--c-fundo);
+  max-height: 32dvh;
+  overflow-y: auto;
+}
+
+.ec-send-txt {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--c-texto);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ec-send-atts {
+  font-size: 13px;
+  color: var(--c-texto2);
+}
+
+.ec-send-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--c-texto2);
+}
+
+/* ---------- aviso interno quando outra conversa termina ---------- */
+.ec-inapp {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + var(--sab));
+  transform: translateX(-50%);
+  z-index: calc(var(--z-toast, 60) + 1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, calc(100vw - 24px));
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 38%, var(--c-linha));
+  background: var(--c-sup);
+  color: var(--c-texto);
+  box-shadow: var(--es-sh-float, 0 14px 36px rgb(3 7 18 / .45));
+  animation: ec-in .2s var(--ease-out) both;
+}
+
+.ec-inapp.is-err {
+  border-color: color-mix(in oklab, var(--c-atraso) 46%, var(--c-linha));
+}
+
+.ec-inapp-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--c-ouro) 14%, var(--c-fundo));
+  border: 1px solid color-mix(in oklab, var(--c-ouro) 32%, var(--c-linha));
+  color: var(--c-ouro);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ec-inapp.is-err .ec-inapp-ic {
+  background: color-mix(in oklab, var(--c-atraso) 14%, var(--c-fundo));
+  border-color: color-mix(in oklab, var(--c-atraso) 38%, var(--c-linha));
+  color: var(--c-atraso);
+}
+
+.ec-inapp-ic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ec-inapp-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.ec-inapp-tx b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-texto);
+  line-height: 1.25;
+}
+
+.ec-inapp-tx span {
+  font-size: 13px;
+  color: var(--c-texto2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ec-inapp-open {
+  flex: none;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+
+.ec-inapp-x {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-texto2);
+  display: grid;
+  place-items: center;
+}
+
+@media (hover: hover) {
+  .ec-inapp-x:hover {
+    background: var(--c-sup2);
+    color: var(--c-texto);
+  }
+}
+
+.ec-inapp-x svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* posicionamento do aviso interno acima da dock móvel quando visível */
+@media (max-width: 760px) {
+  .ec-inapp {
+    bottom: calc(var(--es-nav-h, 64px) + var(--sab) + 12px);
+  }
+
+  html.kb-open .ec-inapp,
+  body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .ec-inapp {
+    bottom: calc(92px + var(--sab));
+  }
+}
+
+/* ajuste fino para telas estreitas: preserva área de escrita e evita estouro na linha do compositor */
+@media (max-width: 420px) {
+  .ec-perm-btn {
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 13px;
+    max-width: 118px;
+  }
+
+  .hm-comp-row .hm-mchip {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+
+  /* Sem a seta, o nome do modelo ("Padrão", "Opus") cabe inteiro a 360 px. */
+  .hm-comp-row .hm-mchip-chev {
+    display: none;
+  }
+}
+
+@keyframes ec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+
+@keyframes ec-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-perm-btn,
+  .ec-mode,
+  .ec-inapp,
+  .ec-perm-btn.is-live .ec-perm-live,
+  .ec-yolo-bar.is-live .ec-yolo-bar-ic {
+    animation: none !important;
+    transition: none !important;
+  }
+}
