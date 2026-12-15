@@ -290,8 +290,39 @@ test('Validação estrita: allowlist HTTPS, chaves inválidas, corpo grande, lim
   assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, body: valida.json }), env, {})).status, 200);
 });
 
-/* ---------- 3. WebPush real criptografado, privacidade e redirect: 'error' ---------- */
-test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject correto, redirect:error e zero conteúdo do dono', async () => {
+/* ---------- 2b. regressão: o fetch do Workers recusa redirect:'error' (aviso nunca saía) ---------- */
+test('envio usa só opções que o fetch do Workers aceita e trata redirecionamento como falha', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const sess = await criarSessao(DB, 'tok-workers-fetch');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/aparelho-workers');
+  assert.equal((await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {})).status, 200);
+  const agora = Date.now() + 5000;
+  inserirConversaERun(DB, { convId: 'conv_wk_123', title: 'x', runId: 'run_wk000000001', texto: 'x', status: 'completed', created: agora - 2000, fim: agora });
+  inserirConversaERun(DB, { convId: 'conv_wk_456', title: 'x', runId: 'run_wk000000002', texto: 'x', status: 'completed', created: agora - 1500, fim: agora });
+
+  // Igual ao runtime real: sem a flag fetch_redirect_error, redirect:'error' lança TypeError.
+  const fetchWorkers = async (_url, init) => {
+    if (init && init.redirect !== undefined && !['follow', 'manual'].includes(init.redirect)) {
+      throw new TypeError('Invalid redirect value. Use "follow" or "manual".');
+    }
+    return new Response(null, { status: init.redirect === 'manual' && _url === sub.json.endpoint && fetchWorkers.redirecionar ? 302 : 201 });
+  };
+
+  const r = await cronEstela(env, { now: agora + 1000, acompanhar: async () => 0, limite: 1, fetch: fetchWorkers });
+  assert.equal(r.enviadas, 1, 'aviso não saiu: ' + JSON.stringify(r));
+  assert.equal(r.falhas, 0);
+
+  // Um 3xx (o redirect não é seguido) conta como falha definitiva, sem retentativa.
+  fetchWorkers.redirecionar = true;
+  const r2 = await cronEstela(env, { now: agora + 2000, acompanhar: async () => 0, limite: 1, fetch: fetchWorkers });
+  assert.equal(r2.enviadas, 0);
+  assert.equal(r2.falhas, 1);
+});
+
+/* ---------- 3. WebPush real criptografado, privacidade e redirect: 'manual' ---------- */
+test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject correto, redirect:manual e zero conteúdo do dono', async () => {
   const DB = makeD1();
   const vapid = await gerarVapid();
   const sess = await criarSessao(DB, 'tok-privacidade');
@@ -344,7 +375,7 @@ test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject cor
   const { url, init } = chamadas[0];
   assert.equal(url, sub.json.endpoint);
   assert.equal(init.method, 'post');
-  assert.equal(init.redirect, 'error');
+  assert.equal(init.redirect, 'manual');
   assert.equal(init.headers.ttl, String(PUSH_TTL));
   assert.equal(init.headers['content-encoding'], 'aes128gcm');
 

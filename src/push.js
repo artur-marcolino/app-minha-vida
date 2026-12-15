@@ -448,9 +448,11 @@ export async function processarPushPendentes(env, opts = {}) {
 
     let resp = null;
     try {
+      // O fetch do Workers só aceita 'follow' e 'manual' (redirect:'error' lança TypeError sem uma flag de
+      // compatibilidade, e o aviso nunca saía). Com 'manual' um 3xx volta como resposta e cai em marcarMorta.
       resp = await fetchFn(epSeguro, {
         ...payload,
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(PUSH_TIMEOUT),
       });
     } catch {
