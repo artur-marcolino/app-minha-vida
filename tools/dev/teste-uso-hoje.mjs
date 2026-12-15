@@ -1,0 +1,49 @@
+// Cartão "Planos de IA" na tela Hoje: com leitura antiga no aparelho, deve buscar a leitura nova do servidor.
+// Execute após npm run build, com Edge descartável em 9333 e python -m http.server 8799 --bind 127.0.0.1 --directory dist.
+import { strict as assert } from 'node:assert';
+import { connect } from './cdp.mjs';
+
+const c = await connect();
+const { js, send, sleep } = c;
+const agora = Date.now();
+const plano = (usado, coletado) => ({
+  coletado: new Date(coletado).toISOString(),
+  planos: [{ id: 'claude', nome: 'Claude (Hermes)', janelas: [{ id: '5h', nome: 'Sessão (5 h)', usado, renova: new Date(agora + 3 * 36e5).toISOString() }] }],
+});
+const antigo = { online: true, uso: plano(74, agora - 864e5) };
+const novo = { online: true, uso: plano(3.5, agora - 6e4) };
+try {
+  await c.size(390, 844, true, 2);
+  await send('Network.enable');
+  await send('Network.setBypassServiceWorker', { bypass: true });
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    if (location.origin === 'http://127.0.0.1:8799') {
+      if (!sessionStorage.getItem('semeado')) {
+        localStorage.setItem('mv.hermes.uso', ${JSON.stringify(JSON.stringify(antigo))});
+        sessionStorage.setItem('semeado', '1');
+      }
+      window.__statusPedidos = 0;
+      const original = window.fetch.bind(window);
+      window.fetch = async (req, opts) => {
+        const path = new URL(req.url || req, location.href).pathname;
+        if (path === '/api/me') return Response.json({ email: 'demo@example.invalid', name: 'Teste' });
+        if (path === '/api/hermes/status') { window.__statusPedidos++; return Response.json(${JSON.stringify(novo)}); }
+        if (path.startsWith('/api/')) return Response.json({}, { status: 404 });
+        return original(req, opts);
+      };
+    }` });
+  await c.go('http://127.0.0.1:8799/?teste=ux&u=' + agora + '#hoje');
+  await sleep(2500);
+  const texto = await js(`(document.querySelector('#hm-today-card')||{}).innerText||''`);
+  const pedidos = await js('window.__statusPedidos');
+  assert(pedidos >= 1, 'Hoje não pediu o status ao servidor (pedidos=' + pedidos + ')');
+  assert(/3,5%/.test(texto) && !/74%/.test(texto), 'Hoje ficou com a leitura antiga: ' + JSON.stringify(texto));
+  console.log('OK: Hoje troca a leitura antiga pela nova');
+  await sleep(3000);
+  assert.equal(await js('window.__statusPedidos'), 1, 'pedidos de status repetidos (laço)');
+  console.log('OK: um pedido só, sem laço');
+  assert.deepEqual(c.logs.filter(l => l.startsWith('EXC')), [], 'exceções na página');
+} finally {
+  c.close();
+}

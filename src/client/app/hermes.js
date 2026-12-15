@@ -152,7 +152,7 @@ const hm = {
   statusErr: '',
   lastStatusAt: 0,
   usoAberto: false,
-  bgTried: false,
+  bgAt: 0,
   pollTimer: null,
 
   pref: normalizePrefPadrao(),
@@ -1565,13 +1565,21 @@ function hmStartPoll() {
 }
 
 /* ---------- cartão da tela Hoje ---------- */
+// A leitura guardada no aparelho só serve para desenhar logo; a tela Hoje busca a do servidor
+// na primeira vez e de novo quando passa de POLL_MS (no máximo uma tentativa por POLL_MS, mesmo com erro).
+function hmTodayRefresh() {
+  if (hm.statusLoading) return;
+  const t = Date.now();
+  if (hm.lastStatusAt && t - hm.lastStatusAt < POLL_MS) return;
+  if (hm.bgAt && t - hm.bgAt < POLL_MS) return;
+  hm.bgAt = t;
+  setTimeout(() => { hmFetchStatus({ silent: true }); }, 0);
+}
+
 export function hmTodayCard() {
   const me = MV.me();
   if (me && me.hermes === false) return '';
-  if (!hm.status && !hm.bgTried) {
-    hm.bgTried = true;
-    setTimeout(() => { hmFetchStatus({ silent: true }); }, 0);
-  }
+  hmTodayRefresh();
   const uso = hm.status && hm.status.uso;
   const planos = uso && Array.isArray(uso.planos) ? uso.planos : [];
   let body = '';
@@ -3377,7 +3385,7 @@ export function __init_hermes() {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
       voltouAoApp();
-    }
+    } else if (route() === 'hoje' && $('#hm-today-card')) hmTodayRefresh();
   });
   // celular: app volta do segundo plano sem recarregar a página
   addEventListener('pageshow', e => { if (e.persisted && route() === 'hermes') voltouAoApp(); });
@@ -3398,10 +3406,7 @@ export function __init_hermes() {
       if (m && m.hermes === false) {
         const card = $('#hm-today-card');
         if (card) card.remove();
-      } else if (m && m.hermes !== false && !hm.status && !hm.bgTried) {
-        hm.bgTried = true;
-        hmFetchStatus({ silent: true });
-      }
+      } else if (m && m.hermes !== false) hmTodayRefresh();
     });
   }
 }
