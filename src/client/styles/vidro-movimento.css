@@ -1,0 +1,59 @@
+/* Movimento (Fase 2). A parte com tempo e direção está em app/movimento.js (Web Animations);
+   aqui ficam o toque que afunda, folhas e gaveta, e o desligamento das animações antigas que brigavam. */
+
+/* As entradas antigas por classe (data-enter) e as View Transitions saíram: movimento.js cuida disso. */
+#main > .wrap[data-enter],
+.wrap[data-enter=page] *,
+.daypanel[data-enter] * { animation: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Toque: botões afundam, linhas largas afundam pouco e clareiam. A volta tem um quique curto. */
+  .mv-afunda { scale: .94 !important; transition: scale .09s ease-out !important; }
+  /* linha: sem filter (viraria a raiz do desfoque do vidro); um véu claro por sombra interna */
+  .mv-afunda-linha { scale: .985 !important; box-shadow: inset 0 0 0 100vmax rgba(219, 244, 251, .06) !important; transition: scale .09s ease-out !important; }
+  html[data-theme="light"] .mv-afunda-linha { box-shadow: inset 0 0 0 100vmax rgba(15, 28, 55, .05) !important; }
+  .mv-solta { transition: scale .38s cubic-bezier(.3, 1.6, .5, 1) !important; }
+
+  /* Folhas: sobem com mola e descem rápido, o fundo escurece junto. */
+  .ov > .dlg:not(.gav):not(.cmdk):not(.out) { animation: mv-folha-sobe .42s cubic-bezier(.22, 1, .36, 1) both !important; }
+  .ov > .dlg.out:not(.gav):not(.cmdk) { animation: mv-folha-desce .2s cubic-bezier(.4, 0, 1, 1) both !important; }
+  /* o véu escurece pela cor, não pela opacidade: opacidade no .ov apagaria o vidro da folha durante a entrada */
+  .ov:not([data-closing]) { animation: mv-veu-in .28s ease-out both !important; }
+  .ov[data-closing] { animation: mv-veu-out .2s ease-in both !important; }
+
+  /* Gaveta: entra e sai pela esquerda. */
+  .ov > .dlg.gav:not(.out) { animation: mv-gaveta-entra .38s cubic-bezier(.22, 1, .36, 1) both !important; }
+  .ov > .dlg.gav.out { animation: mv-gaveta-sai .2s cubic-bezier(.4, 0, 1, 1) both !important; }
+
+  /* Paleta de busca: aparece de cima, sem pular. */
+  .ov > .cmdk:not(.out) { animation: mv-pop .26s cubic-bezier(.22, 1, .36, 1) both !important; }
+  .ov > .cmdk.out { animation: mv-pop-sai .16s ease-in both !important; }
+
+  /* Avisos (toast) sobem com mola. */
+  .toast:not(.out) { animation: mv-toast .36s cubic-bezier(.22, 1, .36, 1) both !important; }
+  .toast.out { animation: mv-toast-sai .2s ease-in both !important; }
+}
+
+/* Em telas com a barra de conversa (Estela e Hoje), o aviso vai para o topo e não cobre a barra. */
+body:has(#main .hm-foot) .toast { top: calc(12px + var(--sat, 0px)); bottom: auto; }
+
+/* Desktop: folhas são centrais, então só aparecem e somem. */
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .ov > .dlg:not(.gav):not(.cmdk):not(.out) { animation-name: mv-pop !important; animation-duration: .26s !important; }
+  .ov > .dlg.out:not(.gav):not(.cmdk) { animation-name: mv-pop-sai !important; }
+}
+
+@keyframes mv-folha-sobe { from { transform: translateY(100%); } }
+@keyframes mv-folha-desce { to { transform: translateY(100%); } }
+@keyframes mv-veu-in { from { background-color: transparent; } }
+@keyframes mv-veu-out { to { background-color: transparent; } }
+@keyframes mv-gaveta-entra { from { transform: translateX(-100%); } }
+@keyframes mv-gaveta-sai { to { transform: translateX(-100%); } }
+@keyframes mv-pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+@keyframes mv-pop-sai { to { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes mv-toast { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes mv-toast-sai { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-afunda, .mv-afunda-linha, .mv-solta { scale: none !important; }
+}

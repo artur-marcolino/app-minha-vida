@@ -5,6 +5,7 @@ import { empty, ic, marca, ROUTES, S, TABS } from './identidade.js';
 import { relTime } from './banco.js';
 import { connect, save } from './armazenamento.js';
 import { billDue, buzz, go, lateTasks, route, sec } from './ajudantes.js';
+import { mvEntrada } from './movimento.js';
 import { V } from './telas.js';
 import { drawHab } from './habitos.js';
 import { drawStudy } from './estudos-pagina.js';
@@ -1417,20 +1418,11 @@ export function render(){
  const keep=actEl&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input','hj-input'].includes(actEl.id)?actEl.id:null;
  const keepSel=keep&&typeof actEl.selectionStart==='number'?[actEl.selectionStart,actEl.selectionEnd]:null;
  $('#main').innerHTML=V[r]();
- if(routeChanged){
-  const w=$('#main > .wrap');
-  if(w&&!(reduce&&reduce.matches)&&!document.documentElement.classList.contains('kb-open')){
-   w.dataset.enter='route';
-   let tid=0;
-   const clear=()=>{clearTimeout(tid);w.removeEventListener('animationend',onEnd);if(w.isConnected)delete w.dataset.enter};
-   const onEnd=e=>{if(e.target===w)clear()};
-   w.addEventListener('animationend',onEnd);
-   tid=setTimeout(clear,210);
-  }
- }else if(document.documentElement.dataset.vt==='day'){
-  const dp=$('#main .daypanel');
-  if(dp){dp.dataset.enter='list';setTimeout(()=>{if(dp.isConnected)delete dp.dataset.enter},380)}
- }
+ // movimento (movimento.js): área nova entra em cascata; aba do ZZZ entra com direção; dia novo só na lista
+ const raiz=document.documentElement;
+ if(routeChanged){mvEntrada('rota');raiz.dataset.mvok='1'}
+ else if(zTabChanged){mvEntrada(zUi.tab==='visao'?'pop':'push');raiz.dataset.mvok='1'}
+ else if(raiz.dataset.vt==='day')mvEntrada('dia');
  if(r==='zzz'){
   requestAnimationFrame(()=>{
    if(routeChanged||zTabChanged){

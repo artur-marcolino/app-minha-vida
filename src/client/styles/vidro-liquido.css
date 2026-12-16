@@ -1,0 +1,104 @@
+/* Fase 3: mais vidro (Liquid Glass sem metal) e papel de parede.
+   Vidro = fundo translúcido + desfoque + saturação + uma borda de luz no topo. Nada de brilho colorido. */
+
+/* ---------- Papel de parede ---------- */
+html[data-pele="vidro"].tem-papel { --mv-veu: rgba(5, 8, 17, .56); }
+html[data-pele="vidro"].tem-papel[data-papel-nivel="pouco"] { --mv-veu: rgba(5, 8, 17, .45); }
+html[data-pele="vidro"].tem-papel[data-papel-nivel="muito"] { --mv-veu: rgba(5, 8, 17, .76); }
+html[data-pele="vidro"][data-theme="light"].tem-papel { --mv-veu: rgba(238, 244, 251, .55); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-nivel="pouco"] { --mv-veu: rgba(238, 244, 251, .48); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-nivel="muito"] { --mv-veu: rgba(238, 244, 251, .75); }
+
+html[data-pele="vidro"].tem-papel body::before {
+  background-image: linear-gradient(var(--mv-veu), var(--mv-veu)), var(--mv-papel);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+/* o véu da base (sob a barra) deixa de ser cor sólida para o papel continuar aparecendo */
+html[data-pele="vidro"].tem-papel .app::after { background: linear-gradient(to top, var(--mv-veu) 10%, transparent 100%); }
+
+
+/* Faixas com a arte (Estela, Hoje): o véu lateral some em cima e embaixo, sem retângulo sobre o papel. */
+html[data-pele="vidro"].tem-papel .hm-faixa::after {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 70%, transparent 100%);
+}
+
+/* Controles do papel em Aparência e ajustes */
+.mv-papel { display: grid; gap: 12px; margin-top: 14px; }
+.mv-papel-topo { display: flex; gap: 12px; align-items: center; }
+.mv-papel-prev { flex: none; width: 56px; height: 96px; border-radius: 12px; border: .5px solid var(--v-borda, rgba(219, 244, 251, .1)); background: var(--c-fundo, #050811); }
+.mv-papel-prev.tem { background-image: var(--mv-papel); background-size: cover; background-position: center; }
+.mv-papel-txt p { margin: 0; }
+.mv-papel .btns { margin: 0; }
+
+/* ---------- Mais vidro (só quando o sistema não pede transparência reduzida) ---------- */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] {
+    --mv-borda-luz: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 .5px rgba(219, 244, 251, .10);
+    --mv-brilho: linear-gradient(180deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 46%);
+    --mv-folha-vidro: rgba(10, 16, 34, .80);
+  }
+  html[data-pele="vidro"][data-theme="light"] {
+    --mv-borda-luz: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 .5px rgba(15, 28, 55, .07);
+    --mv-brilho: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 50%);
+    --mv-folha-vidro: rgba(249, 251, 254, .82);
+  }
+  /* Com papel, as superfícies ficam mais transparentes para a imagem aparecer através do vidro. */
+  html[data-pele="vidro"].tem-papel {
+    --v-painel: rgba(12, 20, 42, .5);
+    --v-vidro: rgba(7, 12, 26, .5);
+    --v-vidro-dock: rgba(7, 12, 26, .52);
+    --mv-folha-vidro: rgba(10, 16, 34, .7);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel {
+    --v-painel: rgba(255, 255, 255, .55);
+    --v-vidro: rgba(248, 251, 255, .55);
+    --v-vidro-dock: rgba(248, 251, 255, .6);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel { --mv-folha-vidro: rgba(249, 251, 254, .7); }
+
+  /* Barra de baixo: lente mais clara, mais desfoque e luz na borda de cima. */
+  html[data-pele="vidro"] .estela-nav {
+    background-color: var(--v-vidro-dock);
+    background-image: var(--mv-brilho);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: var(--mv-borda-luz), 0 12px 32px rgba(2, 4, 12, .45);
+  }
+  html[data-pele="vidro"][data-theme="light"] .estela-nav { box-shadow: var(--mv-borda-luz), 0 12px 32px rgba(15, 28, 55, .14); }
+
+  /* Folhas, gaveta e avisos: vidro de verdade em vez de cor sólida. */
+  html[data-pele="vidro"] #layer .ov > .dlg:not(.cmdk):not(.est-dlg),
+  html[data-pele="vidro"] .toast {
+    background-color: var(--mv-folha-vidro);
+    background-image: var(--mv-brilho);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: var(--mv-borda-luz), 0 -8px 40px rgba(2, 4, 12, .38);
+  }
+  html[data-pele="vidro"] #layer .ov > .dlg.gav { box-shadow: var(--mv-borda-luz), 12px 0 40px rgba(2, 4, 12, .4); }
+  /* o rodapé fixo de botões da folha acompanha o vidro */
+  html[data-pele="vidro"] #layer .ov > .dlg > .btns:last-child { background-color: var(--mv-folha-vidro); }
+
+  /* Botões redondos do topo, atalhos, barra da Estela, segmentados e abas: borda de luz e brilho. */
+  html[data-pele="vidro"] :is(.tb-btn, .trf-tb-btn, .fin-tb-btn, .hj-atalho, .hm-barra, .hm-comp, .fin-seg, .es-tema-seg, .ag-seg, .hab-seg, .zzz-tabs, .est-seg, .nts-seg, .tk-qa) {
+    background-image: var(--mv-brilho);
+    box-shadow: var(--mv-borda-luz), 0 6px 18px rgba(2, 4, 12, .28);
+  }
+  html[data-pele="vidro"][data-theme="light"] :is(.tb-btn, .trf-tb-btn, .fin-tb-btn, .hj-atalho, .hm-barra, .hm-comp, .fin-seg, .es-tema-seg, .ag-seg, .hab-seg, .zzz-tabs, .est-seg, .nts-seg, .tk-qa) {
+    box-shadow: var(--mv-borda-luz), 0 6px 18px rgba(15, 28, 55, .08);
+  }
+
+  /* Botão amarelo de criar e envio: brilho de vidro por cima do amarelo (sem auréola colorida). */
+  html[data-pele="vidro"] :is(.ag-fab, .fin-fab, .trf-fab, .tb-add-c, .hm-barra-circ-prim, .est-fab, .nts-fab, .zzz-fab) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, 0) 55%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(110, 70, 0, .2), 0 8px 22px rgba(2, 4, 12, .45);
+  }
+  /* Seleção azul (segmento ativo): mesma luz de vidro, mais leve. */
+  html[data-pele="vidro"] :is(.fin-seg-op.ativo, .es-tema-btn[aria-pressed="true"]) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, 0) 60%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+  }
+}

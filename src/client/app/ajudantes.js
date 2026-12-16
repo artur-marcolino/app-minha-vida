@@ -1,6 +1,7 @@
 // Minha Vida · ajudantes. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { brl, daysTo, esc, fdate, MES, MODS, pad, parse, reduce, rel, SEM, today, TRANSF, ym } from './base.js';
 import { empty, estela, ic, mascot, PREF, ROUTES, S, sp } from './identidade.js';
+import { mvEntrada } from './movimento.js';
 
 /* ---------- ícones extras lineares (traço 1.6, 24x24) ---------- */
 const P_EXTRA={
@@ -68,34 +69,19 @@ export const ph=(title,sub,act)=>`<header class="ph"><div><h1>${title}</h1>${sub
 export const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 let activeVt=null,vtSeq=0;
 export function go(fn,kind='page'){
+ // Sem View Transitions: a foto da tela antiga ficava por cima da nova (texto sobreposto no Voltar da nota e do ZZZ)
+ // e bloqueava toques. O movimento agora é do conteúdo novo, em movimento.js.
  const root=document.documentElement;
- const seq=++vtSeq;
- const prev=activeVt||document.activeViewTransition;
- activeVt=null;
- if(prev){try{prev.skipTransition()}catch(e){}}
- delete root.dataset.vt;
- if(kind==='page'||!document.startViewTransition||(reduce&&reduce.matches)||root.classList.contains('kb-open')){
-  fn();
-  return null;
- }
+ ++vtSeq;activeVt=null;
  root.dataset.vt=kind;
- try{
-  const t=document.startViewTransition(()=>{if(vtSeq===seq)fn()});
-  activeVt=t;
-  if(t&&t.ready)t.ready.catch(()=>{});
-  if(t&&t.updateCallbackDone)t.updateCallbackDone.catch(()=>{});
-  const done=()=>{
-   if(activeVt===t)activeVt=null;
-   if(vtSeq===seq)delete root.dataset.vt;
-  };
-  if(t&&t.finished)t.finished.then(done,done);
-  else done();
-  return t;
- }catch(e){
-  if(vtSeq===seq)delete root.dataset.vt;
-  fn();
-  return null;
- }
+ delete root.dataset.mvok;
+ try{fn()}finally{delete root.dataset.vt}
+ // o render já animou (troca de área ou aba do ZZZ com a direção certa)
+ if(root.dataset.mvok){delete root.dataset.mvok;return null}
+ if(kind==='tab-r')mvEntrada('push',true);
+ else if(kind==='tab-l')mvEntrada('pop',true);
+ else if(kind==='soft')mvEntrada('suave');
+ return null;
 }
 
 export function taskRow(t,opts={}){

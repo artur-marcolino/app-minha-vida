@@ -14,6 +14,7 @@ import { openCardForm } from './estudos-baralho.js';
 import { newNote } from './comandos.js';
 import { navHTML, render } from './zzz.js';
 import { temaControlesHTML } from './estela-tema.js';
+import { papelControlesHTML } from './papel.js';
 
 /* ---------- dialogs and sheets ---------- */
 export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
@@ -428,6 +429,7 @@ export function prefsDlg(){
  $('#layer').innerHTML=sheet(`<h2>Aparência e ajustes</h2>
  <div class="mgroup"><div class="msec">Aparência</div>
   ${temaControlesHTML()}
+  ${papelControlesHTML()}
   <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua imagem">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Imagem personalizada salva só na sua conta.':'Você pode escolher uma imagem própria para usar como avatar pessoal; ela fica salva só na sua conta.'}</p>
   <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
  </div>
