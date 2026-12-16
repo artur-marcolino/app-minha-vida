@@ -890,6 +890,51 @@ async function processarAlvoPendente() {
   await abrirConversaAlvo(cid);
 }
 
+/* ---------- avisos do sistema: some o aviso da conversa assim que ela é aberta ---------- */
+// Fecha os avisos push desta conversa (inclusive os antigos, com tag por run). Sem conversa: só os genéricos.
+export async function limparAvisosConversa(cid) {
+  if (cid != null && !isValidConvId(cid)) return 0;
+  if (!('serviceWorker' in navigator)) return 0;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg || typeof reg.getNotifications !== 'function') return 0;
+    const avisos = await reg.getNotifications();
+    let n = 0;
+    for (const a of avisos) {
+      const tag = String(a.tag || '');
+      if (!tag.startsWith('estela-')) continue;
+      const conv = a.data && typeof a.data === 'object' ? a.data.conversa : null;
+      if (cid ? conv === cid || tag === 'estela-conv-' + cid : !conv) { a.close(); n++; }
+    }
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
+// A conversa aberta está de fato na tela (app visível, aba Estela, conversa selecionada)?
+function conversaNaTela(cid) {
+  return !!cid && !document.hidden && route() === 'hermes' && host.getConvId() === cid;
+}
+
+// Conta ao service worker qual conversa está na tela, para o aviso dela chegar sem som (e ser fechado aqui).
+export function informarTela() {
+  try {
+    const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+    if (!sw) return;
+    const cid = host.getConvId();
+    sw.postMessage({ type: 'estela:tela', conversa: conversaNaTela(cid) ? cid : null });
+  } catch {}
+}
+
+export function limparAvisosDaTela() {
+  informarTela();
+  if (document.hidden || route() !== 'hermes') return;
+  const cid = host.getConvId();
+  if (cid) limparAvisosConversa(cid);
+  limparAvisosConversa(null);
+}
+
 /* ---------- aviso interno quando outra conversa termina ---------- */
 export function hmFecharAvisoInterno() {
   clearTimeout(inAppTimer);
@@ -939,11 +984,17 @@ export function notificarConversaConcluida({ convId, runId = '', titulo = '', er
 export function initEstelaControles(callbacks) {
   host = { ...host, ...(callbacks || {}) };
   capturarAlvoDaUrl();
+  addEventListener('hashchange', informarTela);
+  addEventListener('pagehide', informarTela);
 
   if (!swListenerBound && 'serviceWorker' in navigator) {
     swListenerBound = true;
     navigator.serviceWorker.addEventListener('message', e => {
       const d = e && e.data;
+      if (d && d.type === 'estela:aviso-mostrado') {
+        if (d.conversa ? conversaNaTela(d.conversa) : (!document.hidden && route() === 'hermes')) limparAvisosConversa(d.conversa || null);
+        return;
+      }
       if (!d || d.type !== 'estela:abrir-conversa') return;
       if (d.conversa != null && !isValidConvId(d.conversa)) return;
       if (d.run != null && !isValidRunId(d.run)) return;
@@ -957,6 +1008,7 @@ export function initEstelaControles(callbacks) {
   }
 
   document.addEventListener('visibilitychange', () => {
+    informarTela();
     if (!document.hidden && $('#ec-sheet-body')) {
       sincronizarEstadoPush(true);
     }

@@ -21,7 +21,7 @@ import {
 } from './hermes-arquivos.js';
 import {
   abrirConfirmacaoEnvioManual, consumirYoloConversa, getModoConversa, initEstelaControles,
-  isValidConvId, limparConversaControles, limparRunModo, marcarRunModo, modoFaixaHTML,
+  informarTela, isValidConvId, limparAvisosDaTela, limparConversaControles, limparRunModo, marcarRunModo, modoFaixaHTML,
   notificarConversaConcluida, permissaoBotaoHTML, prepararModoParaEnvio, temAlvoPendente,
 } from './estela-controles.js';
 
@@ -1918,6 +1918,7 @@ export async function hmOpenConv(id, keepOpen) {
   hm.convErr = '';
   hm.unreadBelow = false;
   saveOpenConv(id);
+  limparAvisosDaTela();
   if (route() === 'hermes') {
     if (!wasOpen && !keepOpen) pushSub('hermes');
     patchSideDOM();
@@ -1942,6 +1943,7 @@ export function hmBackToList(pop = false) {
   hm.convId = null;
   hm.unreadBelow = false;
   saveOpenConv(null);
+  informarTela();
   if (!pop) popSub('hermes');
   if (route() === 'hermes') {
     patchSideDOM();
@@ -3172,6 +3174,7 @@ let ultimaVolta = 0;
 function voltouAoApp() {
   if (Date.now() - ultimaVolta < 1500) return;
   ultimaVolta = Date.now();
+  limparAvisosDaTela();
   for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(true);
   const cid = hm.convId;
   if (!cid) { hmLoadConvs(true); return; }
@@ -3370,6 +3373,7 @@ export function __init_hermes() {
     if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
+      limparAvisosDaTela();
     } else {
       syncBoxMetrics(null);
       hmStopPoll();
@@ -3402,6 +3406,7 @@ export function __init_hermes() {
   // quando /api/me terminar na primeira abertura, atualiza o cartão na tela Hoje se necessário
   if (MV.ready) {
     MV.ready.then(m => {
+      if (m && route() === 'hermes') limparAvisosDaTela();
       if (route() !== 'hoje') return;
       if (m && m.hermes === false) {
         const card = $('#hm-today-card');

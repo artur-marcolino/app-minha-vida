@@ -15,6 +15,6 @@ await c.go(origin+'/?teste=push');await js(`navigator.serviceWorker.register('/s
 console.log('registro',id,await js('Notification.permission'));assert(id);
 const data={conversa:'api_1797000000_demo01',run:'run_'+Date.now()};
 for(let i=0;i<2;i++){ws.send(JSON.stringify({id:2+i,method:'ServiceWorker.deliverPushMessage',params:{origin,registrationId:id,data:JSON.stringify(data)}}));await sleep(750)}
-const avisos=await js(`navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'estela-run-${data.run}'})).then(ns=>ns.map(n=>{const j={title:n.title,body:n.body,data:n.data};n.close();return j}))`);
-console.log('notificações após duas entregas',avisos,c.logs.slice(0,1));assert.equal(avisos.length,1);assert.equal(avisos[0].title,'Estela');assert.deepEqual(avisos[0].data,data);
+const avisos=await js(`navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'estela-conv-${data.conversa}'})).then(ns=>ns.map(n=>{const j={title:n.title,body:n.body,data:n.data};n.close();return j}))`);
+console.log('notificações após duas entregas',avisos,c.logs.slice(0,1));assert.equal(avisos.length,1);assert.equal(avisos[0].title,'Estela');assert.deepEqual(avisos[0].data,{...data,titulo:''});
 }finally{await send('Browser.resetPermissions');ws?.close();c.close()}
