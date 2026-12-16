@@ -1,0 +1,2092 @@
+/* Estela · página Finanças em vidro (Vidro 2: Mês, folha Lançamento, Investimentos e folhas auxiliares).
+   Escopo: html[data-pele="vidro"], raiz .pg-financas e folhas de tx/bills/fin-sheet/invd. */
+
+/* ==========================================================================
+   1. TOKENS LOCAIS DE FINANÇAS (TEMA NOITE PADRÃO + TEMA CLARO AA)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas,
+html[data-pele="vidro"] body:has(.pg-financas),
+html[data-pele="vidro"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="tx"]),
+html[data-pele="vidro"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="bills"]),
+html[data-pele="vidro"] #layer .ov:has(> .dlg.fin-sheet),
+html[data-pele="vidro"] #layer .ov:has(> .dlg .invd) {
+  --fin-painel: rgba(11, 20, 44, 0.78);
+  --fin-painel-sutil: rgba(11, 20, 44, 0.56);
+  --fin-painel-hover: rgba(18, 32, 68, 0.84);
+  --fin-folha-bg: rgba(8, 15, 34, 0.96);
+  --fin-chip-bg: rgba(164, 198, 252, 0.075);
+  --fin-chip-borda: rgba(164, 198, 252, 0.13);
+  --fin-blur: blur(22px) saturate(145%);
+
+  --fin-borda: rgba(136, 174, 238, 0.14);
+  --fin-borda-topo: rgba(164, 198, 252, 0.22);
+  --fin-borda-base: rgba(6, 12, 30, 0.44);
+  --fin-div: rgba(136, 174, 238, 0.11);
+  --fin-sombra: 0 4px 16px rgba(1, 3, 9, 0.42);
+  --fin-sombra-alta: 0 10px 28px rgba(1, 3, 9, 0.58);
+  --fin-scrim: rgba(2, 5, 14, 0.62);
+
+  --fin-azul: #2346af;
+  --fin-azul-hover: #2d54c8;
+  --fin-azul-borda: rgba(112, 156, 242, 0.44);
+  --fin-sobre-azul: #ffffff;
+
+  --fin-gelo: #80cbeb;
+  --fin-gelo-suave: rgba(128, 203, 235, 0.14);
+  --fin-gelo-borda: rgba(128, 203, 235, 0.30);
+  --fin-sobre-gelo: #051320;
+
+  --fin-acao-bg: #ffcf45;
+  --fin-acao-hover: #ffd96a;
+  --fin-acao-fg: #141003;
+
+  --fin-alerta-fg: #ff8a8a;
+  --fin-alerta-bg: rgba(255, 138, 138, 0.13);
+  --fin-alerta-borda: rgba(255, 138, 138, 0.34);
+
+  --fin-trilho: rgba(164, 198, 252, 0.13);
+  --fin-saida-barra: rgba(185, 202, 227, 0.36);
+
+  --fin-tx: #eef4fd;
+  --fin-tx2: #b9cae3;
+  --fin-tx3: #92a8ca;
+
+  --fin-ck-anel: rgba(164, 198, 252, 0.36);
+  --fin-ck-fill: rgba(11, 20, 44, 0.45);
+  --fin-grab: rgba(164, 198, 252, 0.26);
+  --fin-risco: rgba(146, 168, 202, 0.56);
+}
+
+html[data-pele="vidro"][data-theme="light"] .pg-financas,
+html[data-pele="vidro"][data-theme="light"] body:has(.pg-financas),
+html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="tx"]),
+html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="bills"]),
+html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> .dlg.fin-sheet),
+html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> .dlg .invd) {
+  --fin-painel: rgba(255, 255, 255, 0.84);
+  --fin-painel-sutil: rgba(255, 255, 255, 0.72);
+  --fin-painel-hover: rgba(242, 247, 255, 0.96);
+  --fin-folha-bg: rgba(248, 251, 255, 0.98);
+  --fin-chip-bg: rgba(15, 28, 55, 0.055);
+  --fin-chip-borda: rgba(15, 28, 55, 0.13);
+  --fin-blur: blur(20px) saturate(145%);
+
+  --fin-borda: rgba(15, 28, 55, 0.10);
+  --fin-borda-topo: rgba(255, 255, 255, 0.92);
+  --fin-borda-base: rgba(15, 28, 55, 0.12);
+  --fin-div: rgba(15, 28, 55, 0.10);
+  --fin-sombra: 0 4px 14px rgba(15, 28, 55, 0.08);
+  --fin-sombra-alta: 0 10px 28px rgba(15, 28, 55, 0.15);
+  --fin-scrim: rgba(10, 16, 36, 0.38);
+
+  --fin-azul: #2346af;
+  --fin-azul-hover: #1c39a3;
+  --fin-azul-borda: rgba(35, 70, 175, 0.34);
+  --fin-sobre-azul: #ffffff;
+
+  --fin-gelo: #1b45a8;
+  --fin-gelo-suave: rgba(35, 70, 175, 0.09);
+  --fin-gelo-borda: rgba(35, 70, 175, 0.26);
+  --fin-sobre-gelo: #ffffff;
+
+  --fin-acao-bg: #ffcf45;
+  --fin-acao-hover: #f5c332;
+  --fin-acao-fg: #141003;
+
+  --fin-alerta-fg: #b41e30;
+  --fin-alerta-bg: rgba(180, 30, 48, 0.09);
+  --fin-alerta-borda: rgba(180, 30, 48, 0.30);
+
+  --fin-trilho: rgba(15, 28, 55, 0.11);
+  --fin-saida-barra: rgba(62, 79, 112, 0.34);
+
+  --fin-tx: #0f1a33;
+  --fin-tx2: #3b4d6e;
+  --fin-tx3: #4e6082;
+
+  --fin-ck-anel: rgba(15, 28, 55, 0.34);
+  --fin-ck-fill: rgba(255, 255, 255, 0.7);
+  --fin-grab: rgba(15, 28, 55, 0.22);
+  --fin-risco: rgba(78, 96, 130, 0.54);
+}
+
+/* ==========================================================================
+   2. SHELL, MOLDURA DA PÁGINA (.pg-financas) E RESPONSIVO BASE
+   ========================================================================== */
+html[data-pele="vidro"] body:has(.pg-financas) .topbar .tb-add {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.pg-financas) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] main:has(.pg-financas) {
+    padding: calc(8px + var(--sat)) 0 calc(var(--v-dock-h) + var(--v-dock-gap) + 92px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open main:has(.pg-financas) {
+    padding-bottom: calc(20px + var(--sab));
+  }
+}
+
+html[data-pele="vidro"] .pg-financas {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  color: var(--fin-tx);
+  font-family: var(--tx-ui);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas[data-enter="route"] {
+  animation: none;
+  transform: none;
+}
+
+html[data-pele="vidro"] .pg-financas .num,
+html[data-pele="vidro"] #layer .dlg.fin-sheet .num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-ic,
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-ic {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-ic-18,
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-ic-18 {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   3. TOPOS (56px: MÊS E SUB-TOPO INVESTIMENTOS)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas .fin-topo {
+  height: 56px;
+  min-height: 56px;
+  padding: 0 calc(16px + var(--sar)) 0 calc(20px + var(--sal));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-topo-sub {
+  height: 56px;
+  min-height: 56px;
+  padding: 0 calc(16px + var(--sar)) 0 calc(10px + var(--sal));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas h1.fin-ttl {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.025em;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-top-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tb-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--fin-painel);
+  -webkit-backdrop-filter: var(--fin-blur);
+  backdrop-filter: var(--fin-blur);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  box-shadow: var(--fin-sombra);
+  color: var(--fin-tx);
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tb-btn.is-on {
+  border-color: var(--fin-gelo-borda);
+  color: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tb-ico {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fin-tx);
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tb-btn:active,
+html[data-pele="vidro"] .pg-financas .fin-tb-ico:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-tb-btn:hover {
+    background: var(--fin-painel-hover);
+    border-color: var(--fin-gelo-borda);
+  }
+  html[data-pele="vidro"] .pg-financas .fin-tb-ico:hover {
+    background: var(--fin-chip-bg);
+  }
+}
+
+/* ==========================================================================
+   4. CONTROLE SEGMENTADO PÍLULA (MÊS/INVESTIMENTOS E 1M/6M/1A)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas .fin-visao-wrap {
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg {
+  width: 100%;
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-borda);
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg-op {
+  min-height: 36px;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fin-tx2);
+  white-space: nowrap;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg-op:active {
+  transform: scale(0.98);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-seg-op.ativo {
+  background: var(--fin-azul);
+  color: var(--fin-sobre-azul);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   5. TELA 1 · MÊS (SELETOR DE MÊS, SALDO, A VENCER E LANÇAMENTOS)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas .fin-corpo {
+  padding: 2px calc(20px + var(--sar)) 16px calc(20px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Avisos bancários (Pluggy) */
+html[data-pele="vidro"] .pg-financas .fn-avisos {
+  margin: 8px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .pg-financas .fn-aviso {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--fin-alerta-bg);
+  border: 1px solid var(--fin-alerta-borda);
+  color: var(--fin-alerta-fg);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+/* Seletor de mês */
+html[data-pele="vidro"] .pg-financas .fin-mes-seletor {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-mes-seta {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fin-tx2);
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-mes-seta:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-mes-seta:hover {
+    background: var(--fin-chip-bg);
+    color: var(--fin-tx);
+  }
+}
+
+html[data-pele="vidro"] .pg-financas .fin-mes-nome {
+  min-width: 112px;
+  text-align: center;
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--fin-tx);
+  letter-spacing: -0.01em;
+}
+
+/* Bloco Saldo do mês (sem cartão volumoso, divisória inferior fina) */
+html[data-pele="vidro"] .pg-financas .fin-saldo-bloco {
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--fin-div);
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-saldo-rotulo {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-saldo-valor {
+  margin: 2px 0 0;
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-saldo-valor.neg {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-saldo-valor.oculto {
+  color: var(--fin-tx2);
+  letter-spacing: 0.04em;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-barra {
+  margin-top: 10px;
+  width: 100%;
+  height: 4px;
+  display: flex;
+  gap: 3px;
+  border-radius: var(--v-raio-pilula);
+  overflow: hidden;
+  background: transparent;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-vazio {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-trilho);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-ent {
+  flex: 0 1 var(--p, 0%);
+  height: 100%;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-sai {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-saida-barra);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-legenda {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-it {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--v-raio-pilula);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-ponto-ent {
+  background: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-ponto-sai {
+  background: var(--fin-saida-barra);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-k {
+  color: var(--fin-tx3);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-prop-v {
+  color: var(--fin-tx);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .pg-financas:not(.is-hidden) .fin-prop-v-ent {
+  color: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas.is-hidden .fin-prop-v,
+html[data-pele="vidro"] .pg-financas.is-hidden .fin-vencer-val,
+html[data-pele="vidro"] .pg-financas.is-hidden .fin-tx-val {
+  color: var(--fin-tx2);
+}
+
+/* Seções A vencer e Lançamentos */
+html[data-pele="vidro"] .pg-financas .fin-sec {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-sec-rotulo {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-lista {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vazio {
+  margin: 8px 0 2px;
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  color: var(--fin-tx3);
+}
+
+/* Linhas de A vencer (52px, check 44x44 com anel 22px) */
+html[data-pele="vidro"] .pg-financas .fin-vencer-item {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-item + .fin-vencer-item {
+  border-top: 1px solid var(--fin-div);
+}
+
+html[data-pele="vidro"] .pg-financas .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: 0 0 0 -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .ck-ui,
+html[data-pele="vidro"] .pg-financas .ck-ui svg {
+  width: 22px;
+  height: 22px;
+}
+
+html[data-pele="vidro"] .pg-financas .ck-ring {
+  fill: var(--fin-ck-fill);
+  stroke: var(--fin-ck-anel);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-item.atrasada .ck-ring {
+  stroke: var(--fin-alerta-fg);
+  fill: var(--fin-alerta-bg);
+}
+
+html[data-pele="vidro"] .pg-financas .ck-wrap .ck:checked + .ck-ui .ck-ring {
+  fill: var(--fin-gelo);
+  stroke: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .ck-tick {
+  stroke: var(--fin-sobre-gelo);
+  stroke-width: 2.3;
+}
+
+html[data-pele="vidro"] .pg-financas .ck-wrap .ck:focus-visible + .ck-ui {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 3px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: inherit;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-btn:active {
+  opacity: 0.75;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-vencer-btn:hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-ic {
+  width: 34px;
+  height: 34px;
+  margin-left: -2px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-painel-sutil);
+  border: 1px solid var(--fin-borda);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fin-tx2);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-nome {
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-item.is-done .fin-vencer-nome {
+  color: var(--fin-tx3);
+  text-decoration: line-through;
+  text-decoration-color: var(--fin-risco);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-dia {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--fin-tx3);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-item.atrasada .fin-vencer-dia {
+  color: var(--fin-alerta-fg);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-val {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas:not(.is-hidden) .fin-vencer-item.atrasada .fin-vencer-val {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vencer-item.is-done .fin-vencer-val {
+  color: var(--fin-tx3);
+}
+
+/* Botão Pagas recolhível */
+html[data-pele="vidro"] .pg-financas .fin-pagas-btn {
+  margin-top: 2px;
+  min-height: 44px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-top: 1px solid var(--fin-div);
+  border-radius: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--fin-tx3);
+  align-self: stretch;
+  justify-content: space-between;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pagas-chev {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pagas-btn[aria-expanded="true"] .fin-pagas-chev {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pagas-lista {
+  margin-top: 0;
+}
+
+/* Lançamentos agrupados por dia (linhas 56px) */
+html[data-pele="vidro"] .pg-financas .fin-dia-grupo {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-dia-grupo + .fin-dia-grupo {
+  margin-top: 10px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-dia-rotulo {
+  margin: 0 0 2px;
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-li + .fin-tx-li {
+  border-top: 1px solid var(--fin-div);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-item {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  min-width: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-item:active {
+  opacity: 0.75;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-tx-item:hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] .pg-financas .fin-cat-circ {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-painel-sutil);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fin-tx2);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas:not(.is-hidden) .fin-tx-item.entrada .fin-cat-circ {
+  color: var(--fin-gelo);
+  border-color: var(--fin-gelo-borda);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-desc {
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-cat {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--fin-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-val {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-financas:not(.is-hidden) .fin-tx-item.entrada .fin-tx-val {
+  color: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-tx-item.transf .fin-tx-val {
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-link-row {
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  align-self: flex-start;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--fin-gelo);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-link-row:hover {
+    background: var(--fin-gelo-suave);
+  }
+}
+
+/* ==========================================================================
+   6. BOTÃO + AMARELO (56px, ÚNICA AÇÃO AMARELA NA TELA MÊS)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas .fin-fab {
+  position: fixed;
+  right: calc(18px + var(--sar));
+  bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 12px + var(--sab));
+  z-index: var(--z-fab);
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-acao-bg);
+  color: var(--fin-acao-fg);
+  box-shadow: var(--fin-sombra-alta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--v-dur) var(--v-ease), opacity var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-fab-ic {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-fab:hover {
+    background: var(--fin-acao-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-financas .fin-fab:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"] body:has(.pg-financas):has(.toast) .pg-financas .fin-fab {
+  transform: translateY(-60px);
+}
+
+html[data-pele="vidro"] body:has(.pg-financas):has(.toast) .pg-financas .fin-fab:active {
+  transform: translateY(-60px) scale(0.94);
+}
+
+html[data-pele="vidro"].fab-hide .pg-financas .fin-fab {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px) scale(0.92);
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"].kb-open .pg-financas .fin-fab {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   7. TELA 3 · INVESTIMENTOS (HERO, SPARKLINE, 1M/6M/1A, POSIÇÕES)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-financas .fin-inv-corpo {
+  padding: 6px calc(20px + var(--sar)) 20px calc(20px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-hero {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-rotulo {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-total {
+  margin: 2px 0 0;
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-total.oculto {
+  color: var(--fin-tx2);
+  letter-spacing: 0.04em;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-delta {
+  margin: 4px 0 0;
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-delta.neg {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-delta.oculto {
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-delta-per {
+  color: var(--fin-tx3);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-caixa {
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--fin-div);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-btn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  display: block;
+  text-align: left;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-btn:active {
+  opacity: 0.8;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-svg {
+  display: block;
+  width: 100%;
+  height: 76px;
+  overflow: visible;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-stop-a {
+  stop-color: var(--fin-gelo);
+  stop-opacity: 0.22;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-stop-b {
+  stop-color: var(--fin-gelo);
+  stop-opacity: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-base {
+  stroke: var(--fin-div);
+  stroke-width: 1;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-area {
+  fill: url(#fin-inv-spark-grad);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-line {
+  fill: none;
+  stroke: var(--fin-gelo);
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-dot {
+  fill: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-svg.is-muted .fin-spark-line {
+  stroke: var(--fin-tx3);
+  stroke-dasharray: 4 4;
+  opacity: 0.45;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-spark-svg.is-muted .fin-spark-dot {
+  fill: var(--fin-tx3);
+  opacity: 0.55;
+}
+
+/* Lista de posições (linhas 58px) */
+html[data-pele="vidro"] .pg-financas .fin-pos-sec {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-lista {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-li + .fin-pos-li {
+  border-top: 1px solid var(--fin-div);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-item {
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  min-width: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-item:active {
+  opacity: 0.75;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-pos-item:hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-nome {
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-tipo {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--fin-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-val {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-financas.is-hidden .fin-pos-val {
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-var {
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-var-pos {
+  color: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-var-neg {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-pos-var-oculto {
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-rodape {
+  margin: 14px 0 0;
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--fin-tx3);
+}
+
+/* Estado vazio de Investimentos */
+html[data-pele="vidro"] .pg-financas .fin-inv-vazio {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--fin-painel);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  box-shadow: var(--fin-sombra);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-vazio-ttl {
+  margin: 0;
+  font-size: var(--tx-destaque);
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-vazio-sub {
+  margin: 0;
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] .pg-financas .fin-inv-vazio-acoes {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .pg-financas .fin-vazio-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-tx);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-financas .fin-vazio-btn:hover {
+    background: var(--fin-painel-hover);
+    border-color: var(--fin-gelo-borda);
+  }
+}
+
+/* ==========================================================================
+   8. TELA 2 · FOLHA 'LANÇAMENTO' E 'CONTA FIXA' (openForm — SÓ CSS)
+   ========================================================================== */
+html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="tx"]),
+html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="bills"]) {
+  background: var(--fin-scrim);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"],
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] {
+  background: var(--fin-folha-bg);
+  -webkit-backdrop-filter: var(--fin-blur);
+  backdrop-filter: var(--fin-blur);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  box-shadow: 0 -14px 36px rgba(1, 3, 9, 0.56);
+  color: var(--fin-tx);
+  border-radius: 28px;
+  padding: 18px 18px 0;
+  gap: 12px;
+}
+
+html[data-pele="vidro"][data-theme="light"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"],
+html[data-pele="vidro"][data-theme="light"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] {
+  box-shadow: 0 -12px 32px rgba(15, 28, 55, 0.14);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .grab,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] .grab {
+  width: 36px;
+  height: 4px;
+  background-color: var(--fin-grab);
+  background-clip: content-box;
+  border-radius: var(--v-raio-pilula);
+  margin: 0 auto;
+  padding: 10px 30px 4px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .dlg-x,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] .dlg-x {
+  width: 44px;
+  height: 44px;
+  top: 14px;
+  right: 12px;
+  border-radius: var(--v-raio-pilula);
+  color: var(--fin-tx2);
+  isolation: isolate;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .dlg-x::before,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] .dlg-x::before {
+  content: "";
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  z-index: -1;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > h2,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > h2 {
+  margin: 0;
+  padding: 4px 48px 6px 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  color: var(--fin-tx);
+}
+
+/* Valor em destaque 30px centralizado (como .valor-vis da maquete) */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-lbl {
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  color: var(--fin-tx3);
+  text-align: center;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-box {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  padding: 2px 12px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-box:focus-within {
+  border-color: var(--fin-gelo-borda);
+  background: var(--fin-painel-sutil);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-box:has(input[aria-invalid="true"]),
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-box:has(input[aria-invalid="true"]):focus-within {
+  border-color: var(--fin-alerta-fg);
+  background: var(--fin-alerta-bg);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-cur {
+  position: static;
+  transform: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--fin-tx3);
+  margin-right: 6px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .tx-amt-box input[type="text"] {
+  width: auto;
+  max-width: 100%;
+  min-width: 110px;
+  min-height: 48px;
+  padding: 4px 6px;
+  text-align: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  color: var(--fin-tx);
+  caret-color: var(--fin-gelo);
+}
+
+/* Segmentado Gasto / Receita em pílula */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .seg {
+  width: 100%;
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-borda);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .seg label {
+  min-height: 36px;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: var(--v-raio-pilula);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .seg label:has(input:checked) {
+  background: var(--fin-azul);
+  color: var(--fin-sobre-azul);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* Campos de texto, data e categoria */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > label,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] details label,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] label {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--fin-tx3);
+  gap: 6px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] :is(input[type="text"]:not(#f-amount), input[type="date"], select),
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] :is(input[type="text"], input[type="number"], select) {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--fin-painel-sutil);
+  border: 1px solid var(--fin-borda);
+  color: var(--fin-tx);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] :is(input[type="text"]:not(#f-amount), input[type="date"], select):focus,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] :is(input[type="text"], input[type="number"], select):focus {
+  border-color: var(--fin-gelo-borda);
+  box-shadow: 0 0 0 3px var(--fin-gelo-suave);
+}
+
+/* Chips de categorias sugeridas */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .txcats {
+  gap: 8px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .txcats .chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-tx2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .txcats .chip[aria-pressed="true"] {
+  background: var(--fin-azul);
+  border-color: var(--fin-azul-borda);
+  color: var(--fin-sobre-azul);
+  font-weight: 600;
+}
+
+/* Mais opções (categoria completa e data) */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] details,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] details {
+  border-top: 1px solid var(--fin-div);
+  padding-top: 6px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] summary,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] summary {
+  min-height: 44px;
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] summary::before,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] summary::before {
+  background: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] #f-err,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] #f-err {
+  color: var(--fin-alerta-fg);
+}
+
+/* Rodapé da folha: Excluir vermelho suave + Cancelar vidro + Salvar amarelo */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child {
+  margin: 4px -18px 0;
+  padding: 12px 18px calc(20px + var(--sab));
+  border-top: 1px solid var(--fin-div);
+  background: var(--fin-folha-bg);
+  gap: 10px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child .btn,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child .btn {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-tx2);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child .btn.danger,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child .btn.danger {
+  background: var(--fin-painel);
+  border-color: var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child .btn.pri,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child .btn.pri {
+  background: var(--fin-acao-bg);
+  border-color: transparent;
+  color: var(--fin-acao-fg);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child .btn.pri:not([disabled]):hover,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child .btn.pri:not([disabled]):hover {
+    background: var(--fin-acao-hover);
+    color: var(--fin-acao-fg);
+  }
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] > .btns:last-child .btn.danger:not([disabled]):hover,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] > .btns:last-child .btn.danger:not([disabled]):hover {
+    background: var(--fin-alerta-bg);
+    border-color: var(--fin-alerta-borda);
+    color: var(--fin-alerta-fg);
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="tx"]),
+  html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="bills"]) {
+    place-items: end center;
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"],
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] {
+    width: 100%;
+    max-height: min(92dvh, calc(100dvh - 16px - var(--sat)));
+    border-radius: 28px 28px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 0 18px 0;
+  }
+
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"] .dlg-x,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"] .dlg-x {
+    top: 18px;
+    right: 12px;
+  }
+}
+
+/* ==========================================================================
+   9. FOLHAS AUXILIARES (.fin-sheet: OPÇÕES, CATEGORIAS, PATRIMÔNIO, FATURAS)
+   ========================================================================== */
+html[data-pele="vidro"] body #layer .ov > .dlg.glass.fin-sheet {
+  background: var(--fin-folha-bg);
+  -webkit-backdrop-filter: var(--fin-blur);
+  backdrop-filter: var(--fin-blur);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  color: var(--fin-tx);
+  gap: 10px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-ttl {
+  margin: 0;
+  padding-right: 48px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-meta {
+  margin: -4px 0 4px;
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-meta.is-err {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-aviso {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fin-alerta-bg);
+  border: 1px solid var(--fin-alerta-borda);
+  color: var(--fin-alerta-fg);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-list {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fin-tx);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it + .fin-sh-it {
+  border-top: 1px solid var(--fin-div);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it svg {
+  width: 19px;
+  height: 19px;
+  stroke: var(--fin-gelo);
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it:hover {
+    background: var(--v-suave);
+  }
+}
+
+/* Categorias na folha */
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-lista {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-tx2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-nome {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-val {
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  color: var(--fin-tx2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-trilho {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-trilho);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-cat-fill {
+  display: block;
+  width: var(--p, 0%);
+  height: 100%;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-gelo);
+}
+
+/* Patrimônio e faturas nas folhas */
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-hero {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--fin-div);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-hero-k {
+  font-size: var(--tx-legenda);
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-hero-v {
+  margin: 0;
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-hero-v.neg {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-subh {
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-row {
+  min-height: 52px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-row + .fin-sh-row {
+  border-top: 1px solid var(--fin-div);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-gelo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-ic svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-nome {
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-sub {
+  font-size: var(--tx-legenda);
+  line-height: 17px;
+  color: var(--fin-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-val {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--fin-tx);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-val.neg {
+  color: var(--fin-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-val.paid {
+  color: var(--fin-tx3);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-vazio {
+  margin: 6px 0;
+  font-size: var(--tx-apoio);
+  color: var(--fin-tx2);
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-acoes {
+  padding-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-chip-borda);
+  color: var(--fin-tx);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke: var(--fin-gelo);
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Polimento da folha de detalhe de investimento (.invd) em Vidro 2 */
+html[data-pele="vidro"] #layer .ov > .dlg:has(.invd) {
+  background: var(--fin-folha-bg);
+  border: 1px solid var(--fin-borda);
+  border-top-color: var(--fin-borda-topo);
+  color: var(--fin-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .seg {
+  border-radius: var(--v-raio-pilula);
+  background: var(--fin-chip-bg);
+  border: 1px solid var(--fin-borda);
+  padding: 4px;
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .seg button {
+  border-radius: var(--v-raio-pilula);
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .seg button[aria-pressed="true"] {
+  background: var(--fin-azul);
+  color: var(--fin-sobre-azul);
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .chart .cline {
+  stroke: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .chart .carea {
+  fill: var(--fin-gelo);
+  fill-opacity: 0.12;
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .chart .cm,
+html[data-pele="vidro"] #layer .dlg .invd .chart .cdot {
+  fill: var(--fin-gelo);
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .chart .cg {
+  stroke: var(--fin-div);
+}
+
+/* ==========================================================================
+   10. TABLET E DESKTOP (>= 761px e >= 1020px: COLUNA CENTRAL ATÉ 760px)
+   ========================================================================== */
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .pg-financas {
+    max-width: 760px;
+    padding-bottom: 72px;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-topo,
+  html[data-pele="vidro"] .pg-financas .fin-topo-sub {
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    margin-bottom: 6px;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-corpo,
+  html[data-pele="vidro"] .pg-financas .fin-inv-corpo {
+    padding-inline: 0;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+}
+
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .pg-financas {
+    max-width: 760px;
+  }
+
+  html[data-pele="vidro"] .pg-financas h1.fin-ttl {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-sec {
+    margin-top: 20px;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-spark-svg {
+    height: 92px;
+  }
+}
+
+/* ==========================================================================
+   11. ACESSIBILIDADE: MOVIMENTO, TRANSPARÊNCIA E ALTO CONTRASTE
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .pg-financas *,
+  html[data-pele="vidro"] .pg-financas *::before,
+  html[data-pele="vidro"] .pg-financas *::after,
+  html[data-pele="vidro"] #layer form.dlg[data-form="item"][data-mod="tx"] *,
+  html[data-pele="vidro"] #layer form.dlg[data-form="item"][data-mod="bills"] *,
+  html[data-pele="vidro"] #layer .dlg.fin-sheet * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-tb-btn:active,
+  html[data-pele="vidro"] .pg-financas .fin-tb-ico:active,
+  html[data-pele="vidro"] .pg-financas .fin-mes-seta:active,
+  html[data-pele="vidro"] .pg-financas .fin-seg-op:active,
+  html[data-pele="vidro"] .pg-financas .fin-fab:active,
+  html[data-pele="vidro"] #layer .dlg.fin-sheet .fin-sh-it:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .pg-financas,
+  html[data-pele="vidro"] body:has(.pg-financas),
+  html[data-pele="vidro"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="tx"]),
+  html[data-pele="vidro"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="bills"]),
+  html[data-pele="vidro"] #layer .ov:has(> .dlg.fin-sheet),
+  html[data-pele="vidro"] #layer .ov:has(> .dlg .invd) {
+    --fin-painel: #0d162e;
+    --fin-painel-sutil: #0d162e;
+    --fin-folha-bg: #0a1022;
+    --fin-blur: none;
+  }
+
+  html[data-pele="vidro"][data-theme="light"] .pg-financas,
+  html[data-pele="vidro"][data-theme="light"] body:has(.pg-financas),
+  html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="tx"]),
+  html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> form.dlg[data-form="item"][data-mod="bills"]),
+  html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> .dlg.fin-sheet),
+  html[data-pele="vidro"][data-theme="light"] #layer .ov:has(> .dlg .invd) {
+    --fin-painel: #ffffff;
+    --fin-painel-sutil: #ffffff;
+    --fin-folha-bg: #f9fbfe;
+    --fin-blur: none;
+  }
+
+  html[data-pele="vidro"] .pg-financas .fin-tb-btn,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"],
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"],
+  html[data-pele="vidro"] body #layer .ov > .dlg.glass.fin-sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .pg-financas .fin-tb-btn,
+  html[data-pele="vidro"] .pg-financas .fin-seg,
+  html[data-pele="vidro"] .pg-financas .fin-fab,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tx"],
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="bills"],
+  html[data-pele="vidro"] body #layer .ov > .dlg.glass.fin-sheet {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,15 +1,16 @@
 // Minha Vida · zzz. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
 import { MV } from '../api.js';
 import { $, addDays, daysTo, esc, norm, pad, pl, reduce, rel, today, uid, ym } from './base.js';
-import { empty, estelaAvatarUrl, ic, ROUTES, S, TABS } from './identidade.js';
+import { empty, ic, marca, ROUTES, S, TABS } from './identidade.js';
 import { relTime } from './banco.js';
 import { connect, save } from './armazenamento.js';
-import { billDue, buzz, lateTasks, ph, route, sec } from './ajudantes.js';
+import { billDue, buzz, go, lateTasks, route, sec } from './ajudantes.js';
 import { V } from './telas.js';
 import { drawHab } from './habitos.js';
 import { drawStudy } from './estudos-pagina.js';
 import { dl } from './estudos-baralho.js';
-import { gavetaToolsHTML, sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
+import { closeLayer, gavetaToolsHTML, popHist, pushHist, sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
+import { ACOES } from './acoes.js';
 
 /* ---------- Zenless Zone Zero (ZZZ) ---------- */
 const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
@@ -37,7 +38,7 @@ export function zInit(force){
   ZD.bbMap=Object.fromEntries((dados.bangboos||[]).map(b=>[b.id,b]));
   ZD.dsMap=Object.fromEntries((dados.discos||[]).map(d=>[d.id,d]));
   ZD.st='ok';
-  if(route()==='zzz'||route()==='hoje')render();
+  if(route()==='zzz')render();
   return ZD;
  }).catch(e=>{ZD.st='err';ZD.err='Não consegui carregar os dados do ZZZ ('+(e&&e.message||'')+').';if(route()==='zzz')render();return ZD});
  return ZD._p;
@@ -80,10 +81,54 @@ function zCapInfo(ik){
 export const zPromoForLv=lv=>lv>=50?5:lv>=40?4:lv>=30?3:lv>=20?2:lv>=10?1:0;
 const zInitials=nm=>String(nm||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
 const zFmtInt=n=>Math.round(Number(n)||0).toLocaleString('pt-BR');
+const Z_BROKEN_IC_RE=/^it\/(?:110011|1105(?:0[1-9]|1[0-7]))\.webp$/;
+const zIsBrokenIcon=p=>!p||Z_BROKEN_IC_RE.test(String(p));
+const Z_IC={
+ sync:'<path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"/><path d="M19.2 4.8v4.3h-4.3"/>',
+ more:'<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+ back:'<path d="M15 6l-6 6 6 6"/>',
+ right:'<path d="M9.5 6.5L15 12l-5.5 5.5"/>',
+ check:'<path d="M3.5 8.5l3 3 6-6.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ cafe:'<path class="ic-preench" d="M6.5 13h14v7.5a5.5 5.5 0 0 1-5.5 5.5H12a5.5 5.5 0 0 1-5.5-5.5V13z"/><path d="M20.5 14.5h2.5a3 3 0 0 1 0 6h-2.5"/><path d="M11 6.5c0 1.8 1.5 1.8 1.5 3.5M15.5 5.5c0 1.8 1.5 1.8 1.5 3.5"/>',
+ locadora:'<rect class="ic-preench" x="4" y="8.5" width="24" height="15" rx="3"/><circle cx="11" cy="16" r="2.75"/><circle cx="21" cy="16" r="2.75"/><path d="M11 18.75h10M8.5 12h15"/>',
+ raspadinha:'<path class="ic-preench" d="M5 10.5a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v3a2.5 2.5 0 0 0 0 5v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3a2.5 2.5 0 0 0 0-5v-3z"/><path d="M11 18.5l2.5-5 2.8 4.2 2.4-3.7 2.3 4.5"/>',
+ sinal:'<path class="ic-preench" d="M16 4.5l2.8 7.8 7.7 2.7-7.7 2.8-2.8 7.7-2.8-7.7-7.7-2.8 7.7-2.7z"/><path d="M24.5 7.5v3M23 9h3"/>',
+ reset:'<path class="ic-preench" d="M16 6.5a9.5 9.5 0 1 1-8.4 5.1"/><path d="M7 7.5v4.5h4.5"/><path d="M16 11.5v5l3.5 2"/>',
+ sk0:'<path class="ic-preench" d="M23.5 7.5L13 18l-2.5 2.5L9 23l2.5-1.5L14 19 24.5 8.5z"/><path d="M10.5 16.5l5 5M7.5 24.5l3-3"/>',
+ sk1:'<path d="M6.5 12h9M5.5 16.5h12M8 21h7"/><path class="ic-preench" d="M18 9.5l7.5 6.5-7.5 6.5v-4.5h-2.5v-4H18z"/>',
+ sk2:'<path class="ic-preench" d="M16 6.5l8.5 3.5v6.2c0 5-3.4 8.2-8.5 9.8-5.1-1.6-8.5-4.8-8.5-9.8V10z"/><path d="M13 15.5h6M16 12.5v6"/>',
+ sk3:'<path class="ic-preench" d="M16 5.5l3 7.5 7.5 3-7.5 3-3 7.5-3-7.5-7.5-3 7.5-3z"/>',
+ sk4:'<rect class="ic-preench" x="6.5" y="11.5" width="11.5" height="9" rx="4.5"/><rect class="ic-preench" x="14" y="11.5" width="11.5" height="9" rx="4.5"/>',
+ nucleo:'<path class="ic-preench" d="M16 5l9 6.2v9.6L16 27l-9-6.2v-9.6z"/><circle cx="16" cy="16" r="3.4"/>',
+ dados:'<path class="ic-preench" d="M16 5.5l9 5.2v10.6l-9 5.2-9-5.2V10.7z"/><path d="M16 5.5v10.5m0 0l9-5.3M16 16l-9-5.3M16 16v10.5"/>',
+ disco:'<circle class="ic-preench" cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3.2"/><path d="M16 6v3.5M16 22.5V26"/>',
+ motor:'<circle class="ic-preench" cx="16" cy="16" r="9.5"/><path d="M9.5 12.5c3.5-2.5 9.5-2.5 13 0M9.5 19.5c3.5 2.5 9.5 2.5 13 0"/><circle cx="16" cy="16" r="2.6"/>',
+ mat:'<path class="ic-preench" d="M16 6l8.5 5v10L16 26l-8.5-5V11z"/><path d="M12.5 16h7M16 12.5v7"/>',
+ starS:'<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9z"/>',
+};
+const zSvg=(k,cls='zzz-ic-svg',vb='0 0 24 24')=>`<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${Z_IC[k]||''}</svg>`;
+function zMatIconHtml(path,alt,fallback){
+ if(!zIsBrokenIcon(path))return `<img src="/zzz/img/${esc(path)}" alt="${esc(alt||'')}" loading="lazy">`;
+ const p=String(path||'');
+ const k=fallback||(/^it\/110011\.webp$/.test(p)?'nucleo':/^it\/1105/.test(p)?'dados':'mat');
+ return zSvg(k,'zzz-ic-jogo zzz-ic-jogo-26','0 0 32 32');
+}
+function zItemTile(path,alt,sz='44',fallback){
+ return `<span class="zzz-item-tile zzz-item-tile-${sz}">${zMatIconHtml(path,alt,fallback)}</span>`;
+}
+function zAgentPhoto(ag,sz='44'){
+ const nome=ag?.nome||'?';
+ const init=esc(zInitials(nome));
+ const rkCls=ag?.rank==='S'?' rank-s':'';
+ if(!ag?.icone)return `<span class="zzz-ag-foto zzz-ag-foto-${sz}${rkCls}"><span class="zzz-ag-init">${init}</span></span>`;
+ return `<span class="zzz-ag-foto zzz-ag-foto-${sz}${rkCls}"><img src="/zzz/img/${esc(ag.icone)}" alt="${esc(nome)}" loading="lazy" data-zinit="${init}"></span>`;
+}
 function zImg(path,nome,cls,elCol,rkCol){
  const init=esc(zInitials(nome));
- const st=`--ec:${elCol||'#f28c38'};--rk:${rkCol||'#aab6ec'}`;
- if(!path)return `<div class="zzz-av ${cls||''}" style="${st}"><span>${init}</span></div>`;
+ const st=`--ec:${elCol||'#80cbeb'};--rk:${rkCol||'#aab6ec'}`;
+ if(!path||zIsBrokenIcon(path))return `<div class="zzz-av ${cls||''}" style="${st}"><span>${init}</span></div>`;
  return `<div class="zzz-av ${cls||''}" style="${st}"><img src="/zzz/img/${esc(path)}" alt="${esc(nome)}" loading="lazy" data-zinit="${init}"></div>`;
 }
 /* (vai para __init_zzz) */
@@ -340,7 +385,7 @@ export function zOpenInvDlg(teamId){
    ${showIds.map(id=>{
     const it=ZD.dados.materiais[id],need=focusMats[id]||0,have=Number(inv[id])||0;
     return `<div class="zzz-mat">
-     ${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}
+     <span class="zzz-mat-ic">${zMatIconHtml(it?.icone,it?.nome||id)}</span>
      <div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(it?.nome||id)}</div>
      ${need?`<div class="meta">Time precisa: ${zFmtInt(need)}</div>`:''}</div>
      <input type="number" class="zzz-inv-qty" name="m_${id}" min="0" max="99999999" value="${have}" aria-label="${esc(it?.nome||id)}">
@@ -410,7 +455,7 @@ function zEquipesView(){
     ${showDays.length?`<div class="zzz-days">${showDays.map(d=>{const dp=Math.min(100,Math.round(d.usada/d.max*100));return `<div class="zzz-day">
      <div class="zzz-dayh"><b>Dia ${d.dia} · ${d.dia===1?'Hoje':rel(d.data)}</b><span class="zzz-badge">${d.usada}/${d.max} bat.</span></div>
      <div class="hbar zzz-daybar" style="--c:var(--amber)"><i style="width:${dp}%"></i></div>
-     <div class="zzz-dsteps">${d.steps.map(st=>`<div class="zzz-dstep">${st.icone?`<img src="/zzz/img/${esc(st.icone)}" alt="">`:''}<span class="zzz-dstep-t">${esc(st.titulo)} <span class="meta">(${st.runs}×)</span></span><span class="b">${st.bat?st.bat+' bat.':'grátis'}</span></div>`).join('')}</div>
+     <div class="zzz-dsteps">${d.steps.map(st=>`<div class="zzz-dstep"><span class="zzz-mat-ic sm">${zMatIconHtml(st.icone,st.titulo)}</span><span class="zzz-dstep-t">${esc(st.titulo)} <span class="meta">(${st.runs}×)</span></span><span class="b">${st.bat?st.bat+' bat.':'grátis'}</span></div>`).join('')}</div>
     </div>`}).join('')}</div>${plan.days.length>showDays.length?`<button type="button" class="btn sm mt-3" data-act="zmorefarm">Ver todos os ${plan.days.length} dias</button>`:''}`
     :empty('Tudo pronto: esta equipe já atingiu todas as metas escolhidas.','proud')}
    </section>
@@ -420,7 +465,7 @@ function zEquipesView(){
     ${Object.keys(plan.byGroup).length?Object.entries(plan.byGroup).map(([grp,list])=>`<div class="zzz-fgrp">
      <h4>${esc(grp)} <span class="cnt">· ${list.length}</span></h4>
      <div class="zzz-mats">${list.map(t=>`<div class="zzz-mat" title="${esc(t.local+(t.dica?' — '+t.dica:''))}">
-      ${t.icone?`<img src="/zzz/img/${esc(t.icone)}" alt="">`:''}
+      <span class="zzz-mat-ic">${zMatIconHtml(t.icone,ZD.dados.materiais[t.matId]?.nome||t.titulo)}</span>
       <div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(ZD.dados.materiais[t.matId]?.nome||t.titulo)}</div>
       <div class="meta">${esc(t.local)}${t.runs?` · ~${t.runs}× (${t.batTotal?t.batTotal+' bat.':'grátis'})`:''}</div></div>
       <span class="q">${zFmtInt(t.qty)}</span>
@@ -522,7 +567,7 @@ export async function zSyncNow(){
   toast(c.syncErr);
  }
 }
-/* Mantém a bateria e as diárias em dia: lê só as notas da HoYoLAB (1 chamada) ao abrir o hub ou a tela Hoje */
+/* Mantém a bateria e as diárias em dia: lê só as notas da HoYoLAB (1 chamada) ao abrir o hub */
 let zNoteTry=0;
 export function zAutoNote(force){
  if(!window.MV||!MV.zzzNote||zUi.syncing||zUi.noteBusy)return;
@@ -530,7 +575,7 @@ export function zAutoNote(force){
  const now=Date.now();
  if(!force&&(now-(c.syncNote?.at||0)<10*60e3||now-zNoteTry<5*60e3))return;
  zNoteTry=now;zUi.noteBusy=true;if(force)render();
- MV.zzzNote().then(()=>connect()).catch(e=>{if(force)toast(e?.message||'Não consegui ler a bateria na HoYoLAB.')}).finally(()=>{zUi.noteBusy=false;if(route()==='zzz'||route()==='hoje')render()});
+ MV.zzzNote().then(()=>connect()).catch(e=>{if(force)toast(e?.message||'Não consegui ler a bateria na HoYoLAB.')}).finally(()=>{zUi.noteBusy=false;if(route()==='zzz')render()});
 }
 /* Histórico de sinais, moedas e pity em dia: ao abrir o hub, lê a HoYoLAB se a última leitura passou de 15 min */
 let zGachaTry=0;
@@ -556,13 +601,48 @@ export async function zGachaSyncNow(){
   toast(e?.message||'Não consegui puxar moedas e histórico da HoYoLAB.');
  }
 }
+function zComputePullPity(pulls){
+ const byCh=new Map(),res=new Map();
+ for(const p of pulls){
+  const k=Number(p.tp)||0;
+  let arr=byCh.get(k);
+  if(!arr){arr=[];byCh.set(k,arr)}
+  arr.push(p);
+ }
+ for(const arr of byCh.values()){
+  let cnt=0,seenS=false;
+  for(let i=arr.length-1;i>=0;i--){
+   cnt++;
+   if(arr[i].rk==='S'){
+    res.set(arr[i],seenS||cnt>1?`${cnt}º`:'S');
+    cnt=0;seenS=true;
+   }
+  }
+ }
+ return res;
+}
+function zPityRing(cur,max){
+ // Sem dado (conta sem sincronização), o anel fica vazio com travessão em vez de um 0 que parece real.
+ const semDado=cur==null;
+ const C=219.9,n=Math.max(0,Number(cur)||0),m=Math.max(1,Number(max)||90);
+ const dash=(Math.min(1,n/m)*C).toFixed(1);
+ return `<div class="zzz-pity-anel-wrap">
+  <svg class="zzz-pity-anel-svg" viewBox="0 0 84 84" aria-hidden="true">
+   <circle class="zzz-anel-trilho" cx="42" cy="42" r="35" fill="none" stroke-width="5.5"/>
+   <circle class="zzz-anel-arco" cx="42" cy="42" r="35" fill="none" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${dash} ${C}" transform="rotate(-90 42 42)"/>
+  </svg>
+  <span class="zzz-pity-centro num"><span class="zzz-pity-cur">${semDado?'—':n}</span><span class="zzz-pity-max">/${m}</span></span>
+ </div>`;
+}
 function zSinaisView(){
  const cfg=zCfg(),g=cfg.gacha||{poly:0,tapes:0,pity:0,guar:false,interKnotPass:false,alvo:''};
  const poly=Math.max(0,Number(g.poly)||0),tapes=Math.max(0,Number(g.tapes)||0),pity=Math.max(0,Math.min(89,Number(g.pity)||0));
+ const pityW=g.pityW==null?null:Math.max(0,Math.min(79,Number(g.pityW)||0));
  const mono=Math.max(0,Number(g.mono)||0),stdTapes=Math.max(0,Number(g.stdTapes)||0),boopon=Math.max(0,Number(g.boopon)||0);
  const pullsNow=Math.floor((poly+mono)/160)+tapes;
  const toSoft=Math.max(0,74-pity),toHard=Math.max(0,90-pity),toGuar=g.guar?toHard:toHard+90;
  const sync=!!g.syncAt,now=Date.now(),banners=zBanners(),evs=(zCal()?.eventos||[]).filter(e=>Date.parse(e.fim)>now).sort((a,b)=>Date.parse(a.ini)-Date.parse(b.ini));
+ const evsRem=evs.reduce((s,e)=>s+Math.max(0,(e.mono||0)-(e.got||0)),0);
  const memDate=g.memberAte?new Date(g.memberAte).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'';
  const alvoB=banners.find(b=>b.id===g.alvo)||banners.find(b=>zBannerStatus(b,now).st==='ativo')||null;
  let prevHtml='';
@@ -574,9 +654,9 @@ function zSinaisView(){
   const extraPulls=Math.floor((daysLeft*60+memDays*90+evPoly)/160);
   const totalEnd=pullsNow+extraPulls;
   const okHard=totalEnd>=toHard,okGuar=totalEnd>=toGuar;
-  prevHtml=`<div class="zzz-ikbar mt-3 mb-0">
+  prevHtml=`<div class="zzz-ikbar zzz-tile-vidro">
    <div class="grow">
-    <b>Objetivo: ${esc(alvoB.titulo)}</b> <span class="meta">(${esc(alvoB.fase)} · ${daysLeft} ${pl(daysLeft,'dia')} até o fim)</span>
+    <div class="zzz-prev-head"><b>Objetivo: ${esc(alvoB.titulo)}</b> <span class="meta">(${esc(alvoB.fase)} · ${daysLeft} ${pl(daysLeft,'dia')} até o fim)</span></div>
     <div class="meta mt-1">Com 60 Policromos/dia das diárias${memDays?` + 90/dia da Inter-Knot Membership (${memDays} ${pl(memDays,'dia')})`:''}${evPoly?` + ${zFmtInt(evPoly)} de eventos ainda por pegar`:''}, você acumula ~<b>+${extraPulls} tiros</b> → total previsto: <b>${totalEnd} tiros</b>.</div>
     <div class="zzz-status-row mt-2">
      <span class="zzz-badge ${okHard?'cap':'below'}">${okHard?'Chega ao pity de 90 até o fim':'Faltam '+Math.max(0,toHard-totalEnd)+' tiros p/ pity 90'}</span>
@@ -586,30 +666,36 @@ function zSinaisView(){
   </div>`;
  }
  const wish=(Array.isArray(cfg.wish)?cfg.wish:[]).slice().sort((a,b)=>(a.prio||2)-(b.prio||2));
- const PRIO_LBL={1:'Alta',2:'Média',3:'Baixa'};
  const pulls=Array.isArray(cfg.pulls)?cfg.pulls:[];
+ const pullPityMap=zComputePullPity(pulls);
  const chs=[[2001,'Exclusivo'],[3001,'Motor'],[1001,'Estável'],[5001,'Bangboo']];
  const chName=tp=>(chs.find(x=>x[0]===Number(tp))||[0,'Outro'])[1];
- const flt=zUi.pullFlt||(pulls.some(p=>p.rk==='S')?'S':'ag');
+ const flt=zUi.pullFlt||(pulls.some(p=>p.rk==='S')?'S':'all');
  const shownPulls=pulls.filter(p=>{
   if(flt==='S')return p.rk==='S';
   if(flt==='ag')return !!ZD.agMap[p.itemId]||/avatar|agent|personag/i.test(p.itemType||'');
   if(flt==='SA')return p.rk==='S'||p.rk==='A';
   return true;
- }).slice(0,80);
- return `<div class="fgrid">
-  <section class="card fspan" style="--c:var(--amber)">
-   <div class="ch zzz-ch-stack"><h2>Planejador de tiros (Signal Search)</h2><div class="x">
-    ${g.syncAt?`<span class="zzz-badge cap">HoYoLAB · ${relTime(g.syncAt)}</span>`:''}
-    <button type="button" class="btn sm pri" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Puxando…':'Puxar da HoYoLAB'}</button>
-   </div></div>
-   <div class="zzz-kpis zzz-pull-kpis zzz-kpi-surface">
-    <div class="zzz-kpi zzz-kpi-hi"><div class="k">Tiros disponíveis</div><div class="v zzz-v-hi">${pullsNow}</div><div class="meta">${zFmtInt(poly)} Policromos${mono?' + '+zFmtInt(mono)+' Mono':''} · ${tapes} Fitas</div></div>
-    <div class="zzz-kpi"><div class="k">Pity Agente</div><div class="v">${pity}<span class="of">/ 90</span></div><div class="hbar zzz-pbar" style="--c:var(--amber)"><i style="width:${Math.min(100,Math.round(pity/90*100))}%"></i></div><div class="meta">Falta ${toHard} (soft: ${toSoft})</div></div>
-    ${g.pityW!=null?`<div class="zzz-kpi"><div class="k">Pity Motor</div><div class="v">${g.pityW}<span class="of">/ 80</span></div><div class="hbar zzz-pbar" style="--c:var(--azure)"><i style="width:${Math.min(100,Math.round((Number(g.pityW)||0)/80*100))}%"></i></div><div class="meta">Falta ${Math.max(0,80-(Number(g.pityW)||0))}</div></div>`:`<div class="zzz-kpi"><div class="k">Falta p/ pity 90</div><div class="v">${toHard}</div></div>`}
-    <div class="zzz-kpi"><div class="k">${g.guar?'Garantido (100%)':'Pior caso (50/50)'}</div><div class="v">${toGuar}</div><div class="meta">${g.guar?'Próximo S é do banner':'Se perder o 50/50'}</div></div>
-    ${stdTapes||boopon?`<div class="zzz-kpi"><div class="k">Outras fitas</div><div class="v zzz-v-sm">${stdTapes} Est. · ${boopon} Boopon</div></div>`:''}
+ }).slice(0,60);
+ return `<div class="zzz-reg-corpo">
+  <section class="zzz-pity-grade" aria-label="Contagem de pity">
+   <button type="button" class="zzz-pity-tile zzz-tile-vidro" data-act="zzpityinfo" data-k="ag" aria-label="Pity de Agente ${pity} de 90">
+    ${zPityRing(pity,90)}
+    <span class="zzz-pity-rotulo">Agente</span>
+   </button>
+   <button type="button" class="zzz-pity-tile zzz-tile-vidro" data-act="zzpityinfo" data-k="wp" aria-label="Pity de Motor ${pityW==null?'sem dado':pityW+' de 80'}">
+    ${zPityRing(pityW,80)}
+    <span class="zzz-pity-rotulo">Motor</span>
+   </button>
+  </section>
+
+  <section class="zzz-tiros-box zzz-tile-vidro" aria-label="Tiros e planejamento">
+   <div class="zzz-tiros-linha">
+    <div class="zzz-tiros-it"><span class="zzz-tiros-k">Tiros</span><b class="zzz-tiros-v num">${pullsNow}</b><span class="zzz-tiros-sub num">${zFmtInt(poly)} Poli.${mono?' + '+zFmtInt(mono)+' Mono':''} · ${tapes} Fitas</span></div>
+    <div class="zzz-tiros-it"><span class="zzz-tiros-k">Pity 90</span><b class="zzz-tiros-v num">${toHard}</b><span class="zzz-tiros-sub num">soft: ${toSoft}</span></div>
+    <div class="zzz-tiros-it"><span class="zzz-tiros-k">${g.guar?'Garantido':'50/50'}</span><b class="zzz-tiros-v num">${toGuar}</b><span class="zzz-tiros-sub">${g.guar?'100% banner':'pior caso'}</span></div>
    </div>
+   ${stdTapes||boopon?`<div class="zzz-tiros-extra num">Outras fitas: ${stdTapes} Est. · ${boopon} Boopon</div>`:''}
    ${sync?`<div class="zzz-gacha-box">
     <div class="zzz-status-row">
      <span class="zzz-badge ${g.guar?'cap':''}">${g.guar?'Próximo S garantido':'Próximo S no 50/50'}</span>
@@ -617,78 +703,100 @@ function zSinaisView(){
      <span class="zzz-badge ${g.interKnotPass?'cap':''}">${g.interKnotPass?'Inter-Knot Membership ativa'+(memDate?' até '+memDate:''):'Sem Inter-Knot Membership'}</span>
     </div>
     <label class="zzz-field">Banner objetivo<select id="z-alvo"><option value="">— Banner em andamento —</option>${banners.map(b=>`<option value="${esc(b.id)}"${g.alvo===b.id?' selected':''}>${esc(b.fase)} · ${esc(b.titulo)}</option>`).join('')}</select></label>
-    <p class="meta m0">Policromos, fitas, pity, garantia e Membership vêm da sua conta a cada sincronização. Só o banner objetivo é escolha sua.</p>
    </div>`:`<form data-form="zgacha" class="zzz-gacha-box">
     <div class="two">
      <label>Polychromes<input type="number" name="poly" min="0" max="999999" value="${poly}"></label>
      <label>Encrypted Master Tapes<input type="number" name="tapes" min="0" max="9999" value="${tapes}"></label>
     </div>
     <div class="two">
-     <label>Pity atual (0–89)<input type="number" name="pity" min="0" max="89" value="${pity}"></label>
+     <label>Pity atual (0–89)<input type="number" id="zg-pity" name="pity" min="0" max="89" value="${pity}"></label>
      <label>Banner objetivo<select name="alvo"><option value="">— Escolher banner —</option>${banners.map(b=>`<option value="${esc(b.id)}"${g.alvo===b.id?' selected':''}>${esc(b.fase)} · ${esc(b.titulo)}</option>`).join('')}</select></label>
     </div>
     <div class="zzz-gacha-foot">
-     <label class="inl"><input type="checkbox" class="ck" name="guar" ${g.guar?'checked':''} style="--c:var(--amber)"> Próximo S é garantido</label>
-     <label class="inl"><input type="checkbox" class="ck" name="pass" ${g.interKnotPass?'checked':''} style="--c:var(--amber)"> Inter-Knot Membership (+90/dia)</label>
-     <button type="submit" class="btn sm ml-a">Salvar ajustes manuais</button>
+     <label class="inl"><input type="checkbox" class="ck" name="guar" ${g.guar?'checked':''}> Próximo S garantido</label>
+     <label class="inl"><input type="checkbox" class="ck" name="pass" ${g.interKnotPass?'checked':''}> Inter-Knot Membership</label>
+     <button type="submit" class="btn sm ml-a">Salvar</button>
     </div>
    </form>`}
-   ${prevHtml}
   </section>
-  ${evs.length?`<section class="card fspan" style="--c:var(--amber)">
-   <div class="ch zzz-ch-stack"><h2>Eventos com Policromos</h2><div class="x"><span class="zzz-badge below">${zFmtInt(evs.reduce((s,e)=>s+Math.max(0,(e.mono||0)-(e.got||0)),0))} ainda por pegar</span></div></div>
-   <div class="zzz-ev-list">${evs.map(e=>{const ini=Date.parse(e.ini),fim=Date.parse(e.fim),on=now>=ini,got=Number(e.got)||0,tot=Number(e.mono)||0,falta=Math.max(0,tot-got),ep=tot>0?Math.min(100,Math.round(got/tot*100)):0;return `<div class="zzz-ev-row${falta===0?' done':''}">
-    <div class="zzz-ev-main">
-     <div class="zzz-ev-top"><span class="ttl">${esc(e.nome)}</span><span class="zzz-cd" data-zcd="${esc(on?e.fim:e.ini)}" data-zmode="${on?'ativo':'breve'}">${on?'Termina em '+zFmtCd(fim-now):'Começa em '+zFmtCd(ini-now)}</span></div>
-     <div class="zzz-ev-meta"><span>${zFmtInt(got)} / ${zFmtInt(tot)} Policromos</span>${falta?`<span class="zzz-ev-rem">+${zFmtInt(falta)} restantes</span>`:'<span class="zzz-ev-ok">tudo pego</span>'}</div>
-     ${tot>0?`<div class="hbar zzz-evbar" style="--c:${falta?'var(--amber)':'var(--mint)'}"><i style="width:${ep}%"></i></div>`:''}
-    </div>
-   </div>`}).join('')}</div>
-  </section>`:''}
-  <section class="card fspan" style="--c:var(--amber)">
-   <div class="ch zzz-ch-stack"><h2>Histórico de personagens e sinais recebidos</h2><div class="x">
-    <span class="meta">${pulls.length} puxadas salvas${zUi.gachaAuto?' · lendo a HoYoLAB…':cfg.pullsAt?' · lido '+relTime(cfg.pullsAt):''}</span>
-    <button type="button" class="btn sm" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${ic('sync')}${zUi.gachaBusy?'Sincronizando…':'Atualizar histórico'}</button>
-   </div></div>
-   ${pulls.length?`<div class="zzz-kpis zzz-kpis-4 mb-3">${chs.map(([tp,lb])=>{const arr=pulls.filter(p=>Number(p.tp)===tp),sCnt=arr.filter(p=>p.rk==='S').length,idx=arr.findIndex(p=>p.rk==='S'),pt=idx<0?arr.length:idx;return `<div class="zzz-kpi"><div class="k">${lb}</div><div class="v zzz-v-sm">${arr.length}<span class="of">${sCnt} S · pity ${pt}</span></div></div>`}).join('')}</div>
-   <div class="zzz-subtabs mb-3">${[['S','Rank S ('+pulls.filter(p=>p.rk==='S').length+')'],['ag','Agentes'],['SA','Rank S e A'],['all','Todos']].map(([k,l])=>`<button type="button" data-act="zpullflt" data-v="${k}" aria-pressed="${flt===k}">${l}</button>`).join('')}</div>
-   ${shownPulls.length?`<div class="zzz-mats">${shownPulls.map(p=>{
-    const ag=ZD.agMap[p.itemId],wp=ZD.wpMap[p.itemId],bb=ZD.bbMap[p.itemId];
-    const icPath=ag?.icone||wp?.icone||bb?.icone||'';
-    const nome=ag?.nome||wp?.nome||bb?.nome||p.nm;
-    const rkCol=ZRK_COL[p.rk]||'#aab6ec';
-    return `<div class="zzz-mat${p.rk==='S'?' rk-s':''}">
-     ${icPath?`<img class="cover" src="/zzz/img/${esc(icPath)}" alt="">`:`<span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>`}
-     <div class="zzz-mat-info"><div class="zzz-mat-nm"><b>${esc(nome)}</b></div>
-      <div class="meta">${chName(p.tp)}${p.tm?' · '+esc(p.tm.slice(0,16)):''}</div></div>
-     <span class="zzz-rk" style="--rk:${rkCol}">${p.rk}</span>
-    </div>`;
-   }).join('')}</div>`:empty('Nenhuma puxada nesse filtro por enquanto.','sleepy')}`
-   :'<p class="meta mb-2">Toque em <b>Atualizar histórico</b> acima para trazer suas puxadas direto da HoYoLAB, sem precisar de link.</p>'}
-   <details class="mt-3"><summary class="meta ptr">Importar por link manual (authkey) — opcional</summary>
-    <form data-form="zgachaimp" class="qa mt-2">
-     <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
-     <button type="submit" class="btn sm" ${zUi.gachaBusy?'disabled':''}>Importar link</button>
-    </form>
-   </details>
-  </section>
-  <section class="card fspan" style="--c:var(--amber)">
-   <div class="ch"><h2>Lista de desejos</h2><div class="x"><button type="button" class="btn sm" data-act="zwishadd">${ic('plus')}Adicionar</button></div></div>
-   ${wish.length?`<div class="zzz-wish-list">${wish.map(w=>{
+  ${prevHtml}
+
+  <section id="zzz-desejos-sec" aria-label="Lista de desejos">
+   <div class="zzz-secao-cab">
+    <h2 class="zzz-secao-rotulo">Desejos</h2>
+    <button type="button" class="zzz-secao-link" data-act="zwishadd"><span>Adicionar</span>${zSvg('plus','zzz-ic-svg zzz-ic-svg-14')}</button>
+   </div>
+   ${wish.length?`<div class="zzz-recomp-grade" role="group" aria-label="Agentes e motores desejados">${wish.map(w=>{
     const item=w.tipo==='wp'?ZD.wpMap[w.itemId]:ZD.agMap[w.itemId];
     if(!item)return '';
     const owned=w.tipo==='wp'?zWpRec(w.itemId)?.owned:zAgRec(w.itemId)?.owned;
-    const col=w.tipo==='wp'?ZRK_COL[item.rank]:ZEL_COL[item.el];
-    return `<div class="zzz-wish-row">
-     ${zImg(item.icone,item.nome,'sm',col,ZRK_COL[item.rank])}
-     <div class="zzz-wish-info"><button type="button" class="link" data-act="${w.tipo==='wp'?'zwp':'zag'}" data-id="${item.id}"><span class="ttl">${esc(item.nome)}</span></button>
-      <div class="meta">${w.tipo==='wp'?'Motor':'Agente'} ${item.rank}${w.nota?' · '+esc(w.nota):''}</div></div>
-     <div class="zzz-wish-act"><span class="chip ${w.prio===1?'late':w.prio===2?'due':''}">${PRIO_LBL[w.prio||2]}</span>
-     ${owned?'<span class="chip ok">Já possuo</span>':''}
-     <button type="button" class="btn sm icon danger" data-act="zwishdel" data-id="${esc(w.id)}" aria-label="Remover">${ic('x')}</button></div>
+    const sub=(w.tipo==='wp'?'Motor':'Agente')+(owned?' · Possuo':'')+(w.nota?' · '+w.nota:'');
+    return `<div class="zzz-recomp-tile zzz-tile-vidro zzz-wish-card">
+     <button type="button" class="zzz-recomp-main" data-act="${w.tipo==='wp'?'zwp':'zag'}" data-id="${item.id}" aria-label="${esc(item.nome)}, ${esc(sub)}">
+      ${w.tipo==='wp'?zItemTile(item.icone,item.nome,'44','motor'):zAgentPhoto(item,'44')}
+      <span class="zzz-recomp-txt">
+       <span class="zzz-desejo-nome">${esc(item.nome)}</span>
+       <span class="zzz-recomp-nome">${esc(sub)}</span>
+      </span>
+     </button>
+     <button type="button" class="zzz-wish-del" data-act="zwishdel" data-id="${esc(w.id)}" aria-label="Remover ${esc(item.nome)}">${zSvg('x','zzz-ic-svg zzz-ic-svg-14')}</button>
     </div>`;
-   }).join('')}</div>`:empty('Guarde aqui os agentes e motores que você quer puxar, com a prioridade de cada um.')}
+   }).join('')}</div>`:`<p class="zzz-vazio-txt">Nenhum desejo salvo ainda.</p>`}
   </section>
+
+  ${evs.length?`<section aria-label="Recompensas">
+   <div class="zzz-secao-cab">
+    <h2 class="zzz-secao-rotulo">Eventos com Policromos</h2>
+    <span class="zzz-secao-meta num">+${zFmtInt(evsRem)} restantes</span>
+   </div>
+   <div class="zzz-recomp-grade" role="group" aria-label="Recompensas disponíveis">${evs.map((e,idx)=>{
+    const ini=Date.parse(e.ini),fim=Date.parse(e.fim),on=now>=ini,got=Number(e.got)||0,tot=Number(e.mono)||0,falta=Math.max(0,tot-got);
+    const icPath='it/100941.webp';
+    return `<div class="zzz-recomp-tile zzz-tile-vidro${falta===0?' done':''}">
+     ${zItemTile(icPath,e.nome,'44')}
+     <span class="zzz-recomp-txt">
+      <span class="zzz-recomp-val num">${falta?'+'+zFmtInt(falta):'Concluído'}</span>
+      <span class="zzz-recomp-nome">${esc(e.nome)}</span>
+      <span class="zzz-ev-cd num" data-zcd="${esc(on?e.fim:e.ini)}" data-zmode="${on?'ativo':'breve'}">${on?'Termina em '+zFmtCd(fim-now):'Começa em '+zFmtCd(ini-now)}</span>
+     </span>
+    </div>`;
+   }).join('')}</div>
+  </section>`:''}
+
+  <section aria-label="Histórico de sinais">
+   <div class="zzz-secao-cab">
+    <h2 class="zzz-secao-rotulo">Histórico</h2>
+    <div class="zzz-flt-grupo" role="group" aria-label="Filtro do histórico">
+     ${[['S','Rank S'],['ag','Agentes'],['all','Todos']].map(([k,l])=>`<button type="button" class="zzz-flt-alvo" data-act="zpullflt" data-v="${k}" aria-pressed="${flt===k}"><span class="zzz-flt-op${flt===k?' ativo':''}">${l}</span></button>`).join('')}
+    </div>
+   </div>
+   ${pulls.length?(shownPulls.length?`<ul class="zzz-lista">${shownPulls.map(p=>{
+    const ag=ZD.agMap[p.itemId],wp=ZD.wpMap[p.itemId],bb=ZD.bbMap[p.itemId];
+    const icPath=ag?.icone||wp?.icone||bb?.icone||'';
+    const nome=ag?.nome||wp?.nome||bb?.nome||p.nm;
+    const isS=p.rk==='S';
+    const actAttr=ag?` data-act="zag" data-id="${ag.id}"`:wp?` data-act="zwp" data-id="${wp.id}"`:'';
+    const tag=actAttr?'button':'div';
+    const avHtml=ag?zAgentPhoto(ag,'42'):icPath?zItemTile(icPath,nome,'42',wp?'motor':'mat'):`<span class="zzz-ag-foto zzz-ag-foto-42${isS?' rank-s':''}"><span class="zzz-ag-init">${esc(p.rk)}</span></span>`;
+    const tiro=pullPityMap.get(p)||p.rk;
+    return `<li class="zzz-hist-li"><${tag}${tag==='button'?' type="button"':''} class="zzz-hist-linha"${actAttr}>
+     <span class="zzz-hist-av">${avHtml}${isS?`<span class="zzz-selo-rank-s" aria-label="Rank S"><svg viewBox="0 0 24 24" aria-hidden="true">${Z_IC.starS}</svg></span>`:''}</span>
+     <span class="zzz-hist-mid"><span class="zzz-linha-ttl">${esc(nome)}</span><span class="zzz-hist-sub">${esc(chName(p.tp))}${p.tm?' · '+esc(p.tm.slice(0,10)):''}</span></span>
+     <span class="zzz-hist-tiro num">${esc(tiro)}</span>
+    </${tag}></li>`;
+   }).join('')}</ul>`:'<p class="zzz-vazio-txt">Nenhuma puxada nesse filtro.</p>')
+   :'<p class="zzz-vazio-txt">Toque em Puxar HoYoLAB abaixo para trazer suas puxadas e pity direto da conta.</p>'}
+   <details class="zzz-det-box mt-3"><summary>Importar por link manual (authkey) — opcional</summary>
+    <form data-form="zgachaimp" class="qa mt-2">
+     <input type="text" name="url" placeholder="https://public-operation-nap-sg.hoyoverse.com/...authkey=..." aria-label="Link do histórico de sinais" required>
+     <button type="submit" class="btn sm" ${zUi.gachaBusy?'disabled':''}>Importar</button>
+    </form>
+   </details>
+  </section>
+
+  <div class="zzz-rodape-inline">
+   <button type="button" class="zzz-btn-primario" data-act="zgachasync" ${zUi.gachaBusy?'disabled':''}>${zUi.gachaBusy?'Puxando…':'Puxar HoYoLAB'}</button>
+  </div>
  </div>`;
 }
 export function zOpenWishDlg(){
@@ -761,19 +869,7 @@ function zFmtFullAt(ms,now=Date.now()){
  const hm=pad(d.getHours())+':'+pad(d.getMinutes());
  return (sameDay?'Enche hoje às ':'Enche amanhã às ')+hm+' ('+zFmtCd(ms-now)+')';
 }
-function zFmtFullShort(ms,now=Date.now()){
- if(ms<=now+1000)return 'bateria cheia';
- const d=new Date(ms),t=new Date(now);
- const sameDay=d.getFullYear()===t.getFullYear()&&d.getMonth()===t.getMonth()&&d.getDate()===t.getDate();
- const hm=pad(d.getHours())+':'+pad(d.getMinutes());
- return (sameDay?'cheia às ':'cheia amanhã às ')+hm;
-}
 const zShortStep=s=>String(s||'').replace(/^Simulação HIA:\s*/i,'').replace(/^Desafio de Especialista:\s*/i,'').replace(/^Caça Notória \((?:grátis|extra)\):\s*/i,'').replace(/\s*—\s*conferir nome no jogo/i,'');
-const zBackSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
-function zBatRing(pct){
- const C=163.36,dash=(Math.min(100,Math.max(0,pct))/100*C).toFixed(1);
- return `<svg viewBox="0 0 64 64" class="zzz-ring" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="zzz-rt"/><circle cx="32" cy="32" r="26" class="zzz-rp" stroke-dasharray="${dash} ${C}"/></svg>`;
-}
 export function zTodayCard(){
  if(ZD.st==='idle'&&S.zzz.length&&!zTodayCard.q){zTodayCard.q=1;(window.requestIdleCallback||(f=>setTimeout(f,300)))(()=>{zTodayCard.q=0;if(ZD.st==='idle')zInit()},{timeout:2500})}
  zAutoNote();
@@ -798,12 +894,46 @@ export function zTodayCard(){
   </div>
  `,'amber','h-zzz','zzz');
 }
+function zFmtFullClock(ms,now=Date.now()){
+ if(ms<=now+1000)return 'cheia agora';
+ const d=new Date(ms),t=new Date(now);
+ const sameDay=d.getFullYear()===t.getFullYear()&&d.getMonth()===t.getMonth()&&d.getDate()===t.getDate();
+ const hm=pad(d.getHours())+':'+pad(d.getMinutes());
+ return (sameDay?'cheia ':'cheia amanhã ')+hm;
+}
+function zHeroBatRing(pct,cur,max){
+ const C=307.9,dash=(Math.min(100,Math.max(0,pct))/100*C).toFixed(1);
+ return `<div class="zzz-bat-anel-wrap">
+  <svg class="zzz-bat-anel-svg" viewBox="0 0 112 112" aria-hidden="true">
+   <circle class="zzz-anel-trilho" cx="56" cy="56" r="49" fill="none" stroke-width="6"/>
+   <circle class="zzz-anel-arco" cx="56" cy="56" r="49" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="${dash} ${C}" transform="rotate(-90 56 56)"/>
+  </svg>
+  <div class="zzz-bat-anel-miolo">
+   <img class="zzz-bat-anel-img" src="/zzz/img/it/501.webp" alt="Carga de Bateria">
+   <div class="zzz-bat-num-linha num"><span class="zzz-bat-atual">${cur}</span><span class="zzz-bat-max">/${max}</span></div>
+  </div>
+ </div>`;
+}
+function zDailyLocal(create){
+ const c=zCfg(create),td=today();
+ if(!c.dailyHoje||c.dailyHoje.dt!==td){
+  const fresh={dt:td,cafe:false,vhs:false,scratch:false};
+  if(create)c.dailyHoje=fresh;
+  return fresh;
+ }
+ return c.dailyHoje;
+}
+function zTabsBarHtml(){
+ const tabs=[['visao','Início'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes'],['sinais','Registro'],['relatorio','Relatório']];
+ return `<div class="zzz-tabs-wrap"><div class="zzz-tabs" role="tablist" aria-label="Seções do ZZZ">${tabs.map(([k,l])=>{const on=zUi.tab===k||(k==='sinais'&&zUi.tab==='banners');return `<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${on}"><span>${l}</span></button>`}).join('')}</div></div>`;
+}
 function zVisao(){
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),now=Date.now(),bat=zBatteryState(now),rs=zResetTimes(now);
  const pct=Math.min(100,Math.round(bat.cur/bat.max*100));
  const wkKey=String(rs.weeklyAt);
  const nhDone=cfg.nhWk===wkKey?Math.min(3,Math.max(0,Number(cfg.nhDone)||0)):0;
  const hl=bat.src==='hoyolab',n=bat.note||{};
+ const locDay=zDailyLocal(false);
  const VHS={SaleStateNo:['Locadora fechada: abra hoje',0],SaleStateDoing:['Locadora aberta',1],SaleStateDone:['Locadora: receita para coletar',0]};
  const daily=hl?[
   n.vitMax?[`Atividade diária ${n.vit||0}/${n.vitMax}`,(n.vit||0)>=n.vitMax]:null,
@@ -812,89 +942,127 @@ function zVisao(){
   n.bounty?[`Comissões ${n.bounty.cur}/${n.bounty.max}`,n.bounty.cur>=n.bounty.max]:null,
   n.weekly?[`Semanal ${n.weekly.cur}/${n.weekly.max}`,n.weekly.cur>=n.weekly.max]:null,
  ].filter(Boolean):[];
- const vitCur=hl&&n.vitMax?Number(n.vit)||0:null,vitMax=hl&&n.vitMax?Number(n.vitMax)||400:400;
- const vitPct=vitCur!=null?Math.min(100,Math.round(vitCur/vitMax*100)):0;
+ const cafeDone=!!locDay.cafe;
+ const vhsDone=hl&&n.vhs?n.vhs==='SaleStateDoing':!!locDay.vhs;
+ const scratchDone=hl&&n.cardSign?n.cardSign==='CardSignDone':!!locDay.scratch;
  const owned=zOwnedAgs(),atCap=owned.filter(r=>(r.lv||1)>=cap.nivelMax),below=owned.filter(r=>(r.lv||1)<cap.nivelMax);
  const wOwned=zOwnedWps(),bbOwned=zOwnedBbs(),teams=zTeams();
  const tm=teams[0]||null;
- // Agente em destaque no Plano de hoje: prioriza agente da 1ª equipe abaixo do teto, depois possuído abaixo do teto, depois catálogo
+ // Agente em destaque no Plano: prioriza agente da 1ª equipe abaixo do teto, depois possuído abaixo do teto, depois catálogo
  const tmAgs=tm?(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean):[];
  const featAg=tmAgs.find(a=>(zAgRec(a.id)?.lv||1)<cap.nivelMax)||tmAgs[0]||(below[0]&&ZD.agMap[below[0].aid])||(owned[0]&&ZD.agMap[owned[0].aid])||ZD.agMap[1601]||ZD.dados.agentes[0];
  const featRec=featAg?zAgRec(featAg.id):null;
  const featLv=featRec?.lv||1;
- const planMats=tm?zTeamMats(tm):(featAg?zNeedForAgent(featAg,featRec||{owned:false,lv:featLv,promo:zPromoForLv(featLv-1),core:0,sk:[1,1,1,1,1]},{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}):{});
- const plan=zBuildFarmPlan(planMats),d1=plan.days[0]||null;
- const planSteps=d1?d1.steps.slice(0,4):[];
- const planBat=d1?d1.usada:0;
- const featMeta=featLv<cap.nivelMax?`nível ${featLv} → ${cap.nivelMax}${planBat?` · usa ${planBat} de bateria`:''}`:(planBat?`nível ${featLv} · usa ${planBat} de bateria`:`nível ${featLv} · no teto`);
- const batBox=`<section class="zzz-bat-surface" aria-label="Bateria">
-  <div class="zzz-bat-row">
-   <div class="zzz-bat-copy">
-    <div class="zzz-k-lbl">Bateria</div>
-    <div class="zzz-bat-num"><b>${bat.cur}</b><span class="meta">/ ${bat.max}</span></div>
-    <div class="zzz-bat-st${bat.fullInMs<=1000?' full':''}">${esc(zFmtFullShort(bat.fullAt,now))}</div>
+ const featPct=Math.min(100,Math.max(4,Math.round(featLv/Math.max(1,cap.nivelMax)*100)));
+ const wish=(Array.isArray(cfg.wish)?cfg.wish:[]).slice().sort((a,b)=>(a.prio||2)-(b.prio||2));
+ const wishAg=wish.map(w=>w.tipo==='ag'?ZD.agMap[w.itemId]:null).find(Boolean)||zBanners().map(b=>ZD.agMap[(b.agentesS||[])[0]]).find(Boolean)||null;
+ const hojeTile=(k,lbl,icKey,done)=>`<button type="button" class="zzz-hoje-tile zzz-tile-vidro${done?' feito':''}" data-act="zzdia" data-k="${k}" aria-pressed="${done}" aria-label="${esc(lbl)}, ${done?'feita':'pendente'}">
+  <span class="zzz-hoje-estado${done?' feito':''}" aria-hidden="true">${done?zSvg('check','zzz-check-svg','0 0 16 16'):''}</span>
+  ${zSvg(icKey,'zzz-ic-jogo zzz-ic-jogo-32','0 0 32 32')}
+  <span class="zzz-tile-lb">${esc(lbl)}</span>
+ </button>`;
+ const heroHtml=`<section class="zzz-hero" aria-label="Bateria atual">
+  <div class="zzz-bat-bloco">
+   ${zHeroBatRing(pct,bat.cur,bat.max)}
+   <div class="zzz-bat-info">
+    <span class="zzz-bat-sub">Bateria</span>
+    <p class="zzz-bat-cheia num">${esc(zFmtFullClock(bat.fullAt,now))}</p>
+    ${hl?`<button type="button" class="zzz-hero-sync" data-act="znote" ${zUi.noteBusy?'disabled':''}>${zSvg('sync','zzz-ic-svg zzz-ic-svg-14')}<span>${zUi.noteBusy?'Lendo…':'Atualizar'}</span></button>`:''}
    </div>
-   ${zBatRing(pct)}
   </div>
-  ${hl?`<div class="zzz-bat-foot"><span class="meta">HoYoLAB · ${relTime(n.at||cfg.syncAt)}</span><button type="button" class="btn sm zzz-bat-btn" data-act="znote" ${zUi.noteBusy?'disabled':''}>${ic('sync')}${zUi.noteBusy?'Lendo…':'Atualizar bateria'}</button></div>`
-  :`<div class="zzz-bat-man">
+ </section>`;
+ const hojeSec=`<section aria-label="Hoje">
+  <div class="zzz-secao-cab"><h2 class="zzz-secao-rotulo">Hoje</h2></div>
+  <div class="zzz-hoje-grade" role="group" aria-label="Rotina diária do jogo">
+   ${hojeTile('cafe','Café','cafe',cafeDone)}
+   ${hojeTile('vhs','Locadora','locadora',vhsDone)}
+   ${hojeTile('scratch','Raspadinha','raspadinha',scratchDone)}
+  </div>
+ </section>`;
+ const planoSec=`<section aria-label="Plano">
+  <div class="zzz-secao-cab">
+   <h2 class="zzz-secao-rotulo">Plano</h2>
+   <button type="button" class="zzz-secao-link" data-act="ztab" data-v="equipes" aria-label="Abrir equipes"><span>Equipes</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14')}</button>
+  </div>
+  ${featAg?`<button type="button" class="zzz-plano-card zzz-tile-vidro" data-act="zag" data-id="${featAg.id}" aria-label="Abrir agente ${esc(featAg.nome)}">
+   ${zAgentPhoto(featAg,'48')}
+   <div class="zzz-plano-info">
+    <div class="zzz-plano-topo">
+     <span class="zzz-plano-nome">${esc(featAg.nome)}</span>
+     <span class="zzz-plano-nv num">Nv. ${featLv}/${cap.nivelMax}</span>
+    </div>
+    <div class="zzz-trilho" aria-hidden="true"><span class="zzz-trilho-fill" style="width:${featPct}%"></span></div>
+   </div>
+   ${zSvg('right','zzz-ic-svg zzz-ic-svg-16 zzz-chev-suave')}
+  </button>`:''}
+  ${tm?`<button type="button" class="zzz-btn-primario zzz-btn-primario-gap" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar para Tarefas</button>`
+  :`<button type="button" class="zzz-btn-primario zzz-btn-primario-gap" data-act="ztmnew">Montar equipe para Tarefas</button>`}
+ </section>`;
+ const atalhosSec=`<section aria-label="Atalhos">
+  <div class="zzz-secao-cab"><h2 class="zzz-secao-rotulo">Atalhos</h2></div>
+  <div class="zzz-atalhos-grade" role="group" aria-label="Áreas do jogo">
+   <button type="button" class="zzz-atalho-tile zzz-tile-vidro" ${featAg?`data-act="zag" data-id="${featAg.id}"`:'data-act="ztab" data-v="agentes"'}>
+    ${featAg?zAgentPhoto(featAg,'44'):`<span class="zzz-atalho-ic-slot" aria-hidden="true">${zSvg('nucleo','zzz-ic-jogo zzz-ic-jogo-28','0 0 32 32')}</span>`}
+    <span class="zzz-atalho-lb">Agente</span>
+   </button>
+   <button type="button" class="zzz-atalho-tile zzz-tile-vidro" data-act="ztab" data-v="sinais">
+    <span class="zzz-atalho-ic-slot" aria-hidden="true">${zSvg('sinal','zzz-ic-jogo zzz-ic-jogo-28','0 0 32 32')}</span>
+    <span class="zzz-atalho-lb">Registro</span>
+   </button>
+   <button type="button" class="zzz-atalho-tile zzz-tile-vidro" data-act="zzresets">
+    <span class="zzz-atalho-ic-slot" aria-hidden="true">${zSvg('reset','zzz-ic-jogo zzz-ic-jogo-28','0 0 32 32')}</span>
+    <span class="zzz-atalho-lb">Resets</span>
+   </button>
+   <button type="button" class="zzz-atalho-tile zzz-tile-vidro" data-act="zzdesejos">
+    ${wishAg?zAgentPhoto(wishAg,'44'):`<span class="zzz-atalho-ic-slot" aria-hidden="true">${zSvg('sinal','zzz-ic-jogo zzz-ic-jogo-28','0 0 32 32')}</span>`}
+    <span class="zzz-atalho-lb">Desejos</span>
+   </button>
+  </div>
+ </section>`;
+ const acctSec=`<section id="zzz-resets-sec" class="zzz-sec" aria-label="Conta e resets">
+  <div class="zzz-secao-cab">
+   <h2 class="zzz-secao-rotulo">Resets e conta</h2>
+   ${cfg.ikAt?`<span class="zzz-badge cap">IK ${cfg.interKnot} · da conta</span>`:`<label class="zzz-ik-in"><span>Inter-Knot</span><input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>`}
+  </div>
+  <p class="zzz-acct-sub">${esc(cap.patente)} · Teto de agente Nv. ${cap.nivelMax}${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</p>
+  ${!hl?`<div class="zzz-bat-man zzz-tile-vidro">
    <button type="button" class="btn sm" data-act="zbatadd" data-v="-40">−40</button>
    <button type="button" class="btn sm" data-act="zbatadd" data-v="-60">−60</button>
    <button type="button" class="btn sm" data-act="zbatadd" data-v="60">+60 Café</button>
    <input type="number" id="z-bat" class="zzz-bat-in" min="0" max="240" value="${bat.cur}" aria-label="Bateria atual">
-  </div>`}
- </section>`;
- const dailySec=`<section class="zzz-sec" aria-label="Diárias">
-  <div class="zzz-daily-top"><span class="zzz-sec-title">Diárias</span><span class="meta">${vitCur!=null?`${vitCur} de ${vitMax}`:`${nhDone} de 3 semanal`}</span></div>
-  <div class="zzz-thin-bar"><i style="width:${vitCur!=null?vitPct:Math.round(nhDone/3*100)}%"></i></div>
+  </div>`:''}
   ${daily.length?`<div class="zzz-daily-list">${daily.map(([t,ok])=>`<span class="zzz-badge zzz-daily-pill ${ok?'cap':'below'}"><i class="zzz-pdot"></i>${esc(t)}</span>`).join('')}</div>`:''}
- </section>`;
- const planSec=`<section class="zzz-sec" aria-label="Plano de hoje">
-  <h2 class="zzz-h2">Plano de hoje</h2>
-  ${featAg?`<button type="button" class="zzz-plan-ag" data-act="zag" data-id="${featAg.id}">
-   ${zImg(featAg.icone,featAg.nome,'round',ZEL_COL[featAg.el],ZRK_COL[featAg.rank])}
-   <div class="zzz-plan-info"><div class="zzz-plan-nm">${esc(featAg.nome)}</div><div class="meta">${esc(featMeta)}</div></div>
-   <span class="zzz-plan-chev" aria-hidden="true">${ic('right')}</span>
-  </button>`:''}
-  ${planSteps.length?`<div class="zzz-plan-list">${planSteps.map(st=>`<div class="zzz-plan-row"><span class="zzz-plan-step">${esc(zShortStep(st.titulo))}</span><span class="zzz-plan-cost">${st.bat?st.bat:'grátis'}</span></div>`).join('')}</div>`:'<p class="meta m0">Metas atuais concluídas.</p>'}
-  ${tm?`<button type="button" class="btn pri zzz-cta" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar para Tarefas</button>`
-  :`<button type="button" class="btn pri zzz-cta" data-act="ztmnew">Montar equipe para Tarefas</button>`}
- </section>`;
- const acctSec=`<section class="zzz-sec" aria-label="Conta e resets">
-  <div class="zzz-acct-line">
-   <div><div class="zzz-sec-title">${esc(cap.patente)}</div><div class="meta">Teto de agente Nv. ${cap.nivelMax}${cfg.syncAt?' · HoYoLAB '+relTime(cfg.syncAt):''}</div></div>
-   ${cfg.ikAt?`<span class="zzz-badge cap">IK ${cfg.interKnot} · da conta</span>`:`<label class="zzz-ik-in"><span>Inter-Knot</span><input type="number" id="z-ik" min="1" max="60" value="${cfg.interKnot||50}" aria-label="Nível Inter-Knot"></label>`}
-  </div>
-  <div class="zzz-meta-grid">
-   <div><span class="meta">Meus agentes</span><b>${owned.length}/${ZD.dados.agentes.length}</b></div>
-   <div><span class="meta">No teto do IK</span><b>${atCap.length}/${owned.length}</b></div>
-   <div><span class="meta">Meus motores</span><b>${wOwned.length}</b></div>
-   ${bbOwned.length?`<div><span class="meta">Meus Bangboos</span><b>${bbOwned.length}/${(ZD.dados.bangboos||[]).length}</b></div>`:''}
-   <div><span class="meta">Equipes</span><b>${teams.length}</b></div>
-  </div>
   <div class="zzz-resets">
-   <div class="fig zzz-reset"><div class="k">Reset diário</div><div class="v" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
-   <div class="fig zzz-reset"><div class="k">Reset semanal / Caça Notória</div><div class="v" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
-   <div class="fig zzz-reset"><div class="k">Shiyu Defense</div><div class="v" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
-   <div class="fig zzz-reset"><div class="k">Deadly Assault</div><div class="v" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
+   <div class="fig zzz-reset zzz-tile-vidro"><div class="k">Reset diário</div><div class="v num" data-zcd="${new Date(rs.dailyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.dailyAt-now)}</div></div>
+   <div class="fig zzz-reset zzz-tile-vidro"><div class="k">Reset semanal / Caça Notória</div><div class="v num" data-zcd="${new Date(rs.weeklyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.weeklyAt-now)}</div></div>
+   <div class="fig zzz-reset zzz-tile-vidro"><div class="k">Shiyu Defense</div><div class="v num" data-zcd="${new Date(rs.shiyuAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.shiyuAt-now)}</div></div>
+   <div class="fig zzz-reset zzz-tile-vidro"><div class="k">Deadly Assault</div><div class="v num" data-zcd="${new Date(rs.deadlyAt).toISOString()}" data-zmode="reset">${zFmtCd(rs.deadlyAt-now)}</div></div>
   </div>
-  <div class="zzz-nh-bar">
-   <span class="meta">Caça Notória grátis desta semana: <b>${nhDone} / 3</b></span>
+  <div class="zzz-nh-bar zzz-tile-vidro">
+   <span class="meta">Caça Notória grátis desta semana: <b class="num">${nhDone} / 3</b></span>
    <div class="zzz-nh-btns">
     ${[1,2,3].map(x=>`<button type="button" class="btn sm${nhDone>=x?' on':''}" data-act="znh" data-n="${x}" data-wk="${wkKey}">${x}ª</button>`).join('')}
     ${nhDone>0?`<button type="button" class="btn sm" data-act="znh" data-n="0" data-wk="${wkKey}">Zerar</button>`:''}
    </div>
   </div>
+  <div class="zzz-meta-grid zzz-tile-vidro">
+   <div><span class="meta">Meus agentes</span><b class="num">${owned.length}/${ZD.dados.agentes.length}</b></div>
+   <div><span class="meta">No teto do IK</span><b class="num">${atCap.length}/${owned.length}</b></div>
+   <div><span class="meta">Meus motores</span><b class="num">${wOwned.length}</b></div>
+   ${bbOwned.length?`<div><span class="meta">Meus Bangboos</span><b class="num">${bbOwned.length}/${(ZD.dados.bangboos||[]).length}</b></div>`:''}
+   <div><span class="meta">Equipes</span><b class="num">${teams.length}</b></div>
+  </div>
  </section>`;
- const belowHtml=below.length?`<section class="zzz-sec" aria-label="Agentes abaixo do teto"><div class="zzz-sec-head"><h2 class="zzz-h2">Abaixo do teto</h2><span class="meta">${below.length}</span></div><div class="zzz-grid">${below.slice(0,6).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div>${below.length>6?`<button type="button" class="btn sm mt-3" data-act="ztab" data-v="agentes">Ver todos os ${below.length} agentes</button>`:''}</section>`:'';
- return `
- ${cfg.syncErr?`<div class="banner no-print mb-3"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente.</span></div>`:''}
- <div class="zzz-visao">
-  ${batBox}
-  ${dailySec}
-  ${planSec}
+ const belowHtml=below.length?`<section class="zzz-sec" aria-label="Agentes abaixo do teto"><div class="zzz-secao-cab"><h2 class="zzz-secao-rotulo">Abaixo do teto</h2><button type="button" class="zzz-secao-link" data-act="ztab" data-v="agentes"><span>Ver todos</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14')}</button></div><div class="zzz-grid">${below.slice(0,6).map(r=>{const a=ZD.agMap[r.aid];if(!a)return '';return zAgCard(a,r,cap)}).join('')}</div></section>`:'';
+ return `${cfg.syncErr?`<div class="banner no-print zzz-err-banner"><span><b>HoYoLAB:</b> ${esc(cfg.syncErr)} Você pode continuar editando seus agentes manualmente.</span></div>`:''}
+ ${heroHtml}
+ <div class="zzz-corpo">
+  ${hojeSec}
+  ${planoSec}
+  ${atalhosSec}
+  ${zTabsBarHtml()}
   ${acctSec}
-  <section class="zzz-sec" aria-label="Banners"><div class="zzz-sec-head"><h2 class="zzz-h2">Banner atual e próximos</h2><span class="meta">${zCal()?.banners?.length?'Calendário da HoYoLAB':'v'+esc(ZD.dados.versao)}</span></div>${zRenderBanners(false)}</section>
+  <section class="zzz-sec" aria-label="Banners"><div class="zzz-secao-cab"><h2 class="zzz-secao-rotulo">Banner atual e próximos</h2><span class="zzz-secao-meta">${zCal()?.banners?.length?'Calendário da HoYoLAB':'v'+esc(ZD.dados.versao)}</span></div>${zRenderBanners(false)}</section>
   ${belowHtml}
  </div>`;
 }
@@ -990,66 +1158,104 @@ function zMotoresView(){
 export function zOpenAg(aid){
  const a=ZD.agMap[aid];if(!a)return;
  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rec=zAgRec(aid)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:0,wlv:1,wref:1};
- const elCol=ZEL_COL[a.el]||'#f28c38',rkCol=ZRK_COL[a.rank]||'#aab6ec';
- const elNm=ZD.dados.elementos[a.el]?.nome||'',espNm=ZD.dados.especialidades[a.esp]?.nome||'',facNm=ZD.dados.faccoes[a.fac]?.nome||'';
  const wps=ZD.dados.motores.slice().sort((x,y)=>(x.esp===a.esp?0:1)-(y.esp===a.esp?0:1)||({S:0,A:1,B:2}[x.rank]-{S:0,A:1,B:2}[y.rank])||x.nome.localeCompare(y.nome,'pt-BR'));
- const curLv=rec.lv||1,atCap=rec.owned&&curLv>=cap.nivelMax,lvPct=Math.min(100,Math.round(curLv/Math.max(1,cap.nivelMax)*100));
+ const curLv=rec.lv||1,atCap=rec.owned&&curLv>=cap.nivelMax,lvPct=Math.min(100,Math.max(4,Math.round(curLv/Math.max(1,cap.nivelMax)*100)));
  // Agente lido da conta: nível, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB; aqui só as metas de discos
  const hl=rec.src==='hoyolab'&&rec.owned,ro=hl?' disabled':'';
  const matsCap=zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax});
- const agPlan=zBuildFarmPlan(matsCap),bat=zBatteryState(Date.now());
+ const agPlan=zBuildFarmPlan(matsCap);
  const planTasks=agPlan.tasks.filter(t=>t.farmavel&&t.runs>0).sort((x,y)=>x.prio-y.prio||y.batTotal-x.batTotal).slice(0,5);
- const d1Bat=agPlan.days[0]?.usada||0;
  const matEntries=Object.entries(matsCap).sort((x,y)=>Number(x[0])-Number(y[0]));
  const tm=zTeams().find(t=>(t.ags||[]).includes(a.id))||null;
  const tmMates=tm?(tm.ags||[]).map(id=>ZD.agMap[id]).filter(Boolean):[];
  const heroPath=a.retrato||a.icone;
  const init=esc(zInitials(a.nome));
  const wpCur=rec.wid?ZD.wpMap[rec.wid]:null;
- const metaTags=[
-  `Rank ${a.rank}`,
-  a.elEsp||elNm,
-  espNm
- ].filter(Boolean).join(' · ');
+ const wpShow=wpCur||(a.motorSig?ZD.wpMap[a.motorSig]:null);
+ const d4Obj=rec.d4?ZD.dsMap[rec.d4]:null,d2Obj=rec.d2?ZD.dsMap[rec.d2]:null;
+ const discIconPath=d4Obj?.icone||d2Obj?.icone||'';
+ const discLbl=d4Obj&&d2Obj?'4 + 2':d4Obj?'4×':d2Obj?'2×':'—';
+ const coreMatId=Object.keys(a.core?.[3]||a.core?.[5]||{}).find(k=>k!=='10'&&/^1100/.test(k));
+ const coreMatPath=coreMatId?ZD.dados.materiais[coreMatId]?.icone:'';
+ const skArr=Array.isArray(rec.sk)?rec.sk:[1,1,1,1,1];
  $('#layer').innerHTML=sheet(`
-  <div class="zag-hero">
-   <div class="zag-media">${heroPath?`<img class="zag-portrait" src="/zzz/img/${esc(heroPath)}" alt="${esc(a.nome)}" data-zinit="${init}">`:`<span>${init}</span>`}</div>
-   <div class="zag-grad" aria-hidden="true"></div>
-   <button type="button" class="zag-back" data-act="close" aria-label="Voltar">${zBackSvg}</button>
-   <div class="zag-hero-txt">
-    <h2 class="zag-name">${esc(a.nome)}</h2>
-    <p class="zag-sub">${esc(metaTags)}${facNm?' · '+esc(facNm):''}</p>
-   </div>
-  </div>
-  <div class="zag-body">
-   <section class="zag-lv-sec" aria-label="Progresso de nível">
-    <div class="zag-lv-head"><span class="zag-lv-cur">Nível ${curLv}</span><span class="meta">meta ${cap.nivelMax}</span></div>
-    <div class="zag-lv-bar"><i style="width:${lvPct}%"></i><span class="zag-lv-dot" aria-hidden="true"></span></div>
-   </section>
-   <section class="zag-sec" aria-label="Materiais para evoluir">
-    <h3 class="zag-h3">${atCap?'Evolução concluída':'Para chegar ao '+cap.nivelMax}</h3>
-    ${planTasks.length?`<div class="zag-plan-list">${planTasks.map(t=>`<div class="zag-plan-row"><span class="zag-plan-nm">${esc(zShortStep(t.titulo))}</span><span class="meta zag-plan-q">${t.runs} ${pl(t.runs,'carta','cartas')}${t.batTotal?' · '+t.batTotal:' · grátis'}</span></div>`).join('')}</div>
-     <p class="meta m0">${d1Bat?`Usa ${d1Bat} de ${bat.cur} de bateria hoje`:`Total estimado: ${zFmtInt(agPlan.totalBat)} de bateria`}</p>`
-    :`<p class="meta m0">${rec.owned?'Agente já está no teto do seu Inter-Knot.':'Marque este agente na edição abaixo para acompanhar o progresso.'}</p>`}
-   </section>
-   ${tmMates.length?`<section class="zag-sec" aria-label="Equipe">
-    <h3 class="zag-h3">Equipe · ${esc(tm.nome)}</h3>
-    <div class="zag-team">${tmMates.map(m=>`<button type="button" class="zag-mate${m.id===a.id?' cur':''}" data-act="zag" data-id="${m.id}">${zImg(m.icone,m.nome,'round',ZEL_COL[m.el],ZRK_COL[m.rank])}<span>${esc(m.nome)}</span></button>`).join('')}</div>
-   </section>`:''}
-   ${wpCur||a.motorSig&&ZD.wpMap[a.motorSig]?`<section class="zag-sec" aria-label="Equipamento">
-    <h3 class="zag-h3">Equipamento</h3>
-    <div class="zag-plan-list">
-     ${wpCur?`<div class="zag-plan-row"><span class="zag-plan-nm">${esc(wpCur.nome)}</span><span class="meta zag-plan-q">Nv. ${rec.wlv||1} · Ref. ${rec.wref||1}</span></div>`:''}
-     ${!wpCur&&a.motorSig&&ZD.wpMap[a.motorSig]?`<div class="zag-plan-row"><span class="zag-plan-nm">Assinatura: ${esc(ZD.wpMap[a.motorSig].nome)}</span><span class="meta zag-plan-q">Motor ${ZD.wpMap[a.motorSig].rank}</span></div>`:''}
-     ${rec.owned?`<div class="zag-plan-row"><span class="zag-plan-nm">Núcleo e Mindscape</span><span class="meta zag-plan-q">Core ${ZCORE[rec.core||0]} · M${rec.mind||0}</span></div>`:''}
+  <header class="zzz-topbar-sub">
+   <button type="button" class="zzz-tb-ico" data-act="close" aria-label="Voltar">${zSvg('back')}</button>
+   <span class="zzz-sub-ttl">Agente</span>
+   <button type="button" class="zzz-tb-ico zzz-tb-ico-suave" data-act="zzagedit" aria-label="Editar, equipe e mais opções">${zSvg('more')}</button>
+  </header>
+  <div class="zzz-sub-corpo">
+   <section class="zzz-ag-cab" aria-label="${esc(a.nome)}">
+    <div class="zzz-ag-cab-info">
+     <div class="zzz-ag-nome-row">
+      <h2 class="zzz-ag-nome">${esc(a.nome)}</h2>
+      <span class="zzz-tag-rank${a.rank==='S'?' is-s':''}">Rank ${a.rank}</span>
+     </div>
+     <div class="zzz-ag-nv-bloco">
+      <div class="zzz-ag-nv-row num">
+       <span class="zzz-ag-nv-cur">Nv. ${curLv}</span>
+       <span class="zzz-ag-nv-alvo">${cap.nivelMax}</span>
+      </div>
+      <div class="zzz-trilho" aria-hidden="true"><span class="zzz-trilho-fill" style="width:${lvPct}%"></span></div>
+     </div>
     </div>
+    <div class="zzz-ag-retrato-palco">
+     ${heroPath?`<img class="zzz-ag-retrato-corpo" src="/zzz/img/${esc(heroPath)}" alt="Retrato de ${esc(a.nome)}" data-zinit="${init}">`:`<span class="zzz-ag-retrato-init">${init}</span>`}
+    </div>
+   </section>
+
+   <section aria-label="Habilidades">
+    <div class="zzz-secao-cab"><h3 class="zzz-secao-rotulo">Habilidades</h3></div>
+    <div class="zzz-hab-grade" role="group" aria-label="Níveis das cinco habilidades">
+     ${ZSK_NM.map((nm,i)=>`<button type="button" class="zzz-hab-tile zzz-tile-vidro" data-act="zzagedit" aria-label="${esc(nm)} nível ${skArr[i]||1}">
+      ${zSvg('sk'+i,'zzz-ic-jogo zzz-ic-jogo-28','0 0 32 32')}
+      <span class="zzz-hab-nv num">${skArr[i]||1}</span>
+     </button>`).join('')}
+    </div>
+   </section>
+
+   <section aria-label="Equipamento">
+    <div class="zzz-secao-cab"><h3 class="zzz-secao-rotulo">Equipamento</h3></div>
+    <div class="zzz-equip-grade" role="group" aria-label="Motor, discos e núcleo">
+     <button type="button" class="zzz-equip-tile zzz-tile-vidro" ${wpCur?`data-act="zwp" data-id="${wpCur.id}"`:'data-act="zzagedit"'} aria-label="Motor ${esc(wpShow?.nome||'nenhum')}">
+      ${zItemTile(wpShow?.icone||'',wpShow?.nome||'Motor','48','motor')}
+      <span class="zzz-equip-k">Motor</span>
+      <span class="zzz-equip-v num">${wpCur?`Nv. ${rec.wlv||1} · R${rec.wref||1}`:'—'}</span>
+     </button>
+     <button type="button" class="zzz-equip-tile zzz-tile-vidro" data-act="zzagedit" aria-label="Discos ${esc(discLbl)}">
+      ${zItemTile(discIconPath,d4Obj?.nome||d2Obj?.nome||'Discos','48','disco')}
+      <span class="zzz-equip-k">Discos</span>
+      <span class="zzz-equip-v num">${discLbl}</span>
+     </button>
+     <button type="button" class="zzz-equip-tile zzz-tile-vidro" data-act="zzagedit" aria-label="Núcleo ${ZCORE[rec.core||0]} Mindscape ${rec.mind||0}">
+      ${zItemTile(coreMatPath,'Material de Núcleo','48','nucleo')}
+      <span class="zzz-equip-k">Núcleo</span>
+      <span class="zzz-equip-v num">${ZCORE[rec.core||0]} · M${rec.mind||0}</span>
+     </button>
+    </div>
+   </section>
+
+   <section aria-label="Para chegar ao ${cap.nivelMax}">
+    <div class="zzz-secao-cab">
+     <h3 class="zzz-secao-rotulo">${atCap?'Evolução concluída':'Para chegar ao '+cap.nivelMax}</h3>
+     <button type="button" class="zzz-secao-link" data-act="zinv" data-id="${tm?esc(tm.id):''}"><span>Inventário</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14')}</button>
+    </div>
+    ${planTasks.length?`<ul class="zzz-lista">${planTasks.map(t=>`<li class="zzz-linha-compacta">
+     ${zItemTile(t.icone,t.titulo,'44')}
+     <span class="zzz-linha-ttl">${esc(zShortStep(t.titulo))}</span>
+     <span class="zzz-custo-bat num">${t.batTotal?`<img class="zzz-bat-mini" src="/zzz/img/it/501.webp" alt=""><span>${t.batTotal}</span>`:'<span>grátis</span>'}</span>
+    </li>`).join('')}</ul>`:`<p class="zzz-vazio-txt">${rec.owned?'Agente já está no teto do seu Inter-Knot.':'Marque este agente na edição abaixo para acompanhar o progresso.'}</p>`}
+   </section>
+
+   ${tmMates.length?`<section aria-label="Equipe">
+    <div class="zzz-secao-cab"><h3 class="zzz-secao-rotulo">Equipe · ${esc(tm.nome)}</h3></div>
+    <div class="zag-team">${tmMates.map(m=>`<button type="button" class="zag-mate${m.id===a.id?' cur':''}" data-act="zag" data-id="${m.id}">${zAgentPhoto(m,'42')}<span>${esc(m.nome)}</span></button>`).join('')}</div>
    </section>`:''}
-   ${tm?`<button type="button" class="btn pri zzz-cta" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar plano para Tarefas</button>`
-   :`<button type="submit" class="btn pri zzz-cta">Salvar agente</button>`}
-   <details class="zag-edit"><summary>Editar níveis, motor e discos</summary>
+
+   <details class="zag-edit" id="zzz-ag-edit"><summary>Editar níveis, motor e discos</summary>
     <div class="zag-edit-body">
      ${hl?`<input type="hidden" name="owned" value="1"><p class="meta m0"><span class="zzz-badge cap mr-1">Da conta</span>Nível, mindscape, habilidades, núcleo, motor e discos em uso vêm da HoYoLAB${rec.detAt?' (lidos '+relTime(rec.detAt)+')':''}. Aqui você escolhe só as metas de discos.</p>`
-     :`<label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''} style="--c:var(--c-ouro)"> <span>Possuo este agente na minha conta</span></label>`}
+     :`<label class="inl"><input type="checkbox" class="ck" name="owned" ${rec.owned?'checked':''}> <span>Possuo este agente na minha conta</span></label>`}
      <div class="two">
       <label>Nível do agente (1–60)<input type="number" name="lv" id="za-lv" min="1" max="60" value="${rec.lv||1}"${ro}></label>
       <label>Promoção (0–5)<input type="number" name="promo" id="za-pr" min="0" max="5" value="${rec.promo??zPromoForLv((rec.lv||1)-1)}"${ro}></label>
@@ -1078,11 +1284,16 @@ export function zOpenAg(aid){
        <div class="two"><label>Em uso · 4 peças<select name="d4"${ro}>${opt(rec.d4)}</select></label><label>Em uso · 2 peças<select name="d2"${ro}>${opt(rec.d2)}</select></label></div>
        <div class="two"><label>Objetivo · 4 peças<select name="d4g">${opt(rec.d4g)}</select></label><label>Objetivo · 2 peças<select name="d2g">${opt(rec.d2g)}</select></label></div>`})()}
      </div>
-     ${rec.owned&&matEntries.length?`<details><summary>Todos os materiais até Nv. ${cap.nivelMax}</summary><div class="zzz-mats mt-2">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(it?.nome||id)}</div>${f?`<div class="meta">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
-     <div class="btns zag-edit-btns">${hl?'':`<button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button>`}<span class="sp"></span><button type="submit" class="btn">Salvar agente</button></div>
+     ${rec.owned&&matEntries.length?`<details><summary>Todos os materiais até Nv. ${cap.nivelMax}</summary><div class="zzz-mats mt-2">${matEntries.map(([id,q])=>{const it=ZD.dados.materiais[id],f=zFarmOf(id);return `<div class="zzz-mat" title="${esc(f?f.nome+': '+f.dica:'')}"><span class="zzz-mat-ic">${zMatIconHtml(it?.icone,it?.nome||id)}</span><div class="zzz-mat-info"><div class="zzz-mat-nm">${esc(it?.nome||id)}</div>${f?`<div class="meta">${esc(f.modo)}</div>`:''}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>`:''}
+     <div class="btns zag-edit-btns">${hl?'':`<button type="button" class="btn sm" data-act="zcapfill" data-cap="${cap.nivelMax}">Colocar no teto (Nv. ${cap.nivelMax})</button>`}<span class="sp"></span><button type="submit" class="btn pri">Salvar agente</button></div>
     </div>
    </details>
   </div>
+  <footer class="zzz-rodape-unico">
+   ${tm?`<button type="button" class="zzz-btn-primario" data-act="zsendfarm" data-id="${esc(tm.id)}" data-days="1">Enviar para Tarefas</button>`
+   :agPlan.days.length?`<button type="button" class="zzz-btn-primario" data-act="zzagfarm" data-id="${a.id}">Enviar para Tarefas</button>`
+   :`<button type="submit" class="zzz-btn-primario">Salvar agente</button>`}
+  </footer>
  `,esc(a.nome),'form',`data-form="zag" data-id="${a.id}"`,'zag-page');
 }
 export function zOpenWp(wid){
@@ -1110,7 +1321,7 @@ export function zOpenWp(wid){
     <label>Refinamento (1–5)<input type="number" name="ref" min="1" max="5" value="${rec.ref||1}"></label>
    </div>
    <label>Quantidade no inventário<input type="number" name="qty" min="1" max="20" value="${rec.qty||1}"></label>
-   <details><summary>Materiais totais para evoluir do Nv. 1 ao 60</summary><div class="zzz-mats mt-2">${mats60.map(([id,q])=>{const it=ZD.dados.materiais[id];return `<div class="zzz-mat">${it?.icone?`<img src="/zzz/img/${esc(it.icone)}" alt="">`:''}<div class="zzz-mat-nm grow">${esc(it?.nome||id)}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>
+   <details><summary>Materiais totais para evoluir do Nv. 1 ao 60</summary><div class="zzz-mats mt-2">${mats60.map(([id,q])=>{const it=ZD.dados.materiais[id];return `<div class="zzz-mat"><span class="zzz-mat-ic">${zMatIconHtml(it?.icone,it?.nome||id)}</span><div class="zzz-mat-nm grow">${esc(it?.nome||id)}</div><span class="q">${zFmtInt(q)}</span></div>`}).join('')}</div></details>
   </div>
   <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar motor</button></div>
  `,esc(w.nome),'form',`data-form="zwp" data-id="${w.id}"`,'wide');
@@ -1123,7 +1334,7 @@ export function navHTML(keys,mobile){
  return keys.map(k=>{
   const R=ROUTES.find(x=>x[0]===k)||['mais','Mais','silver'];
   const cur=k===act,isEs=k==='hermes';
-  const lead=isEs?`<span class="nv-av" aria-hidden="true"><img src="${estelaAvatarUrl}" alt="" width="24" height="24" decoding="async"></span>`:ic(k);
+  const lead=isEs?`<span class="nv-marca" aria-hidden="true">${marca(18)}</span>`:ic(k);
   return `<button class="nv${isEs?' nv-estela':''}" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" ${cur?'aria-current="page"':''}>${lead}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`;
  }).join('');
 }
@@ -1135,7 +1346,7 @@ function syncEstelaNav(r){
   nav.innerHTML=`<span class="es-nav-ind" aria-hidden="true"></span>
    <a class="es-ni" href="#hoje" data-r="hoje">${ic('hoje')}<span class="lb">Hoje</span></a>
    <a class="es-ni" href="#agenda" data-r="agenda">${ic('agenda')}<span class="lb">Agenda</span></a>
-   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-av" aria-hidden="true"><img src="${estelaAvatarUrl}" alt="" width="30" height="30" decoding="async"></span><span class="lb">Estela</span></a>
+   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-marca" aria-hidden="true">${marca(27)}</span><span class="lb">Estela</span></a>
    <a class="es-ni" href="#tarefas" data-r="tarefas">${ic('tarefas')}<span class="es-ni-dot" aria-hidden="true" hidden></span><span class="lb">Tarefas</span></a>
    <button class="es-ni" type="button" data-act="menu" data-r="mais">${ic('grade')}<span class="lb">Mais</span></button>`;
   nav.addEventListener('click',e=>{
@@ -1168,20 +1379,54 @@ function syncZTabsFade(){
  update();
 }
 let lastRoute='',lastZTab='';
+let zTabHist=false;
+addEventListener('popstate',()=>{
+ if(route()!=='zzz'||!zTabHist||(history.state&&history.state.zTab))return;
+ zTabHist=false;
+ if(zUi.tab!=='visao'){zUi.tab='visao';go(render,'tab-l')}
+});
 export function render(){
  const r=route(),routeChanged=r!==lastRoute,zTabChanged=r==='zzz'&&zUi.tab!==lastZTab;
  lastRoute=r;if(r==='zzz')lastZTab=zUi.tab;
+ // Sub-telas do ZZZ (Agentes, Motores, Registro...) ganham entrada no histórico: o Voltar do Android volta ao início do ZZZ.
+ if(zTabChanged){
+  const st=history.state;
+  if(zUi.tab!=='visao'&&!(st&&st.zTab)){pushHist({zTab:1});zTabHist=true}
+  else if(zUi.tab==='visao'&&st&&st.zTab){zTabHist=false;popHist('zTab')}
+ }
  zIdx=null;
  const R=ROUTES.find(x=>x[0]===r)||ROUTES[0];
  document.title=R[0]==='hermes'?'Estela':`${R[1]} · Estela`;
  const sn=$('#snav');if(sn)sn.innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  const st=$('#stools');if(st)st.innerHTML=gavetaToolsHTML(true);
  syncEstelaNav(r);
- const keep=document.activeElement&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input'].includes(document.activeElement.id)?document.activeElement.id:null;
+ const actEl=document.activeElement;
+ if(!routeChanged&&r==='hoje'&&actEl&&actEl.id==='hj-input'&&actEl.isConnected){
+  syncFab(r);
+  syncChromeInert();
+  if(!actEl.dataset.hjPend){
+   actEl.dataset.hjPend='1';
+   actEl.addEventListener('blur',e=>{
+    delete actEl.dataset.hjPend;
+    if(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.hj-rodape'))return;
+    setTimeout(()=>{if(route()==='hoje'&&document.activeElement?.id!=='hj-input')render()},180);
+   },{once:true});
+  }
+  return;
+ }
+ const keep=actEl&&['nq','ntitle','nbody','cq','z-aq','z-wq','hm-input','hj-input'].includes(actEl.id)?actEl.id:null;
+ const keepSel=keep&&typeof actEl.selectionStart==='number'?[actEl.selectionStart,actEl.selectionEnd]:null;
  $('#main').innerHTML=V[r]();
  if(routeChanged){
   const w=$('#main > .wrap');
-  if(w){w.dataset.enter='page';setTimeout(()=>{if(w.isConnected)delete w.dataset.enter},520)}
+  if(w&&!(reduce&&reduce.matches)&&!document.documentElement.classList.contains('kb-open')){
+   w.dataset.enter='route';
+   let tid=0;
+   const clear=()=>{clearTimeout(tid);w.removeEventListener('animationend',onEnd);if(w.isConnected)delete w.dataset.enter};
+   const onEnd=e=>{if(e.target===w)clear()};
+   w.addEventListener('animationend',onEnd);
+   tid=setTimeout(clear,210);
+  }
  }else if(document.documentElement.dataset.vt==='day'){
   const dp=$('#main .daypanel');
   if(dp){dp.dataset.enter='list';setTimeout(()=>{if(dp.isConnected)delete dp.dataset.enter},380)}
@@ -1189,8 +1434,11 @@ export function render(){
  if(r==='zzz'){
   requestAnimationFrame(()=>{
    if(routeChanged||zTabChanged){
-    const curTab=$('.zzz-tabs button[aria-pressed="true"]');
-    if(curTab&&curTab.scrollIntoView)try{curTab.scrollIntoView({behavior:reduce&&reduce.matches?'auto':'smooth',inline:'center',block:'nearest'})}catch(e){}
+    const sc=$('.zzz-tabs'),curTab=sc&&sc.querySelector('button[aria-pressed="true"]');
+    if(sc&&curTab){
+     const target=Math.max(0,curTab.offsetLeft-(sc.clientWidth-curTab.clientWidth)/2);
+     try{sc.scrollTo({left:target,behavior:reduce&&reduce.matches?'auto':'smooth'})}catch(e){}
+    }
    }
    syncZTabsFade();
   });
@@ -1201,7 +1449,7 @@ export function render(){
  if(routeChanged)document.documentElement.classList.remove('fab-hide');
  syncFab(r);
  syncChromeInert();
- if(keep&&$('#'+keep))$('#'+keep).focus();
+ if(keep&&$('#'+keep)){const el=$('#'+keep);el.focus();if(keepSel&&typeof el.setSelectionRange==='function'){try{el.setSelectionRange(keepSel[0],keepSel[1])}catch(e){}}}
 }
 
 /* Atualiza só pedaços da tela (o resultado de uma busca), sem recriar o campo onde se está digitando:
@@ -1217,23 +1465,175 @@ export function renderPart(sels){
 
 export function __set_zIdx(v) { return (zIdx = v); }
 
+function zOpenMoreSheet(){
+ const cfg=zCfg(),hl=zBatteryState(Date.now()).src==='hoyolab';
+ const navItems=[
+  ['visao','Início'],
+  ['agentes','Agentes'],
+  ['motores','Motores'],
+  ['equipes','Equipes e Farm'],
+  ['sinais','Registro (Sinais)'],
+  ['banners','Banners'],
+  ['relatorio','Relatório'],
+ ];
+ $('#layer').innerHTML=sheet(`
+  <h2>ZZZ</h2>
+  <div class="zzz-sh-grupo" role="group" aria-label="Áreas do ZZZ">
+   ${navItems.map(([k,l])=>`<button type="button" class="zzz-sh-linha${zUi.tab===k?' ativo':''}" data-act="zzgo" data-v="${k}"><span>${esc(l)}</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14 zzz-chev-suave')}</button>`).join('')}
+  </div>
+  <div class="zzz-sh-grupo" role="group" aria-label="Ações rápidas">
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="sync"><span>Sincronizar HoYoLAB</span>${zSvg('sync','zzz-ic-svg zzz-ic-svg-16 zzz-chev-suave')}</button>
+   ${hl?`<button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="note"><span>Atualizar bateria e diárias</span>${zSvg('sync','zzz-ic-svg zzz-ic-svg-16 zzz-chev-suave')}</button>`:''}
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="inv"><span>Inventário de materiais</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14 zzz-chev-suave')}</button>
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="tmnew"><span>Nova equipe</span>${zSvg('plus','zzz-ic-svg zzz-ic-svg-16 zzz-chev-suave')}</button>
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="wish"><span>Adicionar à lista de desejos</span>${zSvg('plus','zzz-ic-svg zzz-ic-svg-16 zzz-chev-suave')}</button>
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="csv"><span>Baixar relatório CSV</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14 zzz-chev-suave')}</button>
+   <button type="button" class="zzz-sh-linha" data-act="zzmenuact" data-k="print"><span>Imprimir / PDF</span>${zSvg('right','zzz-ic-svg zzz-ic-svg-14 zzz-chev-suave')}</button>
+  </div>
+  ${cfg.syncAt?`<p class="meta m0">HoYoLAB sincronizada ${relTime(cfg.syncAt)} · Inter-Knot ${cfg.interKnot||50}</p>`:''}
+ `,'Opções do ZZZ','div','','zzz-mais-dlg');
+}
+function zSendAgentFarmTasks(a){
+ const cfg=zCfg(),cap=zCapInfo(cfg.interKnot),rec=zAgRec(a.id)||{owned:false,lv:1,promo:0,mind:0,sk:[1,1,1,1,1],core:0,wid:0,wlv:1,wref:1};
+ const plan=zBuildFarmPlan(zNeedForAgent(a,rec,{lv:cap.nivelMax,sk:11,core:6,wlv:cap.nivelMax}));
+ const d=plan.days[0];
+ if(!d||!d.steps.length){toast('Nenhum item farmável pendente para este agente.');return}
+ const added=[],have=new Set(S.tasks.filter(x=>!x.done).map(x=>x.title+'|'+x.due));
+ for(const st of d.steps){
+  const title=`[ZZZ · ${a.nome}] ${st.titulo} (${st.runs}×${st.bat?' · '+st.bat+' bat.':' · grátis'})`;
+  const key=title+'|'+d.data;
+  if(have.has(key))continue;
+  have.add(key);
+  const tk={id:uid(),title,due:d.data,prio:2,done:false};
+  S.tasks.push(tk);added.push(tk);
+ }
+ if(!added.length){toast('Essas tarefas de farm já estão na sua lista de Tarefas.');return}
+ save('tasks');render();buzz(6);
+ toast(`${added.length} ${pl(added.length,'tarefa de farm criada','tarefas de farm criadas')} em Tarefas`,()=>{
+  const ids=new Set(added.map(x=>x.id));
+  S.tasks=S.tasks.filter(x=>!ids.has(x.id));
+  save('tasks');render();
+ });
+}
+function zRegisterActions(){
+ ACOES.zzmais=()=>{zOpenMoreSheet()};
+ ACOES.zzgo=b=>{
+  const v=b.dataset.v||'visao';
+  closeLayer();
+  if(zUi.tab!==v){zUi.tab=v;go(render,'soft')}
+ };
+ ACOES.zzregban=()=>{
+  if(zUi.tab==='banners')return;
+  zUi.tab='banners';
+  go(render,'soft');
+ };
+ ACOES.zzdia=b=>{
+  const k=b.dataset.k;
+  const bat=zBatteryState(Date.now()),hl=bat.src==='hoyolab',n=bat.note||{};
+  if(k==='vhs'&&hl&&n.vhs){
+   zAutoNote(true);
+   toast(n.vhs==='SaleStateDoing'?'Locadora aberta (HoYoLAB)':n.vhs==='SaleStateDone'?'Locadora: receita para coletar':'Locadora fechada — atualizando da HoYoLAB…');
+   return;
+  }
+  if(k==='scratch'&&hl&&n.cardSign){
+   zAutoNote(true);
+   toast(n.cardSign==='CardSignDone'?'Raspadinha feita (HoYoLAB)':'Raspadinha pendente — atualizando da HoYoLAB…');
+   return;
+  }
+  const d=zDailyLocal(true);
+  d[k]=!d[k];
+  save('zzz');render();buzz(5);
+ };
+ ACOES.zzresets=()=>{
+  const goScroll=()=>{const el=$('#zzz-resets-sec');if(el)el.scrollIntoView({behavior:reduce&&reduce.matches?'auto':'smooth',block:'start'})};
+  if(zUi.tab!=='visao'){zUi.tab='visao';render();requestAnimationFrame(goScroll)}
+  else goScroll();
+ };
+ ACOES.zzdesejos=()=>{
+  const goScroll=()=>{const el=$('#zzz-desejos-sec');if(el)el.scrollIntoView({behavior:reduce&&reduce.matches?'auto':'smooth',block:'start'})};
+  if(zUi.tab!=='sinais'){zUi.tab='sinais';render();requestAnimationFrame(goScroll)}
+  else goScroll();
+ };
+ ACOES.zzagedit=()=>{
+  const det=$('#zzz-ag-edit');
+  if(!det)return;
+  det.open=true;
+  det.scrollIntoView({behavior:reduce&&reduce.matches?'auto':'smooth',block:'start'});
+ };
+ ACOES.zzagfarm=b=>{
+  const a=ZD.agMap[+b.dataset.id];
+  if(a)zSendAgentFarmTasks(a);
+ };
+ ACOES.zzpityinfo=b=>{
+  const g=zCfg().gacha||{};
+  if(!g.syncAt){const inp=$('#zg-pity');if(inp){inp.focus();return}}
+  const isWp=b.dataset.k==='wp';
+  const cur=isWp?(Number(g.pityW)||0):(Number(g.pity)||0);
+  const max=isWp?80:90,rem=Math.max(0,max-cur);
+  const guar=isWp?(g.guarW?'garantido':'75/25'):(g.guar?'garantido':'50/50');
+  toast(`${isWp?'Motor':'Agente'}: ${cur}/${max} · faltam ${rem} (${guar})`);
+ };
+ ACOES.zzmenuact=b=>{
+  const k=b.dataset.k;
+  if(k==='inv'){zOpenInvDlg(zUi.teamSel||'');return}
+  if(k==='tmnew'){zOpenTeamForm(null);return}
+  if(k==='wish'){zOpenWishDlg();return}
+  closeLayer();
+  if(k==='sync')zSyncNow();
+  else if(k==='note')zAutoNote(true);
+  else if(k==='csv')zExportCSV();
+  else if(k==='print'){if(zUi.tab!=='relatorio'){zUi.tab='relatorio';render()}setTimeout(()=>window.print(),80)}
+ };
+}
+
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_zzz() {
+ zRegisterActions();
  document.addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='IMG'||t.dataset.zinit==null)return;const p=t.parentNode;t.remove();if(p)p.textContent=t.dataset.zinit},true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInterval(zTick);else if(route()==='zzz')zStartTick()});
  addEventListener('resize',()=>{if(route()==='zzz')syncZTabsFade()});
  V.zzz=()=>{
   if(ZD.st==='idle')zInit();
-  if(ZD.st==='load')return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)','Carregando catálogo e regras…')}<p class="meta">Carregando dados do ZZZ…</p></div>`;
-  if(ZD.st==='err')return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)','Erro ao carregar')}<p class="meta">${esc(ZD.err)}</p><button type="button" class="btn mt-2" data-act="zreload">Tentar novamente</button></div>`;
+  if(ZD.st==='load')return `<div class="wrap zzz-page pg-zzz"><header class="zzz-topbar-raiz"><h1 class="zzz-top-ttl"><span class="sr-only">Zenless Zone Zero (</span>ZZZ<span class="sr-only">)</span></h1></header><p class="zzz-vazio-txt zzz-load-msg">Carregando catálogo e regras…</p></div>`;
+  if(ZD.st==='err')return `<div class="wrap zzz-page pg-zzz"><header class="zzz-topbar-raiz"><h1 class="zzz-top-ttl"><span class="sr-only">Zenless Zone Zero (</span>ZZZ<span class="sr-only">)</span></h1></header><div class="zzz-corpo"><p class="zzz-vazio-txt">${esc(ZD.err)}</p><button type="button" class="zzz-btn-primario" data-act="zreload">Tentar novamente</button></div></div>`;
   zAutoNote();zAutoGacha();
-  const cfg=zCfg(),cap=zCapInfo(cfg.interKnot);
-  const tabs=[['visao','Visão geral'],['agentes','Agentes'],['motores','Motores'],['equipes','Equipes e Farm'],['sinais','Sinais e Desejos'],['relatorio','Relatório']];
-  const body=zUi.tab==='agentes'?zAgentesView():zUi.tab==='motores'?zMotoresView():zUi.tab==='equipes'?zEquipesView():zUi.tab==='sinais'?zSinaisView():zUi.tab==='relatorio'?zRelatorioView():zVisao();
-  const zSub=cfg.syncAt?`Sincronizado ${relTime(cfg.syncAt)} · Inter-Knot ${cfg.interKnot||50}`:`Versão ${esc(ZD.dados.versao)} · Inter-Knot ${cfg.interKnot||50} (teto Nv. ${cap.nivelMax})`;
-  return `<div class="wrap zzz-page">${ph('Zenless Zone Zero (ZZZ)',zSub,`<button type="button" class="btn icon zzz-sync-btn no-print" data-act="zsync" aria-label="Sincronizar HoYoLAB" title="Sincronizar HoYoLAB" ${zUi.syncing?'disabled':''}>${ic('sync')}</button>`)}
-   <div class="zzz-tabs-wrap"><div class="zzz-tabs" role="tablist">${tabs.map(([k,l])=>{const on=zUi.tab===k;return `<button type="button" data-act="ztab" data-v="${k}" aria-pressed="${on}">${on?'<span class="ztab-pill"></span>':''}<span>${l}</span></button>`}).join('')}</div></div>
-   <div class="tpanel zzz-panel">${body}</div>
+  const tab=zUi.tab||'visao';
+  const isReg=tab==='sinais'||tab==='banners'||tab==='relatorio';
+  if(tab==='visao'){
+   return `<div class="wrap zzz-page pg-zzz" data-ztab="visao">
+    <header class="zzz-topbar-raiz">
+     <h1 class="zzz-top-ttl"><span class="sr-only">Zenless Zone Zero (</span>ZZZ<span class="sr-only">)</span></h1>
+     <div class="zzz-top-acoes">
+      <button type="button" class="zzz-tb-btn no-print${zUi.syncing?' is-busy':''}" data-act="zsync" aria-label="Atualizar da HoYoLAB" title="Sincronizar HoYoLAB" ${zUi.syncing?'disabled':''}>${zSvg('sync')}</button>
+      <button type="button" class="zzz-tb-btn no-print" data-act="zzmais" aria-label="Mais opções do ZZZ" title="Mais opções">${zSvg('more')}</button>
+     </div>
+    </header>
+    ${zVisao()}
+   </div>`;
+  }
+  const subTitle=isReg?'Registro':tab==='agentes'?'Agentes':tab==='motores'?'Motores':'Equipes';
+  const regSeg=isReg?`<div class="zzz-seg-ctrl" role="tablist" aria-label="Visões do registro">
+   <button type="button" class="zzz-seg-op${tab==='sinais'?' ativo':''}" data-act="ztab" data-v="sinais" role="tab" aria-selected="${tab==='sinais'}">Sinais</button>
+   <button type="button" class="zzz-seg-op${tab==='banners'?' ativo':''}" data-act="zzregban" role="tab" aria-selected="${tab==='banners'}">Banners</button>
+   <button type="button" class="zzz-seg-op${tab==='relatorio'?' ativo':''}" data-act="ztab" data-v="relatorio" role="tab" aria-selected="${tab==='relatorio'}">Relatório</button>
+  </div>`:'';
+  const body=tab==='agentes'?zAgentesView()
+   :tab==='motores'?zMotoresView()
+   :tab==='equipes'?zEquipesView()
+   :tab==='sinais'?zSinaisView()
+   :tab==='banners'?`<div class="zzz-reg-corpo"><section aria-label="Banners">${zRenderBanners(false)}</section></div>`
+   :zRelatorioView();
+  return `<div class="wrap zzz-page pg-zzz is-sub" data-ztab="${esc(tab)}">
+   <header class="zzz-topbar-sub">
+    <button type="button" class="zzz-tb-ico" data-act="ztab" data-v="visao" aria-label="Voltar">${zSvg('back')}</button>
+    <h1 class="zzz-sub-ttl">${esc(subTitle)}</h1>
+    <button type="button" class="zzz-tb-ico zzz-tb-ico-suave no-print" data-act="zzmais" aria-label="Exportar CSV e mais opções">${zSvg('more')}</button>
+   </header>
+   <div class="zzz-sub-shell">
+    ${regSeg}
+    ${zTabsBarHtml()}
+    <div class="tpanel zzz-panel">${body}</div>
+   </div>
   </div>`;
  };
 }

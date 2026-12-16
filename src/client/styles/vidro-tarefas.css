@@ -1,0 +1,1260 @@
+/* Estela · página Tarefas em vidro (Vidro 2).
+   Escopo: html[data-pele="vidro"], raiz .pg-tarefas e folha form[data-form="item"][data-mod="tasks"]. */
+
+/* ==========================================================================
+   1. Tokens locais de Tarefas (Tema Noite padrão + Tema Claro AA)
+   ========================================================================== */
+html[data-pele="vidro"] {
+  --trf-painel: rgba(11, 20, 44, 0.78);
+  --trf-painel-hover: rgba(18, 32, 68, 0.84);
+  --trf-folha-bg: rgba(9, 17, 38, 0.96);
+  --trf-toast-bg: rgba(13, 24, 52, 0.94);
+  --trf-chip-bg: rgba(164, 198, 252, 0.075);
+  --trf-chip-borda: rgba(164, 198, 252, 0.14);
+  --trf-blur: blur(22px) saturate(145%);
+
+  --trf-borda: rgba(136, 174, 238, 0.14);
+  --trf-borda-topo: rgba(164, 198, 252, 0.22);
+  --trf-borda-base: rgba(6, 12, 30, 0.44);
+  --trf-divisoria: rgba(136, 174, 238, 0.11);
+  --trf-sombra: 0 4px 16px rgba(1, 3, 9, 0.42);
+  --trf-sombra-alta: 0 10px 28px rgba(1, 3, 9, 0.58);
+  --trf-scrim: rgba(2, 5, 14, 0.64);
+
+  --trf-azul: #2346af;
+  --trf-azul-hover: #2d54c8;
+  --trf-azul-borda: rgba(112, 156, 242, 0.44);
+  --trf-sobre-azul: #ffffff;
+  --trf-gelo: #80cbeb;
+  --trf-gelo-suave: rgba(128, 203, 235, 0.14);
+  --trf-gelo-borda: rgba(128, 203, 235, 0.30);
+  --trf-sobre-gelo: #051320;
+
+  --trf-acao-bg: #ffcf45;
+  --trf-acao-hover: #ffd96a;
+  --trf-acao-fg: #141003;
+
+  --trf-alerta-fg: #ff8a8a;
+  --trf-alerta-bg: rgba(255, 138, 138, 0.12);
+  --trf-alerta-borda: rgba(255, 138, 138, 0.28);
+
+  --trf-tx: #eef4fd;
+  --trf-tx2: #b9cae3;
+  --trf-tx3: #92a8ca;
+
+  --trf-ck-anel: rgba(185, 202, 227, 0.44);
+  --trf-ck-atraso: rgba(255, 138, 138, 0.68);
+  --trf-ck-feito: #80cbeb;
+  --trf-sobre-feito: #051320;
+  --trf-sw-frente: #0a142d;
+  --trf-sw-sombra: -8px 0 18px rgba(1, 3, 9, 0.45);
+  --trf-grab: rgba(185, 202, 227, 0.28);
+  --trf-risco: rgba(146, 168, 202, 0.58);
+}
+
+html[data-pele="vidro"][data-theme="light"] {
+  --trf-painel: rgba(255, 255, 255, 0.84);
+  --trf-painel-hover: rgba(242, 247, 255, 0.96);
+  --trf-folha-bg: rgba(248, 251, 255, 0.97);
+  --trf-toast-bg: rgba(255, 255, 255, 0.96);
+  --trf-chip-bg: rgba(15, 28, 55, 0.055);
+  --trf-chip-borda: rgba(15, 28, 55, 0.13);
+  --trf-blur: blur(20px) saturate(145%);
+
+  --trf-borda: rgba(15, 28, 55, 0.10);
+  --trf-borda-topo: rgba(255, 255, 255, 0.92);
+  --trf-borda-base: rgba(15, 28, 55, 0.12);
+  --trf-divisoria: rgba(15, 28, 55, 0.09);
+  --trf-sombra: 0 4px 14px rgba(15, 28, 55, 0.08);
+  --trf-sombra-alta: 0 10px 28px rgba(15, 28, 55, 0.14);
+  --trf-scrim: rgba(10, 16, 36, 0.38);
+
+  --trf-azul: #2346af;
+  --trf-azul-hover: #1c39a3;
+  --trf-azul-borda: rgba(35, 70, 175, 0.34);
+  --trf-sobre-azul: #ffffff;
+  --trf-gelo: #1b45a8;
+  --trf-gelo-suave: rgba(35, 70, 175, 0.09);
+  --trf-gelo-borda: rgba(35, 70, 175, 0.24);
+  --trf-sobre-gelo: #ffffff;
+
+  --trf-acao-bg: #ffcf45;
+  --trf-acao-hover: #f5c332;
+  --trf-acao-fg: #141003;
+
+  --trf-alerta-fg: #b41e30;
+  --trf-alerta-bg: rgba(180, 30, 48, 0.09);
+  --trf-alerta-borda: rgba(180, 30, 48, 0.28);
+
+  --trf-tx: #0f1a33;
+  --trf-tx2: #3e4f70;
+  --trf-tx3: #4e6082;
+
+  --trf-ck-anel: rgba(15, 28, 55, 0.36);
+  --trf-ck-atraso: #b41e30;
+  --trf-ck-feito: #2346af;
+  --trf-sobre-feito: #ffffff;
+  --trf-sw-frente: #ffffff;
+  --trf-sw-sombra: -8px 0 18px rgba(15, 28, 55, 0.12);
+  --trf-grab: rgba(15, 28, 55, 0.22);
+  --trf-risco: rgba(78, 96, 130, 0.56);
+}
+
+/* ==========================================================================
+   2. Moldura da página, topbar global e layout responsivo
+   ========================================================================== */
+html[data-pele="vidro"] body:has(.pg-tarefas) .topbar .tb-add {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.pg-tarefas) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] main:has(.pg-tarefas) {
+    padding: calc(8px + var(--sat)) calc(16px + var(--sar)) calc(var(--v-dock-h) + var(--v-dock-gap) + 96px + var(--sab)) calc(16px + var(--sal));
+  }
+
+  html[data-pele="vidro"].kb-open main:has(.pg-tarefas) {
+    padding-bottom: calc(24px + var(--sab));
+  }
+}
+
+html[data-pele="vidro"] .pg-tarefas {
+  max-width: 760px;
+  margin-inline: auto;
+  font-family: var(--tx-ui);
+  color: var(--trf-tx);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ==========================================================================
+   3. Topo da página (título 24px + busca + mais opções)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-topo {
+  height: 56px;
+  min-height: 56px;
+  padding: 0 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas h1.trf-ttl {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.025em;
+  color: var(--trf-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-top-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-tb-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--trf-painel);
+  -webkit-backdrop-filter: var(--trf-blur);
+  backdrop-filter: var(--trf-blur);
+  border: 1px solid var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  box-shadow: var(--trf-sombra);
+  color: var(--trf-tx);
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-tb-btn:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-ic {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-ic-18 {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-tarefas .trf-tb-btn:hover {
+    background: var(--trf-painel-hover);
+    border-color: var(--trf-gelo-borda);
+  }
+}
+
+/* ==========================================================================
+   4. Campo de adicionar rápido (vidro 48px, pílulas de linguagem natural)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-qa-wrap {
+  margin-top: 6px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 14px 0 6px;
+  border-radius: 16px;
+  background: var(--trf-painel);
+  -webkit-backdrop-filter: var(--trf-blur);
+  backdrop-filter: var(--trf-blur);
+  border: 1px solid var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  border-bottom-color: var(--trf-borda-base);
+  box-shadow: var(--trf-sombra);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa:focus-within {
+  border-color: var(--trf-gelo-borda);
+  border-top-color: var(--trf-gelo-borda);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-ic {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  color: var(--trf-gelo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-ic:active {
+  transform: scale(0.92);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--trf-tx);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-in::placeholder {
+  color: var(--trf-tx2);
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-in:focus,
+html[data-pele="vidro"] .pg-tarefas .trf-qa-in:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa-dica {
+  margin-left: 8px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--trf-tx3);
+  white-space: nowrap;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-qa:has(.trf-qa-in:not(:placeholder-shown)) .trf-qa-dica {
+  display: none;
+}
+
+/* Pílulas reconhecidas pelo parser de linguagem natural */
+html[data-pele="vidro"] .pg-tarefas .trf-pilulas {
+  margin: 8px 0 0;
+  padding: 0 2px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-pilulas[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .pg-tarefas .tk-pil {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-gelo-suave);
+  border: 1px solid var(--trf-gelo-borda);
+  color: var(--trf-gelo);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-tarefas .tk-pil svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .tk-pil.rubi {
+  background: var(--trf-alerta-bg);
+  border-color: var(--trf-alerta-borda);
+  color: var(--trf-alerta-fg);
+}
+
+/* ==========================================================================
+   5. Corpo da lista e seções por quando (sem cartões, sem contadores)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-corpo {
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-cab {
+  min-height: 26px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  color: var(--trf-tx2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-ttl.atraso {
+  color: var(--trf-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-acao {
+  min-height: 44px;
+  padding: 0 4px 0 10px;
+  margin: -9px -2px -9px auto;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--trf-gelo);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-acao:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-tarefas .trf-sec-acao:hover {
+    background: var(--trf-gelo-suave);
+  }
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-list {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   6. Linha compacta 52px (alvo 44px, círculo 24px, título 16px, 1 sinal)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-li {
+  position: relative;
+  border-radius: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li + .trf-li {
+  border-top: 1px solid var(--trf-divisoria);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-row {
+  min-height: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-tarefas .trf-li:not(.drag) > .trf-row:hover {
+    background: var(--v-suave);
+    border-radius: 12px;
+  }
+}
+
+/* Check 24px centralizado em alvo 44px */
+html[data-pele="vidro"] .pg-tarefas .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: 0 0 0 -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .ck-ui,
+html[data-pele="vidro"] .pg-tarefas .ck-ui svg {
+  width: 24px;
+  height: 24px;
+}
+
+html[data-pele="vidro"] .pg-tarefas .ck-ring {
+  fill: transparent;
+  stroke: var(--trf-ck-anel);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-row.is-late:not(.done) .ck-ring {
+  stroke: var(--trf-ck-atraso);
+}
+
+html[data-pele="vidro"] .pg-tarefas :is(.ck-wrap .ck:checked + .ck-ui, .trf-row.done .ck-wrap .ck-ui) .ck-ring {
+  fill: var(--trf-ck-feito);
+  stroke: var(--trf-ck-feito);
+}
+
+html[data-pele="vidro"] .pg-tarefas .ck-tick {
+  stroke: var(--trf-sobre-feito);
+  stroke-width: 2.3;
+}
+
+html[data-pele="vidro"] .pg-tarefas .ck-wrap .ck:focus-visible + .ck-ui {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 3px;
+}
+
+/* Corpo clicável da tarefa */
+html[data-pele="vidro"] .pg-tarefas .trf-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-row-ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--trf-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-row.done .trf-row-ttl {
+  color: var(--trf-tx3);
+  text-decoration: line-through;
+  text-decoration-color: var(--trf-risco);
+  text-decoration-thickness: 1.25px;
+}
+
+/* Sinal único à direita: data curta OU bandeira de prioridade */
+html[data-pele="vidro"] .pg-tarefas .trf-sinal {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--trf-tx3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sinal.atraso {
+  color: var(--trf-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-flag {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--trf-alerta-fg);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-flag-svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ==========================================================================
+   7. Gesto de deslizar (.sw / .sw.drag / .swbg — tratado em gestos.js)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-li.drag {
+  border-radius: 14px;
+  border-top-color: transparent;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li.drag + .trf-li {
+  border-top-color: transparent;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li .swbg {
+  border-radius: 14px;
+  padding: 0 16px;
+  background: var(--trf-painel);
+  border: 1px solid var(--trf-borda);
+  color: var(--trf-tx2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li .swbg.on-r {
+  background: var(--trf-azul);
+  border-color: var(--trf-azul-borda);
+  color: var(--trf-sobre-azul);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li .swbg.on-l {
+  background: var(--trf-alerta-bg);
+  border-color: var(--trf-alerta-borda);
+  color: var(--trf-alerta-fg);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-li.drag > .trf-row {
+  padding-left: 8px;
+  padding-right: 12px;
+  border-radius: 13px;
+  background: var(--trf-sw-frente);
+  border-left: 1px solid var(--trf-borda-topo);
+  box-shadow: var(--trf-sw-sombra);
+}
+
+/* ==========================================================================
+   8. Estado vazio e seção Concluídas hoje recolhível
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-vazio {
+  margin: 26px 4px 8px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--trf-tx2);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-conc-bar {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-top: 1px solid var(--trf-divisoria);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-conc-btn {
+  min-height: 44px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--trf-tx2);
+  white-space: nowrap;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sec-cab .trf-conc-btn {
+  margin: -9px 0;
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-conc-chev {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--trf-tx3);
+  transition: transform var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-conc-btn[aria-expanded="true"] .trf-conc-chev {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-sub-ttl {
+  margin: 12px 0 2px;
+  padding: 0 4px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--trf-tx3);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-tarefas .trf-conc-btn:hover {
+    color: var(--trf-tx);
+  }
+}
+
+/* ==========================================================================
+   9. Botão + amarelo (56px, ação principal única na tela)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-tarefas .trf-fab {
+  position: fixed;
+  right: calc(16px + var(--sar));
+  bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 12px + var(--sab));
+  z-index: var(--z-fab);
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-acao-bg);
+  color: var(--trf-acao-fg);
+  box-shadow: var(--trf-sombra-alta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--v-dur) var(--v-ease), opacity var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-fab-ic {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-tarefas .trf-fab:hover {
+    background: var(--trf-acao-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-tarefas .trf-fab:active {
+  transform: scale(0.94);
+}
+
+/* Quando há toast na base, o botão + sobe sem sobrepor o aviso */
+html[data-pele="vidro"] body:has(.pg-tarefas):has(.toast) .pg-tarefas .trf-fab {
+  transform: translateY(-60px);
+}
+
+html[data-pele="vidro"] body:has(.pg-tarefas):has(.toast) .pg-tarefas .trf-fab:active {
+  transform: translateY(-60px) scale(0.94);
+}
+
+html[data-pele="vidro"].fab-hide .pg-tarefas .trf-fab {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px) scale(0.92);
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"].kb-open .pg-tarefas .trf-fab,
+  html[data-pele="vidro"] body:has(.pg-tarefas #qt-main:focus) .pg-tarefas .trf-fab {
+    display: none;
+  }
+}
+
+/* Toast na tela de Tarefas no estilo vidro da maquete */
+html[data-pele="vidro"] body:has(.pg-tarefas) .toast {
+  min-height: 48px;
+  padding: 0 8px 0 14px;
+  border-radius: 16px;
+  background: var(--trf-toast-bg);
+  -webkit-backdrop-filter: var(--trf-blur);
+  backdrop-filter: var(--trf-blur);
+  border: 1px solid var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  box-shadow: var(--trf-sombra-alta);
+  color: var(--trf-tx);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] body:has(.pg-tarefas) .toast button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--trf-gelo);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-tarefas[data-enter="route"] {
+  animation: none;
+  transform: none;
+}
+
+/* ==========================================================================
+   10. Folha 'Tarefa' (openForm em dialogos.js — só CSS, escopado data-mod="tasks")
+   ========================================================================== */
+html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="tasks"]) {
+  background: var(--trf-scrim);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] {
+  background: var(--trf-folha-bg);
+  -webkit-backdrop-filter: var(--trf-blur);
+  backdrop-filter: var(--trf-blur);
+  border: 1px solid var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  box-shadow: 0 -14px 36px rgba(1, 3, 9, 0.52);
+  color: var(--trf-tx);
+  border-radius: 28px;
+  padding: 20px 20px 0;
+  gap: 15px;
+}
+
+html[data-pele="vidro"][data-theme="light"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] {
+  box-shadow: 0 -12px 32px rgba(15, 28, 55, 0.14);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .grab {
+  width: 36px;
+  height: 4px;
+  background-color: var(--trf-grab);
+  background-clip: content-box;
+  border-radius: var(--v-raio-pilula);
+  margin: 0 auto;
+  padding: 10px 30px 4px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .dlg-x {
+  width: 44px;
+  height: 44px;
+  top: 14px;
+  right: 12px;
+  border-radius: var(--v-raio-pilula);
+  color: var(--trf-tx2);
+  isolation: isolate;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .dlg-x::before {
+  content: "";
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  z-index: -1;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .dlg-x svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.85;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > h2 {
+  margin: 0;
+  padding: 4px 48px 12px 0;
+  border-bottom: 1px solid var(--trf-divisoria);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  color: var(--trf-tx);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] label,
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] legend {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--trf-tx2);
+  gap: 7px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] #f-title {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--trf-tx);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] #f-title:focus {
+  border-color: var(--trf-gelo-borda);
+  box-shadow: 0 0 0 3px var(--trf-gelo-suave);
+}
+
+/* Chips rápidos de data + seletor de data */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .chips {
+  gap: 7px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .chips .chip {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  color: var(--trf-tx2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .chips .chip[aria-pressed="true"] {
+  background: var(--trf-azul);
+  border-color: var(--trf-azul-borda);
+  color: var(--trf-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] #f-due {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  color: var(--trf-tx2);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+}
+
+/* Mais opções (Prioridade em controle segmentado pílula) */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] details {
+  border-top: 1px solid var(--trf-divisoria);
+  padding-top: 8px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] summary {
+  min-height: 44px;
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--trf-tx);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] summary::before {
+  background: var(--trf-gelo);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .seg {
+  width: 100%;
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .seg label {
+  min-height: 36px;
+  height: 100%;
+  padding: 0 8px;
+  border-radius: var(--v-raio-pilula);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--trf-tx2);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .seg label:has(input:checked) {
+  background: var(--trf-azul);
+  color: var(--trf-sobre-azul);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* Rodapé da folha: Excluir vermelho suave + Cancelar vidro + Salvar amarelo */
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child {
+  margin: 4px -20px 0;
+  padding: 12px 20px calc(20px + var(--sab));
+  border-top: 1px solid var(--trf-divisoria);
+  background: var(--trf-folha-bg);
+  gap: 10px;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child .btn {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--trf-chip-bg);
+  border: 1px solid var(--trf-chip-borda);
+  color: var(--trf-tx2);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child .btn.danger {
+  background: var(--trf-painel);
+  border-color: var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  color: var(--trf-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child .btn.pri {
+  background: var(--trf-acao-bg);
+  border-color: transparent;
+  color: var(--trf-acao-fg);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child .btn.pri:not([disabled]):hover {
+    background: var(--trf-acao-hover);
+    color: var(--trf-acao-fg);
+  }
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] > .btns:last-child .btn.danger:not([disabled]):hover {
+    background: var(--trf-alerta-bg);
+    border-color: var(--trf-alerta-borda);
+    color: var(--trf-alerta-fg);
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body #layer .ov[data-act="close"]:has(> form.dlg[data-form="item"][data-mod="tasks"]) {
+    place-items: end center;
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] {
+    width: 100%;
+    max-height: min(92dvh, calc(100dvh - 16px - var(--sat)));
+    border-radius: 28px 28px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 0 20px 0;
+  }
+
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"] .dlg-x {
+    top: 20px;
+    right: 12px;
+  }
+}
+
+/* ==========================================================================
+   11. Folha de opções ('…') da página Tarefas (.trf-mais-dlg)
+   ========================================================================== */
+html[data-pele="vidro"] body #layer .ov > .dlg.glass.trf-mais-dlg {
+  background: var(--trf-folha-bg);
+  -webkit-backdrop-filter: var(--trf-blur);
+  backdrop-filter: var(--trf-blur);
+  border: 1px solid var(--trf-borda);
+  border-top-color: var(--trf-borda-topo);
+  gap: 8px;
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg > h2 {
+  font-size: var(--tx-secao);
+  line-height: 26px;
+  margin: 0 0 4px;
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--trf-tx);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it + .trf-sheet-it {
+  border-top: 1px solid var(--trf-divisoria);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it svg {
+  width: 19px;
+  height: 19px;
+  stroke: var(--trf-gelo);
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it.danger {
+  color: var(--trf-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it.danger svg {
+  stroke: var(--trf-alerta-fg);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it:hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it:active {
+  transform: scale(0.985);
+}
+
+/* ==========================================================================
+   12. Tablet e Desktop (>= 761px e >= 1020px)
+   ========================================================================== */
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .pg-tarefas {
+    max-width: 760px;
+    padding-bottom: 72px;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-topo {
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    margin-bottom: 4px;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-tb-busca {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+}
+
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .pg-tarefas {
+    max-width: 760px;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas h1.trf-ttl {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-sec {
+    margin-top: 18px;
+  }
+}
+
+/* ==========================================================================
+   13. Acessibilidade: movimento reduzido, transparência reduzida e alto contraste
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .pg-tarefas *,
+  html[data-pele="vidro"] .pg-tarefas *::before,
+  html[data-pele="vidro"] .pg-tarefas *::after,
+  html[data-pele="vidro"] #layer form.dlg[data-form="item"][data-mod="tasks"] *,
+  html[data-pele="vidro"] #layer .dlg.trf-mais-dlg * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-tb-btn:active,
+  html[data-pele="vidro"] .pg-tarefas .trf-qa-ic:active,
+  html[data-pele="vidro"] .pg-tarefas .trf-sec-acao:active,
+  html[data-pele="vidro"] .pg-tarefas .trf-fab:active,
+  html[data-pele="vidro"] #layer .dlg.trf-mais-dlg .trf-sheet-it:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] {
+    --trf-painel: #0d162e;
+    --trf-folha-bg: #0a1022;
+    --trf-toast-bg: #0d162e;
+    --trf-blur: none;
+  }
+
+  html[data-pele="vidro"][data-theme="light"] {
+    --trf-painel: #ffffff;
+    --trf-folha-bg: #f9fbfe;
+    --trf-toast-bg: #ffffff;
+    --trf-blur: none;
+  }
+
+  html[data-pele="vidro"] .pg-tarefas .trf-tb-btn,
+  html[data-pele="vidro"] .pg-tarefas .trf-qa,
+  html[data-pele="vidro"] body:has(.pg-tarefas) .toast,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"],
+  html[data-pele="vidro"] body #layer .ov > .dlg.glass.trf-mais-dlg {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .pg-tarefas .trf-tb-btn,
+  html[data-pele="vidro"] .pg-tarefas .trf-qa,
+  html[data-pele="vidro"] .pg-tarefas .trf-fab,
+  html[data-pele="vidro"] #layer .ov > form.dlg.glass[data-form="item"][data-mod="tasks"],
+  html[data-pele="vidro"] body #layer .ov > .dlg.glass.trf-mais-dlg {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Ajustes conferidos no navegador: o sinal da direita centraliza com o título (uma regra antiga o prendia ao topo)
+   e a tarefa concluída usa gelo, não amarelo (amarelo é só a ação principal). */
+html[data-pele="vidro"] .pg-tarefas .trf-main > :is(.trf-sinal, .trf-flag) { align-self: center; }
+html[data-pele="vidro"] .pg-tarefas :is(.ck-wrap .ck:checked + .ck-ui, .row.done .ck-wrap .ck-ui) .ck-ring { fill: #80cbeb; stroke: #80cbeb; }

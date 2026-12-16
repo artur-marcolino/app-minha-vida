@@ -22,7 +22,9 @@ await c.js(`location.hash='estudos';1`); await c.send('Page.reload'); await c.sl
 const st = () => c.js(`MVStore.get('minhavida')`);
 let s = await st();
 console.log('carregou: cards', s.cards.length, 'hist', s.hist.length, 'revlog', s.revlog.length);
-await c.click('[data-act=stab][data-v=stats]'); await c.sleep(900);
+// No redesenho, Estatísticas fica no menu '…' da página.
+await c.click('[data-act=estmais]'); await c.sleep(500);
+await c.click('[data-act=esttab][data-v=stats]'); await c.sleep(900);
 const secs = await c.js(`[...document.querySelectorAll('#main section .ch h2')].map(x=>x.textContent).join(' | ')`);
 console.log('seções:', secs);
 console.log('resumo:', await c.js(`document.querySelector('.sst').innerText.replace(/\\s+/g,' ')`));

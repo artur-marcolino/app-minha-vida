@@ -1,0 +1,1608 @@
+/* Estela · página Notas em vidro (lista com grupos/Fixadas/datas, editor em tela cheia e folha de grupo).
+   Escopado em html[data-pele="vidro"] e .pg-notas (mais .nts-ng-dlg / .nts-opt-dlg em #layer). */
+
+/* ==========================================================================
+   1. TOKENS LOCAIS (NOITE PADRÃO + TEMA CLARO AA · SEM VERDE, METAL OU GLOW)
+   ========================================================================== */
+html[data-pele="vidro"] {
+  --nts-painel: rgba(11, 20, 44, 0.78);
+  --nts-painel-sutil: rgba(11, 20, 44, 0.56);
+  --nts-folha-bg: rgba(10, 16, 34, 0.96);
+  --nts-chip-bg: rgba(164, 198, 252, 0.075);
+  --nts-chip-borda: rgba(164, 198, 252, 0.13);
+  --nts-campo-bg: rgba(164, 198, 252, 0.065);
+  --nts-campo-borda: rgba(128, 203, 235, 0.34);
+  --nts-fmt-bg: rgba(10, 18, 40, 0.92);
+  --nts-divisoria: rgba(136, 174, 238, 0.11);
+  --nts-borda: rgba(136, 174, 238, 0.14);
+  --nts-borda-topo: rgba(164, 198, 252, 0.22);
+  --nts-alca: rgba(164, 198, 252, 0.24);
+  --nts-scrim: rgba(2, 4, 12, 0.64);
+  --nts-sombra-folha: 0 -12px 36px rgba(1, 3, 9, 0.65);
+
+  --nts-azul: #2346af;
+  --nts-sobre-azul: #ffffff;
+  --nts-gelo: #80cbeb;
+  --nts-acao-bg: #ffcf45;
+  --nts-acao-fg: #141003;
+
+  --nts-alerta-fg: #ff8a8a;
+  --nts-alerta-bg: rgba(255, 138, 138, 0.11);
+  --nts-alerta-borda: rgba(255, 138, 138, 0.26);
+
+  /* Paleta de grupos (6 cores, sem verde) */
+  --nts-g-cyan: #80cbeb;
+  --nts-g-azure: #4f7cff;
+  --nts-g-lav: #a8a2f5;
+  --nts-g-royal: #c88cf0;
+  --nts-g-gold: #f0c24b;
+  --nts-g-crimson: #ff8a8a;
+  --nts-g-neutro: #7e94b8;
+  --nts-cor-ck: #050811;
+}
+
+html[data-pele="vidro"][data-theme="light"] {
+  --nts-painel: rgba(255, 255, 255, 0.84);
+  --nts-painel-sutil: rgba(255, 255, 255, 0.64);
+  --nts-folha-bg: #f8fbff;
+  --nts-chip-bg: rgba(15, 28, 55, 0.055);
+  --nts-chip-borda: rgba(15, 28, 55, 0.12);
+  --nts-campo-bg: rgba(15, 28, 55, 0.045);
+  --nts-campo-borda: rgba(35, 70, 175, 0.34);
+  --nts-fmt-bg: rgba(246, 250, 255, 0.95);
+  --nts-divisoria: rgba(15, 28, 55, 0.09);
+  --nts-borda: rgba(15, 28, 55, 0.10);
+  --nts-borda-topo: rgba(255, 255, 255, 0.90);
+  --nts-alca: rgba(15, 28, 55, 0.20);
+  --nts-scrim: rgba(10, 16, 36, 0.36);
+  --nts-sombra-folha: 0 -10px 30px rgba(15, 28, 55, 0.14);
+
+  --nts-azul: #2346af;
+  --nts-sobre-azul: #ffffff;
+  --nts-gelo: #1b45a8;
+  --nts-acao-bg: #ffcf45;
+  --nts-acao-fg: #141003;
+
+  --nts-alerta-fg: #b41e30;
+  --nts-alerta-bg: rgba(180, 30, 48, 0.09);
+  --nts-alerta-borda: rgba(180, 30, 48, 0.28);
+
+  --nts-g-cyan: #2482ad;
+  --nts-g-azure: #2851cc;
+  --nts-g-lav: #645bd0;
+  --nts-g-royal: #914bc2;
+  --nts-g-gold: #b88308;
+  --nts-g-crimson: #d14555;
+  --nts-g-neutro: #6b7d9c;
+  --nts-cor-ck: #ffffff;
+}
+
+/* ==========================================================================
+   2. ÍCONES SVG E PONTOS DE COR COMPARTILHADOS (PÁGINA + FOLHAS)
+   ========================================================================== */
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  display: block;
+}
+
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg-12 { width: 12px; height: 12px; }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg-14 { width: 14px; height: 14px; }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg-16 { width: 16px; height: 16px; }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg-18 { width: 18px; height: 18px; }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-svg-24 { width: 24px; height: 24px; }
+
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--v-raio-pilula);
+  flex-shrink: 0;
+  display: inline-block;
+  background: var(--nts-g-cyan);
+}
+
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-cyan { background: var(--nts-g-cyan); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-azure { background: var(--nts-g-azure); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-lav { background: var(--nts-g-lav); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-royal { background: var(--nts-g-royal); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-gold { background: var(--nts-g-gold); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-crimson { background: var(--nts-g-crimson); }
+html[data-pele="vidro"] :is(.pg-notas, #layer .nts-ng-dlg, #layer .nts-opt-dlg) .nts-ponto-neutro { background: var(--nts-g-neutro); }
+
+html[data-pele="vidro"] .pg-notas .num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ==========================================================================
+   3. MOLDURA MOBILE (<= 760px): SEM TOPBAR GLOBAL, EDITOR EM TELA CHEIA
+   ========================================================================== */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.pg-notas) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] #main:has(.pg-notas) {
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] #main:has(.pg-notas .notes.open),
+  html[data-pele="vidro"].kb-open #main:has(.pg-notas .notes.open) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+  }
+
+  html[data-pele="vidro"] .pg-notas {
+    position: relative;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html[data-pele="vidro"] .pg-notas:has(.notes.open) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html[data-pele="vidro"] .pg-notas .notes {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  html[data-pele="vidro"] .pg-notas .notes.open {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html[data-pele="vidro"] .pg-notas .notes.open .nlist {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-notas .notes:not(.open) .editor {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-desk-new {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-notas:has(.notes.open) .nts-fab,
+  html[data-pele="vidro"].kb-open .pg-notas .nts-fab,
+  html[data-pele="vidro"] .pg-notas:has(.nts-busca:focus-within) .nts-fab {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   4. TELA 1 · LISTA DE NOTAS (TOPO, BUSCA, PÍLULAS DE GRUPOS, SEÇÕES, FAB)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-notas .nts-col-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-topo {
+  position: relative;
+  z-index: 3;
+  height: calc(64px + var(--sat));
+  min-height: calc(64px + var(--sat));
+  padding: calc(8px + var(--sat)) calc(16px + var(--sar)) 0 calc(20px + var(--sal));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas h1.nts-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.025em;
+  color: var(--c-texto);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-topo-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-tb-btn {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--nts-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--nts-borda);
+  border-top-color: var(--nts-borda-topo);
+  box-shadow: var(--v-sombra);
+  color: var(--c-texto);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-tb-btn:active {
+  transform: scale(0.95);
+}
+
+/* Campo de busca (#nq sempre no DOM e focável; recolhido visualmente no celular quando fechado) */
+html[data-pele="vidro"] .pg-notas .nts-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  margin: 4px calc(16px + var(--sar)) 6px calc(16px + var(--sal));
+  padding: 0 4px 0 14px;
+  border-radius: 14px;
+  background: var(--nts-campo-bg);
+  border: 1px solid var(--nts-chip-borda);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca:focus-within {
+  border-color: var(--nts-campo-borda);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca-ic {
+  color: var(--c-texto3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+  line-height: 22px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca input[type="search"]::placeholder {
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca input[type="search"]:focus,
+html[data-pele="vidro"] .pg-notas .nts-busca input[type="search"]:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca-x {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  color: var(--c-texto2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-busca-x:active {
+  transform: scale(0.94);
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] .pg-notas .nts-busca:not(.is-open):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    opacity: 0;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+
+/* Faixa horizontal de pílulas de grupos (alvo 44px, pílula 34px, sem contadores) */
+html[data-pele="vidro"] .pg-notas .nts-grupos {
+  position: relative;
+  z-index: 2;
+  padding: 2px calc(16px + var(--sar)) 6px calc(16px + var(--sal));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grupos::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-alvo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-alvo:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-pil {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-chip-bg);
+  border: 1px solid var(--nts-chip-borda);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-pil.ativo {
+  background: var(--nts-azul);
+  border-color: rgba(128, 203, 235, 0.24);
+  color: var(--nts-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-pil.nts-grp-add {
+  background: transparent;
+  border-style: dashed;
+  color: var(--c-texto3);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-notas .nts-grp-alvo:hover .nts-grp-pil:not(.ativo) {
+    color: var(--c-texto);
+    border-color: var(--nts-campo-borda);
+  }
+}
+
+/* Barra discreta para editar o grupo quando um grupo específico está selecionado */
+html[data-pele="vidro"] .pg-notas .nts-grp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin: -6px 0 -4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--nts-divisoria);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-bar-nm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  color: var(--c-texto);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-edit {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-right: -4px;
+  border-radius: 10px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  color: var(--nts-gelo);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-grp-edit:active {
+  opacity: 0.72;
+}
+
+/* Corpo da lista de notas (#nres) */
+html[data-pele="vidro"] .pg-notas .nts-corpo {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 6px calc(20px + var(--sar)) calc(var(--v-dock-h) + var(--v-dock-gap) + 90px + var(--sab)) calc(20px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-sec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-sec-cab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-bottom: 2px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-sec-ic {
+  color: var(--nts-gelo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-sec-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-li {
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-li + .nts-li {
+  border-top: 1px solid var(--nts-divisoria);
+}
+
+/* Linha de nota compacta (64px, sem cartão, duas linhas limpas) */
+html[data-pele="vidro"] .pg-notas .nitem.nts-row {
+  appearance: none;
+  width: 100%;
+  max-width: 100%;
+  min-height: 64px;
+  height: 64px;
+  padding: 8px 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  cursor: pointer;
+  color: var(--c-texto);
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nitem.nts-row:active {
+  opacity: 0.78;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nitem.nts-row .ttl.nts-row-ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-row-dia {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-row-bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-row-prev {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Estados vazios */
+html[data-pele="vidro"] .pg-notas .nts-empty {
+  margin: 24px 0 8px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-empty-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-left: -4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  color: var(--nts-gelo);
+  cursor: pointer;
+}
+
+/* Botão + amarelo circular 56px acima da dock (ação principal mobile) */
+html[data-pele="vidro"] .pg-notas .nts-fab {
+  appearance: none;
+  border: 0;
+  position: fixed;
+  right: calc(20px + var(--sar));
+  bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 14px + var(--sab));
+  z-index: 26;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-acao-bg);
+  color: var(--nts-acao-fg);
+  box-shadow: var(--v-sombra-alta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-fab .nts-svg {
+  stroke-width: 2.1;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-fab:active {
+  transform: scale(0.94);
+}
+
+/* ==========================================================================
+   5. TELA 2 · EDITOR EM TELA CHEIA LIMPO + BARRA DE FORMATAÇÃO
+   ========================================================================== */
+html[data-pele="vidro"] .pg-notas .editor.nts-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-topo {
+  position: relative;
+  z-index: 3;
+  height: calc(64px + var(--sat));
+  min-height: calc(64px + var(--sat));
+  padding: calc(8px + var(--sat)) calc(14px + var(--sar)) 0 calc(8px + var(--sal));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--nts-divisoria);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ico-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ico-btn:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ico-suave {
+  color: var(--c-texto2);
+}
+
+/* Seletor de grupo em pílula no topo do editor (mantém <select id="ngsel"> funcional) */
+html[data-pele="vidro"] .pg-notas .nts-ed-grp-alvo {
+  position: relative;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 46%;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-grp-pil {
+  height: 30px;
+  max-width: 100%;
+  padding: 0 9px 0 10px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-chip-bg);
+  border: 1px solid var(--nts-chip-borda);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  min-width: 0;
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-grp-alvo:has(select:focus-visible) .nts-ed-grp-pil {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 2px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-grp-nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-grp-chev {
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .pg-notas select#ngsel.nts-ed-grp-sel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  border: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-esp {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-pronto-alvo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-pronto-alvo:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-pronto {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-acao-bg);
+  color: var(--nts-acao-fg);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* Corpo rolável do editor */
+html[data-pele="vidro"] .pg-notas .nts-ed-corpo {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px calc(22px + var(--sar)) 16px calc(22px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--c-texto3);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-ed-meta-pin {
+  color: var(--nts-gelo);
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .pg-notas .editor input#ntitle.nts-ed-ttl {
+  width: 100%;
+  min-height: 34px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  color: var(--c-texto);
+  caret-color: var(--nts-gelo);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .editor textarea#nbody.nts-ed-body {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 200px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+  line-height: 26px;
+  color: var(--c-texto);
+  caret-color: var(--nts-gelo);
+}
+
+html[data-pele="vidro"] .pg-notas .editor :is(#ntitle, #nbody)::placeholder {
+  color: var(--c-texto3);
+  opacity: 0.72;
+}
+
+html[data-pele="vidro"] .pg-notas .editor :is(#ntitle, #nbody):focus,
+html[data-pele="vidro"] .pg-notas .editor :is(#ntitle, #nbody):focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Barra de formatação discreta na base do editor (acima do teclado) */
+html[data-pele="vidro"] .pg-notas .nts-fmt-barra {
+  position: relative;
+  z-index: 3;
+  min-height: calc(48px + var(--sab));
+  padding: 2px calc(12px + var(--sar)) calc(2px + var(--sab)) calc(12px + var(--sal));
+  background: var(--nts-fmt-bg);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border-top: 1px solid var(--nts-divisoria);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"].kb-open .pg-notas .nts-fmt-barra {
+  min-height: 48px;
+  padding-bottom: 2px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-fmt-grupo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-fmt-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-fmt-btn:active {
+  transform: scale(0.94);
+  color: var(--nts-gelo);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-notas .nts-fmt-btn:hover {
+    color: var(--c-texto);
+    background: var(--nts-chip-bg);
+  }
+}
+
+@media (pointer: fine) {
+  html[data-pele="vidro"] .pg-notas .nts-fmt-kbd {
+    display: none;
+  }
+}
+
+/* Estado vazio do editor (desktop) */
+html[data-pele="vidro"] .pg-notas .nts-empty-ed {
+  margin: auto;
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-empty-ed .nts-empty {
+  margin: 0;
+}
+
+html[data-pele="vidro"] .pg-notas .nts-empty-cta {
+  appearance: none;
+  border: 1px solid var(--nts-chip-borda);
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-chip-bg);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-notas .nts-empty-cta:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   6. DESKTOP E TABLET (>= 761px e >= 1020px): DUAS COLUNAS (LISTA + EDITOR)
+   ========================================================================== */
+@media (min-width: 761px) {
+  html[data-pele="vidro"] #main:has(.pg-notas) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  html[data-pele="vidro"] .pg-notas {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 1120px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 8px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  html[data-pele="vidro"] .pg-notas .notes {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-fab,
+  html[data-pele="vidro"] .pg-notas .nts-busca-tog {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-col-lista {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-topo {
+    height: 52px;
+    min-height: 52px;
+    padding: 0 2px 8px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-desk-new {
+    appearance: none;
+    border: 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--v-raio-pilula);
+    background: var(--nts-acao-bg);
+    color: var(--nts-acao-fg);
+    font-family: var(--tx-ui);
+    font-size: var(--tx-legenda);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform var(--v-dur-toque) var(--v-ease);
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-desk-new:active {
+    transform: scale(0.96);
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-busca {
+    margin: 2px 0 8px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-grupos {
+    padding: 0 0 6px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-corpo {
+    padding: 6px 4px 20px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nitem.nts-row {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nitem.nts-row[aria-current="true"] {
+    background: var(--v-lente);
+    box-shadow: inset 0 0 0 1px var(--v-lente-borda);
+  }
+
+  @media (hover: hover) {
+    html[data-pele="vidro"] .pg-notas .nitem.nts-row:not([aria-current="true"]):hover {
+      background: var(--v-suave);
+    }
+  }
+
+  html[data-pele="vidro"] .pg-notas .editor.nts-editor {
+    background: var(--nts-painel);
+    -webkit-backdrop-filter: var(--v-vidro-blur);
+    backdrop-filter: var(--v-vidro-blur);
+    border: 1px solid var(--nts-borda);
+    border-top-color: var(--nts-borda-topo);
+    border-radius: 24px;
+    box-shadow: var(--v-sombra);
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-ed-topo {
+    height: 56px;
+    min-height: 56px;
+    padding: 0 16px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-pronto {
+    background: var(--nts-chip-bg);
+    border: 1px solid var(--nts-chip-borda);
+    color: var(--c-texto);
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-ed-corpo {
+    padding: 18px 26px 20px;
+  }
+
+  html[data-pele="vidro"] .pg-notas .nts-fmt-barra {
+    min-height: 48px;
+    padding: 2px 14px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .pg-notas .notes {
+    grid-template-columns: 348px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+/* ==========================================================================
+   7. TELA 3 · FOLHA DE GRUPO (ngDlg) E FOLHA DE OPÇÕES DA NOTA (.nts-opt-dlg)
+   ========================================================================== */
+html[data-pele="vidro"] #layer .ov:not(.top):not(.gav):has(.dlg.nts-ng-dlg, .dlg.nts-opt-dlg) {
+  background: var(--nts-scrim);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.glass:is(.nts-ng-dlg, .nts-opt-dlg):not(.cmdk) {
+  background: var(--nts-folha-bg);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--nts-borda);
+  border-top-color: var(--nts-borda-topo);
+  box-shadow: var(--nts-sombra-folha);
+  border-radius: 28px;
+  padding: 20px 20px 24px;
+  gap: 20px;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] #layer .ov:not(.top):not(.gav):has(.dlg.nts-ng-dlg, .dlg.nts-opt-dlg) {
+    place-items: end center;
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] #layer .ov .dlg.glass:is(.nts-ng-dlg, .nts-opt-dlg):not(.cmdk) {
+    width: 100%;
+    max-width: none;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+    padding: 10px 20px calc(28px + var(--sab));
+    gap: 20px;
+  }
+}
+
+html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .grab {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto -6px;
+  background-color: var(--nts-alca);
+  background-clip: content-box;
+  border-radius: var(--v-raio-pilula);
+}
+
+html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) > h2 {
+  margin: 0;
+  min-height: 44px;
+  padding-right: 48px;
+  display: flex;
+  align-items: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  color: var(--c-texto);
+}
+
+/* Botão fechar circular 34px dentro de alvo 44x44 */
+html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .dlg-x {
+  position: absolute;
+  top: 20px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  color: var(--c-texto2);
+  background: transparent;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .dlg-x {
+    top: 24px;
+    right: 14px;
+  }
+}
+
+html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .dlg-x::before {
+  content: "";
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--nts-chip-bg);
+  border: 1px solid var(--nts-chip-borda);
+  z-index: 0;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .dlg-x:hover {
+    background: transparent;
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) .dlg-x svg {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.85;
+}
+
+/* Bloco Nome na folha de grupo */
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-rot {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-caixa {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--nts-campo-bg);
+  border: 1px solid var(--nts-campo-borda);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-caixa input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-caixa input[type="text"]:focus,
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-caixa input[type="text"]:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-campo-caixa:has(input:focus-visible) {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 2px;
+}
+
+/* Grade de 6 bolinhas de cor (44x44 alvo, 32x32 visual, sem verde) */
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cores-grade {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  justify-items: center;
+  align-items: center;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg label.nts-cor-alvo {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin: 0;
+  gap: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-bola {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nts-cor-ck);
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-bola svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-cyan { background: var(--nts-g-cyan); }
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-azure { background: var(--nts-g-azure); }
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-lav { background: var(--nts-g-lav); }
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-royal { background: var(--nts-g-royal); }
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-gold { background: var(--nts-g-gold); }
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-crimson { background: var(--nts-g-crimson); }
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-alvo input:checked + .nts-cor-bola {
+  box-shadow: 0 0 0 2.5px var(--nts-folha-bg), 0 0 0 4.5px var(--c-texto);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-alvo input:checked + .nts-cor-bola svg {
+  opacity: 1;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-cor-alvo input:focus-visible + .nts-cor-bola {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 4px;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-folha-nota {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 19px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-folha-acoes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 4px;
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-folha {
+  appearance: none;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-width: 0;
+  cursor: pointer;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-folha:active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-apagar {
+  background: var(--nts-alerta-bg);
+  border: 1px solid var(--nts-alerta-borda);
+  color: var(--nts-alerta-fg);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-cancelar {
+  background: var(--nts-chip-bg);
+  border: 1px solid var(--nts-chip-borda);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-salvar {
+  border: 0;
+  background: var(--nts-acao-bg);
+  color: var(--nts-acao-fg);
+}
+
+/* Lista de opções da nota / mover de grupo (.nts-opt-dlg) */
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-lista {
+  display: flex;
+  flex-direction: column;
+  margin: -6px 0 0;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-it {
+  appearance: none;
+  border: 0;
+  border-top: 1px solid var(--nts-divisoria);
+  background: transparent;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  color: var(--c-texto);
+  cursor: pointer;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-it:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-it:active {
+  opacity: 0.72;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-ic {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto2);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-ic.is-on {
+  color: var(--nts-gelo);
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  color: var(--c-texto3);
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-ck {
+  color: var(--nts-gelo);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-add {
+  color: var(--nts-gelo);
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-add .nts-opt-ic {
+  color: var(--nts-gelo);
+}
+
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-it.is-danger,
+html[data-pele="vidro"] #layer .nts-opt-dlg .nts-opt-it.is-danger .nts-opt-ic {
+  color: var(--nts-alerta-fg);
+}
+
+/* ==========================================================================
+   8. ACESSIBILIDADE: MOVIMENTO REDUZIDO, TRANSPARÊNCIA REDUZIDA, ALTO CONTRASTE
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .pg-notas *,
+  html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .pg-notas :is(.nts-tb-btn, .nts-grp-alvo, .nts-fab, .nts-ico-btn, .nts-pronto-alvo, .nts-fmt-btn, .nts-busca-x, .nts-desk-new, .nts-empty-cta):active,
+  html[data-pele="vidro"] #layer .nts-ng-dlg .nts-btn-folha:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .pg-notas .nts-tb-btn,
+  html[data-pele="vidro"] .pg-notas .nts-fmt-barra,
+  html[data-pele="vidro"] .pg-notas .editor.nts-editor,
+  html[data-pele="vidro"] #layer .ov:has(.nts-ng-dlg, .nts-opt-dlg),
+  html[data-pele="vidro"] #layer .dlg.nts-ng-dlg,
+  html[data-pele="vidro"] #layer .dlg.nts-opt-dlg {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .pg-notas .nts-tb-btn,
+  html[data-pele="vidro"] .pg-notas .nts-grp-pil,
+  html[data-pele="vidro"] .pg-notas .nts-fab,
+  html[data-pele="vidro"] .pg-notas .nts-pronto,
+  html[data-pele="vidro"] #layer :is(.nts-ng-dlg, .nts-opt-dlg) {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,1942 @@
+/* Estela · página Agenda em vidro (Dia, Mês, folha Compromisso e folha de opções).
+   Escopado estritamente em html[data-pele="vidro"]. Carregado após vidro-areas.css. */
+
+/* ==========================================================================
+   1. TOKENS DA AGENDA (NOITE PADRÃO + CLARO COM CONTRASTE AA)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda,
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+  --ag-painel: rgba(11, 20, 44, 0.78);
+  --ag-folha: rgba(10, 18, 39, 0.96);
+  --ag-grupo: rgba(164, 198, 252, 0.055);
+  --ag-chip: rgba(164, 198, 252, 0.08);
+  --ag-chip-borda: rgba(164, 198, 252, 0.14);
+  --ag-borda: rgba(136, 174, 238, 0.14);
+  --ag-borda-topo: rgba(164, 198, 252, 0.22);
+  --ag-div: rgba(136, 174, 238, 0.11);
+  --ag-trilho: rgba(136, 174, 238, 0.18);
+  --ag-sombra: 0 4px 16px rgba(1, 3, 9, 0.42);
+  --ag-sombra-alta: 0 10px 28px rgba(1, 3, 9, 0.58);
+  --ag-hover: rgba(164, 198, 252, 0.08);
+
+  --ag-azul: #2346af;
+  --ag-sobre-azul: #ffffff;
+  --ag-gelo: #80cbeb;
+  --ag-gelo-pilula: rgba(128, 203, 235, 0.16);
+  --ag-gelo-borda: rgba(128, 203, 235, 0.36);
+  --ag-gelo-halo: rgba(128, 203, 235, 0.22);
+
+  --ag-acao-bg: #ffcf45;
+  --ag-acao-fg: #141003;
+  --ag-agora: #ffcf45;
+  --ag-alerta: #ff8a8a;
+
+  --ag-tx: #eef4fd;
+  --ag-tx2: #b9cae3;
+  --ag-tx3: #92a8ca;
+  --ag-fora: rgba(146, 168, 202, 0.36);
+  --ag-no-passado: rgba(146, 168, 202, 0.48);
+  --ag-g-bg: rgba(146, 168, 202, 0.10);
+  --ag-g-borda: rgba(146, 168, 202, 0.24);
+  --ag-alca: rgba(164, 198, 252, 0.28);
+  --ag-sw-bg: rgba(164, 198, 252, 0.16);
+  --ag-sw-borda: rgba(164, 198, 252, 0.22);
+  --ag-sw-knob: #dce7f8;
+}
+
+html[data-pele="vidro"][data-theme="light"] .pg-agenda,
+html[data-pele="vidro"][data-theme="light"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+  --ag-painel: rgba(255, 255, 255, 0.84);
+  --ag-folha: rgba(247, 250, 255, 0.98);
+  --ag-grupo: rgba(15, 28, 55, 0.045);
+  --ag-chip: rgba(15, 28, 55, 0.065);
+  --ag-chip-borda: rgba(15, 28, 55, 0.15);
+  --ag-borda: rgba(15, 28, 55, 0.10);
+  --ag-borda-topo: rgba(255, 255, 255, 0.92);
+  --ag-div: rgba(15, 28, 55, 0.10);
+  --ag-trilho: rgba(15, 28, 55, 0.16);
+  --ag-sombra: 0 4px 14px rgba(15, 28, 55, 0.08);
+  --ag-sombra-alta: 0 10px 26px rgba(15, 28, 55, 0.16);
+  --ag-hover: rgba(15, 28, 55, 0.055);
+
+  --ag-azul: #2346af;
+  --ag-sobre-azul: #ffffff;
+  --ag-gelo: #1b45a8;
+  --ag-gelo-pilula: rgba(35, 70, 175, 0.10);
+  --ag-gelo-borda: rgba(35, 70, 175, 0.32);
+  --ag-gelo-halo: rgba(35, 70, 175, 0.16);
+
+  --ag-acao-bg: #ffcf45;
+  --ag-acao-fg: #141003;
+  --ag-agora: #9a6c00;
+  --ag-alerta: #c21d32;
+
+  --ag-tx: #0f1a33;
+  --ag-tx2: #3b4d6e;
+  --ag-tx3: #526485;
+  --ag-fora: rgba(82, 100, 133, 0.44);
+  --ag-no-passado: rgba(82, 100, 133, 0.46);
+  --ag-g-bg: rgba(15, 28, 55, 0.06);
+  --ag-g-borda: rgba(15, 28, 55, 0.18);
+  --ag-alca: rgba(15, 28, 55, 0.22);
+  --ag-sw-bg: rgba(15, 28, 55, 0.14);
+  --ag-sw-borda: rgba(15, 28, 55, 0.20);
+  --ag-sw-knob: #ffffff;
+}
+
+/* ==========================================================================
+   2. SHELL E MOLDURA DA PÁGINA (.pg-agenda)
+   ========================================================================== */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.pg-agenda) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] main:has(.pg-agenda) {
+    padding: 0 0 calc(var(--v-dock-h) + var(--v-dock-gap) + 84px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open main:has(.pg-agenda) {
+    padding-bottom: calc(18px + var(--sab));
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+  color: var(--ag-tx);
+  font-family: var(--tx-ui);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .num {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: inherit;
+  font-size: inherit;
+  align-self: auto;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-ic,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-ic {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-ic-14,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-ic-14 { width: 14px; height: 14px; }
+html[data-pele="vidro"] .pg-agenda .ag-ic-16,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-ic-16 { width: 16px; height: 16px; }
+html[data-pele="vidro"] .pg-agenda .ag-ic-18,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-ic-18 { width: 18px; height: 18px; }
+html[data-pele="vidro"] .pg-agenda .ag-ic-24,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-ic-24 { width: 24px; height: 24px; }
+
+/* ==========================================================================
+   3. TOPO 56px: TÍTULO 'AGENDA', PÍLULA 'HOJE' E BOTÃO '…'
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda .ag-topo {
+  position: relative;
+  z-index: 3;
+  min-height: calc(56px + var(--sat));
+  padding: calc(8px + var(--sat)) calc(16px + var(--sar)) 0 calc(16px + var(--sal));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda h1.ag-topo-titulo {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+  color: var(--ag-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-topo-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pilula-alvo {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pilula {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ag-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--ag-borda);
+  border-top-color: var(--ag-borda-topo);
+  box-shadow: var(--ag-sombra);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ag-tx);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pilula.destaque-gelo {
+  color: var(--ag-gelo);
+  border-color: var(--ag-gelo-borda);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-topo-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ag-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--ag-borda);
+  border-top-color: var(--ag-borda-topo);
+  box-shadow: var(--ag-sombra);
+  color: var(--ag-tx);
+  flex-shrink: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pilula-alvo:active,
+html[data-pele="vidro"] .pg-agenda .ag-topo-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   4. BARRA DE MÊS (TOQUE ALTERNA DIA/MÊS), SELETOR MÊS/ANO E FAIXA SEMANAL
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda .ag-mes-barra {
+  position: relative;
+  z-index: 2;
+  padding: 0 calc(16px + var(--sar)) 0 calc(16px + var(--sal));
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-gatilho {
+  min-height: 44px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ag-tx);
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-gatilho:active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-nome {
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--ag-tx);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ano {
+  font-weight: 400;
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-chev {
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -10px;
+  flex-shrink: 0;
+}
+
+/* No celular em Dia, as setas ficam acessíveis para o deslize (gestos.js) sem poluir o topo */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] .pg-agenda .ag-mes-nav.is-wk {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-seta {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  color: var(--ag-tx2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-seta:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .ag-seta:hover {
+    background: var(--ag-hover);
+    color: var(--ag-tx);
+  }
+}
+
+/* Faixa semanal de 7 dias (sobrepõe .ag-wk de vidro-areas.css) */
+html[data-pele="vidro"] .pg-agenda .ag-wk.ag-semana-faixa {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 2px calc(12px + var(--sar)) 12px calc(12px + var(--sal));
+  border: 0;
+  border-bottom: 1px solid var(--ag-div);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/* Reset completo do .day herdado de app.css (sem glow, sem caixa antiga) */
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia {
+  min-height: 60px;
+  height: auto;
+  padding: 6px 0 5px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  view-transition-name: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  text-align: center;
+  min-width: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia:not(.sel):hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.sel,
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.sel:hover {
+  background: var(--ag-gelo-pilula);
+  border-color: var(--ag-gelo-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-sem-letra {
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.sel .ag-sem-letra {
+  color: var(--ag-gelo);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia .ag-sem-num {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.sel .ag-sem-num {
+  color: var(--ag-tx);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.hoje .ag-sem-num,
+html[data-pele="vidro"] .pg-agenda .day.ag-sem-dia.hoje.sel .ag-sem-num {
+  background: var(--ag-azul);
+  color: var(--ag-sobre-azul);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-dia-ponto {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-gelo);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-dia-ponto.vazio {
+  opacity: 0;
+}
+
+/* Seletor rápido de mês e ano (aberto via '…' > Escolher mês e ano) */
+html[data-pele="vidro"] .pg-agenda .ag-picker {
+  margin: 4px 16px 10px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--ag-painel);
+  border: 1px solid var(--ag-borda);
+  border-top-color: var(--ag-borda-topo);
+  box-shadow: var(--ag-sombra);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-ano {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-seta {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  color: var(--ag-tx2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-y {
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-meses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-m {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ag-tx);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-m:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-m.is-now:not(.is-cur) {
+  background: var(--ag-gelo-pilula);
+  border-color: var(--ag-gelo-borda);
+  color: var(--ag-gelo);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-m.is-cur {
+  background: var(--ag-azul);
+  color: var(--ag-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pk-fechar {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ag-tx2);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+}
+
+/* Linha discreta de aviso do Google Agenda (só aparece se precisar de ação) */
+html[data-pele="vidro"] .pg-agenda .ag-g-aviso {
+  margin: 10px 16px 0;
+  padding: 6px 10px 6px 14px;
+  border-radius: 14px;
+  background: var(--ag-grupo);
+  border: 1px solid var(--ag-borda);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-g-aviso.is-err {
+  border-color: rgba(255, 138, 138, 0.28);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-g-txt {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  color: var(--ag-tx2);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-g-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  margin: -6px -4px -6px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ag-gelo);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   5. CORPO DO DIA: 'DIA TODO', TAREFAS/CONTAS SEM HORÁRIO E LINHA DO TEMPO
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda .daypanel.ag-corpo {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px calc(16px + var(--sar)) 24px calc(16px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-sec-rotulo {
+  margin: 0 0 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  color: var(--ag-tx3);
+}
+
+/* Seção 'Dia todo' em linhas simples */
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ag-div);
+  border-bottom: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-item + .ag-diatodo-item {
+  border-top: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: var(--ag-tx);
+  min-width: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-btn.pend {
+  opacity: 0.6;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-btn:not(.is-static):active {
+  opacity: 0.72;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .ag-diatodo-btn:not(.is-static):hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-traco {
+  width: 3px;
+  height: 18px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-gelo);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-diatodo-ttl {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-pend-txt {
+  font-size: var(--tx-micro);
+  color: var(--ag-tx3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Marca 'G' cinza discreta para eventos do Google Agenda */
+html[data-pele="vidro"] .pg-agenda .ag-marca-g,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-marca-g {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--ag-g-bg);
+  border: 1px solid var(--ag-g-borda);
+  font-family: var(--tx-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ag-tx3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Tarefas e contas do dia (compactas, sem cartão, preservando check e toque) */
+html[data-pele="vidro"] .pg-agenda .ag-semhora-sec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ag-div);
+  border-bottom: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista > .sw {
+  margin: 0;
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista > .sw + .sw {
+  border-top: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .row {
+  min-height: 46px;
+  padding: 5px 0;
+  gap: 8px;
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: -4px 0 -4px -10px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .ck-ui,
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .ck-ui svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .row .ttl {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .row.done .ttl {
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .row-bill .money {
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  color: var(--ag-tx2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-semhora-lista .row-bill.done .money {
+  color: var(--ag-tx3);
+  text-decoration: line-through;
+}
+
+/* Linha do tempo com horário tabular à esquerda e trilho fino */
+html[data-pele="vidro"] .pg-agenda .ag-tl-secao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-lista {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-lista::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 55px;
+  width: 1px;
+  background: var(--ag-trilho);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item {
+  position: relative;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item + .ag-tl-item:not(.ag-tl-agora)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 68px;
+  right: 0;
+  height: 1px;
+  background: var(--ag-div);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-btn {
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  text-align: left;
+  color: var(--ag-tx);
+  min-width: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.pend {
+  opacity: 0.6;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-btn:not(.is-static):active {
+  opacity: 0.72;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .ag-tl-btn:not(.is-static):hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-hora {
+  width: 48px;
+  padding-top: 2px;
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ag-tx2);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.passado .ag-tl-hora {
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.proximo .ag-tl-hora {
+  color: var(--ag-tx);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-trilho {
+  width: 15px;
+  padding-top: 7px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-no {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-gelo);
+  border: 1.5px solid var(--c-fundo);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.passado .ag-tl-no {
+  background: var(--ag-no-passado);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.proximo .ag-tl-no {
+  width: 9px;
+  height: 9px;
+  margin-top: -1px;
+  background: var(--ag-gelo);
+  box-shadow: 0 0 0 3px var(--ag-gelo-halo);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-cont {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-cab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-ttl {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--ag-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.passado .ag-tl-ttl {
+  color: var(--ag-tx2);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.proximo .ag-tl-ttl {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-local {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--ag-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-item.proximo .ag-tl-local {
+  color: var(--ag-tx2);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-em {
+  padding: 2px 8px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-gelo-pilula);
+  border: 1px solid var(--ag-gelo-borda);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ag-gelo);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Linha 'agora' fina atravessando no horário atual */
+html[data-pele="vidro"] .pg-agenda .ag-tl-agora {
+  position: relative;
+  z-index: 2;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-agora-hora {
+  width: 48px;
+  font-size: var(--tx-micro);
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--ag-agora);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-agora-ponto-wrap {
+  width: 15px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-agora-ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-agora);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-tl-agora-linha {
+  flex: 1;
+  height: 1.5px;
+  background: var(--ag-agora);
+  border-radius: 1px;
+}
+
+/* Estados vazios calmos */
+html[data-pele="vidro"] .pg-agenda .ag-vazio {
+  padding: 24px 0 8px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-vazio-txt,
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-vazio-txt {
+  margin: 0;
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-vazio-sub {
+  margin: 0;
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  color: var(--ag-tx3);
+}
+
+/* ==========================================================================
+   6. TELA MÊS: GRADE LIMPA + LISTA DO DIA ESCOLHIDO
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda .ag-mes-layout {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-grade-sec {
+  position: relative;
+  z-index: 2;
+  padding: 2px calc(12px + var(--sar)) 12px calc(12px + var(--sal));
+  border-bottom: 1px solid var(--ag-div);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-sem-cab {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-sem-cab span {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: 44px;
+  row-gap: 2px;
+  column-gap: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel {
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  box-shadow: none;
+  view-transition-name: none;
+  opacity: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  min-width: 0;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel:not(.sel):hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel .ag-mes-cel-num {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.fora,
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.out {
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.fora .ag-mes-cel-num {
+  color: var(--ag-fora);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.fora .ag-dia-ponto:not(.vazio) {
+  opacity: 0.4;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.sel,
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.sel:hover {
+  background: var(--ag-gelo-pilula);
+  border-color: var(--ag-gelo-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.sel .ag-mes-cel-num {
+  color: var(--ag-tx);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.hoje .ag-mes-cel-num,
+html[data-pele="vidro"] .pg-agenda .day.ag-mes-cel.hoje.sel .ag-mes-cel-num {
+  background: var(--ag-azul);
+  color: var(--ag-sobre-azul);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* Lista do dia selecionado abaixo da grade mensal */
+html[data-pele="vidro"] .pg-agenda .daypanel.ag-mes-lista-corpo {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px calc(16px + var(--sar)) 24px calc(16px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-dia-cab {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ag-tx2);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-evs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-item + .ag-mes-ev-item {
+  border-top: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-btn {
+  width: 100%;
+  min-height: 54px;
+  padding: 9px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--ag-tx);
+  min-width: 0;
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-btn.pend {
+  opacity: 0.6;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-btn:not(.is-static):active {
+  opacity: 0.72;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-agenda .ag-mes-ev-btn:not(.is-static):hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-hora {
+  width: 50px;
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ag-tx2);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-hora.dia-todo {
+  color: var(--ag-gelo);
+  font-size: var(--tx-micro);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-ttl {
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: 21px;
+  color: var(--ag-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-mes-ev-loc {
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--ag-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   7. BOTÃO '+' AMARELO FLUTUANTE (MOBILE 56px ACIMA DA DOCK)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-agenda .ag-fab {
+  position: fixed;
+  right: calc(16px + var(--sar));
+  bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 14px + var(--sab));
+  z-index: var(--z-fab);
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-acao-bg);
+  color: var(--ag-acao-fg);
+  box-shadow: var(--ag-sombra-alta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-fab .ag-ic-24 {
+  stroke-width: 2.1;
+}
+
+html[data-pele="vidro"] .pg-agenda .ag-fab:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"].kb-open .pg-agenda .ag-fab,
+html[data-pele="vidro"] body:has(#layer .ov) .pg-agenda .ag-fab {
+  display: none;
+}
+
+/* ==========================================================================
+   8. TABLET E DESKTOP (>= 761px E >= 1020px)
+   ========================================================================== */
+@media (min-width: 761px) {
+  html[data-pele="vidro"] body:has(.pg-agenda) .tb-add-c {
+    background: #ffcf45;
+    color: #141003;
+    box-shadow: 0 2px 10px rgba(2, 4, 12, 0.30);
+  }
+
+  html[data-pele="vidro"] body:has(.pg-agenda) .tb-add:hover .tb-add-c {
+    background: #ffd866;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-fab {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .pg-agenda {
+    max-width: 760px;
+    padding: 0 4px 36px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-topo {
+    min-height: 52px;
+    padding: 0 0 8px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-mes-barra {
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-wk.ag-semana-faixa {
+    padding: 4px 0 14px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-mes-grade-sec {
+    padding: 4px 0 14px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-picker {
+    margin: 6px 0 12px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .ag-g-aviso {
+    margin: 12px 0 0;
+  }
+
+  html[data-pele="vidro"] .pg-agenda .daypanel.ag-corpo,
+  html[data-pele="vidro"] .pg-agenda .daypanel.ag-mes-lista-corpo {
+    padding: 18px 0 24px;
+  }
+}
+
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .pg-agenda[data-visao="dia"] {
+    max-width: 760px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda[data-visao="mes"] {
+    max-width: 960px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda[data-visao="mes"] .ag-mes-layout {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  html[data-pele="vidro"] .pg-agenda[data-visao="mes"] .ag-mes-col {
+    position: sticky;
+    top: 12px;
+    gap: 6px;
+  }
+
+  html[data-pele="vidro"] .pg-agenda[data-visao="mes"] .ag-mes-grade-sec {
+    padding: 10px 10px 12px;
+    border: 1px solid var(--ag-borda);
+    border-top-color: var(--ag-borda-topo);
+    border-radius: 20px;
+    background: var(--ag-painel);
+    box-shadow: var(--ag-sombra);
+  }
+
+  html[data-pele="vidro"] .pg-agenda[data-visao="mes"] .daypanel.ag-mes-lista-corpo {
+    padding: 8px 0 24px;
+  }
+}
+
+/* ==========================================================================
+   9. FOLHA 'COMPROMISSO' (openForm data-mod="events" E gview data-form="gedit")
+      Visual da maquete aplicado somente por CSS, sem alterar dialogos.js.
+   ========================================================================== */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body #layer .ov.ov:has(.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet)) {
+    place-items: end center;
+    padding: 0;
+  }
+
+  html[data-pele="vidro"].kb-open body #layer .ov.ov:has(.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet)) {
+    padding: 0;
+  }
+
+  html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+    width: 100%;
+    max-height: min(88dvh, calc(100dvh - 48px - var(--sat)));
+    border-radius: 28px 28px 0 0;
+    border: 0;
+    border-top: 1px solid var(--ag-borda-topo);
+    padding: 8px 16px calc(18px + var(--sab));
+    gap: 12px;
+    box-shadow: 0 -14px 36px rgba(1, 3, 9, 0.62);
+  }
+
+  html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) .grab {
+    display: block;
+    width: 64px;
+    height: 22px;
+    padding: 9px 13px;
+    margin: 0 auto -6px;
+    border: 0;
+    background-color: var(--ag-alca);
+    background-clip: content-box;
+    border-radius: var(--v-raio-pilula);
+  }
+
+  html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]):has(> .btns:last-child) {
+    padding-bottom: 0;
+  }
+
+  html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) > .btns.btns:last-child {
+    margin: 4px -16px 0;
+    padding: 12px 16px calc(16px + var(--sab));
+    background: var(--ag-folha);
+    border-top: 1px solid var(--ag-div);
+  }
+}
+
+html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+  background: var(--ag-folha);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border-color: var(--ag-borda);
+  border-top-color: var(--ag-borda-topo);
+  color: var(--ag-tx);
+  gap: 12px;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) h2 {
+  font-size: var(--tx-destaque);
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  color: var(--ag-tx2);
+}
+
+html[data-pele="vidro"] #layer .dlg[data-form="gedit"] .gtag {
+  background: var(--ag-g-bg);
+  border: 1px solid var(--ag-g-borda);
+  color: var(--ag-tx2);
+}
+
+/* Campo título grande editável (borda só embaixo) */
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label:is([for="f-title"], [for="g-title"]) {
+  gap: 2px;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--ag-div);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label:is([for="f-title"], [for="g-title"]):focus-within {
+  border-bottom-color: var(--ag-gelo);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) input:is(#f-title, #g-title) {
+  min-height: 40px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) input:is(#f-title, #g-title):focus {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Linhas compactas agrupadas estilo iOS para Data e Hora */
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label:is([for="f-date"], [for="f-time"], [for="g-date"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--ag-grupo);
+  border: 1px solid var(--ag-borda);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  color: var(--ag-tx);
+}
+
+/* Funde Data + Hora em um único grupo de linhas contínuo no openForm de eventos */
+html[data-pele="vidro"] #layer .dlg[data-form="item"][data-mod="events"] label[for="f-date"] {
+  border-radius: 16px 16px 0 0;
+  margin-bottom: -12px;
+}
+
+html[data-pele="vidro"] #layer .dlg[data-form="item"][data-mod="events"] label[for="f-time"] {
+  border-radius: 0 0 16px 16px;
+  border-top-color: var(--ag-div);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label:is([for="f-date"], [for="f-time"], [for="g-date"]) input {
+  width: auto;
+  max-width: 60%;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ag-chip);
+  border: 1px solid var(--ag-chip-borda);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ag-tx);
+}
+
+/* Início / Fim lado a lado no evento do Google (gview) */
+html[data-pele="vidro"] #layer .dlg[data-form="gedit"] .two {
+  gap: 8px;
+}
+
+html[data-pele="vidro"] #layer .dlg[data-form="gedit"] .two label {
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--ag-grupo);
+  border: 1px solid var(--ag-borda);
+  gap: 6px;
+  font-size: var(--tx-micro);
+  color: var(--ag-tx3);
+}
+
+html[data-pele="vidro"] #layer .dlg[data-form="gedit"] .two input[type="time"] {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ag-chip);
+  border: 1px solid var(--ag-chip-borda);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Mais opções / Observação / Local e descrição em grupo compacto */
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) details {
+  border: 1px solid var(--ag-borda);
+  border-radius: 16px;
+  background: var(--ag-grupo);
+  padding: 0;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) summary {
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) details > div {
+  margin: 0;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--ag-div);
+  gap: 10px;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) details label {
+  font-size: var(--tx-micro);
+  color: var(--ag-tx3);
+  gap: 5px;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) details :is(input, textarea) {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ag-chip);
+  border: 1px solid var(--ag-chip-borda);
+  font-size: var(--tx-apoio);
+  color: var(--ag-tx);
+}
+
+/* Alternância 'Salvar no Google Agenda' / 'Avisar convidados' (switch azul sem verde) */
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label.inl {
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--ag-grupo);
+  border: 1px solid var(--ag-borda);
+  justify-content: space-between;
+  font-size: var(--tx-apoio);
+  color: var(--ag-tx) !important;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label.inl .ck {
+  order: 2;
+  margin-left: auto;
+  width: 46px;
+  height: 28px;
+  min-width: 46px;
+  min-height: 28px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-sw-bg);
+  border: 1px solid var(--ag-sw-borda);
+  display: block;
+  transform: none;
+  transition: opacity 150ms var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label.inl .ck::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--ag-sw-knob);
+  clip-path: none;
+  box-shadow: 0 1px 4px rgba(1, 3, 9, 0.36);
+  transform: translateX(0);
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label.inl .ck:checked {
+  background: var(--ag-azul);
+  border-color: var(--ag-gelo-borda);
+  transform: none;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) label.inl .ck:checked::after {
+  width: 22px;
+  height: 22px;
+  background: #ffffff;
+  clip-path: none;
+  transform: translateX(18px);
+}
+
+/* Botões da folha: Salvar amarelo pílula, Cancelar suave, Excluir vermelho suave */
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) .btns .btn {
+  min-height: 44px;
+  border-radius: var(--v-raio-pilula);
+  font-size: var(--tx-apoio);
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) .btns .btn.pri {
+  background: var(--ag-acao-bg);
+  color: var(--ag-acao-fg);
+  border-color: transparent;
+  padding-inline: 22px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) .btns .btn.pri:not([disabled]):hover {
+    background: #ffd866;
+    color: var(--ag-acao-fg);
+  }
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) .btns .btn[data-act="close"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ag-tx2);
+  padding-inline: 12px;
+}
+
+html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"]) .btns .btn.danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ag-alerta);
+  padding-inline: 10px;
+}
+
+/* ==========================================================================
+   10. FOLHAS DA AGENDA ('…' MAIS OPÇÕES E PRÓXIMAS DUAS SEMANAS)
+   ========================================================================== */
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-titulo {
+  margin: 0;
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+  color: var(--ag-tx);
+  padding-right: 48px;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-grupo {
+  border-radius: 16px;
+  background: var(--ag-grupo);
+  border: 1px solid var(--ag-borda);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-linha {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  color: var(--ag-tx);
+  transition: opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-linha + .ag-sh-linha {
+  border-top: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-linha:active {
+  opacity: 0.72;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-linha:hover {
+    background: var(--ag-hover);
+  }
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-esq {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-ic {
+  color: var(--ag-tx3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-rotulo {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-val {
+  font-size: var(--tx-legenda);
+  color: var(--ag-tx3);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-sh-chev {
+  color: var(--ag-tx3);
+}
+
+/* Próximas duas semanas dentro da folha */
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-dia-cab {
+  margin: 0;
+  padding: 0;
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ag-tx2);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-lista {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ag-div);
+  border-bottom: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-item {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--ag-tx);
+  min-width: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-item + .ag-prox-item {
+  border-top: 1px solid var(--ag-div);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-hora {
+  width: 50px;
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ag-tx2);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-hora.dia-todo {
+  color: var(--ag-gelo);
+  font-size: var(--tx-micro);
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-ttl {
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ag-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-loc {
+  font-size: var(--tx-legenda);
+  line-height: 17px;
+  color: var(--ag-tx3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #layer .dlg.ag-sheet .ag-prox-nota {
+  margin: 2px 0 0;
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  color: var(--ag-tx3);
+}
+
+/* ==========================================================================
+   11. ACESSIBILIDADE: MOVIMENTO, TRANSPARÊNCIA E ALTO CONTRASTE
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .pg-agenda *,
+  html[data-pele="vidro"] .pg-agenda *::before,
+  html[data-pele="vidro"] .pg-agenda *::after,
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) *,
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .pg-agenda button:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .pg-agenda .ag-pilula,
+  html[data-pele="vidro"] .pg-agenda .ag-topo-btn,
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  html[data-pele="vidro"] .pg-agenda,
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+    --ag-painel: #0d162e;
+    --ag-folha: #0a1227;
+  }
+
+  html[data-pele="vidro"][data-theme="light"] .pg-agenda,
+  html[data-pele="vidro"][data-theme="light"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+    --ag-painel: #ffffff;
+    --ag-folha: #f9fbfe;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .pg-agenda .ag-pilula,
+  html[data-pele="vidro"] .pg-agenda .ag-topo-btn,
+  html[data-pele="vidro"] .pg-agenda .ag-fab,
+  html[data-pele="vidro"] .pg-agenda .day.sel,
+  html[data-pele="vidro"] #layer .dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Ajustes conferidos no navegador: na lista do dia, concluída em gelo e pendente em contorno neutro
+   (vermelho fica só para atraso, amarelo só para a ação principal). */
+html[data-pele="vidro"] .pg-agenda :is(.ck-wrap .ck:checked + .ck-ui, .row.done .ck-wrap .ck-ui) .ck-ring { fill: #80cbeb; stroke: #80cbeb; }
+html[data-pele="vidro"] .pg-agenda .row-task:not(.done):not(:has(.tk-due.late)) .ck-wrap .ck:not(:checked) + .ck-ui .ck-ring { stroke: currentColor; opacity: .55; }
+/* Alça fina como nas outras folhas (a caixa padrão do app soma o padding e virava um bloco). */
+html[data-pele="vidro"] body #layer .ov .dlg.dlg:is([data-form="item"][data-mod="events"], [data-form="gedit"], .ag-sheet) .grab {
+  box-sizing: content-box; width: 36px; height: 5px; padding: 10px 30px 6px; margin: 0 auto -4px;
+}
+/* O título do compromisso precisa parecer um campo: sem placeholder, um campo transparente some. */
+html[data-pele="vidro"] #layer .dlg[data-form="item"][data-mod="events"] input:is([name="title"], #f-title) {
+  background: rgba(164, 198, 252, 0.075); border: 1px solid rgba(164, 198, 252, 0.14); border-radius: 14px; padding: 0 14px; min-height: 48px;
+}
+html[data-pele="vidro"][data-theme="light"] #layer .dlg[data-form="item"][data-mod="events"] input:is([name="title"], #f-title) {
+  background: rgba(15, 28, 55, 0.04); border-color: rgba(15, 28, 55, 0.14);
+}

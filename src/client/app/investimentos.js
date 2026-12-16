@@ -210,10 +210,221 @@ export function bankCard(){
  const figs=B.acc.length?`<div class="figs pat"><div class="fig"><div class="k">Patrimônio</div><div class="v${!HIDE&&t.p<0?' neg':''}">${brl(t.p)}</div></div><div class="fig"><div class="k">Em conta</div><div class="v">${brl(t.c)}</div></div>${inv?`<div class="fig"><div class="k">Investido</div><div class="v">${brl(t.i)}</div></div>`:''}${t.k?`<div class="fig"><div class="k">Fatura do cartão</div><div class="v">${HIDE?brl(0):'−'+brl(t.k)}</div></div>`:''}</div>`:'';
  return sec('Banco',btn,`${figs}${accs?`<div class="bank" style="--n:${Math.max(3,Math.min(4,B.acc.length))}">${accs}</div>`:''}${bad.map(c=>`<p class="meta warn mb-2">A conexão ${esc(c.banco||'do banco')} precisa ser renovada na Pluggy${c.erro?': '+esc(c.erro):''}.</p>`).join('')}<p class="meta fn-note">${info}</p>`,'gold','fspan fn-sec');
 }
+export function bankAlertsHtml(){
+ const msgs=[];
+ if(Pb.st==='err')msgs.push(Pb.msg||'Não consegui falar com o servidor da Pluggy agora.');
+ else if(B.err)msgs.push(`A última busca no banco falhou: ${B.err}`);
+ for(const c of B.con){
+  if(c.status&&!/^(UPDATED|UPDATING)$/.test(c.status)){
+   msgs.push(`A conexão ${c.banco||'do banco'} precisa ser renovada na Pluggy${c.erro?': '+c.erro:''}.`);
+  }
+ }
+ if(!msgs.length)return '';
+ return `<div class="fn-avisos" role="status">${msgs.map(m=>`<p class="fn-aviso">${esc(m)}</p>`).join('')}</div>`;
+}
+export function cardDueItems(){
+ const cards=B.acc.filter(a=>a.tipo==='cartao'&&a.saldo!=null);
+ return cards.map(a=>({
+  kind:'card',
+  due:nextDue(a.vencimento),
+  card:a,
+  label:cards.length>1?`Fatura · ${a.nome}`:'Fatura do cartão'
+ }));
+}
+export function patrimonioSec(){
+ if(!B.acc.length&&!B.inv.length)return '';
+ if(B.inv.length)loadRates();
+ const tot=bankTotals(),open=!!ui.finPat;
+ let body='';
+ if(open){
+  const isErr=Pb.st==='err'||!!B.err;
+  const infoTxt=Pb.st==='err'
+   ?(Pb.msg||'Não consegui falar com o servidor da Pluggy agora.')
+   :B.err
+    ?`A última busca no banco falhou: ${B.err}`
+    :B.at
+     ?(()=>{
+        const pAt=Math.max(0,...B.con.map(c=>Date.parse(c.atualizadoEm)||0));
+        const r=relTime(pAt);
+        return B.v===2&&pAt
+         ?`Banco atualizado ${/^\d/.test(r)?'em '+r:r}`
+         :`Banco sincronizado ${relTime(B.at)}`;
+       })()
+     :'Conecte seu banco pela Pluggy para o saldo entrar sozinho.';
+  const bad=B.con.filter(c=>c.status&&!/^(UPDATED|UPDATING)$/.test(c.status));
+  const badHtml=bad.map(c=>`<p class="fn-pat-meta is-err">${esc(`A conexão ${c.banco||'do banco'} precisa ser renovada na Pluggy${c.erro?': '+c.erro:''}.`)}</p>`).join('');
+  const contas=B.acc.filter(a=>a.tipo!=='cartao').map(a=>`<div class="fn-row"><span class="fn-ic-slot" aria-hidden="true">${ic('bank')}</span><span class="fn-ttl">${esc(a.nome)}${a.final?' · '+esc(a.final):''}</span><span class="fn-val fn-num${!HIDE&&a.saldo!=null&&a.saldo<0?' neg':''}">${a.saldo!=null?brl(a.saldo):'—'}</span></div>`).join('');
+  const cartoes=B.acc.filter(a=>a.tipo==='cartao').map(a=>{
+   const val=a.saldo==null?'—':HIDE?brl(a.saldo):(+a.saldo>0?`− ${brl(a.saldo)}`:brl(a.saldo));
+   return `<div class="fn-row"><span class="fn-ic-slot" aria-hidden="true">${ic('card')}</span><span class="fn-ttl">Fatura atual · ${esc(a.nome)}</span><span class="fn-val fn-num">${val}</span></div>`;
+  }).join('');
+  const invs=B.inv.map(x=>`<button type="button" class="fn-row fn-inv-row" data-act="inv" data-id="${esc(x.id)}"><span class="fn-ic-slot" aria-hidden="true">${ic('trend')}</span><span class="fn-ttl">${esc(x.nome)}</span><span class="fn-val fn-num">${brl(x.valor)}</span></button>`).join('');
+  const itemsHtml=contas+cartoes+invs;
+  const prevBtn=B.inv.length?`<button type="button" class="fn-acao-row" data-act="inv" data-id="*">${ic('trend')}<span>Previsão da carteira</span></button>`:'';
+  const syncBtn=(MV.me()||{}).bank?`<button type="button" class="fn-acao-row" data-act="psync"${Pb.st==='sync'?' disabled':''}>${ic('sync')}<span>${Pb.st==='sync'?'Sincronizando…':'Sincronizar'}</span></button>`:'';
+  body=`<p class="fn-pat-meta${isErr?' is-err':''}">${esc(infoTxt)}</p>${badHtml}${itemsHtml?`<div class="fn-lista fn-pat-lista">${itemsHtml}</div>`:''}${prevBtn}${syncBtn}`;
+ }
+ return `<section class="fn-sec" aria-label="Patrimônio"><div class="fn-sec-cab"><span class="fn-sec-ic prata" aria-hidden="true">${ic('bank')}</span><h2 class="fn-sec-rot">Patrimônio</h2></div><div class="fn-grupo fn-pat-grupo"><button type="button" class="fn-pat-cab" data-act="finpat" aria-expanded="${open?'true':'false'}"><span class="fn-pat-ttl">Total</span><span class="fn-pat-val fn-num${!HIDE&&tot.p<0?' neg':''}">${brl(tot.p)}</span>${ic('down')}</button>${body}</div></section>`;
+}
 
 
 
 export function __set_invMode(v) { return (invMode = v); }
+
+const INV_PERIODS = {
+ '1m': { days: 30, label: 'em 1 mês' },
+ '6m': { days: 180, label: 'em 6 meses' },
+ '1a': { days: 365, label: 'em 1 ano' },
+};
+
+function invUpdatedText() {
+ const pAt = Math.max(0, ...B.con.map(c => Date.parse(c.atualizadoEm) || 0)) || B.at || 0;
+ if (!pAt) return '';
+ const d = new Date(pAt);
+ const now = new Date();
+ const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+ if (sameDay) {
+  const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `atualizado às ${hm}`;
+ }
+ const r = relTime(pAt);
+ return `atualizado ${/^\d/.test(r) ? 'em ' + r : r}`;
+}
+
+export function invSparkData(period = '6m') {
+ const L = B.inv;
+ const cfg = INV_PERIODS[period] || INV_PERIODS['6m'];
+ const tot = L.reduce((a, x) => a + (+x.valor || 0), 0);
+ const updatedTxt = invUpdatedText();
+ if (!L.length) {
+  return { tot: 0, endV: 0, deltaVal: null, deltaPct: null, periodLabel: cfg.label, isProj: false, pts: [], updatedTxt, hasBank: !!(MV.me() || {}).bank, syncing: Pb.st === 'sync' };
+ }
+ loadRates();
+ const t = today();
+ if (RATES) {
+  const steps = 12;
+  const dates = [];
+  for (let i = 1; i <= steps; i++) {
+   const dd = addDays(t, Math.round((cfg.days * i) / steps));
+   if (!dates.length || dates[dates.length - 1] !== dd) dates.push(dd);
+  }
+  const per = L.map(x => {
+   const t0 = x.em || t;
+   const e = x.venc && x.venc > t0 ? x.venc : null;
+   return invSeries(x, dates.map(d => (e && d > e ? e : d < t0 ? t0 : d)));
+  });
+  const pts = [
+   { d: t, v: tot },
+   ...dates.map((d, i) => ({ d, v: per.reduce((a, s) => a + s[i].liq, 0) })),
+  ];
+  const endV = pts[pts.length - 1].v;
+  const deltaVal = endV - tot;
+  const deltaPct = tot > 0 ? (deltaVal / tot) * 100 : null;
+  return { tot, endV, deltaVal, deltaPct, periodLabel: cfg.label, isProj: true, pts, updatedTxt, hasBank: !!(MV.me() || {}).bank, syncing: Pb.st === 'sync' };
+ }
+ const ap = L.filter(x => x.aplicado != null && +x.aplicado > 0);
+ const apSum = ap.reduce((a, x) => a + (+x.aplicado || 0), 0);
+ const gan = ap.reduce((a, x) => a + ((+x.valor || 0) - (+x.aplicado || 0)), 0);
+ const deltaVal = ap.length ? gan : null;
+ const deltaPct = ap.length && apSum > 0 ? (gan / apSum) * 100 : null;
+ return { tot, endV: tot, deltaVal, deltaPct, periodLabel: 'desde a aplicação', isProj: false, pts: [], updatedTxt, hasBank: !!(MV.me() || {}).bank, syncing: Pb.st === 'sync' };
+}
+
+export function invListItems(period = '6m') {
+ const t = today();
+ return B.inv.map(x => {
+  const baseTipo = x.sub || x.tipo || 'Investimento';
+  const detalhe = x.taxa
+   || (x.isento ? 'isento de IR' : '')
+   || (x.liq && x.liq <= t ? 'liquidez diária' : '')
+   || (x.emissor && !norm(x.nome).includes(norm(x.emissor)) ? x.emissor : '')
+   || (x.venc ? 'vence ' + fdy(x.venc) : '');
+  const subTxt = [baseTipo, detalhe].filter(Boolean).join(' · ');
+  let varPct = null;
+  // A variação acompanha o período escolhido; sem dado daquele período, não mostra número.
+  if (period === '1m' && x.r1 != null) varPct = +x.r1;
+  else if (period === '1a' && x.r12 != null) varPct = +x.r12;
+  else if (period === '6m' && x.r6 != null) varPct = +x.r6;
+  return { id: x.id, nome: x.nome, subTxt, valor: +x.valor || 0, varPct };
+ });
+}
+
+export function openPatrimonioSheet() {
+ if (B.inv.length) loadRates();
+ const tot = bankTotals();
+ const isErr = Pb.st === 'err' || !!B.err;
+ const infoTxt = Pb.st === 'err'
+  ? (Pb.msg || 'Não consegui falar com o servidor da Pluggy agora.')
+  : B.err
+   ? `A última busca no banco falhou: ${B.err}`
+   : B.at
+    ? (() => {
+       const pAt = Math.max(0, ...B.con.map(c => Date.parse(c.atualizadoEm) || 0));
+       const r = relTime(pAt);
+       return B.v === 2 && pAt
+        ? `Banco atualizado ${/^\d/.test(r) ? 'em ' + r : r}`
+        : `Banco sincronizado ${relTime(B.at)}`;
+      })()
+    : 'Conecte seu banco pela Pluggy para o saldo entrar sozinho.';
+ const bad = B.con.filter(c => c.status && !/^(UPDATED|UPDATING)$/.test(c.status));
+ const badHtml = bad.map(c => `<p class="fin-sh-aviso">${esc(`A conexão ${c.banco || 'do banco'} precisa ser renovada na Pluggy${c.erro ? ': ' + c.erro : ''}.`)}</p>`).join('');
+ const contas = B.acc.filter(a => a.tipo !== 'cartao').map(a => `
+  <li class="fin-sh-row">
+   <span class="fin-sh-ic" aria-hidden="true">${ic('bank')}</span>
+   <span class="fin-sh-info"><span class="fin-sh-nome">${esc(a.nome)}${a.final ? ' · ' + esc(a.final) : ''}</span><span class="fin-sh-sub">Saldo em conta</span></span>
+   <span class="fin-sh-val num${!HIDE && a.saldo != null && a.saldo < 0 ? ' neg' : ''}">${a.saldo != null ? brl(a.saldo) : '—'}</span>
+  </li>`).join('');
+ const cartoes = B.acc.filter(a => a.tipo === 'cartao').map(a => {
+  const val = a.saldo == null ? '—' : HIDE ? brl(a.saldo) : (+a.saldo > 0 ? `− ${brl(a.saldo)}` : brl(a.saldo));
+  const subParts = ['Fatura atual', nextDue(a.vencimento) ? 'vence ' + rel(nextDue(a.vencimento)) : '', a.disponivel != null && !HIDE ? 'disponível ' + brl(a.disponivel) : ''].filter(Boolean);
+  return `
+  <li class="fin-sh-row">
+   <span class="fin-sh-ic" aria-hidden="true">${ic('card')}</span>
+   <span class="fin-sh-info"><span class="fin-sh-nome">${esc(a.nome)}${a.final ? ' · ' + esc(a.final) : ''}</span><span class="fin-sh-sub">${esc(subParts.join(' · '))}</span></span>
+   <span class="fin-sh-val num">${val}</span>
+  </li>`;
+ }).join('');
+ const invs = B.inv.length
+  ? `<li class="fin-sh-row"><span class="fin-sh-ic" aria-hidden="true">${ic('trend')}</span><span class="fin-sh-info"><span class="fin-sh-nome">Investimentos</span><span class="fin-sh-sub">Líquido em carteira</span></span><span class="fin-sh-val num">${brl(tot.i)}</span></li>`
+  : '';
+ const syncBtn = (MV.me() || {}).bank
+  ? `<button type="button" class="fin-sh-btn" data-act="finsync"${Pb.st === 'sync' ? ' disabled' : ''}>${ic('sync')}<span>${Pb.st === 'sync' ? 'Sincronizando…' : 'Sincronizar banco'}</span></button>`
+  : '';
+ const body = `
+  <h2 class="fin-sh-ttl">Patrimônio e contas</h2>
+  <div class="fin-sh-hero">
+   <span class="fin-sh-hero-k">Patrimônio líquido</span>
+   <p class="fin-sh-hero-v num${!HIDE && tot.p < 0 ? ' neg' : ''}">${brl(tot.p)}</p>
+   <p class="fin-sh-meta${isErr ? ' is-err' : ''}">${esc(infoTxt)}</p>
+  </div>
+  ${badHtml}
+  ${(contas || cartoes || invs) ? `<ul class="fin-sh-lista">${contas}${cartoes}${invs}</ul>` : '<p class="fin-sh-vazio">Nenhuma conta bancária conectada.</p>'}
+  ${syncBtn ? `<div class="fin-sh-acoes">${syncBtn}</div>` : ''}`;
+ $('#layer').innerHTML = sheet(body, 'Patrimônio e contas', 'div', '', 'fin-sheet fin-sheet-pat');
+}
+
+export function openCardBillsSheet() {
+ const cards = B.acc.filter(a => a.tipo === 'cartao');
+ const t = today();
+ const body = cards.length ? cards.map(c => {
+  const hist = B.bills.filter(b => b.contaId === c.id).slice(0, 12);
+  const fe = nextDue(c.fechamento);
+  const ve = nextDue(c.vencimento);
+  const when = [fe ? 'fecha ' + rel(fe) : '', ve ? 'vence ' + rel(ve) : ''].filter(Boolean).join(' · ');
+  const openRow = c.saldo != null
+   ? `<li class="fin-sh-row"><span class="fin-sh-info"><span class="fin-sh-nome">Fatura aberta</span><span class="fin-sh-sub">${esc(when || 'em andamento')} · atual</span></span><span class="fin-sh-val num">${brl(c.saldo)}</span></li>`
+   : '';
+  const histRows = hist.map(b => {
+   const paid = b.total > 0 && b.pago >= b.total - 0.01;
+   const st = paid ? 'paga' : b.venc >= t ? `vence ${rel(b.venc)}` : '';
+   const sub = [`${b.venc >= t ? 'vence' : 'venceu'} ${fdate(b.venc)}`, b.minimo && !paid ? 'mínimo ' + brl(b.minimo) : '', st].filter(Boolean).join(' · ');
+   const mesLbl = `${up1(MES[+b.venc.slice(5, 7) - 1])}${b.venc.slice(0, 4) !== t.slice(0, 4) ? ' ' + b.venc.slice(0, 4) : ''}`;
+   return `<li class="fin-sh-row"><span class="fin-sh-info"><span class="fin-sh-nome">${esc(mesLbl)}</span><span class="fin-sh-sub">${esc(sub)}</span></span><span class="fin-sh-val num${paid ? ' paid' : ''}">${brl(b.total)}</span></li>`;
+  }).join('');
+  return `${cards.length > 1 ? `<h3 class="fin-sh-subh">${esc(c.nome)}${c.final ? ' · final ' + esc(c.final) : ''}</h3>` : ''}<ul class="fin-sh-lista">${openRow}${histRows}</ul>`;
+ }).join('') : '<p class="fin-sh-vazio">Nenhum cartão conectado.</p>';
+ $('#layer').innerHTML = sheet(`<h2 class="fin-sh-ttl">Faturas do cartão</h2>${body}`, 'Faturas do cartão', 'div', '', 'fin-sheet fin-sheet-faturas');
+}
 
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_investimentos() {

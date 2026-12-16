@@ -65,14 +65,42 @@ export function descartarNotasVazias(){
  S.notes.splice(0,antes,...ficam);save('notes');return true;
 }
 export function newNote(){descartarNotasVazias();const wasOpen=!!ui.note;const n={id:uid(),title:'',body:'',pinned:false,updated:Date.now()};notasNovas.add(n.id);if(route()==='notas'&&S.ngroups.some(g=>g.id===ui.ng))n.grp=ui.ng;S.notes.unshift(n);ui.note=n.id;ui.q='';save('notes');if(route()!=='notas'){subAfterNav();goHash('notas')}else{closeLayer();if(!wasOpen)pushSub('note');go(render)}setTimeout(()=>$('#ntitle')&&$('#ntitle').focus(),60)}
+const NG_CORES=[
+ ['cyan','Gelo'],
+ ['azure','Cobalto'],
+ ['lav','Lavanda'],
+ ['royal','Ametista'],
+ ['gold','Dourado'],
+ ['crimson','Coral']
+];
+const ngSafeCol=c=>NG_CORES.some(x=>x[0]===c)?c:'cyan';
+const NG_CK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2 8.8-9"/></svg>';
 export function ngDlg(gid,noteId){
  const g=gid?S.ngroups.find(x=>x.id===gid):null;if(gid&&!g)return;
- const col=g?g.color:GCOL[S.ngroups.length%GCOL.length][0],n=g?S.notes.filter(x=>x.grp===g.id).length:0;
- $('#layer').innerHTML=sheet(`<h2>${g?'Editar grupo':'Novo grupo'}</h2>
- <label for="ng-name">Nome<input type="text" id="ng-name" name="name" maxlength="40" value="${esc(g?g.name:'')}" placeholder="Ex.: Trabalho, Viagens, Receitas" autocomplete="off"></label>
- <fieldset><legend>Cor</legend><div class="gcols">${GCOL.map(([c,l])=>`<label class="gcol" style="--c:var(--${c})" title="${l}"><input type="radio" name="color" value="${c}"${c===col?' checked':''} aria-label="${l}"><i></i></label>`).join('')}</div></fieldset>
- ${g?`<p class="meta m0">${n?`${n} ${pl(n,'nota')} neste grupo. Apagar o grupo não apaga as notas: elas ficam sem grupo.`:'Nenhuma nota neste grupo.'}</p>`:noteId?'<p class="meta m0">A nota aberta vai para este grupo.</p>':''}
- <div class="btns">${g?`<button type="button" class="btn danger" data-act="ngdel" data-id="${g.id}">Apagar grupo</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">${g?'Salvar':'Criar grupo'}</button></div>`,g?'Editar grupo':'Novo grupo','form',`data-form="ng" data-id="${g?g.id:''}" data-note="${esc(noteId||'')}"`);
+ // Cor fora da paleta nova (ex.: verde antigo) é preservada até o dono escolher outra.
+ const col=g?g.color:NG_CORES[S.ngroups.length%NG_CORES.length][0];
+ const corAntiga=g&&!NG_CORES.some(x=>x[0]===g.color)?`<input type="hidden" name="color" value="${esc(String(g.color||''))}">`:'';
+ const title=g?'Editar grupo':'Novo grupo';
+ $('#layer').innerHTML=sheet(`<h2>${title}</h2>
+ <div class="nts-campo-bloco">
+  <label class="nts-campo-rot" for="ng-name">Nome</label>
+  <div class="nts-campo-caixa">
+   <i class="nts-ponto nts-ponto-${col}" id="nts-ng-dot" aria-hidden="true"></i>
+   <input type="text" id="ng-name" name="name" maxlength="40" value="${esc(g?g.name:'')}" placeholder="Ex.: Faculdade, Pessoal, Ideias" autocomplete="off">
+  </div>
+ </div>
+ ${corAntiga}<fieldset class="nts-campo-bloco"><legend class="nts-campo-rot">Cor</legend><div class="gcols nts-cores-grade">${NG_CORES.map(([c,l])=>`<label class="gcol nts-cor-alvo" title="${l}"><input type="radio" name="color" value="${c}"${c===col?' checked':''} aria-label="${l}"><span class="nts-cor-bola nts-cor-${c}" aria-hidden="true">${NG_CK_SVG}</span></label>`).join('')}</div></fieldset>
+ ${g?'<p class="nts-folha-nota">Se você apagar o grupo, as notas continuam salvas sem grupo.</p>':noteId?'<p class="nts-folha-nota">A nota aberta vai para este grupo.</p>':''}
+ <div class="nts-folha-acoes">${g?`<button type="button" class="nts-btn-folha nts-btn-apagar" data-act="ngdel" data-id="${esc(g.id)}">Apagar grupo</button>`:'<button type="button" class="nts-btn-folha nts-btn-cancelar" data-act="close">Cancelar</button>'}<button type="submit" class="nts-btn-folha nts-btn-salvar">${g?'Salvar':'Criar grupo'}</button></div>`,title,'form',`data-form="ng" data-id="${g?esc(g.id):''}" data-note="${esc(noteId||'')}"`,'nts-ng-dlg');
+ const form=$('#layer form[data-form="ng"]');
+ if(form){
+  form.addEventListener('change',ev=>{
+   if(ev.target&&ev.target.name==='color'){
+    const dot=form.querySelector('#nts-ng-dot');
+    if(dot)dot.className='nts-ponto nts-ponto-'+ngSafeCol(ev.target.value);
+   }
+  });
+ }
  setTimeout(()=>{const el=$('#ng-name');el&&matchMedia('(pointer:fine)').matches&&el.focus()},40);
 }
 /* Vindo de outra aba: depois da troca de aba (e da folha terminar de sair), empilha a entrada da nota aberta,
@@ -84,14 +112,12 @@ export function openNote(id,src){
  const wasOpen=!!ui.note;
  ui.note=id;
  if(!wasOpen)pushSub('note');
- const t=src&&src.querySelector('.ttl');if(t)t.style.viewTransitionName='note-hero';
- const vt=go(()=>{
+ // A abertura é síncrona: nenhum snapshot precisa reter o título da nota.
+ go(()=>{
   if(matchMedia('(max-width:760px)').matches&&document.activeElement===$('#nq'))$('#nq').blur();
   render();
   if(matchMedia('(max-width:760px)').matches){const m=$('#main');if(m)m.scrollTop=0}
-  const n=$('#ntitle');if(n&&t)n.style.viewTransitionName='note-hero';
  });
- if(vt)vt.finished.finally(()=>{const n=$('#ntitle');if(n)n.style.viewTransitionName=''});
 }
 
 

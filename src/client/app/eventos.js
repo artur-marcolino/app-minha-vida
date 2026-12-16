@@ -7,23 +7,53 @@ import { pSync } from './banco.js';
 import { __set_invMode, invMode, invRefresh, openInv } from './investimentos.js';
 import { connect, save } from './armazenamento.js';
 import { buzz, go, route, toggleHojeRec } from './ajudantes.js';
-import { hDone, hFind, hGoal, hHas, hPv, hRaw, hRefresh, hSet, HTPL, hTpl, openHabit, openHabitForm } from './habitos.js';
+import { habAct, habQtyInput, habSaveQty, hDone, hFind, hGoal, hHas, hPv, hRaw, hRefresh, hSet, HTPL, hTpl, openHabit, openHabitForm } from './habitos.js';
 import { sOptReset, sOptRun, sWr, sWrToggle } from './estudos-estatisticas.js';
 import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDeckDel, sDeckSave, sExample, sExport, sInfo, sMore, sMoreGo } from './estudos-baralho.js';
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
-import { hmAddFiles, hmAttachPick, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmFetchStatus, hmInputChange, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetPref, hmStop, hmTogglePensou, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
+import { hmAddFiles, hmAnexarDaHoje, hmAttachPick, hmAtualizarChipHoje, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmEnviarDaHoje, hmFetchStatus, hmInputChange, hmIrPlanosDaFolha, hmIrTela, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenAjustesSheet, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenMsgMenu, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetLinhaDia, hmSetModelsPage, hmSetPref, hmSetRascunhoEntrada, hmStop, hmToggleMaisModelos, hmTogglePensou, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmVoltarTela, hmVozDaHoje, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
+import { hjSyncBarra } from './telas.js';
 import { hmAbrirConversaAviso, hmCancelarEnvioManual, hmCancelarYolo, hmConfirmarEnvioManual, hmConfirmarYolo, hmDesativarYolo, hmFecharAvisoInterno, hmOpenPermSheet, hmSetModo, hmToggleAvisos } from './estela-controles.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, openForm, parseMoneyInput, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, txCatChips } from './dialogos.js';
 import { ck, ckRender, ckRun, cmdk, newNote, ngDlg, openNote } from './comandos.js';
 import { parseQuickTask } from './quickparse.js';
+import { ACOES } from './acoes.js';
 
 function fmtQuickDue(iso){
  const d=parse(iso),ddmm=`${pad(d.getDate())}/${pad(d.getMonth()+1)}${iso.slice(0,4)!==today().slice(0,4)?'/'+iso.slice(0,4):''}`;
  const r=rel(iso);
  if(r==='hoje'||r==='amanhã')return `${r}, ${ddmm}`;
  return `${SEM[d.getDay()]}, ${ddmm}`;
+}
+function renderQuickPills(hint,p){
+ hint.replaceChildren();
+ if(!p.due&&p.prio===2){hint.hidden=true;return}
+ const ns='http://www.w3.org/2000/svg';
+ if(p.due){
+  const pil=document.createElement('span');
+  pil.className='tk-pil';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const r=document.createElementNS(ns,'rect');
+  r.setAttribute('x','3.5');r.setAttribute('y','5');r.setAttribute('width','17');r.setAttribute('height','15.5');r.setAttribute('rx','3');
+  const pt=document.createElementNS(ns,'path');
+  pt.setAttribute('d','M8 3v4M16 3v4M3.5 10h17');
+  svg.append(r,pt);
+  const txt=document.createElement('span');
+  txt.textContent=fmtQuickDue(p.due);
+  pil.append(svg,txt);
+  hint.append(pil);
+ }
+ if(p.prio!==2){
+  const pil=document.createElement('span');
+  pil.className=p.prio===1?'tk-pil rubi':'tk-pil';
+  pil.textContent=p.prio===1?'prioridade alta':'prioridade baixa';
+  hint.append(pil);
+ }
+ hint.hidden=false;
 }
 function syncTxCatChips(val){
  document.querySelectorAll('[data-act=txcat]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===val));
@@ -57,7 +87,7 @@ function itemFieldErrMsg(el,mod){
 }
 function revealDayPanel(){
  if(route()!=='agenda'||!matchMedia('(max-width:980px)').matches)return;
- const main=$('#main'),dp=main&&main.querySelector('.daypanel');
+ const main=$('#main'),dp=main&&main.querySelector('.daypanel, .ag-dia');
  if(!main||!dp)return;
  const mr=main.getBoundingClientRect(),dr=dp.getBoundingClientRect();
  const visBot=mr.bottom-12;
@@ -68,7 +98,7 @@ function revealDayPanel(){
   if(dr.top>=visTop&&dr.bottom<=visBot)return;
   delta=dr.top<visTop?dr.top-visTop:dr.bottom-visBot;
  }else{
-  const ch=dp.querySelector('.ch');
+  const ch=dp.querySelector('.ag-dia-h, .ch');
   let first=ch&&ch.nextElementSibling;
   if(first&&first.matches('.tl'))first=first.firstElementChild||first;
   else if(first&&first.tagName==='H3'&&first.nextElementSibling)first=first.nextElementSibling;
@@ -158,6 +188,8 @@ export function __init_eventos() {
   if(subBtn&&subBtn.form)resetItemValidity(subBtn.form);
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,id=b.dataset.id,mod=b.dataset.mod;
+  if(route()==='hoje'&&$('#hj-model-chip')&&b.closest('#hm-models-body'))queueMicrotask(hmAtualizarChipHoje);
+  if(Object.prototype.hasOwnProperty.call(ACOES,a))return ACOES[a](b,e);
   if(a==='skipmain'){
    e.preventDefault();
    const m=$('#main');
@@ -235,6 +267,7 @@ export function __init_eventos() {
   if(a==='del'){const f=b.closest('form');if(b.dataset.sure){closeLayer();remove(f.dataset.mod,f.dataset.id)}else{b.dataset.sure=1;b.textContent='Confirmar exclusão';buzz(8)}return}
   if(a==='tdone')return doneTask(id,b.checked,b);
   if(a==='bpay')return payBill(id,b.dataset.m,b.checked,b);
+  if(a==='hmodo'||a==='hdia'||a==='hhoje'||a==='hmarcar'||a==='hpasso'||a==='hquant')return habAct(a,b);
   if(a==='hdo'||a==='hinc'||a==='hlog'){const h=S.habits.find(x=>x.id===id);if(!h)return;const d=a==='hlog'?b.dataset.d:today();if(!d||d>today())return;
    hSet(h,d,a==='hinc'?Math.max(0,Math.min(9999,hRaw(h,d)+ +b.dataset.v)):hDone(h,d)?0:(hGoal(h)||1),b);return}
   if(a==='hopen')return openHabit(id);
@@ -248,8 +281,17 @@ export function __init_eventos() {
   if(a==='cal'||a==='fin'){const k=a==='cal'?'cal':'fin',n=+b.dataset.n,[y,m]=ui[k].split('-').map(Number);ui[k]=ym(ymd(new Date(y,m-1+n,1)));if(a==='fin')ui.txAll=false;go(render,n>=0?'tab-r':'tab-l');return}
   if(a==='caltoday'){ui.cal=ym(today());ui.sel=today();revealDayAfter(go(render,'day'));return}
   if(a==='sel'){ui.sel=b.dataset.d;if(ym(ui.sel)!==ui.cal)ui.cal=ym(ui.sel);revealDayAfter(go(render,'day'));return}
-  if(a==='tlate'){ui.tf='pend';return}
-  if(a==='tf'){const o=['pend','hoje','done'],i0=o.indexOf(ui.tf||'pend'),i1=o.indexOf(b.dataset.f);ui.tf=b.dataset.f;go(render,i1>=i0?'tab-r':'tab-l');return}
+  if(a==='agmes'){ui.agMes=!ui.agMes;ui.agAnos=false;if(ui.agMes)ui.cal=ym(ui.sel);go(render,'day');return}
+  if(a==='aganos'){ui.agAnos=!ui.agAnos;render();return}
+  if(a==='calano'){const n=+b.dataset.n||0,[y,m]=ui.cal.split('-').map(Number);ui.cal=ym(ymd(new Date(y,m-1+12*n,1)));render();return}
+  if(a==='calmes'){if(b.dataset.m)ui.cal=b.dataset.m;ui.agAnos=false;render();return}
+  if(a==='wk'){const n=+b.dataset.n||0;ui.sel=addDays(ui.sel,7*n);ui.cal=ym(ui.sel);revealDayAfter(go(render,n>0?'tab-r':'tab-l'));return}
+  if(a==='tlate'){return}
+  if(a==='tf'){return}
+  if(a==='tkhoje'){const td=today(),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<td);if(!late.length)return;const old=S.tasks.map(x=>({...x}));late.forEach(x=>{x.due=td});save('tasks');render();toast('Trazidas para hoje',()=>{S.tasks=old;save('tasks');render()});return}
+  if(a==='tkfeitas'){ui.tkFeitas=!ui.tkFeitas;render();return}
+  if(a==='finpagas'){ui.finPagas=!ui.finPagas;render();return}
+  if(a==='finpat'){ui.finPat=!ui.finPat;render();return}
   if(a==='txall'){ui.txAll=true;render();return}
   if(a==='invall'){ui.invAll=true;render();return}
   if(a==='billall'){ui.billAll=true;render();return}
@@ -377,6 +419,18 @@ export function __init_eventos() {
   if(a==='hmconfcancel'){hmCancelarEnvioManual();return}
   if(a==='ecopenconv'){hmAbrirConversaAviso(id);return}
   if(a==='eccloseaviso'){hmFecharAvisoInterno();return}
+  if(a==='hmtela'){hmIrTela(b.dataset.v,b.dataset.id);return}
+  if(a==='hmvoltar'){hmVoltarTela();return}
+  if(a==='hmlinhadia'){hmSetLinhaDia(b.dataset.v);return}
+  if(a==='hmajustes'){hmOpenAjustesSheet();return}
+  if(a==='hmmsgmenu'){hmOpenMsgMenu(b.dataset.mid);return}
+  if(a==='hmmodelosmais'){hmToggleMaisModelos();return}
+  if(a==='hmmodelospag'){hmSetModelsPage(b.dataset.v);return}
+  if(a==='hmplanosgo'){hmIrPlanosDaFolha();return}
+  /* hoje */
+  if(a==='hjvoz'){hmVozDaHoje();return}
+  if(a==='hjenviar'){const inp=$('#hj-input');hmEnviarDaHoje(inp?inp.value:'');return}
+  if(a==='hjanexar'){hmAnexarDaHoje();return}
   if(a==='import')return importDlg();
   if(a==='impgo'){const add=imp.rows.filter(r=>!r.dup);S.tx.push(...add.map(r=>({id:uid(),type:r.type,desc:r.desc,amount:r.amount,cat:r.cat,date:r.date,imp:r.key})));save('tx');closeLayer();if(add[0])ui.fin=ym(add[0].date);render();toast(add.length+' lançamentos importados',()=>{const ks=new Set(add.map(r=>r.key));S.tx=S.tx.filter(x=>!ks.has(x.imp));save('tx');render()});return}
   if(a==='bkcopy'){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('Backup copiado'),()=>{$('#bk').select();toast('Selecionado: use Ctrl+C')});return}
@@ -479,6 +533,7 @@ export function __init_eventos() {
    tools.callTool(GS,'update_event',input).then(()=>{gRefresh();if(input.startTime){ui.sel=d.date;ui.cal=ym(d.date)}closeLayer();render();toast('Alterado no Google Agenda')}).catch(x=>{btn.disabled=false;btn.textContent='Salvar';err.textContent=gErr(x,'salvar');scrollFormErr(err)});
    return;
   }
+  if(f.dataset.form==='habqtd'){habSaveQty(f);return}
   if(f.dataset.form==='habit'){
    const fd=new FormData(f),g=k=>String(fd.get(k)||'').trim(),name=g('name').replace(/\s+/g,' ').slice(0,60);
    if(!name){toast('Dê um nome ao hábito');const el=f.querySelector('#f-name');el&&el.focus();return}
@@ -497,7 +552,7 @@ export function __init_eventos() {
    return}
   if(f.dataset.form==='quicktask'){
    const inp=f.querySelector('input'),v=inp.value.trim();if(!v)return;
-   const p=parseQuickTask(v,today()),due=p.due||(route()==='hoje'||ui.tf==='hoje'?today():'');
+   const p=parseQuickTask(v,today()),due=p.due||(route()==='hoje'?today():'');
    S.tasks.push({id:uid(),title:p.title,due,prio:p.prio,done:false});
    save('tasks');buzz(6);const fid=inp.id;render();
    if(p.due)toast(`Tarefa para ${fmtQuickDue(p.due)}.`);
@@ -541,6 +596,7 @@ export function __init_eventos() {
   clearFieldErr(e.target);
   const id=e.target.id;
   if(id==='ckq'){ck.i=0;ckRender(e.target.value);return}
+  if(id==='h-qtd'){habQtyInput(e.target);return}
   if(id==='hisq'){hFind(e.target);return}
   if(id==='f-name'&&e.target.closest('[data-form=habit],[data-form=deck]')){hPv(e.target.closest('form'));return}
   if(id==='cq'){ui.cq=e.target.value;ui.cn=100;renderPart(['#cres','#ccnt']);return}
@@ -551,7 +607,8 @@ export function __init_eventos() {
    const hint=document.querySelector(`[data-qthint="${id}"]`);
    if(hint){
     const p=parseQuickTask(e.target.value,today());
-    if(p.due){
+    if(id==='qt-main'){renderQuickPills(hint,p)}
+    else if(p.due){
      const pr=p.prio===1?' · prioridade alta':p.prio===3?' · prioridade baixa':'';
      hint.textContent=`Prazo: ${fmtQuickDue(p.due)}${pr}`;
      hint.hidden=false;
@@ -562,13 +619,19 @@ export function __init_eventos() {
   if(id==='f-desc'){const f=e.target.form,c=$('#f-cat');if(f&&f.dataset.new&&c&&!c.dataset.touched){const ty=(f.querySelector('input[name=type]:checked')||{}).value||'out';c.value=autoCat(e.target.value,ty);syncTxCatChips(c.value)}return}
   if(id==='nq'){ui.q=e.target.value;renderPart(['#nres']);return}
   if(id==='hm-input'){hmInputChange(e.target);return}
+  if(id==='hj-input'){hmSetRascunhoEntrada(e.target.value);hjSyncBarra(e.target);return}
   if(id==='ntitle'||id==='nbody'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;n[id==='ntitle'?'title':'body']=e.target.value;n.updated=Date.now();delete n.ex;clearTimeout(nT);nT=setTimeout(()=>save('notes'),400);
-   const li=document.querySelector(`.nitem[data-id="${n.id}"]`);if(li){li.querySelector('.ttl').textContent=(n.pinned?'★ ':'')+(n.title||'Sem título');const fl=li.querySelector('.fl');if(fl)fl.textContent=n.body.split('\n')[0]||'Vazia'}}
+   const li=document.querySelector(`.nitem[data-id="${n.id}"]`);if(li){li.querySelector('.ttl').textContent=n.title||'Sem título';const fl=li.querySelector('.fl');if(fl)fl.textContent=String(n.body||'').trim().replace(/\s+/g,' ').slice(0,160)||'Sem texto'}}
  });
  document.addEventListener('keydown',e=>{
   if(e.target.id==='f-amount'&&e.key==='Enter'&&e.target.closest('form[data-mod=tx]')){e.preventDefault();const desc=$('#f-desc');desc&&desc.focus();return}
   if(e.key==='Enter'&&e.target&&e.target.form&&e.target.form.dataset.form==='item')resetItemValidity(e.target.form);
   if(e.target.id==='hm-input'){hmKeyDown(e);return}
+  if(e.target.id==='hj-input'){
+   const mobile=matchMedia('(max-width: 760px)').matches||matchMedia('(pointer: coarse)').matches;
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!e.repeat&&!mobile){e.preventDefault();hmEnviarDaHoje(e.target.value)}
+   return;
+  }
   if(e.target.id!=='hisq'||e.key!=='Enter')return;
   e.preventDefault();
   const l=[...document.querySelectorAll('.hipk label')].find(x=>!x.hidden&&!x.closest('[hidden]'));
