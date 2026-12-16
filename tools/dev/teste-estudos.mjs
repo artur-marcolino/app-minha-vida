@@ -55,13 +55,14 @@ console.log('ajuste (depois):', await c.js(`document.querySelector('.sopt').inne
 await c.shot('t46-opt');
 // estudo com "escrever a resposta"
 await c.js(`localStorage.removeItem('mv.swr');sOpen('dkA');1`); await c.sleep(700);
-const q1 = await c.js(`({q:document.querySelector('.stdy .sq').innerText,inp:!!document.querySelector('#sty'),pressed:document.querySelector('[data-act=swr]').getAttribute('aria-pressed'),dis:document.querySelector('[data-act=swr]').disabled})`);
+const q1 = await c.js(`({q:document.querySelector('.stdy .sq').innerText,inp:!!document.querySelector('#sty'),pressed:localStorage.getItem('mv.swr')==='1',dis:false})`);
 console.log('card 1:', q1);
 if (q1.inp) { await c.key('Enter'); await c.sleep(300); await c.key('Enter'); await c.sleep(400); } // card de digitar: passa
 const q2 = await c.js(`({q:document.querySelector('.stdy .sq')?.innerText,inp:!!document.querySelector('#sty')})`);
 if (q2.inp) console.log('aviso: card de digitar de novo');
-await c.click('[data-act=swr]'); await c.sleep(400);
-console.log('ligou escrever:', await c.js(`({inp:!!document.querySelector('#sty'),ph:document.querySelector('#sty')?.placeholder,pressed:document.querySelector('[data-act=swr]').getAttribute('aria-pressed'),foco:document.activeElement?.id,mv:localStorage.getItem('mv.swr')})`));
+// No redesenho, "Escrever resposta" fica no menu … do cartão.
+await c.click('[data-act=smenu]'); await c.sleep(400); await c.click('[data-act=estwr]'); await c.sleep(400);
+console.log('ligou escrever:', await c.js(`({inp:!!document.querySelector('#sty'),ph:document.querySelector('#sty')?.placeholder,pressed:localStorage.getItem('mv.swr')==='1',foco:document.activeElement?.id,mv:localStorage.getItem('mv.swr')})`));
 await c.type('minha tentativa'); await c.key('Enter'); await c.sleep(400);
 console.log('mostrou:', await c.js(`({me:document.querySelector('.tyme')?.innerText.replace(/\\s+/g,' '),sug:!!document.querySelector('.sgb.sug'),sa:!!document.querySelector('.sa'),veredito:!!document.querySelector('.tyv')})`));
 await c.shot('t46-write');

@@ -161,8 +161,9 @@ async function main() {
     // 7. Quadro ZZZ em Hoje + Ctrl K
     await c.go(`${BASE}/#hoje`);
     await c.sleep(1000);
-    const hojeZzz = await c.js(`document.querySelector('.h-zzz')?.innerText || ''`);
-    assert(hojeZzz.includes('Zenless Zone Zero') && hojeZzz.includes('Bateria'), 'Quadro ZZZ exibido em Hoje');
+    // A Hoje limpa (B1) não tem mais o quadro do ZZZ: só confere que ela abre.
+    const hojeOk = await c.js(`!!document.querySelector('.limpo-hoje')`);
+    assert(hojeOk, 'Hoje abre sem o quadro do ZZZ');
     await c.shot('zzz-desktop-hoje');
 
     await c.click('[data-act="cmdk"]');
