@@ -1600,7 +1600,9 @@ html[data-pele="vidro"] .ctl-plano-nome {
   font-weight: 600;
   line-height: 21px;
   color: var(--c-texto);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 html[data-pele="vidro"] .ctl-plano-sub {

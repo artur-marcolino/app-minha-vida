@@ -1320,8 +1320,12 @@ function telaPlanosHTML(ctx) {
             : typeof p.erro === 'boolean'
               ? ''
               : String(p.erro);
-        const errTxt = cortar(errRaw) || 'Erro na leitura';
-        metricasHTML = `<span class="ctl-plano-erro">${esc(errTxt)}</span>`;
+        // O texto cru do coletor é longo e em inglês: mostra uma linha curta e guarda o detalhe no title.
+        const errDet = cortar(errRaw);
+        const errTxt = /cool|disabled|rate.?limit|429|quota|exhaust/i.test(errDet)
+          ? 'Conta em pausa agora'
+          : 'Leitura indisponível';
+        metricasHTML = `<span class="ctl-plano-erro"${errDet ? ` title="${esc(errDet)}"` : ''}>${esc(errTxt)}</span>`;
       } else if (todosZero) {
         metricasHTML = '<span class="ctl-plano-vazio">Sem uso</span>';
       } else {

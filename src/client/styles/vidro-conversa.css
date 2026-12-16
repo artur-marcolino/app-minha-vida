@@ -2633,3 +2633,15 @@ html[data-pele="vidro"] input.hm-busca-in#hm-hist-q {
   outline-offset: 2px;
   min-height: 44px;
 }
+
+/* Folha de Modelo: a regra geral dos diálogos (#layer .dlg > * { flex-shrink: 0 }) tem ID e
+   vencia o corpo da folha, que então não encolhia nem rolava: Permissão e Uso dos planos
+   ficavam abaixo da tela, fora do alcance do dedo. O corpo encolhe e a área interna rola. */
+html[data-pele="vidro"] #layer .dlg.hm-folha-modelo > #hm-models-body.hm-folha-inner {
+  flex-shrink: 1;
+  min-height: 0;
+}
+html[data-pele="vidro"] #layer .dlg.hm-folha-modelo .hm-folha-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

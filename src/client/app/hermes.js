@@ -1862,6 +1862,16 @@ export function hmOpenModelsSheet() {
     <div id="hm-models-body" class="hm-models-body hm-folha-inner">${modelsBodyHTML()}</div>
   `, 'Modelo', 'div', '', 'hm-models-dlg hm-folha-modelo');
   if (!hm.prefLoaded) hmLoadPrefs(true);
+  // Aberta pela Hoje, a Estela ainda pode não ter lido o uso: busca e atualiza só a linha
+  // "Uso dos planos", sem redesenhar a folha (isso perderia a rolagem e o foco).
+  hmFetchStatus({ silent: true }).then(() => {
+    const atual = $('#hm-models-body [data-act=hmplanosgo]');
+    if (!atual) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = modelsBodyHTML();
+    const novo = tmp.querySelector('[data-act=hmplanosgo]');
+    if (novo && novo.innerHTML !== atual.innerHTML) atual.innerHTML = novo.innerHTML;
+  }).catch(() => {});
 }
 
 export async function hmSetPref(prov, field, val) {
