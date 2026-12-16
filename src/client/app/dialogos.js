@@ -408,6 +408,7 @@ export function gavetaToolsHTML(showKbd=false){
   <button class="nv tool" type="button" data-act="cmdk">${ic('search')}<span class="lb">${showKbd?'Buscar':'Buscar ou criar'}</span>${kbd}</button>
   <button class="nv tool" type="button" data-act="import">${ic('imp')}<span class="lb">Importar extrato</span></button>
   <button class="nv tool" type="button" data-act="backup">${ic('bk')}<span class="lb">Backup e exportar</span></button>
+  <button class="nv tool" type="button" data-act="hmplanosgo">${ic('trend')}<span class="lb">Uso dos planos</span></button>
   <button class="nv tool" type="button" data-act="prefs">${ic('ajustes')}<span class="lb">Ajustes</span></button>
   ${MV.canInstall()?`<button class="nv tool" type="button" data-act="install">${ic('plus')}<span class="lb">Instalar app</span></button>`:''}
  </div>`;

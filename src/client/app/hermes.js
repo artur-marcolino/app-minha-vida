@@ -1372,6 +1372,7 @@ export function hmOpenAjustesSheet() {
   $('#layer').innerHTML = sheet(`
     <div id="hm-ajustes-body" class="hm-ajustes-body">
       <h2 class="hm-aj-ttl">Ajustes</h2>
+      <div class="hm-modelo-nav hm-aj-planos" role="group" aria-label="Planos de IA">${planosNavItemHTML()}</div>
       <section class="hm-aj-sec" aria-labelledby="hm-aj-voz">
         <h3 id="hm-aj-voz" class="hm-sec-rotulo">Voz</h3>
         <div class="hm-aj-card">
@@ -1780,16 +1781,7 @@ function modelsBodyHTML() {
             <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
           </span>
         </button>
-        <button type="button" class="hm-modelo-nav-item" data-act="hmplanosgo">
-          <span class="hm-modelo-nav-lb">Uso dos planos</span>
-          <span class="hm-modelo-nav-dir">
-            <span class="hm-mini-barras" aria-hidden="true">
-              ${uso5.bars.map(b => `<span class="hm-mini-barra"><span class="hm-mini-barra-fill hm-mb-${b}"></span></span>`).join('')}
-            </span>
-            <span class="hm-modelo-nav-pct num">${uso5.maxPct != null ? `${Math.round(uso5.maxPct)}%` : '—'}</span>
-            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
-          </span>
-        </button>
+        ${planosNavItemHTML(uso5)}
       </div>
     </div>`;
 }
@@ -1822,6 +1814,7 @@ export function hmIrPlanosDaFolha() {
     else location.hash = 'hermes';
     return;
   }
+  if (hm.tela === 'planos') { closeLayer(); return; }
   hmIrTela('planos');
 }
 
@@ -1852,6 +1845,20 @@ export async function hmLoadPrefs(force = false) {
   } finally {
     hm.prefLoading = false;
   }
+}
+
+// Linha "Uso dos planos" (folha Modelo e Ajustes): leva à tela Planos.
+function planosNavItemHTML(uso5 = usoPlanosResumo5h()) {
+  return `<button type="button" class="hm-modelo-nav-item" data-act="hmplanosgo">
+          <span class="hm-modelo-nav-lb">Uso dos planos</span>
+          <span class="hm-modelo-nav-dir">
+            <span class="hm-mini-barras" aria-hidden="true">
+              ${uso5.bars.map(b => `<span class="hm-mini-barra"><span class="hm-mini-barra-fill hm-mb-${b}"></span></span>`).join('')}
+            </span>
+            <span class="hm-modelo-nav-pct num">${uso5.maxPct != null ? `${Math.round(uso5.maxPct)}%` : '—'}</span>
+            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
+          </span>
+        </button>`;
 }
 
 export function hmOpenModelsSheet() {

@@ -2645,3 +2645,11 @@ html[data-pele="vidro"] #layer .dlg.hm-folha-modelo .hm-folha-scroll {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Ajustes da Estela: "Uso dos planos" no topo, no mesmo cartão das outras seções. */
+html[data-pele="vidro"] .hm-ajustes-body .hm-aj-planos {
+  padding: 0 10px;
+  border: 1px solid var(--hm-div);
+  border-radius: 16px;
+  background: var(--hm-vidro);
+}
