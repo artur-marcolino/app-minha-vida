@@ -1,0 +1,5878 @@
+/* ==========================================================================
+   Estela · Pele Vidro 2 — Conteúdo das Áreas
+   Escopado estritamente a html[data-pele="vidro"].
+   Cobre: Hoje, Agenda, Tarefas, Finanças, Notas, Hábitos, Estudos e ZZZ.
+   Não altera shell global, navegação, diálogos genéricos nem tokens em :root.
+   ========================================================================== */
+
+/* ==========================================================================
+   1. FUNDAÇÃO DE CONTEÚDO: TIPOGRAFIA, CONTROLES E CHECKS
+   ========================================================================== */
+
+/* Hierarquia tipográfica única em Geist (títulos, subtítulos, seções, itens e metadados) */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(h1, .ph h1, .ag-head h1, .fn-top h1) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: var(--lh-justo);
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  text-wrap: balance;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.sub, .limpo-sub, .hj-meta) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+  margin-top: 6px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cabeçalhos de seção em Geist 20/26 */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.hj-sec-h h2, .limpo-sec-h, .ch h2, .ch-t, .hab-h2, .est-h2, .zzz-h2, .zzz-sec-title) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) .limpo-sec-h.late {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) .ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 500;
+  line-height: var(--lh-ui);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) .meta {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.limpo-empty, .empty) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 21px;
+  font-variation-settings: normal;
+  color: var(--c-texto2);
+}
+
+/* Botões e ações nas áreas: alvo 48px, azul cobalto sólido no primário e toque vivo */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) :is(.btn, .limpo-act-btn) {
+  min-height: 48px;
+  border-radius: 12px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  color: var(--c-texto);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, #fff 12%, transparent);
+  transition: transform 120ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.sm {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.pri {
+  background: var(--v-azul, #2f56d9);
+  border-color: color-mix(in oklab, #fff 16%, transparent);
+  color: var(--v-sobre-azul, #ffffff);
+  font-weight: 600;
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.danger {
+  color: var(--c-atraso);
+  border-color: color-mix(in oklab, var(--c-atraso) 38%, var(--v-borda, var(--c-linha)));
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) :is(.btn, .limpo-act-btn):not([disabled]):active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) :is(.btn:not(.pri):not([disabled]), .limpo-act-btn):hover {
+    background: color-mix(in oklab, var(--c-texto) 7%, var(--v-painel, var(--c-sup)));
+    border-color: color-mix(in oklab, var(--c-texto) 18%, var(--v-borda, var(--c-linha)));
+  }
+
+  html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.pri:not([disabled]):hover {
+    background: var(--v-azul-hover, #3861e6);
+    border-color: color-mix(in oklab, #fff 20%, transparent);
+  }
+
+  html[data-pele="vidro"][data-theme="light"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd, .sdk) .btn.pri:not([disabled]):hover {
+    background: var(--v-azul-hover, #1c39a3);
+  }
+}
+
+/* Ações textuais (+ Compromisso, Abrir, Ver todos) em gelo no escuro e azul profundo no claro */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.hj-act, .ch .btn.sm, .limpo-text-btn) {
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--v-acao, #80cbeb);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  transition: transform 120ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.hj-act, .ch .btn.sm):active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page) :is(.hj-act, .ch .btn.sm):hover {
+    background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+    color: var(--v-acao, #80cbeb);
+  }
+}
+
+/* Campos de formulário dentro das áreas */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea) {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 12px;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy, .hdet, .invd) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--v-foco, rgba(128, 203, 235, 0.72));
+  outline-offset: 2px;
+  border-color: var(--v-acao-borda, var(--v-borda, var(--c-linha)));
+  box-shadow: none;
+}
+
+/* Foco visível em controles tocáveis das áreas */
+html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--v-foco, rgba(128, 203, 235, 0.72));
+  outline-offset: 2px;
+}
+
+/* Checks de tarefa e conta: alvo 48px, anel de alerta para urgência, verde ao concluir */
+html[data-pele="vidro"] .limpo-tela .ck-wrap {
+  width: 48px;
+  height: 48px;
+  margin: -6px 0 -6px -8px;
+}
+
+html[data-pele="vidro"] .limpo-tela .ck-ui {
+  width: 24px;
+  height: 24px;
+}
+
+html[data-pele="vidro"] .limpo-tela .ck-ui svg {
+  width: 24px;
+  height: 24px;
+}
+
+html[data-pele="vidro"] .limpo-tela .ck-ring {
+  stroke: color-mix(in oklab, var(--c-texto2) 78%, transparent);
+  stroke-width: 1.5;
+  transition: fill 200ms var(--ease-out), stroke 200ms var(--ease-out);
+}
+
+html[data-pele="vidro"] .limpo-tela .ck-tick {
+  stroke: var(--v-sobre-feito, #1b1404);
+  stroke-width: 2.1;
+}
+
+html[data-pele="vidro"] .limpo-tela :is(.es-tk-row.is-prio, .es-tk-row.is-late, .row-task:has(.prio-dot, .tk-due.late), .row-bill:has(.bl-st.late)):not(.done) .ck-ring {
+  stroke: var(--c-atraso);
+  stroke-width: 1.7;
+}
+
+html[data-pele="vidro"] .limpo-tela :is(.ck-wrap .ck:checked + .ck-ui, .row.done .ck-wrap .ck-ui) .ck-ring {
+  fill: var(--v-sucesso-fill, #f0c23a);
+  stroke: var(--v-sucesso-fill, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-tela .ck-wrap .ck:focus-visible + .ck-ui {
+  outline: 2px solid var(--v-foco, rgba(128, 203, 235, 0.72));
+  outline-offset: 3px;
+}
+
+html[data-pele="vidro"] .limpo-tela .row.done .ttl {
+  color: var(--c-texto2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--c-texto2) 60%, transparent);
+}
+
+/* Avisos e barras discretas */
+html[data-pele="vidro"] .limpo-tela :is(.limpo-banner, .gbar .warn) {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 16px;
+  box-shadow: var(--v-sombra, none);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .limpo-tela .gbar,
+html[data-pele="vidro"] .limpo-tela .gbar .btn.sm {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .limpo-tela .gbar .warn::before {
+  font-size: var(--tx-micro);
+  font-weight: 600;
+}
+
+/* Feedback de deslize sem interferir no gesto do JS */
+html[data-pele="vidro"] .limpo-tela .swbg {
+  background: color-mix(in oklab, var(--c-texto) 5%, var(--c-fundo));
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-tela .swbg.on-r {
+  background: color-mix(in oklab, var(--v-sucesso-fill, #f0c23a) 28%, var(--c-fundo));
+  color: var(--es-sucesso, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-tela .swbg.on-l {
+  background: color-mix(in oklab, var(--v-rubi, #e0283c) 26%, var(--c-fundo));
+  color: var(--c-atraso);
+}
+
+/* ==========================================================================
+   2. TELA HOJE (.limpo-hoje) — RETRATO MASCARADO, PRÓXIMO, TAREFAS, LINHA E PLANOS
+   ========================================================================== */
+
+html[data-pele="vidro"] .limpo-hoje {
+  gap: 22px;
+}
+
+/* Hero transparente com retrato suavemente mascarado nos 4 lados */
+html[data-pele="vidro"] .limpo-hoje .es-hero {
+  background: transparent;
+  min-height: 224px;
+  padding: 10px calc(20px + var(--sar)) 16px calc(20px + var(--sal));
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-art {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 6%, #000 76%, transparent 100%),
+    linear-gradient(to right, transparent 0%, transparent 16%, #000 46%, #000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 6%, #000 76%, transparent 100%),
+    linear-gradient(to right, transparent 0%, transparent 16%, #000 46%, #000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-art::after {
+  content: none;
+  display: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-art {
+  object-fit: cover;
+  object-position: 74% 34%;
+  opacity: 0.94;
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-hoje .es-art {
+  opacity: 0.96;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-copy {
+  max-width: 62%;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-brand {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  margin-bottom: 14px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-brand .marca-est {
+  color: var(--v-prata, #e4ecf7);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero h1 {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: var(--lh-justo);
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-hero-date {
+  margin: 0 0 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-dt-d {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* CTA "Falar com a Estela" em pílula de vidro (chrome destacado) */
+html[data-pele="vidro"] .limpo-hoje .es-cta {
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 20%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-cta svg {
+  stroke: var(--v-acao, #80cbeb);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-hoje .es-cta:hover {
+    border-color: var(--v-acao-borda, var(--v-borda, var(--c-linha)));
+    background: color-mix(in oklab, var(--c-texto) 5%, var(--v-vidro, var(--c-sup)));
+  }
+}
+
+/* Cartão Próximo Compromisso: vidro com horário tabular em Geist, pílula azul/gelo e CTA azul sólido */
+html[data-pele="vidro"] .limpo-hoje .es-next {
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 20%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  padding: 20px;
+  gap: 14px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-k {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-time {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: var(--lh-justo);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-time.is-ad {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-end {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-pill {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  color: var(--v-acao, #80cbeb);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-hoje .es-next-pill {
+  background: var(--v-acao-suave, rgba(37, 72, 196, 0.09));
+  border-color: var(--v-acao-borda, rgba(37, 72, 196, 0.24));
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  font-weight: 600;
+  line-height: 1.333;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-sub {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-next-btn {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+  transition: transform 120ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-hoje .es-next-btn:hover {
+    filter: none;
+    background: var(--v-azul-hover, #3861e6);
+  }
+
+  html[data-pele="vidro"][data-theme="light"] .limpo-hoje .es-next-btn:hover {
+    background: var(--v-azul-hover, #1c39a3);
+  }
+}
+
+/* Tarefas de hoje: painel unificado translúcido (sem caixas aninhadas e sem blur na lista) */
+html[data-pele="vidro"] .limpo-hoje .es-late-link {
+  min-height: 48px;
+  color: var(--c-atraso);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-sec-cnt,
+html[data-pele="vidro"] .limpo-hoje .es-ag-cnt {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-sub-h {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .sw {
+  margin-inline: 0;
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-div-list > * + * {
+  border-top: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-row {
+  min-height: 60px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-row .ttl {
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-sub,
+html[data-pele="vidro"] .limpo-hoje .es-tk-st {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-sub.is-warn,
+html[data-pele="vidro"] .limpo-hoje .es-tk-st.is-late {
+  color: var(--c-atraso);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-st.is-done {
+  color: var(--es-sucesso, #f0c23a);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tk-empty {
+  margin: 0;
+  padding: 18px 16px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .hj-qa {
+  margin: 0;
+  padding: 2px 14px 2px 8px;
+  min-height: 52px;
+  border-top: 1px solid var(--v-borda, var(--c-linha));
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .hj-qa-btn {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .hj-qa input[type="text"] {
+  background: transparent;
+  border: 0;
+  min-height: 48px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .hj-qa input[type="text"]:focus-visible {
+  outline: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .hj-qa:focus-within {
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tasks-panel .qt-hint {
+  padding: 0 16px 10px;
+}
+
+/* Revisão de hoje (Estudos) no Hoje */
+html[data-pele="vidro"] .limpo-hoje .es-rev {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-rev-ic {
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-rev-ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-rev-sub,
+html[data-pele="vidro"] .limpo-hoje .es-rev-u,
+html[data-pele="vidro"] .limpo-hoje .es-rev-ok {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-rev-n {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-rev-link {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--v-acao, #80cbeb);
+}
+
+/* Agenda do dia (linha do tempo preservada com horários tabulares em Geist e destaque no próximo) */
+html[data-pele="vidro"] .limpo-hoje .es-tl {
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-item {
+  grid-template-columns: 52px 18px minmax(0, 1fr);
+  gap: 0 10px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-t {
+  padding-top: 14px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-item.is-up .es-tl-t {
+  color: var(--v-acao, #80cbeb);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-t small {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+  opacity: 0.85;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-rail::before {
+  width: 1.5px;
+  background: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 18px;
+  background: var(--c-texto2);
+  border: 2px solid var(--c-fundo);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-item.is-up .es-tl-dot {
+  background: var(--v-acao, #80cbeb);
+  border-color: var(--c-fundo);
+  box-shadow: 0 0 0 3px var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-card {
+  min-height: 58px;
+  padding: 12px 15px;
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 14%, var(--v-borda, var(--c-linha)));
+  border-radius: 16px;
+  background: var(--v-painel, var(--c-sup));
+  box-shadow: var(--v-sombra, none);
+  transition: transform 120ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-item.is-up .es-tl-card {
+  margin: 0;
+  padding: 13px 16px;
+  border-radius: 18px;
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  background: color-mix(in oklab, var(--v-azul, #2f56d9) 10%, var(--v-painel, var(--c-sup)));
+}
+
+html[data-pele="vidro"] .limpo-hoje button.es-tl-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-hoje button.es-tl-card:hover {
+    background: color-mix(in oklab, var(--c-texto) 5%, var(--v-painel, var(--c-sup)));
+    border-radius: 16px;
+  }
+  html[data-pele="vidro"] .limpo-hoje .es-tl-item.is-up button.es-tl-card:hover {
+    border-radius: 18px;
+    border-color: color-mix(in oklab, var(--v-acao, #80cbeb) 62%, var(--v-borda, var(--c-linha)));
+  }
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-card .ttl {
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-in {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-hoje .es-tl-in {
+  background: var(--v-acao-suave, rgba(37, 72, 196, 0.09));
+}
+
+html[data-pele="vidro"] .limpo-hoje .es-tl-meta {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-nd-when {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Seções secundárias (.hj-more) e faixa de Planos de IA (#hm-today-card) no Hoje */
+html[data-pele="vidro"] .limpo-hoje .hj-more {
+  border-top-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-more > .card,
+html[data-pele="vidro"] .limpo-hoje #hm-today-card {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 14%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  padding: 16px 18px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-fk,
+html[data-pele="vidro"] .limpo-hoje .hj-pin-body,
+html[data-pele="vidro"] .limpo-hoje .h-zzz .fig .k,
+html[data-pele="vidro"] .limpo-hoje .hm-today-ren,
+html[data-pele="vidro"] .limpo-hoje .hm-today-foot,
+html[data-pele="vidro"] .limpo-hoje .hm-today-err {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-fv,
+html[data-pele="vidro"] .limpo-hoje .h-zzz .fig .v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-today-row {
+  padding: 10px 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-today-row + .hm-today-row {
+  border-top: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-today-nm {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-today-pct {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-today-bar {
+  height: 5px;
+  background: color-mix(in oklab, var(--c-texto) 10%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-bar-f.hm-lv-ok {
+  background: var(--es-sucesso, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-bar-f.hm-lv-warn {
+  background: var(--v-ouro-vivo, var(--v-ouro, #f0c23a));
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-bar-f.hm-lv-high {
+  background: var(--c-atraso);
+}
+
+/* Coluna da Estela no desktop (>= 1100px): preserva grid, áreas nomeadas e hero enxuto */
+@media (min-width: 1100px) {
+  html[data-pele="vidro"] .limpo-hoje .es-hero {
+    min-height: 0;
+    padding: 4px 0 20px;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-hero-copy {
+    max-width: none;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside {
+    border-left-color: var(--v-borda, var(--c-linha));
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-card {
+    background: var(--v-painel, var(--c-sup));
+    border: 1px solid var(--v-borda, var(--c-linha));
+    border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+    border-radius: var(--v-raio, 20px);
+    box-shadow: var(--v-sombra, none);
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-hero {
+    background: transparent;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-art {
+    -webkit-mask-image:
+      linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%),
+      linear-gradient(to right, transparent 0%, transparent 14%, #000 44%, #000 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%),
+      linear-gradient(to right, transparent 0%, transparent 14%, #000 44%, #000 100%);
+    mask-composite: intersect;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-art::after {
+    content: none;
+    display: none;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-nm {
+    font-family: var(--tx-ui);
+    font-size: var(--tx-secao);
+    line-height: 1.3;
+    font-weight: 500;
+    font-variation-settings: normal;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-sub {
+    font-family: var(--tx-ui);
+    font-size: var(--tx-legenda);
+    line-height: 18px;
+    letter-spacing: 0;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-lead {
+    font-family: var(--tx-ui);
+    font-size: var(--tx-destaque);
+    line-height: 1.333;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    font-variation-settings: normal;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-lead em {
+    font-style: normal;
+    color: var(--v-acao, #80cbeb);
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-note,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-link {
+    font-family: var(--tx-ui);
+    font-size: var(--tx-apoio);
+    line-height: 21px;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-cta {
+    min-height: 48px;
+    border-radius: 12px;
+    background: var(--v-azul, #2f56d9);
+    color: var(--v-sobre-azul, #ffffff);
+    font-family: var(--tx-ui);
+    font-size: var(--tx-apoio);
+    line-height: var(--lh-ui);
+    font-weight: 600;
+    box-shadow: 0 2px 6px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-aside-link {
+    min-height: 48px;
+    border-top-color: var(--v-borda, var(--c-linha));
+  }
+}
+
+/* ==========================================================================
+   3. TELA AGENDA (.limpo-agenda) — CABEÇALHO, SEMANA/MÊS, BLOCO DO DIA E 14 DIAS
+   ========================================================================== */
+
+html[data-pele="vidro"] .limpo-agenda .ag-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-cal-col,
+html[data-pele="vidro"] .limpo-agenda .ag-main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-cal-col {
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-main-col {
+  gap: 20px;
+}
+
+/* Cabeçalho de uma linha */
+html[data-pele="vidro"] .limpo-agenda .ag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 4px 6px;
+  min-height: 44px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-ttl .ag-ano {
+  font-weight: 400;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: var(--v-raio-ctrl);
+  background: transparent;
+  color: var(--c-texto);
+  transition: color 180ms var(--v-ease), background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: var(--c-texto2);
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-btn:active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-bar-dir {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: -10px;
+  flex-shrink: 0;
+}
+
+/* Selo compacto do Google Agenda */
+html[data-pele="vidro"] .limpo-agenda .ag-g-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  transition: transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-btn:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--c-texto2);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-acao);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-selo.is-err {
+  background: var(--v-ouro-suave);
+  border-color: var(--v-ouro-borda);
+  color: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-selo.is-err .ag-g-dot {
+  background: var(--v-ouro-vivo);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-g-selo.is-ask {
+  background: var(--v-acao-suave);
+  border-color: var(--v-acao-borda);
+  color: var(--v-acao);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-hoje-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--v-raio-ctrl);
+  background: transparent;
+  color: var(--v-acao);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-hoje-btn:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-setas {
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-seta {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  color: var(--c-texto2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-seta svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-seta:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .ag-mes-btn:hover,
+  html[data-pele="vidro"] .limpo-agenda .ag-seta:hover {
+    background: var(--v-hover);
+    color: var(--c-texto);
+  }
+  html[data-pele="vidro"] .limpo-agenda .ag-hoje-btn:hover {
+    background: var(--v-acao-suave);
+  }
+}
+
+/* Marcas semânticas (ponto azul-gelo = compromisso, anel prata = tarefa, traço ouro = conta) */
+html[data-pele="vidro"] .limpo-agenda .ag-mks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 8px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mk-ev {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-acao);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mk-tk {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--v-raio-pilula);
+  border: 1.4px solid color-mix(in oklab, var(--v-prata) 82%, transparent);
+  background: transparent;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-agenda .ag-mk-tk {
+  border-color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mk-bl {
+  width: 8px;
+  height: 2px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-ouro-vivo);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.sel .ag-mk-ev {
+  background: #8fd8f7;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.sel .ag-mk-tk {
+  border-color: rgba(255, 255, 255, 0.92);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.sel .ag-mk-bl {
+  background: #f0c23a;
+}
+
+/* Faixa semanal de 7 dias */
+html[data-pele="vidro"] .limpo-agenda .ag-wk {
+  order: 0;
+  grid-column: auto;
+  grid-row: auto;
+  margin: 0;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--v-raio);
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday {
+  min-height: 54px;
+  height: auto;
+  padding: 6px 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  color: var(--c-texto2);
+  transition: transform 120ms var(--v-ease), background-color 180ms var(--v-ease), color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday .ag-wd {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday .ag-wn {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .day.ag-wday:not(.sel):hover {
+    background: var(--v-hover);
+  }
+  html[data-pele="vidro"] .limpo-agenda .day.ag-wday:not(.sel):hover .ag-wn {
+    background: transparent;
+  }
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today:not(.sel) {
+  background: var(--v-acao-suave);
+  box-shadow: inset 0 0 0 1px var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today:not(.sel) .ag-wd,
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today:not(.sel) .ag-wn {
+  color: var(--v-acao);
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.sel,
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.sel:hover,
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today.sel {
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--v-azul) 38%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.sel .ag-wd,
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today.sel .ag-wd {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.sel .ag-wn,
+html[data-pele="vidro"] .limpo-agenda .day.ag-wday.today.sel .ag-wn {
+  color: var(--v-sobre-azul);
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+/* Linha fina: legenda + puxador Mês / Recolher */
+html[data-pele="vidro"] .limpo-agenda .ag-leg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 2px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-leg {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-leg-it {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-tog {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 4px 0 10px;
+  margin: -4px -4px -4px 0;
+  border: 0;
+  border-radius: var(--v-raio-ctrl);
+  background: transparent;
+  color: var(--v-acao);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-tog svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-tog[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-tog:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .ag-tog:hover {
+    background: var(--v-acao-suave);
+  }
+}
+
+/* Seletor compacto de meses e anos */
+html[data-pele="vidro"] .limpo-agenda .ag-picker {
+  padding: 8px 10px 10px;
+  border-radius: var(--v-raio);
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-ano {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-y {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-meses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-m {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--v-raio-ctrl);
+  background: transparent;
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 180ms var(--v-ease), color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-m:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-m.is-now:not(.is-cur) {
+  background: var(--v-acao-suave);
+  color: var(--v-acao);
+  box-shadow: inset 0 0 0 1px var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-pk-m.is-cur {
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .ag-pk-m:not(.is-cur):hover {
+    background: var(--v-hover);
+  }
+}
+
+/* Grade do mês expandido (6 linhas fixas, altura estável) */
+html[data-pele="vidro"] .limpo-agenda .ag-mes-box {
+  padding: 8px 6px 6px;
+  border-radius: var(--v-raio);
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-head {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-head span {
+  text-align: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-mes-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, 46px);
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel {
+  min-height: 44px;
+  height: 46px;
+  padding: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  transition: transform 120ms var(--v-ease), background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel .ag-cn {
+  align-self: center;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.out {
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.out:not(.sel) .ag-cn,
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.out:not(.sel) .ag-mks {
+  opacity: 0.42;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.out:not(.sel) .ag-cn {
+  color: var(--c-texto3);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .day.ag-cel:not(.sel):hover {
+    background: var(--v-hover);
+  }
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.today:not(.sel) {
+  background: var(--v-acao-suave);
+  box-shadow: inset 0 0 0 1.5px var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.today:not(.sel) .ag-cn {
+  color: var(--v-acao);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.sel,
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.sel:hover {
+  background: var(--v-azul);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--v-azul) 36%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.today.sel {
+  background: var(--v-azul);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 2px 10px color-mix(in oklab, var(--v-azul) 36%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.sel .ag-cn,
+html[data-pele="vidro"] .limpo-agenda .day.ag-cel.today.sel .ag-cn {
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Bloco do dia (.daypanel.ag-dia) — superfície própria claramente separada */
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia {
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  border-radius: var(--v-raio);
+  padding: 16px;
+  box-shadow: var(--v-sombra);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--c-texto);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-res {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-prox {
+  margin: 0;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--v-divisoria);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-prox strong {
+  color: var(--c-texto);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-dia-prox .ag-em {
+  color: var(--v-acao);
+  font-weight: 500;
+}
+
+/* Sem horário: tarefas, contas e eventos de dia todo */
+html[data-pele="vidro"] .limpo-agenda .ag-sem-hora {
+  padding-top: 8px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-sub-h {
+  margin: 0 0 2px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .limpo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .limpo-list > .sw {
+  margin-inline: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .limpo-list > .sw > .row {
+  min-height: 44px;
+  padding: 4px 0;
+  gap: 8px;
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: -4px 0 -4px -10px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ck-ui,
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ck-ui svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .row .ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .row-task .tk-due {
+  font-size: var(--tx-micro);
+  line-height: 16px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .row-bill .money {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  color: var(--v-ouro);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .row-bill.done .money {
+  color: var(--c-texto3);
+  text-decoration: line-through;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-list {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--v-divisoria);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-row.pend {
+  opacity: 0.6;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-tag {
+  width: 44px;
+  flex-shrink: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--v-acao);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-ttl {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-meta {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-ad-meta::before {
+  content: "\00a0·\00a0";
+  color: var(--c-texto3);
+}
+
+/* Linha do tempo compacta dentro do bloco do dia */
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--v-divisoria);
+  background: transparent;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li:has(+ li.tl-now) {
+  border-bottom: 0;
+}
+
+/* Passado apagado em relação ao marcador Agora (no conteúdo interno para preservar a animação da linha) */
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl:has(> li.tl-now) > li > :is(.t, .link, .tl-static) {
+  opacity: 0.55;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl:has(> li.tl-now) > li.tl-now ~ li > :is(.t, .link, .tl-static) {
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li.pend {
+  opacity: 0.6;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li.tl-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 2px 0;
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .tl-now-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-rubi);
+  box-shadow: 0 0 0 3px var(--v-erro-suave);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-agenda .tl-now-txt {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-atraso);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .tl-now-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, color-mix(in oklab, var(--v-rubi) 68%, transparent), color-mix(in oklab, var(--v-rubi) 12%, transparent));
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl .t {
+  display: block;
+  padding: 0;
+  text-align: left;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl .t.ad {
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl .t.now {
+  color: var(--v-acao);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  align-items: baseline;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) .ttl {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) .meta {
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) .meta::before {
+  content: "\00a0·\00a0";
+  color: var(--c-texto3);
+}
+
+/* Próximo compromisso em destaque: filete azul de 2px e fundo --v-acao-suave */
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li:has(.t.now) {
+  position: relative;
+  margin: 3px -8px;
+  padding: 0 8px 0 10px;
+  border-bottom: 0;
+  border-radius: 10px;
+  background: var(--v-acao-suave);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li:has(.t.now)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--v-azul-hover);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-agenda .daypanel.ag-dia .tl > li:has(.t.now)::before {
+  background: var(--v-azul);
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li:has(.t.now) > :is(.link, .tl-static) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li:not(.tl-now):not(:has(.t.now)):hover,
+  html[data-pele="vidro"] .limpo-agenda .ag-ad-row:not(.is-static):hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .limpo-empty {
+  margin: 8px 0 4px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 21px;
+  color: var(--c-texto2);
+}
+
+/* Ação "+ Marcar em <dia curto>" sem cartão */
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px;
+  margin: 4px 0 -4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--v-acao);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  transition: background-color 180ms var(--v-ease), color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ag-add svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ag-add:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .ag-add:hover {
+    background: var(--v-acao-suave);
+    color: var(--v-acao);
+  }
+}
+
+/* Seção "Próximas duas semanas" */
+html[data-pele="vidro"] .limpo-agenda .ag-prox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-cab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-cab h2 {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-cnt {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto3);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-dia {
+  margin-top: 4px;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-dia-h {
+  margin: 0 0 2px;
+  padding: 0 2px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-list {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--v-divisoria);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--c-texto);
+  transition: background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-row.pend {
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-agenda .ag-prox-row:not(.is-static):hover {
+    background: var(--v-suave);
+  }
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-t {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-t.ad {
+  font-size: var(--tx-micro);
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-body {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-ttl {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-det {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-det::before {
+  content: "\00a0·\00a0";
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-empty {
+  margin: 4px 2px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 21px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-agenda .ag-prox-nota {
+  margin: 8px 2px 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--c-texto3);
+}
+
+/* Desktop (>= 1100px): mês sempre aberto + legenda à esquerda, dia + próximas 2 semanas à direita */
+@media (min-width: 1100px) {
+  html[data-pele="vidro"] .limpo-agenda {
+    max-width: 1060px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-layout {
+    display: grid;
+    grid-template-columns: 356px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-cal-col {
+    position: sticky;
+    top: 16px;
+    gap: 8px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-tog {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   4. TELA TAREFAS (.limpo-tarefas) — FILTRO VIDRO, CONTADOR, GRUPOS E CHECKS
+   ========================================================================== */
+
+/* Controle segmentado de filtro em vidro com raios concêntricos (16px / 12px) */
+html[data-pele="vidro"] .limpo-tarefas .tk-filters {
+  padding: 4px;
+  gap: 4px;
+  border-radius: 16px;
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 18%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .limpo-pill {
+  min-height: 48px;
+  border-radius: 12px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .limpo-pill[aria-pressed="true"] {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+}
+
+/* Entrada rápida de nova tarefa */
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-box {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: 16px;
+  padding: 4px 4px 4px 16px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-box:focus-within {
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  box-shadow: 0 0 0 2px var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"] {
+  min-height: 48px;
+  background: transparent;
+  border: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"]:focus-visible {
+  outline: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+/* Grupos de tarefas: cada prazo em painel limpo com faixa de cabeçalho sutil */
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec {
+  margin-top: 18px;
+  padding: 0;
+  border-radius: var(--v-raio, 20px);
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .limpo-sec-h {
+  margin: 0;
+  padding: 11px 16px 9px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 1.333;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+  border-bottom: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) {
+  padding: 0;
+  border-color: var(--v-erro-borda, rgba(255, 107, 124, 0.36));
+  background: color-mix(in oklab, var(--v-rubi, #e0283c) 6%, var(--v-painel, var(--c-sup)));
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .limpo-sec-h.late {
+  background: var(--v-erro-suave, rgba(224, 40, 60, 0.16));
+  border-bottom-color: var(--v-erro-borda, rgba(255, 107, 124, 0.36));
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw {
+  margin-inline: 0;
+  border-bottom: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw:last-child {
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw > .row-task,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw > .row-task {
+  min-height: 60px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .prio-dot {
+  background: var(--v-rubi, #e0283c);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-due {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-due.late {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  background: var(--v-erro-suave, rgba(224, 40, 60, 0.16));
+  border: 1px solid var(--v-erro-borda, rgba(255, 107, 124, 0.36));
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-tarefas :is(.qt-hint, .swipe-hint) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-tarefas .tk-due.late {
+  background: var(--v-erro-suave, rgba(194, 29, 50, 0.09));
+}
+
+/* ==========================================================================
+   5. TELA FINANÇAS (.limpo-financas) — SALDO EM VIDRO, COMPOSIÇÃO E EXTRATO
+   ========================================================================== */
+
+html[data-pele="vidro"] .limpo-financas .fn-ic-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ic-btn[aria-pressed="true"] {
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  color: var(--v-acao, #80cbeb);
+}
+
+/* Cartão principal do mês em vidro */
+html[data-pele="vidro"] .limpo-financas .fn-hero {
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 20%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  padding: 20px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-mname {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-big {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: var(--lh-justo);
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-big-sub {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+/* Barra de composição: vermelho = gastos, amarelo = contas, verde = livre */
+html[data-pele="vidro"] .limpo-financas .fn-bar {
+  height: 8px;
+  gap: 4px;
+  background: color-mix(in oklab, var(--c-texto) 8%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-b-out {
+  background: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-b-pend {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-b-free {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-tri {
+  border-top-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-k::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-stat:nth-child(1) .fn-k::before {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-stat:nth-child(2) .fn-k::before {
+  background: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-stat:nth-child(3) .fn-k::before {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-financas:not(.is-hidden) .fn-tri .fn-stat:first-child .fn-v {
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-financas:not(.is-hidden) .fn-tri .fn-stat:last-child .fn-v {
+  color: var(--c-texto);
+}
+
+/* Extrato por dia em painéis limpos com faixa de data integrada e valores tabulares em Geist */
+html[data-pele="vidro"] .limpo-financas .fn-day {
+  margin-top: 14px;
+  border-radius: var(--v-raio, 20px);
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 14%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-day-h {
+  margin: 0;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 0;
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-day .limpo-list > .sw {
+  margin-inline: 0;
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-day .row-tx {
+  min-height: 58px;
+  padding: 10px 16px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec > .limpo-list {
+  border-radius: var(--v-raio, 20px);
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec > .limpo-list > .sw {
+  margin-inline: 0;
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec > .limpo-list > .sw > .row {
+  padding: 10px 16px 10px 10px;
+}
+
+html[data-pele="vidro"] .limpo-financas .money {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-financas:not(.is-hidden) .money.tx-in {
+  color: var(--es-sucesso, #f0c23a);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-bars .bar,
+html[data-pele="vidro"] .limpo-financas .fn-cat-nm {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-bars .money,
+html[data-pele="vidro"] .limpo-financas .fn-note,
+html[data-pele="vidro"] .limpo-financas .bill-sub,
+html[data-pele="vidro"] .limpo-financas .fig .k {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-tr {
+  background: color-mix(in oklab, var(--c-texto) 8%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-tr i {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .limpo-financas .figs {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-financas .fig .v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-financas .acc .k,
+html[data-pele="vidro"] .limpo-financas .acc .v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: 24px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-financas .acc .v {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .limpo-financas .acc {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+/* Detalhe de investimento (.invd) */
+html[data-pele="vidro"] .invd .seg {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .invd .seg button[aria-pressed="true"] {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .invd .meta.tip {
+  background: color-mix(in oklab, var(--v-azul, #2f56d9) 10%, var(--v-painel, var(--c-sup)));
+  border-color: var(--v-acao-borda, var(--v-borda, var(--c-linha)));
+}
+
+/* ==========================================================================
+   6. ACABAMENTO: NOTAS, HÁBITOS, ESTUDOS E ZZZ
+   ========================================================================== */
+
+/* --- Notas (.limpo-notas) --- */
+html[data-pele="vidro"] .limpo-notas .nt-search {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 16px;
+  min-height: 48px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-search:focus-within {
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  box-shadow: 0 0 0 2px var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-search input[type="search"]:focus-visible {
+  outline: none;
+}
+
+html[data-pele="vidro"] .limpo-notas .ngroups .chip {
+  min-height: 44px;
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .limpo-notas .ngroups .chip[aria-pressed="true"] {
+  background: var(--v-azul, #2f56d9);
+  border-color: transparent;
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .limpo-notas .ngroups .chip[aria-pressed="true"] .n {
+  color: color-mix(in oklab, var(--v-sobre-azul, #ffffff) 82%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-notas .nghead b {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] .limpo-notas .nitem {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .limpo-notas .nitem .ttl {
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-prev {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .limpo-notas :is(.nt-meta, .nt-saved, .nt-ed-meta, .nt-ed-date) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .limpo-notas .nitem:has(.nt-pin-mark) {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda-topo, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .limpo-notas .nitem:has(.nt-pin-mark) .ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 1.333;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .limpo-notas .editor .title {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .limpo-notas .editor textarea {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-leitura);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .limpo-notas .gsel select {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .limpo-notas .gsel select {
+    font-size: var(--tx-legenda);
+  }
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-pin-mark {
+  color: var(--v-ouro-vivo, var(--v-ouro, #f0c23a));
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-ic-btn {
+  width: 48px;
+  height: 48px;
+}
+
+html[data-pele="vidro"] .limpo-notas .nt-ic-btn.on {
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  color: var(--v-ouro-vivo, var(--v-ouro, #f0c23a));
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .limpo-notas .nt-editor {
+    background: var(--v-painel, var(--c-sup));
+    border: 1px solid var(--v-borda, var(--c-linha));
+    border-radius: var(--v-raio, 20px);
+    box-shadow: var(--v-sombra, none);
+  }
+
+  html[data-pele="vidro"] .limpo-notas .nitem[aria-current="true"] {
+    background: var(--v-painel, var(--c-sup));
+    border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+    box-shadow: inset 3px 0 0 var(--v-azul, #2f56d9);
+  }
+}
+
+/* --- Hábitos (.hab-page, .hdet) --- */
+html[data-pele="vidro"] .hab-page :is(.hab-empty, .hab-week, .hab-more) {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hab-page .hab-empty-t {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+html[data-pele="vidro"] .hab-page .hab-empty .chip {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-empty .btn.hab-outline {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .hab-page .hlist h3.hgrp {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hab-page .hck {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hab-page .hck .ttl {
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hab-page .hck .meta {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hab-page .wkn .ttl {
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hab-page .wkc {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-more > summary > span:first-child {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] :is(.hab-page, .est-page, .hdet, .invd) :is(.wdr, .chart .ctip b, .hstat, .hmo, .hwd, .hleg, .hls, .htip) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] :is(.hab-page, .est-page, .hdet, .invd) :is(.wdr b, .wdr.today .k, .chart .cv, .chart .ctip b, .ring b, .hstat b, .htips b, .hpl b, .wkt.ok) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hab-page .h-dots i.on {
+  background: var(--v-acao, #80cbeb);
+  border-color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hab-page .h-dots i.on.gold,
+html[data-pele="vidro"] .hab-page .hck .hbar.on i {
+  background: var(--es-sucesso, #f0c23a);
+  border-color: var(--es-sucesso, #f0c23a);
+}
+
+html[data-pele="vidro"] .hab-page .hck .hbar {
+  background: color-mix(in oklab, var(--c-texto) 9%, transparent);
+}
+
+html[data-pele="vidro"] .hab-page .hck .hbar i {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hab-page .h-step {
+  width: 48px;
+  height: 48px;
+  background: var(--v-painel, var(--c-sup));
+  border-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hab-page .hck .hq-bool.on::before {
+  background: var(--v-sucesso-fill, #f0c23a);
+  border-color: var(--v-sucesso-fill, #f0c23a);
+}
+
+html[data-pele="vidro"] .hab-page .hck .hq-bool .h-chk-ic {
+  color: var(--v-sobre-feito, #1b1404);
+}
+
+html[data-pele="vidro"] .hab-page .wkc.today {
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  color: var(--v-acao, #80cbeb);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell::before {
+  border-color: var(--v-borda, var(--c-linha));
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.on.today::before {
+  background: var(--v-sucesso-fill, #f0c23a);
+  border-color: var(--v-sucesso-fill, #f0c23a);
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.on.today::after {
+  border-color: var(--v-sobre-feito, #1b1404);
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.today:not(.on)::before {
+  border-color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hdet .hcal button.on {
+  background: var(--v-sucesso-fill, #f0c23a);
+  color: var(--v-sobre-feito, #1b1404);
+}
+
+html[data-pele="vidro"] .hdet .hcal button.today {
+  box-shadow: inset 0 0 0 1.8px var(--v-acao, #80cbeb);
+}
+
+/* --- Estudos (.est-page, .stdy, .sdk) --- */
+html[data-pele="vidro"] .est-page .est-empty-t {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+html[data-pele="vidro"] .est-page .snew-txt h2 {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] .est-page .snew code {
+  font-family: var(--tx-mono);
+  font-size: var(--tx-legenda);
+}
+
+html[data-pele="vidro"] .est-page .stabs {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .est-page .stabs button {
+  min-height: 48px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .est-page .stabs button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .est-page .stabs .of {
+  font-size: var(--tx-legenda);
+}
+
+html[data-pele="vidro"] .est-page .stabs .seg-pill {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .est-page :is(.est-empty, .est-hero, .card.sst) {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .est-page .est-hero-n,
+html[data-pele="vidro"] .sbig b {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .sbig b {
+  color: var(--c);
+}
+
+html[data-pele="vidro"] .est-page .est-hero .btn,
+html[data-pele="vidro"] .est-page .est-empty .snew-acts [data-act="sdeck"] {
+  background: var(--v-azul, #2f56d9);
+  border-color: transparent;
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .est-page .dks {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .est-page .dkr {
+  padding: 13px 16px;
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .est-page .dkr:hover {
+    border-radius: 0;
+    padding-inline: 16px;
+    margin-inline: 0;
+    background: color-mix(in oklab, var(--c-texto) 5%, transparent);
+  }
+}
+
+html[data-pele="vidro"] .est-page .est-dk-btn {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .est-page .est-dk-btn:not([disabled]) {
+  min-height: 44px;
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  color: var(--v-acao, #80cbeb);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .est-page .est-dk-btn:not([disabled]):hover {
+    background: var(--v-azul, #2f56d9);
+    border-color: transparent;
+    color: var(--v-sobre-azul, #ffffff);
+  }
+}
+
+html[data-pele="vidro"] .est-cards-panel .cflt .chip,
+html[data-pele="vidro"] .est-stats-panel .sflt .seg button {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .est-cards-panel .cflt .chip[aria-pressed="true"],
+html[data-pele="vidro"] .est-stats-panel .sflt .seg button[aria-pressed="true"] {
+  background: var(--v-azul, #2f56d9);
+  border-color: transparent;
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .est-stats-panel .fig .v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] :is(.est-stats-panel, .hab-page, .hdet, .stdy) .fig .v .of {
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .est-page :is(.sleg b, .sdkr b, .sdl, .snew-pts b, .scnt) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .stdy .sprog i {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .stdy .sstep,
+html[data-pele="vidro"] .stdy .sttl b,
+html[data-pele="vidro"] .stdy .sttl .scnt,
+html[data-pele="vidro"] .stdy .sx,
+html[data-pele="vidro"] .stdy .tyl,
+html[data-pele="vidro"] .stdy .tyv,
+html[data-pele="vidro"] .stdy .sgb .iv {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .stdy :is(.sttl b, .sttl .scnt, .tyv, .tyok) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .stdy .sface {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  border-radius: 24px;
+  box-shadow: var(--v-sombra, none);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+}
+
+html[data-pele="vidro"] .stdy .sface code {
+  font-family: var(--tx-mono);
+  font-size: var(--tx-apoio);
+}
+
+html[data-pele="vidro"] .stdy .sdeck-lbl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .stdy .sq {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .stdy .sa {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] .stdy :is(.sty, .tyc, .tytxt) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+}
+
+html[data-pele="vidro"] .stdy .sfoot .sshow {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .stdy .sgb {
+  background: var(--v-painel, var(--c-sup));
+  border-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .stdy .sgb .lb {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .stdy .sgb.sug {
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  background: color-mix(in oklab, var(--v-azul, #2f56d9) 14%, var(--v-painel, var(--c-sup)));
+}
+
+html[data-pele="vidro"] .stdy .sfin h2 {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* --- Zenless Zone Zero (.zzz-page, .zag-page) — preserva cores --ec / --rk e retratos --- */
+html[data-pele="vidro"] .zzz-page .zzz-tabs {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-tabs button {
+  min-height: 48px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-tabs button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .zzz-page .ztab-pill {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-bat-surface, .zzz-plan-ag, .zzz-meta-grid, .zzz-reset, .zzz-card, .zzz-bcard, .zzz-kpi-surface, .zzz-tcard, .zzz-day, .zzz-subtabs) {
+  background: var(--v-painel, var(--c-sup));
+  border-color: var(--v-borda, var(--c-linha));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-bat-surface .zzz-bat-num b {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-bat-surface .zzz-bat-num .meta {
+  font-size: var(--tx-corpo);
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-micro {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-acct-title b {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] :is(.zzz-page, .zag-page) .zzz-rk,
+html[data-pele="vidro"] .zzz-page :is(.zzz-badge, .zzz-acct-ik) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] :is(.zzz-page, .zag-page) .zzz-rk,
+html[data-pele="vidro"] .zzz-page .zzz-acct-ik {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-k-lbl, .zzz-bat-st, .zzz-cd, .zzz-lv, .zzz-dstep, .zzz-ik-in, .zzz-field, .zzz-subtabs button, .zzz-tbl th, .zzz-kpi .v .of) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-nm, .zzz-kpi .v.zzz-v-sm, .zzz-tbl) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-plan-nm, .zzz-plan-step, .zzz-plan-cost, .zzz-meta-grid b, .zzz-reset .v, .zzz-kpi .v, .zzz-btitle b, .zzz-tnm, .zzz-dayh b, .zzz-ev-top .ttl, .zzz-wish-info .ttl) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-kpi .v.zzz-v-hi {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-av, .zzz-av.lg) {
+  font-family: var(--tx-ui);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-av.lg {
+  font-size: var(--tx-chamada);
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-ik-in input, .zzz-ikbar input[type="number"], .zzz-mat .q, .zzz-kpi .v, .zzz-reset .v, .zzz-lv, .zzz-btitle b, .zzz-tnm) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-ring .zzz-rp {
+  stroke: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-thin-bar, .zzz-daybar, .zzz-pbar, .zzz-evbar) i,
+html[data-pele="vidro"] .zag-page .zag-lv-bar i {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .zzz-page .zzz-card.owned {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ec, var(--v-acao, #80cbeb)) 11%, var(--v-painel, var(--c-sup))), var(--v-painel, var(--c-sup)) 72%);
+  border-color: color-mix(in oklab, var(--ec, var(--v-acao, #80cbeb)) 44%, var(--v-borda, var(--c-linha)));
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-subtabs button[aria-pressed="true"], .zzz-nh-btns .btn.sm.on) {
+  background: var(--v-azul, #2f56d9);
+  border-color: transparent;
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .zzz-page :is(.zzz-kpi .v, .zzz-reset .v, .zzz-lv, .zzz-plan-cost, .zzz-tbl td) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .zag-page .zag-media {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .zag-page .zag-name {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .zag-page .zag-sub,
+html[data-pele="vidro"] .zag-page .zag-mate span {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .zag-page .zag-h3 {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .zag-page :is(.zag-lv-cur, .zag-plan-nm, .zag-edit > summary) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+}
+
+/* ==========================================================================
+   7. RESPONSIVIDADE ESTREITA (360px) E ACESSIBILIDADE
+   ========================================================================== */
+
+@media (max-width: 380px) {
+  html[data-pele="vidro"] .limpo-financas .fn-v {
+    font-size: var(--tx-legenda);
+    line-height: 18px;
+  }
+
+  html[data-pele="vidro"] .stdy .sgb .lb {
+    font-size: var(--tx-legenda);
+    line-height: 18px;
+  }
+}
+
+@media (max-width: 375px) {
+  html[data-pele="vidro"] .limpo-hoje .es-hero {
+    min-height: 212px;
+    padding: 8px calc(16px + var(--sar)) 14px calc(16px + var(--sal));
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-next {
+    padding: 16px;
+    gap: 10px 12px;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-next-btn {
+    padding: 0 16px;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .es-tl-item {
+    grid-template-columns: 48px 14px minmax(0, 1fr);
+    gap: 0 8px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-bar-dir {
+    margin-right: -6px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-wk {
+    padding: 3px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .ag-mes-box {
+    padding: 6px 4px 4px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia {
+    padding: 14px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  html[data-pele="vidro"] .limpo-agenda .day.ag-wday .ag-wn {
+    width: auto;
+    height: auto;
+    font-size: var(--tx-corpo);
+  }
+
+  html[data-pele="vidro"] .limpo-financas .fn-hero {
+    padding: 16px;
+  }
+}
+
+/* Redução de transparência: remove blur e garante superfícies opacas */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .limpo-hoje .es-cta,
+  html[data-pele="vidro"] .limpo-hoje .es-next,
+  html[data-pele="vidro"] .limpo-agenda .ag-wk,
+  html[data-pele="vidro"] .limpo-agenda .ag-mes-box,
+  html[data-pele="vidro"] .limpo-agenda .ag-picker,
+  html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia,
+  html[data-pele="vidro"] .limpo-tarefas .tk-filters,
+  html[data-pele="vidro"] .limpo-financas .fn-hero {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--c-sup);
+  }
+}
+
+/* Redução de movimento: neutraliza escalas e transições */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] :is(.limpo-tela, .hab-page, .est-page, .zzz-page, .zag-page, .stdy) :is(.btn, .limpo-act-btn, .hj-act, .es-cta, .es-next-btn, .es-tl-card, .ag-wday, .ag-cel, .ag-seta, .ag-tog, .ag-mes-btn, .ag-pk-m, .ag-add, .ag-prox-row, .limpo-pill, .tk-qa-btn, .ck-ui) {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Linha do Google: só quando precisa de ação */
+html[data-pele="vidro"] .limpo-agenda .ag-g-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border-radius: 14px;
+  background: var(--v-ouro-suave);
+  border: 1px solid var(--v-ouro-borda);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  color: var(--c-texto);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-g-linha.is-ask,
+html[data-pele="vidro"] .limpo-agenda .ag-g-linha.is-load {
+  background: var(--v-acao-suave);
+  border-color: var(--v-acao-borda);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-g-linha .ag-g-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--v-ouro-vivo);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-g-linha:is(.is-ask, .is-load) .ag-g-dot {
+  background: var(--v-acao);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-g-txt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-g-acao {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--v-acao);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-mes-ttl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dia da Agenda enxuto: só o que fazer e quando; o detalhe abre no toque */
+html[data-pele="vidro"] .limpo-agenda .ag-dia .ag-sub-h {
+  margin: 4px 0 2px;
+  padding: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia .ag-sem-hora + .ag-tl-wrap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--v-borda, var(--c-linha));
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia :is(.task-meta, .bill-sub, .ag-ad-meta, .ag-ad-tag),
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) .meta {
+  display: none;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia :is(.limpo-list, .ag-ad-list) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia :is(.limpo-list > .sw, .limpo-list > .sw > .row, .ag-ad-row) {
+  min-height: 44px;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia .limpo-list > .sw > .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 0;
+  padding-right: 0;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia :is(.row .ttl, .ag-ad-ttl),
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) .ttl {
+  font-size: var(--tx-apoio);
+  line-height: 20px;
+  font-weight: 500;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia :is(.task-main, .bill-main, .ag-ad-row) {
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  display: flex;
+  align-items: center;
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia .bill-main .money {
+  margin-left: auto;
+  font-size: var(--tx-legenda);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+}
+html[data-pele="vidro"] .limpo-agenda .ag-dia .ck-wrap .ck-ui {
+  width: 20px;
+  height: 20px;
+}
+html[data-pele="vidro"] .limpo-agenda .daypanel.ag-dia .tl > li > :is(.link, .tl-static) {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  align-items: center;
+}
+
+/* Deslizar na semana/mês troca de período; a página continua rolando na vertical */
+html[data-pele="vidro"] .limpo-agenda :is(.ag-wk, .ag-mes-grade) {
+  touch-action: pan-y;
+  transition: transform 220ms var(--v-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .limpo-agenda :is(.ag-wk, .ag-mes-grade) { transition: none; }
+}
+
+/* ==========================================================================
+   TELA TAREFAS ENXUTA (.limpo-tarefas) — LISTA ÚNICA, PÍLULAS E CONCLUÍDAS
+   ========================================================================== */
+
+html[data-pele="vidro"] .limpo-tarefas {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+html[data-pele="vidro"] .limpo-tarefas :is(.tpanel, .tk-panel, .limpo-list) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-cab {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 0 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-cab h1 {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+}
+
+/* Campo de adicionar no topo (48px, raio 14, + circular 36px azul) */
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-box {
+  margin: 8px 0 0;
+  height: 48px;
+  padding: 0 6px 0 16px;
+  border-radius: 14px;
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda);
+  box-shadow: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  transition: background-color 180ms var(--v-ease), border-color 180ms var(--v-ease), box-shadow 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-box:focus-within {
+  background: var(--v-painel);
+  border-color: var(--v-azul-hover);
+  box-shadow: 0 0 0 3px var(--v-acao-suave);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-tarefas .tk-qa-box:focus-within {
+  border-color: var(--v-azul);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"]::placeholder {
+  color: var(--c-texto3);
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"]:focus,
+html[data-pele="vidro"] .limpo-tarefas .tk-qa input[type="text"]:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--v-azul) 38%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn:hover {
+    background: var(--v-azul-hover);
+    color: var(--v-sobre-azul);
+  }
+}
+
+/* Pílulas de linguagem natural reconhecida */
+html[data-pele="vidro"] .limpo-tarefas .qt-hint.tk-pilulas {
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .qt-hint.tk-pilulas[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-pil {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-acao-suave);
+  border: 1px solid var(--v-acao-borda);
+  color: var(--v-acao);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-pil svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-pil.rubi {
+  background: var(--v-erro-suave);
+  border-color: var(--v-erro-borda);
+  color: var(--c-atraso);
+}
+
+/* Seções de grupo sem cartão (20px entre seções, rótulo 13/600) */
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-sec-cab {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .limpo-sec-h,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .limpo-sec-h.late {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .limpo-sec-h.late {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-trazer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  margin: -12px -4px -12px auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--v-acao);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-trazer:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-tarefas .tk-trazer:hover {
+    background: var(--v-acao-suave);
+  }
+}
+
+/* Linhas de tarefa compactas (44px, separador 1px sutil, check 20px) */
+html[data-pele="vidro"] .limpo-tarefas .limpo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .limpo-list > .sw,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .limpo-list > .sw + .sw,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw + .sw,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw + .sw {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .limpo-list > .sw > .row-task,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec .sw > .row-task,
+html[data-pele="vidro"] .limpo-tarefas .tk-grp-sec:has(.limpo-sec-h.late) .sw > .row-task {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: 0 0 0 -10px;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .ck-ui,
+html[data-pele="vidro"] .limpo-tarefas .ck-ui svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .ck-ring {
+  stroke: var(--c-texto2);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .row-task.tk-alta:not(.done) .ck-ring {
+  stroke: var(--v-rubi);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .limpo-tarefas :is(.ck-wrap .ck:checked + .ck-ui, .row.done .ck-wrap .ck-ui) .ck-ring {
+  fill: var(--v-sucesso-fill);
+  stroke: var(--v-sucesso-fill);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .ck-tick {
+  stroke: var(--v-sobre-feito);
+  stroke-width: 2;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .task-main {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .task-main .ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .row-task.done .task-main .ttl {
+  font-weight: 400;
+  color: var(--c-texto3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--c-texto3) 75%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-quando {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-quando.rubi {
+  font-weight: 500;
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .row-task.done .tk-quando {
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-empty {
+  margin: 24px 0 4px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+}
+
+/* Concluídas no fim (recolhida por padrão) */
+html[data-pele="vidro"] .limpo-tarefas .tk-conc-sec {
+  margin-top: 20px;
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-conc-cab {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c-texto2);
+  text-align: left;
+  transition: color 180ms var(--v-ease), background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-conc-lbl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: inherit;
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-conc-cab svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-conc-cab[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .limpo-tarefas .tk-apagar {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--v-divisoria);
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-atraso);
+  text-align: left;
+  transition: background-color 180ms var(--v-ease);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-tarefas .limpo-list > .sw > .row-task:hover,
+  html[data-pele="vidro"] .limpo-tarefas .tk-conc-cab:hover,
+  html[data-pele="vidro"] .limpo-tarefas .tk-apagar:hover {
+    background: var(--v-suave);
+  }
+}
+
+@media (min-width: 1100px) {
+  html[data-pele="vidro"] .limpo-tarefas {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .limpo-tarefas :is(.tk-qa-box, .tk-qa-btn, .tk-trazer, .tk-conc-cab, .tk-conc-cab svg, .tk-apagar) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Alvo de toque do + com 44 px, mantendo o desenho de 36 px */
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn { position: relative; }
+html[data-pele="vidro"] .limpo-tarefas .tk-qa-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+/* ==========================================================================
+   TELA FINANÇAS ENXUTA (.limpo-financas) — RESUMO SEM CARTÃO E LISTAS AGRUPADAS
+   ========================================================================== */
+
+html[data-pele="vidro"] .limpo-financas {
+  max-width: 720px;
+  margin-inline: auto;
+  font-family: var(--tx-ui);
+  --fin-receita: #80cbeb;
+  --fin-bar-gastou: #e0283c;
+  --fin-bar-pagar: #f0c23a;
+  --fin-bar-livre: #80cbeb;
+  --fin-bar-oculta: rgba(219, 244, 251, 0.16);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas {
+  --fin-receita: #1c5f9e;
+  --fin-bar-gastou: #c21d32;
+  --fin-bar-pagar: #bb890d;
+  --fin-bar-livre: #1c5f9e;
+  --fin-bar-oculta: rgba(15, 28, 55, 0.14);
+}
+
+/* Neutraliza cartões, sombras e grades antigos dentro de .limpo-financas */
+html[data-pele="vidro"] .limpo-financas :is(.tpanel, .fn-panel, .fn-hero, .fn-sec, .fn-layout) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 1. Cabeçalho de uma linha */
+html[data-pele="vidro"] .limpo-financas .fn-cab {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cab h1.fn-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-controles {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-mes-nav {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ico-alvo {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto2);
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), border-color 180ms var(--v-ease), color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ico-alvo svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-mes-lbl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-btn-olho {
+  margin-left: 4px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-btn-olho svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-btn-olho[aria-pressed="true"] {
+  color: var(--v-acao);
+  background: var(--v-acao-suave);
+  border-color: var(--v-acao-borda);
+}
+
+/* Avisos de banco/sync no topo em rubi */
+html[data-pele="vidro"] .limpo-financas .fn-avisos {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-aviso {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--v-erro-suave);
+  border: 1px solid var(--v-erro-borda);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-atraso);
+}
+
+/* 2. Resumo sem cartão */
+html[data-pele="vidro"] .limpo-financas .fn-resumo {
+  margin-top: 12px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-rot {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-val {
+  margin: 4px 0 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.025em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-val.neg {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-val.oculto {
+  letter-spacing: 0.02em;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-barra {
+  margin-top: 12px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  background: var(--v-suave);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-seg {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: 1.5px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-seg.gastou {
+  background: var(--fin-bar-gastou);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-seg.pagar {
+  background: var(--fin-bar-pagar);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-seg.livre {
+  background: var(--fin-bar-livre);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-barra.oculta {
+  display: block;
+  background: var(--fin-bar-oculta);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-cols {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it-rot {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it-rot.receita {
+  color: var(--fin-receita);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it-rot.rubi {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it-rot.ouro {
+  color: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-res-it-val {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+/* 3. Seções com título + ícone colorido e grupo em superfície arredondada */
+html[data-pele="vidro"] .limpo-financas .fn-sec {
+  margin-top: 28px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-cab {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-cab h2.fn-sec-rot {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic.ouro {
+  color: #f0c23a;
+  background: rgba(240, 194, 58, 0.16);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic.azul {
+  color: #7d9cff;
+  background: rgba(74, 125, 255, 0.18);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic.gelo {
+  color: #80cbeb;
+  background: rgba(128, 203, 235, 0.16);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-sec-ic.prata {
+  color: #c9d4e6;
+  background: rgba(201, 212, 230, 0.14);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas .fn-sec-ic.ouro {
+  color: #8a6400;
+  background: rgba(187, 137, 13, 0.14);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas .fn-sec-ic.azul {
+  color: #1c39a3;
+  background: rgba(47, 86, 217, 0.12);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas .fn-sec-ic.gelo {
+  color: #1c5f9e;
+  background: rgba(28, 95, 158, 0.12);
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas .fn-sec-ic.prata {
+  color: #4a5873;
+  background: rgba(74, 88, 115, 0.12);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-grupo {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  padding: 4px 16px;
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-financas .fn-grupo {
+  background: #ffffff;
+  border-color: rgba(15, 26, 51, 0.07);
+}
+
+/* Listas e linhas compactas (44px, flex row garantido) */
+html[data-pele="vidro"] .limpo-financas .fn-lista {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: var(--c-texto);
+  transition: background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-row + .fn-row {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-row-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  transition: background-color 180ms var(--v-ease);
+}
+
+/* Check 20px alinhado ao slot de ícone 20px, com alvo de toque 44px */
+html[data-pele="vidro"] .limpo-financas .ck-wrap {
+  width: 44px;
+  height: 44px;
+  margin: 0 -12px;
+}
+
+html[data-pele="vidro"] .limpo-financas .ck-ui,
+html[data-pele="vidro"] .limpo-financas .ck-ui svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .limpo-financas .ck-ring {
+  stroke: var(--c-texto2);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-bill-row.is-late:not(.is-done) .ck-ring {
+  stroke: var(--v-rubi);
+  stroke-width: 1.75;
+}
+
+html[data-pele="vidro"] .limpo-financas :is(.ck-wrap .ck:checked + .ck-ui, .fn-bill-row.is-done .ck-wrap .ck-ui) .ck-ring {
+  fill: var(--v-sucesso-fill);
+  stroke: var(--v-sucesso-fill);
+}
+
+html[data-pele="vidro"] .limpo-financas .ck-tick {
+  stroke: var(--v-sobre-feito);
+  stroke-width: 2;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ic-slot {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto2);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ic-slot svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-bill-row.is-done .fn-ttl {
+  font-weight: 400;
+  color: var(--c-texto3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--c-texto3) 75%, transparent);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-data {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-data.rubi {
+  font-weight: 500;
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-bill-row.is-done .fn-data,
+html[data-pele="vidro"] .limpo-financas .fn-bill-row.is-done .fn-val {
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-val {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-val.fn-col-pagar {
+  min-width: 88px;
+}
+
+html[data-pele="vidro"] .limpo-financas:not(.is-hidden) .fn-val.receita {
+  color: var(--fin-receita);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-val.tf {
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-val.neg {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-vazio {
+  margin: 0;
+  padding: 12px 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+}
+
+/* Linha recolhida "Pagas" */
+html[data-pele="vidro"] .limpo-financas .fn-pagas-row {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c-texto2);
+  text-align: left;
+  transition: color 180ms var(--v-ease), background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pagas-row:not(:first-child) {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pagas-lbl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: inherit;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pagas-row svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pagas-row[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pagas-lista {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+/* 4. Lançamentos por dia e linhas de ação azuis */
+html[data-pele="vidro"] .limpo-financas .fn-dia-bloco {
+  margin-top: 12px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-dia-bloco:first-child {
+  margin-top: 8px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-dia-rot {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-acao-row {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--v-acao);
+  text-align: left;
+  transition: background-color 180ms var(--v-ease), opacity 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-acao-row:not(:first-child) {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-acao-row[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-acao-row svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+/* 5. Gastos por categoria */
+html[data-pele="vidro"] .limpo-financas .fn-cat-lista {
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-row {
+  height: 32px;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(76px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-nome {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-trilho {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--v-suave);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--v-acao);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-cat-val {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 6. Patrimônio */
+html[data-pele="vidro"] .limpo-financas .fn-pat-cab {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: var(--c-texto);
+  transition: background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-ttl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-val {
+  margin-left: auto;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-val.neg {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-cab svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--c-texto2);
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-cab[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-meta {
+  margin: -2px 0 0;
+  padding-bottom: 8px;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-meta.is-err {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .limpo-financas .fn-pat-lista {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-financas .fn-ico-alvo:hover {
+    background: var(--v-suave);
+    color: var(--c-texto);
+  }
+  html[data-pele="vidro"] .limpo-financas .fn-btn-olho[aria-pressed="true"]:hover {
+    background: var(--v-acao-suave);
+    color: var(--v-acao);
+  }
+  html[data-pele="vidro"] .limpo-financas :is(.fn-tx-row, .fn-inv-row, .fn-row-btn, .fn-pagas-row, .fn-pat-cab, .fn-acao-row:not([disabled])):hover {
+    background: var(--v-suave);
+  }
+}
+
+@media (min-width: 1100px) {
+  html[data-pele="vidro"] .limpo-financas {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .limpo-financas :is(.fn-ico-alvo, .fn-row, .fn-row-btn, .fn-pagas-row, .fn-pagas-row svg, .fn-pat-cab, .fn-pat-cab svg, .fn-acao-row, .ck-ui, .ck-ring, .ck-tick) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   TELA HÁBITOS ENXUTA (.hab-page) — DIA, GRADE DE 7 DIAS E HISTÓRICO RECOLHIDO
+   ========================================================================== */
+
+html[data-pele="vidro"] .hab-page {
+  /* Dia e 7 dias se alternam; a grade antiga exibia ambos lado a lado. */
+  display: block;
+  max-width: 720px;
+  margin-inline: auto;
+  font-family: var(--tx-ui);
+  --hab-grupo: rgba(10, 19, 44, 0.62);
+  --hab-gelo: #80cbeb;
+  --hab-parcial-trilho: rgba(128, 172, 245, 0.20);
+  --hab-parcial-arco: #90d7ff;
+  --hab-parcial-fundo: rgba(35, 70, 175, 0.12);
+  --hab-ctrl-bg: rgba(136, 174, 238, 0.08);
+  --hab-ctrl-borda: rgba(136, 174, 238, 0.18);
+  --hab-ctrl-ouro-bg: rgba(240, 194, 58, 0.14);
+  --hab-ctrl-ouro-borda: rgba(240, 194, 58, 0.40);
+  --hab-ctrl-ouro-fg: #ffcf45;
+  --hab-anel-vazio: rgba(173, 192, 220, 0.50);
+  --hab-anel-grade: rgba(173, 192, 220, 0.61);
+  --hab-dom-sep: rgba(158, 182, 219, 0.32);
+  --hab-g-hoje: #a1d7ff;
+  --hab-traco: rgba(173, 192, 220, 0.34);
+}
+
+html[data-pele="vidro"][data-theme="light"] .hab-page {
+  --hab-grupo: rgba(255, 255, 255, 0.84);
+  --hab-gelo: #1c5f9e;
+  --hab-parcial-trilho: rgba(35, 70, 175, 0.16);
+  --hab-parcial-arco: #2346af;
+  --hab-parcial-fundo: rgba(35, 70, 175, 0.07);
+  --hab-ctrl-bg: rgba(15, 28, 55, 0.045);
+  --hab-ctrl-borda: rgba(15, 28, 55, 0.12);
+  --hab-ctrl-ouro-bg: rgba(187, 137, 13, 0.13);
+  --hab-ctrl-ouro-borda: rgba(138, 97, 5, 0.34);
+  --hab-ctrl-ouro-fg: #8a6105;
+  --hab-anel-vazio: rgba(15, 28, 55, 0.55);
+  --hab-anel-grade: rgba(15, 28, 55, 0.28);
+  --hab-dom-sep: rgba(15, 28, 55, 0.16);
+  --hab-g-hoje: #2346af;
+  --hab-traco: rgba(15, 28, 55, 0.28);
+}
+
+html[data-pele="vidro"] .hab-page .hab-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 1. Cabeçalho Hábitos (título 24/600 + seletor Dia | 7 dias + Novo hábito no desktop) */
+html[data-pele="vidro"] .hab-page .hab-cab {
+  margin-top: 8px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-cab h1.hab-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.02em;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-cab-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-new-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--hab-grupo);
+  border: 1px solid var(--v-borda);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  background: var(--hab-grupo);
+  border: 1px solid var(--v-borda);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-seg-btn {
+  height: 44px;
+  min-height: 44px;
+  min-width: 62px;
+  padding: 0 14px;
+  border-radius: var(--v-raio-pilula);
+  border: 3px solid transparent;
+  background: transparent;
+  background-clip: padding-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  transition: background-color 180ms var(--v-ease), color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .hab-seg-btn.ativo,
+html[data-pele="vidro"] .hab-page .hab-seg-btn[aria-pressed="true"] {
+  background-color: var(--v-azul);
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hab-page .hab-seg-btn:active {
+  transform: scale(0.96);
+}
+
+/* 2. Linha de data e faixa de 7 dias */
+html[data-pele="vidro"] .hab-page .hab-data-bar {
+  margin-top: 4px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-data-ttl {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hab-page .hab-link-hoje {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--v-acao);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .hab-link-hoje:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .hab-page .hab-faixa-dias {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-cel {
+  width: 100%;
+  height: 54px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: background-color 180ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-cel:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-sem {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--c-texto3);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-num {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-cel.ativo {
+  background: var(--v-azul);
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-cel.ativo .hab-dia-sem {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+html[data-pele="vidro"] .hab-page .hab-dia-cel.ativo .hab-dia-num {
+  color: var(--v-sobre-azul);
+}
+
+/* 3. Períodos e grupos de vidro discreto (visão Dia) */
+html[data-pele="vidro"] .hab-page .hab-sec {
+  margin-top: 24px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec.hab-sec-solo {
+  margin-top: 16px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec-cab {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin-bottom: 10px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec-ic {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec-ic svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec-ic.ouro {
+  color: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .hab-page .hab-sec-ic.gelo {
+  color: var(--hab-gelo);
+}
+
+html[data-pele="vidro"] .hab-page h2.hab-sec-rot {
+  margin: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--c-texto);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-grupo {
+  background: var(--hab-grupo);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  border-radius: 16px;
+  padding: 4px 6px 4px 16px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-row {
+  min-height: 52px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-row + .hab-row {
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .hab-page .hab-nome-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hab-page .hab-nome {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hab-page .hab-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-meta {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto3);
+  white-space: nowrap;
+  margin-right: 4px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-contagem-btn {
+  min-height: 44px;
+  min-width: 66px;
+  max-width: 124px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 180ms var(--v-ease), color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .hab-contagem-btn.feito {
+  color: var(--v-ouro);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hab-page .hab-alvo {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--v-raio-pilula);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 120ms var(--v-ease), background-color 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .hab-alvo:not([disabled]):active {
+  transform: scale(0.92);
+}
+
+html[data-pele="vidro"] .hab-page .hab-alvo[disabled] {
+  cursor: default;
+}
+
+html[data-pele="vidro"] .hab-page .hab-alvo[disabled] .hab-ctrl-disc {
+  opacity: 0.36;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-feito {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-sucesso-fill);
+  color: var(--v-sobre-feito);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-feito svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-vazio {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--v-raio-pilula);
+  border: 1.75px solid var(--hab-anel-vazio);
+  background: transparent;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-parcial {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-parcial svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-parcial .aro-trilho {
+  fill: var(--hab-parcial-fundo);
+  stroke: var(--hab-parcial-trilho);
+  stroke-width: 2.2;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ck-parcial .aro-prog {
+  fill: none;
+  stroke: var(--hab-parcial-arco);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ctrl-disc {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--hab-ctrl-bg);
+  border: 1px solid var(--hab-ctrl-borda);
+  color: var(--c-texto2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hab-page .hab-ctrl-disc.ouro {
+  background: var(--hab-ctrl-ouro-bg);
+  border-color: var(--hab-ctrl-ouro-borda);
+  color: var(--hab-ctrl-ouro-fg);
+}
+
+html[data-pele="vidro"] .hab-page .hab-ctrl-disc svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-vazio-dia {
+  margin: 20px 0 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--c-texto2);
+}
+
+/* Outros dias recolhível (hábitos de dias fixos fora da data selecionada) */
+html[data-pele="vidro"] .hab-page .hab-outros {
+  margin-top: 20px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-outros > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-outros > summary::-webkit-details-marker {
+  display: none;
+}
+
+html[data-pele="vidro"] .hab-page .hab-outros[open] > summary .hab-hist-chev svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .hab-page .hab-outros-grupo {
+  margin-top: 6px;
+}
+
+/* 4. Grade semanal editável (somente visão 7 dias) */
+html[data-pele="vidro"] .hab-page .hab-grade-card.wkg {
+  margin-top: 8px;
+  background: var(--hab-grupo);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  border-radius: 16px;
+  padding: 12px 10px 8px;
+  display: block;
+  gap: 0;
+  container-type: normal;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-cab {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding-bottom: 10px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-dia {
+  position: relative;
+  min-height: 44px;
+  padding: 5px 0;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-dia-sem {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--c-texto3);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-dia-num {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--c-texto2);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-dia.hoje {
+  background: none;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-dia.hoje .hab-g-dia-sem,
+html[data-pele="vidro"] .hab-page .hab-g-dia.hoje .hab-g-dia-num {
+  color: var(--hab-g-hoje);
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-hab {
+  border-top: 1px solid var(--v-divisoria);
+  padding: 2px 0 6px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-nome {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-fila {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms var(--v-ease), transform 120ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel:active {
+  transform: scale(0.92);
+}
+
+html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel::before,
+html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel::after {
+  content: none;
+  display: none;
+}
+
+/* Filete vertical discreto antes de domingo separando semanas (domingo a sábado) */
+html[data-pele="vidro"] .hab-page .wkg .hab-g-dia.hab-dom-sep::after,
+html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel.hab-dom-sep::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  left: 0;
+  width: 1px;
+  background: var(--hab-dom-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-feito {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-sucesso-fill);
+  color: var(--v-sobre-feito);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-feito svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-vazio {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--v-raio-pilula);
+  border: 1.5px solid var(--hab-anel-grade);
+  background: transparent;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-traco {
+  width: 12px;
+  height: 1.75px;
+  border-radius: 1px;
+  background: var(--hab-traco);
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-parcial {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-parcial svg {
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-parcial .aro-trilho {
+  fill: var(--hab-parcial-fundo);
+  stroke: var(--hab-parcial-trilho);
+  stroke-width: 2.2;
+}
+
+html[data-pele="vidro"] .hab-page .hab-g-parcial .aro-prog {
+  fill: none;
+  stroke: var(--hab-parcial-arco);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-cel-num {
+  position: relative;
+  z-index: 1;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  font-weight: 600;
+  line-height: 12px;
+  color: var(--c-texto);
+}
+
+/* 5. Evolução e histórico recolhida sem resumo prévio (#hab-more) */
+html[data-pele="vidro"] .hab-page details.hab-more {
+  margin-top: 20px;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--hab-grupo);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 52px;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more > summary > span:first-child,
+html[data-pele="vidro"] .hab-page .hab-hist-ic {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto2);
+  flex-shrink: 0;
+  font-size: var(--tx-apoio);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-hist-ic svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hab-page .hab-hist-lbl {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hab-page .hab-hist-chev {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-texto3);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-hist-chev svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 180ms var(--v-ease);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more[open] > summary .hab-hist-chev svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more .hab-more-body {
+  display: grid;
+  gap: 24px;
+  padding: 16px;
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] .hab-page .hab-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hab-page .hab-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hab-page .hab-kpi-k {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] .hab-page .hab-kpi-v {
+  margin-top:auto;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.015em;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more .hchart .cline {
+  stroke: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more .hchart .carea,
+html[data-pele="vidro"] .hab-page details.hab-more .hchart :is(.cm, .cdot) {
+  fill: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more .wdr .hbar i {
+  background: var(--v-ouro);
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more :is(.hgr, .hleg) i.l1 {
+  background: color-mix(in oklab, var(--v-ouro) 25%, var(--c-sup2));
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more :is(.hgr, .hleg) i.l2 {
+  background: color-mix(in oklab, var(--v-ouro) 50%, var(--c-sup2));
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more :is(.hgr, .hleg) i.l3 {
+  background: color-mix(in oklab, var(--v-ouro) 75%, var(--c-sup2));
+}
+
+html[data-pele="vidro"] .hab-page details.hab-more :is(.hgr, .hleg) i.l4 {
+  background: var(--v-ouro);
+}
+
+/* Estado vazio e arquivados */
+html[data-pele="vidro"] .hab-page .hab-empty {
+  margin-top: 16px;
+  background: var(--hab-grupo);
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+/* Sheet numérico de quantidade exata (#h-qtd) */
+html[data-pele="vidro"] #layer .dlg.hab-qtd-dlg #h-qtd {
+  font-size: var(--tx-chamada);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .hab-page .hab-dia-cel:not(.ativo):hover,
+  html[data-pele="vidro"] .hab-page .hab-link-hoje:hover,
+  html[data-pele="vidro"] .hab-page .hab-contagem-btn:hover,
+  html[data-pele="vidro"] .hab-page .hab-g-nome:hover,
+  html[data-pele="vidro"] .hab-page .wkg .cell.hab-g-cel:hover {
+    background: var(--v-suave);
+  }
+
+  html[data-pele="vidro"] .hab-page .hab-seg-btn:not(.ativo):hover {
+    color: var(--c-texto);
+  }
+}
+
+/* Em celulares baixos, deixar o histórico acima da barra sem reduzir os alvos. */
+@media (max-height: 700px) and (max-width: 760px) {
+  html[data-pele="vidro"] .hab-page .hab-sec { margin-top: 12px; }
+  html[data-pele="vidro"] .hab-page .hab-sec-cab { margin-bottom: 4px; }
+  html[data-pele="vidro"] .hab-page details.hab-more { margin-top: 10px; }
+  html[data-pele="vidro"] .hab-page .hab-row { min-height: 48px; }
+}
+/* 360px: alvos >= 44px sem estouro horizontal */
+@media (max-width: 380px) {
+  html[data-pele="vidro"] .hab-page .hab-faixa-dias {
+    gap: 2px;
+  }
+
+  html[data-pele="vidro"] .hab-page .hab-grupo {
+    padding: 4px 4px 4px 12px;
+  }
+
+  html[data-pele="vidro"] .hab-page .hab-contagem-btn {
+    min-width: 58px;
+  }
+
+  html[data-pele="vidro"] .hab-page .hab-grade-card.wkg {
+    padding: 10px 4px 8px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .hab-page {
+    --hab-grupo: var(--c-sup);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .hab-page :is(.hab-seg-btn, .hab-link-hoje, .hab-dia-cel, .hab-contagem-btn, .hab-alvo, .wkg .cell.hab-g-cel, .hab-hist-chev svg) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

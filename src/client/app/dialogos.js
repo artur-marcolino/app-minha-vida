@@ -122,6 +122,22 @@ export function pushHist(state,reuseLayer=false){
  }
  try{history.pushState(state,'',location.href)}catch(e){}
 }
+function sameTelaState(a,b){
+ if(!a||!b)return false;
+ if(a.mvBack!==b.mvBack)return false;
+ return (a.hmTela||null)===(b.hmTela||null)&&(a.hmSel||null)===(b.hmSel||null)&&(a.hmConv||null)===(b.hmConv||null)&&(a.hmSess||null)===(b.hmSess||null);
+}
+// Variante de pushHist para subtelas (compara hmTela/hmSel/hmConv/hmSess respeitando backPending)
+export function pushHistTela(state,reuseLayer=false){
+ if(backPending){pendingState=state;return}
+ const cur=history.state;
+ if(sameTelaState(cur,state))return;
+ if(reuseLayer&&cur&&cur.mvLayer){
+  try{history.replaceState(state,'',location.href)}catch(e){}
+  return;
+ }
+ try{history.pushState(state,'',location.href)}catch(e){}
+}
 // Remove estado do topo do histórico (ou cancela empilhamento ainda pendente)
 export function popHist(key,val){
  const match=st=>!!st&&(val===undefined?!!st[key]:st[key]===val);
@@ -287,7 +303,9 @@ export function softRender(ms){clearTimeout(softT);softT=setTimeout(()=>{const a
 export function doneTask(id,on,el){
  const t=S.tasks.find(x=>x.id===id);if(!t)return;
  const was=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;
- t.done=on;save('tasks');
+ t.done=on;
+ if(on)t.doneAt=today();else delete t.doneAt;
+ save('tasks');
  const row=el&&el.closest('.row');if(row)row.classList.toggle('done',on);
  if(on){buzz([8,40,14]);burst(el,'#ff8a9a');const left=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;if(was>0&&left===0&&t.due&&t.due<=today())setTimeout(()=>toast('Tudo feito por hoje. Brilhou!',null,'proud'),380)}else buzz(6);
  softRender(420);

@@ -4,22 +4,26 @@ import { S, ui } from './identidade.js';
 import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
-import { hmBackToList, hmCloseViewer, hmHasOpenConv, hmViewerIsOpen } from './hermes.js';
+import { hmBackToList, hmCloseViewer, hmEstadoSessaoAtual, hmHasOpenConv, hmHasSubTela, hmSyncPopState, hmTelaAtual, hmTelaDifereState, hmTemPilha, hmViewerIsOpen } from './hermes.js';
 import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
 let sw=null,drag=null,gavDrag=null,gavSwiped=0;
+// Agenda: deslizar na faixa da semana (ou no mês aberto) troca de semana/mês pelas mesmas setas do cabeçalho
+const AG_SWIPE_SEL='.limpo-agenda :is(.ag-wk, .ag-mes-grade)';
+let agSw=null,agSwiped=0;
 const TOP_SEL='.grab,.dlg>h2,.dlg>.hm-mdlg-head,.hdet>.hdh,.invd>h2:first-child,.zzz-dhead';
 const INTERACTIVE_SEL='input,textarea,select,option,[contenteditable],button,a,label,summary,audio,video,.seg,.chips,.hm-mopts,.hm-ef-seg,.hdays,.hicons,.gcols,.chart svg,[role=button],[role=radio],[role=switch],[role=checkbox],[role=slider],[role=option]';
 const NO_KB=new Set(['checkbox','radio','button','submit','reset','file','range','color','hidden','image']);
 const isTextField=el=>!!el&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!NO_KB.has((el.type||'text').toLowerCase())));
 const isMobileSub=()=>matchMedia('(max-width:760px)').matches;
-const isSubOpen=kind=>isMobileSub()&&((kind==='note'&&route()==='notas'&&!!ui.note)||(kind==='hermes'&&route()==='hermes'&&hmHasOpenConv()));
+const isSubOpen=kind=>(kind==='note'&&isMobileSub()&&route()==='notas'&&!!ui.note)||(kind==='hermes'&&route()==='hermes'&&(hmHasOpenConv()||hmHasSubTela()));
 const isStateLive=st=>{
  if(!st)return true;
  if(st.mvLayer)return isLayerOpen();
  if(st.hmViewer)return hmViewerIsOpen();
  if(st.study)return !!SQ;
+ if(st.mvBack==='hermes')return isSubOpen('hermes')&&hmEstadoSessaoAtual(st);
  if(st.mvBack)return isSubOpen(st.mvBack);
  return true;
 };
@@ -142,7 +146,35 @@ export function __init_gestos() {
  },{passive:true});
  document.addEventListener('pointerup',swEnd);
  document.addEventListener('pointercancel',swEnd);
+ document.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||!e.isPrimary)return;
+  const el=e.target.closest(AG_SWIPE_SEL);if(!el)return;
+  agSw={el,id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,on:false,dead:false};
+ },{passive:true});
+ document.addEventListener('pointermove',e=>{
+  if(!agSw||agSw.dead||e.pointerId!==agSw.id)return;
+  const dx=e.clientX-agSw.x,dy=e.clientY-agSw.y;
+  if(!agSw.on){
+   if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){agSw.dead=true;return}
+   if(Math.abs(dx)<12)return;
+   agSw.on=true;agSw.el.style.transition='none';
+  }
+  agSw.dx=dx;agSw.el.style.transform=`translateX(${Math.round(dx*.35)}px)`;
+ },{passive:true});
+ const agEnd=e=>{
+  if(!agSw||(e.pointerId!=null&&e.pointerId!==agSw.id))return;
+  const s=agSw;agSw=null;
+  s.el.style.transition='';s.el.style.transform='';
+  if(!s.on)return;
+  agSwiped=Date.now();
+  if(e.type==='pointercancel'||s.dead||Math.abs(s.dx)<56)return;
+  const b=document.querySelector(`.limpo-agenda .ag-seta[data-n="${s.dx<0?1:-1}"]`);
+  if(b){buzz(6);b.click()}
+ };
+ document.addEventListener('pointerup',agEnd);
+ document.addEventListener('pointercancel',agEnd);
  document.addEventListener('click',e=>{
+  if(agSwiped&&Date.now()-agSwiped<400&&e.target.closest(AG_SWIPE_SEL)){agSwiped=0;e.preventDefault();e.stopPropagation();return}
   if(gavSwiped&&Date.now()-gavSwiped<350&&e.target.closest('.gav')){gavSwiped=0;e.preventDefault();e.stopPropagation();return}
   const h=e.target.closest('.sw');if(h&&h.dataset.swiped&&Date.now()-h.dataset.swiped<450){e.preventDefault();e.stopPropagation()}
  },true);
@@ -252,7 +284,14 @@ export function __init_gestos() {
   if(SQ&&!(st&&st.study)){sClose(true);return}
   if(isMobileSub()){
    if(route()==='notas'&&ui.note&&!(st&&st.mvBack==='note')){ui.note=null;go(render,'soft');return}
-   if(route()==='hermes'&&hmHasOpenConv()&&!(st&&st.mvBack==='hermes')){hmBackToList(true);return}
+  }
+  if(route()==='hermes'){
+   const isHmSt=!!(st&&st.mvBack==='hermes');
+   if(isHmSt&&(!hmEstadoSessaoAtual(st)||(hmTelaAtual()==='entrada'&&!hmTemPilha()))){
+    reconcileOrphan();return;
+   }
+   const stTela=isHmSt?(st.hmTela||(hmHasOpenConv()?'conversa':'entrada')):'entrada';
+   if(hmTelaAtual()!==stTela||(hmHasOpenConv()&&stTela!=='conversa')||hmTelaDifereState(st)){hmSyncPopState(st);return}
   }
   if(!isStateLive(st))reconcileOrphan();
  });

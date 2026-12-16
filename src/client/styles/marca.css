@@ -1,0 +1,579 @@
+/* Estela · identidade da marca (Tríade da Alvorada, tipografia, luz ambiente e retrato discreto).
+   Carregado por último em index.html. Preserva a estética Vidro em tema escuro e claro. */
+
+/* ==========================================================================
+   1. TOKENS DE MARCA (PRATA/GELO NO ESCURO · AZUL-NOITE NO CLARO)
+   ========================================================================== */
+:root,
+:root[data-theme="dark"],
+html[data-pele="vidro"],
+html[data-pele="vidro"][data-theme="dark"] {
+  --marca-cor: #e4ecf7;
+  --marca-bg: rgba(74, 125, 255, 0.14);
+  --marca-borda: rgba(128, 203, 235, 0.28);
+  --marca-luz-1: rgba(74, 125, 255, 0.18);
+  --marca-luz-2: rgba(128, 203, 235, 0.14);
+  --marca-arco: rgba(219, 244, 251, 0.13);
+}
+
+:root[data-theme="light"],
+html[data-pele="vidro"][data-theme="light"] {
+  --marca-cor: #141f45;
+  --marca-bg: rgba(20, 31, 69, 0.08);
+  --marca-borda: rgba(20, 31, 69, 0.20);
+  --marca-luz-1: rgba(47, 86, 217, 0.11);
+  --marca-luz-2: rgba(128, 203, 235, 0.22);
+  --marca-arco: rgba(47, 86, 217, 0.09);
+}
+
+/* ==========================================================================
+   2. MARCA (.marca-est) E ASSINATURA ESTELA (FRAUNCES ÓTICO SEM ITÁLICO)
+   ========================================================================== */
+.marca-est,
+html[data-pele="vidro"] .marca-est,
+.nv svg.marca-est,
+.es-ni svg.marca-est,
+html[data-pele="vidro"] .es-ni svg.marca-est,
+.ec-inapp-ic svg.marca-est {
+  display: block;
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+  color: var(--marca-cor);
+}
+
+html[data-pele="vidro"] .marca-box,
+.marca-box {
+  background: var(--marca-bg);
+  border-color: var(--marca-borda);
+  color: var(--marca-cor);
+}
+
+.marca-box .marca-est,
+html[data-pele="vidro"] .marca-box .marca-est {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-pele="vidro"] .gate-marca,
+.gate-marca {
+  background: var(--marca-bg);
+  border-color: var(--marca-borda);
+  color: var(--marca-cor);
+}
+
+.gate-marca .marca-est,
+html[data-pele="vidro"] .gate-marca .marca-est {
+  width: 32px;
+  height: 32px;
+}
+
+html[data-pele="vidro"] .ec-inapp-ic,
+.ec-inapp-ic {
+  background: var(--marca-bg);
+  border-color: var(--marca-borda);
+  color: var(--marca-cor);
+}
+
+.ec-inapp-ic .marca-est {
+  width: 16px;
+  height: 16px;
+}
+
+/* Assinatura nominal Estela: Fraunces com kerning ótico, sem itálico sintético */
+.marca-txt,
+html[data-pele="vidro"] .marca-txt,
+.es-hero-brand span,
+html[data-pele="vidro"] .limpo-hoje .es-hero-brand span,
+.es-aside-nm span,
+html[data-pele="vidro"] .limpo-hoje .es-aside-nm span,
+.es-hm-brand h1,
+html[data-pele="vidro"] .es-hm-brand h1,
+.gate h1,
+html[data-pele="vidro"] .gate h1,
+.es-segredo-nm,
+html[data-pele="vidro"] .es-segredo-nm {
+  font-family: var(--tx-marca, 'Fraunces', Georgia, serif);
+  font-style: normal;
+  font-synthesis: none;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  font-optical-sizing: auto;
+  font-variation-settings: "opsz" 36, "SOFT" 55, "WONK" 0;
+  letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   3. NAVEGAÇÃO LATERAL (.nv-estela) E BARRA INFERIOR (#estela-nav)
+   ========================================================================== */
+.nv-marca {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--marca-cor);
+  opacity: 0.88;
+  transition: opacity var(--v-dur, 220ms) var(--v-ease, ease);
+}
+
+.nv-marca .marca-est,
+html[data-pele="vidro"] .nv-marca .marca-est {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
+.nv-estela:hover .nv-marca,
+.nv-estela[aria-current="page"] .nv-marca,
+html[data-pele="vidro"] .nv-estela[aria-current="page"] .nv-marca {
+  opacity: 1;
+  color: var(--marca-cor);
+}
+
+@media (max-width: 760px) {
+  .es-ni-estela,
+  html[data-pele="vidro"] .es-ni-estela {
+    padding-top: 1px;
+    gap: 1px;
+    background: transparent;
+  }
+
+  .es-nav-marca,
+  html[data-pele="vidro"] .es-nav-marca {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: color-mix(in oklab, var(--marca-cor) 82%, var(--c-texto3, var(--c-texto2)));
+    transition: color var(--v-dur, 220ms) var(--v-ease, ease);
+  }
+
+  .es-ni-estela[aria-current="page"] .es-nav-marca,
+  html[data-pele="vidro"] .es-ni-estela[aria-current="page"] .es-nav-marca {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--marca-cor);
+  }
+
+  .es-ni-estela .es-nav-marca .marca-est,
+  html[data-pele="vidro"] .es-ni-estela .es-nav-marca .marca-est {
+    width: 27px;
+    height: 27px;
+    color: inherit;
+    fill: currentColor;
+    stroke: none;
+  }
+}
+
+/* ==========================================================================
+   4. HOJE: LUZ AMBIENTE DA ALVORADA, SAUDAÇÃO FLUIDA E COLUNA DA ESTELA
+   ========================================================================== */
+.es-hero,
+html[data-pele="vidro"] .limpo-hoje .es-hero {
+  min-height: 0;
+  padding: 6px calc(20px + var(--sar)) 14px calc(20px + var(--sal));
+  align-items: flex-start;
+}
+
+.es-hero-art,
+html[data-pele="vidro"] .limpo-hoje .es-hero-art {
+  -webkit-mask-image: none;
+  mask-image: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 72% 88% at 88% 16%, var(--marca-luz-1) 0%, transparent 72%),
+    radial-gradient(ellipse 56% 74% at 96% 72%, var(--marca-luz-2) 0%, transparent 76%);
+}
+
+.es-hero-art::after,
+html[data-pele="vidro"] .limpo-hoje .es-hero-art::after {
+  content: none;
+  display: none;
+}
+
+.es-luz-arco {
+  position: absolute;
+  top: -12px;
+  right: -18px;
+  width: 224px;
+  height: 148px;
+  color: var(--marca-arco);
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to left, #000 18%, transparent 94%),
+    linear-gradient(to bottom, #000 14%, transparent 98%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to left, #000 18%, transparent 94%),
+    linear-gradient(to bottom, #000 14%, transparent 98%);
+  mask-composite: intersect;
+}
+
+.es-hero-copy,
+html[data-pele="vidro"] .limpo-hoje .es-hero-copy {
+  max-width: none;
+  width: 100%;
+  gap: 0;
+}
+
+.es-hero-brand,
+html[data-pele="vidro"] .limpo-hoje .es-hero-brand {
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.es-hero-brand .marca-est,
+html[data-pele="vidro"] .limpo-hoje .es-hero-brand .marca-est {
+  width: 19px;
+  height: 19px;
+  color: var(--marca-cor);
+}
+
+.es-hero-date,
+html[data-pele="vidro"] .limpo-hoje .es-hero-date {
+  margin: 0 0 4px;
+}
+
+.limpo-hoje .es-hero h1,
+html[data-pele="vidro"] .limpo-hoje .es-hero h1 {
+  font-size: var(--tx-titulo, 30px);
+  line-height: var(--lh-justo, 1.2);
+}
+
+.es-name {
+  display: inline;
+}
+
+.es-cta,
+html[data-pele="vidro"] .limpo-hoje .es-cta {
+  margin-top: 12px;
+}
+
+@media (max-width: 375px) {
+  .es-hero,
+  html[data-pele="vidro"] .limpo-hoje .es-hero {
+    min-height: 0;
+  }
+
+  .es-hero-copy,
+  html[data-pele="vidro"] .limpo-hoje .es-hero-copy {
+    max-width: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .es-hero,
+  html[data-pele="vidro"] .limpo-hoje .es-hero {
+    min-height: 0;
+    padding: 2px 0 16px;
+  }
+
+  .es-aside-hero,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-hero {
+    min-height: 86px;
+    padding: 18px 18px 14px;
+    border-bottom: 1px solid var(--v-divisoria, var(--c-linha));
+  }
+
+  .es-aside-art,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-art {
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 84% 96% at 92% 14%, var(--marca-luz-1) 0%, transparent 74%),
+      radial-gradient(ellipse 64% 80% at 98% 82%, var(--marca-luz-2) 0%, transparent 78%);
+  }
+
+  .es-aside-art::after,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-art::after {
+    content: none;
+    display: none;
+  }
+
+  .es-aside-art .es-luz-arco {
+    top: -14px;
+    right: -20px;
+    width: 196px;
+    height: 132px;
+  }
+
+  .es-aside-id {
+    max-width: none;
+    width: 100%;
+  }
+
+  .es-aside-nm,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-nm {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--tx-secao, 20px);
+  }
+
+  .es-aside-nm .marca-est {
+    width: 20px;
+    height: 20px;
+    color: var(--marca-cor);
+  }
+
+  .es-aside-sub {
+    margin-top: 4px;
+  }
+}
+
+/* ==========================================================================
+   5. HUB E CHAT ESTELA (MARCA SEM CÍRCULO VAZIO E SEM DUAS MARCAS ADJACENTES)
+   ========================================================================== */
+.es-hm-brand .marca-est,
+html[data-pele="vidro"] .es-hm-brand .marca-est {
+  width: 22px;
+  height: 22px;
+  color: var(--marca-cor);
+}
+
+.es-entry::before,
+html[data-pele="vidro"] .es-entry::before {
+  background: radial-gradient(circle at 50% 24%, var(--marca-luz-1) 0%, transparent 68%);
+}
+
+.es-emblema {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--marca-bg);
+  border: 1px solid var(--marca-borda);
+  box-shadow: inset 0 1px 0 var(--v-borda-topo, rgba(255, 255, 255, 0.14));
+  color: var(--marca-cor);
+}
+
+.es-emblema .marca-est {
+  width: 38px;
+  height: 38px;
+  color: inherit;
+}
+
+.es-emblema.es-emblema-sm {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+
+.es-emblema.es-emblema-sm .marca-est {
+  width: 28px;
+  height: 28px;
+}
+
+/* No celular o cabeçalho já exibe a marca logo acima: evita duas marcas adjacentes */
+.es-entry-mob .es-emblema {
+  display: none;
+}
+
+.es-entry-mob {
+  padding: 4px 0 2px;
+}
+
+.es-entry-mob .es-entry-in {
+  gap: 14px;
+}
+
+/* Cabeçalho da conversa ativa: placa de marca arquitetônica (nunca círculo de avatar) */
+.es-chead-marca {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--marca-bg);
+  border: 1px solid var(--marca-borda);
+  color: var(--marca-cor);
+}
+
+.es-chead-marca .marca-est {
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+.es-chead-sub,
+html[data-pele="vidro"] .es-chead-sub {
+  color: var(--marca-cor);
+}
+
+/* Assinatura discreta acima das respostas da Estela */
+.es-bot-tag,
+html[data-pele="vidro"] .es-bot-tag {
+  color: var(--marca-cor);
+}
+
+.es-bot-tag .marca-est,
+html[data-pele="vidro"] .es-bot-tag .marca-est {
+  width: 15px;
+  height: 15px;
+  color: var(--marca-cor);
+}
+
+.es-bot-tag span,
+html[data-pele="vidro"] .es-bot-tag span {
+  font-family: var(--tx-marca, 'Fraunces', Georgia, serif);
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  font-style: normal;
+  font-synthesis: none;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  font-variation-settings: "opsz" 24, "SOFT" 55, "WONK" 0;
+  letter-spacing: -0.015em;
+}
+
+/* ==========================================================================
+   6. RETRATO DISCRETO NO MENU DA CONVERSA (<details class="es-segredo">)
+   ========================================================================== */
+.es-segredo {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--v-divisoria, var(--c-linha));
+}
+
+.es-segredo > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: var(--c-texto2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color var(--v-dur, 220ms) var(--v-ease, ease),
+              color var(--v-dur, 220ms) var(--v-ease, ease);
+}
+
+.dlg .es-segredo > summary::before { content: none; }
+
+.es-segredo > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) {
+  .es-segredo > summary:hover {
+    background: var(--v-suave, var(--c-sup2));
+    color: var(--c-texto);
+  }
+}
+
+.es-segredo > summary:focus-visible {
+  outline: 2px solid var(--v-foco, var(--c-ouro));
+  outline-offset: 2px;
+}
+
+.es-segredo-ic {
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--marca-cor);
+}
+
+.es-segredo-ic .marca-est {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+.es-segredo-nm {
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+.es-segredo-chev {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--c-texto2);
+  transition: transform var(--v-dur, 220ms) var(--v-ease, ease);
+}
+
+.es-segredo-chev svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.es-segredo[open] .es-segredo-chev {
+  transform: rotate(180deg);
+}
+
+.es-segredo-body {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 max(20px, env(safe-area-inset-bottom, 0px));
+}
+
+.es-segredo-img {
+  width: 120px;
+  height: 120px;
+  border-radius: 18px;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 1px solid var(--marca-borda);
+  background: var(--c-sup);
+  box-shadow: var(--v-sombra, none);
+  display: block;
+}
+
+/* ==========================================================================
+   7. ACESSIBILIDADE: REDUÇÃO DE MOVIMENTO, TRANSPARÊNCIA E CONTRASTE FORÇADO
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .nv-marca,
+  .es-nav-marca,
+  html[data-pele="vidro"] .es-nav-marca,
+  .es-segredo > summary,
+  .es-segredo-chev {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .es-hero-art,
+  html[data-pele="vidro"] .limpo-hoje .es-hero-art,
+  .es-aside-art,
+  html[data-pele="vidro"] .limpo-hoje .es-aside-art {
+    background: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .marca-est,
+  html[data-pele="vidro"] .marca-est {
+    color: CanvasText;
+  }
+
+  .es-emblema,
+  .es-chead-marca,
+  .es-segredo-img {
+    border: 1px solid CanvasText;
+  }
+}

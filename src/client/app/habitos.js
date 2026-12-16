@@ -1,5 +1,5 @@
 // Minha Vida · habitos. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
-import { $, addDays, esc, fdate, MES, norm, pad, parse, pl, SEM, today, ym } from './base.js';
+import { $, addDays, esc, fdate, MES, norm, pad, parse, pl, SEM, today, ym, ymd } from './base.js';
 import { empty, GCOL, ic, mascot, S, ui } from './identidade.js';
 import { daysBetween } from './google.js';
 import { fdy, up1 } from './banco.js';
@@ -7,7 +7,8 @@ import { lineChart, lk } from './investimentos.js';
 import { save } from './armazenamento.js';
 import { buzz, ph, ring, route, sec } from './ajudantes.js';
 import { V } from './telas.js';
-import { burst, sheet, softRender, toast } from './dialogos.js';
+import { burst, closeLayer, sheet, softRender, toast } from './dialogos.js';
+import { render } from './zzz.js';
 
 /* ---------- hábitos: força (fórmula do Loop Habit Tracker), sequência, constância ---------- */
 /* ---------- ícones dos hábitos: traço 1.7 no grid de 24 como os ícones do app, com preenchimento suave (d), cheio claro (w) e sólido (s) ---------- */
@@ -313,6 +314,8 @@ function hCached(h,k,fn){const sig=hSig(h);let e=hMemo.get(h.id);if(!e||e.sig!==
 let HABV=null;
 /* (vai para __init_habitos) */
 export function drawHab(){
+ const more=$('#hab-more');
+ if(more&&!more.open)return;
  const c=$('#hch');
  if(c&&HABV&&HABV.pts.length>1)lineChart(c,HABV.pts,{label:'Força média dos hábitos nos últimos 90 dias',marks:HABV.marks,get:p=>p.v,fmt:hpc,tick:hpc,lo:0,hi:1,step:.25,xl:hxl,tip:p=>`<b>${lk}${hpc(p.v)} de força média</b><span>${p.d===today()?'hoje':fdy(p.d)}</span><span>${p.du?`${p.dn} de ${p.du} feitos no dia`:'nenhum previsto'}</span>`});
  const sc=$('.heatsc');if(sc)sc.scrollLeft=sc.scrollWidth;
@@ -366,7 +369,9 @@ function drawHabD(){
  lineChart(c,s,{label:'Força de '+h.name+' ao longo do tempo',get:p=>p.v,fmt:hpc,tick:hpc,lo:0,hi:1,step:.25,xl:hxl,tip:p=>`<b>${lk}${hpc(p.v)} de força</b><span>${p.d===today()?'hoje':fdy(p.d)}</span><span>${hDone(h,p.d)?'feito':hVal(h,p.d)>0?`${hRaw(h,p.d)} de ${hGoal(h)}${hUnit(h)}`:hSched(h,p.d)?'não feito':'folga'}</span>`});
 }
 /* marca um dia; dispara estrelas, recordes e o "dia completo" */
-export function hSet(h,d,v,el){
+let habMilestoneT=0;
+export function hSet(h,d,v,el,opts){
+ clearTimeout(habMilestoneT);
  const t=today(),was=hDone(h,d),wasAll=hAllDone();
  h.log=Object.assign({},h.log);
  if(v>0)h.log[d]=hGoal(h)?v:true;else delete h.log[d];
@@ -377,6 +382,7 @@ export function hSet(h,d,v,el){
   if(now&&!was){el.classList.add('on','h-settle');if(row)row.classList.add('on')}
   else if(!now&&was){el.classList.remove('on','h-settle');if(row)row.classList.remove('on')}
  }
+ let marco='';
  if(now&&!was){
   buzz(8);
   if(d===t){
@@ -384,11 +390,14 @@ export function hSet(h,d,v,el){
    const fresh=h.freq!=='w'||wkCount(h,wkStart(t))===hN(h);let msg='';
    if(fresh&&M.includes(st))msg=st===66&&h.freq!=='w'?`66 seguidos de ${h.name}: a média para um hábito ficar automático!`:`${hStrTxt(h,st)} ${hSeg(h)} de ${h.name}.`;
    else if(!wasAll&&hAllDone())msg='Dia completo! Todos os hábitos de hoje feitos.';
-   if(msg)setTimeout(()=>toast(msg,null,'proud'),300);
+   marco=msg;
+   if(msg&&!opts?.noToast)habMilestoneT=setTimeout(()=>toast(msg,null,'proud'),300);
   }
  }else if(v>0)buzz(5);
  if($('.hdet'))hRefresh();
- softRender(now&&!was?220:0);
+ if(opts&&opts.sync)render();
+ else softRender(now&&!was?220:0);
+ return marco;
 }
 /* ---------- hábito: criar e editar ---------- */
 export function openHabitForm(id,preset,back){
@@ -447,16 +456,246 @@ export function hTpl(f,x){
 
 
 
+/* ---------- página de hábitos: Dia e Últimos 7 dias ---------- */
+const HAB_CHK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6 7.4-7.6"/></svg>';
+const HAB_MIN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
+const HAB_ADD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
+const HAB_HIST_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5h16"/><path d="M5.5 14.5l4-4 3.5 2.5 5.5-6"/><path d="M15.5 7h3v3"/></svg>';
+const HAB_PART_IC={
+ m:['ouro','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v2.5M5.8 6.8l1.8 1.8M18.2 6.8l-1.8 1.8"/><path d="M7 15.5a5 5 0 0 1 10 0"/><path d="M3.5 15.5h17M6.5 19h11"/></svg>'],
+ t:['ouro','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.5M12 18.5V21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M3 12h2.5M18.5 12H21M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>'],
+ n:['gelo','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 4a6.5 6.5 0 0 0 7.5 7.5 8.2 8.2 0 1 1-7.5-7.5z"/></svg>'],
+ '':['gelo','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg>']
+};
+let habMoreOpen=false,habOutrosOpen=false,habRef='';
+// Uma tela que ficou em segundo plano não pode gravar como “hoje” na data anterior.
+function habVirouDia(){
+ if(route()!=='habitos'||!habRef||habRef===today())return false;
+ ui.hDia=null;
+ render();
+ return true;
+}
+
+function habDiaNaFaixa(d){
+ if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
+ if(ymd(parse(d))!==d)return false;
+ const t=today(),minD=addDays(t,-6);
+ return d>=minD&&d<=t;
+}
+function habDiaAtual(t=today()){
+ const d=ui.hDia;
+ if(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&ymd(parse(d))===d){
+  const minD=addDays(t,-6);
+  if(d>=minD&&d<=t)return d;
+ }
+ return t;
+}
+function habDiaRotulo(d,t=today()){
+ const dt=parse(d);
+ if(d===t)return `Hoje, ${dt.getDate()} de ${MES[dt.getMonth()]}`;
+ return `${up1(SEM[dt.getDay()])}, ${dt.getDate()} de ${MES[dt.getMonth()]}`;
+}
+function habFaixaRotulo(days){
+ const d0=parse(days[0]),d6=parse(days[6]);
+ if(d0.getMonth()===d6.getMonth())return `${d0.getDate()} a ${d6.getDate()} de ${MES[d6.getMonth()]}`;
+ return `${d0.getDate()} de ${MES[d0.getMonth()].slice(0,3)} a ${d6.getDate()} de ${MES[d6.getMonth()].slice(0,3)}`;
+}
+function habDiaToast(d,t=today()){
+ if(d===t)return 'hoje';
+ if(d===addDays(t,-1))return 'ontem';
+ const dt=parse(d);
+ return `${WD3[dt.getDay()].toLowerCase()}, ${dt.getDate()} de ${MES[dt.getMonth()].slice(0,3)}`;
+}
+function habAplicarComDesfazer(h,d,next,el){
+ const hid=h.id,g=hGoal(h);
+ const hadPrev=!!(h.log&&Object.hasOwn(h.log,d));
+ const prevRaw=hadPrev?h.log[d]:undefined;
+ const marco=hSet(h,d,next,el,{noToast:true,sync:true});
+ const registrado=h.log[d];
+ const diaTxt=habDiaToast(d);
+ const unitTxt=h.unit?' '+h.unit:'';
+ const msg=g
+  ?(next>0?`${h.name}: ${next}/${g}${unitTxt} (${diaTxt})`:`${h.name} limpo (${diaTxt})`)
+  :(next>0?`${h.name} marcado (${diaTxt})`:`${h.name} desmarcado (${diaTxt})`);
+ toast(marco?`${marco} · ${diaTxt}`:msg,()=>{
+  const cur=S.habits.find(x=>x.id===hid);
+  if(!cur||cur.arch||hGoal(cur)!==g||cur.log?.[d]!==registrado){toast('O registro mudou. Confira o dia antes de ajustar.');return}
+  const vBack=!hadPrev?0:prevRaw===true?(g?true:1):(+prevRaw||0);
+  hSet(cur,d,vBack,null,{noToast:true,sync:true});
+ });
+}
+export function openHabitQty(h,d){
+ if(!h||h.arch||!habDiaNaFaixa(d))return;
+ const g=hGoal(h);if(!g)return;
+ const cur=hRaw(h,d),t=today(),unitTxt=h.unit?' '+esc(h.unit):'';
+ $('#layer').innerHTML=sheet(`<h2>${esc(h.name)}</h2>
+ <p class="meta m0">${esc(habDiaRotulo(d,t))} · meta ${g}${unitTxt}</p>
+ <label for="h-qtd">Quantidade${h.unit?` (${esc(h.unit)})`:''}<input id="h-qtd" name="qtd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" value="${cur}" aria-describedby="h-qtd-hint"></label>
+ <p class="meta tight" id="h-qtd-hint">Inteiro de 0 a 9999. Use 0 para limpar o dia.</p>
+ <p class="err" id="h-qtd-err" role="alert"></p>
+ <div class="btns"><button type="button" class="btn" data-act="close">Cancelar</button><span class="sp"></span><button type="submit" class="btn pri">Salvar</button></div>`,
+ `Registrar ${h.name}`,'form',`data-form="habqtd" data-id="${esc(h.id)}" data-d="${esc(d)}" novalidate`,'hab-qtd-dlg');
+ setTimeout(()=>{const inp=$('#h-qtd');if(inp){try{inp.focus();inp.select()}catch(e){}}},40);
+}
+export function habQtyInput(el){
+ if(!el||!el.hasAttribute('aria-invalid'))return;
+ el.removeAttribute('aria-invalid');
+ el.setAttribute('aria-describedby','h-qtd-hint');
+ const er=el.form&&el.form.querySelector('#h-qtd-err');
+ if(er)er.textContent='';
+}
+export function habSaveQty(f){
+ const id=f.dataset.id,d=f.dataset.d,h=S.habits.find(x=>x.id===id&&!x.arch);
+ const inp=f.querySelector('#h-qtd'),err=f.querySelector('#h-qtd-err');
+ if(!h||!hGoal(h)||!habDiaNaFaixa(d)||d<hStart(h)){closeLayer();return}
+ const raw=String(inp?inp.value:'').trim();
+ if(!raw||!/^\d+$/.test(raw)){
+  if(err)err.textContent='Informe um número inteiro entre 0 e 9999.';
+  if(inp){inp.setAttribute('aria-invalid','true');inp.setAttribute('aria-describedby','h-qtd-err');try{inp.focus()}catch(e){}}
+  return;
+ }
+ const n=Number(raw);
+ if(!Number.isSafeInteger(n)||n<0||n>9999){
+  if(err)err.textContent='Informe um número inteiro entre 0 e 9999.';
+  if(inp){inp.setAttribute('aria-invalid','true');inp.setAttribute('aria-describedby','h-qtd-err');try{inp.focus()}catch(e){}}
+  return;
+ }
+ if(inp){inp.removeAttribute('aria-invalid');inp.setAttribute('aria-describedby','h-qtd-hint')}
+ if(err)err.textContent='';
+ const hadPrev=!!(h.log&&Object.hasOwn(h.log,d)),curVal=hRaw(h,d);
+ closeLayer();
+ if(n===curVal&&((n>0&&hadPrev)||(n===0&&!hadPrev)))return;
+ habAplicarComDesfazer(h,d,n,null);
+}
+export function habAct(a,b){
+ if(habVirouDia())return;
+ if(a==='hmodo'){
+  const v=b.dataset.v;
+  if(v!=='dia'&&v!=='7d')return;
+  if(ui.hModo===v)return;
+  ui.hModo=v;
+  render();
+  return;
+ }
+ if(a==='hdia'){
+  const d=b.dataset.d;
+  if(!habDiaNaFaixa(d))return;
+  if(ui.hDia===d&&ui.hModo==='dia')return;
+  ui.hDia=d===today()?null:d;ui.hModo='dia';habOutrosOpen=false;
+  render();
+  return;
+ }
+ if(a==='hhoje'){
+  ui.hDia=null;ui.hModo='dia';habOutrosOpen=false;
+  render();
+  return;
+ }
+ const id=b.dataset.id,d=b.dataset.d;
+ if(!id||!habDiaNaFaixa(d))return;
+ const h=S.habits.find(x=>x.id===id&&!x.arch);
+ if(!h||d<hStart(h))return;
+ if(a==='hquant'){openHabitQty(h,d);return}
+ if(a==='hmarcar'){
+  const g=hGoal(h),next=hDone(h,d)?0:(g||1);
+  habAplicarComDesfazer(h,d,next,b);
+  return;
+ }
+ if(a==='hpasso'){
+  const step=Number(b.dataset.v);
+  if(step!==1&&step!==-1)return;
+  const cur=hRaw(h,d),next=Math.max(0,Math.min(9999,cur+step));
+  if(next===cur)return;
+  habAplicarComDesfazer(h,d,next,b);
+  return;
+ }
+}
+function habTimeRingSvg(v){
+ const C=59.69,dash=(Math.min(1,Math.max(0,v))*C).toFixed(2);
+ return `<span class="hab-ck-parcial" aria-hidden="true"><svg viewBox="0 0 24 24"><circle class="aro-trilho" cx="12" cy="12" r="9.5"/><circle class="aro-prog" cx="12" cy="12" r="9.5" stroke-dasharray="${dash} ${C}" transform="rotate(-90 12 12)"/></svg></span>`;
+}
+function habDiaRow(h,d){
+ const g=hGoal(h),raw=hRaw(h,d),v=hVal(h,d),done=v>=1,isTime=g>0&&hIsTime(h);
+ const unitTxt=h.unit?' '+esc(h.unit):'',unitAria=h.unit?' '+h.unit:'';
+ let dir='';
+ if(!g){
+  const wk=h.freq==='w'?`<span class="hab-meta hab-num">${wkCount(h,wkStart(d))}/${hN(h)} na semana</span>`:'';
+  const icEl=done?`<span class="hab-ck-feito" aria-hidden="true">${HAB_CHK_SVG}</span>`:'<span class="hab-ck-vazio" aria-hidden="true"></span>';
+  dir=`${wk}<button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'marcar como feito'}">${icEl}</button>`;
+ }else if(isTime){
+  const icEl=done?`<span class="hab-ck-feito" aria-hidden="true">${HAB_CHK_SVG}</span>`:v>0?habTimeRingSvg(v):'<span class="hab-ck-vazio" aria-hidden="true"></span>';
+  dir=`<button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: ajustar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'completar meta'}">${icEl}</button>`;
+ }else{
+  dir=`<button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="-1" ${raw<=0?'disabled':''} aria-label="${esc(h.name)}: diminuir 1"><span class="hab-ctrl-disc" aria-hidden="true">${HAB_MIN_SVG}</span></button><button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: editar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="1" ${raw>=9999?'disabled':''} aria-label="${esc(h.name)}: adicionar 1"><span class="hab-ctrl-disc ouro" aria-hidden="true">${HAB_ADD_SVG}</span></button>`;
+ }
+ return `<div class="hab-row${done?' feito':''}"><button type="button" class="hab-nome-btn" data-act="hopen" data-id="${h.id}"><span class="hab-nome">${esc(h.name)}</span></button><div class="hab-dir">${dir}</div></div>`;
+}
+function habDiaView(L,days,selD,t){
+ const strip=`<div class="hab-faixa-dias" role="group" aria-label="Últimos sete dias">${days.map(d=>{
+  const dt=parse(d),wd=dt.getDay(),on=d===selD;
+  return `<button type="button" class="hab-dia-cel${on?' ativo':''}${d===t?' hoje':''}" data-act="hdia" data-d="${d}" aria-pressed="${on}"${d===t?' aria-current="date"':''} aria-label="${up1(SEM[wd])}, ${dt.getDate()} de ${MES[dt.getMonth()]}${d===t?' (hoje)':''}"><span class="hab-dia-sem">${WD3[wd]}</span><span class="hab-dia-num hab-num">${dt.getDate()}</span></button>`;
+ }).join('')}</div>`;
+ const disponiveis=L.filter(h=>selD>=hStart(h));
+ const on=disponiveis.filter(h=>hSched(h,selD)),off=disponiveis.filter(h=>!hSched(h,selD));
+ const groups=['m','t','n',''].map(p=>[p,on.filter(h=>(h.part||'')===p)]).filter(g=>g[1].length);
+ const multi=groups.length>1;
+ let body='';
+ if(groups.length){
+  body=groups.map(([p,list])=>{
+   const rows=`<div class="hab-grupo">${list.map(h=>habDiaRow(h,selD)).join('')}</div>`;
+   if(!multi)return `<section class="hab-sec hab-sec-solo" aria-label="Hábitos">${rows}</section>`;
+   const [tone,svg]=HAB_PART_IC[p]||HAB_PART_IC[''];
+   return `<section class="hab-sec" aria-label="${HPART[p]}"><div class="hab-sec-cab"><span class="hab-sec-ic ${tone}" aria-hidden="true">${svg}</span><h2 class="hab-sec-rot">${HPART[p]}</h2></div>${rows}</section>`;
+  }).join('');
+ }else{
+  body='<p class="hab-vazio-dia">Nenhum hábito previsto para este dia.</p>';
+ }
+ const offHasLog=off.some(h=>hVal(h,selD)>0);
+ const outros=off.length?`<details class="hab-outros" id="hab-outros"${habOutrosOpen||offHasLog?' open':''}><summary><span class="hab-outros-lbl">Outros dias</span><span class="hab-hist-chev" aria-hidden="true">${ic('down')}</span></summary><div class="hab-grupo hab-outros-grupo">${off.map(h=>habDiaRow(h,selD)).join('')}</div></details>`:'';
+ return `${strip}${body}${outros}`;
+}
+function habGradeParcialSvg(v,raw){
+ const C=69.12,dash=(Math.min(1,Math.max(0,v))*C).toFixed(2);
+ const numTxt=raw>99?'99+':String(raw);
+ return `<span class="hab-g-parcial" aria-hidden="true"><svg viewBox="0 0 28 28"><circle class="aro-trilho" cx="14" cy="14" r="11"/><circle class="aro-prog" cx="14" cy="14" r="11" stroke-dasharray="${dash} ${C}" transform="rotate(-90 14 14)"/></svg><span class="hab-cel-num hab-num">${numTxt}</span></span>`;
+}
+function habGradeView(L,days,ST,t){
+ const domIdx=days.findIndex((d,i)=>i>0&&parse(d).getDay()===0);
+ const cab=`<div class="hab-g-cab" aria-label="Datas da semana">${days.map((d,i)=>{
+  const dt=parse(d),isT=d===t,sep=i===domIdx?' hab-dom-sep':'';
+  return `<span class="hab-g-dia${isT?' hoje':''}${sep}"${isT?' aria-current="date"':''}><span class="hab-g-dia-sem">${isT?'Hoje':WD3[dt.getDay()]}</span><span class="hab-g-dia-num hab-num">${dt.getDate()}</span></span>`;
+ }).join('')}</div>`;
+ const rows=L.map(h=>{
+  const st=ST.get(h),g=hGoal(h),act=g?'hquant':'hmarcar';
+  const cells=days.map((d,i)=>{
+   const v=hVal(h,d),raw=hRaw(h,d),done=v>=1,sched=hSched(h,d),before=d<st;
+   const sep=i===domIdx?' hab-dom-sep':'';
+   let inner='',stTxt='';
+   if(done){inner=`<span class="hab-g-feito" aria-hidden="true">${HAB_CHK_SVG}</span>`;stTxt='feito'}
+   else if(v>0){inner=habGradeParcialSvg(v,raw);stTxt=`${raw} de ${g}${h.unit?' '+h.unit:''}`}
+   else if(!sched||before){inner='<span class="hab-g-traco" aria-hidden="true"></span>';stTxt=!sched?'dia livre':'antes do início'}
+   else{inner='<span class="hab-g-vazio" aria-hidden="true"></span>';stTxt='sem registro'}
+   const dt=parse(d);
+   return `<button type="button" class="cell hab-g-cel${sep}" ${before||(!sched&&!raw)?'disabled':''} data-act="${act}" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}, ${WD3[dt.getDay()]} ${dt.getDate()}: ${esc(stTxt)}">${inner}</button>`;
+  }).join('');
+  return `<div class="hab-g-hab"><button type="button" class="hab-g-nome" data-act="hopen" data-id="${h.id}">${esc(h.name)}</button><div class="hab-g-fila">${cells}</div></div>`;
+ }).join('');
+ return `<section class="hab-grade-card wkg" aria-label="Grade dos últimos sete dias">${cab}${rows}</section>`;
+}
+
 // o que este arquivo executa ao abrir o app, na ordem original (chamado pelo main.js)
 export function __init_habitos() {
  V.habitos=()=>{
   const L=hAct(),A=S.habits.filter(h=>h.arch),t=today();
-  const btn=`<button class="btn dk hab-outline" data-act="new" data-mod="habits">${ic('plus')}Novo hábito</button>`;
+  const newBtn=`<button type="button" class="btn dk hab-new-btn" data-act="new" data-mod="habits">${ic('plus')}Novo hábito</button>`;
   const arch=A.length?`<div class="harch"><button type="button" class="btn sm" data-act="harchs" aria-expanded="${!!ui.harch}">${ui.harch?'Esconder arquivados':'Arquivados ('+A.length+')'}</button>${ui.harch?`<div class="hcards">${A.map(h=>hCard(h)).join('')}</div>`:''}</div>`:'';
-  if(!L.length){HABV=null;return `<div class="wrap hab-page">${ph('Hábitos','Pequenas repetições constroem o que fica.',btn)}${hEmpty()}${arch?`<section class="hab-sec">${arch}</section>`:''}</div>`}
+  if(!L.length){HABV=null;return `<div class="wrap hab-page"><header class="hab-cab"><h1 class="hab-ttl">Hábitos</h1><div class="hab-cab-dir">${newBtn}</div></header>${hEmpty()}${arch?`<section class="hab-sec">${arch}</section>`:''}</div>`}
+  const modo=ui.hModo==='7d'?'7d':'dia';
+  if(habRef!==t)ui.hDia=null;
+  habRef=t;
+  const selD=habDiaAtual(t);
+  const days=Array.from({length:7},(_,i)=>addDays(t,i-6));
   const ser=new Map(L.map(h=>[h,hCached(h,'sc',()=>hScores(h))])),ST=new Map(L.map(h=>[h,hStart(h)]));
   const stats=L.map(h=>{const s=ser.get(h);return {h,sc:s.length?s[s.length-1].v:0,st:hCached(h,'st',()=>hStreak(h)),rate:hCached(h,'rate',()=>hRate(h))}});
-  const due=L.filter(h=>hDue(h,t)),dn=due.filter(h=>hDone(h,t)).length;
   const avg=stats.reduce((a,x)=>a+x.sc,0)/L.length,rs=stats.filter(x=>x.rate!=null),rate=rs.length?rs.reduce((a,x)=>a+x.rate,0)/rs.length:null;
   const m0=ym(t)+'-01';let mon=0;for(const h of L)for(const k in h.log||{})if(k>=m0&&k<=t&&hDone(h,k))mon++;
   /* força média por dia nos últimos 90 dias (só conta hábitos que já existiam no dia) */
@@ -469,13 +708,20 @@ export function __init_habitos() {
   const {pts,hh}=hMemoAll.v;
   HABV={pts,marks:L.map(h=>({d:ST.get(h),label:esc(h.name)+' começou',icon:HI[hIc(h)][3]})).filter(m=>m.d>pts[0]?.d&&m.d<=t)};
   const [heat,act,perf]=hh;
-  const dayNm=up1(SEM[parse(t).getDay()]);
-  const sub=`${dayNm} · ${dn} de ${due.length} ${pl(dn,'feito','feitos')}`;
-  return `<div class="wrap hab-page">${ph('Hábitos',sub,btn)}
-  <section class="hab-sec hab-today" aria-label="Hábitos de hoje">${hToday(false)}</section>
-  <section class="hab-sec hab-week" aria-label="Últimos 7 dias"><h2 class="hab-h2">Últimos 7 dias</h2>${hWeek(L)}</section>
-  <details class="hab-more" id="hab-more"><summary><span>Evolução e histórico</span><span class="meta">força ${hpc(avg)}${rate!=null?' · 30 dias '+hpc(rate):''} · ${mon} no mês</span></summary>
+  const seg=`<div class="hab-seg" role="group" aria-label="Modo de visualização"><button type="button" class="hab-seg-btn${modo==='dia'?' ativo':''}" data-act="hmodo" data-v="dia" aria-pressed="${modo==='dia'}">Dia</button><button type="button" class="hab-seg-btn${modo==='7d'?' ativo':''}" data-act="hmodo" data-v="7d" aria-pressed="${modo==='7d'}">7 dias</button></div>`;
+  const dataBar=modo==='dia'
+   ?`<div class="hab-data-bar"><p class="hab-data-ttl hab-num">${esc(habDiaRotulo(selD,t))}</p>${selD!==t?'<button type="button" class="hab-link-hoje" data-act="hhoje">Hoje</button>':''}</div>`
+   :`<div class="hab-data-bar"><p class="hab-data-ttl hab-num">${esc(habFaixaRotulo(days))}</p></div>`;
+  const ordenados=['m','t','n',''].flatMap(p=>L.filter(h=>(h.part||'')===p));
+  const mainView=modo==='7d'?habGradeView(ordenados,days,ST,t):habDiaView(L,days,selD,t);
+  const kpis=`<div class="hab-kpis"><div class="hab-kpi"><span class="hab-kpi-k">Força média</span><span class="hab-kpi-v hab-num">${hpc(avg)}</span></div><div class="hab-kpi"><span class="hab-kpi-k">Constância 30 dias</span><span class="hab-kpi-v hab-num">${rate==null?'—':hpc(rate)}</span></div><div class="hab-kpi"><span class="hab-kpi-k">Feitos no mês</span><span class="hab-kpi-v hab-num">${mon}</span></div></div>`;
+  return `<div class="wrap hab-page">
+  <header class="hab-cab"><h1 class="hab-ttl">Hábitos</h1><div class="hab-cab-dir">${newBtn}${seg}</div></header>
+  ${dataBar}
+  ${mainView}
+  <details class="hab-more" id="hab-more"${habMoreOpen?' open':''}><summary><span class="hab-hist-ic" aria-hidden="true">${HAB_HIST_SVG}</span><span class="hab-hist-lbl">Evolução e histórico</span><span class="hab-hist-chev" aria-hidden="true">${ic('down')}</span></summary>
    <div class="hab-more-body">
+    ${kpis}
     <div class="hab-block"><h3 class="hab-h2">Evolução (90 dias)</h3>${pts.length>1?'<div class="chart hchart" id="hch"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>'}</div>
     <div class="hab-block"><h3 class="hab-h2">Dias da semana</h3>${hWdays(L)}</div>
     <div class="hab-block"><h3 class="hab-h2">Mapa do ano</h3>${heat.replace('<div class="hleg" aria-hidden="true">',`<div class="hleg"><span class="hls">${act} ${pl(act,'dia com hábito feito','dias com hábito feito')} · ${perf} ${pl(perf,'dia completo','dias completos')}</span><span aria-hidden="true" class="hlk">`).replace('Mais</div></div>','Mais</span></div></div>')}</div>
@@ -483,6 +729,23 @@ export function __init_habitos() {
    </div>
   </details></div>`;
  };
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)habVirouDia()});
+ addEventListener('pageshow',habVirouDia);
+ let emHab=route()==='habitos';
+ addEventListener('hashchange',()=>{
+  const agora=route()==='habitos';
+  if(agora!==emHab){
+   ui.hModo='dia';
+   ui.hDia=null;
+   habMoreOpen=false;
+   habOutrosOpen=false;
+   emHab=agora;
+  }
+ });
  addEventListener('resize',()=>{clearTimeout(habRT);habRT=setTimeout(()=>{if(route()==='habitos')drawHab();drawHabD()},150)});
- document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='hab-more'&&e.target.open)requestAnimationFrame(drawHab)},true);
+ document.addEventListener('toggle',e=>{
+  if(!e.target)return;
+  if(e.target.id==='hab-more'){habMoreOpen=e.target.open;if(e.target.open)requestAnimationFrame(drawHab)}
+  else if(e.target.id==='hab-outros'){habOutrosOpen=e.target.open}
+ },true);
 }

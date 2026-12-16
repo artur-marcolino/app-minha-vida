@@ -11,6 +11,9 @@ secrets/
 *.env
 config.env
 
+# arte da Estela (Eldreda, de Zenless Zone Zero): escolha do dono, publicada no app mas fora do repositório público
+public/estela-arte/
+
 # saídas das ferramentas de teste
 tools/dev/shots/
 tools/dev/simdata.json

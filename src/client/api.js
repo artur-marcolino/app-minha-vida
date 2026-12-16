@@ -3,6 +3,7 @@
    falando com /api. Também cuida da tela de login, da fila offline e do service worker. */
 import { merge3 } from '../shared/merge3.ts';
 import { SGS, FOCUS, focusPath, parseBcbToday } from '../shared/taxas.ts';
+import { marca } from './app/marca.js';
 
 const ME = 'mv.me', QUEUE = 'mv.queue', WCACHE = 'mv.wcache.', BASE = 'mv.base', REJ = 'mv.rej.';
 let me = null, gated = false, inflight = 0;
@@ -452,7 +453,7 @@ function gate() {
   const el = document.createElement('div');
   el.className = 'gate';
   el.innerHTML = `<div class="card" role="main">
- <div class="gate-marca" aria-hidden="true"><svg class="marca-est" viewBox="-10 -10 20 20" width="32" height="32"><path d="M0 -9C1.4 -2.7 2.7 -1.4 9 0C2.7 1.4 1.4 2.7 0 9C-1.4 2.7 -2.7 1.4 -9 0C-2.7 -1.4 -1.4 -2.7 0 -9Z" fill="currentColor"/></svg></div>
+ <div class="gate-marca" aria-hidden="true">${marca(32)}</div>
  <h1>Estela</h1>
  <p>Agenda, tarefas, notas, finanças, hábitos e estudos num lugar só, com a Estela no computador e no celular.</p>
  ${erro ? `<div class="er" role="alert">${erro}</div>` : ''}

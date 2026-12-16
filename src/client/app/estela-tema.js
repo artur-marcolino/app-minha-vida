@@ -1,7 +1,7 @@
 // Estela · tema (auto/light/dark) aplicado no início do boot, inclusive offline.
 const TEMA_KEY = 'mv.estela.tema';
 const VALID = new Set(['auto', 'light', 'dark']);
-const META_COLORS = { dark: '#0c1427', light: '#f2f4f9' };
+const META_COLORS = { dark: '#050811', light: '#f2f4f9' };
 const mqLight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
 
 export function getTemaPref() {

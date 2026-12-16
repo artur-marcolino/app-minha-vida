@@ -1,0 +1,1876 @@
+/* ==========================================================================
+   Estela · Pele Vidro 2 — Conversa, Hub, Controles e Folhas da Estela
+   Escopado estritamente a html[data-pele="vidro"].
+   Tipografia unificada em Geist (tabular-nums em números), Fraunces apenas
+   no logotipo "Estela" do cabeçalho e Geist Mono apenas em code/pre/kbd.
+   Preserva cálculos de altura do #main/#hm-shell, flex:none e expansão do
+   #hm-input, bem como todos os estados do JS.
+   ========================================================================== */
+
+/* ==========================================================================
+   1. HUB DA ESTELA (#hermes sem conversa aberta)
+   ========================================================================== */
+
+html[data-pele="vidro"] .es-hm-brand .marca-est {
+  color: var(--marca-cor, var(--v-prata, #e4ecf7));
+}
+
+/* Logotipo "Estela" em Fraunces somente no cabeçalho do hub (vence marca.css) */
+html[data-pele="vidro"] .es-hm-head .es-hm-brand h1 {
+  font-family: var(--tx-marca, 'Fraunces', Georgia, serif);
+  font-size: var(--tx-titulo, 30px);
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-style: normal;
+  font-variation-settings: "opsz" 72, "SOFT" 75, "WONK" 0;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .es-hm-now {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .es-hm-dot {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .es-hm-new-dk {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--v-azul, #2f56d9);
+  border: 1px solid color-mix(in oklab, #fff 16%, transparent);
+  color: var(--v-sobre-azul, #ffffff);
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .es-hm-new-dk:not([disabled]):hover {
+    background: var(--v-azul-hover, #3861e6);
+  }
+  html[data-pele="vidro"][data-theme="light"] .es-hm-new-dk:not([disabled]):hover {
+    background: var(--v-azul-hover, #1c39a3);
+  }
+}
+
+/* Entrada proativa: frase em Geist 24/30 peso 600, ações e sugestões limpas */
+html[data-pele="vidro"] .es-entry::before {
+  background: radial-gradient(circle at 50% 34%, color-mix(in oklab, var(--v-acao, #80cbeb) 14%, transparent) 0%, transparent 70%);
+}
+
+html[data-pele="vidro"] .es-av-ring {
+  padding: 2.5px;
+  background: color-mix(in oklab, var(--v-acao, #80cbeb) 52%, var(--v-borda, var(--c-linha)));
+  box-shadow: 0 10px 28px color-mix(in oklab, var(--v-azul, #2f56d9) 26%, transparent);
+}
+
+html[data-pele="vidro"][data-theme="light"] .es-av-ring {
+  background: color-mix(in oklab, var(--v-azul, #2548c4) 40%, #fff);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .es-brand-tag,
+html[data-pele="vidro"] .es-brand-tag .marca-est {
+  color: var(--v-prata, #e4ecf7);
+}
+
+html[data-pele="vidro"] .es-frase,
+html[data-pele="vidro"] .es-entry-empty .es-frase {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-chamada, 24px);
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-style: normal;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+  max-width: min(28ch, 100%);
+  text-wrap: balance;
+}
+
+html[data-pele="vidro"] .es-frase em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .es-pri-btn {
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 14px;
+  background: var(--v-azul, #2f56d9);
+  border: 1px solid color-mix(in oklab, #fff 16%, transparent);
+  color: var(--v-sobre-azul, #ffffff);
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 600;
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--v-azul, #2f56d9) 34%, transparent);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .es-pri-btn:hover {
+    background: var(--v-azul-hover, #3861e6);
+  }
+  html[data-pele="vidro"][data-theme="light"] .es-pri-btn:hover {
+    background: var(--v-azul-hover, #1c39a3);
+  }
+}
+
+html[data-pele="vidro"] .es-sec-btn {
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 16%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+  color: var(--c-texto);
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .es-sec-btn svg {
+  stroke: var(--v-acao, #80cbeb);
+}
+
+/* Sugestões para agora: rótulo fora do cartão; lista em superfície limpa */
+html[data-pele="vidro"] .es-sugs {
+  display: grid;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+html[data-pele="vidro"] .es-sugs-h {
+  padding: 0 4px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+  background: transparent;
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .es-sugs-list {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 14%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .es-sug-row {
+  min-height: 52px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--v-divisoria, var(--v-borda, var(--c-linha)));
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .es-sug-row:last-child {
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .es-sug-arr {
+  color: var(--v-acao, #80cbeb);
+}
+
+/* ==========================================================================
+   2. PAINEL DE USO DOS PLANOS E LISTA DE CONVERSAS
+   ========================================================================== */
+
+html[data-pele="vidro"] .hm-uso {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 14%, var(--v-borda, var(--c-linha)));
+  border-radius: var(--v-raio, 20px);
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-utoggle {
+  min-height: 48px;
+}
+
+html[data-pele="vidro"] .hm-st {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-micro, 12px);
+  line-height: 16px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-st.on {
+  background: color-mix(in oklab, var(--es-sucesso, #57cfa2) 15%, transparent);
+  border-color: color-mix(in oklab, var(--es-sucesso, #57cfa2) 36%, var(--v-borda, var(--c-linha)));
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hm-st.on .hm-dot {
+  background: var(--es-sucesso, #57cfa2);
+  border-color: var(--es-sucesso, #57cfa2);
+}
+
+html[data-pele="vidro"] .hm-st.off {
+  background: color-mix(in oklab, var(--c-texto) 5%, transparent);
+  border-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-umini-empty,
+html[data-pele="vidro"] .hm-uempty {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .hm-uc,
+html[data-pele="vidro"] .hm-ut-row {
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 12px;
+}
+
+html[data-pele="vidro"] .hm-uc-nm,
+html[data-pele="vidro"] .hm-uc-pct small,
+html[data-pele="vidro"] .hm-uc-ren,
+html[data-pele="vidro"] .hm-uc-pct.err,
+html[data-pele="vidro"] .hm-ut-nm small,
+html[data-pele="vidro"] .hm-ut-wl,
+html[data-pele="vidro"] .hm-ut-wr,
+html[data-pele="vidro"] .hm-ut-err,
+html[data-pele="vidro"] .hm-umeta {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-micro, 12px);
+  line-height: 16px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .hm-uc-nm {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-uc-pct small,
+html[data-pele="vidro"] .hm-uc-ren,
+html[data-pele="vidro"] .hm-ut-nm small,
+html[data-pele="vidro"] .hm-ut-wl,
+html[data-pele="vidro"] .hm-ut-wr,
+html[data-pele="vidro"] .hm-ut-err,
+html[data-pele="vidro"] .hm-umeta {
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .hm-uc-pct,
+html[data-pele="vidro"] .hm-ut-nm,
+html[data-pele="vidro"] .hm-ut-wh b {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .hm-udet-foot .btn {
+  min-height: 44px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-lv-warn { color: var(--v-ouro, var(--c-ouro)); }
+html[data-pele="vidro"] .hm-lv-high { color: var(--c-atraso); }
+html[data-pele="vidro"] .hm-bar-f.hm-lv-ok { background: var(--es-sucesso, #57cfa2); }
+html[data-pele="vidro"] .hm-bar-f.hm-lv-warn { background: var(--v-ouro-vivo, var(--v-ouro, #f0c23a)); }
+html[data-pele="vidro"] .hm-bar-f.hm-lv-high { background: var(--c-atraso); }
+
+/* Shell do chat transparente para deixar o fundo atmosférico respirar */
+html[data-pele="vidro"] .hm-shell,
+html[data-pele="vidro"] .hm-side.card,
+html[data-pele="vidro"] .hm-chat.card {
+  background: transparent;
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .hm-shell {
+    border-top-color: var(--v-borda, var(--c-linha));
+  }
+  html[data-pele="vidro"] .hm-side.card {
+    border-right-color: var(--v-borda, var(--c-linha));
+  }
+}
+
+html[data-pele="vidro"] .hm-side .hm-side-h h2 {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-secao, 20px);
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hm-side-h .btn.pri {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-clist {
+  gap: 0;
+}
+
+html[data-pele="vidro"] .hm-citem {
+  min-height: 56px;
+  padding: 12px 10px;
+  gap: 2px;
+  border: 0;
+  border-bottom: 1px solid var(--v-divisoria, var(--v-borda, var(--c-linha)));
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+}
+
+html[data-pele="vidro"] .hm-citem:last-child {
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] .hm-citem[aria-current="true"] {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  border-radius: 14px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-cttl {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hm-ctime {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-crun {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .hm-cwork {
+  font-weight: 500;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .es-cempty-txt,
+html[data-pele="vidro"] .hm-cmsg,
+html[data-pele="vidro"] .hm-cerr .meta {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-cempty .btn.pri,
+html[data-pele="vidro"] .hm-cerr .btn.sm {
+  min-height: 44px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .hm-cempty .btn.pri {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   3. CABEÇALHO DA CONVERSA ATIVA (56px, LINHA ÚNICA, VIDRO NO CHROME)
+   ========================================================================== */
+
+html[data-pele="vidro"] .hm-chead {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+  min-height: 56px;
+  padding: 6px 10px;
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  border-bottom: 1px solid var(--v-borda, var(--c-linha));
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .hm-chead {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 6px 20px;
+  }
+
+  html[data-pele="vidro"] .hm-chead .hm-ctitle-w {
+    grid-column: 1;
+  }
+
+  html[data-pele="vidro"] .hm-chead .hm-cacts {
+    grid-column: 2;
+  }
+}
+
+html[data-pele="vidro"] .hm-chead .btn.icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hm-ctitle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 8px 0 4px;
+  border-radius: 12px;
+}
+
+html[data-pele="vidro"] .es-chead-txt {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-ctitle {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-destaque, 18px);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hm-chead .es-chead-sub {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-ctitle-chev {
+  color: var(--c-texto3, var(--c-texto2));
+  opacity: 0.8;
+}
+
+/* ==========================================================================
+   4. ÁREA DE MENSAGENS: COLUNA 680px, DONO (BALÃO) E ESTELA (LEITURA LIMPA)
+   ========================================================================== */
+
+html[data-pele="vidro"] .hm-msgs {
+  background: transparent;
+  padding: 20px max(20px, calc((100% - 680px) / 2)) 32px;
+  gap: 28px;
+}
+
+/* Degradê suave de 24px acima do compositor para nunca cortar mensagens a seco */
+html[data-pele="vidro"] .hm-msgs-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--c-fundo));
+  z-index: 3;
+}
+
+html[data-pele="vidro"] .hm-msg.bot {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Mensagem do dono: balão à direita, máx. 80%, raio 20px (6px inferior direito) */
+html[data-pele="vidro"] .hm-msg.me {
+  max-width: 80%;
+}
+
+html[data-pele="vidro"] .hm-msg.me .hm-bubble {
+  position: relative;
+  padding: 10px 14px;
+  gap: 6px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--v-bolha-azul, rgba(47, 86, 217, 0.30));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"][data-theme="light"] .hm-msg.me .hm-bubble {
+  background: var(--v-bolha-azul, rgba(37, 72, 196, 0.10));
+  border-color: var(--v-acao-borda, rgba(37, 72, 196, 0.24));
+}
+
+html[data-pele="vidro"] .hm-msg.me .hm-mtxt {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--c-texto);
+  text-wrap: pretty;
+}
+
+/* Hora do dono oculta visualmente, preservada para leitores de tela */
+html[data-pele="vidro"] .hm-msg.me .hm-mtime {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+/* Mantém isenção de bolha para áudio/imagem isolados */
+html[data-pele="vidro"] .hm-msg.me .hm-bubble:has(.hm-voz):not(:has(.hm-ln)),
+html[data-pele="vidro"] .hm-msg.me .hm-bubble:has(.hm-fimg):not(:has(.hm-ln)):not(:has(.hm-fcard)):not(:has(.hm-voz)) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Rótulo "Estela" acima da resposta: vence marca.css com especificidade maior */
+html[data-pele="vidro"] .hm-msg .es-bot-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-msg .es-bot-tag .marca-est {
+  width: 14px;
+  height: 14px;
+  color: var(--marca-cor, var(--v-prata, #e4ecf7));
+}
+
+html[data-pele="vidro"] .hm-msg .es-bot-tag span {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-style: normal;
+  font-variation-settings: normal;
+  color: var(--c-texto2);
+}
+
+/* Resposta da Estela: sem cartão, sem borda, sem fundo; texto direto sobre o fundo */
+html[data-pele="vidro"] .hm-msg.bot .hm-bubble {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  max-width: min(64ch, 100%);
+  width: 100%;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: var(--lh-leitura, 1.6);
+  font-weight: 400;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+  text-wrap: pretty;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt > * + * {
+  margin-top: 12px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt :is(strong, b) {
+  font-weight: 600;
+}
+
+/* Títulos de markdown: h1/h2 em --tx-destaque 600; h3+ em --tx-corpo 600; 20px antes e 8px depois */
+html[data-pele="vidro"] .hm-msg.bot .md-h {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-weight: 600;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+  padding: 0;
+  border: 0;
+  margin-top: 20px;
+  margin-bottom: 8px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt > .md-h:first-child {
+  margin-top: 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt > .md-h:last-child {
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt > .md-h + * {
+  margin-top: 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-h1,
+html[data-pele="vidro"] .hm-msg.bot .md-h2 {
+  font-size: var(--tx-destaque, 18px);
+  line-height: 24px;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-h3,
+html[data-pele="vidro"] .hm-msg.bot .md-h4,
+html[data-pele="vidro"] .hm-msg.bot .md-h5,
+html[data-pele="vidro"] .hm-msg.bot .md-h6 {
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  letter-spacing: 0;
+  color: var(--c-texto);
+}
+
+/* Listas: recuo 20px e 8px entre itens */
+html[data-pele="vidro"] .hm-msg.bot .md-ul,
+html[data-pele="vidro"] .hm-msg.bot .md-ol {
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-ul .md-ul,
+html[data-pele="vidro"] .hm-msg.bot .md-ul .md-ol,
+html[data-pele="vidro"] .hm-msg.bot .md-ol .md-ul,
+html[data-pele="vidro"] .hm-msg.bot .md-ol .md-ol {
+  margin-top: 8px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-ul li::marker,
+html[data-pele="vidro"] .hm-msg.bot .md-ol li::marker {
+  color: var(--v-acao, #80cbeb);
+}
+
+/* Citações: filete de 2px à esquerda, sem itálico decorativo */
+html[data-pele="vidro"] .hm-msg.bot .md-bq {
+  border-left: 2px solid var(--v-acao, #80cbeb);
+  background: transparent;
+  border-radius: 0;
+  padding: 2px 0 2px 14px;
+  color: var(--c-texto2);
+  font-style: normal;
+  display: grid;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-hr {
+  background: var(--v-divisoria, var(--v-borda, var(--c-linha)));
+  margin: 16px 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-link,
+html[data-pele="vidro"] .hm-msg.me .md-link {
+  color: var(--c-texto);
+  text-decoration-color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-ck:checked {
+  background: var(--v-sucesso-fill, #f0c23a);
+  border-color: var(--v-sucesso-fill, #f0c23a);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-ck:checked::after {
+  border-color: var(--v-sobre-feito, #1b1404);
+}
+
+/* Código em Geist Mono 13px sobre superfície sutil raio 12px; rótulos do bloco em Geist */
+html[data-pele="vidro"] .hm-msg.bot .md-code,
+html[data-pele="vidro"] .hm-msg.bot .md-pre,
+html[data-pele="vidro"] .hm-msg.bot .md-pre code {
+  font-family: var(--tx-mono, var(--v-mono, 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: var(--tx-legenda, 13px);
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-code {
+  line-height: 18px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  border: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-code-wrap {
+  max-width: 100%;
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-code-head {
+  padding: 2px 6px 2px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--v-borda, var(--c-linha));
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-code-lang {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-code-copy {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-pre {
+  padding: 12px 14px;
+  line-height: 1.55;
+  overflow-x: auto;
+  max-width: 100%;
+  color: var(--c-texto);
+}
+
+/* Tabelas com rolagem própria */
+html[data-pele="vidro"] .hm-msg.bot .md-tbl-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 12px;
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-tbl,
+html[data-pele="vidro"] .hm-msg.bot .md-tbl td {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-variation-settings: normal;
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-msg.bot .md-tbl th {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-variation-settings: normal;
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-msg.bot :is(.hm-fcard, .hm-aud, .hm-voz-tr) {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-variation-settings: normal;
+}
+
+/* ==========================================================================
+   5. PENSAR, ETAPAS, RESPOSTA AO VIVO E RODAPÉ DE AÇÕES
+   ========================================================================== */
+
+/* Linha discreta "Pensou por XX s · N etapas" (sem pílula, alvo >= 44px sem volume extra) */
+html[data-pele="vidro"] .hm-pensou {
+  margin: 0;
+}
+
+html[data-pele="vidro"] .hm-pensou-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+  transition: color 180ms var(--v-ease, ease);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .hm-pensou-s:hover {
+    background: transparent;
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .hm-pensou-chev {
+  width: 14px;
+  height: 14px;
+  color: var(--c-texto3, var(--c-texto2));
+}
+
+html[data-pele="vidro"] .hm-pensou-chev svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Aberto: lista simples com filete de 2px à esquerda, sem cartão */
+html[data-pele="vidro"] .hm-passos {
+  margin: 10px 0 4px 2px;
+  padding: 2px 0 2px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-left: 2px solid var(--v-borda, var(--c-linha));
+  display: grid;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hm-passo-p {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-style: normal;
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-passo.ferr {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-passo-f {
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-passo-pv,
+html[data-pele="vidro"] .hm-passo-d,
+html[data-pele="vidro"] .hm-step-pv,
+html[data-pele="vidro"] .hm-step-d {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto3, var(--c-texto2));
+}
+
+/* Estado "Pensando..." / "Trabalhando" ao vivo */
+html[data-pele="vidro"] .hm-work {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-work-spin,
+html[data-pele="vidro"] .hm-step.run .hm-step-ic::after,
+html[data-pele="vidro"] .hm-passo.ferr.run .hm-passo-ic::after {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .hm-work-tt {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-work-t {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-step {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .hm-step-tx b {
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-step.more {
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .hm-stop-ring {
+  border-color: var(--c-atraso);
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .hm-work-pens {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-style: normal;
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--c-texto2);
+}
+
+/* Rodapé de ações abaixo da resposta (hora, custo sem " na API" visual, ouvir e copiar) */
+html[data-pele="vidro"] .hm-mact {
+  display: flex;
+  align-items: center;
+  gap: 2px 10px;
+  flex-wrap: wrap;
+  margin-top: -4px;
+  padding-top: 0;
+  border-top: 0;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  color: var(--c-texto3, var(--c-texto2));
+}
+
+html[data-pele="vidro"] .hm-mact .hm-mtime,
+html[data-pele="vidro"] .hm-mact .hm-tools,
+html[data-pele="vidro"] .hm-mact .hm-custo {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto3, var(--c-texto2));
+}
+
+html[data-pele="vidro"] .hm-mact .hm-custo {
+  position: relative;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .hm-mact .hm-custo:hover {
+    color: var(--c-texto);
+    background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  }
+}
+
+/* Oculta " na API" visualmente mantendo o aria-label completo no botão */
+html[data-pele="vidro"] .hm-custo .hm-custo-api {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+html[data-pele="vidro"] .hm-mact .hm-copy-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-texto3, var(--c-texto2));
+  opacity: 0.78;
+  transition: opacity 160ms var(--v-ease, ease), color 160ms var(--v-ease, ease), background-color 160ms var(--v-ease, ease);
+}
+
+html[data-pele="vidro"] .hm-mact .hm-copy-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .hm-mact .hm-copy-btn:hover {
+    opacity: 1;
+    color: var(--c-texto);
+    background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  }
+}
+
+html[data-pele="vidro"] .hm-mact .hm-ouvir.on,
+html[data-pele="vidro"] .hm-mact .hm-copy-btn.ok {
+  opacity: 1;
+  color: var(--v-acao, #80cbeb);
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+}
+
+/* Aprovações, avisos, erros, alterações e botão rolar ao fim */
+html[data-pele="vidro"] .hm-appr {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  border-radius: 16px;
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hm-appr-h {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-appr-h b {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-appr-d {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-appr-cmd,
+html[data-pele="vidro"] .hm-appr-cmd code {
+  font-family: var(--tx-mono, var(--v-mono, 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .hm-appr-cmd {
+  border-radius: 12px;
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  border-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-appr-btns .btn {
+  min-height: 44px;
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .hm-appr-btns .btn.pri {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-appr-res {
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-reconn,
+html[data-pele="vidro"] .hm-maviso,
+html[data-pele="vidro"] .hm-mod {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-merr {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .hm-merr .btn.sm {
+  min-height: 44px;
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-mod {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-mod-dot {
+  background: var(--v-ouro-vivo, #f0c23a);
+}
+
+html[data-pele="vidro"] .hm-scroll-btn {
+  width: 48px;
+  height: 48px;
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-scroll-dot {
+  background: var(--v-rubi, #e0283c);
+}
+
+/* ==========================================================================
+   6. COMPOSITOR (SUPERFÍCIE ÚNICA RAIO 24px, CONTROLES FANTASMA, ENVIAR 40px)
+   ========================================================================== */
+
+html[data-pele="vidro"] .hm-foot {
+  background: var(--c-fundo);
+  padding: 6px max(20px, calc((100% - 680px) / 2)) calc(14px + var(--sab));
+}
+
+/* Chips de atalho acima do compositor */
+html[data-pele="vidro"] .hm-chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  color: var(--c-texto2);
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+/* Fila de mensagens pendentes */
+html[data-pele="vidro"] .hm-fila-h {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-fila-i {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-fila-t {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 400;
+}
+
+/* Caixa do compositor (preserva flex:none e expansão automática do #hm-input) */
+html[data-pele="vidro"] .hm-comp.hm-composer {
+  border-radius: 24px;
+  padding: 10px 8px 6px 16px;
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-top-color: color-mix(in oklab, #fff 20%, var(--v-borda, var(--c-linha)));
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-comp.hm-composer:focus-within,
+html[data-pele="vidro"] .hm-composer:has(.hm-input:focus-visible) {
+  outline: 2px solid var(--v-foco, rgba(128, 203, 235, 0.72));
+  outline-offset: 2px;
+  border-color: var(--v-borda, var(--c-linha));
+  box-shadow: var(--v-sombra, none);
+}
+
+/* Apenas família, tamanho e cor do textarea: não altera regras de altura automática */
+html[data-pele="vidro"] .hm-composer .hm-input {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  font-weight: 400;
+  color: var(--c-texto);
+}
+
+/* Controles do compositor: +, modelo fantasma, permissão fantasma, mic e enviar circular 40px */
+html[data-pele="vidro"] .btn.icon.hm-abtn,
+html[data-pele="vidro"] .btn.icon.hm-mic {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hm-comp-row .hm-mchip {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .hm-comp-row .hm-mchip:hover {
+    background: var(--v-suave, rgba(219, 244, 251, 0.055));
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .hm-att-hint {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+/* Botão de permissão (#hm-permissao): texto fantasma; estado ativo com fundo sutil */
+html[data-pele="vidro"] .ec-perm-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-smart {
+  background: transparent;
+  border-color: transparent;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-smart svg {
+  color: var(--c-texto2);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .ec-perm-btn.ec-m-smart:hover {
+    background: var(--v-suave, rgba(219, 244, 251, 0.055));
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-manual {
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  border-color: transparent;
+  color: var(--v-ouro, var(--c-ouro));
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-manual svg {
+  color: var(--v-ouro, var(--c-ouro));
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-yolo {
+  background: color-mix(in oklab, var(--c-atraso) 10%, transparent);
+  border-color: transparent;
+  color: var(--c-atraso);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .ec-perm-btn.ec-m-yolo svg {
+  color: var(--c-atraso);
+}
+
+html[data-pele="vidro"] .ec-yolo-bar {
+  background: color-mix(in oklab, var(--c-atraso) 10%, var(--v-painel, var(--c-sup)));
+  border-color: color-mix(in oklab, var(--c-atraso) 42%, var(--v-borda, var(--c-linha)));
+  border-radius: 16px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar-tx span {
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar .btn.sm {
+  min-height: 44px;
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+/* Botão enviar: círculo de 40px em alvo de 44px */
+html[data-pele="vidro"] .btn.pri.hm-sbtn.hm-send {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-pele="vidro"] .hm-sbtn.hm-send .hm-send-circle,
+html[data-pele="vidro"] .hm-send-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--v-azul, #2f56d9);
+  border: 1.5px solid transparent;
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .btn.pri.hm-sbtn.hm-send[disabled] .hm-send-circle {
+  opacity: 1;
+  background: transparent;
+  border-color: color-mix(in oklab, var(--c-texto) 32%, transparent);
+  color: var(--c-texto2);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .btn.pri.hm-sbtn.hm-send:not([disabled]):not(.is-stop):hover .hm-send-circle,
+  html[data-pele="vidro"] .btn.pri.hm-sbtn.hm-rec-ok:not([disabled]):hover .hm-send-circle {
+    background: var(--v-azul-hover, #3861e6);
+  }
+  html[data-pele="vidro"][data-theme="light"] .btn.pri.hm-sbtn.hm-send:not([disabled]):not(.is-stop):hover .hm-send-circle,
+  html[data-pele="vidro"][data-theme="light"] .btn.pri.hm-sbtn.hm-rec-ok:not([disabled]):hover .hm-send-circle {
+    background: var(--v-azul-hover, #1c39a3);
+  }
+}
+
+html[data-pele="vidro"] .btn.pri.hm-sbtn.hm-send.is-stop .hm-send-circle {
+  background: transparent;
+  border-color: var(--c-atraso);
+  color: var(--c-atraso);
+}
+
+/* Gravação de voz, player de áudio e cartões de anexo */
+html[data-pele="vidro"] .hm-rec {
+  background: var(--v-vidro, var(--c-sup));
+  border: 1px solid var(--v-erro-borda, rgba(255, 107, 124, 0.36));
+  border-radius: 24px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .hm-rec-t {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .hm-aud-t {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .hm-voz-tr {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-style: normal;
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .hm-aud {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-aud-circle {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .hm-aud-bar.on {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-att,
+html[data-pele="vidro"] .hm-fcard,
+html[data-pele="vidro"] .hm-flist-item {
+  background: var(--v-painel, var(--c-sup));
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 16px;
+}
+
+html[data-pele="vidro"] .hm-fname {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-fmeta,
+html[data-pele="vidro"] .hm-att-nm {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .hm-att-nm {
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-att-sub,
+html[data-pele="vidro"] .hm-fbadge {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-micro, 12px);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .hm-fbadge {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-att-prog {
+  background: var(--v-acao, #80cbeb);
+}
+
+/* ==========================================================================
+   7. FOLHAS DA ESTELA (MODELOS, PERMISSÕES, CUSTO, ANEXOS, MENU E VIEWER)
+   ========================================================================== */
+
+/* Folha de Custo de referência */
+html[data-pele="vidro"] .hm-custo-big {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-titulo, 30px);
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hm-custo-l {
+  border-bottom-color: var(--v-borda, var(--c-linha));
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .hm-custo-l b {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] .hm-custo-total {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+/* Folha de Modelos, Esforço e Permissões */
+html[data-pele="vidro"] .hm-msec + .hm-msec,
+html[data-pele="vidro"] .ec-sec + .ec-sec {
+  border-top-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-msec-h,
+html[data-pele="vidro"] .ec-sec-h,
+html[data-pele="vidro"] .ec-yolo-confirm-h {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .hm-mgrp {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-micro, 12px);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-pele="vidro"] .hm-mopt,
+html[data-pele="vidro"] .hm-papel,
+html[data-pele="vidro"] .ec-mode,
+html[data-pele="vidro"] .ec-push-card,
+html[data-pele="vidro"] .ec-send-prev {
+  background: color-mix(in oklab, var(--c-texto) 4%, transparent);
+  border: 1px solid var(--v-borda, var(--c-linha));
+  border-radius: 16px;
+}
+
+html[data-pele="vidro"] .hm-mopt-nm,
+html[data-pele="vidro"] .hm-papel-nm,
+html[data-pele="vidro"] .hm-papel-val,
+html[data-pele="vidro"] .ec-mode-nm,
+html[data-pele="vidro"] .ec-push-title,
+html[data-pele="vidro"] .ec-send-txt,
+html[data-pele="vidro"] .hm-switch-txt {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .hm-mopt-nm,
+html[data-pele="vidro"] .hm-papel-nm,
+html[data-pele="vidro"] .hm-papel-val,
+html[data-pele="vidro"] .ec-mode-nm {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-mdlg-note,
+html[data-pele="vidro"] .hm-mopt-nota,
+html[data-pele="vidro"] .hm-ef-lbl,
+html[data-pele="vidro"] .hm-ef-sub,
+html[data-pele="vidro"] .hm-ef-help,
+html[data-pele="vidro"] .hm-saved,
+html[data-pele="vidro"] .ec-sec-sub,
+html[data-pele="vidro"] .ec-mode-desc,
+html[data-pele="vidro"] .ec-mode-note,
+html[data-pele="vidro"] .ec-yolo-list,
+html[data-pele="vidro"] .ec-yolo-live-box,
+html[data-pele="vidro"] .ec-push-sub,
+html[data-pele="vidro"] .ec-push-help,
+html[data-pele="vidro"] .ec-push-err,
+html[data-pele="vidro"] .ec-send-atts,
+html[data-pele="vidro"] .ec-send-note {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .ec-sheet-state,
+html[data-pele="vidro"] .ec-mode-tag,
+html[data-pele="vidro"] .ec-live-yolo {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-micro, 12px);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .hm-mopt[aria-checked="true"],
+html[data-pele="vidro"] .ec-mode[aria-checked="true"] {
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+}
+
+html[data-pele="vidro"] .hm-mopt[aria-checked="true"] .hm-mopt-dot,
+html[data-pele="vidro"] .ec-mode[aria-checked="true"] .ec-mode-radio {
+  border-color: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-mopt[aria-checked="true"] .hm-mopt-dot::after,
+html[data-pele="vidro"] .ec-mode[aria-checked="true"] .ec-mode-radio::after {
+  background: var(--v-acao, #80cbeb);
+}
+
+html[data-pele="vidro"] .hm-ef-btn {
+  min-height: 44px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-ef-btn[aria-checked="true"] {
+  background: var(--v-azul, #2f56d9);
+  color: var(--v-sobre-azul, #ffffff);
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+html[data-pele="vidro"] .hm-switch[aria-checked="true"] .hm-switch-k {
+  background: var(--v-azul, #2f56d9);
+}
+
+html[data-pele="vidro"] .hm-switch[aria-checked="true"] .hm-switch-k::after {
+  background: var(--v-sobre-azul, #ffffff);
+}
+
+html[data-pele="vidro"] .ec-sheet-state.is-manual {
+  border-color: var(--v-ouro-borda, rgba(240, 194, 58, 0.32));
+  background: var(--v-suave, rgba(219, 244, 251, 0.055));
+  color: var(--v-ouro, var(--c-ouro));
+}
+
+/* Menu da conversa: retrato discreto com tamanho na escala (vence marca.css) */
+html[data-pele="vidro"] .es-segredo .es-segredo-nm {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variation-settings: normal;
+}
+
+/* Folha de Anexar */
+html[data-pele="vidro"] .hm-att-dlg-h {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-secao, 20px);
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] .hm-att-opt-l,
+html[data-pele="vidro"] .hm-att-rec-h,
+html[data-pele="vidro"] .hm-att-rec-nm,
+html[data-pele="vidro"] .hm-att-lim {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .hm-att-opt-c {
+  background: color-mix(in oklab, var(--c-texto) 5%, transparent);
+  border-color: var(--v-borda, var(--c-linha));
+}
+
+/* Visualizador de artefatos e aviso interno */
+html[data-pele="vidro"] .hm-vhead,
+html[data-pele="vidro"] .hm-vbar {
+  background: var(--v-painel, var(--c-sup));
+  border-bottom-color: var(--v-borda, var(--c-linha));
+}
+
+html[data-pele="vidro"] .hm-vhead .btn.icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-pele="vidro"] .hm-vtitle {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-vsub,
+html[data-pele="vidro"] .hm-vnote,
+html[data-pele="vidro"] .hm-vcsv {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .hm-vseg-btn {
+  min-height: 44px;
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hm-vmd {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: var(--lh-leitura, 1.6);
+}
+
+html[data-pele="vidro"] .hm-vcode {
+  font-family: var(--tx-mono, var(--v-mono, 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: var(--tx-legenda, 13px);
+}
+
+html[data-pele="vidro"] .hm-vbig-nm {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-corpo, 16px);
+  line-height: 24px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .ec-inapp {
+  background: var(--v-vidro, var(--c-sup));
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-color: var(--v-acao-borda, var(--v-borda, var(--c-linha)));
+  border-radius: 18px;
+  box-shadow: var(--v-sombra, none);
+}
+
+html[data-pele="vidro"] .ec-inapp-ic {
+  color: var(--v-acao, #80cbeb);
+  background: var(--v-acao-suave, rgba(74, 125, 255, 0.18));
+  border-color: var(--v-acao-borda, rgba(128, 203, 235, 0.30));
+}
+
+html[data-pele="vidro"] .ec-inapp-tx b {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-apoio, 15px);
+  line-height: 21px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .ec-inapp-tx span {
+  font-family: var(--tx-ui, var(--v-ui, 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif));
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .ec-inapp-open {
+  min-height: 44px;
+  font-size: var(--tx-legenda, 13px);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .ec-inapp-x {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ==========================================================================
+   8. RESPONSIVIDADE ESTREITA (360px / TECLADO) E ACESSIBILIDADE
+   ========================================================================== */
+
+@media (max-width: 390px) {
+  html[data-pele="vidro"] .hm-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  html[data-pele="vidro"] .hm-comp.hm-composer {
+    padding: 10px 6px 6px 12px;
+  }
+
+  html[data-pele="vidro"] .ec-perm-btn {
+    padding: 0 6px;
+    font-size: var(--tx-legenda, 13px);
+    max-width: 112px;
+  }
+
+  html[data-pele="vidro"] .hm-comp-row .hm-mchip {
+    padding: 0 6px;
+    font-size: var(--tx-legenda, 13px);
+  }
+}
+
+html[data-pele="vidro"] .hm-wrap :is(button, a, summary):focus-visible,
+html[data-pele="vidro"] :is(.hm-models-dlg, .ec-sheet, .hm-viewer) :is(button, a, select):focus-visible {
+  outline: 2px solid var(--v-foco, rgba(128, 203, 235, 0.72));
+  outline-offset: 2px;
+}
+
+/* Redução de transparência: remove blur do chrome da conversa */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .hm-chead,
+  html[data-pele="vidro"] .hm-comp.hm-composer,
+  html[data-pele="vidro"] .hm-scroll-btn,
+  html[data-pele="vidro"] .ec-inapp {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--c-sup);
+  }
+}
+
+/* Redução de movimento */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] :is(.es-hm-new-dk, .es-pri-btn, .es-sec-btn, .es-sug-row, .hm-pensou-s, .hm-comp.hm-composer, .ec-perm-btn, .hm-send-circle, .hm-scroll-btn, .ec-inapp) {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

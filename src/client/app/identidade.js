@@ -2,8 +2,9 @@
 import { $, esc, MODS, today, ym } from './base.js';
 import { toast } from './dialogos.js';
 import estelaAvatarUrl from '../estela/estela-avatar.webp';
+import { marca, TRACO_ESTELA } from './marca.js';
 
-export { estelaAvatarUrl };
+export { estelaAvatarUrl, marca, TRACO_ESTELA };
 
 /* ---------- identity: the four-pointed star, icons and Estela ---------- */
 export const sp=(x,y,r,fa=.1,fb=.32)=>{const a=r*fa,b=r*fb;return `M${x} ${y-r}C${x+a} ${y-b} ${x+b} ${y-a} ${x+r} ${y}C${x+b} ${y+a} ${x+a} ${y+b} ${x} ${y+r}C${x-a} ${y+b} ${x-b} ${y+a} ${x-r} ${y}C${x-b} ${y-a} ${x-a} ${y-b} ${x} ${y-r}Z`};
@@ -39,7 +40,6 @@ const P={
  trash:'<path d="M5 7h14M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
  left:'<path d="M14.5 6l-6 6 6 6"/>',right:'<path d="M9.5 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',bill:'<path d="M6.5 3.5h11v17l-2.75-1.8-2.75 1.8-2.75-1.8-2.75 1.8z"/><path d="M9.5 8.5h5M9.5 12h5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 export const ic=(k,c='')=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
-export const marca=(sz=20)=>`<svg class="marca-est" viewBox="-10 -10 20 20" width="${sz}" height="${sz}" aria-hidden="true"><path d="M0 -9C1.4 -2.7 2.7 -1.4 9 0C2.7 1.4 1.4 2.7 0 9C-1.4 2.7 -2.7 1.4 -9 0C-2.7 -1.4 -1.4 -2.7 0 -9Z" fill="currentColor"/></svg>`;
 const BODY=sp(60,60,54,.28,.5);
 export function estela(mood='happy',size=96){
  const eyes=mood==='proud'?'<path d="M46.5 59.5q4.5-5.5 9 0" stroke="#d9a63a"/><path d="M64.5 59.5q4.5-5.5 9 0" stroke="#4f9bf0"/>'
@@ -69,7 +69,7 @@ const SAFEID=/^[\w.:@|+-]{1,200}$/;
 const safeId=v=>typeof v==='number'?String(v):typeof v!=='string'?v:SAFEID.test(v)?v:v.replace(/[^\w.:@|+-]/g,'_').slice(0,200)||'_';
 export function cleanItems(a){if(!Array.isArray(a))return [];return a.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>{for(const k of ['id','deck','grp','k'])if(k in x&&x[k]!=null)x[k]=safeId(x[k]);if('color' in x&&!GCOL.some(c=>c[0]===x.color))delete x.color;return x})}
 export function cleanS(){for(const m of MODS)S[m]=cleanItems(S[m])}
-export let ui={cal:ym(today()),sel:today(),fin:ym(today()),tf:'pend',note:null,q:'',txAll:false,ng:'all'};
+export let ui={cal:ym(today()),sel:today(),fin:ym(today()),tf:'pend',tkFeitas:false,finPagas:false,finPat:false,note:null,q:'',txAll:false,ng:'all',agMes:false,agAnos:false,hModo:'dia',hDia:null};
 /* (vai para __init_identidade) */
 /* grupos de notas: ficam no documento das notas ({items, groups}); cada nota guarda o id do grupo em grp */
 export const GCOL=[['lav','Lavanda'],['azure','Azul'],['cyan','Ciano'],['mint','Verde'],['gold','Dourado'],['crimson','Vermelho'],['royal','Anil']];

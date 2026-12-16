@@ -1,0 +1,327 @@
+/* Pele Vidro 2 · fontes variáveis, paleta Alvorada (azul-noite, cobalto, prata-gelo e acentos pontuais) e contrato compartilhado de tokens.
+   Carregado primeiro entre as folhas vidro-*.css; escopado a html[data-pele="vidro"]. */
+
+/* ==========================================================================
+   1. FONTES LOCAIS VARIÁVEIS (URLs relativas a src/client/styles/)
+   ========================================================================== */
+@font-face {
+  font-family: 'Geist';
+  src: url('../estela/fonts/Geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../estela/fonts/Fraunces-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../estela/fonts/GeistMono-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   2. TOKENS ESTRUTURAIS E TEMA ESCURO PADRÃO (NOITE AZUL ATÉ O PRETO E BRILHOS FRIOS)
+   ========================================================================== */
+html[data-pele="vidro"],
+html[data-pele="vidro"][data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Contrato tipográfico único (Geist na interface; Fraunces só na marca; Mono só em código) */
+  --tx-ui: 'Geist', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --tx-marca: 'Fraunces', Georgia, serif;
+  --tx-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --tx-micro: 12px;
+  --tx-legenda: 13px;
+  --tx-apoio: 15px;
+  --tx-corpo: 16px;
+  --tx-destaque: 18px;
+  --tx-secao: 20px;
+  --tx-chamada: 24px;
+  --tx-titulo: 30px;
+
+  --lh-justo: 1.2;
+  --lh-ui: 1.35;
+  --lh-leitura: 1.6;
+
+  /* Aliases internos preservados (apontam para Geist; --v-mono fica reservado a código) */
+  --v-ui: var(--tx-ui);
+  --v-display: var(--tx-ui);
+  --v-leitura: var(--tx-ui);
+  --v-mono: var(--tx-mono);
+
+  /* Raios concêntricos e ritmo */
+  --v-raio: 20px;
+  --v-raio-ctrl: 12px;
+  --v-raio-chip: 8px;
+  --v-raio-dock: 28px;
+  --v-raio-pilula: 999px;
+
+  /* Movimento */
+  --v-ease: cubic-bezier(0.2, 0, 0, 1);
+  --v-ease-in: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --v-ease-out: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --v-dur-toque: 120ms;
+  --v-dur: 220ms;
+  --v-dur-tema: 300ms;
+
+  /* Barra inferior flutuante */
+  --v-dock-h: 64px;
+  --v-dock-gap: 12px;
+
+  /* Fundo atmosférico escuro (noite azul até o preto com brilhos frios cobalto e gelo) */
+  --c-fundo: #050811;
+  --v-orbe-cobalto: rgba(74, 125, 255, 0.16);
+  --v-orbe-gelo: rgba(128, 203, 235, 0.12);
+  --v-orbe-noite: rgba(20, 31, 69, 0.58);
+  --v-grao: rgba(228, 236, 247, 0.028);
+
+  /* Superfícies, vidro de chrome e folha opaca */
+  --v-painel: rgba(12, 20, 42, 0.70);
+  --v-vidro: rgba(7, 12, 26, 0.70);
+  --v-vidro-dock: rgba(7, 12, 26, 0.80);
+  --v-vidro-blur: blur(24px) saturate(160%);
+  --v-folha: #0a1022;
+  --v-suave: rgba(219, 244, 251, 0.055);
+  --v-hover: rgba(219, 244, 251, 0.095);
+  --v-press: rgba(2, 4, 10, 0.34);
+
+  /* Bordas, divisórias, lente e sombras */
+  --v-borda: rgba(219, 244, 251, 0.10);
+  --v-borda-topo: rgba(219, 244, 251, 0.18);
+  --v-borda-base: rgba(219, 244, 251, 0.055);
+  --v-divisoria: rgba(219, 244, 251, 0.085);
+  --v-sombra: inset 0 1px 0 rgba(219, 244, 251, 0.08), 0 8px 24px rgba(2, 4, 12, 0.42);
+  --v-sombra-alta: inset 0 1px 0 rgba(219, 244, 251, 0.14), 0 12px 40px rgba(2, 4, 12, 0.62);
+  --v-lente: rgba(128, 203, 235, 0.14);
+  --v-lente-borda: rgba(128, 203, 235, 0.24);
+  --v-foco: rgba(128, 203, 235, 0.72);
+
+  /* Identidade Alvorada: cobalto principal, ação em gelo, acentos pontuais e dados */
+  --v-azul: #2f56d9;
+  --v-azul-hover: #3861e6;
+  --v-sobre-azul: #ffffff;
+  --v-acao: #80cbeb;
+  --v-acao-suave: rgba(74, 125, 255, 0.18);
+  --v-acao-borda: rgba(128, 203, 235, 0.30);
+  --v-bolha-azul: rgba(47, 86, 217, 0.30);
+  --v-prata: #e4ecf7;
+
+  /* Acentos expressivos pontuais (sem fundos quentes) e semântica de erro/dados */
+  --v-rubi: #e0283c;
+  --v-erro-suave: rgba(224, 40, 60, 0.16);
+  --v-erro-borda: rgba(255, 107, 124, 0.36);
+
+  --v-ouro: #f0c23a;
+  --v-ouro-vivo: #f0c23a;
+  --v-ouro-suave: rgba(240, 194, 58, 0.14);
+  --v-ouro-borda: rgba(240, 194, 58, 0.32);
+
+  /* Concluído: ouro da Alvorada, com marca escura por cima */
+  --v-sucesso: #f0c23a;
+  --v-sucesso-fill: #f0c23a;
+  --v-sucesso-suave: rgba(240, 194, 58, 0.16);
+  --v-sobre-feito: #1b1404;
+
+  /* Remapeamento dos tokens atuais e legados do app */
+  --f-ui: var(--tx-ui);
+  --f-serifa: var(--tx-ui);
+  --t-meta: var(--tx-legenda);
+  --t-ui: var(--tx-apoio);
+  --t-ui-l: var(--tx-corpo);
+  --t-ler: var(--tx-corpo);
+  --fs-xs: var(--tx-legenda);
+  --fs-sm: var(--tx-legenda);
+  --fs-md: var(--tx-apoio);
+  --fs-lg: var(--tx-destaque);
+  --fs-xl: var(--tx-secao);
+  --fs-2xl: var(--tx-titulo);
+  --c-sup: #0d152b;
+  --c-sup2: #141f3f;
+  --c-texto: #edf3fc;
+  --c-texto2: #adc0dc;
+  --c-texto3: #8398ba;
+  --c-ouro: var(--v-ouro);
+  --c-atraso: #ff6b7c;
+  --c-linha: rgba(219, 244, 251, 0.10);
+  --c-tom: rgba(219, 244, 251, 0.22);
+
+  --es-sucesso: var(--v-sucesso);
+  --es-contraste: #050811;
+  --es-nav-h: 76px;
+  --es-nav-bg: var(--v-vidro-dock);
+  --es-scrim: rgba(2, 4, 12, 0.70);
+  --es-sh-float: var(--v-sombra-alta);
+  --es-field-bg: rgba(219, 244, 251, 0.055);
+
+  /* Remapeamento legado (inclui aliases para consumidores externos) */
+  --v-vinho: var(--v-azul);
+  --v-vinho-hover: var(--v-azul-hover);
+  --v-sobre-vinho: var(--v-sobre-azul);
+  --v-bolha-vinho: var(--v-bolha-azul);
+  --surface-0: var(--c-fundo);
+  --surface-1: var(--v-folha);
+  --surface-2: var(--c-sup);
+  --surface-3: var(--c-sup2);
+  --surface-glass: var(--v-painel);
+  --well: var(--v-suave);
+  --well-2: var(--es-field-bg);
+  --bg: var(--c-fundo);
+  --bg2: var(--c-fundo);
+  --ink: var(--c-texto);
+  --ink2: var(--c-texto2);
+  --ink3: var(--c-texto3);
+  --danger-ink: var(--c-atraso);
+  --on-color: var(--es-contraste);
+  --line: var(--c-linha);
+  --line2: var(--c-tom);
+  --card: var(--v-painel);
+  --gold: var(--v-ouro);
+  --crimson: var(--c-atraso);
+  --mint: var(--v-sucesso);
+  --rc: var(--v-raio);
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+}
+
+/* ==========================================================================
+   3. TEMA CLARO (PÉROLA, PRATA, GELO, TINTA MARINHO E COBALTO)
+   ========================================================================== */
+html[data-pele="vidro"][data-theme="light"] {
+  color-scheme: light;
+
+  /* Fundo atmosférico claro (pérola e gelo com névoa discreta cobalto e prata) */
+  --c-fundo: #f2f6fb;
+  --v-orbe-cobalto: rgba(47, 86, 217, 0.09);
+  --v-orbe-gelo: rgba(128, 203, 235, 0.24);
+  --v-orbe-noite: rgba(194, 212, 238, 0.42);
+  --v-grao: rgba(15, 28, 55, 0.025);
+
+  /* Superfícies, vidro diurno e folha opaca */
+  --v-painel: rgba(255, 255, 255, 0.78);
+  --v-vidro: rgba(248, 251, 255, 0.72);
+  --v-vidro-dock: rgba(248, 251, 255, 0.84);
+  --v-vidro-blur: blur(20px) saturate(145%);
+  --v-folha: #f9fbfe;
+  --v-suave: rgba(15, 28, 55, 0.045);
+  --v-hover: rgba(15, 28, 55, 0.075);
+  --v-press: rgba(15, 28, 55, 0.11);
+
+  /* Bordas, divisórias, lente e sombras */
+  --v-borda: rgba(15, 28, 55, 0.09);
+  --v-borda-topo: rgba(255, 255, 255, 0.90);
+  --v-borda-base: rgba(15, 28, 55, 0.12);
+  --v-divisoria: rgba(15, 28, 55, 0.09);
+  --v-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 8px 24px rgba(15, 28, 55, 0.08);
+  --v-sombra-alta: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 12px 40px rgba(15, 28, 55, 0.14);
+  --v-lente: rgba(37, 72, 196, 0.10);
+  --v-lente-borda: rgba(37, 72, 196, 0.20);
+  --v-foco: rgba(37, 72, 196, 0.58);
+
+  /* Identidade Alvorada: cobalto principal, ação em azul profundo, acentos pontuais e dados */
+  --v-azul: #2548c4;
+  --v-azul-hover: #1c39a3;
+  --v-sobre-azul: #ffffff;
+  --v-acao: #1b3d9e;
+  --v-acao-suave: rgba(37, 72, 196, 0.09);
+  --v-acao-borda: rgba(37, 72, 196, 0.24);
+  --v-bolha-azul: rgba(37, 72, 196, 0.10);
+  --v-prata: #141f45;
+
+  /* Acentos expressivos pontuais (sem fundos quentes) e semântica de erro/dados */
+  --v-rubi: #e0283c;
+  --v-erro-suave: rgba(194, 29, 50, 0.09);
+  --v-erro-borda: rgba(194, 29, 50, 0.28);
+
+  --v-ouro: #8a6105;
+  --v-ouro-vivo: #a87a00;
+  --v-ouro-suave: rgba(168, 122, 0, 0.14);
+  --v-ouro-borda: rgba(138, 97, 5, 0.30);
+
+  /* Concluído: ouro escurecido para 3:1 sobre o fundo claro */
+  --v-sucesso: #8a6105;
+  --v-sucesso-fill: #bb890d;
+  --v-sucesso-suave: rgba(187, 137, 13, 0.14);
+  --v-sobre-feito: #1b1404;
+
+  /* Remapeamento dos tokens atuais do app */
+  --c-sup: #ffffff;
+  --c-sup2: #e6edf7;
+  --c-texto: #0f1a33;
+  --c-texto2: #3e4f70;
+  --c-texto3: #4e6082;
+  --c-ouro: var(--v-ouro);
+  --c-atraso: #c21d32;
+  --c-linha: rgba(15, 28, 55, 0.10);
+  --c-tom: rgba(15, 28, 55, 0.22);
+
+  --es-sucesso: var(--v-sucesso);
+  --es-contraste: #f2f6fb;
+  --es-nav-bg: var(--v-vidro-dock);
+  --es-scrim: rgba(10, 16, 36, 0.38);
+  --es-sh-float: var(--v-sombra-alta);
+  --es-field-bg: rgba(15, 28, 55, 0.045);
+
+  /* Remapeamento legado (inclui aliases para consumidores externos) */
+  --v-vinho: var(--v-azul);
+  --v-vinho-hover: var(--v-azul-hover);
+  --v-sobre-vinho: var(--v-sobre-azul);
+  --v-bolha-vinho: var(--v-bolha-azul);
+  --surface-0: var(--c-fundo);
+  --surface-1: var(--v-folha);
+  --surface-2: var(--c-sup);
+  --surface-3: var(--c-sup2);
+  --surface-glass: var(--v-painel);
+  --well: var(--v-suave);
+  --well-2: var(--es-field-bg);
+  --bg: var(--c-fundo);
+  --bg2: var(--c-fundo);
+  --ink: var(--c-texto);
+  --ink2: var(--c-texto2);
+  --ink3: var(--c-texto3);
+  --danger-ink: var(--c-atraso);
+  --on-color: var(--es-contraste);
+  --line: var(--c-linha);
+  --line2: var(--c-tom);
+  --card: var(--v-painel);
+  --gold: var(--v-ouro);
+  --crimson: var(--c-atraso);
+  --mint: var(--v-sucesso);
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] {
+    --es-nav-h: 0px;
+  }
+}
+
+/* ==========================================================================
+   4. TRANSPARÊNCIA REDUZIDA: SUPERFÍCIES SÓLIDAS SEM BLUR
+   ========================================================================== */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"],
+  html[data-pele="vidro"][data-theme="dark"] {
+    --v-painel: #0d162e;
+    --v-vidro: #0a1124;
+    --v-vidro-dock: #090f20;
+    --v-vidro-blur: none;
+  }
+
+  html[data-pele="vidro"][data-theme="light"] {
+    --v-painel: #ffffff;
+    --v-vidro: #f9fbfe;
+    --v-vidro-dock: #f9fbfe;
+    --v-vidro-blur: none;
+  }
+}

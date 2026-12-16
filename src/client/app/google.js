@@ -28,7 +28,7 @@ export function gErr(err,verb){const c=err&&err.code;
  gRefresh();return `Não deu para confirmar se conseguiu ${verb}. Confira a agenda antes de tentar de novo.`}
 function gWindow(){
  const [y,mo]=ui.cal.split('-').map(Number),first=new Date(y,mo-1,1),cs=addDays(ymd(first),-first.getDay()),ce=addDays(cs,42),t=today();
- const a=cs<addDays(t,-1)?cs:addDays(t,-1),b=ce>addDays(t,9)?ce:addDays(t,9);
+ const a=cs<addDays(t,-1)?cs:addDays(t,-1),b=ce>addDays(t,15)?ce:addDays(t,15);
  return [a,b];
 }
 export function gWatch(){

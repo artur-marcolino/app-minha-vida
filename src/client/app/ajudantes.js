@@ -1,5 +1,5 @@
 // Minha Vida · ajudantes. Gerado a partir do app de arquivo único; veja docs/ARQUITETURA.md.
-import { brl, daysTo, esc, fdate, MES, MODS, pad, parse, reduce, rel, today, TRANSF, ym } from './base.js';
+import { brl, daysTo, esc, fdate, MES, MODS, pad, parse, reduce, rel, SEM, today, TRANSF, ym } from './base.js';
 import { empty, estela, ic, mascot, PREF, ROUTES, S, sp } from './identidade.js';
 
 /* ---------- ícones extras lineares (traço 1.6, 24x24) ---------- */
@@ -66,23 +66,61 @@ export const sec=(title,extra,body,tint='royal',cls='',colId='')=>{
 };
 export const ph=(title,sub,act)=>`<header class="ph"><div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${act?`<div class="act">${act}</div>`:''}</header>`;
 export const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+let activeVt=null,vtSeq=0;
 export function go(fn,kind='page'){
- if(!document.startViewTransition||reduce.matches){fn();return null}
  const root=document.documentElement;
+ const seq=++vtSeq;
+ const prev=activeVt||document.activeViewTransition;
+ activeVt=null;
+ if(prev){try{prev.skipTransition()}catch(e){}}
+ delete root.dataset.vt;
+ if(kind==='page'||!document.startViewTransition||(reduce&&reduce.matches)||root.classList.contains('kb-open')){
+  fn();
+  return null;
+ }
  root.dataset.vt=kind;
  try{
-  const t=document.startViewTransition(fn);
-  t.finished.finally(()=>{if(root.dataset.vt===kind)delete root.dataset.vt});
+  const t=document.startViewTransition(()=>{if(vtSeq===seq)fn()});
+  activeVt=t;
+  if(t&&t.ready)t.ready.catch(()=>{});
+  if(t&&t.updateCallbackDone)t.updateCallbackDone.catch(()=>{});
+  const done=()=>{
+   if(activeVt===t)activeVt=null;
+   if(vtSeq===seq)delete root.dataset.vt;
+  };
+  if(t&&t.finished)t.finished.then(done,done);
+  else done();
   return t;
- }catch(e){delete root.dataset.vt;fn();return null}
+ }catch(e){
+  if(vtSeq===seq)delete root.dataset.vt;
+  fn();
+  return null;
+ }
 }
 
 export function taskRow(t,opts={}){
+ const st=opts.st==null?'':opts.st>=0&&opts.st<8?` data-st="${opts.st}"`:' data-st="off"';
+ if(opts.tk){
+  const td=today(),late=!!(t.due&&t.due<td&&!t.done),alta=t.prio==1&&!t.done;
+  let quando='';
+  if(t.done){
+   if(t.doneAt){const dt=daysTo(t.doneAt);quando=dt===0?'hoje':dt===-1?'ontem':fdate(t.doneAt)}
+  }else if(late){
+   const d=Math.max(1,-daysTo(t.due));
+   quando=d===1?'ontem':`${d} dias`;
+  }else if(t.due&&t.due>td){
+   const dt=daysTo(t.due);
+   if(dt===1)quando='amanhã';
+   else{const d=parse(t.due);quando=`${SEM[d.getDay()].slice(0,3)}, ${d.getDate()}`}
+  }
+  const srPrio=alta?'<span class="sr-only">, prioridade alta</span>':'';
+  const qHtml=quando?`<span class="tk-quando${late?' rubi':''}">${esc(quando)}</span>`:'';
+  return `<div class="sw" data-sw="task" data-id="${esc(t.id)}"${st}><div class="row row-task${t.done?' done':''}${alta?' tk-alta':''}">${ckBox({act:'tdone',id:t.id,checked:t.done,label:`Concluir ${t.title}`})}<button type="button" class="link grow task-main" data-act="edit" data-mod="tasks" data-id="${esc(t.id)}"><span class="ttl">${esc(t.title)}</span>${srPrio}${qHtml}</button></div></div>`;
+ }
  const late=t.due&&t.due<today()&&!t.done;
  const prio=t.prio==1&&!t.done?'<span class="prio-dot" title="Prioridade alta" role="img" aria-label="Prioridade alta"></span>':'';
  const hideDue=opts.hideToday&&t.due===today()&&!late;
  const due=t.due&&!hideDue?`<span class="tk-due${late?' late':''}">${late?'atrasada · ':''}${rel(t.due)}</span>`:'';
- const st=opts.st==null?'':opts.st>=0&&opts.st<8?` data-st="${opts.st}"`:' data-st="off"';
  return `<div class="sw" data-sw="task" data-id="${t.id}"${st}><div class="row row-task${t.done?' done':''}">${ckBox({act:'tdone',id:t.id,checked:t.done,label:`Concluir ${t.title}`})}<button type="button" class="link grow task-main" data-act="edit" data-mod="tasks" data-id="${t.id}"><span class="ttl">${esc(t.title)}</span>${prio||due?`<span class="task-meta">${prio}${due}</span>`:''}</button></div></div>`;
 }
 export function billRow(b,m){

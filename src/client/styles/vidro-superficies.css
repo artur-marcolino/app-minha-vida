@@ -1,0 +1,1482 @@
+/* Pele Vidro 2 · fundo atmosférico, tipografia global, shell, barras, controles e diálogos #layer.
+   Carregado após vidro-tokens.css e antes de vidro-areas.css e vidro-chat.css. */
+
+/* ==========================================================================
+   1. FUNDO FIXO ATMOSFÉRICO (NOITE AZUL, COBALTO E GELO / PÉROLA) E BASE
+   ========================================================================== */
+html[data-pele="vidro"] {
+  background: var(--c-fundo);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] body {
+  background-color: var(--c-fundo);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-pele="vidro"] :is(button, input, select, textarea) {
+  font-family: var(--tx-ui);
+}
+
+html[data-pele="vidro"] :is(input, select, textarea) {
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+}
+
+:where(html[data-pele="vidro"] :is(b, strong, th, h1, h2, h3, h4, h5, h6)) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] :is(code, pre, kbd, samp) {
+  font-family: var(--tx-mono);
+  font-variation-settings: normal;
+}
+
+/* Camada atmosférica fixa atrás de toda a interface */
+html[data-pele="vidro"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--c-fundo);
+  background-image:
+    radial-gradient(circle at 12% 8%, var(--v-orbe-cobalto) 0%, transparent 56%),
+    radial-gradient(circle at 88% 18%, var(--v-orbe-gelo) 0%, transparent 48%),
+    radial-gradient(circle at 72% 86%, var(--v-orbe-noite) 0%, transparent 60%),
+    radial-gradient(var(--v-grao) 0.75px, transparent 0.75px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 3px 3px;
+}
+
+html[data-pele="vidro"] .app {
+  overflow-x: clip;
+  background: transparent;
+}
+
+html[data-pele="vidro"] main {
+  background: transparent;
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   2. TIPOGRAFIA GLOBAL, FOCO VISÍVEL E ACESSIBILIDADE
+   ========================================================================== */
+html[data-pele="vidro"] :is(h1, .ph h1, .hero h1, .limpo-tela h1, .limpo-tela .ph h1, .gate h1) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  font-weight: 600;
+  line-height: var(--lh-justo);
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  text-wrap: balance;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] :is(.dlg h2, .hj-sec-h h2, .limpo-sec-h, .ch h2, .ch-t, .hab-h2, .est-h2, .zzz-h2) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-secao);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] :is(.meta, .sub) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] :is(
+  .t, .money, .hj-fv, .hj-nd-when, .es-tl-t, .es-tl-t small, .es-tl-in,
+  .es-next-time, .es-next-end, .es-next-pill, .es-sec-cnt, .es-ag-cnt, .es-rev-n,
+  .ag-wn, .ag-cal-box .day .num, .tl-now-txt, .tk-due,
+  .fn-big, .fn-v, .fig .v, .acc .v,
+  .hm-today-pct, .hm-custo-big, .hm-custo-l b,
+  .est-hero-n, .sstep, .scnt, .sbig b, .sgb .iv,
+  .hck .meta, .wkc, .wkt, .wdr b, .hstat b, .hfh b, .hcal button, .streak,
+  .zzz-bat-num b, .zzz-kpi .v, .zzz-reset .v, .zzz-lv, .zzz-plan-cost,
+  .zzz-meta-grid b, .zzz-dstep .b, .zzz-mat .q, .zzz-tbl td, .zag-plan-q,
+  .tx-amt-box input, .nv .n, .ckit small, .ngroups .chip .n
+) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] :focus-visible,
+html[data-pele="vidro"] .seg label:has(> input:focus-visible),
+html[data-pele="vidro"] .hdays input:focus-visible + span,
+html[data-pele="vidro"] .hicons input:focus-visible + span,
+html[data-pele="vidro"] .hauto input:focus-visible + span,
+html[data-pele="vidro"] .gcol input:focus-visible + i {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 2px;
+}
+
+html[data-pele="vidro"] #main:focus-visible {
+  outline: 2px solid var(--v-foco);
+  outline-offset: -2px;
+}
+
+html[data-pele="vidro"] .skip-link {
+  min-height: 48px;
+  border-radius: var(--v-raio-ctrl);
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  box-shadow: var(--v-sombra-alta);
+}
+
+html[data-pele="vidro"] kbd {
+  font-family: var(--tx-mono);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 500;
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  color: var(--c-texto2);
+}
+
+/* ==========================================================================
+   3. BOTÕES, CAMPOS, CHIPS E CONTROLES COMUNS
+   ========================================================================== */
+html[data-pele="vidro"] .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--v-raio-ctrl);
+  border: 1px solid var(--v-borda);
+  background: var(--v-suave);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  box-shadow: none;
+  transition: transform var(--v-dur-toque) var(--v-ease),
+              background-color var(--v-dur) var(--v-ease),
+              border-color var(--v-dur) var(--v-ease),
+              color var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .btn.sm {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .btn.icon {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .btn:not(.pri):not([disabled]):hover {
+    background: var(--v-hover);
+    border-color: var(--c-tom);
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .btn:not([disabled]):active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] .btn.pri {
+  background: var(--v-azul);
+  border-color: transparent;
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .btn.pri:not([disabled]):hover {
+    background: var(--v-azul-hover);
+    border-color: transparent;
+    color: var(--v-sobre-azul);
+  }
+}
+
+html[data-pele="vidro"] .btn.danger {
+  color: var(--c-atraso);
+  border-color: var(--v-erro-borda);
+  background: transparent;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .btn.danger:not([disabled]):hover {
+    background: var(--v-erro-suave);
+    border-color: var(--c-atraso);
+    color: var(--c-atraso);
+  }
+}
+
+/* Campos comuns (preservando altura/padding e campos sem borda em áreas especializadas) */
+html[data-pele="vidro"] :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea):where(:not(.hm-input):not(.title)) {
+  border-radius: var(--v-raio-ctrl);
+  border: 1px solid var(--v-borda);
+  background: var(--es-field-bg);
+  color: var(--c-texto);
+  box-shadow: none;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] #layer .dlg:where(:not(.cmdk)) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea):where(:not(.zzz-inv-qty)) {
+  min-height: 48px;
+  padding: 10px 14px;
+}
+
+html[data-pele="vidro"] #layer .dlg .zzz-sgrid input[type="number"] {
+  min-height: 38px;
+  padding: 6px 8px;
+}
+
+html[data-pele="vidro"] :is(.hj-qa, .tk-qa, .nt-search, .ckin, .tx-amt-box, .editor, .gsel) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer .dlg .tx-amt-box input[type="text"] {
+  min-height: 60px;
+  padding: 12px 44px;
+}
+
+html[data-pele="vidro"] :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea):where(:not(.hm-input):not(.title))::placeholder {
+  color: var(--c-texto3);
+}
+
+html[data-pele="vidro"] :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea):where(:not(.hm-input):not(.title)):focus {
+  border-color: var(--v-acao-borda);
+  box-shadow: 0 0 0 3px var(--v-acao-suave);
+}
+
+html[data-pele="vidro"] :is(.hj-qa, .tk-qa, .nt-search, .ckin, .tx-amt-box, .editor, .gsel) :is(input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea):focus {
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] select option {
+  background: var(--v-folha);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .tx-amt-box {
+  border-radius: 16px;
+  border: 1px solid var(--v-borda);
+  background: var(--es-field-bg);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .tx-amt-box:focus-within {
+  border-color: var(--v-acao-borda);
+  box-shadow: 0 0 0 3px var(--v-acao-suave);
+}
+
+html[data-pele="vidro"] .tx-amt-box:has(input:focus-visible) {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 2px;
+}
+
+html[data-pele="vidro"] :is(input, select, textarea)[aria-invalid="true"],
+html[data-pele="vidro"] :is(input, select, textarea)[aria-invalid="true"]:focus,
+html[data-pele="vidro"] .tx-amt-box:has(input[aria-invalid="true"]),
+html[data-pele="vidro"] .tx-amt-box:has(input[aria-invalid="true"]):focus-within {
+  border-color: var(--c-atraso);
+  box-shadow: 0 0 0 3px var(--v-erro-suave);
+}
+
+/* Controles segmentados e tema */
+html[data-pele="vidro"] .seg,
+html[data-pele="vidro"] .es-tema-seg {
+  padding: 4px;
+  gap: 4px;
+  border-radius: 16px;
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .seg button,
+html[data-pele="vidro"] .seg label,
+html[data-pele="vidro"] .es-tema-btn {
+  min-height: 44px;
+  border-radius: var(--v-raio-ctrl);
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  transition: background-color var(--v-dur) var(--v-ease),
+              color var(--v-dur) var(--v-ease),
+              transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .seg button[aria-pressed="true"]:not(:has(.seg-pill)),
+html[data-pele="vidro"] .seg label:has(input:checked),
+html[data-pele="vidro"] .es-tema-btn[aria-pressed="true"] {
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+  box-shadow: var(--v-sombra);
+}
+
+/* Selos, chips, tiles e seletores de formulários */
+html[data-pele="vidro"] :is(.chip, .gtag) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] .chips .chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .chips .chip[aria-pressed="true"] {
+  background: var(--v-azul);
+  border-color: transparent;
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .tile {
+  border-radius: 16px;
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .tile:hover {
+    background: var(--v-hover);
+    border-color: var(--c-tom);
+  }
+}
+
+html[data-pele="vidro"] .hdays span,
+html[data-pele="vidro"] .hicons span,
+html[data-pele="vidro"] .hauto span {
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hdays input:checked + span,
+html[data-pele="vidro"] .hicons input:checked + span,
+html[data-pele="vidro"] .hauto input:checked + span {
+  background: var(--v-azul);
+  border-color: transparent;
+  color: var(--v-sobre-azul);
+}
+
+html[data-pele="vidro"] .ck:checked {
+  background: var(--v-sucesso-fill);
+  border-color: var(--v-sucesso-fill);
+}
+
+html[data-pele="vidro"] .ck:checked::after {
+  background: var(--v-sobre-feito);
+}
+
+html[data-pele="vidro"] .ck-tick {
+  stroke: var(--v-sobre-azul);
+}
+
+/* ==========================================================================
+   4. BARRA SUPERIOR (#topbar) COM BOTÕES CIRCULARES E SOMBRAS CURTAS
+   ========================================================================== */
+html[data-pele="vidro"] .topbar {
+  min-height: calc(60px + var(--sat));
+  padding: calc(8px + var(--sat)) calc(18px + var(--sar)) 6px calc(16px + var(--sal));
+  gap: 8px;
+  background: transparent;
+}
+
+html[data-pele="vidro"] .tb-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--v-raio-pilula);
+  color: var(--c-texto);
+  transition: transform var(--v-dur-toque) var(--v-ease),
+              background-color var(--v-dur) var(--v-ease),
+              border-color var(--v-dur) var(--v-ease),
+              box-shadow var(--v-dur) var(--v-ease);
+}
+
+html[data-pele="vidro"] .tb-btn:not(.tb-add) {
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+}
+
+html[data-pele="vidro"][data-theme="light"] .tb-btn:not(.tb-add) {
+  border-color: rgba(15, 28, 55, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 28, 55, 0.10), 0 4px 10px -2px rgba(15, 28, 55, 0.10);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .tb-btn:not(.tb-add):hover {
+    background: var(--v-hover);
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .tb-btn:active {
+  transform: scale(0.95);
+}
+
+html[data-pele="vidro"] .tb-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+/* Botão criar (+) azul cobalto sólido circular 48px */
+html[data-pele="vidro"] .tb-add {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .tb-add-c {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--v-raio-pilula);
+  background: var(--v-azul);
+  color: var(--v-sobre-azul);
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(2, 4, 12, 0.48), 0 5px 14px -3px rgba(47, 86, 217, 0.52);
+  transition: background-color var(--v-dur) var(--v-ease),
+              transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"][data-theme="light"] .tb-add-c {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(37, 72, 196, 0.30), 0 5px 12px -3px rgba(37, 72, 196, 0.38);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .tb-add:hover .tb-add-c {
+    background: var(--v-azul-hover);
+  }
+}
+
+html[data-pele="vidro"] .tb-add[hidden],
+html[data-pele="vidro"].fab-off .tb-add {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  html[data-pele="vidro"] .topbar {
+    padding: calc(10px + var(--sat)) clamp(20px, 3vw, 44px) 6px;
+  }
+}
+
+/* ==========================================================================
+   5. MENU LATERAL DESKTOP (.side) E GAVETA MOBILE (.ov .dlg.gav)
+   ========================================================================== */
+html[data-pele="vidro"] .side {
+  background: var(--v-vidro);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border-right: 1px solid var(--v-borda);
+  padding: 16px 14px 14px;
+}
+
+html[data-pele="vidro"] .marca-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--v-acao-suave);
+  border: 1px solid var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] .marca-est {
+  color: var(--v-prata);
+}
+
+html[data-pele="vidro"] .marca-txt {
+  font-size: var(--tx-secao);
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .gav-hm {
+  min-height: 46px;
+  border-radius: var(--v-raio-ctrl);
+  border: 1px solid var(--v-acao-borda);
+  background: var(--v-acao-suave);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  transition: background-color var(--v-dur) var(--v-ease),
+              border-color var(--v-dur) var(--v-ease),
+              transform var(--v-dur-toque) var(--v-ease);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .gav-hm:hover {
+    background: var(--v-azul);
+    border-color: transparent;
+    color: var(--v-sobre-azul);
+  }
+}
+
+html[data-pele="vidro"] .nv {
+  min-height: 46px;
+  border-radius: var(--v-raio-ctrl);
+  color: var(--c-texto2);
+  border: 1px solid transparent;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  transition: background-color var(--v-dur) var(--v-ease),
+              border-color var(--v-dur) var(--v-ease),
+              color var(--v-dur) var(--v-ease),
+              transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .nv.tool {
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .nv:hover {
+    background: var(--v-suave);
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] .nv[aria-current="page"] {
+  background: var(--v-lente);
+  border-color: var(--v-lente-borda);
+  color: var(--c-texto);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .nv[aria-current="page"] svg {
+  color: var(--v-acao);
+}
+
+/* Estela na lateral: fundo só quando ativa, evitando dois itens destacados */
+html[data-pele="vidro"] .nv-estela {
+  background: transparent;
+  border-color: transparent;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .nv-estela[aria-current="page"] {
+  background: var(--v-lente);
+  border-color: var(--v-lente-borda);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .nv-av {
+  border: 1.5px solid var(--v-acao-borda);
+  background: var(--c-fundo);
+}
+
+html[data-pele="vidro"] .nv-estela[aria-current="page"] .nv-av {
+  border-color: var(--v-acao);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .nv .n {
+  background: var(--v-acao-suave);
+  border: 1px solid var(--v-acao-borda);
+  color: var(--v-acao);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .gav-sec {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-pele="vidro"] .sync {
+  color: var(--c-texto3);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] .sync.ok i {
+  background: var(--v-sucesso);
+}
+
+/* Gaveta mobile: fundo opaco sem blur */
+html[data-pele="vidro"] #layer .ov:has(.gav) {
+  place-items: stretch start;
+  padding: 0;
+  background: var(--es-scrim);
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.gav {
+  width: min(320px, 86vw);
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: var(--v-folha);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-right: 1px solid var(--v-borda);
+  box-shadow: var(--v-sombra-alta);
+  padding: calc(16px + var(--sat)) 16px calc(22px + var(--sab)) calc(16px + var(--sal));
+  gap: 0;
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.gav > * {
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.gav .nv {
+  min-height: 48px;
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.gav .gav-head {
+  padding: 6px 52px 16px 8px;
+}
+
+html[data-pele="vidro"] #layer .ov .dlg.gav .dlg-x {
+  top: calc(10px + var(--sat));
+  right: 10px;
+}
+
+/* ==========================================================================
+   6. BARRA INFERIOR FLUTUANTE EM VIDRO TIPO LENTE (#estela-nav)
+   ========================================================================== */
+@media (max-width: 760px) {
+  /* Compensação inferior para rolagem passar livre sob a dock flutuante */
+  html[data-pele="vidro"] main:not(:has(.hm-shell.open, .notes.open)) {
+    padding-bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 28px + var(--sab));
+  }
+
+  /* Com teclado aberto, remove reserva extra da dock oculta */
+  html[data-pele="vidro"].kb-open main:not(:has(.hm-shell.open, .notes.open)) {
+    padding-bottom: calc(18px + var(--sab));
+  }
+
+  /* Véu suave na base para itens rolados sob a barra flutuante */
+  html[data-pele="vidro"] .app::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--v-dock-h) + var(--v-dock-gap) + 22px + var(--sab));
+    background: linear-gradient(to top, var(--c-fundo) 26%, transparent 100%);
+    pointer-events: none;
+    z-index: 25;
+  }
+
+  html[data-pele="vidro"].studying .app::after,
+  html[data-pele="vidro"].kb-open .app::after,
+  html[data-pele="vidro"] body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .app::after,
+  html[data-pele="vidro"] body:has(#main :is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"])):focus) .app::after {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .estela-nav {
+    position: fixed;
+    left: calc(16px + var(--sal));
+    right: calc(16px + var(--sar));
+    bottom: calc(var(--v-dock-gap) + var(--sab));
+    z-index: var(--z-tabbar);
+    height: var(--v-dock-h);
+    padding: 6px;
+    border-radius: var(--v-raio-dock);
+    background: var(--v-vidro-dock);
+    -webkit-backdrop-filter: var(--v-vidro-blur);
+    backdrop-filter: var(--v-vidro-blur);
+    border: 1px solid var(--v-borda);
+    border-top-color: var(--v-borda-topo);
+    border-bottom-color: var(--v-borda-base);
+    box-shadow: var(--v-sombra-alta);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  /* Lente deslizante única (concêntrica: 28px - 6px = 22px) */
+  html[data-pele="vidro"] .es-nav-ind {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc((100% - 12px) / 5);
+    height: auto;
+    border-radius: 22px;
+    background: var(--v-lente);
+    border: 1px solid var(--v-lente-borda);
+    box-shadow: inset 0 1px 0 var(--v-borda-topo);
+    pointer-events: none;
+    z-index: 0;
+    transform: translate3d(calc(var(--es-nav-i, 0) * 100%), 0, 0);
+    transition: transform 320ms var(--v-ease);
+  }
+
+  html[data-pele="vidro"] .es-nav-ind::after {
+    content: none;
+    display: none;
+  }
+
+  /* Itens da dock sem fundo próprio (somente a lente destaca o ativo) */
+  html[data-pele="vidro"] .es-ni {
+    position: relative;
+    z-index: 1;
+    min-height: 48px;
+    padding: 2px 0;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--c-texto3);
+    font-family: var(--tx-ui);
+    font-size: var(--tx-micro);
+    line-height: 16px;
+    gap: 3px;
+    transition: color var(--v-dur) var(--v-ease), transform var(--v-dur-toque) var(--v-ease);
+  }
+
+  html[data-pele="vidro"] .es-ni svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.6;
+  }
+
+  html[data-pele="vidro"] .es-ni .lb {
+    font-family: var(--tx-ui);
+    font-size: var(--tx-micro);
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  html[data-pele="vidro"] .es-ni[aria-current="page"] {
+    background: transparent;
+    color: var(--c-texto);
+    font-weight: 600;
+  }
+
+  html[data-pele="vidro"] .es-ni[aria-current="page"] .lb {
+    font-weight: 600;
+  }
+
+  html[data-pele="vidro"] .es-ni-estela {
+    padding-top: 2px;
+    gap: 3px;
+  }
+
+  html[data-pele="vidro"] .es-nav-av {
+    width: 26px;
+    height: 26px;
+    border: 1.5px solid var(--v-acao-borda);
+    background: var(--c-fundo);
+  }
+
+  html[data-pele="vidro"] .es-ni-estela[aria-current="page"] .es-nav-av {
+    border: 1.5px solid var(--v-acao);
+    box-shadow: none;
+  }
+
+  html[data-pele="vidro"] .es-ni-dot {
+    top: 5px;
+    left: calc(50% + 7px);
+    width: 8px;
+    height: 8px;
+    background: var(--v-rubi);
+    border: 1.5px solid var(--c-fundo);
+  }
+
+  /* Mantém ocultação em estudo, teclado, chat ou nota aberta */
+  html[data-pele="vidro"].studying .estela-nav,
+  html[data-pele="vidro"].kb-open .estela-nav,
+  html[data-pele="vidro"] body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .estela-nav,
+  html[data-pele="vidro"] body:has(#main :is(textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="hidden"])):focus) .estela-nav {
+    display: none;
+  }
+
+  /* Avisos acima da dock flutuante */
+  html[data-pele="vidro"] .toast,
+  html[data-pele="vidro"] .ec-inapp {
+    bottom: calc(var(--v-dock-h) + var(--v-dock-gap) + 14px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open .toast,
+  html[data-pele="vidro"] body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .toast {
+    bottom: calc(16px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open .ec-inapp,
+  html[data-pele="vidro"] body:has(.hm-shell.open, .notes.open, #hm-viewer-modal) .ec-inapp {
+    bottom: calc(92px + var(--sab));
+  }
+
+  html[data-pele="vidro"] body:has(#layer .ov) .toast {
+    top: calc(12px + var(--sat));
+    bottom: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  html[data-pele="vidro"] .estela-nav {
+    left: calc(10px + var(--sal));
+    right: calc(10px + var(--sar));
+  }
+
+  html[data-pele="vidro"] .topbar {
+    padding-left: calc(12px + var(--sal));
+    padding-right: calc(14px + var(--sar));
+  }
+}
+
+/* ==========================================================================
+   7. TODOS OS DIÁLOGOS #layer, FORMULÁRIOS E FOLHAS (OPACOS, SEM BLUR)
+   ========================================================================== */
+html[data-pele="vidro"] #layer .ov {
+  background: var(--es-scrim);
+}
+
+html[data-pele="vidro"] #layer .dlg,
+html[data-pele="vidro"] #layer .dlg.glass {
+  background: var(--v-folha);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra-alta);
+  color: var(--c-texto);
+}
+
+/* Respiro entre blocos sem alterar layout especializado de cmdk, gaveta ou zag-page */
+html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page) {
+  border-radius: var(--v-raio-dock);
+  padding: 24px;
+  gap: 18px;
+  align-content: start;
+}
+
+html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page) > * {
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg h2 {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] #layer .dlg label,
+html[data-pele="vidro"] #layer .dlg legend,
+html[data-pele="vidro"] #layer .dlg .tx-amt-lbl {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--c-texto2);
+  gap: 7px;
+}
+
+html[data-pele="vidro"] #layer .dlg :is(label.inl, label.chk) {
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 400 !important;
+}
+
+html[data-pele="vidro"] #layer .dlg label.btn {
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] #layer .dlg label.btn.sm {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] #layer .dlg .seg label {
+  font-size: var(--tx-apoio);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] #layer .dlg .seg label:has(input:checked) {
+  color: var(--v-sobre-azul);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .dlg :is(.hm-msec-h, .invd b.hl, .hdet .hcalh b, .hdet h3.sh, .invd h3.sh, .sinfo h3.sh) {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .dlg summary {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] #layer .dlg .err {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] #layer .dlg .tx-amt-cur {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 24px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .dlg .tx-amt-box input {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+html[data-pele="vidro"] #layer .dlg .msec,
+html[data-pele="vidro"] #layer .dlg .hm-mgrp {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-pele="vidro"] #layer .dlg .mtxt .lb {
+  font-size: var(--tx-corpo);
+  line-height: 24px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] #layer .dlg .mtxt .msub,
+html[data-pele="vidro"] #layer .dlg .es-tema-lbl,
+html[data-pele="vidro"] #layer .dlg :is(
+  .hfl, .hfl .chips .chip, .hhint, .hicat, .cadd, .ipv, .tolx, .cty,
+  .zzz-field, .zzz-ik-in, .zzz-sgrid label, .hdet .hfh, .hdet .hcal button,
+  .hm-mdlg-note, .hm-mopt-nota, .hm-ef-lbl, .hm-ef-sub, .hm-ef-help,
+  .hm-custo-total, .hm-att-opt-l, .hm-att-rec-h, .hm-att-rec-nm, .hm-att-lim,
+  .ec-sec-sub, .ec-mode-desc, .ec-mode-note, .ec-yolo-list, .ec-yolo-live-box,
+  .ec-push-sub, .ec-push-help, .ec-push-err, .ec-send-atts, .ec-send-note
+) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg :is(
+  .prow, .hdet h3.sh, .invd h3.sh, .sinfo h3.sh, .sdk .sdka .tile,
+  .hm-msec-h, .hm-mopt-nm, .hm-papel-nm, .hm-papel-val, .hm-ef-btn, .hm-custo-l,
+  .ec-sec-h, .ec-mode-nm, .ec-yolo-confirm-h, .ec-push-title, .ec-send-txt
+) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] #layer .dlg :is(.ec-mode-tag, .ec-sheet-state) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-micro);
+  line-height: 16px;
+  letter-spacing: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg :is(.hdet .hdh h2, .hm-att-dlg-h) {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-chamada);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+}
+
+html[data-pele="vidro"] #layer .dlg .hdet .hcalh .btn {
+  font-size: var(--tx-secao);
+  line-height: 1;
+}
+
+html[data-pele="vidro"] #layer .dlg .invd .figs.sm .fig .v {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-destaque);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+html[data-pele="vidro"] #layer .dlg .sdk .sgo {
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .dlg .iex {
+  font-family: var(--tx-mono);
+  font-size: var(--tx-legenda);
+  line-height: 1.5;
+}
+
+/* Preserva background-clip do puxador (nunca usar atalho background) */
+html[data-pele="vidro"] #layer .grab {
+  background-color: var(--c-tom);
+  background-clip: content-box;
+  border-radius: var(--v-raio-pilula);
+}
+
+/* Botão fechar (X) 48px com respiro garantido em toda folha */
+html[data-pele="vidro"] #layer .dlg-x {
+  width: 48px;
+  height: 48px;
+  top: 12px;
+  right: 12px;
+  border-radius: var(--v-raio-pilula);
+  color: var(--c-texto2);
+  transition: background-color var(--v-dur) var(--v-ease),
+              color var(--v-dur) var(--v-ease),
+              transform var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] #layer .dlg-x svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] #layer .dlg-x:hover {
+    background: var(--v-suave);
+    color: var(--c-texto);
+  }
+}
+
+html[data-pele="vidro"] #layer .dlg > h2:first-of-type,
+html[data-pele="vidro"] #layer .dlg > .hm-mdlg-head,
+html[data-pele="vidro"] #layer .dlg > .hm-att-dlg-h,
+html[data-pele="vidro"] #layer .dlg > .hdet > .hdh,
+html[data-pele="vidro"] #layer .dlg > .invd > h2:first-of-type,
+html[data-pele="vidro"] #layer .dlg > .zzz-dhead,
+html[data-pele="vidro"] #layer .dlg > .ec-sheet-head,
+html[data-pele="vidro"] #layer .dlg > .ec-sheet-body > .ec-sheet-head {
+  padding-right: 52px;
+}
+
+html[data-pele="vidro"] #layer .dlg .btns {
+  gap: 10px;
+  margin-top: 4px;
+}
+
+html[data-pele="vidro"] #layer .dlg .btns .btn {
+  min-height: 48px;
+  padding-inline: 18px;
+}
+
+/* Blocos internos de detalhes dentro de folhas (custo, ajustes, permissões, modelos) */
+html[data-pele="vidro"] #layer .dlg .mgroup {
+  gap: 10px;
+}
+
+html[data-pele="vidro"] #layer .dlg .mgroup + .mgroup {
+  padding-top: 16px;
+  border-top: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] #layer .dlg .pinfo {
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--v-suave);
+  border: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-custo-big {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variation-settings: normal;
+  margin: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-custo-tab {
+  padding: 4px 16px;
+  margin: 0;
+  border-radius: 18px;
+  background: var(--v-suave);
+  border: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-custo-l {
+  padding: 12px 0;
+  border-bottom-color: var(--v-divisoria);
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-custo-l b {
+  font-family: var(--tx-ui);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-custo-l:last-child {
+  border-bottom: 0;
+}
+
+html[data-pele="vidro"] #layer .dlg .ec-sheet-body {
+  gap: 20px;
+}
+
+html[data-pele="vidro"] #layer .dlg .ec-mode,
+html[data-pele="vidro"] #layer .dlg .ec-push-card,
+html[data-pele="vidro"] #layer .dlg .ec-send-prev,
+html[data-pele="vidro"] #layer .dlg .hm-mopt,
+html[data-pele="vidro"] #layer .dlg .hm-papel,
+html[data-pele="vidro"] #layer .dlg .hm-att-opt-c {
+  background: var(--v-suave);
+  border: 1px solid var(--v-borda);
+}
+
+html[data-pele="vidro"] #layer .dlg .ec-mode[aria-checked="true"],
+html[data-pele="vidro"] #layer .dlg .hm-mopt[aria-checked="true"] {
+  border-color: var(--v-acao-borda);
+  background: var(--v-acao-suave);
+}
+
+html[data-pele="vidro"] #layer .dlg .ec-mode.is-yolo-opt[aria-checked="true"],
+html[data-pele="vidro"] #layer .dlg .ec-mode.is-yolo-opt.is-pending {
+  border-color: var(--v-erro-borda);
+  background: var(--v-erro-suave);
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-switch[aria-checked="true"] .hm-switch-k {
+  background: var(--v-azul);
+}
+
+html[data-pele="vidro"] #layer .dlg .hm-switch[aria-checked="true"] .hm-switch-k::after {
+  background: var(--v-sobre-azul);
+}
+
+/* Paleta de busca rápida (Cmd+K) opaca sem quebrar rolagem da lista */
+html[data-pele="vidro"] #layer .dlg.cmdk {
+  border-radius: 22px;
+  padding: 10px;
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .dlg-x {
+  top: 8px;
+  right: 8px;
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckin {
+  padding: 4px 52px 8px 12px;
+  border-bottom: 1px solid var(--v-divisoria);
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckin:focus-within {
+  border-bottom-color: var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckin input {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckit {
+  min-height: 46px;
+  border-radius: var(--v-raio-ctrl);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckit small,
+html[data-pele="vidro"] #layer .dlg.cmdk .ckfoot {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] #layer .dlg.cmdk .ckit[aria-selected="true"] {
+  background: var(--v-acao-suave);
+  box-shadow: inset 0 0 0 1px var(--v-acao-borda);
+}
+
+/* Folha inferior mobile com respiro e bordas arredondadas tipo cartão flutuante */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] #layer .ov:not(.top):not(:has(.gav)):not(:has(.zag-page)) {
+    place-items: end center;
+    padding: 12px 12px calc(12px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open #layer .ov:not(.top):not(:has(.gav)):not(:has(.zag-page)) {
+    padding: 8px;
+  }
+
+  html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page) {
+    width: 100%;
+    max-height: min(90dvh, calc(100dvh - 24px - var(--sat) - var(--sab)));
+    border-radius: var(--v-raio-dock);
+    padding: 10px 22px 24px;
+    gap: 18px;
+  }
+
+  html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page):has(> .btns:last-child, > .hdet > .btns:last-child) {
+    padding-bottom: 0;
+  }
+
+  html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page) > .btns:last-child,
+  html[data-pele="vidro"] #layer .dlg:not(.cmdk):not(.gav):not(.zag-page) > .hdet > .btns:last-child {
+    margin: 4px -22px 0;
+    padding: 14px 22px 20px;
+    background: var(--v-folha);
+    border-top: 1px solid var(--v-divisoria);
+  }
+}
+
+/* ==========================================================================
+   8. LOGIN (.gate), TOAST, AVISO INTERNO (.ec-inapp) E BANNERS
+   ========================================================================== */
+html[data-pele="vidro"] .gate {
+  background-color: var(--c-fundo);
+  background-image:
+    radial-gradient(circle at 12% 8%, var(--v-orbe-cobalto) 0%, transparent 56%),
+    radial-gradient(circle at 88% 18%, var(--v-orbe-gelo) 0%, transparent 48%),
+    radial-gradient(circle at 72% 86%, var(--v-orbe-noite) 0%, transparent 60%);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 1.5;
+}
+
+html[data-pele="vidro"] .gate .card {
+  background: var(--v-folha);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  border-radius: var(--v-raio-dock);
+  box-shadow: var(--v-sombra-alta);
+}
+
+html[data-pele="vidro"] .gate-marca {
+  background: var(--v-acao-suave);
+  border: 1px solid var(--v-acao-borda);
+}
+
+html[data-pele="vidro"] .gate h1 {
+  font-size: var(--tx-titulo);
+  line-height: var(--lh-justo);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .gate p {
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .gate .g {
+  font-family: var(--tx-ui);
+  font-size: var(--tx-corpo);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .gate small {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .gate a {
+  color: var(--v-acao);
+}
+
+html[data-pele="vidro"] .toast {
+  border-radius: var(--v-raio);
+  background: var(--v-vidro-dock);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  box-shadow: var(--v-sombra-alta);
+}
+
+html[data-pele="vidro"] .toast button {
+  min-height: 40px;
+  border-radius: var(--v-raio-ctrl);
+  background: var(--v-acao-suave);
+  border: 1px solid var(--v-acao-borda);
+  color: var(--v-acao);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .ec-inapp {
+  border-radius: var(--v-raio);
+  background: var(--v-folha);
+  border: 1px solid var(--v-acao-borda);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  box-shadow: var(--v-sombra-alta);
+}
+
+html[data-pele="vidro"] .ec-inapp-tx b {
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .ec-inapp-tx span {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .ec-inapp-open {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .ec-inapp-ic {
+  background: var(--v-acao-suave);
+  border-color: var(--v-acao-borda);
+  color: var(--v-acao);
+}
+
+html[data-pele="vidro"] .banner,
+html[data-pele="vidro"] .mv-inst {
+  border-radius: var(--v-raio);
+  background: var(--v-painel);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: var(--tx-apoio);
+  line-height: 21px;
+}
+
+html[data-pele="vidro"] .mv-inst .tx {
+  font-size: var(--tx-legenda);
+  line-height: 18px;
+}
+
+html[data-pele="vidro"] .mv-inst .tx > b {
+  font-size: var(--tx-apoio);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   9. TRANSPARÊNCIA REDUZIDA, MOVIMENTO REDUZIDO, CONTRASTE E IMPRESSÃO
+   ========================================================================== */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .side,
+  html[data-pele="vidro"] .estela-nav,
+  html[data-pele="vidro"] .toast,
+  html[data-pele="vidro"] .glass {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .es-nav-ind,
+  html[data-pele="vidro"] .es-ni,
+  html[data-pele="vidro"] .tb-btn,
+  html[data-pele="vidro"] .tb-add-c,
+  html[data-pele="vidro"] .btn,
+  html[data-pele="vidro"] .nv,
+  html[data-pele="vidro"] .gav-hm,
+  html[data-pele="vidro"] .es-tema-btn,
+  html[data-pele="vidro"] .dlg-x {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .tb-btn:active,
+  html[data-pele="vidro"] .es-ni:active,
+  html[data-pele="vidro"] .btn:active,
+  html[data-pele="vidro"] .nv:active,
+  html[data-pele="vidro"] .gav-hm:active,
+  html[data-pele="vidro"] .es-tema-btn:active {
+    transform: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .side,
+  html[data-pele="vidro"] .estela-nav,
+  html[data-pele="vidro"] .tb-btn,
+  html[data-pele="vidro"] .btn,
+  html[data-pele="vidro"] #layer .dlg {
+    border: 1px solid CanvasText;
+  }
+
+  html[data-pele="vidro"] .es-ni[aria-current="page"],
+  html[data-pele="vidro"] .nv[aria-current="page"],
+  html[data-pele="vidro"] .es-tema-btn[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media print {
+  html[data-pele="vidro"] body::before,
+  html[data-pele="vidro"] .app::after,
+  html[data-pele="vidro"] .estela-nav {
+    display: none !important;
+  }
+}

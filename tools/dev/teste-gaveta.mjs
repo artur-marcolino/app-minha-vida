@@ -46,8 +46,9 @@ try {
   assert(await js(`!document.querySelector('#layer .gav') && location.hash==='#hoje'`), 'Voltar não fechou a gaveta');
   ok('Voltar fecha e mantém a rota');
 
-  await js(`document.querySelector('[data-act=menu]').focus()`);
-  await click('[data-act=menu]'); await sleep(400);
+  // A Hoje tem o próprio botão de menu no celular; usa o que está visível.
+  await js(`[...document.querySelectorAll('[data-act=menu]')].find(b=>b.offsetWidth).focus()`);
+  await js(`[...document.querySelectorAll('[data-act=menu]')].find(b=>b.offsetWidth).click()`); await sleep(400);
   await key('Escape'); await sleep(400);
   assert(await js(`!document.querySelector('#layer .gav')`), 'Esc não fechou');
   assert.equal(await js(`document.activeElement?.dataset?.act`), 'menu', 'foco não voltou ao botão de menu');

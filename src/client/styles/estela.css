@@ -388,7 +388,6 @@ h1,
     pointer-events: none;
     transform: translateX(calc(var(--es-nav-i, 0) * 100%));
     transition: transform 260ms var(--ease-out);
-    view-transition-name: es-nav-ind;
   }
 
   .es-nav-ind::after {
@@ -397,10 +396,6 @@ h1,
     height: 3px;
     border-radius: 0 0 999px 999px;
     background: var(--c-ouro);
-  }
-
-  :root[data-vt] .es-nav-ind {
-    transition: none;
   }
 
   .es-ni {
@@ -900,24 +895,28 @@ textarea[aria-invalid="true"]:focus {
 /* ================================================================
    7. MOTION GLOBAL COERENTE (ROTAS, FOLHAS, TOQUE E REDUÇÃO)
    ================================================================ */
+main {
+  view-transition-name: none;
+}
+
+:root[data-vt="soft"] main {
+  view-transition-name: page;
+}
+
+@keyframes es-route-in {
+  from {
+    opacity: .88;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(page) {
-    animation: 140ms var(--ease-in) both vt-page-out;
-  }
-
-  ::view-transition-new(page) {
-    animation: 220ms var(--ease-out) both vt-page-in;
-  }
-
-  ::view-transition-group(es-nav-ind) {
-    animation-duration: 260ms;
-    animation-timing-function: var(--ease-out);
-  }
-
-  ::view-transition-old(es-nav-ind),
-  ::view-transition-new(es-nav-ind) {
-    animation: none;
-    height: 100%;
+  :root:not(.kb-open) #main > .wrap[data-enter="route"] {
+    animation: es-route-in 170ms var(--v-ease, var(--ease-out)) backwards;
   }
 
   .dlg {
@@ -934,9 +933,12 @@ textarea[aria-invalid="true"]:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #main > .wrap[data-enter] {
+    animation: none !important;
+  }
+
   .es-nav-ind {
     transition: none !important;
-    view-transition-name: none;
   }
 
   .es-ni:active,
