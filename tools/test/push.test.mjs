@@ -14,6 +14,7 @@ import {
   provedorPermitido,
   processarPushPendentes,
   cronEstela,
+  tituloAviso,
 } from '../../src/push.js';
 
 const sql01 = readFileSync(new URL('../../migrations/0001_init.sql', import.meta.url), 'utf8');
@@ -322,7 +323,7 @@ test('envio usa só opções que o fetch do Workers aceita e trata redirecioname
 });
 
 /* ---------- 3. WebPush real criptografado, privacidade e redirect: 'manual' ---------- */
-test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject correto, redirect:manual e zero conteúdo do dono', async () => {
+test('WebPush criptografado real: payload {conversa,run,titulo}, TTL 30min, subject correto, redirect:manual e sem texto das mensagens', async () => {
   const DB = makeD1();
   const vapid = await gerarVapid();
   const sess = await criarSessao(DB, 'tok-privacidade');
@@ -391,9 +392,10 @@ test('WebPush criptografado real: payload {conversa,run}, TTL 30min, subject cor
   assert.ok(!bruto.includes(tituloSecreto));
   assert.ok(!bruto.includes('run_priv00000001'));
 
-  // Decifra RFC 8291 e valida que o payload JSON é estritamente { conversa, run }
+  // Decifra RFC 8291: o aparelho recebe só { conversa, run, titulo } (nome da conversa, nunca o texto)
   const decifrado = JSON.parse(await decifrarAes128Gcm(init.body, sub));
-  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001' });
+  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto });
+  assert.ok(!JSON.stringify(decifrado).includes(segredoDono));
 
   // Logs não vazam conteúdo do dono, endpoint nem chaves
   const todoLog = logs.join('\n');
@@ -633,4 +635,13 @@ test('Cron * * * * *: executa acompanharEstela antes do push, tolera falha dele 
     globalThis.fetch = origFetch;
     console.log = origLog;
   }
+});
+
+test('tituloAviso: uma linha, sem controles, até 60 caracteres', () => {
+  assert.equal(tituloAviso('  Plano\nde   estudos\u0007 '), 'Plano de estudos');
+  assert.equal(tituloAviso(null), '');
+  const longo = 'á'.repeat(80);
+  const t = tituloAviso(longo);
+  assert.equal([...t].length, 60);
+  assert.ok(t.endsWith('…'));
 });

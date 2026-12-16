@@ -13,7 +13,9 @@
 //      remoção automática de inscrições inválidas (404/410) e teto de subrequests por execução.
 //
 // Privacidade:
-//   - O payload criptografado (aes128gcm / RFC 8291) carrega apenas { conversa, run }, sem conteúdo do dono.
+//   - O payload criptografado (aes128gcm / RFC 8291) carrega { conversa, run, titulo }: o nome da conversa
+//     (até 60 caracteres) só é legível no aparelho inscrito, para o aviso dizer qual conversa ficou pronta.
+//     Nunca vai o texto das mensagens.
 //   - Os logs registram apenas contadores/códigos genéricos, nunca textos, endpoints ou chaves.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { HttpError } from './http.js';
@@ -33,6 +35,15 @@ const RETENCAO_ENTREGAS = 7 * 864e5;
 const PUSH_TIMEOUT = 8000;
 const RETRY_DELAYS = [60_000, 180_000, 600_000];
 const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const MAX_TITULO_AVISO = 60;
+
+// Nome da conversa para o aviso: uma linha, sem caracteres de controle, cortado em MAX_TITULO_AVISO.
+export function tituloAviso(t) {
+  if (typeof t !== 'string') return '';
+  const s = t.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cps = [...s];
+  return cps.length > MAX_TITULO_AVISO ? cps.slice(0, MAX_TITULO_AVISO - 1).join('').trimEnd() + '…' : s;
+}
 
 const enc = new TextEncoder();
 const SEC_HEADERS = [
@@ -363,12 +374,15 @@ export async function processarPushPendentes(env, opts = {}) {
     `SELECT
        r.run_id,
        r.conv_id,
+       c.title AS conv_title,
        p.id AS sub_id,
        p.endpoint,
        p.p256dh,
        p.auth,
        p.expiration_time
      FROM hermes_runs r
+     LEFT JOIN hermes_conv c
+       ON c.id = r.conv_id
      INNER JOIN push_subs p
        ON COALESCE(r.fim, r.created) >= p.created
      INNER JOIN sessions s
@@ -430,7 +444,7 @@ export async function processarPushPendentes(env, opts = {}) {
     try {
       payload = await buildPushPayload(
         {
-          data: { conversa: item.conv_id, run: item.run_id },
+          data: { conversa: item.conv_id, run: item.run_id, titulo: tituloAviso(item.conv_title) },
           options: { ttl: PUSH_TTL },
         },
         {

@@ -21,7 +21,7 @@ import {
 } from './hermes-arquivos.js';
 import {
   abrirConfirmacaoEnvioManual, avisosSecaoHTML, consumirYoloConversa, ecSvg, getModoConversa,
-  initEstelaControles, isValidConvId, limparConversaControles, limparModoEntrada, limparRunModo,
+  informarTela, initEstelaControles, isValidConvId, limparAvisosDaTela, limparConversaControles, limparModoEntrada, limparRunModo,
   marcarRunModo, modoFaixaHTML, notificarConversaConcluida, permissaoSecaoHTML, prepararModoParaEnvio,
   prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada,
 } from './estela-controles.js';
@@ -2402,6 +2402,8 @@ function applyPopTela(targetSt = null) {
     if (hm.tela === 'historico') requestAnimationFrame(restoreHistScroll);
     if (hm.tela === 'conversa' && hm.convId && !hm.msgsByConv[hm.convId]) hmLoadMessages(hm.convId);
   }
+  // conta ao service worker qual conversa ficou na tela (o aviso dela chega sem som)
+  informarTela();
 }
 
 export function hmVoltarTela(fromPop = false) {
@@ -2499,6 +2501,7 @@ export async function hmOpenConv(id, keepOpen) {
   hm.convErr = '';
   hm.unreadBelow = false;
   saveOpenConv(id);
+  limparAvisosDaTela();
   if (route() === 'hermes') {
     if (prevTela !== 'conversa') {
       hm.telaPilha.push({ tela: prevTela, convId: null, ctlSel: hm.ctlSel });
@@ -3964,6 +3967,7 @@ let ultimaVolta = 0;
 function voltouAoApp() {
   if (Date.now() - ultimaVolta < 1500) return;
   ultimaVolta = Date.now();
+  limparAvisosDaTela();
   for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(true);
   const cid = hm.convId;
   if (!cid) { hmLoadConvs(true); return; }
@@ -4160,6 +4164,7 @@ export function __init_hermes() {
       hmFetchStatus({ silent: true, force: true });
       hmFetchOrq(false);
       hmStartPoll();
+      limparAvisosDaTela();
     } else {
       syncBoxMetrics(null);
       hmStopPoll();
@@ -4200,4 +4205,7 @@ export function __init_hermes() {
     if (hm.convId && !hm.runs[hm.convId] && ((convById(hm.convId) || {}).trabalhando || (hm.fila[hm.convId] || []).length)) hmCheckResume(hm.convId);
   }, 15000);
   addEventListener('online', () => { for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(); });
+
+  // na primeira abertura, quando /api/me terminar, some o aviso da conversa que já está na tela
+  if (MV.ready) MV.ready.then(m => { if (m && route() === 'hermes') limparAvisosDaTela(); });
 }

@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v38';
+const V = 'mv-v40';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
@@ -102,7 +102,7 @@ self.addEventListener('fetch', e => {
       e.respondWith(fresh(e, req));
       return;
     }
-    if (url.pathname.startsWith('/zzz/img/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) { e.respondWith(img(e, req)); return; }
+    if (url.pathname.startsWith('/zzz/img/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/estela-arte/')) { e.respondWith(img(e, req)); return; }
     // nome com hash: o conteúdo nunca muda, então o que está guardado vale (sem buscar na rede em hit)
     if (url.pathname.startsWith('/assets/')) { e.respondWith(asset(e, req)); return; }
     // raiz fora de navegação não sobrescreve o shell versionado em V
@@ -112,11 +112,39 @@ self.addEventListener('fetch', e => {
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(font(e, req));
 });
 
-// Avisos push da Estela: mensagem genérica sem conteúdo pessoal, agrupada por run.
+// Avisos push da Estela: um aviso por conversa (o mais novo substitui o anterior), com o nome da conversa.
+// O app fecha o aviso quando a conversa é aberta (estela-controles.js → limparAvisosConversa).
 const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
 const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
 const validConv = v => typeof v === 'string' && ID_CONVERSA.test(v);
 const validRun = v => typeof v === 'string' && ID_RUN.test(v);
+const tituloAviso = v => {
+  if (typeof v !== 'string') return '';
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cps = [...s];
+  return cps.length > 60 ? cps.slice(0, 59).join('').trimEnd() + '…' : s;
+};
+const janelasDoApp = async () => {
+  const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return lista.filter(c => {
+    try {
+      const u = new URL(c.url);
+      return u.origin === self.location.origin && u.pathname === '/';
+    } catch {
+      return false;
+    }
+  });
+};
+
+// O app informa qual conversa está na tela (estela-controles.js → informarTela). Se o SW reiniciar, perde a
+// informação e o aviso volta a tocar normalmente, que é o lado seguro.
+const telaPorJanela = new Map();
+self.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.type !== 'estela:tela' || !e.source || !e.source.id) return;
+  if (d.conversa && validConv(d.conversa)) telaPorJanela.set(e.source.id, d.conversa);
+  else telaPorJanela.delete(e.source.id);
+});
 
 self.addEventListener('push', e => {
   let payload = null;
@@ -125,15 +153,27 @@ self.addEventListener('push', e => {
   }
   const conversa = payload && validConv(payload.conversa) ? payload.conversa : null;
   const run = payload && validRun(payload.run) ? payload.run : null;
-  const tag = run ? 'estela-run-' + run : (conversa ? 'estela-conv-' + conversa : 'estela-aviso');
-  e.waitUntil(self.registration.showNotification('Estela', {
-    body: 'Uma resposta ficou pronta.',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    tag,
-    renotify: false,
-    data: { conversa, run },
-  }));
+  const titulo = payload ? tituloAviso(payload.titulo) : '';
+  const tag = conversa ? 'estela-conv-' + conversa : 'estela-aviso';
+  e.waitUntil((async () => {
+    let janelas = [];
+    try { janelas = await janelasDoApp(); } catch {}
+    // com essa conversa aberta na tela o aviso chega sem som e o app o fecha em seguida
+    const conversaNaTela = !!conversa && janelas.some(c => c.visibilityState === 'visible' && telaPorJanela.get(c.id) === conversa);
+    await self.registration.showNotification(titulo || 'Estela', {
+      body: titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag,
+      renotify: !conversaNaTela,
+      silent: conversaNaTela,
+      data: { conversa, run, titulo },
+    });
+    // se essa conversa já estiver aberta na tela, o app fecha o aviso na hora
+    for (const c of janelas) {
+      try { c.postMessage({ type: 'estela:aviso-mostrado', conversa }); } catch {}
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', e => {
@@ -144,15 +184,7 @@ self.addEventListener('notificationclick', e => {
   const destino = conversa ? '/?conversa=' + encodeURIComponent(conversa) + '#hermes' : '/#hermes';
 
   e.waitUntil((async () => {
-    const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const mesmas = lista.filter(c => {
-      try {
-        const u = new URL(c.url);
-        return u.origin === self.location.origin && u.pathname === '/';
-      } catch {
-        return false;
-      }
-    });
+    const mesmas = await janelasDoApp();
     const alvo = mesmas.find(c => c.focused) || mesmas.find(c => c.visibilityState === 'visible') || mesmas[0] || null;
     if (alvo) {
       try { if ('focus' in alvo) await alvo.focus(); } catch {}
