@@ -1,0 +1,502 @@
+/* Estela · Pele Vidro — Página Hoje (opção B1: topo mínimo, faixa de arte, atalhos 3x2 e barra de chat).
+   Carregado após vidro-constelacao.css. Todo seletor é escopado em html[data-pele="vidro"]. */
+
+/* ==========================================================================
+   1. Moldura da página Hoje (sem rolagem, 100% da altura disponível)
+   ========================================================================== */
+html[data-pele="vidro"] body:has(.limpo-hoje) .app::after {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.limpo-hoje) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] main:has(.limpo-hoje),
+  html[data-pele="vidro"].kb-open main:has(.limpo-hoje) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] main:has(.limpo-hoje) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 640px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 12px 16px 24px;
+    gap: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-topo {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   2. Topo mínimo mobile (56px + área segura, menu à esquerda, busca à direita)
+   ========================================================================== */
+html[data-pele="vidro"] .limpo-hoje .hj-topo {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  height: calc(56px + var(--sat));
+  min-height: calc(56px + var(--sat));
+  padding: calc(6px + var(--sat)) calc(16px + var(--sar)) 0 calc(16px + var(--sal));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-topo-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--v-raio-pilula);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--v-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--v-sombra);
+  color: var(--c-texto);
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-topo-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-topo-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   3. Faixa de arte de ponta a ponta + saudação à esquerda
+   ========================================================================== */
+html[data-pele="vidro"] .limpo-hoje .hj-faixa {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: clamp(160px, 26vh, 215px);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+html[data-pele="vidro"] .limpo-hoje:has(.limpo-banner) .hj-faixa {
+  height: clamp(112px, 18vh, 176px);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-faixa::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 7, 19, 0.94) 0%,
+      rgba(3, 7, 19, 0.88) 26%,
+      rgba(5, 11, 28, 0.72) 41%,
+      rgba(8, 17, 42, 0.28) 55%,
+      rgba(12, 24, 56, 0.04) 68%,
+      rgba(12, 24, 56, 0) 100%
+    ),
+    var(--hm-arte-faixa) 72% 28% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.12) 7%,
+    rgba(0, 0, 0, 0.62) 17%,
+    #000 29%,
+    #000 71%,
+    rgba(0, 0, 0, 0.76) 82%,
+    rgba(0, 0, 0, 0.22) 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.12) 7%,
+    rgba(0, 0, 0, 0.62) 17%,
+    #000 29%,
+    #000 71%,
+    rgba(0, 0, 0, 0.76) 82%,
+    rgba(0, 0, 0, 0.22) 92%,
+    transparent 100%
+  );
+}
+
+html[data-pele="vidro"][data-theme="light"] .limpo-hoje .hj-faixa::before {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(242, 246, 251, 0.97) 0%,
+      rgba(242, 246, 251, 0.92) 30%,
+      rgba(242, 246, 251, 0.78) 46%,
+      rgba(242, 246, 251, 0.36) 62%,
+      rgba(242, 246, 251, 0.08) 78%,
+      rgba(242, 246, 251, 0) 100%
+    ),
+    var(--hm-arte-faixa) 72% 28% / cover no-repeat;
+}
+
+html[data-pele="vidro"] .limpo-hoje h1.hj-saudacao {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 clamp(120px, 37%, 184px) 0 calc(22px + var(--sal));
+  font-family: var(--tx-ui);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--hm-tx);
+  text-wrap: normal;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   4. Grade de atalhos 3x2 (.hj-atalhos / .hj-atalho)
+   ========================================================================== */
+html[data-pele="vidro"] .limpo-hoje .hj-corpo {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 8px calc(16px + var(--sar)) 0 calc(16px + var(--sal));
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalhos {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalho {
+  height: 84px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 12px 8px;
+  border-radius: 20px;
+  background: var(--v-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  border-bottom-color: var(--v-borda-base);
+  box-shadow: var(--v-sombra);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--c-texto);
+  transition: transform var(--v-dur-toque) var(--v-ease), opacity var(--v-dur-toque) var(--v-ease);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .limpo-hoje .hj-atalho:hover {
+    background: var(--hm-vidro-hover);
+    border-color: var(--v-acao-borda);
+  }
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalho:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalho:focus-visible {
+  outline: 2px solid var(--v-foco);
+  outline-offset: 2px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalho-ic {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--v-acao, #80cbeb);
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-atalho-lb {
+  max-width: 100%;
+  font-family: var(--tx-ui);
+  font-size: var(--tx-legenda, 13px);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .limpo-hoje .limpo-banner {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje > .mv-inst {
+  order: 5;
+  margin: 8px 16px 0;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   5. Barra de chat ancorada embaixo (.hj-rodape / .hj-barra / #hj-input)
+   ========================================================================== */
+html[data-pele="vidro"] .limpo-hoje .hj-rodape {
+  position: relative;
+  z-index: 15;
+  flex: 0 0 auto;
+  order: 10;
+  width: 100%;
+  padding: 8px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));
+  background: transparent;
+  border: 0;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hj-rodape > * {
+  width: 100%;
+  max-width: 720px;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-barra #hj-input {
+  width: 100%;
+  min-height: 24px;
+  max-height: 100px;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hm-tx);
+  font-family: var(--tx-ui);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  resize: none;
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-barra #hj-input::placeholder {
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .limpo-hoje .hm-barra #hj-input:focus,
+html[data-pele="vidro"] .limpo-hoje .hm-barra #hj-input:focus-visible {
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje #hj-send-btn .hm-barra-circ-prim {
+  background: var(--hm-acao, #ffcf45);
+  color: var(--hm-acao-tx, #141003);
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .limpo-hoje #hj-model-chip .hm-barra-chip.is-manual {
+  border-color: color-mix(in srgb, var(--hm-gelo) 48%, var(--hm-vidro-borda));
+}
+
+html[data-pele="vidro"] .limpo-hoje #hj-model-chip .hm-barra-chip.is-yolo {
+  border-color: var(--hm-alerta-borda);
+  background: color-mix(in srgb, var(--hm-alerta-bg) 70%, var(--hm-vidro-forte));
+}
+
+html[data-pele="vidro"] .limpo-hoje #hj-model-chip .hm-chip-perm {
+  gap: 4px;
+}
+
+html[data-pele="vidro"] .limpo-hoje #hj-model-chip .hm-chip-perm-lb {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"].kb-open body:has(.limpo-hoje) .estela-nav,
+  html[data-pele="vidro"] body:has(.limpo-hoje #hj-input:focus) .estela-nav {
+    display: none;
+  }
+
+  /* Com teclado virtual aberto encolhendo a tela, preserva o compositor visível */
+  html[data-pele="vidro"].kb-open .limpo-hoje .hj-faixa {
+    flex: 0 1 auto;
+    min-height: 0;
+    height: auto;
+    padding-block: 10px;
+  }
+
+  html[data-pele="vidro"].kb-open .limpo-hoje .hj-corpo {
+    overflow-y: auto;
+  }
+}
+
+/* ==========================================================================
+   6. Tablet e Desktop (>= 761px e >= 1020px): coluna central até 640px
+   ========================================================================== */
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .limpo-hoje .hj-faixa {
+    border-radius: 24px;
+    border: 1px solid var(--v-borda);
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-faixa::before {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-corpo {
+    flex: 0 0 auto;
+    padding: 14px 0 0;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-rodape {
+    padding: 18px 0 0;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-rodape > * {
+    max-width: none;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje > .mv-inst {
+    margin: 12px 0 0;
+  }
+}
+
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .limpo-hoje {
+    max-width: 640px;
+    padding: 16px 20px 28px;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-faixa {
+    border-radius: 24px;
+  }
+}
+
+/* ==========================================================================
+   7. Acessibilidade: movimento reduzido, transparência reduzida, alto contraste
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .limpo-hoje *,
+  html[data-pele="vidro"] .limpo-hoje *::before,
+  html[data-pele="vidro"] .limpo-hoje *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] .limpo-hoje .hj-topo-btn:active,
+  html[data-pele="vidro"] .limpo-hoje .hj-atalho:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .limpo-hoje .hj-topo-btn,
+  html[data-pele="vidro"] .limpo-hoje .hj-atalho,
+  html[data-pele="vidro"] .limpo-hoje .hj-barra {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-pele="vidro"] .limpo-hoje .hj-topo-btn,
+  html[data-pele="vidro"] .limpo-hoje .hj-atalho,
+  html[data-pele="vidro"] .limpo-hoje .hj-barra {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* ==========================================================================
+   Ajustes conferidos no navegador (360x640, 390x844, 1366)
+   ========================================================================== */
+/* O espaço da navegação flutuante já é descontado pelo layout: a barra só precisa de um respiro. */
+html[data-pele="vidro"] .limpo-hoje .hm-foot.hj-rodape {
+  padding: 8px calc(12px + var(--sar)) 12px calc(12px + var(--sal));
+  margin: 0;
+  min-height: 0;
+}
+/* O corpo nunca encolhe por cima dos atalhos; se um aviso do app ocupar espaço, a página rola em vez de sobrepor. */
+html[data-pele="vidro"] .limpo-hoje .hj-corpo { flex: 1 0 auto; min-height: auto; }
+html[data-pele="vidro"] .limpo-hoje { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+html[data-pele="vidro"] .limpo-hoje .hj-corpo > .limpo-banner { position: static; }
+@media (min-width: 761px) {
+  /* Regras antigas da Hoje (grade com coluna lateral) vencem por especificidade; aqui a coluna é única e cheia. */
+  html[data-pele="vidro"] .limpo-hoje.hoje-wrap { display: flex; flex-direction: column; align-items: stretch; justify-content: center; grid-template-columns: none; }
+  html[data-pele="vidro"] .limpo-hoje.hoje-wrap > .hj-topo { display: none; }
+  html[data-pele="vidro"] .limpo-hoje.hoje-wrap > :is(.hj-faixa, .hj-corpo, .hj-rodape) { width: 100%; align-self: stretch; }
+  html[data-pele="vidro"] .limpo-hoje .hj-corpo { flex: 0 0 auto; }
+  html[data-pele="vidro"] .limpo-hoje .hj-atalhos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-pele="vidro"] .limpo-hoje .hm-foot.hj-rodape { padding: 16px 0 0; }
+}

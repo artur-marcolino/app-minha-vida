@@ -1,0 +1,2635 @@
+/* Estela · Pele Vidro — Conversa redesenhada (Entrada, Conversa, Histórico, Barra e Folhas)
+   Carregado após vidro-chat.css e antes de vidro-constelacao.css e marca.css.
+   Todo seletor é escopado em html[data-pele="vidro"] para não alterar outras peles. */
+
+/* ==========================================================================
+   1. Tokens locais da conversa (escuro por padrão + claro AA)
+   ========================================================================== */
+html[data-pele="vidro"] {
+  --hm-arte-faixa: url('/estela-arte/eldreda-faixa.webp');
+  --hm-fundo: #030713;
+  --hm-fundo-2: #071022;
+  --hm-vidro: rgba(14, 24, 48, 0.72);
+  --hm-vidro-forte: rgba(11, 20, 41, 0.88);
+  --hm-vidro-hover: rgba(24, 42, 82, 0.78);
+  --hm-vidro-borda: rgba(142, 180, 242, 0.22);
+  --hm-vidro-luz: rgba(214, 232, 255, 0.14);
+  --hm-div: rgba(148, 178, 228, 0.13);
+  --hm-div-forte: rgba(148, 178, 228, 0.22);
+
+  --hm-tx: #f3f7ff;
+  --hm-tx-2: #9db0cf;
+  --hm-tx-3: #8398bc;
+
+  --hm-bolha-me: #172c5e;
+  --hm-bolha-me-borda: rgba(132, 176, 244, 0.22);
+  --hm-bolha-me-tx: #f4f8ff;
+
+  --hm-acao: #ffcf45;
+  --hm-acao-tx: #141003;
+  --hm-sel: #2346af;
+  --hm-sel-tx: #ffffff;
+  --hm-sel-suave: rgba(35, 70, 175, 0.24);
+  --hm-gelo: #80cbeb;
+  --hm-alerta: #ff8b98;
+  --hm-alerta-bg: rgba(255, 139, 152, 0.13);
+  --hm-alerta-borda: rgba(255, 139, 152, 0.34);
+
+  --hm-scrim-a: rgba(3, 7, 19, 0.96);
+  --hm-scrim-b: rgba(3, 7, 19, 0.78);
+  --hm-scrim-c: rgba(3, 7, 19, 0.18);
+  --hm-folha-bg: rgba(8, 15, 31, 0.94);
+  --hm-sombra: 0 12px 32px rgba(2, 6, 18, 0.42);
+}
+
+html[data-pele="vidro"][data-theme="light"] {
+  --hm-fundo: #eff4fb;
+  --hm-fundo-2: #e6eef9;
+  --hm-vidro: rgba(255, 255, 255, 0.80);
+  --hm-vidro-forte: rgba(255, 255, 255, 0.94);
+  --hm-vidro-hover: rgba(235, 243, 255, 0.95);
+  --hm-vidro-borda: rgba(28, 63, 148, 0.16);
+  --hm-vidro-luz: rgba(255, 255, 255, 0.85);
+  --hm-div: rgba(20, 44, 96, 0.11);
+  --hm-div-forte: rgba(20, 44, 96, 0.19);
+
+  --hm-tx: #0e182a;
+  --hm-tx-2: #445570;
+  --hm-tx-3: #526480;
+
+  --hm-bolha-me: #dce8ff;
+  --hm-bolha-me-borda: rgba(35, 70, 175, 0.20);
+  --hm-bolha-me-tx: #0c1933;
+
+  --hm-acao: #ffcf45;
+  --hm-acao-tx: #141003;
+  --hm-sel: #2346af;
+  --hm-sel-tx: #ffffff;
+  --hm-sel-suave: rgba(35, 70, 175, 0.13);
+  --hm-gelo: #1b45a8;
+  --hm-alerta: #b41e30;
+  --hm-alerta-bg: rgba(180, 30, 48, 0.09);
+  --hm-alerta-borda: rgba(180, 30, 48, 0.30);
+
+  --hm-scrim-a: rgba(239, 244, 251, 0.96);
+  --hm-scrim-b: rgba(239, 244, 251, 0.80);
+  --hm-scrim-c: rgba(239, 244, 251, 0.14);
+  --hm-folha-bg: rgba(247, 250, 255, 0.96);
+  --hm-sombra: 0 10px 28px rgba(14, 28, 60, 0.12);
+}
+
+/* ==========================================================================
+   2. Moldura geral e controle de telas (Mobile / Tablet / Desktop)
+   ========================================================================== */
+html[data-pele="vidro"] body:has(.hm-wrap) .app::after {
+  display: none;
+}
+
+html[data-pele="vidro"] body:has(.hm-wrap[data-sub="1"]) .estela-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"] body:has(.hm-wrap) .topbar {
+    display: none;
+  }
+
+  html[data-pele="vidro"] main:has(.hm-wrap) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  html[data-pele="vidro"] .hm-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100dvh;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] main:has(.hm-wrap) {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    /* A linha do grid (minmax(0,1fr)) já desconta a barra de topo; 100dvh empurrava a barra de chat para fora. */
+    height: auto;
+    min-height: 0;
+  }
+
+  html[data-pele="vidro"] .hm-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+html[data-pele="vidro"] .hm-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hm-side,
+html[data-pele="vidro"] .hm-chat {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Mobile e tablet (< 1020px): alternância limpa entre Histórico e painel principal */
+@media (max-width: 1019px) {
+  html[data-pele="vidro"] .hm-wrap .hm-side {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .hm-wrap .hm-chat {
+    display: flex;
+  }
+
+  html[data-pele="vidro"] .hm-wrap[data-tela="historico"] .hm-side {
+    display: flex;
+  }
+
+  html[data-pele="vidro"] .hm-wrap[data-tela="historico"] .hm-chat {
+    display: none;
+  }
+}
+
+/* Desktop (>= 1020px): Histórico fixo à esquerda + Entrada/Conversa/Constelação à direita */
+@media (min-width: 1020px) {
+  html[data-pele="vidro"] .hm-shell {
+    grid-template-columns: minmax(270px, 316px) minmax(0, 1fr);
+  }
+
+  html[data-pele="vidro"] .hm-shell.viewing {
+    grid-template-columns: minmax(250px, 286px) minmax(0, 1fr) minmax(320px, 40%);
+  }
+
+  html[data-pele="vidro"] .hm-side {
+    display: flex;
+    border-right: 1px solid var(--hm-div);
+    background: color-mix(in srgb, var(--hm-fundo-2) 64%, transparent);
+  }
+
+  html[data-pele="vidro"] .hm-chat {
+    display: flex;
+  }
+
+  html[data-pele="vidro"] .hm-hist-back {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .hm-ver-todas {
+    display: none;
+  }
+}
+
+html[data-pele="vidro"] .hm-ctl-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   3. Botões de topo e utilitários compartilhados (>= 44px)
+   ========================================================================== */
+html[data-pele="vidro"] .hm-tb-ico {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx);
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-tb-ico svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-tb-ico:hover {
+  background: var(--hm-vidro);
+}
+
+html[data-pele="vidro"] .hm-tb-ico:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"] .hm-tb-ico-suave {
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-tb-ico:focus-visible,
+html[data-pele="vidro"] .hm-barra-alvo:focus-visible,
+html[data-pele="vidro"] .hm-barra-chip-alvo:focus-visible,
+html[data-pele="vidro"] .hm-ver-todas:focus-visible,
+html[data-pele="vidro"] .hm-rec-item:focus-visible,
+html[data-pele="vidro"] .hm-hist-open:focus-visible,
+html[data-pele="vidro"] .hm-hist-opcoes:focus-visible,
+html[data-pele="vidro"] .hm-hist-new:focus-visible,
+html[data-pele="vidro"] .hm-pensou-btn:focus-visible,
+html[data-pele="vidro"] .hm-acao-mini:focus-visible,
+html[data-pele="vidro"] .hm-btn-concluir-alvo:focus-visible,
+html[data-pele="vidro"] .hm-mod-item:focus-visible,
+html[data-pele="vidro"] .hm-seg-op:focus-visible,
+html[data-pele="vidro"] .hm-perm-linha:focus-visible,
+html[data-pele="vidro"] .hm-modelo-nav-item:focus-visible,
+html[data-pele="vidro"] .hm-mais-modelos:focus-visible,
+html[data-pele="vidro"] .hm-anx-acao:focus-visible,
+html[data-pele="vidro"] .hm-arq-item:focus-visible {
+  outline: 2px solid var(--hm-gelo);
+  outline-offset: 2px;
+}
+
+html[data-pele="vidro"] .hm-andamento {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hm-gelo);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-and-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hm-gelo);
+  display: inline-block;
+  flex: 0 0 auto;
+  animation: hm-pulso 1.8s ease-in-out infinite;
+}
+
+@keyframes hm-pulso {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(0.84); }
+}
+
+/* ==========================================================================
+   4. Tela Entrada da Estela
+   ========================================================================== */
+html[data-pele="vidro"] .hm-entrada {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+html[data-pele="vidro"] .es-hm-head.hm-ent-head {
+  flex: 0 0 auto;
+  height: 60px;
+  padding: calc(4px + var(--sat)) 12px 0;
+  min-height: calc(60px + var(--sat));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid transparent;
+  z-index: 2;
+}
+
+html[data-pele="vidro"] .hm-ent-head .es-hm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-ent-head .hm-ent-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .hm-ent-head .hm-ent-menu {
+    display: none;
+  }
+
+  html[data-pele="vidro"] .es-hm-head.hm-ent-head {
+    padding: 8px 24px 0;
+  }
+}
+
+html[data-pele="vidro"] .hm-ent-ajustes {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-ent-ajustes:hover {
+  background: var(--hm-vidro);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-ent-ajustes svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-ent-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 16px;
+}
+
+/* Faixa com a arte da Estela de ponta a ponta + saudação */
+html[data-pele="vidro"] .hm-faixa {
+  position: relative;
+  width: 100%;
+  min-height: 204px;
+  padding: 28px 20px 26px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  flex: 0 0 auto;
+  isolation: isolate;
+}
+
+html[data-pele="vidro"] .hm-faixa::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--hm-arte-faixa);
+  background-repeat: no-repeat;
+  background-position: 78% 26%;
+  background-size: cover;
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: -2;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 76%, transparent 100%);
+}
+
+html[data-pele="vidro"][data-theme="light"] .hm-faixa::before {
+  opacity: 0.52;
+}
+
+html[data-pele="vidro"] .hm-faixa::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--hm-scrim-a) 0%,
+    var(--hm-scrim-b) 44%,
+    var(--hm-scrim-c) 82%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+html[data-pele="vidro"] .hm-saudacao {
+  margin: 0;
+  max-width: min(68%, 420px);
+  font-size: clamp(25px, 6.2vw, 31px);
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--hm-tx);
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .hm-faixa {
+    min-height: 216px;
+    padding: 32px max(24px, calc(50% - 360px)) 28px;
+  }
+
+  html[data-pele="vidro"] .hm-faixa::before {
+    background-position: 72% 24%;
+  }
+}
+
+/* Espaço da pílula da Constelação (renderizada por constelacao.js) */
+html[data-pele="vidro"] .hm-ctl-pilula-wrap {
+  padding: 2px 20px 10px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+html[data-pele="vidro"] .hm-ctl-pilula-wrap:empty {
+  display: none;
+}
+
+/* Recentes (máx. 3 linhas limpas sem cartão) */
+html[data-pele="vidro"] .hm-ent-rec {
+  padding: 10px 20px 8px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+html[data-pele="vidro"] .hm-ent-rec:empty {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-rec-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 2px;
+}
+
+html[data-pele="vidro"] .hm-rec-ttl-sec {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-ver-todas {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-gelo);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0 4px 0 10px;
+  margin-right: -4px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-ver-todas:active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] .hm-ver-chev svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  display: block;
+}
+
+html[data-pele="vidro"] .hm-lista-limpa {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .hm-rec-li {
+  border-top: 1px solid var(--hm-div);
+}
+
+html[data-pele="vidro"] .hm-rec-li:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-rec-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 4px;
+  margin: 0 -4px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--hm-tx);
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-rec-item:hover {
+  background: var(--hm-vidro);
+}
+
+html[data-pele="vidro"] .hm-rec-item:active {
+  transform: scale(0.99);
+}
+
+html[data-pele="vidro"] .hm-rec-ic {
+  width: 20px;
+  height: 20px;
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-rec-ic svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-rec-ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--hm-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-rec-hora {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* ==========================================================================
+   5. Tela Conversa (topo 56px, mensagens limpas, rodapé discreto, aprovações)
+   ========================================================================== */
+html[data-pele="vidro"] .hm-chead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: calc(56px + var(--sat));
+  min-height: calc(56px + var(--sat));
+  padding: var(--sat) 8px 0;
+  border-bottom: 1px solid var(--hm-div);
+  background: color-mix(in srgb, var(--hm-fundo) 76%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 3;
+}
+
+html[data-pele="vidro"] .hm-chead > h1.hm-ctitle.hm-ctitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--hm-tx);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] #hm-shell .hm-chead .hm-new-btn {
+  display: inline-flex;
+}
+
+html[data-pele="vidro"] .hm-msgs-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hm-msgs {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 20px 24px;
+  gap: 20px;
+}
+
+html[data-pele="vidro"] .hm-msgs > * {
+  width: 100%;
+  max-width: 720px;
+}
+
+html[data-pele="vidro"] .hm-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  max-width: 720px;
+  width: 100%;
+}
+
+html[data-pele="vidro"] .hm-msg.bot + .hm-msg.me {
+  margin-top: 14px;
+}
+
+html[data-pele="vidro"] .hm-msg.me {
+  align-items: flex-end;
+}
+
+html[data-pele="vidro"] .hm-msg.me .hm-bubble {
+  max-width: min(82%, 560px);
+  width: auto;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--hm-bolha-me);
+  border: 1px solid var(--hm-bolha-me-borda);
+  color: var(--hm-bolha-me-tx);
+  font-size: 16px;
+  line-height: 1.5;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hm-msg.bot {
+  align-items: stretch;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-bubble {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hm-tx);
+  font-size: 16px;
+  line-height: 26px;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt {
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt p {
+  margin: 0 0 12px;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt p:last-child {
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] .hm-msg.bot .hm-mtxt pre {
+  border-radius: 14px;
+  border: 1px solid var(--hm-vidro-borda);
+  background: var(--hm-vidro-forte);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+html[data-pele="vidro"] .hm-conv-vazia {
+  flex: 1 1 auto;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-conv-vazia-txt {
+  margin: 0;
+  font-size: 15px;
+  color: var(--hm-tx-2);
+}
+
+/* Rodapé de 1 linha abaixo da resposta da Estela */
+html[data-pele="vidro"] .hm-resp-foot {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-resp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .hm-pensou-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-pensou-btn:hover {
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-pensou-btn .hm-pensou-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease;
+}
+
+html[data-pele="vidro"] .hm-pensou-btn .hm-pensou-chev svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-pensou-btn.open .hm-pensou-chev {
+  transform: rotate(90deg);
+}
+
+html[data-pele="vidro"] .hm-passos-wrap {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+html[data-pele="vidro"] .hm-passos-wrap[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-resp-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin-right: -8px;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-acao-mini {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-acao-mini svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-acao-mini:hover {
+  background: var(--hm-vidro);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-acao-mini.on {
+  color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-acao-mini:active {
+  transform: scale(0.92);
+}
+
+/* Botão de voltar ao fim da conversa */
+html[data-pele="vidro"] .hm-scroll-btn {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--hm-vidro-borda);
+  background: var(--hm-vidro-forte);
+  color: var(--hm-tx);
+  box-shadow: var(--hm-sombra);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+}
+
+html[data-pele="vidro"] .hm-scroll-btn[hidden] {
+  display: none;
+}
+
+/* Bloco prioritário de aprovação acima da barra */
+html[data-pele="vidro"] #hm-appr-slot:empty,
+html[data-pele="vidro"] #hm-fila-slot:empty,
+html[data-pele="vidro"] #hm-modo-slot:empty {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-appr-bar {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--hm-vidro-forte);
+  border: 1px solid var(--hm-alerta-borda);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-appr-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-appr-h svg {
+  width: 16px;
+  height: 16px;
+  color: var(--hm-alerta);
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-appr-d {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-appr-det summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hm-gelo);
+  cursor: pointer;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .hm-appr-cmd {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--hm-fundo);
+  border: 1px solid var(--hm-div);
+  font-size: 13px;
+  overflow-x: auto;
+  max-height: 160px;
+}
+
+html[data-pele="vidro"] .hm-appr-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+html[data-pele="vidro"] .hm-appr-btns .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+/* Fila e faixa YOLO compactas acima da barra */
+html[data-pele="vidro"] .hm-fila {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+  font-size: 13px;
+}
+
+html[data-pele="vidro"] .hm-fila-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hm-tx-2);
+  margin-bottom: 4px;
+}
+
+html[data-pele="vidro"] .hm-fila-i {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+html[data-pele="vidro"] .hm-fila-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-fila-x {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -4px -8px -4px 0;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--hm-alerta-bg);
+  border: 1px solid var(--hm-alerta-borda);
+  color: var(--hm-tx);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar-ic {
+  color: var(--hm-alerta);
+  display: inline-flex;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar-tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+html[data-pele="vidro"] .ec-yolo-bar-tx b {
+  color: var(--hm-alerta);
+}
+
+/* Bloco Trabalhando ao vivo */
+html[data-pele="vidro"] .hm-work {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+  font-size: 14px;
+}
+
+html[data-pele="vidro"] .hm-work-t,
+html[data-pele="vidro"] .hm-step-d {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .ec-live-yolo {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hm-alerta-bg);
+  color: var(--hm-alerta);
+}
+
+/* ==========================================================================
+   6. Tela Histórico (tela cheia < 1020px / barra esquerda >= 1020px)
+   ========================================================================== */
+html[data-pele="vidro"] .hm-hist-head {
+  flex: 0 0 auto;
+  height: calc(56px + var(--sat));
+  min-height: calc(56px + var(--sat));
+  padding: var(--sat) 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .hm-hist-ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--hm-tx);
+  padding-left: 4px;
+}
+
+html[data-pele="vidro"] .hm-hist-new {
+  appearance: none;
+  border: 1px solid var(--hm-vidro-borda);
+  background: var(--hm-vidro);
+  color: var(--hm-tx);
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-hist-new svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-hist-new:hover {
+  background: var(--hm-vidro-hover);
+}
+
+html[data-pele="vidro"] .hm-hist-new:active {
+  transform: scale(0.94);
+}
+
+html[data-pele="vidro"] .hm-busca-wrap {
+  flex: 0 0 auto;
+  padding: 6px 16px 10px;
+}
+
+html[data-pele="vidro"] .hm-busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-vidro-borda);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-pele="vidro"] .hm-busca:focus-within {
+  border-color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-busca-ic {
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-busca-ic svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-busca-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx);
+  font-size: 15px;
+  line-height: 1.4;
+  padding: 10px 0;
+  outline: none;
+}
+
+html[data-pele="vidro"] .hm-busca-in::placeholder {
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-clist {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 16px calc(24px + var(--sab));
+}
+
+html[data-pele="vidro"] .hm-hist-grupo {
+  margin-top: 20px;
+}
+
+html[data-pele="vidro"] .hm-hist-grupo:first-child {
+  margin-top: 8px;
+}
+
+html[data-pele="vidro"] .hm-hist-grupo-ttl {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-hist-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .hm-hist-item {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  border-top: 1px solid var(--hm-div);
+  border-radius: 12px;
+}
+
+html[data-pele="vidro"] .hm-hist-item:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-hist-item.ativo {
+  background: var(--hm-sel-suave);
+  border-top-color: transparent;
+}
+
+html[data-pele="vidro"] .hm-hist-item.ativo + .hm-hist-item {
+  border-top-color: transparent;
+}
+
+html[data-pele="vidro"] .hm-hist-open {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px 8px 10px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  color: var(--hm-tx);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-hist-nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--hm-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-hist-meta {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-hist-opcoes {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-hist-opcoes:hover {
+  background: var(--hm-vidro);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-hist-opcoes svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-cmsg,
+html[data-pele="vidro"] .hm-cempty,
+html[data-pele="vidro"] .hm-cerr {
+  padding: 24px 12px;
+  font-size: 14px;
+  color: var(--hm-tx-2);
+  text-align: center;
+}
+
+/* ==========================================================================
+   7. Barra de chat compartilhada (.hm-foot / .hm-barra)
+   ========================================================================== */
+html[data-pele="vidro"] .hm-foot {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 6px 12px calc(12px + var(--sab));
+  background: transparent;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 3;
+}
+
+html[data-pele="vidro"] .hm-foot > * {
+  width: 100%;
+  max-width: 720px;
+}
+
+/* Na Entrada mobile, a barra fica acima da dock inferior #estela-nav */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] .hm-foot.hm-ent-rodape {
+    padding-bottom: calc(var(--v-dock-h, 64px) + var(--v-dock-gap, 12px) + 12px + var(--sab));
+  }
+
+  html[data-pele="vidro"].kb-open .hm-foot.hm-ent-rodape,
+  html[data-pele="vidro"] .hm-foot.hm-ent-rodape:has(#hm-input:focus) {
+    padding-bottom: calc(10px + var(--sab));
+  }
+
+  html[data-pele="vidro"] body:has(.hm-ent-rodape #hm-input:focus) .estela-nav {
+    display: none;
+  }
+}
+
+html[data-pele="vidro"] .hm-barra.hm-comp.hm-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 10px 16px;
+  border-radius: 24px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-vidro-borda);
+  box-shadow: inset 0 1px 0 var(--hm-vidro-luz), var(--hm-sombra);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+html[data-pele="vidro"] .hm-barra:focus-within {
+  border-color: color-mix(in srgb, var(--hm-gelo) 55%, var(--hm-vidro-borda));
+}
+
+html[data-pele="vidro"] .hm-barra .hm-att-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+html[data-pele="vidro"] .hm-barra .hm-att-bar[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-barra .hm-input {
+  width: 100%;
+  min-height: 24px;
+  max-height: 144px;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hm-barra .hm-input::placeholder {
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-barra-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0 -2px -2px -6px;
+}
+
+html[data-pele="vidro"] .hm-barra-esq,
+html[data-pele="vidro"] .hm-barra-dir {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-barra-esq {
+  flex: 1 1 auto;
+}
+
+html[data-pele="vidro"] .hm-barra-dir {
+  flex: 0 0 auto;
+}
+
+/* Alvo 44x44 envolvendo círculo visual de 40px */
+html[data-pele="vidro"] .hm-barra-alvo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-barra-alvo[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-barra-alvo:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+html[data-pele="vidro"] .hm-barra-alvo:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+html[data-pele="vidro"] .hm-barra-circ {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hm-vidro-forte) 74%, transparent);
+  border: 1px solid var(--hm-vidro-borda);
+  color: var(--hm-tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hm-barra-circ-suave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-barra-alvo:hover .hm-barra-circ-suave {
+  background: var(--hm-vidro-hover);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-barra-circ svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Botão principal circular amarelo (#ffcf45) */
+html[data-pele="vidro"] .hm-barra-circ-prim {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--hm-acao);
+  color: var(--hm-acao-tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hm-barra-circ-prim svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] #hm-send-btn.is-stop .hm-barra-circ-prim {
+  background: var(--hm-alerta-bg);
+  border: 1px solid var(--hm-alerta-borda);
+  color: var(--hm-alerta);
+}
+
+html[data-pele="vidro"] #hm-send-btn.is-stop .hm-barra-circ-prim svg {
+  fill: currentColor;
+  stroke: none;
+  width: 15px;
+  height: 15px;
+}
+
+/* Chip de modelo (alvo 44px contendo pílula 40px) */
+html[data-pele="vidro"] .hm-barra-chip-alvo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  margin: 0;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  border-radius: 999px;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-barra-chip-alvo:active {
+  transform: scale(0.97);
+}
+
+html[data-pele="vidro"] .hm-barra-chip {
+  height: 40px;
+  max-width: 100%;
+  padding: 0 12px 0 13px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hm-vidro-forte) 68%, transparent);
+  border: 1px solid var(--hm-vidro-borda);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-barra-chip-alvo:hover .hm-barra-chip {
+  background: var(--hm-vidro-hover);
+}
+
+html[data-pele="vidro"] .hm-chip-perm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-chip-perm svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-chip-perm.is-yolo {
+  color: var(--hm-alerta);
+}
+
+html[data-pele="vidro"] .hm-chip-perm.is-manual {
+  color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-chip-mod {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--hm-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-chip-esf {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--hm-tx-2);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-chip-chev {
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-chip-chev svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-att-hint {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hm-att-hint[hidden] {
+  display: none;
+}
+
+/* Barra de gravação de voz coerente com o bloco de vidro */
+html[data-pele="vidro"] .hm-foot .hm-rec {
+  border-radius: 24px;
+  background: var(--hm-vidro-forte);
+  border: 1px solid var(--hm-vidro-borda);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  min-height: 60px;
+  padding: 8px 12px;
+}
+
+/* ==========================================================================
+   8. Folha de Modelo (.hm-folha-modelo)
+   ========================================================================== */
+html[data-pele="vidro"] .dlg.hm-folha-modelo {
+  padding: 0;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--hm-folha-bg);
+  border: 1px solid var(--hm-vidro-borda);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .dlg.hm-folha-modelo > .dlg-x {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-folha-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hm-folha-cab {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px 12px 20px;
+  border-bottom: 1px solid var(--hm-div);
+}
+
+html[data-pele="vidro"] .hm-folha-cab-sub {
+  padding-left: 10px;
+}
+
+html[data-pele="vidro"] .hm-folha-cab-esq {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-folha-ttl {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--hm-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-saved {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-saved[hidden] {
+  display: none;
+}
+
+html[data-pele="vidro"] .hm-btn-concluir-alvo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-btn-concluir-alvo:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .hm-btn-concluir {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--hm-acao);
+  color: var(--hm-acao-tx);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-pele="vidro"] .hm-folha-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 20px calc(24px + var(--sab));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+html[data-pele="vidro"] .hm-sec-rotulo {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hm-tx-2);
+}
+
+/* Lista de modelos (linhas 52px com rádio à direita) */
+html[data-pele="vidro"] .hm-mod-lista {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .hm-mod-grp {
+  display: block;
+  margin-top: 10px;
+  padding: 6px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hm-tx-3);
+}
+
+html[data-pele="vidro"] .hm-mod-item {
+  appearance: none;
+  border: 0;
+  border-top: 1px solid var(--hm-div);
+  background: transparent;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  color: var(--hm-tx);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-mod-item:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-mod-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-pele="vidro"] .hm-mod-nome {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-mod-nota {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--hm-tx-2);
+}
+
+/* Rádio circular 22px */
+html[data-pele="vidro"] .hm-radio-circ {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--hm-div-forte);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  position: relative;
+}
+
+html[data-pele="vidro"] .hm-radio-circ.ativo {
+  border-color: var(--hm-sel);
+  background: var(--hm-sel);
+}
+
+html[data-pele="vidro"] .hm-radio-circ.ativo::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+html[data-pele="vidro"] .hm-perm-linha.alerta .hm-radio-circ.ativo {
+  border-color: var(--hm-alerta);
+  background: var(--hm-alerta);
+}
+
+html[data-pele="vidro"] .hm-mais-modelos {
+  appearance: none;
+  border: 0;
+  border-top: 1px solid var(--hm-div);
+  background: transparent;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hm-gelo);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-chev-suave {
+  display: inline-flex;
+  align-items: center;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-chev-suave svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+}
+
+/* Controle segmentado de Esforço */
+html[data-pele="vidro"] .hm-ef-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+html[data-pele="vidro"] .hm-ef-head .hm-sec-rotulo {
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] .hm-ef-sub {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-seg-ctrl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-vidro-borda);
+}
+
+html[data-pele="vidro"] .hm-seg-ctrl.hm-seg-esf[data-n="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+html[data-pele="vidro"] .hm-seg-ctrl.hm-seg-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 400px) {
+  html[data-pele="vidro"] .hm-seg-ctrl.hm-seg-esf[data-n="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+html[data-pele="vidro"] .hm-seg-ctrl.disabled {
+  opacity: 0.52;
+}
+
+html[data-pele="vidro"] .hm-seg-op {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--hm-tx-2);
+  min-height: 44px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-seg-op.ativo {
+  background: var(--hm-sel);
+  color: var(--hm-sel-tx);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hm-seg-op:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* Permissão dentro da folha de Modelo */
+html[data-pele="vidro"] .hm-perm-lista {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pele="vidro"] .hm-perm-linha {
+  appearance: none;
+  border: 0;
+  border-top: 1px solid var(--hm-div);
+  background: transparent;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  color: var(--hm-tx);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-perm-linha:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-perm-esq {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-perm-ic {
+  width: 20px;
+  height: 20px;
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-perm-ic svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+html[data-pele="vidro"] .hm-perm-linha.selecionado .hm-perm-ic {
+  color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-perm-linha.alerta .hm-perm-ic,
+html[data-pele="vidro"] .hm-perm-linha.alerta .hm-perm-nome {
+  color: var(--hm-alerta);
+}
+
+html[data-pele="vidro"] .hm-perm-nome {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-etiqueta {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hm-etq-azul {
+  background: var(--hm-sel-suave);
+  color: var(--hm-gelo);
+}
+
+html[data-pele="vidro"] .hm-etq-alerta {
+  background: var(--hm-alerta-bg);
+  color: var(--hm-alerta);
+}
+
+html[data-pele="vidro"] .hm-perm-nota {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hm-tx-2);
+}
+
+/* Confirmação de YOLO inline dentro da folha de Modelo */
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-confirm {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--hm-alerta-bg);
+  border: 1px solid var(--hm-alerta-borda);
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-confirm-h {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hm-alerta);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-acts .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .ec-yolo-live-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--hm-alerta-bg);
+  border: 1px solid var(--hm-alerta-borda);
+  font-size: 13px;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Linhas de navegação ("Trabalhos grandes" e "Uso dos planos") */
+html[data-pele="vidro"] .hm-modelo-nav {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hm-div);
+  padding-top: 4px;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-item {
+  appearance: none;
+  border: 0;
+  border-top: 1px solid var(--hm-div);
+  background: transparent;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--hm-tx);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-item:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-lb {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--hm-tx);
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-val {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-modelo-nav-pct {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hm-tx);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 mini barras de uso dos planos (sem estilo inline, CSP estrita) */
+html[data-pele="vidro"] .hm-mini-barras {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+
+html[data-pele="vidro"] .hm-mini-barra {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--hm-div-forte);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hm-mini-barra-fill {
+  width: 100%;
+  border-radius: 2px;
+  background: var(--hm-gelo);
+  height: 0%;
+}
+
+html[data-pele="vidro"] .hm-mb-0 { height: 0%; }
+html[data-pele="vidro"] .hm-mb-1 { height: 14%; }
+html[data-pele="vidro"] .hm-mb-2 { height: 22%; }
+html[data-pele="vidro"] .hm-mb-3 { height: 32%; }
+html[data-pele="vidro"] .hm-mb-4 { height: 42%; }
+html[data-pele="vidro"] .hm-mb-5 { height: 52%; }
+html[data-pele="vidro"] .hm-mb-6 { height: 62%; }
+html[data-pele="vidro"] .hm-mb-7 { height: 72%; }
+html[data-pele="vidro"] .hm-mb-8 { height: 82%; background: var(--hm-acao); }
+html[data-pele="vidro"] .hm-mb-9 { height: 92%; background: var(--hm-alerta); }
+html[data-pele="vidro"] .hm-mb-10 { height: 100%; background: var(--hm-alerta); }
+
+/* Subpágina Trabalhos grandes (selects de Planejar/Revisar) */
+html[data-pele="vidro"] .hm-folha-modelo .hm-papeis {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-papel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-papel-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-papel-nm {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-mopt-nota {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-papel select {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hm-vidro-borda);
+  background: var(--hm-vidro-forte);
+  color: var(--hm-tx);
+  font-size: 14px;
+  max-width: 52%;
+}
+
+html[data-pele="vidro"] .hm-folha-modelo .hm-papel-val {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hm-tx-2);
+}
+
+/* ==========================================================================
+   9. Folha Anexar (.hm-folha-anexar)
+   ========================================================================== */
+html[data-pele="vidro"] .dlg.hm-folha-anexar {
+  background: var(--hm-folha-bg);
+  border: 1px solid var(--hm-vidro-borda);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-att-dlg-h {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-anx-grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hm-anx-acao {
+  appearance: none;
+  border: 1px solid var(--hm-vidro-borda);
+  background: var(--hm-vidro);
+  color: var(--hm-tx);
+  height: 96px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+html[data-pele="vidro"] .hm-anx-acao:hover {
+  background: var(--hm-vidro-hover);
+}
+
+html[data-pele="vidro"] .hm-anx-acao:active {
+  transform: scale(0.96);
+}
+
+html[data-pele="vidro"] .hm-anx-ic svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+
+html[data-pele="vidro"] .hm-anx-lb {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-anx-sec {
+  margin-top: 20px;
+}
+
+html[data-pele="vidro"] .hm-arq-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-pele="vidro"] .hm-arq-li {
+  border-top: 1px solid var(--hm-div);
+}
+
+html[data-pele="vidro"] .hm-arq-li:first-child {
+  border-top: 0;
+}
+
+html[data-pele="vidro"] .hm-arq-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--hm-tx);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hm-arq-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+  color: var(--hm-tx-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-arq-ic svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+}
+
+html[data-pele="vidro"] .hm-arq-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+html[data-pele="vidro"] .hm-arq-nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--hm-tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-pele="vidro"] .hm-arq-tam {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+html[data-pele="vidro"] .hm-att-lim {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--hm-tx-2);
+}
+
+/* ==========================================================================
+   10. Folha de Ajustes e Menu de Opções da Resposta
+   ========================================================================== */
+html[data-pele="vidro"] .dlg.hm-ajustes-dlg,
+html[data-pele="vidro"] .dlg.hm-msg-menu-dlg {
+  background: var(--hm-folha-bg);
+  border: 1px solid var(--hm-vidro-borda);
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-ajustes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+html[data-pele="vidro"] .hm-aj-ttl {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-aj-card,
+html[data-pele="vidro"] .hm-ajustes-body .ec-push-card {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--hm-vidro);
+  border: 1px solid var(--hm-div);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hm-ajustes-body .hm-switch {
+  min-height: 44px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-aj-help,
+html[data-pele="vidro"] .hm-ajustes-body .ec-push-help {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-aj-conn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+html[data-pele="vidro"] .hm-aj-conn-row .btn {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+html[data-pele="vidro"] .hm-msg-menu-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid var(--hm-div);
+  margin-bottom: 6px;
+}
+
+html[data-pele="vidro"] .hm-msg-menu-meta {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hm-tx);
+}
+
+html[data-pele="vidro"] .hm-msg-menu-sub {
+  font-size: 13px;
+  color: var(--hm-tx-2);
+}
+
+html[data-pele="vidro"] .hm-msg-menu .nv {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* ==========================================================================
+   11. Acessibilidade: movimento reduzido e transparência reduzida
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] .hm-wrap *,
+  html[data-pele="vidro"] .hm-wrap *::before,
+  html[data-pele="vidro"] .hm-wrap *::after,
+  html[data-pele="vidro"] .dlg.hm-folha-modelo *,
+  html[data-pele="vidro"] .dlg.hm-folha-anexar * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] {
+    --hm-vidro: #0d172c;
+    --hm-vidro-forte: #0a1224;
+    --hm-vidro-hover: #162544;
+    --hm-folha-bg: #081020;
+  }
+
+  html[data-pele="vidro"][data-theme="light"] {
+    --hm-vidro: #ffffff;
+    --hm-vidro-forte: #ffffff;
+    --hm-vidro-hover: #e6eefb;
+    --hm-folha-bg: #f6f9fe;
+  }
+
+  html[data-pele="vidro"] .hm-chead,
+  html[data-pele="vidro"] .hm-barra.hm-comp.hm-composer,
+  html[data-pele="vidro"] .hm-busca,
+  html[data-pele="vidro"] .hm-appr-bar,
+  html[data-pele="vidro"] .hm-scroll-btn,
+  html[data-pele="vidro"] .hm-foot .hm-rec {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ==========================================================================
+   Ajustes de integração (conferidos no navegador em 360/390/1366)
+   ========================================================================== */
+/* O estilo antigo do chat mandava o cabeçalho para o fim no celular. */
+html[data-pele="vidro"] .hm-entrada > .es-hm-head.hm-ent-head { order: 0; }
+html[data-pele="vidro"] .hm-entrada > .hm-foot.hm-ent-rodape { margin-top: auto; order: 9; }
+
+/* Botão principal da barra: amarelo com ícone escuro (o vidro-chat antigo pintava de azul). */
+html[data-pele="vidro"] .hm-barra #hm-send-btn .hm-send-circle.hm-barra-circ-prim {
+  background: var(--hm-acao);
+  color: var(--hm-acao-tx);
+  border: 0;
+  box-shadow: none;
+}
+html[data-pele="vidro"] .hm-barra #hm-send-btn[disabled] .hm-send-circle.hm-barra-circ-prim { opacity: .55; }
+html[data-pele="vidro"] .hm-barra #hm-send-btn.is-stop .hm-send-circle.hm-barra-circ-prim {
+  background: var(--hm-alerta-bg);
+  border: 1px solid var(--hm-alerta-borda);
+  color: var(--hm-alerta);
+}
+
+/* Esforço com 5 ou 6 opções: duas fileiras de três, sem cortar nomes. */
+html[data-pele="vidro"] .hm-seg-ctrl.hm-seg-esf[data-n="6"],
+html[data-pele="vidro"] .hm-seg-ctrl.hm-seg-esf[data-n="5"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Título da conversa: uma linha, tamanho de barra de topo. */
+html[data-pele="vidro"] .hm-chead > h1.hm-ctitle.hm-ctitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Pensou por X s ›" numa linha só. */
+html[data-pele="vidro"] .hm-pensou-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  min-width: 0;
+}
+html[data-pele="vidro"] .hm-pensou-btn .hm-pensou-chev { display: inline-flex; flex: none; }
+html[data-pele="vidro"] .hm-pensou-btn .hm-pensou-chev svg { width: 14px; height: 14px; }
+
+/* Hora das Recentes alinhada ao título. */
+html[data-pele="vidro"] .hm-rec-item > * { align-self: center; }
+html[data-pele="vidro"] .hm-rec-hora { margin: 0; line-height: 1.3; }
+html[data-pele="vidro"] .hm-resp-meta .hm-pensou-btn > * { align-self: center; margin: 0; padding: 0; }
+html[data-pele="vidro"] .hm-resp-meta .hm-pensou-btn .hm-pensou-tx { line-height: 1.3; display: inline; }
+html[data-pele="vidro"] .hm-resp-meta { align-items: center; }
+/* Busca do histórico: o campo herda a caixa da pílula, sem caixa dupla. */
+html[data-pele="vidro"] input.hm-busca-in#hm-hist-q {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline-offset: 2px;
+  min-height: 44px;
+}

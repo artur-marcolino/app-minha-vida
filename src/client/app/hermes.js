@@ -2,7 +2,7 @@
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos, ultimoPensamento } from './hermes-pensamento.js';
 import { MV } from '../api.js';
-import { $, daysTo, esc, pad, pl, reduce, SEM, today, ym } from './base.js';
+import { $, daysTo, esc, norm, pad, pl, reduce, SEM, today, ym } from './base.js';
 import { ic, marca, S } from './identidade.js';
 import { allEv, gRefresh } from './google.js';
 import { connect } from './armazenamento.js';
@@ -11,7 +11,7 @@ import { allIds, sCnt } from './estudos-fila.js';
 import estelaAvatar from '../estela/estela-avatar.webp';
 import { V } from './telas.js';
 import { render } from './zzz.js';
-import { closeLayer, popSub, pushSub, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
+import { closeLayer, goHash, isLayerOpen, pushHistTela, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
 import { renderMarkdown, renderPlainWithFiles } from './markdown.js';
 import {
   fileIconKind, fileTypeLabel, fileUrl, fmtBytes, hmCloseViewer, hmOpenViewer, hmSetViewerMdOpts,
@@ -20,10 +20,12 @@ import {
   MAX_ARQUIVO, prepareUploadFile, renderViewerDOM, uploadFileXHR,
 } from './hermes-arquivos.js';
 import {
-  abrirConfirmacaoEnvioManual, consumirYoloConversa, getModoConversa, initEstelaControles,
-  isValidConvId, limparConversaControles, limparRunModo, marcarRunModo, modoFaixaHTML,
-  notificarConversaConcluida, permissaoBotaoHTML, prepararModoParaEnvio, temAlvoPendente,
+  abrirConfirmacaoEnvioManual, avisosSecaoHTML, consumirYoloConversa, ecSvg, getModoConversa,
+  initEstelaControles, isValidConvId, limparConversaControles, limparModoEntrada, limparRunModo,
+  marcarRunModo, modoFaixaHTML, notificarConversaConcluida, permissaoSecaoHTML, prepararModoParaEnvio,
+  prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada,
 } from './estela-controles.js';
+import { CTL_TELAS, ctlCarregar, ctlPilulaHTML, ctlTelaHTML, janela5h, maiorUso5h } from './constelacao.js';
 
 export {
   hmCloseViewer, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab,
@@ -35,7 +37,11 @@ const USO_OPEN_KEY = 'mv.hermes.usoAberto';
 const PREF_KEY = 'mv.hermes.pref';
 const RUNS_KEY = 'mv.hermes.runs';
 const CONV_KEY = 'mv.hermes.conv';
+const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
+const ORQ_TTL_MS = 30000;
+const MODELOS_PRINCIPAIS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-6.3-astra', 'gpt-6.2-sol'];
+const DESKTOP_MQ = () => matchMedia('(min-width: 1020px)');
 
 const DEFAULT_PREF = {
   claude: { modelo: 'padrao', esforco: 'padrao' },
@@ -190,6 +196,18 @@ const hm = {
   sending: false,
   unreadBelow: false,
   atBottom: true,
+
+  tela: 'entrada', // 'entrada' | 'conversa' | 'historico' | 'constelacao' | 'trabalho' | 'linha' | 'planos'
+  telaPilha: [],
+  ctlSel: null,
+  ctlDia: 'hoje',
+  orq: null,
+  orqCarregando: false,
+  lastOrqAt: 0,
+  histBusca: '',
+  histScroll: 0,
+  modelsExpanded: false,
+  modelsPage: 'main',
 };
 
 const isMobile = () => matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches;
@@ -489,6 +507,18 @@ function updateFilesBadgeDOM() {
   }
 }
 
+function lastBotMsgId(msgs) {
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].papel !== 'dono' && !msgs[i].live) return msgs[i].id;
+  }
+  return null;
+}
+
+function renderMsgsListHTML(msgs, cid) {
+  const lastId = lastBotMsgId(msgs);
+  return msgs.map(m => msgBubbleHTML(m, cid, m.id === lastId)).join('');
+}
+
 function patchMsgsOnlyDOM(cid) {
   if (route() !== 'hermes' || hm.convId !== cid) return;
   const box = $('#hm-msgs');
@@ -497,7 +527,7 @@ function patchMsgsOnlyDOM(cid) {
   if (!msgs.length) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 130;
   const prevTop = box.scrollTop;
-  box.innerHTML = msgs.map(m => msgBubbleHTML(m, cid)).join('');
+  box.innerHTML = renderMsgsListHTML(msgs, cid);
   if (near) scrollMsgsBottom(true);
   else {
     box.scrollTop = prevTop;
@@ -601,6 +631,8 @@ const VOZ_SVG = {
   pause: '<rect x="7" y="6" width="3.5" height="12" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="6" width="3.5" height="12" rx="1" fill="currentColor" stroke="none"/>',
   camera: '<path d="M4 8.5a2 2 0 0 1 2-2h2.2l1.3-2h5l1.3 2H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.2"/>',
   arrowright: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  onda: '<path d="M5.5 10v4M8.75 7v10M12 4.5v15M15.25 7.5v9M18.5 10v4"/>',
+  balao: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5c-1.3 0-2.5-.3-3.6-.9L4.5 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5z"/>',
 };
 const vozSvg = n => n === 'send2' ? ic('send') : VOZ_SVG[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${VOZ_SVG[n]}</svg>` : hmSvg(n);
 
@@ -812,6 +844,10 @@ export function hmCopyMsg(mid, btn) {
   }
   navigator.clipboard.writeText(clean).then(() => {
     toast('Copiado');
+    if (btn && btn.closest && btn.closest('#layer')) {
+      closeLayer();
+      return;
+    }
     if (btn && btn.isConnected) {
       btn.classList.add('ok');
       btn.innerHTML = hmSvg('check');
@@ -861,18 +897,26 @@ function pendingAttsHTML() {
 
 function updateSendBtnState() {
   const btn = $('#hm-send-btn');
+  const mic = $('#hm-mic-btn');
   const hint = $('#hm-att-hint');
   const inp = $('#hm-input');
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
-  const txt = inp ? inp.value.trim() : (hm.draftByConv[hm.convId] || '').trim();
+  const txt = inp ? inp.value.trim() : (hm.convId ? (hm.draftByConv[hm.convId] || '') : hmRascunhoEntrada()).trim();
   const run = hm.convId ? hm.runs[hm.convId] : null;
-  const showStop = !!(run && !txt && !hasReady && !uploading);
+  const hasContent = !!(txt || hasReady || uploading);
+  const showStop = !!(run && !hasContent);
+  const showVoice = !showStop && !hasContent && vozSuportada();
   if (hint) hint.hidden = !uploading;
+  if (mic) {
+    mic.hidden = !hasContent || !vozSuportada();
+    mic.disabled = uploading || hm.sending;
+  }
   if (!btn) return;
   const circ = btn.querySelector('.hm-send-circle');
   if (showStop) {
     btn.classList.add('is-stop');
+    btn.classList.remove('is-voice');
     btn.dataset.act = 'hmstop';
     btn.dataset.run = run.runId;
     btn.disabled = !!run.stopping;
@@ -882,8 +926,18 @@ function updateSendBtnState() {
     return;
   }
   btn.classList.remove('is-stop');
-  btn.dataset.act = 'hmsend';
   delete btn.dataset.run;
+  if (showVoice) {
+    btn.classList.add('is-voice');
+    btn.dataset.act = 'hmgravar';
+    btn.disabled = hm.sending;
+    btn.title = 'Gravar áudio';
+    btn.setAttribute('aria-label', 'Gravar áudio');
+    if (circ) circ.innerHTML = vozSvg('onda');
+    return;
+  }
+  btn.classList.remove('is-voice');
+  btn.dataset.act = 'hmsend';
   btn.disabled = hm.sending || uploading || (!txt && !hasReady);
   if (circ) circ.innerHTML = vozSvg('arrowup');
   if (uploading) {
@@ -915,44 +969,44 @@ function patchChipProgressDOM(chip) {
 }
 
 export async function hmTriggerAttach() {
-  if (!hm.convId) {
-    const created = await hmNewConv();
-    if (!created) return;
-  }
   const cid = hm.convId;
-  const recent = convFilesList(cid).slice(0, 4);
+  const recent = cid ? convFilesList(cid).slice(0, 5) : [];
   $('#layer').innerHTML = sheet(`
     <h2 class="hm-att-dlg-h">Anexar</h2>
-    <div class="hm-att-opts" role="group" aria-label="Escolher origem do anexo">
-      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="cam">
-        <span class="hm-att-opt-c" aria-hidden="true">${vozSvg('camera')}</span>
-        <span class="hm-att-opt-l">Câmera</span>
+    <div class="hm-anx-grade" role="group" aria-label="Fontes de anexo">
+      <button type="button" class="hm-anx-acao" data-act="hmattpick" data-kind="cam">
+        <span class="hm-anx-ic" aria-hidden="true">${vozSvg('camera')}</span>
+        <span class="hm-anx-lb">Câmera</span>
       </button>
-      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="img">
-        <span class="hm-att-opt-c" aria-hidden="true">${hmSvg('img')}</span>
-        <span class="hm-att-opt-l">Fotos</span>
+      <button type="button" class="hm-anx-acao" data-act="hmattpick" data-kind="img">
+        <span class="hm-anx-ic" aria-hidden="true">${hmSvg('img')}</span>
+        <span class="hm-anx-lb">Fotos</span>
       </button>
-      <button type="button" class="hm-att-opt" data-act="hmattpick" data-kind="file">
-        <span class="hm-att-opt-c" aria-hidden="true">${hmSvg('doc')}</span>
-        <span class="hm-att-opt-l">Arquivo</span>
+      <button type="button" class="hm-anx-acao" data-act="hmattpick" data-kind="file">
+        <span class="hm-anx-ic" aria-hidden="true">${hmSvg('doc')}</span>
+        <span class="hm-anx-lb">Arquivo</span>
       </button>
     </div>
-    ${recent.length ? `<div class="hm-att-rec">
-      <div class="hm-att-rec-h">Arquivos desta conversa</div>
-      <div class="hm-att-rec-grid">
+    ${recent.length ? `<div class="hm-anx-sec">
+      <h3 class="hm-sec-rotulo">Nesta conversa</h3>
+      <ul class="hm-arq-lista">
         ${recent.map(f => {
           const img = isDisplayImage(f.tipo);
           const kind = fileIconKind(f.tipo, f.nome);
-          return `<button type="button" class="hm-att-rec-th" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir ${esc(f.nome)}" title="${esc(f.nome)}">
-            ${img
-              ? `<img src="${fileUrl(f.id)}" loading="lazy" alt="${esc(f.nome)}">`
-              : `<span class="hm-att-rec-ic">${hmSvg(kind)}</span><span class="hm-att-rec-nm">${esc(fileTypeLabel(f.tipo, f.nome))}</span>`}
-          </button>`;
+          return `<li class="hm-arq-li">
+            <button type="button" class="hm-arq-item" data-act="hmview" data-id="${esc(f.id)}" aria-label="Abrir ${esc(f.nome)}">
+              ${img
+                ? `<span class="hm-arq-ic hm-arq-th"><img src="${fileUrl(f.id)}" loading="lazy" alt=""></span>`
+                : `<span class="hm-arq-ic" aria-hidden="true">${hmSvg(kind)}</span>`}
+              <span class="hm-arq-nome" title="${esc(f.nome)}">${esc(f.nome)}</span>
+              <span class="hm-arq-tam num">${esc(fmtBytes(f.tamanho))}</span>
+            </button>
+          </li>`;
         }).join('')}
-      </div>
+      </ul>
     </div>` : ''}
     <p class="hm-att-lim">Até ${MAX_ANEXOS} arquivos, 20 MB cada</p>
-  `, 'Anexar', 'div', '', 'hm-att-dlg');
+  `, 'Anexar', 'div', '', 'hm-att-dlg hm-folha-anexar');
 }
 
 export function hmAttachPick(kind) {
@@ -1017,7 +1071,7 @@ export async function hmAddFiles(fileList) {
   if (!files.length) return;
   let cid = hm.convId;
   if (!cid) {
-    const created = await hmNewConv();
+    const created = await hmNewConv({ fromEntrada: true, levarRascunho: true });
     if (!created) return;
     cid = created.id;
   }
@@ -1238,7 +1292,31 @@ function usoBodyHTML() {
   </div>`;
 }
 
-function patchUsoDOM() {
+function patchCtlPilulaDOM() {
+  const el = $('#hm-ctl-pilula');
+  if (el) el.innerHTML = ctlPilulaHTML(hm.orq, hm.status && hm.status.uso);
+}
+
+const CTL_SCROLL_SELS = ['.hm-ctl-host', '.ctl-tela', '.ctl-trab-corpo', '.ctl-dia-corpo', '.ctl-planos-corpo', '.ctl-agora'];
+function patchCtlPaneDOM() {
+  if (route() !== 'hermes' || !CTL_TELAS.includes(hm.tela)) return;
+  const pane = $('#hm-chat-pane');
+  if (!pane) return;
+  const saved = [];
+  for (const sel of CTL_SCROLL_SELS) {
+    const el = pane.querySelector(sel);
+    if (el && el.scrollTop > 0) saved.push([sel, el.scrollTop]);
+  }
+  const paneScroll = pane.scrollTop;
+  pane.innerHTML = chatPaneHTML();
+  if (paneScroll > 0) pane.scrollTop = paneScroll;
+  for (const [sel, top] of saved) {
+    const el = pane.querySelector(sel);
+    if (el) el.scrollTop = top;
+  }
+}
+
+function patchUsoDOM(usoMudou = false, planosLoadingChanged = false) {
   const badge = $('#hm-status-badge');
   if (badge) badge.innerHTML = statusBadgeHTML();
   const mini = $('#hm-uso-mini');
@@ -1253,6 +1331,73 @@ function patchUsoDOM() {
     const sp = btn.querySelector('span');
     if (sp) sp.textContent = hm.statusLoading ? 'Atualizando…' : 'Atualizar';
   }
+  if (usoMudou) patchCtlPilulaDOM();
+  if (route() === 'hermes') {
+    if (hm.tela === 'planos' && (usoMudou || planosLoadingChanged)) {
+      patchCtlPaneDOM();
+    } else if (hm.tela === 'constelacao' && usoMudou) {
+      patchCtlPaneDOM();
+    }
+  }
+}
+
+export async function hmFetchOrq(force = false) {
+  if (hm.orqCarregando) return hm.orq;
+  if (!force && hm.lastOrqAt && Date.now() - hm.lastOrqAt < ORQ_TTL_MS) return hm.orq;
+  const estavaVazio = !hm.orq;
+  hm.orqCarregando = true;
+  if (route() === 'hermes' && estavaVazio && CTL_TELAS.includes(hm.tela) && hm.tela !== 'planos') {
+    patchCtlPaneDOM();
+  }
+  const antes = JSON.stringify(hm.orq);
+  try {
+    const next = await ctlCarregar((m, p) => hmReq(m, p));
+    hm.lastOrqAt = Date.now();
+    if (next !== null) hm.orq = next;
+  } finally {
+    hm.orqCarregando = false;
+  }
+  const mudou = JSON.stringify(hm.orq) !== antes;
+  if (route() === 'hermes') {
+    if (mudou) patchCtlPilulaDOM();
+    if ((mudou || estavaVazio) && CTL_TELAS.includes(hm.tela) && hm.tela !== 'planos') {
+      patchCtlPaneDOM();
+    }
+  }
+  return hm.orq;
+}
+
+export function hmOpenAjustesSheet() {
+  prepararPushParaFolha();
+  $('#layer').innerHTML = sheet(`
+    <div id="hm-ajustes-body" class="hm-ajustes-body">
+      <h2 class="hm-aj-ttl">Ajustes</h2>
+      <section class="hm-aj-sec" aria-labelledby="hm-aj-voz">
+        <h3 id="hm-aj-voz" class="hm-sec-rotulo">Voz</h3>
+        <div class="hm-aj-card">
+          <button type="button" id="hm-lerauto" class="hm-switch" role="switch" aria-checked="${lerAuto() ? 'true' : 'false'}" data-act="hmlerauto">
+            <span class="hm-switch-txt">Ler respostas em voz alta</span>
+            <span class="hm-switch-k" aria-hidden="true"></span>
+          </button>
+          <p class="hm-aj-help">Quando você mandar áudio, a Estela lê a resposta usando a voz do aparelho.</p>
+        </div>
+      </section>
+      <section class="hm-aj-sec" aria-labelledby="hm-aj-avisos">
+        <h3 id="hm-aj-avisos" class="hm-sec-rotulo">Avisos</h3>
+        <div id="hm-ajustes-avisos">${avisosSecaoHTML()}</div>
+      </section>
+      <section class="hm-aj-sec" aria-labelledby="hm-aj-conn">
+        <h3 id="hm-aj-conn" class="hm-sec-rotulo">Conexão</h3>
+        <div class="hm-aj-card hm-aj-conn-card">
+          <div class="hm-aj-conn-row">
+            <span id="hm-status-badge" class="hm-st-wrap">${statusBadgeHTML()}</span>
+            <button type="button" id="hm-refresh-btn" class="btn sm" data-act="hmstatus" aria-label="Atualizar conexão e uso dos planos"${hm.statusLoading ? ' disabled' : ''}>${ic('sync')}<span>${hm.statusLoading ? 'Atualizando…' : 'Atualizar'}</span></button>
+          </div>
+          <div id="hm-uso-meta" class="hm-umeta">${usoMetaHTML()}</div>
+        </div>
+      </section>
+    </div>
+  `, 'Ajustes', 'div', '', 'hm-ajustes-dlg');
 }
 
 export function hmToggleUso() {
@@ -1267,7 +1412,25 @@ export function hmToggleUso() {
 }
 
 /* ---------- preferências de modelos e esforço ---------- */
-function modelChipLabel() {
+function shortChatModelName(id, fullName) {
+  if (id === 'padrao') return 'Padrão';
+  if (id === 'auto') return 'Auto';
+  const raw = String(fullName || id || '').trim();
+  const semMarca = raw
+    .replace(/^Claude\s+/i, '')
+    .replace(/^GPT-\d+(?:\.\d+)?\s+/i, '')
+    .replace(/^Gemini\s+\d+\s+/i, '');
+  return semMarca || raw;
+}
+
+function shortPapelName(id, modelos) {
+  if (!id || id === 'auto') return 'Auto';
+  const m = (modelos || []).find(x => x.id === id);
+  const s = shortChatModelName(id, m && m.nome);
+  return s.split(/\s+/)[0] || s;
+}
+
+function modelChipParts() {
   const c = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
   const modelos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.modelos) || DEFAULT_OPCOES.claude.modelos;
   const esforcos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
@@ -1275,30 +1438,206 @@ function modelChipLabel() {
   const eObj = esforcos.find(x => x.id === c.esforco);
   const mDef = c.modelo === 'padrao';
   const eDef = c.esforco === 'padrao';
-  if (mDef && eDef) return 'Padrão';
-  const mNome = mDef ? 'Padrão' : ((mObj && mObj.nome) || c.modelo);
-  const eNome = (eObj && eObj.nome) || c.esforco;
-  if (eDef) return mNome;
-  return `${mNome} · ${eNome}`;
+  const mod = mDef ? 'Padrão' : shortChatModelName(c.modelo, mObj && mObj.nome);
+  const esf = eDef ? '' : ((eObj && eObj.nome) || c.esforco);
+  const cid = route() === 'hoje' ? null : hm.convId;
+  const modo = getModoConversa(cid);
+  const liveYolo = cid ? runEmYolo(cid, hm.runs[cid]) : false;
+  const permVisual = (liveYolo || modo === 'yolo') ? 'yolo' : (modo === 'manual' ? 'manual' : '');
+  const modoDesc = permVisual === 'yolo'
+    ? ', permissão YOLO'
+    : permVisual === 'manual'
+      ? ', permissão Perguntar'
+      : '';
+  const esfDesc = esf ? `, esforço ${esf}` : '';
+  const ariaLabel = `Modelo: ${mod}${esfDesc}${modoDesc}`;
+  return { mod, esf, permVisual, ariaLabel };
+}
+
+function modelChipInnerHTML(opts = {}) {
+  const p = modelChipParts();
+  const permTxt = opts.mostrarModo && p.permVisual ? (p.permVisual === 'yolo' ? 'YOLO' : 'Perguntar') : '';
+  return `<span class="hm-barra-chip${p.permVisual ? ` is-${p.permVisual}` : ''}">
+    ${p.permVisual ? `<span class="hm-chip-perm is-${p.permVisual}" aria-hidden="true">${ecSvg(p.permVisual)}${permTxt ? `<span class="hm-chip-perm-lb">${esc(permTxt)}</span>` : ''}</span>` : ''}
+    <span class="hm-chip-mod hm-mchip-lbl">${esc(p.mod)}</span>
+    ${p.esf ? `<span class="hm-chip-esf">${esc(p.esf)}</span>` : ''}
+    <span class="hm-chip-chev hm-mchip-chev" aria-hidden="true">${hmSvg('down')}</span>
+  </span>`;
 }
 
 function patchModelChipDOM() {
-  const chip = $('#hm-model-chip');
-  if (!chip) return;
-  const lbl = modelChipLabel();
-  const sp = chip.querySelector('.hm-mchip-lbl');
-  if (sp) sp.textContent = lbl;
-  chip.setAttribute('aria-label', `Escolher modelo e esforço: ${lbl}`);
+  const chips = ['#hm-model-chip', '#hj-model-chip'].map(s => $(s)).filter(Boolean);
+  if (!chips.length) return;
+  const p = modelChipParts();
+  for (const chip of chips) {
+    chip.innerHTML = modelChipInnerHTML({ mostrarModo: chip.id === 'hj-model-chip' });
+    chip.setAttribute('aria-label', p.ariaLabel);
+  }
 }
 
-function modelOptHTML(m, on, prov) {
-  return `<button type="button" class="hm-mopt" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="${prov}" data-field="modelo" data-val="${esc(m.id)}">
-            <span class="hm-mopt-dot" aria-hidden="true"></span>
-            <span class="hm-mopt-txt">
-              <span class="hm-mopt-nm">${esc(m.nome)}</span>
-              ${m.nota ? `<span class="hm-mopt-nota">${esc(m.nota)}</span>` : ''}
-            </span>
-          </button>`;
+export function hmChipModeloRotulo() {
+  if (!hm.prefLoaded && !hm.prefLoading) hmLoadPrefs();
+  const p = modelChipParts();
+  return { html: modelChipInnerHTML({ mostrarModo: true }), ariaLabel: p.ariaLabel, mod: p.mod, esf: p.esf };
+}
+
+export function hmAtualizarChipHoje() {
+  patchModelChipDOM();
+}
+
+let draftEntTimer = 0;
+let draftEntLoaded = false;
+
+function flushDraftEntrada() {
+  if (draftEntTimer) {
+    clearTimeout(draftEntTimer);
+    draftEntTimer = 0;
+  }
+  const val = hm.draftByConv['__entrada'] || '';
+  try {
+    if (val) sessionStorage.setItem(DRAFT_ENT_KEY, val);
+    else sessionStorage.removeItem(DRAFT_ENT_KEY);
+  } catch {}
+}
+
+function scheduleDraftEntradaSave() {
+  clearTimeout(draftEntTimer);
+  draftEntTimer = setTimeout(flushDraftEntrada, 300);
+}
+
+export function hmRascunhoEntrada() {
+  if (!draftEntLoaded) {
+    draftEntLoaded = true;
+    if (!hm.draftByConv['__entrada']) {
+      try {
+        const saved = sessionStorage.getItem(DRAFT_ENT_KEY);
+        if (saved) hm.draftByConv['__entrada'] = saved;
+      } catch {}
+    }
+  }
+  return hm.draftByConv['__entrada'] || '';
+}
+
+export function hmSetRascunhoEntrada(txt) {
+  draftEntLoaded = true;
+  const val = String(txt ?? '');
+  hm.draftByConv['__entrada'] = val;
+  if (!val) flushDraftEntrada();
+  else scheduleDraftEntradaSave();
+}
+
+let hjNavegando = false;
+
+export function hmEnviarDaHoje(texto) {
+  const raw = String(texto ?? '');
+  if (!raw.trim() || hm.sending || hjNavegando) return;
+  hm.convId = null;
+  hm.tela = 'entrada';
+  const enviar = () => hmSend(raw, undefined, {
+    daHoje: true,
+    onConfirmed: () => {
+      const hj = $('#hj-input');
+      if (hj) hj.value = '';
+      hmSetRascunhoEntrada('');
+    },
+  });
+  if (route() === 'hermes') {
+    enviar();
+    return;
+  }
+  hjNavegando = true;
+  const btn = $('#hj-send-btn');
+  if (btn) btn.disabled = true;
+  let fired = false;
+  const once = () => {
+    if (fired) return;
+    fired = true;
+    setTimeout(() => {
+      hjNavegando = false;
+      enviar();
+    }, 0);
+  };
+  addEventListener('hashchange', once, { once: true });
+  location.hash = 'hermes';
+}
+
+export function hmVozDaHoje() {
+  if (hjNavegando) return;
+  hm.convId = null;
+  hm.tela = 'entrada';
+  if (route() !== 'hermes') {
+    hjNavegando = true;
+    addEventListener('hashchange', () => { hjNavegando = false; }, { once: true });
+    location.hash = 'hermes';
+  }
+  return hmGravar();
+}
+
+export function hmAnexarDaHoje() {
+  if (hjNavegando) return;
+  hm.convId = null;
+  hm.tela = 'entrada';
+  const abrir = () => hmTriggerAttach();
+  if (route() === 'hermes') {
+    abrir();
+    return;
+  }
+  hjNavegando = true;
+  let fired = false;
+  const once = () => {
+    if (fired) return;
+    fired = true;
+    setTimeout(() => {
+      hjNavegando = false;
+      abrir();
+    }, 0);
+  };
+  addEventListener('hashchange', once, { once: true });
+  location.hash = 'hermes';
+}
+
+function resumoTrabalhosGrandes() {
+  const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
+  const pp = (hm.pref && hm.pref.papeis) || DEFAULT_PREF.papeis;
+  const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
+  const plan = shortPapelName(pp.planejar, op.papeis.modelos);
+  const constroi = gm.modelo === 'auto' ? 'Gemini' : shortChatModelName(gm.modelo, (op.gemini.modelos.find(x => x.id === gm.modelo) || {}).nome);
+  const rev = shortPapelName(pp.revisar, op.papeis.modelos);
+  return `${plan} · ${constroi} · ${rev}`;
+}
+
+function usoPlanosResumo5h() {
+  const uso = hm.status && hm.status.uso;
+  const planos = (uso && Array.isArray(uso.planos))
+    ? uso.planos.filter(p => p && typeof p === 'object' && !Array.isArray(p))
+    : [];
+  const pegar5h = p => {
+    if (!p || p.erro) return null;
+    const j5 = janela5h(p.janelas);
+    if (!j5 || !Number.isFinite(Number(j5.usado))) return null;
+    return Math.max(0, Math.min(100, Number(j5.usado)));
+  };
+  const achar = re => planos.find(p => re.test(String(p.nome || p.id || '')) && !/antigravity/i.test(String(p.nome || '')));
+  const cl = achar(/^claude/i);
+  const gp = achar(/^(chatgpt|gpt|openai|codex)/i);
+  const gm = planos.find(p => /^gemini/i.test(String(p.nome || p.id || '')));
+  const vals = [pegar5h(cl), pegar5h(gp), pegar5h(gm)];
+  const maxPct = maiorUso5h(uso);
+  const bars = vals.map(v => {
+    const n = v == null ? 0 : Math.max(0, Math.min(10, Math.round(v / 10)));
+    return n;
+  });
+  return { maxPct, bars };
+}
+
+function modelRadioRowHTML(m, on, prov) {
+  return `<button type="button" class="hm-mod-item${on ? ' selecionado' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="${prov}" data-field="modelo" data-val="${esc(m.id)}">
+    <span class="hm-mod-info">
+      <span class="hm-mod-nome">${esc(m.nome)}</span>
+      ${m.nota ? `<span class="hm-mod-nota">${esc(m.nota)}</span>` : ''}
+    </span>
+    <span class="hm-radio-circ${on ? ' ativo' : ''}" aria-hidden="true"></span>
+  </button>`;
 }
 
 // select de um papel (planejar/revisar), com os modelos agrupados por Claude e GPT
@@ -1326,97 +1665,164 @@ function modelsBodyHTML() {
   const cl = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
   const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
   const pp = (hm.pref && hm.pref.papeis) || DEFAULT_PREF.papeis;
-  const gmAuto = gm.modelo === 'auto';
-  const gmCarbon = gm.modelo === 'carbon';
+
+  if (hm.modelsPage === 'trabalhos') {
+    const gmAuto = gm.modelo === 'auto';
+    const gmCarbon = gm.modelo === 'carbon';
+    const gmMods = op.gemini.modelos;
+    const gmEsfs = op.gemini.esforcos;
+    return `
+      <header class="hm-folha-cab hm-folha-cab-sub">
+        <div class="hm-folha-cab-esq">
+          <button type="button" class="hm-tb-ico" data-act="hmmodelospag" data-v="main" aria-label="Voltar para Modelo">${ic('left')}</button>
+          <h2 class="hm-folha-ttl">Trabalhos grandes</h2>
+        </div>
+        <span id="hm-pref-saved" class="hm-saved" role="status" aria-live="polite" hidden>Salvo</span>
+        <button type="button" class="hm-btn-concluir-alvo" data-act="close"><span class="hm-btn-concluir">Concluir</span></button>
+      </header>
+      <div class="hm-folha-scroll">
+        <section class="hm-msec-v2" aria-labelledby="hm-ms-papeis">
+          <h3 id="hm-ms-papeis" class="hm-sec-rotulo">Papéis</h3>
+          <div class="hm-papeis">
+            ${op.papeis.funcoes.map(f => papelSelectHTML(f, pp[f.id] || 'auto', op.papeis.modelos)).join('')}
+            <div class="hm-papel hm-papel-fixo">
+              <span class="hm-papel-txt"><span class="hm-papel-nm">Construir</span><span class="hm-mopt-nota">Sempre o Gemini, pelo Antigravity</span></span>
+              <span class="hm-papel-val">Gemini</span>
+            </div>
+          </div>
+          <p class="hm-perm-nota">Automático segue o fluxo combinado: Claude planeja, Gemini constrói e GPT revisa.</p>
+        </section>
+
+        <section class="hm-msec-v2" aria-labelledby="hm-ms-gemini">
+          <h3 id="hm-ms-gemini" class="hm-sec-rotulo">Gemini — quem constrói</h3>
+          <div class="hm-mod-lista" role="radiogroup" aria-label="Modelo do Gemini">
+            ${gmMods.map(m => modelRadioRowHTML(m, gm.modelo === m.id, 'gemini')).join('')}
+          </div>
+          <div class="hm-esf-bloco">
+            <div class="hm-ef-head">
+              <span class="hm-sec-rotulo">Esforço do Gemini</span>
+              ${gmAuto ? `<span class="hm-ef-sub">O Hermes escolhe</span>` : gmCarbon ? `<span class="hm-ef-sub">Carbon vai até Alto</span>` : ''}
+            </div>
+            <div class="hm-seg-ctrl hm-seg-4${gmAuto ? ' disabled' : ''}" role="radiogroup" aria-label="Esforço do Gemini">
+              ${gmEsfs.map(e => {
+                const dis = gmAuto || (gmCarbon && e.id === 'xhigh');
+                const on = !gmAuto && (gmCarbon && gm.esforco === 'xhigh' ? e.id === 'high' : gm.esforco === e.id);
+                return `<button type="button" class="hm-seg-op${on ? ' ativo' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="gemini" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+      </div>`;
+  }
+
   const clMods = op.claude.modelos;
   const clEsfs = op.claude.esforcos;
-  const gmMods = op.gemini.modelos;
-  const gmEsfs = op.gemini.esforcos;
   const clAtual = clMods.find(m => m.id === cl.modelo);
   const clProv = (clAtual && clAtual.prov) || 'anthropic';
-  const semGrupo = clMods.filter(m => !m.grupo);
+  const visiveis = hm.modelsExpanded
+    ? clMods
+    : clMods.filter(m => MODELOS_PRINCIPAIS.includes(m.id) || m.id === cl.modelo);
+  const semGrupo = visiveis.filter(m => !m.grupo);
   const grupos = [];
-  for (const m of clMods) {
+  for (const m of visiveis) {
     if (!m.grupo) continue;
     let g = grupos.find(x => x.nome === m.grupo);
     if (!g) grupos.push(g = { nome: m.grupo, itens: [] });
     g.itens.push(m);
   }
+  const validEsfs = clEsfs.filter(e => !e.so || e.so === clProv);
+  const uso5 = usoPlanosResumo5h();
 
   return `
-    <section class="hm-msec" aria-labelledby="hm-ms-claude">
-      <h3 id="hm-ms-claude" class="hm-msec-h">Quem responde aqui no chat</h3>
-      <div class="hm-mopts" role="radiogroup" aria-label="Modelo do chat">
-        ${semGrupo.map(m => modelOptHTML(m, cl.modelo === m.id, 'claude')).join('')}
-        ${grupos.map(g => `<span class="hm-mgrp" aria-hidden="true">${esc(g.nome)}</span>
-        ${g.itens.map(m => modelOptHTML(m, cl.modelo === m.id, 'claude')).join('')}`).join('')}
+    <header class="hm-folha-cab">
+      <div class="hm-folha-cab-esq">
+        <h2 class="hm-folha-ttl">Modelo</h2>
+        <span id="hm-pref-saved" class="hm-saved" role="status" aria-live="polite" hidden>Salvo</span>
       </div>
-      <div class="hm-ef-head">
-        <span class="hm-ef-lbl">Esforço</span>
-        ${clProv !== 'anthropic' ? `<span class="hm-ef-sub">GPT vai até Muito alto</span>` : ''}
-      </div>
-      <div class="hm-ef-seg hm-ef-6" role="radiogroup" aria-label="Esforço do modelo do chat">
-        ${clEsfs.map(e => {
-          const dis = !!(e.so && e.so !== clProv);
-          const on = cl.esforco === e.id;
-          return `<button type="button" class="hm-ef-btn" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
-        }).join('')}
-      </div>
-      <p class="meta hm-ef-help">Mais esforço pensa mais antes de responder: fica mais lento e gasta mais do plano.</p>
-    </section>
-
-    <section class="hm-msec" aria-labelledby="hm-ms-papeis">
-      <h3 id="hm-ms-papeis" class="hm-msec-h">Papéis em trabalhos grandes</h3>
-      <div class="hm-papeis">
-        ${op.papeis.funcoes.map(f => papelSelectHTML(f, pp[f.id] || 'auto', op.papeis.modelos)).join('')}
-        <div class="hm-papel hm-papel-fixo">
-          <span class="hm-papel-txt"><span class="hm-papel-nm">Construir</span><span class="hm-mopt-nota">Sempre o Gemini, pelo Antigravity</span></span>
-          <span class="hm-papel-val">Gemini</span>
+      <button type="button" class="hm-btn-concluir-alvo" data-act="close"><span class="hm-btn-concluir">Concluir</span></button>
+    </header>
+    <div class="hm-folha-scroll">
+      <section class="hm-msec-v2" aria-labelledby="hm-ms-claude">
+        <h3 id="hm-ms-claude" class="hm-sec-rotulo">Quem responde</h3>
+        <div class="hm-mod-lista" role="radiogroup" aria-label="Quem responde">
+          ${semGrupo.map(m => modelRadioRowHTML(m, cl.modelo === m.id, 'claude')).join('')}
+          ${grupos.map(g => `<span class="hm-mod-grp" aria-hidden="true">${esc(g.nome)}</span>
+          ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id, 'claude')).join('')}`).join('')}
         </div>
-      </div>
-      <p class="meta hm-ef-help">Automático segue o fluxo combinado: Claude planeja, Gemini constrói e GPT revisa.</p>
-    </section>
+        <button type="button" class="hm-mais-modelos" data-act="hmmodelosmais" aria-expanded="${hm.modelsExpanded ? 'true' : 'false'}">
+          <span>${hm.modelsExpanded ? 'Menos modelos' : 'Mais modelos'}</span>
+          <span class="hm-chev-suave" aria-hidden="true">${ic(hm.modelsExpanded ? 'down' : 'right')}</span>
+        </button>
+      </section>
 
-    <section class="hm-msec" aria-labelledby="hm-ms-gemini">
-      <h3 id="hm-ms-gemini" class="hm-msec-h">Gemini — modelo que constrói (Antigravity)</h3>
-      <div class="hm-mopts" role="radiogroup" aria-label="Modelo do Gemini">
-        ${gmMods.map(m => {
-          const on = gm.modelo === m.id;
-          return `<button type="button" class="hm-mopt" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="gemini" data-field="modelo" data-val="${esc(m.id)}">
-            <span class="hm-mopt-dot" aria-hidden="true"></span>
-            <span class="hm-mopt-txt">
-              <span class="hm-mopt-nm">${esc(m.nome)}</span>
-              ${m.nota ? `<span class="hm-mopt-nota">${esc(m.nota)}</span>` : ''}
+      <section class="hm-esf-bloco" aria-labelledby="hm-ms-esf">
+        <div class="hm-ef-head">
+          <h3 id="hm-ms-esf" class="hm-sec-rotulo">Esforço</h3>
+          ${clProv !== 'anthropic' ? `<span class="hm-ef-sub">GPT vai até Muito alto</span>` : ''}
+        </div>
+        <div class="hm-seg-ctrl hm-seg-esf" data-n="${validEsfs.length}" role="radiogroup" aria-label="Nível de esforço">
+          ${validEsfs.map(e => {
+            const on = cl.esforco === e.id;
+            return `<button type="button" class="hm-seg-op${on ? ' ativo' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}">${esc(e.nome)}</button>`;
+          }).join('')}
+        </div>
+      </section>
+
+      <section id="hm-models-perm" class="hm-perm-bloco" aria-label="Permissão">
+        ${permissaoSecaoHTML()}
+      </section>
+
+      <div class="hm-modelo-nav" role="group" aria-label="Mais opções de modelo">
+        <button type="button" class="hm-modelo-nav-item" data-act="hmmodelospag" data-v="trabalhos">
+          <span class="hm-modelo-nav-lb">Trabalhos grandes</span>
+          <span class="hm-modelo-nav-dir">
+            <span class="hm-modelo-nav-val">${esc(resumoTrabalhosGrandes())}</span>
+            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
+          </span>
+        </button>
+        <button type="button" class="hm-modelo-nav-item" data-act="hmplanosgo">
+          <span class="hm-modelo-nav-lb">Uso dos planos</span>
+          <span class="hm-modelo-nav-dir">
+            <span class="hm-mini-barras" aria-hidden="true">
+              ${uso5.bars.map(b => `<span class="hm-mini-barra"><span class="hm-mini-barra-fill hm-mb-${b}"></span></span>`).join('')}
             </span>
-          </button>`;
-        }).join('')}
+            <span class="hm-modelo-nav-pct num">${uso5.maxPct != null ? `${Math.round(uso5.maxPct)}%` : '—'}</span>
+            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
+          </span>
+        </button>
       </div>
-      <div class="hm-ef-head">
-        <span class="hm-ef-lbl">Esforço</span>
-        ${gmAuto ? `<span class="hm-ef-sub">O Hermes escolhe</span>` : ''}
-      </div>
-      <div class="hm-ef-seg hm-ef-4${gmAuto ? ' disabled' : ''}" role="radiogroup" aria-label="Esforço do Gemini">
-        ${gmEsfs.map(e => {
-          const dis = gmAuto || (gmCarbon && e.id === 'xhigh');
-          const on = !gmAuto && (gmCarbon && gm.esforco === 'xhigh' ? e.id === 'high' : gm.esforco === e.id);
-          return `<button type="button" class="hm-ef-btn" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="gemini" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
-        }).join('')}
-      </div>
-    </section>
-
-    <section class="hm-msec" aria-labelledby="hm-ms-voz">
-      <h3 id="hm-ms-voz" class="hm-msec-h">Voz</h3>
-      <button type="button" id="hm-lerauto" class="hm-switch" role="switch" aria-checked="${lerAuto() ? 'true' : 'false'}" data-act="hmlerauto">
-        <span class="hm-switch-txt">Ler a resposta em voz alta quando eu mandar áudio</span>
-        <span class="hm-switch-k" aria-hidden="true"></span>
-      </button>
-      <p class="meta hm-ef-help">A voz usada é a do seu aparelho. Em qualquer resposta dá para tocar no alto-falante para ouvir.</p>
-    </section>`;
+    </div>`;
 }
 
 function patchModelsSheetDOM() {
   const body = $('#hm-models-body');
   if (body) body.innerHTML = modelsBodyHTML();
+}
+
+export function hmToggleMaisModelos() {
+  hm.modelsExpanded = !hm.modelsExpanded;
+  patchModelsSheetDOM();
+}
+
+export function hmSetModelsPage(pag) {
+  hm.modelsPage = pag === 'trabalhos' ? 'trabalhos' : 'main';
+  patchModelsSheetDOM();
+  const sc = $('#hm-models-body .hm-folha-scroll');
+  if (sc) sc.scrollTop = 0;
+}
+
+export function hmIrPlanosDaFolha() {
+  // A folha de Modelo também abre pela Hoje: Planos vive na rota da Estela.
+  if (route() !== 'hermes') {
+    hm.convId = null;
+    hm.tela = 'entrada';
+    hm.telaPilha = [];
+    addEventListener('hashchange', () => setTimeout(() => hmIrTela('planos'), 0), { once: true });
+    if (isLayerOpen() || ($('#layer') && $('#layer').innerHTML)) goHash('hermes');
+    else location.hash = 'hermes';
+    return;
+  }
+  hmIrTela('planos');
 }
 
 function flashPrefSaved() {
@@ -1449,15 +1855,12 @@ export async function hmLoadPrefs(force = false) {
 }
 
 export function hmOpenModelsSheet() {
+  hm.modelsPage = 'main';
+  hm.modelsExpanded = false;
+  resetYoloPendente();
   $('#layer').innerHTML = sheet(`
-    <div class="hm-mdlg-head">
-      <h2>Modelos</h2>
-      <span id="hm-pref-saved" class="hm-saved" role="status" aria-live="polite" hidden>Salvo</span>
-    </div>
-    <p class="meta hm-mdlg-note">A escolha vale para as próximas mensagens de todas as conversas.</p>
-    <div id="hm-models-body" class="hm-models-body">${modelsBodyHTML()}</div>
-    <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>
-  `, 'Modelos', 'div', '', 'hm-models-dlg');
+    <div id="hm-models-body" class="hm-models-body hm-folha-inner">${modelsBodyHTML()}</div>
+  `, 'Modelo', 'div', '', 'hm-models-dlg hm-folha-modelo');
   if (!hm.prefLoaded) hmLoadPrefs(true);
 }
 
@@ -1522,9 +1925,11 @@ async function hmSetPrefPatch(prov, patch) {
 export async function hmFetchStatus(opts = {}) {
   if (hm.statusLoading) return hm.status;
   if (!opts.force && hm.lastStatusAt && Date.now() - hm.lastStatusAt < 5000) return hm.status;
+  const antes = JSON.stringify(hm.status);
+  const estavaSemPlanos = !(hm.status && hm.status.uso && Array.isArray(hm.status.uso.planos) && hm.status.uso.planos.length);
   hm.statusLoading = true;
   if (!opts.silent) hm.statusErr = '';
-  if (route() === 'hermes') patchUsoDOM();
+  if (route() === 'hermes') patchUsoDOM(false, estavaSemPlanos);
   try {
     const data = await hmReq('GET', '/api/hermes/status');
     hm.statusErr = '';
@@ -1535,15 +1940,8 @@ export async function hmFetchStatus(opts = {}) {
     if (!opts.silent && route() === 'hermes' && e.code === 'offline') toast(hm.statusErr);
   } finally {
     hm.statusLoading = false;
-    if (route() === 'hermes') patchUsoDOM();
-    else if (route() === 'hoje') {
-      const card = $('#hm-today-card');
-      if (card) {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = hmTodayCard();
-        if (tmp.firstElementChild) card.replaceWith(tmp.firstElementChild);
-      }
-    }
+    const mudou = JSON.stringify(hm.status) !== antes;
+    if (route() === 'hermes') patchUsoDOM(mudou, estavaSemPlanos);
   }
   return hm.status;
 }
@@ -1561,6 +1959,7 @@ function hmStartPoll() {
   hm.pollTimer = setInterval(() => {
     if (route() !== 'hermes' || document.hidden) { hmStopPoll(); return; }
     hmFetchStatus({ silent: true, force: true });
+    hmFetchOrq(false);
   }, POLL_MS);
 }
 
@@ -1636,6 +2035,33 @@ function convById(id) {
 function patchSideDOM() {
   const el = $('#hm-clist');
   if (el) el.innerHTML = convListHTML();
+  const rec = $('#hm-rec-section');
+  if (rec) rec.innerHTML = recentesHTML();
+}
+
+function syncWrapState() {
+  const wrap = $('.hm-wrap');
+  const sub = hm.tela !== 'entrada';
+  if (wrap) {
+    wrap.dataset.tela = hm.tela;
+    wrap.dataset.sub = sub ? '1' : '0';
+  }
+  const shell = $('#hm-shell');
+  if (shell) {
+    shell.classList.toggle('open', sub);
+    shell.dataset.tela = hm.tela;
+  }
+  syncChromeInert();
+}
+
+function saveHistScroll() {
+  const box = $('#hm-clist');
+  if (box && (hm.tela === 'historico' || DESKTOP_MQ().matches)) hm.histScroll = box.scrollTop;
+}
+
+function restoreHistScroll() {
+  const box = $('#hm-clist');
+  if (box && hm.histScroll > 0) box.scrollTop = hm.histScroll;
 }
 
 function updateScrollBtnDOM() {
@@ -1723,11 +2149,7 @@ function patchChatDOM(opts = {}) {
   const wasNear = sameConv ? (prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 130) : false;
 
   wrap.innerHTML = chatPaneHTML();
-  const shell = $('#hm-shell');
-  if (shell) {
-    shell.classList.toggle('open', !!hm.convId);
-    syncChromeInert();
-  }
+  syncWrapState();
   const inp = $('#hm-input');
   if (inp) {
     hmResizeInput(inp);
@@ -1812,7 +2234,10 @@ function patchLiveBubbleDOM(cid, msg) {
   }
   const curDet = el.querySelector('details.hm-pensou');
   if (curDet) msg.pensouAberto = curDet.open;
-  el.innerHTML = msgBubbleInnerHTML(msg, cid);
+  const msgs = hm.msgsByConv[cid] || [];
+  const isLast = msg.id === lastBotMsgId(msgs);
+  el.innerHTML = msgBubbleInnerHTML(msg, cid, isLast);
+  patchApprovalsSlotDOM(cid);
   if (near) scrollMsgsBottom(true);
   else {
     if (msg.live && msg.texto) hm.unreadBelow = true;
@@ -1822,7 +2247,9 @@ function patchLiveBubbleDOM(cid, msg) {
 
 function preserveCurrentDraft() {
   const inp = $('#hm-input');
-  if (hm.convId && inp) hm.draftByConv[hm.convId] = inp.value;
+  if (!inp) return;
+  if (hm.convId) hm.draftByConv[hm.convId] = inp.value;
+  else hmSetRascunhoEntrada(inp.value);
 }
 
 export async function hmLoadConvs(silent) {
@@ -1844,22 +2271,12 @@ export async function hmLoadConvs(silent) {
           notificarConversaConcluida({ convId: prevId, titulo: cur.titulo || prevTitulo });
         }
       }
-      const saved = readOpenConv();
-      const runningId = (hm.convs.find(c => c.trabalhando) || {}).id;
       if (hm.convId && !convById(hm.convId)) {
         clearPendingAtts();
         hmCloseViewer();
         hm.convId = null;
+        if (hm.tela === 'conversa') hm.tela = 'entrada';
         saveOpenConv(null);
-      }
-      if (!hm.convId && !hm.openingTargetConv && !temAlvoPendente()) {
-        if (saved && convById(saved)) {
-          hmOpenConv(saved, true);
-        } else if (runningId) {
-          hmOpenConv(runningId, true);
-        } else if (!isMobile() && hm.convs.length) {
-          hmOpenConv(hm.convs[0].id, true);
-        }
       }
     } catch (e) {
       hm.convsErr = e.message || 'Não consegui carregar as conversas.';
@@ -1872,25 +2289,186 @@ export async function hmLoadConvs(silent) {
   return hm.convsPromise;
 }
 
-export async function hmNewConv() {
-  preserveCurrentDraft();
+let hmSess = 'hs-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+function novaHmSess() {
+  hmSess = 'hs-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+}
+export function hmEstadoSessaoAtual(st) {
+  return !!(st && st.mvBack === 'hermes' && st.hmSess && st.hmSess === hmSess);
+}
+export function hmTemPilha() {
+  return hm.telaPilha.length > 0;
+}
+export function hmTelaDifereState(st) {
+  if (!st || st.mvBack !== 'hermes') return false;
+  const stTela = st.hmTela || (hmHasOpenConv() ? 'conversa' : 'entrada');
+  if (hm.tela !== stTela) return true;
+  if (stTela === 'trabalho' && (st.hmSel || null) !== (hm.ctlSel || null)) return true;
+  if (stTela === 'conversa' && st.hmConv && st.hmConv !== hm.convId) return true;
+  return false;
+}
+
+function pushTelaHist(tela, extra = {}) {
+  const st = { mvBack: 'hermes', hmTela: tela, hmSess, ...extra };
+  if (isLayerOpen() || ($('#layer') && $('#layer').innerHTML)) {
+    closeLayer(false, true);
+  }
+  pushHistTela(st, true);
+}
+
+export function hmTelaAtual() {
+  return hm.tela;
+}
+
+export function hmHasSubTela() {
+  return hm.tela !== 'entrada';
+}
+
+export function hmIrTela(tela, id = null) {
+  const valid = ['entrada', 'conversa', 'historico', ...CTL_TELAS];
+  if (!valid.includes(tela)) return;
+  if (tela === 'conversa') {
+    if (id) hmOpenConv(id);
+    return;
+  }
+  if (tela === 'historico' && DESKTOP_MQ().matches) {
+    const q = $('#hm-hist-q');
+    if (q) try { q.focus(); } catch {}
+    return;
+  }
+  if (tela === hm.tela && (tela !== 'trabalho' || (id || null) === hm.ctlSel)) return;
+  if (hm.tela === 'conversa' && hm.convId) preserveCurrentDraft();
+  if (hm.tela === 'historico') saveHistScroll();
+
+  if (tela === 'entrada') {
+    clearPendingAtts();
+    pararLeitura();
+    hm.telaPilha = [];
+    hm.convId = null;
+    hm.ctlSel = null;
+    hm.tela = 'entrada';
+    saveOpenConv(null);
+  } else {
+    hm.telaPilha.push({ tela: hm.tela, convId: hm.convId, ctlSel: hm.ctlSel });
+    hm.tela = tela;
+    if (tela === 'trabalho') hm.ctlSel = id || null;
+    if (tela === 'historico') hm.convId = null;
+    pushTelaHist(tela, tela === 'trabalho' ? { hmSel: hm.ctlSel } : {});
+  }
+
+  if (CTL_TELAS.includes(tela)) hmFetchOrq(false);
+  if (tela === 'planos') hmFetchStatus({ silent: true });
+
+  if (route() === 'hermes') {
+    syncWrapState();
+    patchSideDOM();
+    patchChatDOM({ blur: true });
+    if (tela === 'historico') requestAnimationFrame(restoreHistScroll);
+  }
+}
+
+function applyPopTela(targetSt = null) {
+  if (hm.tela === 'conversa') {
+    if (hm.convId) preserveCurrentDraft();
+    clearPendingAtts();
+    hmCloseViewer();
+    hm.unreadBelow = false;
+  }
+  if (hm.tela === 'historico') saveHistScroll();
+
+  const prev = hm.telaPilha.pop() || null;
+  if (targetSt && targetSt.mvBack === 'hermes' && targetSt.hmTela) {
+    hm.tela = targetSt.hmTela;
+    hm.ctlSel = targetSt.hmSel || (prev && prev.ctlSel) || null;
+    hm.convId = targetSt.hmTela === 'conversa' ? (targetSt.hmConv || (prev && prev.convId) || null) : null;
+  } else if (prev) {
+    hm.tela = prev.tela || 'entrada';
+    hm.ctlSel = prev.ctlSel || null;
+    hm.convId = prev.tela === 'conversa' ? (prev.convId || null) : null;
+  } else {
+    hm.tela = 'entrada';
+    hm.ctlSel = null;
+    hm.convId = null;
+  }
+  if (hm.tela === 'entrada') {
+    hm.telaPilha = [];
+    hm.convId = null;
+  }
+  saveOpenConv(hm.convId);
+  if (route() === 'hermes') {
+    syncWrapState();
+    patchSideDOM();
+    patchChatDOM({ blur: hm.tela !== 'conversa', scroll: hm.tela === 'conversa' });
+    if (hm.tela === 'historico') requestAnimationFrame(restoreHistScroll);
+    if (hm.tela === 'conversa' && hm.convId && !hm.msgsByConv[hm.convId]) hmLoadMessages(hm.convId);
+  }
+}
+
+export function hmVoltarTela(fromPop = false) {
+  if (!fromPop && hmEstadoSessaoAtual(history.state)) {
+    try { history.back(); return; } catch {}
+  }
+  applyPopTela(null);
+}
+
+export function hmSyncPopState(st) {
+  applyPopTela(st);
+}
+
+export function hmSetLinhaDia(dia) {
+  hm.ctlDia = dia === 'ontem' ? 'ontem' : 'hoje';
+  if (route() === 'hermes' && hm.tela === 'linha') {
+    patchChatDOM();
+  }
+}
+
+export async function hmNewConv(opts = {}) {
+  const fromEntrada = !!(opts && opts.fromEntrada);
+  let entradaDraft = '';
+  if (fromEntrada) {
+    if (opts.levarRascunho) {
+      const inp = $('#hm-input');
+      entradaDraft = inp && !hm.convId ? inp.value : hmRascunhoEntrada();
+    }
+  } else {
+    preserveCurrentDraft();
+  }
+  if (hm.tela === 'historico') saveHistScroll();
   try {
     const c = await hmReq('POST', '/api/hermes/conversas', {});
     const item = { id: c.id, titulo: c.titulo || 'Nova conversa', criada: c.criada || Date.now(), atualizada: c.atualizada || Date.now() };
-    const wasOpen = !!hm.convId;
-    clearPendingAtts();
+    const prevTela = hm.tela;
+    if (!fromEntrada) clearPendingAtts();
     hmCloseViewer();
     hm.convs = [item, ...hm.convs.filter(x => x.id !== item.id)];
     hm.msgsByConv[item.id] = [];
     hm.filesByConv[item.id] = {};
     hm.filesCheckedAt[item.id] = Date.now();
     hm.convId = item.id;
+    hm.tela = 'conversa';
     hm.convErr = '';
     hm.unreadBelow = false;
+    if (fromEntrada) {
+      transferirModoEntrada(item.id);
+      if (opts.levarRascunho) {
+        const curInp = $('#hm-input');
+        const atual = curInp && prevTela === 'entrada' ? curInp.value : entradaDraft;
+        if (atual) hm.draftByConv[item.id] = atual;
+      }
+      hmSetRascunhoEntrada('');
+    } else {
+      limparModoEntrada();
+    }
     saveOpenConv(item.id);
     buzz(5);
     if (route() === 'hermes') {
-      if (!wasOpen) pushSub('hermes');
+      if (prevTela !== 'conversa') {
+        hm.telaPilha.push({ tela: prevTela, convId: null, ctlSel: hm.ctlSel });
+        pushTelaHist('conversa', { hmConv: item.id });
+      } else if (history.state && history.state.mvBack === 'hermes') {
+        try { history.replaceState({ ...history.state, hmTela: 'conversa', hmConv: item.id, hmSess }, '', location.href); } catch {}
+      }
+      syncWrapState();
       patchSideDOM();
       patchChatDOM({ scroll: true });
       const inp = $('#hm-input');
@@ -1906,20 +2484,29 @@ export async function hmNewConv() {
 export async function hmOpenConv(id, keepOpen) {
   if (!id) return;
   preserveCurrentDraft();
-  const wasOpen = !!hm.convId;
-  const sameConv = hm.convId === id;
+  if (hm.tela === 'historico') saveHistScroll();
+  const prevTela = hm.tela;
+  const sameConv = hm.convId === id && prevTela === 'conversa';
   if (!sameConv) {
     pararLeitura();
     if (gravando()) pararGravacao(true);
     clearPendingAtts();
     hmCloseViewer();
+    limparModoEntrada();
   }
   hm.convId = id;
+  hm.tela = 'conversa';
   hm.convErr = '';
   hm.unreadBelow = false;
   saveOpenConv(id);
   if (route() === 'hermes') {
-    if (!wasOpen && !keepOpen) pushSub('hermes');
+    if (prevTela !== 'conversa') {
+      hm.telaPilha.push({ tela: prevTela, convId: null, ctlSel: hm.ctlSel });
+      pushTelaHist('conversa', { hmConv: id });
+    } else if (history.state && history.state.mvBack === 'hermes') {
+      try { history.replaceState({ ...history.state, hmTela: 'conversa', hmConv: id, hmSess }, '', location.href); } catch {}
+    }
+    syncWrapState();
     patchSideDOM();
     if (!sameConv) patchChatDOM({ scroll: true });
   }
@@ -1932,21 +2519,14 @@ export async function hmOpenConv(id, keepOpen) {
 }
 
 export function hmHasOpenConv() {
-  return !!hm.convId;
+  return !!hm.convId && hm.tela === 'conversa';
 }
 
 export function hmBackToList(pop = false) {
-  preserveCurrentDraft();
-  clearPendingAtts();
-  hmCloseViewer();
-  hm.convId = null;
-  hm.unreadBelow = false;
-  saveOpenConv(null);
-  if (!pop) popSub('hermes');
-  if (route() === 'hermes') {
-    patchSideDOM();
-    patchChatDOM({ blur: true });
+  if (!pop && hmEstadoSessaoAtual(history.state)) {
+    try { history.back(); return; } catch {}
   }
+  applyPopTela(null);
 }
 
 export function hmRetryConv() {
@@ -2013,7 +2593,7 @@ export async function hmLoadMessages(id, opts = {}) {
       hm.convs = (hm.convs || []).filter(c => c.id !== id);
       delete hm.msgsByConv[id];
       delete hm.filesByConv[id];
-      if (hm.convId === id) { clearPendingAtts(); hmCloseViewer(); hm.convId = null; saveOpenConv(null); popSub('hermes'); }
+      if (hm.convId === id) { clearPendingAtts(); hmCloseViewer(); hm.convId = null; hm.tela = 'entrada'; hm.telaPilha = []; saveOpenConv(null); }
       toast(e.message || 'Esta conversa não existe mais.');
       if (route() === 'hermes') render();
       return;
@@ -2040,6 +2620,12 @@ export function hmOpenConvMenu(id) {
       <button type="button" class="nv danger" data-act="hmdel" data-id="${esc(c.id)}">${hmSvg('trash')}<span class="lb">Apagar conversa</span></button>
     </div>
     ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É só referência: você usa o plano.</p>` : ''}
+    <details class="es-segredo">
+      <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Estela</span><span class="es-segredo-chev" aria-hidden="true">${ic('down')}</span></summary>
+      <div class="es-segredo-body">
+        <img class="es-segredo-img" src="${estelaAvatar}" width="120" height="120" alt="Retrato da Estela" loading="lazy" decoding="async">
+      </div>
+    </details>
   `, 'Opções da conversa');
 }
 
@@ -2107,10 +2693,15 @@ export async function hmDeleteConv(id) {
     if (hm.convId === id) {
       clearPendingAtts();
       hmCloseViewer();
-      hm.convId = !isMobile() && hm.convs.length ? hm.convs[0].id : null;
-      saveOpenConv(hm.convId);
-      if (!hm.convId) popSub('hermes');
-      if (hm.convId) hmLoadMessages(hm.convId);
+      const inp = $('#hm-input');
+      if (inp) inp.value = '';
+      hm.convId = null;
+      saveOpenConv(null);
+      if (hm.tela === 'conversa') {
+        hmVoltarTela(false);
+        toast('Conversa apagada');
+        return;
+      }
     }
     if (route() === 'hermes') { patchSideDOM(); patchChatDOM(); }
     toast('Conversa apagada');
@@ -2542,7 +3133,7 @@ function novaBolhaAoVivo(runId) {
 
 /* ---------- voz ---------- */
 function atualizarBotoesOuvir() {
-  document.querySelectorAll('[data-act="hmouvir"]').forEach(b => {
+  document.querySelectorAll('.hm-ouvir[data-act="hmouvir"]').forEach(b => {
     const on = lendo(b.dataset.mid);
     b.classList.toggle('on', on);
     b.innerHTML = vozSvg(on ? 'parar' : 'som');
@@ -2556,13 +3147,14 @@ export function hmOuvir(mid) {
   const list = (hm.convId && hm.msgsByConv[hm.convId]) || [];
   const msg = list.find(m => String(m.id) === String(mid));
   if (!msg) return;
+  if ($('#layer')?.querySelector('.hm-msg-menu')) closeLayer();
   lerTexto(msg.id, msg.texto, atualizarBotoesOuvir);
 }
 
 export async function hmGravar() {
   if (gravando()) return;
   if (!hm.convId) {
-    const created = await hmNewConv();
+    const created = await hmNewConv({ fromEntrada: true, levarRascunho: true });
     if (!created) return;
   }
   const cid = hm.convId;
@@ -2612,7 +3204,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   if (hm.sending) return;
   let cid = hm.convId;
   const inp = $('#hm-input');
-  const raw = overrideText != null ? String(overrideText) : (inp ? inp.value : (hm.draftByConv[cid] || ''));
+  const raw = overrideText != null ? String(overrideText) : (inp ? inp.value : (cid ? (hm.draftByConv[cid] || '') : hmRascunhoEntrada()));
   const texto = raw.trim();
   const uploading = overrideText == null && hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   if (uploading) {
@@ -2623,7 +3215,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   const extraIds = Array.isArray(overrideAnexos) ? overrideAnexos : [];
   if (!texto && !readyAtts.length && !extraIds.length) return;
 
-  if (cid && getModoConversa(cid) === 'manual' && !(opts && opts.confirmadoManual)) {
+  if (getModoConversa(cid) === 'manual' && !(opts && opts.confirmadoManual)) {
     abrirConfirmacaoEnvioManual({
       cid,
       texto,
@@ -2645,8 +3237,20 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   updateSendBtnState();
   try {
     if (!cid) {
-      const created = await hmNewConv();
-      if (!created) return;
+      hmSetRascunhoEntrada('');
+      if (overrideText == null && inp) { inp.value = ''; hmResizeInput(inp); }
+      const created = await hmNewConv({ fromEntrada: true });
+      if (!created) {
+        if (texto) {
+          hmSetRascunhoEntrada(raw);
+          const curInp = $('#hm-input');
+          if ((overrideText == null || (opts && opts.daHoje)) && curInp && hm.tela === 'entrada' && !hm.convId) {
+            curInp.value = raw;
+            hmResizeInput(curInp);
+          }
+        }
+        return;
+      }
       cid = created.id;
     }
     const modoEnvio = prepararModoParaEnvio(cid);
@@ -2740,24 +3344,58 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   }
 }
 
+const stoppingRuns = new Set();
+
 export async function hmStop(runId) {
   const cid = hm.convId;
-  const run = cid && hm.runs[cid];
-  const target = runId || (run && run.runId);
+  const convRun = cid ? hm.runs[cid] : null;
+  const target = runId || (convRun && convRun.runId);
   if (!target) return;
+
+  if (CTL_TELAS.includes(hm.tela)) {
+    const confirmEl = $('#hm-stop-confirm');
+    const confirmado = !!(confirmEl && !confirmEl.closest('.ov')?.dataset.closing && confirmEl.dataset.run === target);
+    if (!confirmado) {
+      const trab = (hm.orq && Array.isArray(hm.orq.trabalhos))
+        ? hm.orq.trabalhos.find(t => String(t.run_id || '') === String(target))
+        : null;
+      const titulo = trab && trab.titulo ? ` “${esc(trab.titulo)}”` : '';
+      $('#layer').innerHTML = sheet(`
+        <div id="hm-stop-confirm" data-run="${esc(target)}">
+          <h2>Parar trabalho?</h2>
+          <p class="meta m0">Deseja interromper${titulo}? O que já foi feito não é desfeito.</p>
+          <div class="btns">
+            <span class="sp"></span>
+            <button type="button" class="btn" data-act="close">Cancelar</button>
+            <button type="button" class="btn danger" data-act="hmstop" data-run="${esc(target)}">Parar</button>
+          </div>
+        </div>
+      `, 'Confirmar interrupção do trabalho');
+      return;
+    }
+    closeLayer();
+  }
+
+  const run = (convRun && convRun.runId === target)
+    ? convRun
+    : Object.values(hm.runs).find(r => r && r.runId === target) || null;
+  if (stoppingRuns.has(target) || (run && run.stopping)) return;
+  stoppingRuns.add(target);
   if (run) {
-    if (run.stopping) return;
     run.stopping = true;
-    if (route() === 'hermes') patchChatDOM();
+    if (route() === 'hermes' && hm.tela === 'conversa') patchChatDOM();
   }
   try {
     await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(target) + '/parar', {});
+    if (CTL_TELAS.includes(hm.tela)) setTimeout(() => hmFetchOrq(true), 600);
   } catch (e) {
     if (run) {
       run.stopping = false;
-      if (route() === 'hermes') patchChatDOM();
+      if (route() === 'hermes' && hm.tela === 'conversa') patchChatDOM();
     }
     toast(e.message || 'Não consegui interromper a execução.');
+  } finally {
+    stoppingRuns.delete(target);
   }
 }
 
@@ -2795,6 +3433,7 @@ export async function hmRespondApproval(runId, reqId, escolha) {
 export function hmInputChange(el) {
   if (!el) return;
   if (hm.convId) hm.draftByConv[hm.convId] = el.value;
+  else hmSetRascunhoEntrada(el.value);
   hmResizeInput(el);
   const box = $('#hm-msgs');
   if (box) {
@@ -2873,66 +3512,72 @@ function estelaContexto() {
       : `${esc(saudacao)}. Como posso ajudar hoje?`;
   }
 
-  return { horaAgora, proxEv, openTasks, late, contasProx, dueCards, fraseHTML };
+  return { horaAgora, saudacao, firstName, proxEv, openTasks, late, contasProx, dueCards, fraseHTML };
 }
 
-function estelaEntradaHTML(ctx, mode = 'landing') {
-  if (mode === 'empty') {
-    return `<div class="es-entry es-entry-empty">
-      <div class="es-av-ring es-av-sm"><img class="es-av-img" src="${estelaAvatar}" width="76" height="76" alt="Estela"></div>
-      <div class="es-brand-tag" aria-hidden="true">${marca(14)}<span>Estela</span></div>
-      <p class="es-frase">${ctx.fraseHTML}</p>
-    </div>`;
-  }
-
-  const secBtns = [];
-  if (vozSuportada()) {
-    secBtns.push(`<button type="button" class="es-sec-btn" data-act="hmgravar">${vozSvg('mic')}<span>Falar por voz</span></button>`);
-  }
-  if (ctx.proxEv && ctx.proxEv.meet) {
-    secBtns.push(`<a class="es-sec-btn" href="${esc(ctx.proxEv.meet)}" target="_blank" rel="noopener">${hmSvg('external')}<span>Meet · ${esc(ctx.proxEv.time)}</span></a>`);
-  } else if (ctx.dueCards > 0) {
-    secBtns.push(`<button type="button" class="es-sec-btn" data-act="sstudy" data-k="all">${ic('estudos')}<span>Revisar (${ctx.dueCards})</span></button>`);
-  } else if (ctx.openTasks.length > 0) {
-    secBtns.push(`<a class="es-sec-btn" href="#tarefas">${ic('tarefas')}<span>Tarefas (${ctx.openTasks.length})</span></a>`);
-  } else {
-    secBtns.push(`<a class="es-sec-btn" href="#agenda">${ic('agenda')}<span>Agenda de hoje</span></a>`);
-  }
-  if (secBtns.length < 2) {
-    secBtns.push(`<a class="es-sec-btn" href="#hoje">${ic('hoje')}<span>Ver Hoje</span></a>`);
-  }
-
-  const sugs = [];
-  if (ctx.proxEv) {
-    const p = `Prepare uma pauta curta para ${ctx.proxEv.title}`;
-    sugs.push(`<button type="button" class="es-sug-row" data-act="hmchip" data-txt="${esc(p)}"><span class="es-sug-tx">${esc(p)}</span><span class="es-sug-arr" aria-hidden="true">${vozSvg('arrowright')}</span></button>`);
-  }
-  if (ctx.late.length) {
-    const p = 'O que tenho de atrasado?';
-    sugs.push(`<button type="button" class="es-sug-row" data-act="hmchip" data-txt="${esc(p)}"><span class="es-sug-tx">${esc(p)}</span><span class="es-sug-arr" aria-hidden="true">${vozSvg('arrowright')}</span></button>`);
-  }
-  if (ctx.dueCards > 0) {
-    const lbl = `Abrir ${ctx.dueCards} ${pl(ctx.dueCards, 'card', 'cards')} de revisão`;
-    sugs.push(`<button type="button" class="es-sug-row" data-act="sstudy" data-k="all"><span class="es-sug-tx">${esc(lbl)}</span><span class="es-sug-arr" aria-hidden="true">${vozSvg('arrowright')}</span></button>`);
-  }
-  for (const t of ATALHOS) {
-    if (sugs.length >= 3) break;
-    if (ctx.late.length && t === 'O que tenho de atrasado?') continue;
-    sugs.push(`<button type="button" class="es-sug-row" data-act="hmchip" data-txt="${esc(t)}"><span class="es-sug-tx">${esc(t)}</span><span class="es-sug-arr" aria-hidden="true">${vozSvg('arrowright')}</span></button>`);
-  }
-
-  return `<div class="es-entry-in">
-    <div class="es-av-ring"><img class="es-av-img" src="${estelaAvatar}" width="112" height="112" alt="Estela"></div>
-    <p class="es-frase">${ctx.fraseHTML}</p>
-    <div class="es-entry-acts">
-      <button type="button" class="es-pri-btn" data-act="hmnew" aria-label="Nova conversa com a Estela">${ic('plus')}<span>Nova conversa</span></button>
-      <div class="es-quick-row">${secBtns.slice(0, 2).join('')}</div>
+function recentesHTML() {
+  if (!hm.convs.length) return '';
+  const top3 = hm.convs.slice(0, 3);
+  return `
+    <div class="hm-rec-cab">
+      <h2 class="hm-rec-ttl-sec">Recentes</h2>
+      <button type="button" class="hm-ver-todas" data-act="hmtela" data-v="historico">
+        <span>Ver todas</span>
+        <span class="hm-ver-chev" aria-hidden="true">${ic('right')}</span>
+      </button>
     </div>
-    <div class="es-sugs" role="group" aria-label="Sugestões para agora">
-      <div class="es-sugs-h">Sugestões para agora</div>
-      <div class="es-sugs-list">${sugs.join('')}</div>
-    </div>
-  </div>`;
+    <ul class="hm-lista-limpa">
+      ${top3.map(c => {
+        const running = !!(hm.runs[c.id] || c.trabalhando);
+        return `<li class="hm-rec-li">
+          <button type="button" class="hm-rec-item" data-act="hmopen" data-id="${esc(c.id)}">
+            <span class="hm-rec-ic" aria-hidden="true">${vozSvg('balao')}</span>
+            <span class="hm-rec-ttl">${esc(c.titulo || 'Nova conversa')}</span>
+            ${running
+              ? `<span class="hm-andamento"><i class="hm-and-dot" aria-hidden="true"></i><span>Em andamento</span></span>`
+              : `<span class="hm-rec-hora num">${esc(fmtConvTempo(c.atualizada || c.criada))}</span>`}
+          </button>
+        </li>`;
+      }).join('')}
+    </ul>`;
+}
+
+function fmtHistTempo(ms, grupo) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return '';
+  if (grupo === 'hoje' || grupo === 'ontem') {
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  if (grupo === 'semana') {
+    return DIAS_SEM[d.getDay()];
+  }
+  const hj = new Date();
+  const ddmm = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  return d.getFullYear() === hj.getFullYear() ? ddmm : `${ddmm}/${String(d.getFullYear()).slice(-2)}`;
+}
+
+function groupConvs(list, query) {
+  const q = norm(query || '').trim();
+  const filtered = q ? list.filter(c => norm(c.titulo || 'Nova conversa').includes(q)) : list;
+  const now = new Date();
+  const startHoje = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOntem = startHoje - 86400000;
+  const startSemana = startHoje - 6 * 86400000;
+  const groups = [
+    { key: 'hoje', label: 'Hoje', items: [] },
+    { key: 'ontem', label: 'Ontem', items: [] },
+    { key: 'semana', label: 'Esta semana', items: [] },
+    { key: 'antigas', label: 'Mais antigas', items: [] },
+  ];
+  for (const c of filtered) {
+    const ts = Number(c.atualizada || c.criada) || 0;
+    if (ts >= startHoje) groups[0].items.push(c);
+    else if (ts >= startOntem) groups[1].items.push(c);
+    else if (ts >= startSemana) groups[2].items.push(c);
+    else groups[3].items.push(c);
+  }
+  return groups.filter(g => g.items.length > 0);
 }
 
 function convListHTML() {
@@ -2948,36 +3593,99 @@ function convListHTML() {
       <button type="button" class="btn pri sm" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova conversa</button>
     </div>`;
   }
-  return hm.convs.map(c => {
-    const active = c.id === hm.convId;
-    const running = !!(hm.runs[c.id] || c.trabalhando);
-    const nFila = (hm.fila[c.id] || []).length || c.fila || 0;
-    return `<button type="button" class="hm-citem" data-act="hmopen" data-id="${esc(c.id)}" aria-current="${active ? 'true' : 'false'}">
-      <span class="hm-ctop">
-        <span class="hm-cttl">${esc(c.titulo || 'Nova conversa')}</span>
-        ${running ? `<span class="hm-crun" aria-label="Em andamento"></span>` : ''}
-      </span>
-      <span class="meta hm-ctime">${running ? `<span class="hm-cwork">Trabalhando${nFila ? ` · ${nFila} na fila` : ''}</span>` : esc(fmtConvTempo(c.atualizada || c.criada))}</span>
-    </button>`;
+  const groups = groupConvs(hm.convs, hm.histBusca);
+  if (!groups.length) {
+    return `<p class="meta hm-cmsg">Nenhuma conversa encontrada para “${esc(hm.histBusca.trim())}”.</p>`;
+  }
+  return groups.map(g => `
+    <section class="hm-hist-grupo" aria-label="${esc(g.label)}">
+      <h3 class="hm-hist-grupo-ttl">${esc(g.label)}</h3>
+      <ul class="hm-hist-lista">
+        ${g.items.map(c => {
+          const active = c.id === hm.convId && hm.tela === 'conversa';
+          const running = !!(hm.runs[c.id] || c.trabalhando);
+          const titulo = c.titulo || 'Nova conversa';
+          return `<li class="hm-hist-item${active ? ' ativo' : ''}">
+            <button type="button" class="hm-hist-open" data-act="hmopen" data-id="${esc(c.id)}" aria-current="${active ? 'true' : 'false'}">
+              <span class="hm-hist-nome">${esc(titulo)}</span>
+              ${running
+                ? `<span class="hm-andamento"><i class="hm-and-dot" aria-hidden="true"></i><span>Em andamento</span></span>`
+                : `<span class="hm-hist-meta num">${esc(fmtHistTempo(c.atualizada || c.criada, g.key))}</span>`}
+            </button>
+            <button type="button" class="hm-hist-opcoes" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções de ${esc(titulo)}">${ic('mais')}</button>
+          </li>`;
+        }).join('')}
+      </ul>
+    </section>`).join('');
+}
+
+function pendingApprovalsSig(cid) {
+  if (!cid) return '';
+  const msgs = hm.msgsByConv[cid] || [];
+  const parts = [];
+  for (const m of msgs) {
+    if (!Array.isArray(m.approvals)) continue;
+    for (const a of m.approvals) {
+      if (a && a.state === 'pending') {
+        parts.push(`${a.run_id || ''}\x1f${a.request_id || ''}\x1f${a.state}\x1f${a.busy ? 1 : 0}\x1f${a.err || ''}`);
+      }
+    }
+  }
+  return parts.length ? `${cid}\x1e${parts.join('\x1e')}` : '';
+}
+
+function pendingApprovalsBarHTML(cid, openKeys = null) {
+  if (!cid) return '';
+  const msgs = hm.msgsByConv[cid] || [];
+  const pend = [];
+  for (const m of msgs) {
+    if (!Array.isArray(m.approvals)) continue;
+    for (const a of m.approvals) {
+      if (a && a.state === 'pending') pend.push(a);
+    }
+  }
+  if (!pend.length) return '';
+  return pend.map(a => {
+    const dis = a.busy ? ' disabled' : '';
+    const key = `${a.run_id || ''}:${a.request_id || ''}`;
+    const openAttr = openKeys && openKeys.has(key) ? ' open' : '';
+    return `<div class="hm-appr hm-appr-bar" role="region" aria-label="Pedido de aprovação">
+      <div class="hm-appr-h">${ic('bolt')}<b>A Estela pede sua aprovação para rodar um comando</b></div>
+      ${a.description ? `<p class="hm-appr-d">${esc(a.description)}</p>` : ''}
+      ${a.command ? `<details class="hm-appr-det" data-appr-key="${esc(key)}"${openAttr}><summary>Ver comando</summary><pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
+      <div class="hm-appr-btns">
+        <button type="button" class="btn sm pri" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="once" aria-label="Aprovar comando só desta vez"${dis}>Aprovar</button>
+        <button type="button" class="btn sm danger" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="deny" aria-label="Negar comando"${dis}>Negar</button>
+      </div>
+      ${a.err ? `<p class="hm-merr">${esc(a.err)}</p>` : ''}
+    </div>`;
   }).join('');
+}
+
+function patchApprovalsSlotDOM(cid) {
+  const apprSlot = $('#hm-appr-slot');
+  if (!apprSlot) return;
+  const sig = pendingApprovalsSig(cid);
+  if (apprSlot.dataset.sig === sig) return;
+  const openKeys = new Set();
+  apprSlot.querySelectorAll('details.hm-appr-det[data-appr-key]').forEach(det => {
+    if (det.open) openKeys.add(det.dataset.apprKey);
+  });
+  apprSlot.innerHTML = pendingApprovalsBarHTML(cid, openKeys);
+  apprSlot.dataset.sig = sig;
 }
 
 function approvalsHTML(list) {
   if (!Array.isArray(list) || !list.length) return '';
-  return list.map(a => {
-    const done = a.state !== 'pending';
-    const dis = done || a.busy ? ' disabled' : '';
+  const resolved = list.filter(a => a && a.state !== 'pending');
+  if (!resolved.length) return '';
+  return resolved.map(a => {
     const resTxt = a.state === 'once' ? 'Aprovado (só desta vez)' : a.state === 'deny' ? 'Negado' : '';
-    return `<div class="hm-appr${done ? ' done' : ''}">
-      <div class="hm-appr-h">${ic('bolt')}<b>A Estela quer rodar um comando que precisa da sua aprovação</b></div>
+    return `<div class="hm-appr done">
+      <div class="hm-appr-h">${ic('bolt')}<b>Pedido de aprovação</b></div>
       ${a.description ? `<p class="hm-appr-d">${esc(a.description)}</p>` : ''}
-      ${a.command ? `<pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre>` : ''}
-      <div class="hm-appr-btns">
-        <button type="button" class="btn sm pri" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="once" aria-label="Aprovar comando só desta vez"${dis}>Aprovar só desta vez</button>
-        <button type="button" class="btn sm danger" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="deny" aria-label="Negar comando"${dis}>Negar</button>
-      </div>
+      ${a.command ? `<details class="hm-appr-det"><summary>Ver comando</summary><pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
       ${resTxt ? `<div class="hm-appr-res ${a.state === 'once' ? 'ok' : 'no'}">${esc(resTxt)}</div>` : ''}
-      ${a.err ? `<p class="hm-merr">${esc(a.err)}</p>` : ''}
     </div>`;
   }).join('');
 }
@@ -3011,7 +3719,41 @@ export function hmTogglePensou(mid, btn) {
   const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
   if (!m) return;
   const det = btn && btn.closest('details.hm-pensou');
-  m.pensouAberto = det ? !det.open : !m.pensouAberto;
+  if (det) {
+    m.pensouAberto = !det.open;
+    return;
+  }
+  m.pensouAberto = !m.pensouAberto;
+  if (btn) {
+    btn.setAttribute('aria-expanded', m.pensouAberto ? 'true' : 'false');
+    btn.classList.toggle('open', m.pensouAberto);
+    const wrap = btn.closest('.hm-resp-foot') && btn.closest('.hm-resp-foot').querySelector('.hm-passos-wrap');
+    if (wrap) wrap.hidden = !m.pensouAberto;
+  }
+}
+
+export function hmOpenMsgMenu(mid) {
+  const cid = hm.convId;
+  const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
+  if (!m) return;
+  const hasCopy = !!stripFileMarkers(m.texto);
+  const hora = m.em ? fmtMsgHora(m.em) : '';
+  const custo = m.custo ? fmtCusto(m.custo.usd) : '';
+  const toolsMeta = fmtToolsMeta(m.ferramentas);
+  const reading = lendo(m.id);
+  $('#layer').innerHTML = sheet(`
+    <div class="hm-msg-menu">
+      <div class="hm-msg-menu-info">
+        ${hora ? `<span class="hm-msg-menu-meta num">Respondido às ${esc(hora)}</span>` : '<span class="hm-msg-menu-meta">Opções da resposta</span>'}
+        ${toolsMeta ? `<span class="hm-msg-menu-sub">${esc(toolsMeta.text)}</span>` : ''}
+      </div>
+      <div class="menu">
+        ${custo ? `<button type="button" class="nv" data-act="hmcusto" data-mid="${esc(m.id)}">${ic('info')}<span class="lb">Custo estimado</span><span class="meta hm-menu-cnt num">${esc(custo)}</span></button>` : ''}
+        ${hasCopy && leituraSuportada() ? `<button type="button" class="nv" data-act="hmouvir" data-mid="${esc(m.id)}">${vozSvg(reading ? 'parar' : 'som')}<span class="lb">${reading ? 'Parar leitura' : 'Ouvir resposta'}</span></button>` : ''}
+        ${hasCopy ? `<button type="button" class="nv" data-act="hmcopymsg" data-mid="${esc(m.id)}">${hmSvg('copy')}<span class="lb">Copiar resposta</span></button>` : ''}
+      </div>
+    </div>
+  `, 'Opções da resposta', 'div', '', 'hm-msg-menu-dlg');
 }
 
 export function hmOpenCusto(mid) {
@@ -3037,10 +3779,9 @@ export function hmOpenCusto(mid) {
   `, 'Custo de referência na API');
 }
 
-function msgBubbleInnerHTML(m, cid) {
+function msgBubbleInnerHTML(m, cid, isLastBot = false) {
   const me = m.papel === 'dono';
   const live = !!m.live;
-  const toolsMeta = !me ? fmtToolsMeta(m.ferramentas) : null;
   const opts = mdOptsFor(cid || hm.convId);
   const rendered = m.texto
     ? (me ? renderPlainWithFiles(m.texto, opts) : renderMarkdown(m.texto, opts))
@@ -3048,81 +3789,155 @@ function msgBubbleInnerHTML(m, cid) {
   const body = rendered
     ? `<div class="hm-mtxt">${rendered}</div>`
     : '';
-  const toolStatus = '';
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
-  const custo = !me && !live && m.custo ? fmtCusto(m.custo.usd) : '';
-  const botFoot = !me && !live && (m.em || toolsMeta || hasCopy || custo)
-    ? `<div class="hm-mact">
-        ${m.em ? `<span class="hm-mtime">${esc(fmtMsgHora(m.em))}</span>` : ''}
-        ${toolsMeta && !(m.passos && m.passos.length) ? `<span class="hm-tools"${toolsMeta.title ? ` title="${esc(toolsMeta.title)}"` : ''}>${esc(toolsMeta.text)}</span>` : ''}
-        ${custo ? `<button type="button" class="hm-custo" data-act="hmcusto" data-mid="${esc(m.id)}" aria-label="Custo de referência na API: ${esc(custo)}. Ver detalhes">${esc(custo)}<span class="hm-custo-api"> na API</span></button>` : ''}
-        ${hasCopy ? '<span class="hm-mact-sp" aria-hidden="true"></span>' : ''}
-        ${hasCopy && leituraSuportada() ? `<button type="button" class="hm-copy-btn hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>` : ''}
-        ${hasCopy ? `<button type="button" class="hm-copy-btn" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>` : ''}
+  const passosItens = !me && !live && m.passos && m.passos.length ? linhaDoTempo([], m.passos) : [];
+  const hasPensou = passosItens.length > 0;
+  const hasMenu = !me && !live && (hasCopy || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
+  const botFoot = !me && !live && (hasPensou || hasMenu)
+    ? `<div class="hm-resp-foot">
+        <div class="hm-mact hm-resp-meta">
+          ${hasPensou
+            ? `<button type="button" class="hm-pensou-btn${m.pensouAberto ? ' open' : ''}" data-act="hmpensou" data-mid="${esc(m.id)}" aria-expanded="${m.pensouAberto ? 'true' : 'false'}">
+                <span class="hm-pensou-tx num">${esc(resumoPassos(m.passos, m.duracao))}</span>
+                <span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span>
+              </button>`
+            : '<span aria-hidden="true"></span>'}
+          <span class="hm-resp-acoes">
+            ${isLastBot && hasCopy && leituraSuportada()
+              ? `<button type="button" class="hm-copy-btn hm-acao-mini hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>`
+              : ''}
+            ${isLastBot && hasCopy
+              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>`
+              : ''}
+            ${hasMenu
+              ? `<button type="button" class="hm-acao-mini" data-act="hmmsgmenu" data-mid="${esc(m.id)}" aria-label="Mais opções da resposta" title="Mais opções">${ic('mais')}</button>`
+              : ''}
+          </span>
+        </div>
+        ${hasPensou ? `<div class="hm-passos-wrap"${m.pensouAberto ? '' : ' hidden'}>${passosListaHTML(passosItens)}</div>` : ''}
       </div>`
     : '';
   return `<div class="hm-bubble">
-      ${!me ? `<div class="es-bot-tag" aria-hidden="true">${marca(14)}<span>Estela</span></div>` : ''}
-      ${live ? trabalhoHTML(m) : pensouHTML(m)}
+      ${live ? trabalhoHTML(m) : ''}
       ${body}
-      ${toolStatus}
       ${approvalsHTML(m.approvals)}
       ${live && m.reconectando ? `<div class="hm-reconn" role="status"><span class="hm-pulse"></span><span>Conexão instável. Reconectando…</span></div>` : ''}
       ${m.aviso ? `<div class="hm-maviso">${esc(m.aviso)}</div>` : ''}
       ${m.erro ? `<div class="hm-merr" role="alert"><span>${esc(m.erro)}</span>${m.podeRepetir ? `<button type="button" class="btn sm" data-act="hmrepetir">Tentar de novo</button>` : ''}</div>` : ''}
-      ${me && m.em ? `<div class="hm-mtime">${esc(fmtMsgHora(m.em))}</div>` : ''}
       ${botFoot}
     </div>
     ${mudancasHTML(m.mudancas)}`;
 }
 
-function msgBubbleHTML(m, cid) {
+function msgBubbleHTML(m, cid, isLastBot = false) {
   const me = m.papel === 'dono';
   const live = !!m.live;
   const liveAttrs = live ? ' aria-live="polite" aria-busy="true"' : '';
   return `<article class="hm-msg ${me ? 'me' : 'bot'}${live ? ' live' : ''}" data-mid="${esc(m.id)}"${liveAttrs}>
-    ${msgBubbleInnerHTML(m, cid)}
+    ${msgBubbleInnerHTML(m, cid, isLastBot)}
   </article>`;
 }
 
-function chatPaneHTML() {
-  const c = hm.convId ? convById(hm.convId) : null;
-  if (!c) {
-    const ctx = estelaContexto();
-    return `<div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
-    <div class="hm-empty-chat es-entry">
-      ${estelaEntradaHTML(ctx, 'landing')}
-    </div>`;
-  }
-  const msgs = hm.msgsByConv[c.id] || [];
-  const run = hm.runs[c.id];
-  const draft = hm.draftByConv[c.id] || '';
-  const emptyConv = !hm.convLoading && !hm.convErr && !msgs.length && !run && !hm.pendingAtts.length;
+function barraChatHTML(cid) {
+  const run = cid ? hm.runs[cid] : null;
+  const draft = cid ? (hm.draftByConv[cid] || '') : hmRascunhoEntrada();
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
-  const showStop = !!(run && !draft.trim() && !hasReady && !uploading);
-  const sendDisabled = showStop ? !!run.stopping : (hm.sending || uploading || (!draft.trim() && !hasReady));
+  const hasContent = !!(draft.trim() || hasReady || uploading);
+  const showStop = !!(run && !hasContent);
+  const showVoice = !showStop && !hasContent && vozSuportada();
+  const sendDisabled = showStop ? !!run.stopping : showVoice ? hm.sending : (hm.sending || uploading || (!draft.trim() && !hasReady));
+  const chip = modelChipParts();
+  const primAct = showStop ? 'hmstop' : showVoice ? 'hmgravar' : 'hmsend';
+  const primIcon = showStop ? 'stopsq' : showVoice ? 'onda' : 'arrowup';
+  const primAria = showStop
+    ? (run.stopping ? 'Parando resposta' : 'Parar resposta')
+    : showVoice
+      ? 'Gravar áudio'
+      : uploading
+        ? 'Enviando anexos…'
+        : 'Enviar mensagem';
 
-  const mLbl = modelChipLabel();
+  return `
+    <input type="file" id="hm-file-in" multiple hidden>
+    <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="hm-file-img" accept="image/*" multiple hidden>
+    <div id="hm-appr-slot" data-sig="${esc(pendingApprovalsSig(cid))}">${pendingApprovalsBarHTML(cid)}</div>
+    <div id="hm-fila-slot">${cid ? filaHTML(cid) : ''}</div>
+    <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>
+    ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-barra hm-comp hm-composer" role="group" aria-label="Nova mensagem">
+      <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
+      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Estela" aria-label="Fale com a Estela">${esc(draft)}</textarea>
+      <div class="hm-barra-acoes">
+        <div class="hm-barra-esq">
+          <button type="button" class="hm-barra-alvo hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">
+            <span class="hm-barra-circ" aria-hidden="true">${ic('plus')}</span>
+          </button>
+          <button type="button" id="hm-model-chip" class="hm-barra-chip-alvo hm-mchip" data-act="hmmodelos" aria-label="${esc(chip.ariaLabel)}">
+            ${modelChipInnerHTML()}
+          </button>
+          <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
+        </div>
+        <div class="hm-barra-dir">
+          ${vozSuportada() ? `<button type="button" id="hm-mic-btn" class="hm-barra-alvo hm-mic" data-act="hmgravar" aria-label="Falar por voz" title="Falar por voz"${hasContent ? '' : ' hidden'}${uploading || hm.sending ? ' disabled' : ''}><span class="hm-barra-circ hm-barra-circ-suave" aria-hidden="true">${vozSvg('mic')}</span></button>` : ''}
+          <button type="button" id="hm-send-btn" class="hm-barra-alvo hm-sbtn hm-send${showStop ? ' is-stop' : ''}${showVoice ? ' is-voice' : ''}" data-act="${primAct}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${esc(primAria)}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-barra-circ-prim hm-send-circle" aria-hidden="true">${vozSvg(primIcon)}</span></button>
+        </div>
+      </div>
+    </div>`}`;
+}
+
+function entradaPaneHTML() {
+  const ctx = estelaContexto();
+  const saudHTML = ctx.firstName
+    ? `${esc(ctx.saudacao)},<br>${esc(ctx.firstName)}.`
+    : `${esc(ctx.saudacao)}.`;
+  return `
+    <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
+    <div class="hm-entrada">
+      <header class="es-hm-head hm-ent-head">
+        <button type="button" class="tb-btn hm-ent-menu" data-act="menu" aria-label="Abrir menu">${ic('menu')}</button>
+        <div class="es-hm-brand">${marca(22)}<h1>Estela</h1></div>
+        <button type="button" class="tb-btn hm-ent-ajustes" data-act="hmajustes" aria-label="Ajustes" title="Ajustes">${hmSvg('sliders')}</button>
+      </header>
+      <div class="hm-ent-scroll">
+        <div class="hm-faixa">
+          <p class="hm-saudacao">${saudHTML}</p>
+        </div>
+        <div id="hm-ctl-pilula" class="hm-ctl-pilula-wrap">${ctlPilulaHTML(hm.orq, hm.status && hm.status.uso)}</div>
+        <section id="hm-rec-section" class="hm-ent-rec" aria-label="Conversas recentes">${recentesHTML()}</section>
+      </div>
+      <footer class="hm-foot hm-ent-rodape">
+        ${barraChatHTML(null)}
+      </footer>
+    </div>`;
+}
+
+function chatPaneHTML() {
+  if (CTL_TELAS.includes(hm.tela)) {
+    return `<div class="hm-ctl-host">${ctlTelaHTML(hm.tela, {
+      orq: hm.orq,
+      uso: hm.status && hm.status.uso,
+      status: hm.status,
+      sel: hm.ctlSel,
+      dia: hm.ctlDia,
+      carregando: hm.tela === 'planos' ? hm.statusLoading : hm.orqCarregando,
+    })}</div>`;
+  }
+  const c = hm.convId ? convById(hm.convId) : null;
+  if (!c || hm.tela !== 'conversa') {
+    return entradaPaneHTML();
+  }
+  const msgs = hm.msgsByConv[c.id] || [];
+  const titulo = c.titulo || 'Nova conversa';
 
   return `
     <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
-    <div class="hm-chead">
-      <button type="button" class="btn sm icon back" data-act="hmback" aria-label="Voltar para a lista de conversas">${ic('left')}</button>
-      <div class="hm-ctitle-w">
-        <button type="button" class="hm-ctitle-btn" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções da conversa: ${esc(c.titulo || 'Nova conversa')}">
-          <img class="es-chead-av" src="${estelaAvatar}" width="34" height="34" alt="" aria-hidden="true">
-          <span class="es-chead-txt">
-            <span class="hm-ctitle" title="${esc(c.titulo || 'Nova conversa')}">${esc(c.titulo || 'Nova conversa')}</span>
-            <span class="es-chead-sub">Estela</span>
-          </span>
-          <span class="hm-ctitle-chev" aria-hidden="true">${hmSvg('down')}</span>
-        </button>
-      </div>
-      <div class="hm-cacts">
-        <button type="button" class="btn sm icon hm-new-btn" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
-      </div>
-    </div>
+    <header class="hm-chead">
+      <button type="button" class="hm-tb-ico hm-chead-back" data-act="hmback" aria-label="Voltar">${ic('left')}</button>
+      <h1 class="hm-ctitle" title="${esc(titulo)}">${esc(titulo)}</h1>
+      <button type="button" class="hm-tb-ico hm-tb-ico-suave" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções da conversa: ${esc(titulo)}" title="Opções da conversa">${ic('mais')}</button>
+      <button type="button" class="hm-tb-ico hm-new-btn" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
+    </header>
     <div class="hm-msgs-wrap">
       <div id="hm-msgs" class="hm-msgs" data-cid="${esc(c.id)}">
         ${hm.convLoading && !msgs.length
@@ -3130,40 +3945,17 @@ function chatPaneHTML() {
           : hm.convErr && !msgs.length
             ? `<div class="hm-cerr"><p class="meta">${esc(hm.convErr)}</p><button type="button" class="btn sm" data-act="hmretryconv">Tentar novamente</button></div>`
             : msgs.length
-              ? msgs.map(m => msgBubbleHTML(m, c.id)).join('')
-              : `<div class="hm-welcome">${estelaEntradaHTML(estelaContexto(), 'empty')}</div>`}
+              ? renderMsgsListHTML(msgs, c.id)
+              : `<div class="hm-welcome hm-conv-vazia"><div class="hm-conv-vazia-marca" aria-hidden="true">${marca(26)}</div><p class="hm-conv-vazia-txt">Comece a conversar com a Estela.</p></div>`}
       </div>
       <button type="button" id="hm-scroll-btn" class="hm-scroll-btn" data-act="hmscrollbot" aria-label="Ir para a mensagem mais recente" title="Ir para a mensagem mais recente" hidden>
         ${hmSvg('arrowdown')}
         <span class="hm-scroll-dot" aria-hidden="true"${hm.unreadBelow ? '' : ' hidden'}></span>
       </button>
     </div>
-    <div class="hm-foot">
-      <input type="file" id="hm-file-in" multiple hidden>
-      <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
-      <input type="file" id="hm-file-img" accept="image/*" multiple hidden>
-      ${emptyConv ? `<div class="hm-chips" role="group" aria-label="Atalhos rápidos">
-        ${ATALHOS.map(t => `<button type="button" class="hm-chip" data-act="hmchip" data-txt="${esc(t)}">${esc(t)}</button>`).join('')}
-      </div>` : ''}
-      <div id="hm-fila-slot">${filaHTML(c.id)}</div>
-      <div id="hm-modo-slot">${modoFaixaHTML(c.id, run)}</div>
-      ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-comp hm-composer">
-        <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${msgs.length ? 'Mensagem para a Estela' : 'Pergunte à Estela'}" aria-label="Mensagem para a Estela">${esc(draft)}</textarea>
-        <div class="hm-comp-row">
-          <button type="button" class="btn icon hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${ic('plus')}</button>
-          <button type="button" id="hm-model-chip" class="hm-mchip" data-act="hmmodelos" aria-label="Escolher modelo e esforço: ${esc(mLbl)}">
-            <span class="hm-mchip-lbl">${esc(mLbl)}</span>
-            <span class="hm-mchip-chev" aria-hidden="true">${hmSvg('down')}</span>
-          </button>
-          ${permissaoBotaoHTML(c.id, run)}
-          <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
-          <span class="hm-comp-sp" aria-hidden="true"></span>
-          ${vozSuportada() ? `<button type="button" class="btn icon hm-mic" data-act="hmgravar" aria-label="Gravar mensagem de voz" title="Gravar mensagem de voz"${uploading || hm.sending ? ' disabled' : ''}>${vozSvg('mic')}</button>` : ''}
-          <button type="button" id="hm-send-btn" class="btn pri hm-sbtn hm-send${showStop ? ' is-stop' : ''}" data-act="${showStop ? 'hmstop' : 'hmsend'}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${showStop ? (run.stopping ? 'Parando resposta' : 'Parar resposta') : (uploading ? 'Enviando anexos…' : 'Enviar mensagem')}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-send-circle" aria-hidden="true">${vozSvg(showStop ? 'stopsq' : 'arrowup')}</span></button>
-        </div>
-      </div>`}
-    </div>`;
+    <footer class="hm-foot hm-conv-rodape">
+      ${barraChatHTML(c.id)}
+    </footer>`;
 }
 
 // O app voltou a ficar visível: reconecta as respostas ao vivo e confere com o servidor o que está rodando, o que
@@ -3192,6 +3984,7 @@ export function __init_hermes() {
     getActiveRun: cid => (cid && hm.runs[cid]) || null,
     preserveDraft: preserveCurrentDraft,
     getConvTitle: cid => (convById(cid) || {}).titulo || '',
+    patchModelChip: patchModelChipDOM,
     openConv: async cid => {
       if (!isValidConvId(cid)) return;
       hm.openingTargetConv = cid;
@@ -3206,6 +3999,7 @@ export function __init_hermes() {
 
   V.hermes = () => {
     hmFetchStatus({ silent: true });
+    hmFetchOrq(false);
     hmStartPoll();
     if (!hm.prefLoaded && !hm.prefLoading) hmLoadPrefs();
     if (!hm.convsLoaded && !hm.convsLoading) hmLoadConvs(true);
@@ -3214,50 +4008,31 @@ export function __init_hermes() {
     requestAnimationFrame(() => {
       const inp = $('#hm-input');
       if (inp) hmResizeInput(inp);
-      if (hm.convId) scrollMsgsBottom(true);
+      if (hm.convId && hm.tela === 'conversa') scrollMsgsBottom(true);
+      if (hm.tela === 'historico') restoreHistScroll();
       updateScrollBtnDOM();
+      syncWrapState();
       if (hmViewerIsOpen()) renderViewerDOM(false);
     });
 
-    const ctx = estelaContexto();
-    return `<div class="wrap hm-wrap${hmViewerIsOpen() ? ' viewing' : ''}">
-      <header class="es-hm-head">
-        <div class="es-hm-brand">${marca(20)}<h1>Estela</h1></div>
-        <div class="es-hm-head-r">
-          <span class="es-hm-now"><i class="es-hm-dot" aria-hidden="true"></i>${esc(ctx.horaAgora)}</span>
-          <button type="button" class="btn pri sm es-hm-new-dk" data-act="hmnew" aria-label="Nova conversa com a Estela">${ic('plus')}Nova conversa</button>
-        </div>
-      </header>
-      <section class="es-entry es-entry-mob" aria-label="Estela">
-        ${estelaEntradaHTML(ctx, 'landing')}
-      </section>
-      <section id="hm-uso-card" class="card hm-uso${hm.usoAberto ? ' open' : ''}" style="--c:var(--violet)" aria-label="Status e uso dos planos">
-        <button type="button" class="hm-utoggle" data-act="hmusotoggle" aria-expanded="${hm.usoAberto ? 'true' : 'false'}" aria-controls="hm-uso-det" aria-label="Mostrar ou ocultar detalhes do uso dos planos">
-          <span class="hm-ubar-main">
-            <span id="hm-status-badge" class="hm-st-wrap">${statusBadgeHTML()}</span>
-            <span id="hm-uso-mini" class="hm-umini">${usoMiniHTML()}</span>
-          </span>
-          <span class="hm-uchev" aria-hidden="true">${hmSvg('down')}</span>
-        </button>
-        <div id="hm-uso-det" class="hm-udet"${hm.usoAberto ? '' : ' hidden'}>
-          <div id="hm-uso-slot">${usoBodyHTML()}</div>
-          <div class="hm-udet-foot">
-            <div id="hm-uso-meta" class="hm-umeta">${usoMetaHTML()}</div>
-            <button type="button" id="hm-refresh-btn" class="btn sm" data-act="hmstatus" aria-label="Atualizar status e uso dos planos"${hm.statusLoading ? ' disabled' : ''}>${ic('sync')}<span>${hm.statusLoading ? 'Atualizando…' : 'Atualizar'}</span></button>
-          </div>
-        </div>
-      </section>
-      <div id="hm-shell" class="hm-shell${hm.convId ? ' open' : ''}${hmViewerIsOpen() ? ' viewing' : ''}">
-        <aside class="card hm-side" style="--c:var(--violet)" aria-label="Conversas com a Estela">
-          <div class="ch hm-side-h">
-            <h2>Conversas</h2>
-            <div class="x">
-              <button type="button" class="btn sm pri" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova</button>
-            </div>
+    const sub = hm.tela !== 'entrada';
+    return `<div class="wrap hm-wrap${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}" data-sub="${sub ? '1' : '0'}">
+      <div id="hm-shell" class="hm-shell${sub ? ' open' : ''}${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}">
+        <aside class="card hm-side" style="--c:var(--violet)" aria-label="Histórico de conversas">
+          <header class="hm-hist-head">
+            <button type="button" class="hm-tb-ico hm-hist-back" data-act="hmvoltar" aria-label="Voltar">${ic('left')}</button>
+            <h2 class="hm-hist-ttl">Conversas</h2>
+            <button type="button" class="hm-hist-new" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
+          </header>
+          <div class="hm-busca-wrap">
+            <label class="hm-busca" aria-label="Buscar pelo título">
+              <span class="hm-busca-ic" aria-hidden="true">${ic('search')}</span>
+              <input type="search" id="hm-hist-q" class="hm-busca-in" placeholder="Buscar pelo título" value="${esc(hm.histBusca)}" autocomplete="off">
+            </label>
           </div>
           <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
         </aside>
-        <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Conversa com a Estela">
+        <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Estela">
           ${chatPaneHTML()}
         </section>
         <section id="hm-viewer-pane" class="card hm-viewer" style="--c:var(--violet)" tabindex="-1" hidden></section>
@@ -3265,9 +4040,23 @@ export function __init_hermes() {
     </div>`;
   };
 
-  // acompanha rolagem da lista de mensagens para mostrar/ocultar o botão "ir para o fim"
+  // busca no histórico (no cliente, sem acento/caixa)
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id === 'hm-hist-q') {
+      hm.histBusca = e.target.value;
+      const el = $('#hm-clist');
+      if (el) el.innerHTML = convListHTML();
+    }
+  });
+
+  // acompanha rolagem da lista de mensagens e do histórico
   document.addEventListener('scroll', e => {
-    if (e.target && e.target.id === 'hm-msgs') {
+    if (!e.target) return;
+    if (e.target.id === 'hm-clist') {
+      hm.histScroll = e.target.scrollTop;
+      return;
+    }
+    if (e.target.id === 'hm-msgs') {
       const box = e.target;
       const sameSize = lastBoxW > 0 && box.clientWidth === lastBoxW && box.clientHeight === lastBoxH;
       if (sameSize || lastBoxW === 0) {
@@ -3369,6 +4158,7 @@ export function __init_hermes() {
   addEventListener('hashchange', () => {
     if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
+      hmFetchOrq(false);
       hmStartPoll();
     } else {
       syncBoxMetrics(null);
@@ -3377,16 +4167,28 @@ export function __init_hermes() {
       pararAudioAtual();
       if (gravando()) pararGravacao(true);
       if (hmViewerIsOpen()) hmCloseViewer(true);
+      clearPendingAtts();
+      // trocar de rota pelo menu leva sempre para a Entrada ao voltar a #hermes
+      novaHmSess();
+      hm.tela = 'entrada';
+      hm.telaPilha = [];
+      hm.convId = null;
+      hm.ctlSel = null;
+      saveOpenConv(null);
+      limparModoEntrada({ manterManual: route() === 'hoje' });
     }
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) hmStopPoll();
-    else if (route() === 'hermes') {
+    if (document.hidden) {
+      hmStopPoll();
+      if (draftEntTimer) flushDraftEntrada();
+    } else if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
       voltouAoApp();
-    } else if (route() === 'hoje' && $('#hm-today-card')) hmTodayRefresh();
+    }
   });
+  addEventListener('pagehide', () => { if (draftEntTimer) flushDraftEntrada(); });
   // celular: app volta do segundo plano sem recarregar a página
   addEventListener('pageshow', e => { if (e.persisted && route() === 'hermes') voltouAoApp(); });
   // enquanto alguma conversa estiver trabalhando ou com fila, atualiza a lista (e a conversa aberta) de tempos em tempos
@@ -3398,15 +4200,4 @@ export function __init_hermes() {
     if (hm.convId && !hm.runs[hm.convId] && ((convById(hm.convId) || {}).trabalhando || (hm.fila[hm.convId] || []).length)) hmCheckResume(hm.convId);
   }, 15000);
   addEventListener('online', () => { for (const r of Object.values(hm.runs)) if (r.retomar) r.retomar(); });
-
-  // quando /api/me terminar na primeira abertura, atualiza o cartão na tela Hoje se necessário
-  if (MV.ready) {
-    MV.ready.then(m => {
-      if (route() !== 'hoje') return;
-      if (m && m.hermes === false) {
-        const card = $('#hm-today-card');
-        if (card) card.remove();
-      } else if (m && m.hermes !== false) hmTodayRefresh();
-    });
-  }
 }

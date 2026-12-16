@@ -43,13 +43,16 @@ const MODOS = {
   },
 };
 
+const DRAFT_CID = '__entrada__';
+
 const SVG = {
   smart: '<path d="M12 3.5l7 3v5.4c0 4.4-3 7.6-7 8.6-4-1-7-4.2-7-8.6V6.5z"/><path d="M9.2 12.2l2 2 3.8-4.2"/>',
   manual: '<path d="M12 3.5l7 3v5.4c0 4.4-3 7.6-7 8.6-4-1-7-4.2-7-8.6V6.5z"/><path d="M12 8.8v3.6M12 15.6h.01"/>',
   yolo: '<path d="M13 2.5L5.5 13h5.8L11 21.5 18.5 11h-5.8z"/>',
+  yoloShield: '<path d="M12 3.5l7 2.8v5.4c0 4.6-3 7.7-7 9.3-4-1.6-7-4.7-7-9.3V6.3z"/><path d="M12.8 8.2L9.8 12.6h2.6l-.8 3.6 3-4.4h-2.6z"/>',
   warn: '<path d="M12 4L3.5 19h17z"/><path d="M12 10v4.2M12 17h.01"/>',
 };
-const ecSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[k] || SVG.smart}</svg>`;
+export const ecSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[k] || SVG.smart}</svg>`;
 
 /* ---------- estado local (somente em memória; YOLO nunca persiste nem herda) ---------- */
 const modoPorConv = new Map();
@@ -62,7 +65,9 @@ let host = {
   openConv: async () => {},
   preserveDraft: () => {},
   getConvTitle: () => '',
+  patchModelChip: () => {},
 };
+const activeCid = () => host.getConvId() || DRAFT_CID;
 
 let yoloPendenteConfirmacao = false;
 let pendingManualSend = null;
@@ -216,10 +221,30 @@ function fmtPushErr(e) {
 
 /* ---------- modos locais por conversa ---------- */
 export function getModoConversa(cid) {
-  if (!cid) return 'smart';
-  const m = modoPorConv.get(cid) || 'smart';
-  if (m === 'yolo' && !yoloConfirmadoPorConv.has(cid)) return 'smart';
+  const key = cid || DRAFT_CID;
+  const m = modoPorConv.get(key) || 'smart';
+  if (m === 'yolo' && !yoloConfirmadoPorConv.has(key)) return 'smart';
   return m === 'manual' || m === 'yolo' ? m : 'smart';
+}
+
+export function transferirModoEntrada(newCid) {
+  if (!newCid) return;
+  const m = modoPorConv.get(DRAFT_CID);
+  const conf = yoloConfirmadoPorConv.has(DRAFT_CID);
+  modoPorConv.delete(DRAFT_CID);
+  yoloConfirmadoPorConv.delete(DRAFT_CID);
+  if (m === 'manual') {
+    modoPorConv.set(newCid, 'manual');
+  } else if (m === 'yolo' && conf) {
+    modoPorConv.set(newCid, 'yolo');
+    yoloConfirmadoPorConv.add(newCid);
+  }
+}
+
+export function limparModoEntrada(opts = {}) {
+  yoloConfirmadoPorConv.delete(DRAFT_CID);
+  if (opts.manterManual && modoPorConv.get(DRAFT_CID) === 'manual') return;
+  modoPorConv.delete(DRAFT_CID);
 }
 
 export function runEmYolo(cid, activeRun) {
@@ -300,9 +325,9 @@ export function permissaoBotaoHTML(cid, activeRun) {
 }
 
 export function modoFaixaHTML(cid, activeRun) {
-  if (!cid) return '';
-  const modo = getModoConversa(cid);
-  const liveYolo = runEmYolo(cid, activeRun);
+  const key = cid || DRAFT_CID;
+  const modo = getModoConversa(key);
+  const liveYolo = cid ? runEmYolo(cid, activeRun) : false;
   if (modo === 'yolo') {
     return `<div class="ec-yolo-bar" role="status" aria-live="polite">
       <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
@@ -326,18 +351,22 @@ export function modoFaixaHTML(cid, activeRun) {
 }
 
 export function patchControlesComposerDOM() {
-  if (route() !== 'hermes') return;
+  const r = route();
+  if (r !== 'hermes') {
+    if (r === 'hoje' && typeof host.patchModelChip === 'function') host.patchModelChip();
+    return;
+  }
   const cid = host.getConvId();
-  if (!cid) return;
-  const run = host.getActiveRun(cid);
+  const run = cid ? host.getActiveRun(cid) : null;
   const btn = $('#hm-permissao');
-  if (btn) {
+  if (btn && cid) {
     const tmp = document.createElement('div');
     tmp.innerHTML = permissaoBotaoHTML(cid, run);
     if (tmp.firstElementChild) btn.replaceWith(tmp.firstElementChild);
   }
   const slot = $('#hm-modo-slot');
   if (slot) slot.innerHTML = modoFaixaHTML(cid, run);
+  if (typeof host.patchModelChip === 'function') host.patchModelChip();
 }
 
 /* ---------- folha "Permissões e avisos" ---------- */
@@ -448,14 +477,118 @@ function permSheetBodyHTML() {
     <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`;
 }
 
+export function permissaoSecaoHTML() {
+  const cid = activeCid();
+  const realCid = host.getConvId();
+  const run = realCid ? host.getActiveRun(realCid) : null;
+  const modo = getModoConversa(cid);
+  const liveYolo = realCid ? runEmYolo(realCid, run) : false;
+  const ativoInfo = MODOS[modo] || MODOS.smart;
+
+  const itens = [
+    { id: 'smart', icKey: 'smart', etq: 'Padrão', etqCls: 'hm-etq-azul' },
+    { id: 'manual', icKey: 'manual', etq: '', etqCls: '' },
+    { id: 'yolo', icKey: 'yoloShield', etq: 'Só a próxima resposta', etqCls: 'hm-etq-alerta' },
+  ].map(it => {
+    const m = MODOS[it.id];
+    const on = modo === it.id;
+    const pend = it.id === 'yolo' && yoloPendenteConfirmacao && !on;
+    return `<button type="button" class="hm-perm-linha${on ? ' selecionado' : ''}${it.id === 'yolo' ? ' alerta' : ''}${pend ? ' is-pending' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetmodo" data-val="${it.id}">
+      <span class="hm-perm-esq">
+        <span class="hm-perm-ic" aria-hidden="true">${ecSvg(it.icKey)}</span>
+        <span class="hm-perm-nome">${esc(m.nome)}</span>
+        ${it.etq ? `<span class="hm-etiqueta ${it.etqCls}">${esc(it.etq)}</span>` : ''}
+      </span>
+      <span class="hm-radio-circ${on ? ' ativo' : ''}" aria-hidden="true"></span>
+    </button>`;
+  }).join('');
+
+  return `
+    <h3 class="hm-sec-rotulo">Permissão</h3>
+    ${liveYolo ? `<div class="ec-yolo-live-box" role="status">
+      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
+      <span>A resposta em andamento está rodando em <b>YOLO</b>. Você pode interrompê-la pelo botão Parar.</span>
+    </div>` : ''}
+    <div class="hm-perm-lista" role="radiogroup" aria-label="Nível de permissão">
+      ${itens}
+    </div>
+    <p class="hm-perm-nota">${esc(ativoInfo.desc)}</p>
+    ${yoloPendenteConfirmacao && modo !== 'yolo' ? `<div id="ec-yolo-box" class="ec-yolo-confirm" role="region" aria-labelledby="ec-yolo-h">
+      <p id="ec-yolo-h" class="ec-yolo-confirm-h">${ecSvg('warn')}<span>Confirmar risco do modo YOLO?</span></p>
+      <ul class="ec-yolo-list">
+        <li>Vale <b>somente para a próxima resposta</b> desta conversa e volta para Inteligente assim que enviar.</li>
+        <li>Após o envio, fechar o app não interrompe as aprovações.</li>
+        <li>Pode executar comandos e alterar arquivos sem perguntar. A verificação ocorre a cada minuto, por até 2 h.</li>
+        <li>Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças.</li>
+        <li>Você pode parar a execução. Ações já autorizadas não são desfeitas.</li>
+      </ul>
+      <div class="ec-yolo-acts">
+        <button type="button" class="btn sm" data-act="hmyolocancel">Cancelar</button>
+        <button type="button" id="ec-yolo-confirm" class="btn sm ec-yolo-go" data-act="hmyoloconfirm">Confirmar YOLO</button>
+      </div>
+    </div>` : ''}
+    ${modo === 'yolo' ? `<div class="ec-yolo-live-box" role="status">
+      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
+      <span>YOLO confirmado para a próxima mensagem. <button type="button" class="btn sm mt-2" data-act="hmyoloff">Voltar para Inteligente</button></span>
+    </div>` : ''}`;
+}
+
+export function avisosSecaoHTML() {
+  const pInfo = estadoPushTexto();
+  return `<div class="ec-push-card">
+    <button type="button" id="hm-avisos" class="hm-switch ec-push-sw" role="switch" aria-checked="${pushState.ativo ? 'true' : 'false'}" data-act="hmavisos"${pInfo.dis || pushState.busy ? ' disabled' : ''}>
+      <span class="ec-push-txt">
+        <span class="ec-push-title">Avisos no celular</span>
+        <span class="ec-push-sub${pInfo.subCls ? ' ' + pInfo.subCls : ''}">${esc(pInfo.sub)}</span>
+      </span>
+      <span class="hm-switch-k" aria-hidden="true"></span>
+    </button>
+    <p class="ec-push-help">${esc(pInfo.help)}</p>
+    ${pushState.erro ? `<p id="ec-push-msg" class="ec-push-err" role="alert">${esc(pushState.erro)}</p>` : ''}
+  </div>`;
+}
+
+export function prepararPushParaFolha() {
+  pushState.erro = '';
+  if (!pushState.busy) {
+    const st = estadoLocalPushSync();
+    if (st !== 'ativo') pushState.ativo = false;
+    if (st !== 'inativo' || pushState.status !== 'nao_configurado') pushState.status = st;
+  }
+  sincronizarEstadoPush(true);
+}
+
+export function resetYoloPendente() {
+  yoloPendenteConfirmacao = false;
+}
+
 function patchPermSheetDOM() {
   const body = $('#ec-sheet-body');
-  if (!body) return;
-  const ativo = body.contains(document.activeElement) ? document.activeElement : null;
-  body.innerHTML = permSheetBodyHTML();
-  if (ativo) {
-    const novo = [...body.querySelectorAll('button')].find(b => b.dataset.act === ativo.dataset.act && b.dataset.val === ativo.dataset.val);
-    novo?.focus({ preventScroll: true });
+  if (body) {
+    const ativo = body.contains(document.activeElement) ? document.activeElement : null;
+    body.innerHTML = permSheetBodyHTML();
+    if (ativo) {
+      const novo = [...body.querySelectorAll('button')].find(b => b.dataset.act === ativo.dataset.act && b.dataset.val === ativo.dataset.val);
+      novo?.focus({ preventScroll: true });
+    }
+  }
+  const modPerm = $('#hm-models-perm');
+  if (modPerm) {
+    const ativo = modPerm.contains(document.activeElement) ? document.activeElement : null;
+    modPerm.innerHTML = permissaoSecaoHTML();
+    if (ativo) {
+      const novo = [...modPerm.querySelectorAll('button')].find(b => b.dataset.act === ativo.dataset.act && b.dataset.val === ativo.dataset.val);
+      novo?.focus({ preventScroll: true });
+    }
+  }
+  const ajAvisos = $('#hm-ajustes-avisos');
+  if (ajAvisos) {
+    const ativo = ajAvisos.contains(document.activeElement) ? document.activeElement : null;
+    ajAvisos.innerHTML = avisosSecaoHTML();
+    if (ativo && ativo.id === 'hm-avisos') {
+      const novo = $('#hm-avisos');
+      novo?.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -472,8 +605,7 @@ export function hmOpenPermSheet() {
 }
 
 export function hmSetModo(val) {
-  const cid = host.getConvId();
-  if (!cid) return;
+  const cid = activeCid();
   if (val === 'smart' || val === 'manual') {
     yoloPendenteConfirmacao = false;
     yoloConfirmadoPorConv.delete(cid);
@@ -499,15 +631,14 @@ export function hmSetModo(val) {
 }
 
 export function hmConfirmarYolo() {
-  const cid = host.getConvId();
-  if (!cid || !yoloPendenteConfirmacao) return;
+  const cid = activeCid();
+  if (!yoloPendenteConfirmacao) return;
   yoloPendenteConfirmacao = false;
   modoPorConv.set(cid, 'yolo');
   yoloConfirmadoPorConv.add(cid);
   buzz(8);
   patchPermSheetDOM();
   patchControlesComposerDOM();
-
 }
 
 export function hmCancelarYolo() {
@@ -516,12 +647,10 @@ export function hmCancelarYolo() {
 }
 
 export function hmDesativarYolo() {
-  const cid = host.getConvId();
-  if (!cid) return;
+  const cid = activeCid();
   yoloPendenteConfirmacao = false;
   consumirYoloConversa(cid);
   buzz(5);
-
 }
 
 /* ---------- confirmação de envio no modo Perguntar (sem perder rascunho/anexos) ---------- */
@@ -957,7 +1086,7 @@ export function initEstelaControles(callbacks) {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && $('#ec-sheet-body')) {
+    if (!document.hidden && ($('#ec-sheet-body') || $('#hm-ajustes-avisos'))) {
       sincronizarEstadoPush(true);
     }
   });

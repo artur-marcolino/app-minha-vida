@@ -9,11 +9,11 @@ let failures=[];const check=(cond,s)=>{if(!cond) failures.push(s)};
 try{
  await send('Network.setBypassServiceWorker',{bypass:true});await send('Network.setCacheDisabled',{cacheDisabled:true});
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`if(location.origin===${JSON.stringify(host)}){const m=${JSON.stringify(mock)},f=window.fetch.bind(window);window.fetch=async(r,o)=>{const p=new URL(r.url||r,location.href).pathname;return m[p]?Response.json(m[p]):p.startsWith('/api/')?Response.json({},{status:404}):f(r,o)};localStorage.setItem('mv.hermes.conv','${id}');}`});
- await c.size(390,844,true,2);await c.go(host+'/?teste=estela&t='+Date.now()+'#hermes');await sleep(500);
+ await c.size(390,844,true,2);await c.go(host+'/?teste=estela&t='+Date.now()+'#hermes');await send('Page.reload',{ignoreCache:true});await sleep(1100);
  console.log('CSS',await js(`Array.from(document.styleSheets,s=>s.href)`));
  for(let i=0;i<50&&!await js(`!!document.querySelector('#hm-input')`);i++){if(await js(`!!document.querySelector('[data-act=hmopen]')`))await c.click('[data-act=hmopen]');await sleep(150)}
  assert(await js(`!!document.querySelector('#hm-input')`),'não abriu o chat');
- check(await js(`!!document.querySelector('#hm-permissao')`),'controle de permissão');
+ check(await js(`!!document.querySelector('#hm-model-chip')`),'chip de modelo (permissões ficam dentro dele)');
  const clear=async()=>{await js(`document.querySelector('#hm-input').focus();document.querySelector('#hm-input').select();document.execCommand('delete')`);await sleep(150)};
  const text='Estela, quero organizar a semana. Avalie os compromissos e as tarefas por prioridade. Depois me diga quando posso estudar.';
  for(const [w,h] of [[390,844],[360,640],[1366,850]]){
@@ -27,7 +27,7 @@ try{
  }
  await c.size(390,844,true,2);await js(`location.hash='hoje'`);await sleep(450);
  check(await js(`document.title.includes('Estela')`),'nome Estela');check(await js(`!!document.querySelector('#estela-nav a[href="#hermes"]')`),'navegação móvel');
- check(await js(`!!document.querySelector('#main img[src*="estela-"]')`),'retrato em Hoje');
+ check(await js(`!document.querySelector('#main img[src*="estela-"], #estela-nav img[src*="estela-"]') && document.querySelectorAll('#main .hj-atalhos .hj-atalho').length===6`),'Hoje com 6 atalhos e sem retrato');
  check(await js(`['light','dark'].includes(document.documentElement.dataset.theme)`),'tema resolvido');
  console.log('Erros',c.logs.slice(0,2));assert.deepEqual(failures,[]);
 }finally{c.close()}
