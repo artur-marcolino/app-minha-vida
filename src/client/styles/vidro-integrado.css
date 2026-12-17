@@ -1,0 +1,187 @@
+/* Topo, base e barra de conversa integrados (estilo iOS): nada de faixas coladas.
+   - A arte do topo (Hoje e Estela) sangra até a borda de cima e some aos poucos, sem retângulo.
+   - Com papel de parede, a arte do topo sai: o próprio papel é a arte.
+   - Na base, o véu sólido vira uma borda de rolagem suave (desfoque que some), e a barra é uma cápsula de vidro.
+   - Na conversa, o topo e a barra de escrever flutuam sobre as mensagens, que passam por baixo do vidro. */
+
+/* ---------- Papel de parede: Eldreda ---------- */
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"] body::before { background-position: center, 47% 24%; }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(5, 8, 17, .62); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(5, 8, 17, .5); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(5, 8, 17, .76); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(240, 245, 252, .7); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(240, 245, 252, .56); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(240, 245, 252, .84); }
+
+/* Opções do papel em Aparência e ajustes */
+.mv-papel-ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mv-papel-op {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-height: 44px; padding: 6px 4px 4px; border: 0; border-radius: 16px;
+  background: transparent; color: var(--c-texto2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.mv-papel-mini {
+  width: 100%; max-width: 76px; aspect-ratio: 9 / 16; border-radius: 14px;
+  border: 1px solid var(--v-borda, rgba(219, 244, 251, .12));
+  background: var(--c-fundo, #050811) center / cover no-repeat;
+  display: flex; align-items: center; justify-content: center;
+  transition: box-shadow var(--v-dur, 220ms) var(--v-ease, ease);
+}
+.mv-papel-mini.eldreda { background-image: url('/estela-arte/eldreda-fundo-mini.webp'); background-position: 47% 24%; }
+.mv-papel-mini.meu { background-image: var(--mv-papel-meu); }
+.mv-papel-mini.mais svg { stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; }
+.mv-papel-op[aria-pressed="true"] { color: var(--c-texto); font-weight: 600; }
+.mv-papel-op[aria-pressed="true"] .mv-papel-mini { box-shadow: 0 0 0 2px var(--c-fundo, #050811), 0 0 0 4px #2346af; }
+.mv-papel-op:focus-visible { outline: 2px solid var(--v-gelo, #80cbeb); outline-offset: 2px; }
+
+/* ---------- Arte do topo integrada (Hoje) ---------- */
+html[data-pele="vidro"] .limpo-hoje .hj-faixa { overflow: visible; }
+html[data-pele="vidro"] .limpo-hoje .hj-faixa::before {
+  inset: calc(-56px - var(--sat, 0px)) 0 -28px 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 52%, rgba(0, 0, 0, .55) 76%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 52%, rgba(0, 0, 0, .55) 76%, transparent 100%);
+}
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .limpo-hoje .hj-faixa::before { inset: 0 0 -28px 0; }
+}
+
+/* ---------- Arte do topo integrada (Entrada da Estela): passa para trás do topo e do conteúdo ---------- */
+html[data-pele="vidro"] .hm-entrada::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: calc(var(--sat, 0px) + 330px);
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--hm-scrim-a) 0%, var(--hm-scrim-b) 44%, var(--hm-scrim-c) 82%, transparent 100%),
+    linear-gradient(color-mix(in srgb, var(--c-fundo) 26%, transparent), color-mix(in srgb, var(--c-fundo) 26%, transparent)),
+    var(--hm-arte-faixa) 78% 26% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, .5) 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, .5) 74%, transparent 100%);
+}
+html[data-pele="vidro"][data-theme="light"] .hm-entrada::before {
+  background:
+    linear-gradient(90deg, var(--hm-scrim-a) 0%, var(--hm-scrim-b) 44%, var(--hm-scrim-c) 82%, transparent 100%),
+    linear-gradient(color-mix(in srgb, var(--c-fundo) 45%, transparent), color-mix(in srgb, var(--c-fundo) 45%, transparent)),
+    var(--hm-arte-faixa) 78% 26% / cover no-repeat;
+}
+html[data-pele="vidro"] .hm-entrada > * { position: relative; z-index: 1; }
+html[data-pele="vidro"] .hm-faixa::before,
+html[data-pele="vidro"] .hm-faixa::after { content: none; }
+@media (min-width: 761px) {
+  html[data-pele="vidro"] .hm-entrada::before { background-position: 0 0, 0 0, 72% 24%; }
+}
+
+/* Com papel de parede, a arte do topo sai (o papel já é a arte) e o texto ganha uma sombra leve */
+html[data-pele="vidro"].tem-papel .limpo-hoje .hj-faixa::before,
+html[data-pele="vidro"].tem-papel .hm-entrada::before { content: none; }
+html[data-pele="vidro"].tem-papel :is(.hj-saudacao, .hm-saudacao) { text-shadow: 0 1px 14px rgba(2, 4, 12, .45); }
+html[data-pele="vidro"][data-theme="light"].tem-papel :is(.hj-saudacao, .hm-saudacao) { text-shadow: 0 1px 14px rgba(255, 255, 255, .6); }
+/* no computador a faixa do Hoje era um cartão com borda; com papel, só o texto */
+html[data-pele="vidro"].tem-papel .limpo-hoje .hj-faixa { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- Base: borda de rolagem suave no lugar do véu sólido ---------- */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] .app::after {
+    background: linear-gradient(to top, color-mix(in srgb, var(--c-fundo) 62%, transparent) 0%, color-mix(in srgb, var(--c-fundo) 30%, transparent) 45%, transparent 100%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  }
+  html[data-pele="vidro"].tem-papel .app::after {
+    background: linear-gradient(to top, var(--mv-veu) 0%, transparent 100%);
+  }
+  /* cápsula de vidro de verdade: pílula inteira, mais transparente, luz na borda */
+  html[data-pele="vidro"] .estela-nav { border-radius: 999px; }
+  html[data-pele="vidro"] .es-nav-ind { border-radius: 999px; }
+  html[data-pele="vidro"] .es-ni { border-radius: 999px; }
+}
+@media (max-width: 760px) and (not (prefers-reduced-transparency: reduce)) {
+  html[data-pele="vidro"] .estela-nav { background-color: rgba(7, 12, 26, .58); }
+  html[data-pele="vidro"][data-theme="light"] .estela-nav { background-color: rgba(248, 251, 255, .62); }
+}
+
+/* ---------- Conversa: topo e barra de escrever flutuando sobre as mensagens ---------- */
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) { position: relative; }
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) > .hm-chead {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  border-bottom: 0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--c-fundo) 90%, transparent) 0%,
+    color-mix(in srgb, var(--c-fundo) 62%, transparent) 70%,
+    transparent 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  height: calc(68px + var(--sat, 0px));
+  padding-bottom: 12px;
+  z-index: 4;
+}
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) > .hm-chead::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+}
+html[data-pele="vidro"].tem-papel .hm-chat:has(> .hm-conv-rodape) > .hm-chead {
+  background: linear-gradient(180deg, var(--mv-veu) 0%, color-mix(in srgb, var(--mv-veu) 50%, transparent) 70%, transparent 100%);
+}
+/* botões do topo da conversa em círculos de vidro, como os das outras telas */
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) > .hm-chead .hm-tb-ico {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  border-radius: 999px;
+  background: var(--v-painel);
+  -webkit-backdrop-filter: var(--v-vidro-blur);
+  backdrop-filter: var(--v-vidro-blur);
+  border: 1px solid var(--v-borda);
+  border-top-color: var(--v-borda-topo);
+  box-shadow: var(--mv-borda-luz, none), 0 6px 18px rgba(2, 4, 12, .28);
+  margin: 0 2px;
+}
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) > .hm-chead > h1.hm-ctitle.hm-ctitle { margin: 0 8px; }
+
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) .hm-msgs {
+  padding-top: calc(var(--sat, 0px) + 76px);
+  padding-bottom: calc(var(--mv-rodape-h, 112px) + 18px);
+  scroll-padding-top: calc(var(--sat, 0px) + 76px);
+  scroll-padding-bottom: calc(var(--mv-rodape-h, 112px) + 18px);
+}
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) .hm-msgs-wrap::after { content: none; }
+html[data-pele="vidro"] .hm-chat:has(> .hm-conv-rodape) .hm-scroll-btn { bottom: calc(var(--mv-rodape-h, 112px) + 12px); }
+
+html[data-pele="vidro"] .hm-foot.hm-conv-rodape {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 18px max(12px, calc((100% - 720px) / 2)) calc(12px + var(--sab, 0px));
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--c-fundo) 42%, transparent) 60%, color-mix(in srgb, var(--c-fundo) 60%, transparent) 100%);
+  pointer-events: none;
+  z-index: 4;
+}
+html[data-pele="vidro"].tem-papel .hm-foot.hm-conv-rodape {
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--mv-veu) 60%, transparent) 100%);
+}
+html[data-pele="vidro"] .hm-foot.hm-conv-rodape > * { pointer-events: auto; }
+html[data-pele="vidro"] .hm-foot.hm-conv-rodape > :empty { display: none; }
+
+/* A barra de escrever é uma cápsula de vidro solta, com sombra, em todas as telas */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] .hm-barra.hm-comp.hm-composer {
+    border-radius: 26px;
+    background-color: color-mix(in srgb, var(--c-fundo) 58%, transparent);
+    background-image: var(--mv-brilho, none);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
+    box-shadow: var(--mv-borda-luz, none), 0 14px 36px rgba(2, 4, 12, .5), 0 2px 8px rgba(2, 4, 12, .3);
+  }
+  html[data-pele="vidro"][data-theme="light"] .hm-barra.hm-comp.hm-composer {
+    background-color: rgba(255, 255, 255, .66);
+    box-shadow: var(--mv-borda-luz, none), 0 14px 36px rgba(15, 28, 55, .16), 0 2px 8px rgba(15, 28, 55, .08);
+  }
+}

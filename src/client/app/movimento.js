@@ -194,3 +194,23 @@ if (camada) {
     tinha = tem;
   }).observe(camada, { childList: true });
 }
+
+/* ---------- conversa: altura da barra de escrever flutuante ---------- */
+// As mensagens passam por baixo da barra; o espaço no fim da lista acompanha a altura real dela
+// (anexos, aprovação pendente, fila e teclado mudam a altura).
+let rodapeVisto = null;
+const medidor = typeof ResizeObserver === 'function' ? new ResizeObserver(ents => {
+  for (const e of ents) {
+    const chat = e.target.closest('.hm-chat');
+    if (chat) chat.style.setProperty('--mv-rodape-h', Math.ceil(e.target.getBoundingClientRect().height) + 'px');
+  }
+}) : null;
+function vigiarRodape() {
+  const r = document.querySelector('#main .hm-chat > .hm-conv-rodape');
+  if (r === rodapeVisto || !medidor) return;
+  if (rodapeVisto) medidor.unobserve(rodapeVisto);
+  rodapeVisto = r;
+  if (r) medidor.observe(r);
+}
+const principal = document.getElementById('main');
+if (principal) new MutationObserver(() => vigiarRodape()).observe(principal, { childList: true, subtree: true });

@@ -1,13 +1,21 @@
-// Papel de parede (aparência): uma imagem do dono atrás de todo o app, com o vidro na frente.
-// Fica só neste aparelho (IndexedDB), reduzida para no máximo 1600 px e JPEG, e nunca vai para o servidor.
+// Papel de parede (aparência): uma imagem atrás de todo o app, com o vidro na frente (como no iPhone).
+// Opções: nenhum, a arte da Eldreda (vem com o app) ou uma imagem do dono.
+// A imagem do dono fica só neste aparelho (IndexedDB), reduzida para no máximo 1600 px e JPEG, e nunca vai para o servidor.
 import { esc } from './base.js';
 
 const DB = 'estela-papel', LOJA = 'papel', CHAVE = 'atual', PREF = 'mv.papel';
+const ELDREDA = '/estela-arte/eldreda-fundo.webp';
 const NIVEIS = [['pouco', 'Pouco'], ['medio', 'Médio'], ['muito', 'Muito']];
-let urlAtual = null;
+let urlAtual = null, urlMeu = null;
 
-function pref() { try { return JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch (e) { return {}; } }
-function salvarPref(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { } }
+function pref() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch (e) { p = {}; }
+  // versão anterior: { on: true } era sempre a imagem do dono
+  if (!p.fonte) p.fonte = p.on ? 'proprio' : 'nenhum';
+  return p;
+}
+function salvarPref(p) { try { localStorage.setItem(PREF, JSON.stringify({ ...p, on: p.fonte !== 'nenhum' })); } catch (e) { } }
 
 function abrir() {
   return new Promise((res, rej) => {
@@ -54,39 +62,70 @@ function paraJpeg(fonte, w, h, desfoque = 0) {
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('sem imagem')), 'image/jpeg', 0.86));
 }
 // Versão desfocada feita uma vez no canvas (menor, 900 px): no CSS o filter custaria a cada quadro.
-async function desfocada() {
-  const pronta = await op('readonly', s => s.get(CHAVE + '-desfoque')).catch(() => null);
+async function desfocada(chave, origem) {
+  const pronta = await op('readonly', s => s.get(chave + '-desfoque')).catch(() => null);
   if (pronta) return pronta;
-  const orig = await ler(); if (!orig) return null;
+  const orig = await origem(); if (!orig) return null;
   const bmp = await createImageBitmap(orig);
   const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
   const b = await paraJpeg(bmp, Math.round(bmp.width * k), Math.round(bmp.height * k), 14);
-  await op('readwrite', s => s.put(b, CHAVE + '-desfoque')).catch(() => { });
+  await op('readwrite', s => s.put(b, chave + '-desfoque')).catch(() => { });
   return b;
+}
+const eldredaBlob = async () => { const r = await fetch(ELDREDA); if (!r.ok) throw new Error('sem arte'); return r.blob(); };
+
+function usarUrl(url, objeto) {
+  const raiz = document.documentElement;
+  if (urlAtual) { URL.revokeObjectURL(urlAtual); urlAtual = null; }
+  if (objeto) urlAtual = url;
+  raiz.style.setProperty('--mv-papel', `url("${url}")`);
+  raiz.classList.add('tem-papel');
+}
+async function previaMinha() {
+  const b = await ler();
+  if (urlMeu) { URL.revokeObjectURL(urlMeu); urlMeu = null; }
+  if (b) { urlMeu = URL.createObjectURL(b); document.documentElement.style.setProperty('--mv-papel-meu', `url("${urlMeu}")`); }
+  else document.documentElement.style.removeProperty('--mv-papel-meu');
+  return !!b;
 }
 
 export async function aplicarPapel() {
   const p = pref(), raiz = document.documentElement;
   raiz.dataset.papelNivel = NIVEIS.some(n => n[0] === p.escuro) ? p.escuro : 'medio';
-  const b = p.on ? (p.desfoque ? (await desfocada().catch(() => null)) || await ler() : await ler()) : null;
+  raiz.dataset.papelFonte = p.fonte;
+  if (p.fonte === 'eldreda') {
+    if (p.desfoque) {
+      const b = await desfocada('eldreda', eldredaBlob).catch(() => null);
+      if (b) { usarUrl(URL.createObjectURL(b), true); return true; }
+    }
+    usarUrl(ELDREDA, false);
+    return true;
+  }
+  if (p.fonte === 'proprio') {
+    const b = p.desfoque ? (await desfocada(CHAVE, ler).catch(() => null)) || await ler() : await ler();
+    if (b) { usarUrl(URL.createObjectURL(b), true); return true; }
+  }
   if (urlAtual) { URL.revokeObjectURL(urlAtual); urlAtual = null; }
-  if (!b) { raiz.classList.remove('tem-papel'); raiz.style.removeProperty('--mv-papel'); return false; }
-  urlAtual = URL.createObjectURL(b);
-  raiz.style.setProperty('--mv-papel', `url("${urlAtual}")`);
-  raiz.classList.add('tem-papel');
-  return true;
+  raiz.classList.remove('tem-papel'); raiz.style.removeProperty('--mv-papel');
+  raiz.dataset.papelFonte = 'nenhum';
+  return false;
 }
 
+let temMinha = false;
 export function papelControlesHTML() {
-  const p = pref(), tem = document.documentElement.classList.contains('tem-papel');
+  const p = pref(), ativo = document.documentElement.classList.contains('tem-papel') ? p.fonte : 'nenhum';
   const esc2 = p.escuro || 'medio';
+  const opcao = (v, rot, cls) => `<button type="button" class="mv-papel-op" data-papel-fonte="${v}" aria-pressed="${ativo === v}"><span class="mv-papel-mini ${cls}" aria-hidden="true"></span><span class="mv-papel-rot">${esc(rot)}</span></button>`;
   return `<div class="mv-papel" id="mv-papel">
-  <div class="mv-papel-topo">
-   <span class="mv-papel-prev${tem ? ' tem' : ''}" aria-hidden="true"></span>
-   <div class="mv-papel-txt"><b>Papel de parede</b><p class="meta mt-1">${tem ? 'Sua imagem fica atrás do app, com o vidro na frente. Só neste aparelho.' : 'Escolha uma imagem para ficar atrás do app, com o vidro na frente.'}</p></div>
+  <div class="mv-papel-txt"><b>Papel de parede</b><p class="meta mt-1">A imagem fica atrás do app inteiro, com o vidro na frente.</p></div>
+  <div class="mv-papel-ops" role="group" aria-label="Papel de parede">
+   ${opcao('nenhum', 'Nenhum', 'nenhum')}
+   ${opcao('eldreda', 'Eldreda', 'eldreda')}
+   ${temMinha ? opcao('proprio', 'Sua imagem', 'meu') : `<label class="mv-papel-op" for="mpapel"><span class="mv-papel-mini mais" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v14M5 12h14"/></svg></span><span class="mv-papel-rot">Sua imagem</span></label>`}
   </div>
-  <div class="btns"><label class="btn sm" for="mpapel">${tem ? 'Trocar imagem' : 'Escolher imagem'}</label><input type="file" id="mpapel" class="sr-only" accept="image/png,image/jpeg,image/webp">${tem ? '<button type="button" class="btn sm" data-papel="remover">Remover</button>' : ''}</div>
-  ${tem ? `<div class="es-tema-row"><span class="es-tema-lbl" id="mv-papel-esc">Escurecer</span><div class="es-tema-seg" role="group" aria-labelledby="mv-papel-esc">${NIVEIS.map(([v, l]) => `<button type="button" class="es-tema-btn" data-papel-escuro="${v}" aria-pressed="${esc2 === v}">${esc(l)}</button>`).join('')}</div></div>
+  <input type="file" id="mpapel" class="sr-only" accept="image/png,image/jpeg,image/webp">
+  ${temMinha ? `<div class="btns"><label class="btn sm" for="mpapel">Escolher outra imagem</label><button type="button" class="btn sm" data-papel="remover">Apagar a minha</button></div>` : ''}
+  ${ativo !== 'nenhum' ? `<div class="es-tema-row"><span class="es-tema-lbl" id="mv-papel-esc">Escurecer</span><div class="es-tema-seg" role="group" aria-labelledby="mv-papel-esc">${NIVEIS.map(([v, l]) => `<button type="button" class="es-tema-btn" data-papel-escuro="${v}" aria-pressed="${esc2 === v}">${esc(l)}</button>`).join('')}</div></div>
   <div class="es-tema-row"><span class="es-tema-lbl" id="mv-papel-des">Desfocar</span><div class="es-tema-seg" role="group" aria-labelledby="mv-papel-des"><button type="button" class="es-tema-btn" data-papel-desfoque="0" aria-pressed="${!p.desfoque}">Não</button><button type="button" class="es-tema-btn" data-papel-desfoque="1" aria-pressed="${!!p.desfoque}">Sim</button></div></div>` : ''}
  </div>`;
 }
@@ -99,17 +138,21 @@ document.addEventListener('change', async e => {
   try {
     const blob = await preparar(inp.files[0]);
     await op('readwrite', s => { s.delete(CHAVE + '-desfoque'); return s.put(blob, CHAVE); });
-    salvarPref({ ...pref(), on: true });
+    salvarPref({ ...pref(), fonte: 'proprio' });
+    temMinha = await previaMinha();
     await aplicarPapel();
     redesenhar();
   } catch (err) { aviso('Não consegui usar essa imagem. Tente outra (JPG, PNG ou WebP).'); }
   finally { inp.value = ''; }
 });
 document.addEventListener('click', async e => {
-  const b = e.target && e.target.closest && e.target.closest('#mv-papel [data-papel], #mv-papel [data-papel-escuro], #mv-papel [data-papel-desfoque]');
+  const b = e.target && e.target.closest && e.target.closest('#mv-papel [data-papel], #mv-papel [data-papel-fonte], #mv-papel [data-papel-escuro], #mv-papel [data-papel-desfoque]');
   if (!b) return;
   const p = pref();
-  if (b.dataset.papel === 'remover') { await apagar(); salvarPref({ ...p, on: false }); }
+  if (b.dataset.papel === 'remover') {
+    await apagar(); temMinha = await previaMinha();
+    salvarPref({ ...p, fonte: p.fonte === 'proprio' ? 'nenhum' : p.fonte });
+  } else if (b.dataset.papelFonte) salvarPref({ ...p, fonte: b.dataset.papelFonte });
   else if (b.dataset.papelEscuro) salvarPref({ ...p, escuro: b.dataset.papelEscuro });
   else if (b.dataset.papelDesfoque) salvarPref({ ...p, desfoque: b.dataset.papelDesfoque === '1' });
   await aplicarPapel();
@@ -117,3 +160,4 @@ document.addEventListener('click', async e => {
 });
 
 aplicarPapel();
+previaMinha().then(t => { temMinha = t; redesenhar(); });
