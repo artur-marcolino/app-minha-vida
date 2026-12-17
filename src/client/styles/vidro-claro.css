@@ -1,0 +1,88 @@
+/* Vidro claro (como o Liquid Glass do iPhone): sem véu branco leitoso.
+   O vidro não pinta cinza por cima; ele escurece e satura o que está atrás (as cores ficam vivas),
+   desfoca menos (a imagem continua reconhecível) e a borda tem um brilho forte, como uma lente de vidro.
+   Vem depois de vidro-lente.css. */
+
+/* A imagem aparece com as cores dela (quase sem véu): quem dá leitura é o vidro, não um filme cinza na tela toda */
+html[data-pele="vidro"].tem-papel[data-papel-fonte] { --mv-veu: rgba(4, 7, 16, .14); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte][data-papel-nivel="pouco"] { --mv-veu: rgba(4, 7, 16, 0); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte][data-papel-nivel="muito"] { --mv-veu: rgba(4, 7, 16, .36); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte] { --mv-veu: rgba(250, 252, 255, .1); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte][data-papel-nivel="pouco"] { --mv-veu: rgba(250, 252, 255, 0); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte][data-papel-nivel="muito"] { --mv-veu: rgba(250, 252, 255, .3); }
+
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"].tem-papel {
+    --pv-tinta: rgba(4, 8, 18, .1);
+    --pv-tinta-forte: rgba(4, 8, 18, .22);
+    --pv-blur: blur(12px) saturate(260%) brightness(.5);
+    --pv-borda: rgba(255, 255, 255, .1);
+    --pv-borda-topo: rgba(255, 255, 255, .2);
+    --pv-sombra: 0 12px 30px rgba(0, 0, 0, .28);
+    --v-vidro-dock: rgba(4, 8, 18, .1);
+    --mv-folha-vidro: rgba(8, 12, 26, .46);
+    --mv-brilho: linear-gradient(150deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 34%);
+    --mv-borda-luz:
+      inset 2px 2px 1px -1px rgba(255, 255, 255, .85),
+      inset -2px -2px 1px -1px rgba(255, 255, 255, .45),
+      inset 0 0 0 .5px rgba(255, 255, 255, .14),
+      inset 0 0 18px rgba(255, 255, 255, .06),
+      0 0 0 .5px rgba(0, 0, 0, .3);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel {
+    --pv-tinta: rgba(255, 255, 255, .16);
+    --pv-tinta-forte: rgba(255, 255, 255, .34);
+    --pv-blur: blur(14px) saturate(220%) brightness(1.12);
+    --pv-borda: rgba(255, 255, 255, .6);
+    --pv-borda-topo: rgba(255, 255, 255, .95);
+    --pv-sombra: 0 12px 30px rgba(15, 28, 55, .14);
+    --v-vidro-dock: rgba(255, 255, 255, .18);
+    --mv-folha-vidro: rgba(249, 251, 254, .5);
+    --mv-brilho: linear-gradient(150deg, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, 0) 40%);
+    --mv-borda-luz:
+      inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 1),
+      inset -1.5px -1.5px 0 -0.5px rgba(255, 255, 255, .75),
+      inset 0 0 0 .5px rgba(15, 28, 55, .05),
+      inset 0 0 14px rgba(255, 255, 255, .25);
+  }
+
+  /* barras com o vidro novo (sem a lente, em navegadores que não a têm) */
+  html[data-pele="vidro"].tem-papel .estela-nav,
+  html[data-pele="vidro"].tem-papel .hm-barra.hm-comp.hm-composer {
+    background-color: var(--v-vidro-dock);
+    -webkit-backdrop-filter: var(--pv-blur);
+    backdrop-filter: var(--pv-blur);
+  }
+
+  /* peças que flutuam com lente: desfoque pequeno, a lente entorta, o fundo escurece e satura */
+  html[data-pele="vidro"].tem-lente.tem-papel :is(.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho) {
+    -webkit-backdrop-filter: var(--mv-lente,) blur(6px) saturate(260%) brightness(.52);
+    backdrop-filter: var(--mv-lente,) blur(6px) saturate(260%) brightness(.52);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-lente.tem-papel :is(.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho) {
+    -webkit-backdrop-filter: var(--mv-lente,) blur(8px) saturate(220%) brightness(1.12);
+    backdrop-filter: var(--mv-lente,) blur(8px) saturate(220%) brightness(1.12);
+  }
+
+  /* botões dentro dos grupos: vidro mais fundo, não um bloco cinza */
+  html[data-pele="vidro"].tem-papel :is(.limpo-banner, .fin-sec, .trf-sec, .ag-semhora-sec) .btn:not(.pri):not(.primary) {
+    background-color: rgba(255, 255, 255, .06);
+    border-color: rgba(255, 255, 255, .16);
+    box-shadow: inset 1px 1px 0 -0.5px rgba(255, 255, 255, .4);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel :is(.limpo-banner, .fin-sec, .trf-sec, .ag-semhora-sec) .btn:not(.pri):not(.primary) {
+    background-color: rgba(255, 255, 255, .3);
+    border-color: rgba(255, 255, 255, .7);
+  }
+}
+
+/* atalhos da Hoje e botões redondos: a mesma borda de luz do vidro (a regra da Hoje apagava) */
+@media not (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"].tem-papel .limpo-hoje .hj-atalho,
+  html[data-pele="vidro"].tem-papel :is(.tb-btn:not(.tb-add), .hm-tb-ico, .trf-tb-btn, .fin-tb-btn, .estela-nav, .hm-barra.hm-comp.hm-composer) {
+    background-color: var(--pv-tinta);
+    background-image: var(--mv-brilho);
+    border: 1px solid var(--pv-borda);
+    box-shadow: var(--mv-borda-luz), var(--pv-sombra);
+  }
+}
