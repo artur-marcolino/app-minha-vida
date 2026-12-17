@@ -6,12 +6,12 @@
 
 /* ---------- Papel de parede: Eldreda ---------- */
 html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"] body::before { background-position: center, 47% 24%; }
-html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(5, 8, 17, .62); }
-html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(5, 8, 17, .5); }
-html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(5, 8, 17, .76); }
-html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(240, 245, 252, .7); }
-html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(240, 245, 252, .56); }
-html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(240, 245, 252, .84); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(5, 8, 17, .46); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(5, 8, 17, .32); }
+html[data-pele="vidro"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(5, 8, 17, .64); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"] { --mv-veu: rgba(240, 245, 252, .5); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="pouco"] { --mv-veu: rgba(240, 245, 252, .36); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-fonte="eldreda"][data-papel-nivel="muito"] { --mv-veu: rgba(240, 245, 252, .7); }
 
 /* Opções do papel em Aparência e ajustes */
 .mv-papel-ops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

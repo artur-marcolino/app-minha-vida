@@ -1,0 +1,138 @@
+/* Com papel de parede: vidro mais transparente que borra mais a imagem, e nenhum texto direto sobre o fundo.
+   - Painéis e cartões ficam mais claros (menos tinta) e com desfoque forte: a imagem aparece, borrada, através deles.
+   - Listas, linhas do tempo, saldos e respostas da Estela ganham um painel de vidro próprio (grupos, como no iOS).
+   - Rótulos soltos viram cápsulas de vidro; o topo de cada página fica sobre uma faixa de vidro que some para baixo.
+   Só vale com .tem-papel; sem papel de parede nada muda. */
+
+/* Véu sobre a imagem: mais leve, porque agora quem dá leitura é o vidro */
+html[data-pele="vidro"].tem-papel { --mv-veu: rgba(5, 8, 17, .44); }
+html[data-pele="vidro"].tem-papel[data-papel-nivel="pouco"] { --mv-veu: rgba(5, 8, 17, .3); }
+html[data-pele="vidro"].tem-papel[data-papel-nivel="muito"] { --mv-veu: rgba(5, 8, 17, .62); }
+html[data-pele="vidro"][data-theme="light"].tem-papel { --mv-veu: rgba(240, 245, 252, .48); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-nivel="pouco"] { --mv-veu: rgba(240, 245, 252, .34); }
+html[data-pele="vidro"][data-theme="light"].tem-papel[data-papel-nivel="muito"] { --mv-veu: rgba(240, 245, 252, .68); }
+
+@media not (prefers-reduced-transparency: reduce) {
+  /* ---------- Tinta do vidro: bem menos opaca, desfoque bem maior ---------- */
+  html[data-pele="vidro"].tem-papel {
+    --pv-tinta: rgba(16, 26, 54, .3);
+    --pv-tinta-forte: rgba(12, 20, 42, .46);
+    --pv-blur: blur(40px) saturate(190%);
+    --pv-borda: rgba(219, 244, 251, .16);
+    --pv-borda-topo: rgba(255, 255, 255, .26);
+    --pv-sombra: 0 10px 30px rgba(2, 4, 12, .22);
+
+    --v-painel: var(--pv-tinta);
+    --v-vidro: var(--pv-tinta);
+    --v-vidro-dock: rgba(10, 16, 34, .4);
+    --v-vidro-blur: var(--pv-blur);
+    --trf-painel: var(--pv-tinta); --trf-painel-hover: var(--pv-tinta-forte); --trf-blur: var(--pv-blur);
+    --nts-painel: var(--pv-tinta); --nts-painel-sutil: rgba(16, 26, 54, .22);
+    --est-painel: var(--pv-tinta); --est-painel-sutil: rgba(16, 26, 54, .22); --est-painel-hover: var(--pv-tinta-forte); --est-blur: var(--pv-blur);
+    --hm-vidro: var(--pv-tinta); --hm-vidro-forte: var(--pv-tinta-forte); --hm-vidro-hover: rgba(24, 40, 80, .44);
+    --mv-folha-vidro: rgba(10, 16, 34, .62);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel {
+    --pv-tinta: rgba(255, 255, 255, .4);
+    --pv-tinta-forte: rgba(255, 255, 255, .58);
+    --pv-blur: blur(40px) saturate(180%);
+    --pv-borda: rgba(255, 255, 255, .55);
+    --pv-borda-topo: rgba(255, 255, 255, .9);
+    --pv-sombra: 0 10px 30px rgba(15, 28, 55, .1);
+
+    --v-painel: var(--pv-tinta);
+    --v-vidro: var(--pv-tinta);
+    --v-vidro-dock: rgba(250, 252, 255, .46);
+    --v-vidro-blur: var(--pv-blur);
+    --trf-painel: var(--pv-tinta); --trf-painel-hover: var(--pv-tinta-forte); --trf-blur: var(--pv-blur);
+    --nts-painel: var(--pv-tinta); --nts-painel-sutil: rgba(255, 255, 255, .3);
+    --est-painel: var(--pv-tinta); --est-painel-sutil: rgba(255, 255, 255, .3); --est-painel-hover: var(--pv-tinta-forte); --est-blur: var(--pv-blur);
+    --hm-vidro: var(--pv-tinta); --hm-vidro-forte: var(--pv-tinta-forte); --hm-vidro-hover: rgba(255, 255, 255, .62);
+    --mv-folha-vidro: rgba(249, 251, 254, .64);
+  }
+
+  /* barra de baixo e barra de escrever também mais transparentes */
+  html[data-pele="vidro"].tem-papel .estela-nav { background-color: rgba(10, 16, 34, .38); -webkit-backdrop-filter: var(--pv-blur); backdrop-filter: var(--pv-blur); }
+  html[data-pele="vidro"][data-theme="light"].tem-papel .estela-nav { background-color: rgba(250, 252, 255, .46); }
+  html[data-pele="vidro"].tem-papel .hm-barra.hm-comp.hm-composer { background-color: rgba(10, 16, 34, .4); -webkit-backdrop-filter: var(--pv-blur); backdrop-filter: var(--pv-blur); }
+  html[data-pele="vidro"][data-theme="light"].tem-papel .hm-barra.hm-comp.hm-composer { background-color: rgba(255, 255, 255, .5); }
+
+  /* ---------- Faixa de vidro no topo: o título nunca fica direto sobre a imagem ---------- */
+  html[data-pele="vidro"].tem-papel body::after {
+    content: '';
+    position: fixed;
+    left: 0; right: 0; top: 0;
+    height: calc(var(--sat, 0px) + 118px);
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c-fundo) 30%, transparent), transparent);
+    -webkit-backdrop-filter: var(--pv-blur);
+    backdrop-filter: var(--pv-blur);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+  }
+
+  /* ---------- Grupos de vidro: tudo que tem texto fica dentro de um painel ---------- */
+  html[data-pele="vidro"].tem-papel :is(
+    .limpo-hoje .hj-faixa, .hm-faixa, .hm-ent-rec:not(:empty),
+    .ag-semana-faixa, .ag-semhora-sec, .ag-tl-secao,
+    .trf-sec, .nts-corpo, .hab-faixa-dias,
+    .fin-saldo-bloco, .fin-sec, .est-vazio-acoes,
+    .hm-msgs .hm-msg.bot
+  ) {
+    background-color: var(--pv-tinta);
+    background-image: var(--mv-brilho, none);
+    -webkit-backdrop-filter: var(--pv-blur);
+    backdrop-filter: var(--pv-blur);
+    border: 1px solid var(--pv-borda);
+    border-top-color: var(--pv-borda-topo);
+    border-radius: 24px;
+    box-shadow: var(--pv-sombra);
+  }
+
+  /* Rótulos soltos: cápsulas de vidro do tamanho do texto */
+  html[data-pele="vidro"].tem-papel :is(.hab-sec-cab, .hab-data-ttl, .fin-mes-seletor, .trf-conc-btn) {
+    width: fit-content;
+    max-width: 100%;
+    padding: 6px 14px;
+    min-height: 36px;
+    background-color: var(--pv-tinta);
+    -webkit-backdrop-filter: var(--pv-blur);
+    backdrop-filter: var(--pv-blur);
+    border: 1px solid var(--pv-borda);
+    border-top-color: var(--pv-borda-topo);
+    border-radius: 999px;
+    box-shadow: var(--pv-sombra);
+  }
+  html[data-pele="vidro"].tem-papel .fin-mes-seletor { margin-inline: auto; padding: 0 4px; min-height: 44px; }
+  html[data-pele="vidro"].tem-papel .trf-conc-btn { min-height: 44px; }
+}
+
+/* ---------- Medidas dos grupos (valem com e sem transparência reduzida) ---------- */
+html[data-pele="vidro"].tem-papel .limpo-hoje .hj-faixa { width: auto; height: auto; min-height: 0; margin: 8px 16px 0; padding: 22px 20px; }
+html[data-pele="vidro"].tem-papel .hm-faixa { width: auto; min-height: 0; margin: 8px 16px 0; padding: 22px 20px; }
+html[data-pele="vidro"].tem-papel .hm-ent-rec:not(:empty) { padding: 2px 14px 6px; }
+html[data-pele="vidro"].tem-papel .ag-semana-faixa { margin-inline: 12px; padding: 6px 6px 10px; }
+html[data-pele="vidro"].tem-papel :is(.ag-semhora-sec, .ag-tl-secao) { padding: 10px 14px; }
+html[data-pele="vidro"].tem-papel .trf-sec { padding: 8px 14px; }
+html[data-pele="vidro"].tem-papel .nts-corpo { margin: 0 16px 150px; padding: 6px 16px 10px; }
+html[data-pele="vidro"].tem-papel .hab-faixa-dias { padding: 6px; }
+html[data-pele="vidro"].tem-papel .fin-saldo-bloco { padding: 14px 16px; }
+html[data-pele="vidro"].tem-papel .fin-sec { padding: 10px 14px; }
+html[data-pele="vidro"].tem-papel .est-vazio-acoes { padding: 6px 12px; }
+html[data-pele="vidro"].tem-papel .hm-msgs .hm-msg.bot { padding: 12px 16px; border-top-left-radius: 10px; }
+
+/* Transparência reduzida pelo sistema: os mesmos grupos, mas sólidos */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"].tem-papel :is(
+    .limpo-hoje .hj-faixa, .hm-faixa, .hm-ent-rec:not(:empty),
+    .ag-semana-faixa, .ag-semhora-sec, .ag-tl-secao,
+    .trf-sec, .nts-corpo, .hab-faixa-dias,
+    .fin-saldo-bloco, .fin-sec, .est-vazio-acoes,
+    .hm-msgs .hm-msg.bot
+  ) {
+    background: var(--c-sup, #0d162e);
+    border: 1px solid var(--v-borda, rgba(219, 244, 251, .12));
+    border-radius: 24px;
+  }
+}
