@@ -186,10 +186,10 @@ ACOES.agdgsync = () => {
 function renderGoogleLinha() {
   const gAt = G.at ? new Date(G.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   if (G.st === 'err' || G.st === 'stale') {
-    const msg = G.msg || 'Não consegui atualizar o Google Agenda agora.';
+    const msg = G.msg || 'Não consegui atualizar o Google Agenda agora. Verifique sua conexão e tente novamente.';
     const txt = G.st === 'stale' && gAt
       ? `Google Agenda sem atualizar desde ${gAt}.`
-      : 'Google Agenda não atualizou.';
+      : 'Não foi possível atualizar o Google Agenda. Tente novamente.';
     return `<div class="ag-g-aviso is-err" role="status"><span class="ag-g-txt" title="${esc(msg)}">${esc(txt)}</span><button type="button" class="ag-g-btn" data-act="gretry">Atualizar</button></div>`;
   }
   if (G.st === 'ask') {
@@ -197,7 +197,10 @@ function renderGoogleLinha() {
     return `<div class="ag-g-aviso is-ask" role="status"><span class="ag-g-txt">${esc(msg)}</span><button type="button" class="ag-g-btn" data-act="gask">Conectar</button></div>`;
   }
   if (G.st === 'load') {
-    return '<div class="ag-g-aviso is-load" role="status"><span class="ag-g-txt">Google Agenda carregando…</span></div>';
+    return '<div class="ag-g-aviso is-load" role="status" aria-busy="true"><span class="ag-g-txt">Atualizando Google Agenda…</span><span class="hig-skel hig-skel-bar" aria-hidden="true"></span></div>';
+  }
+  if (G.st === 'ok' && gAt) {
+    return `<div class="ag-g-aviso is-ok" role="status"><span class="ag-g-txt num">Atualizado às ${esc(gAt)}</span><button type="button" class="ag-g-btn" data-act="gretry" aria-label="Atualizar Google Agenda">Atualizar</button></div>`;
   }
   return '';
 }
@@ -408,8 +411,10 @@ export function vAgenda() {
       ? renderTimeline(evTimed, sel, t)
       : hasSemHora
         ? (sel === t ? '<p class="ag-vazio-sub">Sem compromissos com horário hoje.</p>' : '')
-        : `<div class="ag-vazio">
-            <p class="ag-vazio-txt">${sel === t ? 'Nada marcado para hoje.' : 'Dia livre.'}</p>
+        : `<div class="ag-vazio hig-empty">
+            <p class="ag-vazio-txt hig-empty-ttl">${sel === t ? 'Nada marcado para hoje' : 'Dia livre'}</p>
+            <p class="hig-empty-sub">Adicione um compromisso para este dia quando precisar.</p>
+            <button type="button" class="btn pri hig-empty-cta" data-act="new" data-mod="events" data-d="${esc(sel)}">${agSvg(IC.plus, 'ag-ic ag-ic-18')}<span>Novo compromisso</span></button>
           </div>`;
 
     return `<div class="wrap limpo-tela limpo-agenda pg-agenda" data-visao="dia">
@@ -452,7 +457,7 @@ export function vAgenda() {
     : '';
   const extrasMesHtml = renderSemHoraExtras(tks, bl, sel, t);
   const vazioMesHtml = !evsMes.length && !tks.length && !bl.length
-    ? `<p class="ag-vazio-txt">${sel === t ? 'Nada marcado para hoje.' : 'Dia livre.'}</p>`
+    ? `<div class="hig-empty"><p class="ag-vazio-txt hig-empty-ttl">${sel === t ? 'Nada marcado para hoje' : 'Dia livre'}</p><button type="button" class="btn sm pri hig-empty-cta" data-act="new" data-mod="events" data-d="${esc(sel)}">${agSvg(IC.plus, 'ag-ic ag-ic-18')}<span>Novo compromisso</span></button></div>`
     : '';
 
   return `<div class="wrap limpo-tela limpo-agenda pg-agenda" data-visao="mes">

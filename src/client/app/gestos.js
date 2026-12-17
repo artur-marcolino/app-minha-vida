@@ -5,7 +5,7 @@ import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
 import { hmBackToList, hmCloseViewer, hmEstadoSessaoAtual, hmHasOpenConv, hmHasSubTela, hmSyncPopState, hmTelaAtual, hmTelaDifereState, hmTemPilha, hmViewerIsOpen } from './hermes.js';
-import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert } from './dialogos.js';
+import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert, tryCloseLayer } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
 let sw=null,drag=null,gavDrag=null,gavSwiped=0;
@@ -50,7 +50,9 @@ function swEnd(e){
   const {d,dy,on,dead}=drag;
   drag=null;
   d.style.transition='';
-  if(!cancel&&!dead&&on&&dy>90)closeLayer();
+  if(!cancel&&!dead&&on&&dy>90){
+   if(!tryCloseLayer())d.style.transform='';
+  }
   else d.style.transform='';
   return;
  }
@@ -92,6 +94,7 @@ export function __init_gestos() {
    }
    return;
   }
+  if(e.target.closest('.hig-drag-handle,.hig-mv-ctrls'))return;
   const host=e.target.closest('.sw[data-sw="task"]');if(!host)return;
   sw={host,id:e.pointerId,row:host.querySelector('.row'),x:e.clientX,y:e.clientY,dx:0,on:false,dead:false,arm:0,bg:null};
  },{passive:true});
@@ -279,7 +282,7 @@ export function __init_gestos() {
   }
   resetReconcile();
   const st=history.state;
-  if(isLayerOpen()&&!(st&&st.mvLayer)){closeLayer(true);return}
+  if(isLayerOpen()&&!(st&&st.mvLayer)){tryCloseLayer(true);return}
   if(hmViewerIsOpen()&&!(st&&st.hmViewer)){hmCloseViewer(true);return}
   if(SQ&&!(st&&st.study)){sClose(true);return}
   if(isMobileSub()){

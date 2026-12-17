@@ -373,13 +373,13 @@ export function patchControlesComposerDOM() {
 function estadoPushTexto() {
   switch (pushState.status) {
     case 'verificando':
-      return { sub: 'Verificando neste aparelho…', subCls: '', help: 'A Estela só envia avisos genéricos, sem mostrar o conteúdo das conversas.', dis: true };
+      return { sub: 'Verificando neste aparelho…', subCls: '', help: 'O aviso pode mostrar o título da conversa, mas não o texto da resposta.', dis: true };
     case 'ativando':
       return { sub: 'Ativando neste aparelho…', subCls: '', help: 'Aguardando confirmação do navegador e do servidor.', dis: true };
     case 'desativando':
       return { sub: 'Desativando neste aparelho…', subCls: '', help: 'Removendo a inscrição deste aparelho.', dis: true };
     case 'ativo':
-      return { sub: 'Ativo neste aparelho', subCls: 'ok', help: 'Você recebe um aviso genérico da Estela (sem conteúdo pessoal) quando uma resposta termina e o toque abre a conversa exata.', dis: false };
+      return { sub: 'Ativo neste aparelho', subCls: 'ok', help: 'Quando a resposta fica pronta, o aviso pode mostrar o título da conversa. Toque para abrir.', dis: false };
     case 'negado':
       return { sub: 'Bloqueado no navegador', subCls: 'err', help: 'A permissão de notificações foi negada. Libere este site nas configurações do navegador ou do aparelho e reabra esta folha.', dis: true };
     case 'ios_instalar':
@@ -389,7 +389,7 @@ function estadoPushTexto() {
     case 'nao_configurado':
       return { sub: 'Indisponível no servidor', subCls: 'err', help: 'As notificações push ainda não foram configuradas no servidor.', dis: true };
     default:
-      return { sub: 'Desativado neste aparelho', subCls: '', help: 'Ao ativar, o navegador pedirá sua permissão. O aviso mostra apenas que a Estela respondeu, sem conteúdo pessoal.', dis: false };
+      return { sub: 'Desativado neste aparelho', subCls: '', help: 'A permissão só é pedida quando você ativar. O título da conversa pode aparecer na tela bloqueada.', dis: false };
   }
 }
 

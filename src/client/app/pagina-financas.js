@@ -104,12 +104,135 @@ function monthCategories(m) {
   return Object.entries(cat).sort((a, b) => b[1] - a[1]);
 }
 
+function niceRoundMax(v) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = v / p;
+  const step = m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10;
+  return step * p;
+}
+
+function fmtTickBRL(v) {
+  if (v === 0) return 'R$ 0';
+  if (v >= 1000) return 'R$ ' + (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+  return 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+}
+
+function finGastosChartHTML(m) {
+  const cats = monthCategories(m);
+  if (!cats.length) return '';
+  if (HIDE) {
+    return `<div class="hig-chart hig-chart-oculto" role="region" aria-label="Gráfico de gastos do mês com valores ocultos">
+      <p class="hig-chart-concl">Valores ocultos</p>
+      <p class="hig-chart-priv">Mostre os valores no botão de olho no topo para ver o gráfico de gastos por categoria.</p>
+    </div>`;
+  }
+  const top = cats.slice(0, 6);
+  const tot = cats.reduce((a, [, v]) => a + v, 0);
+  const maxVal = niceRoundMax(Math.max(...top.map(([, v]) => v), 1));
+  const [leadCat, leadVal] = top[0];
+  const leadPct = tot > 0 ? Math.round((leadVal / tot) * 100) : 0;
+  const concl = top.length === 1
+    ? `Todos os gastos do mês foram em ${leadCat} (${brl(leadVal)}).`
+    : `${leadCat} lidera os gastos do mês com ${leadPct}% (${brl(leadVal)}).`;
+
+  const W = 320, H = 172, L = 8, R = 64, T = 16, B = 32;
+  const plotW = W - L - R, plotH = H - T - B;
+  const ticks = [0, maxVal / 2, maxVal];
+  const yOf = v => T + plotH - (v / maxVal) * plotH;
+  const n = top.length;
+  const slot = plotW / n;
+  const bw = Math.min(34, Math.max(16, slot * 0.54));
+
+  const grid = ticks.map(tk => {
+    const y = yOf(tk).toFixed(1);
+    return `<line class="hig-cg" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/>
+      <text class="hig-cy num" x="${W - R + 6}" y="${(yOf(tk) + 4).toFixed(1)}">${esc(fmtTickBRL(tk))}</text>`;
+  }).join('');
+
+  const bars = top.map(([cat, val], i) => {
+    const cx = L + slot * i + slot / 2;
+    const x = cx - bw / 2;
+    const y = yOf(val);
+    const bh = Math.max(2, T + plotH - y);
+    const pct = tot > 0 ? Math.round((val / tot) * 100) : 0;
+    const shortCat = cat.length > 8 ? cat.slice(0, 7) + '…' : cat;
+    return `<g class="hig-bar-g${i === 0 ? ' is-top' : ''}" data-idx="${i}" data-lbl="${esc(cat)}" data-val="${esc(brl(val))}" data-pct="${pct}%">
+      <rect class="hig-bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="6" ry="6"/>
+      ${i === 0 ? `<circle class="hig-bar-mark" cx="${cx.toFixed(1)}" cy="${Math.max(8, y - 7).toFixed(1)}" r="3"/>` : ''}
+      <text class="hig-cx-lbl" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${esc(shortCat)}</text>
+    </g>`;
+  }).join('');
+
+  const tableRows = top.map(([cat, val], i) => {
+    const pct = tot > 0 ? Math.round((val / tot) * 100) : 0;
+    return `<tr><td>${esc(cat)}${i === 0 ? ' (maior)' : ''}</td><td class="num">${esc(brl(val))}</td><td class="num">${pct}%</td></tr>`;
+  }).join('');
+
+  return `<div class="hig-chart" data-hig-barchart="1">
+    <p class="hig-chart-concl">${esc(concl)}</p>
+    <div class="hig-chart-readout num" role="status" aria-live="polite">Toque ou arraste nas barras para ler cada categoria</div>
+    <svg class="hig-bar-svg" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="Gastos por categoria no mês. ${esc(concl)} Use setas esquerda e direita para inspecionar cada barra.">
+      ${grid}
+      ${bars}
+    </svg>
+    <details class="hig-chart-tbl-det">
+      <summary>Ver valores em tabela</summary>
+      <table class="hig-chart-tbl">
+        <thead><tr><th>Categoria</th><th>Valor</th><th>Parte</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </details>
+  </div>`;
+}
+
+function bindBarCharts(root = document) {
+  root.querySelectorAll('[data-hig-barchart="1"]:not([data-bound="1"])').forEach(box => {
+    box.dataset.bound = '1';
+    const svg = box.querySelector('svg.hig-bar-svg');
+    const out = box.querySelector('.hig-chart-readout');
+    const groups = [...box.querySelectorAll('.hig-bar-g')];
+    if (!svg || !out || !groups.length) return;
+    let cur = -1;
+    const show = idx => {
+      cur = Math.max(0, Math.min(groups.length - 1, idx));
+      groups.forEach((g, i) => g.classList.toggle('is-active', i === cur));
+      const g = groups[cur];
+      out.textContent = `${g.dataset.lbl}: ${g.dataset.val}${g.dataset.pct ? ' · ' + g.dataset.pct : ''}`;
+    };
+    const clear = () => {
+      cur = -1;
+      groups.forEach(g => g.classList.remove('is-active'));
+      out.textContent = 'Toque ou arraste nas barras para ler cada categoria';
+    };
+    const fromX = clientX => {
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return 0;
+      const frac = Math.max(0, Math.min(0.999, (clientX - r.left) / (r.width * 0.78)));
+      return Math.floor(frac * groups.length);
+    };
+    svg.addEventListener('pointerdown', e => show(fromX(e.clientX)));
+    svg.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') show(fromX(e.clientX)); });
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') clear(); });
+    svg.addEventListener('focus', () => show(cur < 0 ? 0 : cur));
+    svg.addEventListener('blur', clear);
+    svg.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const next = cur < 0 ? 0 : (cur + (e.key === 'ArrowRight' ? 1 : -1) + groups.length) % groups.length;
+      show(next);
+    });
+  });
+}
+
 function openCatsSheet() {
   const m = ui.fin;
   const [y, mo] = m.split('-').map(Number);
   const cats = monthCategories(m);
   const maxV = Math.max(...cats.map(([, v]) => v), 1);
   const tot = cats.reduce((a, [, v]) => a + v, 0);
+  const chartHtml = finGastosChartHTML(m);
   const rows = cats.length
     ? `<ul class="fin-cat-lista">${cats.map(([c, v]) => {
         const pct = HIDE ? 0 : (v / maxV) * 100;
@@ -128,9 +251,11 @@ function openCatsSheet() {
   const mesRot = `${up1(MES[mo - 1])} de ${y}`;
   const body = `
     <h2 class="fin-sh-ttl">Gastos por categoria</h2>
-    <p class="fin-sh-meta">${esc(mesRot)}${cats.length ? ` · total ${brl(tot)}` : ''}</p>
+    <p class="fin-sh-meta">${esc(mesRot)}${cats.length && !HIDE ? ` · total ${brl(tot)}` : ''}</p>
+    ${chartHtml}
     ${rows}`;
   $('#layer').innerHTML = sheet(body, 'Gastos por categoria', 'div', '', 'fin-sheet fin-sheet-cats');
+  requestAnimationFrame(() => bindBarCharts($('#layer')));
 }
 
 function openMaisSheet() {
@@ -428,7 +553,7 @@ export function vFinancas() {
           </button>
         </li>`;
       }).join('')}</ul>`
-    : '<p class="fin-vazio">Nenhuma conta a vencer neste mês.</p>';
+    : `<div class="hig-empty hig-empty-compact"><p class="fin-vazio">Nenhuma conta a vencer neste mês.</p><button type="button" class="btn sm hig-empty-cta" data-act="finconta">${ic('plus')}<span>Nova conta fixa</span></button></div>`;
 
   const pagasHtml = paid.length
     ? `<button type="button" class="fin-pagas-btn" data-act="finpagas" aria-expanded="${ui.finPagas ? 'true' : 'false'}">
@@ -469,7 +594,7 @@ export function vFinancas() {
           </li>`;
         }).join('')}</ul>
       </div>`).join('')
-    : '<p class="fin-vazio">Nenhum lançamento neste mês.</p>';
+    : `<div class="hig-empty hig-empty-compact"><p class="fin-vazio">Nenhum lançamento neste mês.</p><button type="button" class="btn sm pri hig-empty-cta" data-act="new" data-mod="tx">${ic('plus')}<span>Novo lançamento</span></button></div>`;
 
   const fluxoTot = s.i + s.o;
   const entPct = HIDE || fluxoTot <= 0 ? 0 : (s.i / fluxoTot) * 100;
@@ -479,6 +604,7 @@ export function vFinancas() {
     : `${entPct > 0 ? `<span class="fin-prop-ent" style="--p:${entPct.toFixed(1)}%"></span>` : ''}${saiPct > 0 ? `<span class="fin-prop-sai" style="--p:${saiPct.toFixed(1)}%"></span>` : ''}`;
 
   const mesLbl = `${up1(MES[mo - 1])}${y !== curY ? ' ' + y : ''}`;
+  requestAnimationFrame(() => bindBarCharts($('#main')));
 
   return `<div class="wrap pg-financas${HIDE ? ' is-hidden' : ''}" data-visao="mes">
     <header class="fin-topo">
@@ -518,6 +644,7 @@ export function vFinancas() {
           </span>
         </div>
       </section>
+      ${monthCategories(m).length ? `<details class="fin-sec hig-chart-det" id="fin-chart-det"><summary class="hig-chart-sum"><span>Gastos por categoria</span>${ic('down', 'fin-pagas-chev')}</summary><div class="hig-chart-det-body">${finGastosChartHTML(m)}</div></details>` : ''}
       <section class="fin-sec" aria-label="A vencer">
         <h2 class="fin-sec-rotulo">A vencer</h2>
         ${aPagarHtml}

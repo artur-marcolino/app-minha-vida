@@ -1321,9 +1321,11 @@ html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckfoot {
    ========================================================================== */
 html[data-pele="vidro"] body .toast,
 html[data-pele="vidro"] body:has(.pg-tarefas) .toast {
-  left: 50%;
-  right: auto;
-  max-width: calc(100% - 32px);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  height: fit-content;
+  max-width: min(520px, calc(100% - 32px));
   min-height: 44px;
   padding: 8px 18px;
   border-radius: 999px;
@@ -1345,6 +1347,15 @@ html[data-pele="vidro"] body:has(.pg-tarefas) .toast {
 
 html[data-pele="vidro"] body .toast:has(button) {
   padding-right: 10px;
+}
+
+/* Ao entrar na conversa com um aviso ativo, preserve o botão Voltar. */
+html[data-pele="vidro"] body:has(#main .hm-foot) .toast {
+  top: calc(76px + var(--sat, 0px));
+  bottom: auto;
+}
+html[data-pele="vidro"] body .toast:not(:has(button)) {
+  pointer-events: none;
 }
 
 html[data-pele="vidro"] body .toast button,

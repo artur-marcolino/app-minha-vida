@@ -93,23 +93,26 @@ const BRL0=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximu
 const tickMoney=v=>HIDE?'•••':Math.abs(v)>=1e4?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':BRL0.format(v);
 const niceStep=x=>{const p=Math.pow(10,Math.floor(Math.log10(x||1))),m=x/p;return (m<1.5?1:m<3?2:m<7?5:10)*p};
 export function lineChart(el,pts,opt){
- const W=Math.max(260,Math.round(el.clientWidth)),H=W<480?200:230,L=W<480?54:64,R=16,T=18,Bm=26;
+ const W=Math.max(260,Math.round(el.clientWidth)),H=W<480?200:230,L=14,R=W<480?56:66,T=18,Bm=26;
  const t0=Date.parse(pts[0].d),t1=Date.parse(pts[pts.length-1].d),span=Math.max(1,t1-t0);
  const G=opt.get||(p=>p.liq),FM=opt.fmt||brl,TK=opt.tick||tickMoney;let lo,hi,st;
  if(opt.lo!=null){lo=opt.lo;hi=opt.hi;st=opt.step||niceStep((hi-lo)/3)}else{const vs=pts.map(G).concat(opt.ref?[opt.ref.v]:[]);lo=Math.min(...vs);hi=Math.max(...vs);const pad=(hi-lo)*.1||hi*.02||1;lo-=pad;hi+=pad;st=niceStep((hi-lo)/3);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st}
  const X=d=>L+(Date.parse(d)-t0)/span*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-Bm),f1=n=>n.toFixed(1);
  let s='';
- for(let v=lo;v<=hi+st/2;v+=st)s+=`<line class="cg" x1="${L}" x2="${W-R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/><text class="cy" x="${L-8}" y="${f1(Y(v)+4)}">${TK(v)}</text>`;
+ for(let v=lo;v<=hi+st/2;v+=st)s+=`<line class="cg" x1="${L}" x2="${W-R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/><text class="cy cy-r" x="${W-R+8}" y="${f1(Y(v)+4)}">${TK(v)}</text>`;
  const n=W<480?3:4;
  for(let i=0;i<=n;i++){const d=new Date(t0+span*i/n),x=L+(W-L-R)*i/n;s+=`<text class="cxl" x="${f1(x)}" y="${H-6}" text-anchor="${i===0?'start':i===n?'end':'middle'}">${opt.xl?opt.xl(d):MES[d.getUTCMonth()].slice(0,3)+' '+String(d.getUTCFullYear()).slice(2)}</text>`}
- if(opt.ref)s+=`<line class="cref" x1="${L}" x2="${W-R}" y1="${f1(Y(opt.ref.v))}" y2="${f1(Y(opt.ref.v))}"/><text class="cl" x="${opt.ref.start?L+6:W-R}" y="${f1(Y(opt.ref.v)+(opt.ref.start?-6:14))}" text-anchor="${opt.ref.start?'start':'end'}">${opt.ref.label}</text>`;
+ if(opt.ref)s+=`<line class="cref" x1="${L}" x2="${W-R}" y1="${f1(Y(opt.ref.v))}" y2="${f1(Y(opt.ref.v))}"/><text class="cl" x="${opt.ref.start?L+6:W-R-4}" y="${f1(Y(opt.ref.v)+(opt.ref.start?-6:14))}" text-anchor="${opt.ref.start?'start':'end'}">${opt.ref.label}</text>`;
  const line=pts.map((p,i)=>(i?'L':'M')+f1(X(p.d))+' '+f1(Y(G(p)))).join('');
  s+=`<path class="carea" d="${line}L${f1(X(pts[pts.length-1].d))} ${f1(Y(lo))}L${f1(X(pts[0].d))} ${f1(Y(lo))}Z"/><path class="cline" d="${line}"/>`;
  const e=pts[pts.length-1],xe=X(e.d);
  for(const m of opt.marks||[]){const p=pts.find(q=>q.d===m.d);if(!p)continue;const x=X(p.d),y=Y(G(p)),dx=xe-x,lo2=dx<120;s+=(dx>9?`<circle class="cm" cx="${f1(x)}" cy="${f1(y)}" r="4"/>`:'')+`${m.icon?`<svg class="hsvg cli" x="${f1((lo2?Math.min(x,W-R-22):x)-8)}" y="${f1(lo2?y+7:y-26)}" width="16" height="16" viewBox="0 0 24 24"><title>${m.label}</title>${m.icon}</svg>`:`<text class="cl" x="${f1(lo2?Math.min(x,W-R-22):x)}" y="${f1(lo2?y+20:y-11)}" text-anchor="middle">${m.label}</text>`}`}
  s+=`<circle class="cm" cx="${f1(X(e.d))}" cy="${f1(Y(G(e)))}" r="4"/><text class="cv" x="${f1(X(e.d)-8)}" y="${f1(Y(G(e))-11)}">${FM(G(e))}</text>`;
  s+=`<line class="cx" x1="0" x2="0" y1="${T}" y2="${H-Bm}"/><circle class="cdot" r="5" cx="0" cy="0"/><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/>`;
- el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${esc(opt.label)}">${s}</svg><div class="ctip" hidden></div>`;
+ const isMoney=opt.fmt==null||opt.fmt===brl;
+ const ariaLbl=(HIDE&&isMoney)?'Gráfico de evolução (valores ocultos)':opt.label;
+ const conclHtml=opt.concl?`<p class="hig-chart-concl">${esc(opt.concl)}</p>`:'';
+ el.innerHTML=`${conclHtml}<div class="hig-chart-box"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="${esc(ariaLbl)}">${s}</svg><div class="ctip" role="status" aria-live="polite" hidden></div></div>`;
  const svg=el.querySelector('svg'),tip=el.querySelector('.ctip'),cx=svg.querySelector('.cx'),cd=svg.querySelector('.cdot');let k=-1;
  const show=i=>{k=i;const p=pts[i],x=X(p.d),y=Y(G(p));cx.setAttribute('x1',x);cx.setAttribute('x2',x);cd.setAttribute('cx',x);cd.setAttribute('cy',y);svg.classList.add('on');
   tip.innerHTML=opt.tip(p);tip.hidden=false;const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.min(W-tw,Math.max(0,x-tw/2))+'px';tip.style.top=(y-th-14<0?y+14:y-th-14)+'px'};

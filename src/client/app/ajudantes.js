@@ -2,6 +2,7 @@
 import { brl, daysTo, esc, fdate, MES, MODS, pad, parse, reduce, rel, SEM, today, TRANSF, ym } from './base.js';
 import { empty, estela, ic, mascot, PREF, ROUTES, S, sp } from './identidade.js';
 import { mvEntrada } from './movimento.js';
+import { higVibrarAtivo } from './hig-retorno.js';
 
 /* ---------- ícones extras lineares (traço 1.6, 24x24) ---------- */
 const P_EXTRA={
@@ -66,7 +67,11 @@ export const sec=(title,extra,body,tint='royal',cls='',colId='')=>{
  return `<section class="card ${cls} h-col${rec?' rec':''}" style="--c:var(--${tint})" data-hcol="${cid}"><div class="ch"><h2 class="ch-h"><button type="button" class="ch-tog" data-act="htog" data-id="${cid}" aria-expanded="${!rec}" aria-controls="hc-${cid}"><span class="ch-t">${title}</span><span class="ch-chev" aria-hidden="true">${ic('down')}</span></button></h2>${extra?`<div class="x">${extra}</div>`:''}</div><div class="cbody" id="hc-${cid}">${body}</div></section>`;
 };
 export const ph=(title,sub,act)=>`<header class="ph"><div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${act?`<div class="act">${act}</div>`:''}</header>`;
-export const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+export const buzz=p=>{try{if(!higVibrarAtivo())return;navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+buzz.ok=[12,60,12];
+buzz.aviso=[20,80,20];
+buzz.erro=[15,40,15,40,15,40,15];
+buzz.sel=8;
 let activeVt=null,vtSeq=0;
 export function go(fn,kind='page'){
  // Sem View Transitions: a foto da tela antiga ficava por cima da nova (texto sobreposto no Voltar da nota e do ZZZ)

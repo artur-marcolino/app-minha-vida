@@ -26,6 +26,7 @@ import {
   prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada,
 } from './estela-controles.js';
 import { CTL_TELAS, ctlCarregar, ctlPilulaHTML, ctlTelaHTML, janela5h, maiorUso5h } from './constelacao.js';
+import { ACOES } from './acoes.js';
 
 export {
   hmCloseViewer, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab,
@@ -190,7 +191,7 @@ const hm = {
   runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
-  vozEnviada: {}, // conversas cuja última mensagem foi de voz (lê a resposta em voz alta ao terminar)
+  vozEnviada: {}, // execuções iniciadas por voz (lê a resposta em voz alta ao terminar)
   custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
   audioDur: {}, // { [fileId]: segundos } duração conhecida de cada áudio
   sending: false,
@@ -907,7 +908,10 @@ function updateSendBtnState() {
   const hasContent = !!(txt || hasReady || uploading);
   const showStop = !!(run && !hasContent);
   const showVoice = !showStop && !hasContent && vozSuportada();
-  if (hint) hint.hidden = !uploading;
+  if (hint) {
+    hint.hidden = !uploading;
+    hint.textContent = hm.pendingAtts.some(a => ['up','prep'].includes(a.status) && a.tipo?.startsWith('audio/')) ? 'Enviando seu áudio…' : 'Enviando…';
+  }
   if (mic) {
     mic.hidden = !hasContent || !vozSuportada();
     mic.disabled = uploading || hm.sending;
@@ -2765,6 +2769,8 @@ async function hmAfterCompleted(cid, desde, botMsg) {
 function finishRun(cid, botMsg, opts = {}) {
   const run = hm.runs[cid];
   const finishedRunId = run ? run.runId : '';
+  const eraVoz = !!hm.vozEnviada[finishedRunId];
+  delete hm.vozEnviada[finishedRunId];
   const desde = run ? run.desde : Date.now();
   closeRun(cid, true);
   botMsg.live = false;
@@ -2793,8 +2799,7 @@ function finishRun(cid, botMsg, opts = {}) {
       if (opts.completed) hmAfterCompleted(cid, desde, last);
       // a próxima da fila já começou no Hermes: passa a acompanhar
       hmCheckResume(cid);
-      if (opts.completed && hm.vozEnviada[cid]) {
-        delete hm.vozEnviada[cid];
+      if (opts.completed && eraVoz) {
         hmLoadConvs(true).then(() => { if (route() === 'hermes' && hm.convId === cid) { patchSideDOM(); const tt = $('.hm-ctitle'); const cv = convById(cid); if (tt && cv) { tt.textContent = cv.titulo; tt.title = cv.titulo; } } });
         if (lerAuto() && !document.hidden && route() === 'hermes' && hm.convId === cid && last && last.papel === 'hermes') {
           lerTexto(last.id, last.texto, atualizarBotoesOuvir);
@@ -2864,7 +2869,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     if (ev === 'tool.completed' || ev === 'tool.failed') {
       const aberta = [...botMsg.etapas].reverse().find(e => !e.fim);
       if (aberta) { aberta.fim = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now(); aberta.erro = ev === 'tool.failed'; }
-      if (hm.vozEnviada[cid]) hmLoadFiles(cid);
+      if (hm.vozEnviada[runId]) hmLoadFiles(cid);
       botMsg.statusTool = '';
       botMsg.statusPreview = '';
       patchLiveBubbleDOM(cid, botMsg);
@@ -3107,7 +3112,16 @@ function trabalhoHTML(m) {
   const etapas = m.etapas || [];
   const MAX = 6;
   const ocultas = Math.max(0, etapas.length - MAX);
-  const agora = m.statusTool ? toolDoing(m.statusTool) : m.texto ? 'Escrevendo…' : etapas.length ? 'Trabalhando' : 'Pensando…';
+  const transcrevendoVoz = !!(run && hm.vozEnviada[run.runId]);
+  const agora = m.statusTool
+    ? toolDoing(m.statusTool)
+    : m.texto
+      ? 'Escrevendo…'
+      : etapas.length
+        ? 'Trabalhando'
+        : transcrevendoVoz
+          ? 'Transcrevendo seu áudio…'
+          : 'Pensando…';
   const pensando = ultimoPensamento(m.passos);
   return `<div class="hm-work" role="status" aria-live="polite">
     <div class="hm-work-h">
@@ -3186,14 +3200,15 @@ export function hmGravCancelar() { pararGravacao(true); }
 // Sobe o áudio como anexo e manda a mensagem assim que o envio terminar
 async function hmEnviarVoz(cid, file) {
   if (hm.convId !== cid) return;
+  const hint = $('#hm-att-hint');
+  if (hint) { hint.textContent = 'Enviando seu áudio…'; hint.hidden = false; }
   await hmAddFiles([file]);
   const chip = [...hm.pendingAtts].reverse().find(a => a.nome === file.name || a.tipo === file.type);
   if (!chip) return;
   const t0 = Date.now();
   while ((chip.status === 'prep' || chip.status === 'up') && Date.now() - t0 < 120000) await new Promise(r => setTimeout(r, 200));
   if (chip.status !== 'ready' || hm.convId !== cid) return;
-  hm.vozEnviada[cid] = true;
-  hmSend();
+  hmSend(undefined, undefined, { vozId: chip.fileId });
 }
 
 export function hmToggleLerAuto() {
@@ -3320,6 +3335,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
       toast('O Hermes não devolveu o identificador da execução.');
       return;
     }
+    if (opts.vozId && readyIds.includes(opts.vozId)) hm.vozEnviada[runId] = true;
     if (ocupado) {
       (hm.fila[cid] = hm.fila[cid] || []).push({ run_id: runId, texto: displayText, criado: desde, cancelando: false, modo: modoEnvio.modo });
       const cv = convById(cid);
@@ -3752,11 +3768,63 @@ export function hmTogglePensou(mid, btn) {
   }
 }
 
+// Encontra a pergunta do dono imediatamente anterior a uma resposta da Estela (texto puro, sem marcadores de arquivo).
+function perguntaAnteriorDaResposta(cid, mid) {
+  const msgs = (cid && hm.msgsByConv[cid]) || [];
+  const idx = msgs.findIndex(x => String(x.id) === String(mid));
+  if (idx <= 0) return '';
+  for (let i = idx - 1; i >= 0; i--) {
+    if (msgs[i] && msgs[i].papel === 'dono') {
+      return stripFileMarkers(msgs[i].texto || '').trim();
+    }
+  }
+  return '';
+}
+
+// Prepara o texto da pergunta no campo de envio SEM enviar automaticamente e SEM sobrescrever texto já digitado.
+function prepararRascunhoPergunta(mid, modo) {
+  const cid = hm.convId;
+  if (!cid) return;
+  const pergunta = perguntaAnteriorDaResposta(cid, mid);
+  if ($('#layer')?.querySelector('.hm-msg-menu')) closeLayer();
+  if (!pergunta) {
+    toast('Não encontrei o texto da pergunta anterior para carregar.');
+    return;
+  }
+  const inp = $('#hm-input');
+  const atual = String(inp ? inp.value : (hm.draftByConv[cid] || '')).trim();
+  if (atual && atual !== pergunta) {
+    toast('Já existe texto digitado no campo. Limpe ou envie antes de carregar outra pergunta.');
+    if (inp) try { inp.focus(); } catch { }
+    return;
+  }
+  hm.draftByConv[cid] = pergunta;
+  if (inp) {
+    inp.value = pergunta;
+    hmResizeInput(inp);
+    try {
+      inp.focus();
+      if (typeof inp.setSelectionRange === 'function') {
+        inp.setSelectionRange(pergunta.length, pergunta.length);
+      }
+    } catch { }
+  }
+  updateSendBtnState();
+  buzz(buzz.sel);
+  toast(modo === 'editar'
+    ? 'Pergunta carregada no campo para editar. Revise antes de enviar.'
+    : 'Pergunta carregada para tentar de novo. Revise antes de enviar.');
+}
+
+ACOES.hmeditarperg = b => prepararRascunhoPergunta(b.dataset.mid, 'editar');
+ACOES.hmrepetirresp = b => prepararRascunhoPergunta(b.dataset.mid, 'repetir');
+
 export function hmOpenMsgMenu(mid) {
   const cid = hm.convId;
   const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
   if (!m) return;
   const hasCopy = !!stripFileMarkers(m.texto);
+  const hasPerg = !!perguntaAnteriorDaResposta(cid, m.id);
   const hora = m.em ? fmtMsgHora(m.em) : '';
   const custo = m.custo ? fmtCusto(m.custo.usd) : '';
   const toolsMeta = fmtToolsMeta(m.ferramentas);
@@ -3768,9 +3836,11 @@ export function hmOpenMsgMenu(mid) {
         ${toolsMeta ? `<span class="hm-msg-menu-sub">${esc(toolsMeta.text)}</span>` : ''}
       </div>
       <div class="menu">
-        ${custo ? `<button type="button" class="nv" data-act="hmcusto" data-mid="${esc(m.id)}">${ic('info')}<span class="lb">Custo estimado</span><span class="meta hm-menu-cnt num">${esc(custo)}</span></button>` : ''}
-        ${hasCopy && leituraSuportada() ? `<button type="button" class="nv" data-act="hmouvir" data-mid="${esc(m.id)}">${vozSvg(reading ? 'parar' : 'som')}<span class="lb">${reading ? 'Parar leitura' : 'Ouvir resposta'}</span></button>` : ''}
         ${hasCopy ? `<button type="button" class="nv" data-act="hmcopymsg" data-mid="${esc(m.id)}">${hmSvg('copy')}<span class="lb">Copiar resposta</span></button>` : ''}
+        ${hasPerg ? `<button type="button" class="nv" data-act="hmeditarperg" data-mid="${esc(m.id)}">${ic('edit')}<span class="lb">Editar pergunta</span></button>` : ''}
+        ${hasPerg ? `<button type="button" class="nv" data-act="hmrepetirresp" data-mid="${esc(m.id)}">${ic('sync')}<span class="lb">Tentar de novo</span></button>` : ''}
+        ${hasCopy && leituraSuportada() ? `<button type="button" class="nv" data-act="hmouvir" data-mid="${esc(m.id)}">${vozSvg(reading ? 'parar' : 'som')}<span class="lb">${reading ? 'Parar leitura' : 'Ouvir resposta'}</span></button>` : ''}
+        ${custo ? `<button type="button" class="nv" data-act="hmcusto" data-mid="${esc(m.id)}">${ic('info')}<span class="lb">Custo estimado</span><span class="meta hm-menu-cnt num">${esc(custo)}</span></button>` : ''}
       </div>
     </div>
   `, 'Opções da resposta', 'div', '', 'hm-msg-menu-dlg');
@@ -3810,9 +3880,10 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
     ? `<div class="hm-mtxt">${rendered}</div>`
     : '';
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
+  const hasPerg = !me && !live && !!perguntaAnteriorDaResposta(cid || hm.convId, m.id);
   const passosItens = !me && !live && m.passos && m.passos.length ? linhaDoTempo([], m.passos) : [];
   const hasPensou = passosItens.length > 0;
-  const hasMenu = !me && !live && (hasCopy || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
+  const hasMenu = !me && !live && (hasCopy || hasPerg || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
   const botFoot = !me && !live && (hasPensou || hasMenu)
     ? `<div class="hm-resp-foot">
         <div class="hm-mact hm-resp-meta">
@@ -3828,6 +3899,12 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
               : ''}
             ${isLastBot && hasCopy
               ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>`
+              : ''}
+            ${isLastBot && hasPerg
+              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmeditarperg" data-mid="${esc(m.id)}" aria-label="Editar pergunta no campo" title="Editar pergunta">${ic('edit')}</button>`
+              : ''}
+            ${isLastBot && hasPerg
+              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmrepetirresp" data-mid="${esc(m.id)}" aria-label="Carregar pergunta para tentar de novo" title="Tentar de novo">${ic('sync')}</button>`
               : ''}
             ${hasMenu
               ? `<button type="button" class="hm-acao-mini" data-act="hmmsgmenu" data-mid="${esc(m.id)}" aria-label="Mais opções da resposta" title="Mais opções">${ic('mais')}</button>`
@@ -3887,7 +3964,7 @@ function barraChatHTML(cid) {
     <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>
     ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-barra hm-comp hm-composer" role="group" aria-label="Nova mensagem">
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
-      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Estela" aria-label="Fale com a Estela">${esc(draft)}</textarea>
+      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Estela" aria-label="Fale com a Estela" enterkeyhint="send">${esc(draft)}</textarea>
       <div class="hm-barra-acoes">
         <div class="hm-barra-esq">
           <button type="button" class="hm-barra-alvo hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">

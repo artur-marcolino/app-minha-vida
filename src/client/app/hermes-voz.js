@@ -3,6 +3,7 @@
 // A transcrição da voz acontece no computador do dono (faster-whisper), pelo Hermes; aqui só grava e envia.
 import { toast } from './dialogos.js';
 import { semTitulo } from './markdown.js';
+import { higVibrarAtivo, registrarGravando } from './hig-retorno.js';
 
 const MAX_SEG = 300; // 5 minutos por mensagem
 const LER_KEY = 'mv.hermes.lerVoz';
@@ -15,6 +16,7 @@ export function vozSuportada() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
 }
 export function gravando() { return !!rec.mr; }
+registrarGravando(gravando);
 
 function escolherMime() {
   for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) {
@@ -118,7 +120,7 @@ export async function iniciarGravacao(onFim, onEstado) {
   rec.mr.start(1000);
   rec.inicio = Date.now();
   rec.timer = setInterval(atualizarUI, 250);
-  if (navigator.vibrate) try { navigator.vibrate(12); } catch { }
+  if (higVibrarAtivo() && navigator.vibrate) try { navigator.vibrate(12); } catch { }
   if (onEstado) onEstado();
   medir();
   return true;

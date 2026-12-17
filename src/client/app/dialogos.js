@@ -15,6 +15,7 @@ import { newNote } from './comandos.js';
 import { navHTML, render } from './zzz.js';
 import { temaControlesHTML } from './estela-tema.js';
 import { papelControlesHTML } from './papel.js';
+import { higAjustesHTML } from './hig-retorno.js';
 
 /* ---------- dialogs and sheets ---------- */
 export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
@@ -63,7 +64,7 @@ function field([k,l,ty,opts],item,mod='',isLast=false){
  if(ty==='due'){const t=today(),cur=item.due||'';return `<fieldset><legend>${l}</legend><div class="chips">${[['Hoje',t],['Amanhã',addDays(t,1)],['Em 1 semana',addDays(t,7)],['Sem prazo','']].map(([tt,v])=>`<button type="button" class="chip" data-act="duechip" data-v="${v}" aria-pressed="${cur===v}">${tt}</button>`).join('')}<input type="date" id="f-due" name="due" value="${esc(cur)}" aria-label="Data do prazo"></div></fieldset>`}
  if(ty==='textarea')return `<label for="f-${k}">${l}<textarea id="f-${k}" name="${k}" rows="3">${esc(item[k])}</textarea></label>`;
  if(ty==='select')return `<label for="f-${k}">${l}<select id="f-${k}" name="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(item[k])===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
- const eh=mod==='tx'?(k==='desc'?' enterkeyhint="next"':isLast?' enterkeyhint="done"':''):'';
+ const eh=mod==='tx'?(k==='desc'?' enterkeyhint="next"':isLast?' enterkeyhint="done"':''):(isLast?' enterkeyhint="done"':' enterkeyhint="next"');
  const inp=`<label for="f-${k}">${l}<input id="f-${k}" name="${k}" type="${ty==='money'?'text':ty}" value="${esc(ty==='money'&&item[k]!==''?String(item[k]).replace('.',','):item[k])}" ${ty==='number'?'min="1" max="31" step="1" inputmode="numeric"':ty==='money'?`inputmode="decimal" placeholder="0,00" pattern="${MONEY_PAT}" title="${MONEY_TITLE}"`:''}${eh} ${['title','desc','name','amount'].includes(k)?'required':''} ${k==='title'||k==='name'||k==='desc'?'autocomplete="off"':''}></label>`;
  if(mod==='tx'&&k==='desc')return `${inp}<div class="chips txcats" id="tx-cats" role="group" aria-label="Categorias sugeridas">${txCatChips(item.type||'out',item.cat)}</div>`;
  return inp;
@@ -249,6 +250,13 @@ function onLayerClose(fromPop,skipBack){
   else queueMicrotask(()=>{if(!isLayerOpen())popHist('mvLayer')});
  }
 }
+let closeGuardFn=null;
+export function registerCloseGuard(fn){closeGuardFn=typeof fn==='function'?fn:null}
+export function tryCloseLayer(fromPop=false,skipBack=false){
+ if(closeGuardFn&&closeGuardFn({fromPop,skipBack})===false)return false;
+ closeLayer(fromPop,skipBack);
+ return true;
+}
 export function closeLayer(fromPop=false,skipBack=false){
  const L=$('#layer'),o=L.firstElementChild;
  if(!o||o.dataset.closing){if(layerOpen)onLayerClose(fromPop,skipBack);return}
@@ -295,7 +303,7 @@ export function remove(mod,id){
  let gone=[];
  if(mod==='bills'){const ofBill=x=>x.bill===id||String(x.bill||'').startsWith(id+'@');gone=S.tx.filter(ofBill);if(gone.length){S.tx=S.tx.filter(x=>!ofBill(x));save('tx')}}
  if(mod==='tx'&&it.imp)pSkip([it.imp],true);
- save(mod);render();buzz(12);toast('Item excluído',()=>{S[mod].splice(i,0,it);save(mod);if(gone.length){S.tx.push(...gone);save('tx')}if(mod==='tx'&&it.imp)pSkip([it.imp],false);render()});
+ save(mod);render();buzz(buzz.aviso);toast('Item excluído',()=>{S[mod].splice(i,0,it);save(mod);if(gone.length){S.tx.push(...gone);save('tx')}if(mod==='tx'&&it.imp)pSkip([it.imp],false);render()});
 }
 /* Redesenho adiado (deixa a animação do check terminar). Se nesse meio-tempo o usuário começou a digitar num campo
    da página, espera ele sair do campo em vez de redesenhar por cima do que está escrevendo. */
@@ -308,12 +316,12 @@ export function doneTask(id,on,el){
  if(on)t.doneAt=today();else delete t.doneAt;
  save('tasks');
  const row=el&&el.closest('.row');if(row)row.classList.toggle('done',on);
- if(on){buzz([8,40,14]);burst(el,'#ff8a9a');const left=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;if(was>0&&left===0&&t.due&&t.due<=today())setTimeout(()=>toast('Tudo feito por hoje. Brilhou!',null,'proud'),380)}else buzz(6);
+ if(on){buzz(buzz.ok);burst(el,'#ff8a9a');const left=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;if(was>0&&left===0&&t.due&&t.due<=today())setTimeout(()=>toast('Tudo feito por hoje. Brilhou!',null,'proud'),380)}else buzz(buzz.sel);
  softRender(420);
 }
 export function payBill(id,m,on,el){
  const bl=S.bills.find(x=>x.id===id);if(!bl)return;bl.paid=Object.assign({},bl.paid);
- if(on){bl.paid[m]=true;S.tx.push({id:uid(),type:'out',desc:bl.name,amount:+bl.amount,cat:bl.cat,date:m===ym(today())?today():billDue(bl,m),bill:bl.id+'@'+m,ex:bl.ex});buzz(10);burst(el,'#e4c07a',8)}
+ if(on){bl.paid[m]=true;S.tx.push({id:uid(),type:'out',desc:bl.name,amount:+bl.amount,cat:bl.cat,date:m===ym(today())?today():billDue(bl,m),bill:bl.id+'@'+m,ex:bl.ex});buzz(buzz.ok);burst(el,'#e4c07a',8)}
  else{delete bl.paid[m];S.tx=S.tx.filter(x=>x.bill!==bl.id+'@'+m)}
  save('bills');save('tx');softRender(on?300:0);
 }
@@ -430,6 +438,7 @@ export function prefsDlg(){
  $('#layer').innerHTML=sheet(`<h2>Aparência e ajustes</h2>
  <div class="mgroup"><div class="msec">Aparência</div>
   ${temaControlesHTML()}
+  ${higAjustesHTML()}
   ${papelControlesHTML()}
   <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua imagem">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Imagem personalizada salva só na sua conta.':'Você pode escolher uma imagem própria para usar como avatar pessoal; ela fica salva só na sua conta.'}</p>
   <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>

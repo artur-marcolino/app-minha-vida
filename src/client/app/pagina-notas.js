@@ -386,10 +386,10 @@ export function vNotas() {
         renderSec('Antes', 'antes', secAntes),
       ].join('')
     : q
-      ? '<p class="nts-empty">Nenhuma nota encontrada.</p>'
+      ? `<div class="hig-empty"><p class="hig-empty-ttl">Nenhuma nota encontrada</p><p class="hig-empty-sub">Tente outro termo ou limpe a busca para ver todas as notas.</p><button type="button" class="btn sm hig-empty-cta" data-act="ntsbuscax">Limpar busca</button></div>`
       : activeGrp
-        ? `<div class="nts-empty-box"><p class="nts-empty">Nenhuma nota em ${esc(activeGrp.name)} ainda.</p><button type="button" class="nts-empty-link" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nota neste grupo</span></button></div>`
-        : '<p class="nts-empty">Um lugar calmo para suas ideias.</p>';
+        ? `<div class="nts-empty-box hig-empty"><p class="hig-empty-ttl">Nenhuma nota em ${esc(activeGrp.name)}</p><p class="hig-empty-sub">Comece uma nota já organizada neste grupo.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nota neste grupo</span></button></div>`
+        : `<div class="hig-empty"><p class="hig-empty-ttl">Um lugar calmo para suas ideias</p><p class="hig-empty-sub">Anote lembretes, listas ou rascunhos rápidos aqui.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nova nota</span></button></div>`;
 
   // Editor da nota aberta (tela cheia no celular, painel direito no desktop)
   let editorHtml = '';
@@ -441,7 +441,7 @@ export function vNotas() {
         </header>
         <div class="nts-busca${mostraBusca ? ' is-open' : ''}">
           <span class="nts-busca-ic">${ntsIc('search', 'nts-svg-18')}</span>
-          <input type="search" id="nq" value="${esc(ui.q)}" placeholder="Buscar nas notas" aria-label="Buscar nas notas" autocomplete="off">
+          <input type="search" id="nq" value="${esc(ui.q)}" placeholder="Buscar nas notas" aria-label="Buscar nas notas" enterkeyhint="search" autocomplete="off">
           <button type="button" class="nts-busca-x" data-act="ntsbuscax" aria-label="Limpar e fechar busca">${ntsIc('x', 'nts-svg-16')}</button>
         </div>
         ${gruposHtml}

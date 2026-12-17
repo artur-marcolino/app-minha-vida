@@ -1,0 +1,1434 @@
+/* Estela · Refinamento HIG completo (mv-v52).
+   Carregado por último no index.html (depois de vidro-hig.css).
+   Escopo estrito: html[data-pele="vidro"].
+   Paleta Estela preservada: #ffcf45 ação, #2346af seleção (só preenchimento), #80cbeb progresso, #ff8a8a urgência/destrutivo. Sem verde, sem brilho, sem emoji. */
+
+/* ==========================================================================
+   1. TIPOGRAFIA AJUSTÁVEL REAL (85%–200%) + TOKENS DE CONTRASTE
+   ========================================================================== */
+html[data-pele="vidro"] {
+  --hig-escala: 1;
+  --hig-escala-tit: clamp(0.85, var(--hig-escala), 1.45);
+  --hig-azul-tx: #9cc4ff;
+  --hig-borda-forte: rgba(219, 244, 251, 0.24);
+  --hig-scroll-edge: rgba(219, 244, 251, 0.14);
+
+  /* Escala iOS HIG em px escalados pelo ajuste do usuário (base 17 corpo, 11 legenda, 34 título) */
+  --tx-micro: calc(11px * var(--hig-escala));
+  --tx-legenda: calc(13px * var(--hig-escala));
+  --tx-apoio: calc(15px * var(--hig-escala));
+  --tx-corpo: calc(17px * var(--hig-escala));
+  --tx-destaque: calc(19px * var(--hig-escala));
+  --tx-secao: calc(20px * var(--hig-escala));
+  --tx-chamada: calc(24px * var(--hig-escala-tit));
+  --tx-titulo: calc(34px * var(--hig-escala-tit));
+
+  /* Contraste reforçado para texto pequeno (mirando >= 7:1 no escuro marinho) */
+  --c-texto2: #c2d3ec;
+  --c-texto3: #9fb6d8;
+}
+
+html[data-pele="vidro"][data-theme="light"] {
+  --hig-azul-tx: #1b3d9e;
+  --hig-borda-forte: rgba(15, 28, 55, 0.22);
+  --hig-scroll-edge: rgba(15, 28, 55, 0.12);
+  --c-texto2: #2e3f60;
+  --c-texto3: #3d4f72;
+}
+
+/* Aplicação real da escala em elementos que tinham px fixo nas páginas e folhas */
+html[data-pele="vidro"]:not([data-escala="100"]) :is(
+  .trf-row-ttl, .trf-qa-in,
+  .ag-tl-ttl, .ag-diatodo-ttl, .ag-mes-ev-ttl,
+  .fin-vencer-nome, .fin-tx-desc,
+  .hab-nome, .hab-g-nome,
+  .nts-row-ttl, .nts-ed-body,
+  .est-baralho-nome, .est-cartao-frente,
+  .hm-mtxt, .hm-input, .hj-input
+) {
+  font-size: calc(16px * var(--hig-escala));
+  line-height: 1.38;
+}
+
+html[data-pele="vidro"]:not([data-escala="100"]) :is(
+  .trf-sinal, .trf-sec-ttl, .trf-sec-acao,
+  .ag-tl-hora, .ag-tl-local, .ag-sec-rotulo, .ag-g-txt,
+  .fin-vencer-dia, .fin-tx-cat, .fin-sec-rotulo, .fin-dia-rotulo, .fin-prop-k,
+  .hab-meta, .hab-sec-rot, .hab-data-ttl,
+  .nts-row-prev, .nts-row-dia, .nts-sec-ttl,
+  .est-bar-proxima, .est-cartao-sub, .est-secao-rotulo
+) {
+  font-size: calc(13px * var(--hig-escala));
+  line-height: 1.35;
+}
+
+html[data-pele="vidro"]:not([data-escala="100"]) :is(.fin-vencer-val, .fin-tx-val, .fin-prop-v) {
+  font-size: calc(15px * var(--hig-escala));
+}
+
+html[data-pele="vidro"]:not([data-escala="100"]) #layer#layer .ov > .dlg {
+  font-size: calc(17px * var(--hig-escala));
+}
+
+html[data-pele="vidro"]:not([data-escala="100"]) #layer#layer .ov > .dlg :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not(#f-amount),
+  textarea,
+  select,
+  .mrow .lb,
+  details > summary
+) {
+  font-size: calc(16px * var(--hig-escala));
+}
+
+/* Proteção a 200%: NUNCA ampliar ícones, barra de abas inferior nem barra superior da folha */
+html[data-pele="vidro"] :is(.estela-nav, .estela-nav .es-ni, .topbar, .fi-barra) {
+  font-size: clamp(11px, 12px, 13px);
+}
+
+html[data-pele="vidro"] .estela-nav .es-ni svg,
+html[data-pele="vidro"] .topbar svg,
+html[data-pele="vidro"] .fi-barra svg,
+html[data-pele="vidro"] :is(.tb-btn, .trf-tb-btn, .fin-tb-btn, .ag-topo-btn, .nts-tb-btn, .est-tb-btn) svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > h2 {
+  font-size: clamp(15px, calc(17px * var(--hig-escala)), 20px);
+}
+
+/* Empilhamento gracioso quando o texto está grande (>= 130%) para evitar corte horizontal */
+html[data-pele="vidro"].hig-texto-grande :is(
+  .trf-main, .task-main,
+  .fin-vencer-btn, .fin-tx-item,
+  .hab-row, .nts-row-top,
+  .ag-tl-cab, .prow, .trf-sec-cab
+) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+html[data-pele="vidro"].hig-texto-grande :is(
+  .trf-row-ttl, .ttl, .fin-vencer-nome, .fin-tx-desc, .hab-nome, .nts-row-ttl, .ag-tl-ttl
+) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  word-break: break-word;
+}
+
+html[data-pele="vidro"].hig-texto-grande .fin-prop-legenda {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+/* Ajustes cirúrgicos para texto grande (>= 130%, até 200% em 360px): libera altura fixa,
+   empilha metadados/valores e limita escala de rótulos auxiliares sem alterar 100%. */
+
+/* Tarefas: entrada rápida, cabeçalho de seção e linhas sem corte nem sobreposição */
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-qa {
+  height: auto !important;
+  min-height: 52px !important;
+  padding-block: 6px !important;
+  flex-wrap: wrap !important;
+  row-gap: 2px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-qa-in {
+  flex: 1 1 180px !important;
+  height: auto !important;
+  min-height: 44px !important;
+  padding-block: 4px !important;
+  font-size: clamp(16px, calc(14px * var(--hig-escala)), 24px) !important;
+  line-height: 1.3 !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-qa-dica {
+  flex: 0 0 calc(100% - 46px) !important;
+  margin: 0 0 2px 46px !important;
+  font-size: clamp(12px, calc(12px * var(--hig-escala)), 15px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-cab {
+  height: auto !important;
+  min-height: 32px !important;
+  margin-bottom: 6px !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 4px !important;
+  column-gap: 8px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-ttl {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-acao,
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-cab .trf-conc-btn {
+  margin: 0 !important;
+  min-height: 36px !important;
+  padding: 4px 6px !important;
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 17px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .sw.trf-li,
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-li {
+  height: auto !important;
+  min-height: 52px !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-row {
+  height: auto !important;
+  min-height: 52px !important;
+  padding: 10px 4px 10px 0 !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-main {
+  height: auto !important;
+  min-height: 44px !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 4px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-row-ttl {
+  width: 100%;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-main > :is(.trf-sinal, .trf-flag) {
+  align-self: flex-start !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sinal {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+/* Agenda: afasta hora e título, ajusta trilho e libera quebras */
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-lista::before {
+  left: 65px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-item + .ag-tl-item:not(.ag-tl-agora)::after {
+  left: 78px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-btn {
+  height: auto !important;
+  padding-block: 10px !important;
+  align-items: flex-start !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-hora {
+  width: auto !important;
+  min-width: 58px !important;
+  padding-top: 7px !important;
+  padding-right: 4px !important;
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-trilho {
+  padding-top: 15px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-ttl {
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-tl-local,
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-sec-rotulo {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-g-aviso {
+  height: auto !important;
+  padding-block: 8px !important;
+  flex-wrap: wrap !important;
+  row-gap: 4px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-g-txt,
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-g-btn {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 17px) !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-g-btn {
+  margin: 0 !important;
+  min-height: 36px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-diatodo-btn,
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-semhora-lista .row {
+  height: auto !important;
+  padding-block: 8px !important;
+  align-items: flex-start !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-diatodo-ttl,
+html[data-pele="vidro"].hig-texto-grande .pg-agenda .ag-semhora-lista .row .ttl {
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+/* Finanças: empilha conta/descrição e valor sem quebrar palavras curtas */
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-saldo-valor {
+  line-height: 1.2 !important;
+  word-break: break-word;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-prop-it {
+  flex-wrap: wrap !important;
+  white-space: normal !important;
+  row-gap: 2px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-prop-k,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-sec-rotulo,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-dia-rotulo {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-prop-v {
+  font-size: clamp(15px, calc(15px * var(--hig-escala)), 22px) !important;
+  line-height: 1.3 !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-item {
+  height: auto !important;
+  align-items: flex-start !important;
+  padding-block: 8px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-btn,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-item {
+  height: auto !important;
+  min-height: 52px !important;
+  padding-block: 6px !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  row-gap: 4px !important;
+  column-gap: 10px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-info,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-info {
+  flex: 1 1 160px !important;
+  min-width: 0 !important;
+  gap: 2px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-nome,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-desc {
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-dia,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-cat {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-val,
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-val {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  text-align: left !important;
+  font-size: clamp(15px, calc(15px * var(--hig-escala)), 22px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-vencer-btn:has(.fin-vencer-ic) .fin-vencer-val {
+  padding-left: 44px;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-financas .fin-tx-item:has(.fin-cat-circ) .fin-tx-val {
+  padding-left: 46px;
+}
+
+/* Notas: libera altura fixa de seção e linha, restaura escala do título e limita metadados */
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-sec-cab {
+  height: auto !important;
+  min-height: 26px !important;
+  margin-bottom: 6px !important;
+  flex-wrap: wrap !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-sec-ttl {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nitem.nts-row {
+  height: auto !important;
+  min-height: 64px !important;
+  padding: 10px 0 !important;
+  gap: 4px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-row-top {
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  row-gap: 2px !important;
+  column-gap: 10px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nitem.nts-row .ttl.nts-row-ttl {
+  font-size: calc(16px * var(--hig-escala)) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-row-dia,
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-row-prev {
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .pg-notas .nts-grp-pil {
+  height: auto !important;
+  min-height: 34px !important;
+  padding-block: 6px !important;
+}
+
+/* Hábitos: altura flexível, respiro vertical e metadados/contagem sem aperto */
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-data-bar,
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-sec-cab {
+  height: auto !important;
+  flex-wrap: wrap !important;
+  row-gap: 4px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-data-ttl {
+  font-size: clamp(14px, calc(14px * var(--hig-escala)), 20px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-dia-cel {
+  height: auto !important;
+  min-height: 54px !important;
+  padding-block: 6px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page h2.hab-sec-rot {
+  font-size: clamp(14px, calc(14px * var(--hig-escala)), 19px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-row {
+  height: auto !important;
+  min-height: 52px !important;
+  padding: 10px 0 !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 4px !important;
+  column-gap: 8px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-nome-btn {
+  height: auto !important;
+  min-height: 36px !important;
+  flex: 1 1 160px !important;
+  padding-block: 2px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-nome,
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-g-nome {
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-dir {
+  flex: 1 1 auto !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  max-width: 100% !important;
+  gap: 4px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-meta,
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-contagem-btn {
+  max-width: none !important;
+  height: auto !important;
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px) !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-contagem-btn {
+  min-height: 40px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page details.hab-more > summary {
+  height: auto !important;
+  padding-block: 10px !important;
+}
+
+html[data-pele="vidro"].hig-texto-grande .hab-page .hab-hist-lbl {
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+/* ==========================================================================
+   2. CONTROLES DE PREFERÊNCIAS HIG EM AJUSTES (texto, contraste, vibração)
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .hig-pref-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  border: 1px solid var(--hig-campo-borda);
+}
+
+html[data-pele="vidro"] .hig-pref-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hig-pref-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hig-gelo);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .hig-range {
+  width: 100%;
+  min-height: 36px;
+  accent-color: var(--hig-azul);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hig-escala-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] .hig-pref-dica {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .hig-pref-switch-wrap {
+  border-radius: 20px;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  border: 1px solid var(--hig-campo-borda);
+  padding: 2px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] label.hig-pref-sw-row {
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .hig-pref-sw-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   3. TÍTULO GRANDE QUE ENCOLHE AO ROLAR #main + BORDA DE ROLAGEM (item 7)
+   ========================================================================== */
+html[data-pele="vidro"] :is(.trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph) {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  transition: padding-block .2s cubic-bezier(.22, 1, .36, 1), border-color .2s ease;
+  border-bottom: 1px solid transparent;
+}
+
+html[data-pele="vidro"] :is(.trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph) h1 {
+  transform-origin: left center;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), font-size .22s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Sem opacity no ancestral de botões de vidro; usa fundo material atrás da barra colada */
+html[data-pele="vidro"].ph-min :is(.trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph) {
+  background-color: var(--hig-folha-topo);
+  border-bottom-color: var(--hig-scroll-edge);
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+  padding-inline: 8px;
+}
+
+html[data-pele="vidro"].ph-min :is(.trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph) h1 {
+  transform: scale(0.84);
+}
+
+/* ==========================================================================
+   4. PROTEÇÃO DE RASCUNHO EMBUTIDA NA FOLHA (item 2)
+   ========================================================================== */
+html[data-pele="vidro"] #layer .ov > form.dlg {
+  position: relative;
+}
+
+html[data-pele="vidro"] .hig-rasc-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background-color: rgba(4, 8, 20, 0.72);
+}
+
+html[data-pele="vidro"][data-theme="light"] .hig-rasc-ov {
+  background-color: rgba(15, 28, 55, 0.45);
+}
+
+html[data-pele="vidro"] .hig-rasc-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 20px;
+  border-radius: 22px;
+  background-color: var(--hig-solido);
+  border: 1px solid var(--hig-borda-forte);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.44);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: mv-pop .18s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+html[data-pele="vidro"] .hig-rasc-ttl {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--c-texto);
+  text-align: center;
+}
+
+html[data-pele="vidro"] .hig-rasc-desc {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--c-texto2);
+  text-align: center;
+}
+
+html[data-pele="vidro"] .hig-rasc-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hig-rasc-btn {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   5. MENU DE TOQUE LONGO (.dlg.ctx) (item 1)
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg.ctx {
+  max-width: 390px;
+  padding: 12px 16px calc(20px + var(--sab, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] .hig-ctx-prev {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background-color: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+}
+
+html[data-pele="vidro"] .hig-ctx-ttl {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--c-texto);
+  word-break: break-word;
+}
+
+html[data-pele="vidro"] .hig-ctx-sub {
+  text-align: left !important;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hig-ctx-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hig-ctx-grp {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  border: 1px solid var(--hig-campo-borda);
+}
+
+html[data-pele="vidro"] .hig-ctx-it {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--c-texto);
+  font-family: var(--tx-ui);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .14s ease;
+}
+
+html[data-pele="vidro"] .hig-ctx-it + .hig-ctx-it::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .hig-ctx-it:active,
+html[data-pele="vidro"] .hig-ctx-it:focus-visible {
+  background-color: var(--hig-trilho);
+}
+
+html[data-pele="vidro"] .hig-ctx-it:focus-visible {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: -2px;
+}
+
+html[data-pele="vidro"] .hig-ctx-ic {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hig-ctx-ic svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+html[data-pele="vidro"] .hig-ctx-it.is-danger,
+html[data-pele="vidro"] .hig-ctx-it.is-danger .hig-ctx-ic {
+  color: var(--hig-perigo);
+}
+
+/* Destaque suave quando "Excluir…" leva ao botão de exclusão da edição existente */
+html[data-pele="vidro"] .hig-del-foco {
+  outline: 2px solid var(--hig-perigo) !important;
+  outline-offset: 2px !important;
+}
+
+/* ==========================================================================
+   6. MODO MOVER E REORDENAÇÃO LOCAL POR GRUPO (item 15)
+   ========================================================================== */
+html[data-pele="vidro"] .hig-mover-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  border: 1px solid var(--hig-gelo);
+}
+
+html[data-pele="vidro"] .hig-mover-txt {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hig-mover-ok {
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] .hig-mv-ctrls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+html[data-pele="vidro"] .hig-mv-btn,
+html[data-pele="vidro"] .hig-drag-handle {
+  width: 40px;
+  height: 44px;
+  min-width: 40px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-texto2);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hig-mv-btn:disabled {
+  opacity: .32;
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .hig-mv-btn svg,
+html[data-pele="vidro"] .hig-drag-handle svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+/* touch-action: none EXCLUSIVAMENTE na alça de arraste para não quebrar rolagem/swipe */
+html[data-pele="vidro"] .hig-drag-handle {
+  touch-action: none;
+  cursor: grab;
+  color: var(--hig-gelo);
+}
+
+html[data-pele="vidro"] .hig-drag-handle:active {
+  cursor: grabbing;
+}
+
+html[data-pele="vidro"] .hig-dragging {
+  outline: 2px solid var(--hig-azul);
+  border-radius: 14px;
+  background-color: rgba(35, 70, 175, 0.16);
+}
+
+html[data-pele="vidro"] .hig-drop-line {
+  position: relative;
+  height: 3px;
+  margin: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--hig-azul);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] .hig-drop-line::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--hig-gelo);
+  border: 2px solid var(--hig-azul);
+}
+
+/* ==========================================================================
+   7. DESLIZAR NAS LINHAS NO PADRÃO ESTELA (item 11 — sem verde)
+   ========================================================================== */
+html[data-pele="vidro"] .sw .swbg {
+  border-radius: 14px;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  color: var(--c-texto2);
+  font-family: var(--tx-ui);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color .16s ease, color .16s ease;
+}
+
+html[data-pele="vidro"] .sw .swbg.on-r {
+  background-color: var(--hig-amarelo);
+  color: var(--hig-sobre-amarelo);
+}
+
+html[data-pele="vidro"] .sw .swbg.on-l {
+  background-color: var(--hig-perigo);
+  color: #1f0608;
+}
+
+html[data-pele="vidro"][data-theme="light"] .sw .swbg.on-l {
+  background-color: #c22a2a;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   8. BUSCA INSTANTÂNEA COM ESCOPOS E RECENTES (item 4)
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-seg {
+  margin: 0 0 10px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec {
+  margin: 0 0 10px;
+  padding: 2px 2px 8px;
+  border-bottom: 0.5px solid var(--hig-sep);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-clr {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hig-gelo);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background-color: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-go {
+  min-height: 36px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--c-texto);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-x {
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-texto2);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec-x svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckgrp-h {
+  margin: 10px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckgrp-h:first-child {
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   9. TELAS VAZIAS COM PRÓXIMO PASSO E ESQUELETOS DE CARREGAMENTO (itens 5 e 8)
+   ========================================================================== */
+html[data-pele="vidro"] .hig-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: 20px;
+  background-color: var(--mt-tinta, var(--v-painel));
+  border: 1px solid var(--hig-campo-borda);
+}
+
+html[data-pele="vidro"] .hig-empty.hig-empty-compact {
+  padding: 18px 16px;
+  gap: 10px;
+}
+
+html[data-pele="vidro"] .hig-empty-ttl {
+  margin: 0;
+  font-size: calc(17px * var(--hig-escala));
+  font-weight: 600;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hig-empty-sub {
+  margin: 0 0 6px;
+  max-width: 300px;
+  font-size: calc(14px * var(--hig-escala));
+  line-height: 1.45;
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hig-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hig-empty-cta svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Status "Atualizado às hh:mm" na Agenda */
+html[data-pele="vidro"] .pg-agenda .ag-g-aviso.is-ok {
+  background-color: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  color: var(--c-texto2);
+}
+
+/* Esqueletos puros em CSS */
+html[data-pele="vidro"] .hig-skel {
+  display: inline-block;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--hig-campo) 25%, var(--hig-trilho) 50%, var(--hig-campo) 75%);
+  background-size: 200% 100%;
+  animation: hig-skel-mv 1.3s ease-in-out infinite;
+}
+
+html[data-pele="vidro"] .hig-skel-bar {
+  width: 68px;
+  height: 8px;
+}
+
+@keyframes hig-skel-mv {
+  0% { background-position: 180% 0; }
+  100% { background-position: -20% 0; }
+}
+
+html[data-pele="vidro"] .btn.pri.is-saving {
+  opacity: .84;
+  cursor: progress;
+}
+
+/* ==========================================================================
+   10. GRÁFICOS NO PADRÃO APPLE HIG (item 6 — Finanças, Hábitos e Investimentos)
+   ========================================================================== */
+html[data-pele="vidro"] .hig-chart-det {
+  border-radius: 20px;
+  background-color: var(--fin-painel, var(--v-painel));
+  border: 1px solid var(--hig-campo-borda);
+  overflow: hidden;
+}
+
+html[data-pele="vidro"] .hig-chart-sum {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 16px;
+  font-size: calc(15px * var(--hig-escala));
+  font-weight: 600;
+  color: var(--c-texto);
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] .hig-chart-sum::-webkit-details-marker {
+  display: none;
+}
+
+html[data-pele="vidro"] .hig-chart-det[open] .hig-chart-sum svg {
+  transform: rotate(180deg);
+}
+
+html[data-pele="vidro"] .hig-chart-det-body {
+  padding: 4px 16px 16px;
+  border-top: 0.5px solid var(--hig-sep);
+}
+
+html[data-pele="vidro"] .hig-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html[data-pele="vidro"] .hig-chart-concl {
+  margin: 4px 0 0;
+  font-size: calc(15px * var(--hig-escala));
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hig-chart-priv {
+  margin: 0;
+  font-size: calc(14px * var(--hig-escala));
+  color: var(--c-texto2);
+}
+
+html[data-pele="vidro"] .hig-chart-readout {
+  min-height: 22px;
+  font-size: calc(13px * var(--hig-escala));
+  font-weight: 500;
+  color: var(--hig-gelo);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-pele="vidro"] .hig-bar-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+  outline: none;
+}
+
+html[data-pele="vidro"] .hig-bar-svg:focus-visible {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+html[data-pele="vidro"] .hig-cg {
+  stroke: var(--hig-sep);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+html[data-pele="vidro"] .hig-cy,
+html[data-pele="vidro"] .chart .cy.cy-r {
+  fill: var(--c-texto2);
+  font-size: 11px;
+  font-family: var(--tx-ui);
+  font-variant-numeric: tabular-nums;
+  text-anchor: start;
+}
+
+html[data-pele="vidro"] .hig-cx-lbl {
+  fill: var(--c-texto2);
+  font-size: 11px;
+  font-family: var(--tx-ui);
+  font-weight: 500;
+}
+
+html[data-pele="vidro"] .hig-cx-lbl.is-today {
+  fill: var(--c-texto);
+  font-weight: 700;
+}
+
+html[data-pele="vidro"] .hig-bar {
+  fill: var(--hig-gelo);
+  opacity: 0.78;
+  transition: opacity .15s ease, fill .15s ease;
+}
+
+html[data-pele="vidro"] .hig-bar-g.is-top .hig-bar {
+  fill: var(--hig-gelo);
+  stroke: var(--c-texto);
+  stroke-width: 1.5;
+  opacity: 0.92;
+}
+
+html[data-pele="vidro"] .hig-bar-g.is-today .hig-bar {
+  fill: var(--hig-azul);
+  opacity: 1;
+}
+
+html[data-pele="vidro"] .hig-bar-g.is-empty .hig-bar {
+  fill: var(--hig-trilho);
+  opacity: 0.65;
+}
+
+html[data-pele="vidro"] .hig-bar-g.is-active .hig-bar {
+  opacity: 1;
+  stroke: var(--c-texto);
+  stroke-width: 1.5;
+}
+
+html[data-pele="vidro"] .hig-bar-mark {
+  fill: var(--hig-amarelo);
+}
+
+html[data-pele="vidro"] .hig-chart-box {
+  position: relative;
+}
+
+html[data-pele="vidro"] .hig-chart-tbl-det {
+  margin-top: 4px;
+}
+
+html[data-pele="vidro"] .hig-chart-tbl-det > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hig-gelo);
+  cursor: pointer;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-pele="vidro"] .hig-chart-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+html[data-pele="vidro"] .hig-chart-tbl th,
+html[data-pele="vidro"] .hig-chart-tbl td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 0.5px solid var(--hig-sep);
+  color: var(--c-texto);
+}
+
+html[data-pele="vidro"] .hig-chart-tbl th {
+  color: var(--c-texto2);
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] .hig-chart-tbl td.num,
+html[data-pele="vidro"] .hig-chart-tbl th:not(:first-child) {
+  text-align: right;
+}
+
+/* ==========================================================================
+   11. CHAT ESTELA: CARTÕES DE CONFIRMAÇÃO E PROGRESSO (item 9)
+   ========================================================================== */
+html[data-pele="vidro"] .hm-appr {
+  border-radius: 18px;
+  border: 1px solid var(--hig-borda-forte);
+  border-left: 3px solid var(--hig-amarelo);
+  background-color: var(--mt-tinta, var(--v-painel));
+  padding: 14px 16px;
+}
+
+html[data-pele="vidro"] .hm-appr.done {
+  border-left-color: var(--hig-gelo);
+}
+
+html[data-pele="vidro"] .hm-work {
+  border-left: 2px solid var(--hig-gelo);
+  padding-left: 12px;
+}
+
+html[data-pele="vidro"] .hm-resp-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   12. TECLADO VIRTUAL: COMPOSER E FOLHAS NUNCA COBERTOS (item 12)
+   ========================================================================== */
+html[data-pele="vidro"].kb-open .hm-chat > .hm-conv-rodape,
+html[data-pele="vidro"].kb-open .hm-entrada > .hm-ent-rodape,
+html[data-pele="vidro"].kb-open .hj-rodape {
+  padding-bottom: max(8px, var(--sab, 0px));
+}
+
+html[data-pele="vidro"].kb-open #layer .ov > .dlg {
+  max-height: calc(100dvh - 16px);
+}
+
+/* ==========================================================================
+   13. AUDITORIA DE CONTRASTE E VARIANTES ALTO CONTRASTE (item 13)
+   Azul #2346af fica restrito a preenchimentos com texto branco; nunca como texto no escuro.
+   ========================================================================== */
+html[data-pele="vidro"]:not([data-theme="light"]) a,
+html[data-pele="vidro"]:not([data-theme="light"]) .link-acao {
+  color: var(--hig-azul-tx);
+}
+
+html[data-pele="vidro"][data-contraste="alto"],
+html[data-pele="vidro"][data-contraste="alto"][data-theme="dark"] {
+  --c-texto: #ffffff;
+  --c-texto2: #dce8fb;
+  --c-texto3: #c2d4f2;
+  --trf-tx: #ffffff;
+  --trf-tx2: #dce8fb;
+  --fin-tx: #ffffff;
+  --fin-tx2: #dce8fb;
+  --hig-campo: rgba(255, 255, 255, 0.13);
+  --hig-campo-borda: rgba(255, 255, 255, 0.34);
+  --hig-sep: rgba(255, 255, 255, 0.28);
+  --v-borda: rgba(219, 244, 251, 0.34);
+  --v-painel: rgba(10, 17, 38, 0.94);
+  --hig-foco: #ffcf45;
+}
+
+html[data-pele="vidro"][data-contraste="alto"][data-theme="light"] {
+  --c-texto: #050b18;
+  --c-texto2: #182744;
+  --c-texto3: #243659;
+  --trf-tx: #050b18;
+  --trf-tx2: #182744;
+  --fin-tx: #050b18;
+  --fin-tx2: #182744;
+  --hig-campo: #ffffff;
+  --hig-campo-borda: rgba(15, 28, 55, 0.34);
+  --hig-sep: rgba(15, 28, 55, 0.28);
+  --v-borda: rgba(15, 28, 55, 0.32);
+  --v-painel: #ffffff;
+  --hig-foco: #1b3d9e;
+}
+
+@media (prefers-contrast: more) {
+  html[data-pele="vidro"],
+  html[data-pele="vidro"][data-theme="dark"] {
+    --c-texto: #ffffff;
+    --c-texto2: #dce8fb;
+    --c-texto3: #c2d4f2;
+    --hig-campo-borda: rgba(255, 255, 255, 0.34);
+    --hig-sep: rgba(255, 255, 255, 0.28);
+    --v-borda: rgba(219, 244, 251, 0.34);
+  }
+
+  html[data-pele="vidro"][data-theme="light"] {
+    --c-texto: #050b18;
+    --c-texto2: #182744;
+    --c-texto3: #243659;
+    --hig-campo-borda: rgba(15, 28, 55, 0.34);
+    --hig-sep: rgba(15, 28, 55, 0.28);
+    --v-borda: rgba(15, 28, 55, 0.32);
+  }
+}
+
+/* ==========================================================================
+   14. MOVIMENTO REDUZIDO E TRANSPARÊNCIA REDUZIDA
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] :is(
+    .trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph,
+    .trf-topo h1, .ag-topo h1, .fin-topo h1, .hab-cab h1, .nts-topo h1, .est-topbar h1, .ph h1,
+    .hig-rasc-card, .hig-ctx-it, .hig-skel, .hig-bar, .sw .swbg
+  ) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"].ph-min :is(.trf-topo, .ag-topo, .fin-topo, .hab-cab, .nts-topo, .est-topbar, .ph),
+  html[data-pele="vidro"] .hig-rasc-card,
+  html[data-pele="vidro"] .hig-ctx-grp,
+  html[data-pele="vidro"] .hig-mover-bar,
+  html[data-pele="vidro"] .hig-empty,
+  html[data-pele="vidro"] .hig-chart-det,
+  html[data-pele="vidro"] .hm-appr {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: var(--hig-solido);
+    border-color: var(--hig-solido-borda);
+  }
+}
+
+/* O aviso da agenda fica entre painéis: precisa do próprio fundo sobre a foto. */
+html[data-pele="vidro"].tem-papel #main .pg-agenda .ag-g-aviso {
+  background-color: color-mix(in srgb, var(--hig-solido) 82%, transparent) !important;
+  color: var(--c-texto) !important;
+  border-radius: 16px;
+  padding-inline: 12px;
+}
+html[data-pele="vidro"].tem-papel #main .ag-g-aviso .ag-g-txt,
+html[data-pele="vidro"].tem-papel #main .est-acao-texto { color: var(--c-texto) !important; }

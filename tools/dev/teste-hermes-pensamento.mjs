@@ -89,10 +89,12 @@ try {
   await js(`__hm.es.emit('run.completed', { output: 'Aqui vai um plano leve para a semana.' }, 4)`);
   await sleep(1500);
   assert(await js(`!document.querySelector('.hm-msg.live')`), 'bolha ao vivo não fechou');
-  const resumo = await js(`[...document.querySelectorAll('.hm-pensou summary')].map(s=>s.textContent.trim()).pop()||''`);
+  const resumo = await js(`[...document.querySelectorAll('.hm-pensou-btn')].map(s=>s.textContent.trim()).pop()||''`);
   assert(/Pensou por/.test(resumo) && /1 etapa/.test(resumo), 'resumo: ' + resumo);
-  const custo = await js(`[...document.querySelectorAll('[data-act="hmcusto"]')].map(b=>b.textContent.replace(/\\s+/g,' ').trim()).pop()||''`);
-  assert(/≈ US\$ 0,42 na API/.test(custo), 'custo: ' + custo);
+  await js(`[...document.querySelectorAll('[data-act=hmmsgmenu]')].at(-1).click()`); await sleep(460);
+  const custo = await js(`document.querySelector('#layer [data-act=hmcusto] .hm-menu-cnt')?.textContent.trim()`);
+  assert.equal(custo, '≈ US$ 0,42');
+  await js('history.back()'); await sleep(550);
   ok('histórico: ' + resumo + ' · ' + custo);
   await c.shot(`${pre}-3-pronto`);
 
