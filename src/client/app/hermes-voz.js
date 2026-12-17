@@ -2,6 +2,7 @@
 // Gravar mensagem de voz (MediaRecorder) e ouvir as respostas (speechSynthesis do próprio aparelho, em pt-BR).
 // A transcrição da voz acontece no computador do dono (faster-whisper), pelo Hermes; aqui só grava e envia.
 import { toast } from './dialogos.js';
+import { semTitulo } from './markdown.js';
 
 const MAX_SEG = 300; // 5 minutos por mensagem
 const LER_KEY = 'mv.hermes.lerVoz';
@@ -151,7 +152,7 @@ export function setLerAuto(on) { try { localStorage.setItem(LER_KEY, on ? '1' : 
 
 // Markdown -> texto para falar: tira marcadores de arquivo, código, links, tabelas e símbolos
 export function textoParaFala(md) {
-  let t = String(md || '');
+  let t = semTitulo(md || '');
   t = t.replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, ' ');
   t = t.replace(/```[\s\S]*?(```|$)/g, ' (trecho de código) ');
   t = t.replace(/`([^`]+)`/g, '$1');

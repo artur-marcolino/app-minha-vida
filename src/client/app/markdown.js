@@ -2,6 +2,14 @@
 // Todo HTML de entrada é escapado antes de qualquer transformação; nenhuma tag do texto passa.
 import { esc } from './base.js';
 
+// Marcador de título que a Estela põe no fim da resposta ([[titulo: ...]]): o servidor usa como nome da
+// conversa e a tela nunca mostra. Também esconde o pedaço ainda incompleto enquanto a resposta chega.
+const TITULO_RE = /[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi;
+const TITULO_PARCIAL_RE = /\[\[(?:\s*t(?:[íi](?:t(?:u(?:l(?:o(?:\s*:[^\]\n]*\]?)?)?)?)?)?)?)?$/i;
+export function semTitulo(texto) {
+  return String(texto ?? '').replace(TITULO_RE, '').replace(TITULO_PARCIAL_RE, '').replace(/\s+$/, '');
+}
+
 export const ARQ_MARKER_RE = /\[\[arquivo:(arq_[a-z0-9]{20})\]\]/g;
 const ARQ_IMG_URL_RE = /^\/api\/hermes\/arquivos\/(arq_[a-z0-9]{20})$/;
 const SAFE_URL_RE = /^(?:https?:\/\/|mailto:)/i;
@@ -519,7 +527,7 @@ function renderBlocks(lines, opts, depth) {
 }
 
 export function renderMarkdown(texto, opts = {}) {
-  const clean = String(texto ?? '').replace(/[\x00\x01]/g, '').replace(/\r\n?/g, '\n');
+  const clean = semTitulo(texto).replace(/[\x00\x01]/g, '').replace(/\r\n?/g, '\n');
   if (!clean) return '';
   const escaped = esc(clean);
   const lines = escaped.split('\n');

@@ -12,7 +12,7 @@ import estelaAvatar from '../estela/estela-avatar.webp';
 import { V } from './telas.js';
 import { render } from './zzz.js';
 import { closeLayer, goHash, isLayerOpen, pushHistTela, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
-import { renderMarkdown, renderPlainWithFiles } from './markdown.js';
+import { renderMarkdown, renderPlainWithFiles, semTitulo } from './markdown.js';
 import {
   fileIconKind, fileTypeLabel, fileUrl, fmtBytes, hmCloseViewer, hmOpenViewer, hmSetViewerMdOpts,
   hmSvg, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare,
@@ -439,7 +439,7 @@ function fmtToolsMeta(list) {
 }
 
 function stripFileMarkers(texto) {
-  return String(texto || '')
+  return semTitulo(texto || '')
     .replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
