@@ -1,6 +1,7 @@
 // Estela · ponto de entrada. O tema aplica cedo; a ponte (api.js) carrega primeiro; depois cada parte do app roda
 // ao abrir, na mesma ordem do antigo arquivo único.
 import './app/estela-tema.js';
+import './app/lente.js';
 import { conta } from './api.js';
 import { __init_base } from './app/base.js';
 import { __init_identidade, ui } from './app/identidade.js';

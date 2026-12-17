@@ -1,0 +1,96 @@
+/* Vidro líquido (iOS): vidro mais claro e leve, borda de luz que muda ao redor (forte em cima à esquerda,
+   fraca embaixo à direita), e lente que entorta o fundo na borda das peças que flutuam (lente.js).
+   Vem depois de vidro-liquido.css, vidro-integrado.css e vidro-papel.css. */
+
+@media not (prefers-reduced-transparency: reduce) {
+  /* Borda de luz líquida: substitui a luz reta do topo em todo o vidro que já usa --mv-borda-luz */
+  html[data-pele="vidro"] {
+    --mv-borda-luz:
+      inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, .34),
+      inset -1px -1px 0 -0.5px rgba(255, 255, 255, .14),
+      inset 0 0 0 .5px rgba(255, 255, 255, .08),
+      inset 0 10px 18px -14px rgba(255, 255, 255, .22),
+      inset 0 -8px 16px -14px rgba(255, 255, 255, .12);
+    --mv-brilho: linear-gradient(160deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .02) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .04) 100%);
+  }
+  html[data-pele="vidro"][data-theme="light"] {
+    --mv-borda-luz:
+      inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, 1),
+      inset -1px -1px 0 -0.5px rgba(255, 255, 255, .7),
+      inset 0 0 0 .5px rgba(15, 28, 55, .06),
+      inset 0 10px 18px -14px rgba(255, 255, 255, .9);
+    --mv-brilho: linear-gradient(160deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .12) 40%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .2) 100%);
+  }
+
+  /* Com papel: vidro ainda mais claro (menos tinta), desfoque forte e cor do fundo mais viva atrás */
+  html[data-pele="vidro"].tem-papel {
+    --pv-tinta: rgba(14, 22, 46, .2);
+    --pv-tinta-forte: rgba(12, 20, 42, .34);
+    --pv-blur: blur(30px) saturate(210%);
+    --pv-borda: rgba(255, 255, 255, .1);
+    --pv-borda-topo: rgba(255, 255, 255, .22);
+    --v-vidro-dock: rgba(10, 16, 34, .26);
+    --mv-folha-vidro: rgba(10, 16, 34, .5);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-papel {
+    --pv-tinta: rgba(255, 255, 255, .28);
+    --pv-tinta-forte: rgba(255, 255, 255, .46);
+    --pv-blur: blur(30px) saturate(200%);
+    --v-vidro-dock: rgba(250, 252, 255, .34);
+    --mv-folha-vidro: rgba(249, 251, 254, .56);
+  }
+  /* os grupos de vidro também ganham a borda de luz e o brilho em diagonal */
+  html[data-pele="vidro"].tem-papel :is(
+    .limpo-hoje .hj-faixa, .hm-faixa, .hm-ent-rec:not(:empty),
+    .ag-semana-faixa, .ag-semhora-sec, .ag-tl-secao,
+    .trf-sec, .nts-corpo, .hab-faixa-dias,
+    .fin-saldo-bloco, .fin-sec, .est-vazio-acoes,
+    .hm-msgs .hm-msg.bot,
+    .hab-sec-cab, .hab-data-ttl, .fin-mes-seletor, .trf-conc-btn, .limpo-hoje .limpo-banner
+  ) {
+    box-shadow: var(--mv-borda-luz), var(--pv-sombra);
+  }
+  /* aviso de dados de exemplo da Hoje também num grupo de vidro */
+  html[data-pele="vidro"].tem-papel .limpo-hoje .limpo-banner {
+    background-color: var(--pv-tinta);
+    -webkit-backdrop-filter: var(--pv-blur);
+    backdrop-filter: var(--pv-blur);
+    border: 1px solid var(--pv-borda);
+    border-radius: 20px;
+    padding: 10px 14px;
+  }
+  /* abas não ativas legíveis sobre a imagem */
+  html[data-pele="vidro"].tem-papel .es-ni:not([aria-current="page"]) { color: rgba(236, 242, 252, .84); }
+  html[data-pele="vidro"][data-theme="light"].tem-papel .es-ni:not([aria-current="page"]) { color: rgba(16, 26, 48, .8); }
+  html[data-pele="vidro"].tem-papel .estela-nav { background-color: var(--v-vidro-dock); }
+  html[data-pele="vidro"].tem-papel .hm-barra.hm-comp.hm-composer { background-color: rgba(10, 16, 34, .28); }
+  html[data-pele="vidro"][data-theme="light"].tem-papel .hm-barra.hm-comp.hm-composer { background-color: rgba(255, 255, 255, .36); }
+
+  /* Peças que flutuam: lente na borda (só onde lente.js ligou a classe), pílula cheia e sombra suave */
+  html[data-pele="vidro"].tem-lente :is(.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho) {
+    -webkit-backdrop-filter: var(--mv-lente,) blur(14px) saturate(190%) brightness(1.04);
+    backdrop-filter: var(--mv-lente,) blur(14px) saturate(190%) brightness(1.04);
+  }
+  html[data-pele="vidro"].tem-lente.tem-papel :is(.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho) {
+    -webkit-backdrop-filter: var(--mv-lente,) blur(10px) saturate(210%) brightness(1.06);
+    backdrop-filter: var(--mv-lente,) blur(10px) saturate(210%) brightness(1.06);
+  }
+  html[data-pele="vidro"][data-theme="light"].tem-lente :is(.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho) {
+    -webkit-backdrop-filter: var(--mv-lente,) blur(12px) saturate(180%);
+    backdrop-filter: var(--mv-lente,) blur(12px) saturate(180%);
+  }
+
+  /* Indicador da aba ativa: gota de vidro clara (sem cor sólida), com a seleção azul só na borda */
+  html[data-pele="vidro"] .es-nav-ind {
+    background: linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04));
+    border-color: rgba(128, 170, 255, .32);
+    box-shadow: var(--mv-borda-luz), 0 4px 14px rgba(2, 4, 12, .22);
+  }
+  html[data-pele="vidro"][data-theme="light"] .es-nav-ind {
+    background: linear-gradient(160deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .45));
+    border-color: rgba(35, 70, 175, .22);
+  }
+}
+
+/* faixa da semana da Agenda: o grupo de vidro respeita a margem dos lados */
+html[data-pele="vidro"].tem-papel .pg-agenda .ag-wk.ag-semana-faixa { width: auto; margin-inline: 16px; box-sizing: border-box; }
