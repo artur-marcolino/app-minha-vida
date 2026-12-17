@@ -1,1 +1,1720 @@
-/* Componentes no padrão Apple HIG (iOS 26). Vem depois de vidro-apple.css. */
+/* Padrões Apple HIG (iOS 26) sobre a pele vidro.
+   Carregado por último no index.html (depois de vidro-apple.css).
+   Todas as regras são escopadas por html[data-pele="vidro"]. */
+
+/* ==========================================================================
+   TOKENS HIG (paleta do dono + materiais)
+   ========================================================================== */
+html[data-pele="vidro"] {
+  --hig-amarelo: #ffcf45;
+  --hig-sobre-amarelo: #1a1300;
+  --hig-amarelo-tx: #ffcf45;
+  --hig-azul: #2346af;
+  --hig-sobre-azul: #ffffff;
+  --hig-gelo: #80cbeb;
+  --hig-perigo: #ff8a8a;
+  --hig-campo: rgba(255, 255, 255, .07);
+  --hig-campo-borda: rgba(255, 255, 255, .09);
+  --hig-trilho: rgba(255, 255, 255, .09);
+  --hig-sw-off: rgba(255, 255, 255, .2);
+  --hig-sep: rgba(255, 255, 255, .12);
+  --hig-foco: #80cbeb;
+  --hig-cmdk-sel: rgba(35, 70, 175, .55);
+  --hig-folha-topo: rgba(13, 21, 44, .92);
+  --hig-solido: #131c36;
+  --hig-solido-campo: #1b2747;
+  --hig-solido-borda: rgba(255, 255, 255, .18);
+  --hig-dlg-px: 18px;
+}
+
+html[data-pele="vidro"][data-theme="light"] {
+  --hig-amarelo-tx: #8a6105;
+  --hig-gelo: #1b45a8;
+  --hig-perigo: #c22a2a;
+  --hig-campo: rgba(255, 255, 255, .7);
+  --hig-campo-borda: rgba(15, 28, 55, .09);
+  --hig-trilho: rgba(15, 28, 55, .08);
+  --hig-sw-off: rgba(15, 28, 55, .18);
+  --hig-sep: rgba(15, 28, 55, .11);
+  --hig-foco: #2346af;
+  --hig-cmdk-sel: rgba(35, 70, 175, .88);
+  --hig-folha-topo: rgba(248, 250, 255, .94);
+  --hig-solido: #f4f7fc;
+  --hig-solido-campo: #ffffff;
+  --hig-solido-borda: rgba(15, 28, 55, .16);
+}
+
+/* ==========================================================================
+   B1. BARRA DA FOLHA iOS 26 (.fi-barra, .fi-x, .fi-ok, .fi-acao, .fi-excluir)
+   ========================================================================== */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] #layer#layer .ov > .dlg.fi-sem-x {
+    padding: 8px var(--hig-dlg-px) calc(22px + var(--sab, 0px)) !important;
+  }
+
+  html[data-pele="vidro"] #layer#layer .ov > .dlg.fi-sem-x > .grab {
+    height: 18px;
+    min-height: 18px;
+    margin: 0 auto 2px;
+  }
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  /* colunas laterais iguais para o título ficar no centro da folha, como no iOS */
+  grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0 calc(var(--hig-dlg-px) * -1) 12px;
+  padding: 6px var(--hig-dlg-px) 10px;
+  background: transparent;
+  isolation: isolate;
+}
+
+/* Borda de rolagem suave atrás da barra fixa no topo da folha */
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -10px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--hig-folha-topo);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 100%);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > .fi-ini {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > h2 {
+  grid-column: 2;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--c-texto, var(--tx));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > .fi-fim {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 60vw;
+}
+
+/* Botão cancelar (X em círculo de vidro líquido) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-x {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background-color: var(--lg-tinta, rgba(255, 255, 255, .12));
+  background-image: var(--lg-brilho, none);
+  -webkit-backdrop-filter: var(--lg-filtro, blur(8px) saturate(185%));
+  backdrop-filter: var(--lg-filtro, blur(8px) saturate(185%));
+  border: 1px solid var(--lg-borda, rgba(255, 255, 255, .16));
+  box-shadow: var(--lg-luz, none), 0 4px 12px rgba(0, 0, 0, .18);
+  color: var(--c-texto, var(--tx));
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-x svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+/* Botão concluir/salvar (check em círculo amarelo) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-ok {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background-color: var(--hig-amarelo);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .36);
+  color: var(--hig-sobre-amarelo);
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-ok svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  stroke-width: 2.25;
+}
+
+/* Botão principal com texto específico (cápsula amarela) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-height: 44px;
+  max-width: min(60vw, 220px);
+  padding: 0 18px;
+  margin: 0;
+  border-radius: 999px;
+  background-color: var(--hig-amarelo);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .36);
+  color: var(--hig-sobre-amarelo);
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra :is(.fi-x, .fi-ok, .fi-acao):disabled {
+  opacity: .45;
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra :is(.fi-x, .fi-ok, .fi-acao):not(:disabled):active {
+  transform: scale(.94);
+}
+
+/* Esconde o X legado e a barra inferior quando ficar vazia */
+html[data-pele="vidro"] #layer#layer .ov > .dlg.fi-sem-x > .dlg-x {
+  display: none !important;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns.fi-vazio {
+  display: none !important;
+}
+
+/* Linha destrutiva de largura total (quando sobra só Excluir no rodapé) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns:has(> .fi-excluir) {
+  position: static;
+  display: block;
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns > .sp:has(~ .fi-excluir) {
+  display: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns > .btn.danger.fi-excluir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  min-height: 50px;
+  padding: 0 16px;
+  margin: 0;
+  border-radius: 14px;
+  background-color: var(--mt-tinta, var(--hig-campo));
+  background-image: none;
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--hig-perigo);
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: transform .14s ease, background-color .16s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns > .btn.danger.fi-excluir:not(:disabled):active {
+  transform: scale(.97);
+}
+
+/* ==========================================================================
+   B2. FORMULÁRIOS DAS FOLHAS NO ESTILO AGRUPADO DO iOS
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > :is(
+  .dlg[data-form],
+  form.dlg,
+  .dlg:not(.gav):not(.cmdk):not(.zag-page):not([aria-label="Aparência e ajustes"]):has(input:not([type="file"]):not([type="hidden"]), textarea, select)
+) fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+/* Cabeçalhos de seção (legend, títulos soltos e labels de campo) */
+html[data-pele="vidro"] #layer#layer .ov > :is(
+  .dlg[data-form],
+  form.dlg,
+  .dlg:not(.gav):not(.cmdk):not(.zag-page):not([aria-label="Aparência e ajustes"]):has(input:not([type="file"]):not([type="hidden"]), textarea, select)
+) :is(fieldset > legend, .tx-amt-lbl, .hfl > span) {
+  display: block;
+  margin: 18px 4px 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--tx-ui, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > :is(
+  .dlg[data-form],
+  form.dlg,
+  .dlg:not(.gav):not(.cmdk):not(.zag-page):not([aria-label="Aparência e ajustes"]):has(input:not([type="file"]):not([type="hidden"]), textarea, select)
+) label:not(.inl):not(.chk):not(.btn):not(.mv-papel-op):not(.hauto):not(.gcol):not(:has(> input[type="date"], > input[type="time"], > input[type="radio"], > input[type="checkbox"])) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--tx-ui, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  text-indent: 4px;
+  color: var(--c-texto2, var(--tx2));
+}
+
+/* Sem linha dupla no rótulo de título da folha de compromisso */
+html[data-pele="vidro"] #layer#layer .ov > .dlg label:is([for="f-title"], [for="g-title"]) {
+  border-bottom: 0;
+  padding-bottom: 0;
+  background: transparent;
+}
+
+/* Primeiro campo logo após a barra superior não precisa de margem excessiva */
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra + :is(label, fieldset, .tx-amt-wrap, .hfl) {
+  margin-top: 4px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra + fieldset > legend,
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra + .tx-amt-wrap > .tx-amt-lbl,
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra + .hfl > span {
+  margin-top: 4px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.two, .hrow2) {
+  gap: 10px;
+  margin-top: 18px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.two, .hrow2) > label {
+  margin-top: 0;
+}
+
+/* Quando .two envolver linhas de data/hora, empilha para fundir como grupo iOS */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .two:has(> label > input[type="date"], > label > input[type="time"]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Campos (input, textarea, select) como linha agrupada */
+html[data-pele="vidro"] #layer#layer .ov > :is(
+  .dlg[data-form],
+  form.dlg,
+  .dlg:not(.gav):not(.cmdk):not(.zag-page):not([aria-label="Aparência e ajustes"]):has(input:not([type="file"]):not([type="hidden"]), textarea, select)
+) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="date"]):not([type="time"]):not(#f-due),
+  textarea,
+  select
+) {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-indent: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg textarea {
+  min-height: 92px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+
+/* Caixa de valor (lançamento / conta fixa) sem caixa dentro de caixa */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box > input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box:focus-within {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: 1px;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Foco limpo de 2px sem brilho colorido */
+html[data-pele="vidro"] #layer#layer .ov > .dlg:not(.cmdk) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  textarea,
+  select
+):focus {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: 1px;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box > input:focus,
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .ckin > input:focus {
+  outline: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Linhas horizontais: rótulo à esquerda + controle à direita (data, hora e interruptor) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+) {
+  position: relative;
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 16px 0 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-indent: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg label.inl:has(> input.ck[type="checkbox"]) > input.ck {
+  order: 2;
+  margin: 0 0 0 auto;
+  flex-shrink: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg label:has(> input[type="date"], > input[type="time"]) > input:is([type="date"], [type="time"]) {
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  margin: 0 0 0 auto;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--hig-trilho);
+  border: 0;
+  box-shadow: none;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Fusão de linhas seguidas do mesmo tipo em um único grupo com separador recuado de 0.5px */
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+):has(+ :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+)) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-width: 0;
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+) + :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-width: 0;
+  margin-top: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+) + :is(
+  label:has(> input[type="date"], > input[type="time"]),
+  label.inl:has(> input.ck[type="checkbox"])
+)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+/* Disclosure (details / summary "Mais opções" e seções expansíveis) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg details {
+  position: relative;
+  margin: 18px 0 0;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details:has(+ details) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-width: 0;
+  margin-bottom: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details + details {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-width: 0;
+  margin-top: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details + details::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 14px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary::-webkit-details-marker {
+  display: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary::before {
+  content: none;
+  display: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary::after {
+  content: '';
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-right: 2px solid var(--c-texto2, var(--tx2));
+  border-bottom: 2px solid var(--c-texto2, var(--tx2));
+  transform: rotate(-45deg);
+  transition: transform .2s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary:has(.hpv) > .hpv {
+  margin-left: auto;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary:has(.hpv)::after {
+  margin-left: 6px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details[open] > summary {
+  border-bottom: 0.5px solid var(--hig-sep);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > div {
+  padding: 6px 14px 14px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > div > :first-child {
+  margin-top: 6px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg details > div > fieldset:first-child > legend {
+  margin-top: 4px;
+}
+
+/* Chips de escolha rápida (.chips .chip e #f-due) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  margin-block: 4px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  transition: transform .14s ease, background-color .16s ease, color .16s ease;
+}
+
+/* Alvo de toque de 44px mantendo visual de 36px */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip:is([aria-pressed="true"], .on, .ativo) {
+  background: var(--hig-azul);
+  border-color: transparent;
+  color: var(--hig-sobre-azul);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip:active {
+  transform: scale(.96);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips > input#f-due[type="date"] {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  margin-block: 4px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Mensagem de erro (.err) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .err {
+  margin: 10px 4px 0;
+  font-family: var(--tx-ui, inherit);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--hig-perigo);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .err:empty {
+  display: none;
+  margin: 0;
+}
+
+/* ==========================================================================
+   B3. CONTROLES SEGMENTADOS (.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl)
+   ========================================================================== */
+html[data-pele="vidro"] :is(.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl),
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.seg, .es-tema-seg) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--hig-trilho);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  min-height: 42px;
+}
+
+html[data-pele="vidro"] :is(.seg.w-auto, .seg.cseg, .hab-seg) {
+  display: inline-flex;
+  width: auto;
+}
+
+html[data-pele="vidro"] :is(.seg:not(.w-auto):not(.cseg), .es-tema-seg, .fin-seg, .zzz-seg-ctrl) > :is(label, button),
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.seg:not(.w-auto):not(.cseg), .es-tema-seg) > :is(label, button) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+html[data-pele="vidro"] :is(.seg.w-auto, .seg.cseg, .hab-seg) > :is(label, button) {
+  flex: 0 0 auto;
+  padding-inline: 14px;
+}
+
+html[data-pele="vidro"] :is(.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl) > :is(label, button),
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.seg, .es-tema-seg) > :is(label, button) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-texto2, var(--tx2));
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-indent: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, transform .14s ease;
+}
+
+html[data-pele="vidro"] :is(.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl) > :is(
+  label:has(input:checked),
+  button[aria-pressed="true"],
+  .on,
+  .ativo
+),
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.seg, .es-tema-seg) > :is(
+  label:has(input:checked),
+  button[aria-pressed="true"],
+  .on,
+  .ativo
+) {
+  background: var(--hig-azul);
+  color: var(--hig-sobre-azul);
+  border: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
+}
+
+html[data-pele="vidro"][data-theme="light"] :is(.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl) > :is(
+  label:has(input:checked),
+  button[aria-pressed="true"],
+  .on,
+  .ativo
+),
+html[data-pele="vidro"][data-theme="light"] #layer#layer .ov > .dlg :is(.seg, .es-tema-seg) > :is(
+  label:has(input:checked),
+  button[aria-pressed="true"],
+  .on,
+  .ativo
+) {
+  box-shadow: 0 2px 8px rgba(15, 28, 55, .16);
+}
+
+html[data-pele="vidro"] :is(.seg, .es-tema-seg, .fin-seg, .hab-seg, .zzz-seg-ctrl) > :is(label, button):active {
+  transform: scale(.97);
+}
+
+/* ==========================================================================
+   B4. INTERRUPTOR iOS 26 (51x31, botão 27px que estica para 33px ao pressionar)
+   Obs.: .sw sozinho é contêiner de swipe em Tarefas; só alvos reais de switch.
+   ========================================================================== */
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"],
+html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw) {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  width: 51px;
+  min-width: 51px;
+  height: 31px;
+  min-height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hig-sw-off);
+  box-shadow: inset 0 0 0 1px var(--hig-campo-borda);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color .22s ease;
+}
+
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]::before,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw)::before {
+  content: none;
+  display: none;
+}
+
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]::after,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw)::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .28), 0 0 1px rgba(0, 0, 0, .14);
+  clip-path: none;
+  transform: translateX(0);
+  transition: transform .22s cubic-bezier(.32, 1.15, .5, 1), width .16s ease;
+}
+
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:checked,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"]:checked, button.sw[role="switch"][aria-checked="true"], [role="switch"].sw[aria-checked="true"]) {
+  background: var(--hig-azul);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:checked::after,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"]:checked, button.sw[role="switch"][aria-checked="true"], [role="switch"].sw[aria-checked="true"])::after {
+  clip-path: none;
+  border: 0;
+  background: #ffffff;
+  transform: translateX(20px);
+}
+
+/* Ao pressionar, o botão estica para 33px mantendo a borda interna de 2px */
+html[data-pele="vidro"] label.inl:active > input.ck[type="checkbox"]:not(:disabled)::after,
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:not(:disabled):active::after,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw):not(:disabled):active::after {
+  width: 33px;
+}
+
+html[data-pele="vidro"] label.inl:active > input.ck[type="checkbox"]:checked:not(:disabled)::after,
+html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:checked:not(:disabled):active::after,
+html[data-pele="vidro"] :is(input.sw[type="checkbox"]:checked, button.sw[role="switch"][aria-checked="true"], [role="switch"].sw[aria-checked="true"]):not(:disabled):active::after {
+  width: 33px;
+  transform: translateX(14px);
+}
+
+/* Interruptores da Estela (.hm-switch .hm-switch-k) no mesmo padrão iOS 26 */
+html[data-pele="vidro"] .hm-switch .hm-switch-k {
+  position: relative;
+  display: inline-block;
+  width: 51px;
+  min-width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background: var(--hig-sw-off);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--hig-campo-borda);
+  transition: background-color .22s ease;
+}
+
+html[data-pele="vidro"] .hm-switch .hm-switch-k::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .28), 0 0 1px rgba(0, 0, 0, .14);
+  transform: translateX(0);
+  transition: transform .22s cubic-bezier(.32, 1.15, .5, 1), width .16s ease;
+}
+
+html[data-pele="vidro"] .hm-switch[aria-checked="true"] .hm-switch-k {
+  background: var(--hig-azul);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .hm-switch[aria-checked="true"] .hm-switch-k::after {
+  background: #ffffff;
+  transform: translateX(20px);
+}
+
+html[data-pele="vidro"] .hm-switch:not([disabled]):active .hm-switch-k::after {
+  width: 33px;
+}
+
+html[data-pele="vidro"] .hm-switch[aria-checked="true"]:not([disabled]):active .hm-switch-k::after {
+  width: 33px;
+  transform: translateX(14px);
+}
+
+/* ==========================================================================
+   B5. BOTÕES (.btn) — CÁPSULA, AMARELO PRINCIPAL, MATERIAL NEUTRO, PERIGO LIMPO
+   ========================================================================== */
+html[data-pele="vidro"] .btn:not(.hm-sbtn):not(.icon):not(.fi-x):not(.fi-ok),
+html[data-pele="vidro"] #layer#layer .ov > .dlg .btn:not(.hm-sbtn):not(.icon):not(.fi-x):not(.fi-ok) {
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: transform .14s ease, background-color .16s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] .btn.sm:not(.hm-sbtn):not(.icon),
+html[data-pele="vidro"] #layer#layer .ov > .dlg .btn.sm:not(.hm-sbtn):not(.icon) {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+/* Botão comum em material neutro */
+html[data-pele="vidro"] .btn:not(.pri):not(.danger):not(.hm-sbtn):not(.icon):not(.fi-x):not(.fi-ok):not(.fi-acao),
+html[data-pele="vidro"] #layer#layer .ov > .dlg .btn:not(.pri):not(.danger):not(.hm-sbtn):not(.icon):not(.fi-x):not(.fi-ok):not(.fi-acao) {
+  background-color: var(--mt-tinta, var(--hig-campo));
+  background-image: none;
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--c-texto, var(--tx));
+}
+
+/* Botão principal sempre amarelo #ffcf45 com texto #1a1300 (zero azul em ação principal) */
+html[data-pele="vidro"] .btn.pri:not(.hm-sbtn),
+html[data-pele="vidro"] #layer#layer .ov > .dlg .btn.pri:not(.hm-sbtn),
+html[data-pele="vidro"] :is(.tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn, .stdy .sfoot .sshow) {
+  background-color: var(--hig-amarelo);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, .2);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .2);
+  color: var(--hig-sobre-amarelo);
+}
+
+html[data-pele="vidro"] .btn.pri:not(.hm-sbtn) svg,
+html[data-pele="vidro"] :is(.tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn) svg {
+  color: var(--hig-sobre-amarelo);
+}
+
+/* Botão destrutivo: texto #ff8a8a (#c22a2a no claro) sobre material, nunca fundo vermelho */
+html[data-pele="vidro"] .btn.danger:not(.hm-sbtn),
+html[data-pele="vidro"] #layer#layer .ov > .dlg .btn.danger:not(.hm-sbtn) {
+  background-color: var(--mt-tinta, var(--hig-campo));
+  background-image: none;
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+  color: var(--hig-perigo);
+}
+
+html[data-pele="vidro"] .btn:not([disabled]):not(.hm-sbtn):active,
+html[data-pele="vidro"] :is(.tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn):not([disabled]):active {
+  transform: scale(.96);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .btn.pri:not(.hm-sbtn):not(:disabled):hover,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg .btn.pri:not(.hm-sbtn):not(:disabled):hover,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra :is(.fi-ok, .fi-acao):not(:disabled):hover,
+  html[data-pele="vidro"] :is(.tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn, .stdy .sfoot .sshow):not(:disabled):hover {
+    background-color: #ffd966;
+    background-image: none;
+    color: var(--hig-sobre-amarelo);
+    border-color: rgba(255, 255, 255, .28);
+  }
+
+  html[data-pele="vidro"] .btn.danger:not(.hm-sbtn):not(:disabled):hover,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg .btn.danger:not(.hm-sbtn):not(:disabled):hover {
+    background-color: var(--hig-trilho);
+    border-color: var(--hig-campo-borda);
+    color: var(--hig-perigo);
+  }
+}
+
+/* ==========================================================================
+   B6. ESTADO VAZIO DE ESTUDOS (estilo ContentUnavailableView)
+   ========================================================================== */
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-corpo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 20px;
+  min-height: calc(100dvh - 220px);
+  padding: 28px 20px;
+}
+
+/* Sobre papel de parede, um único painel de material suave sem caixa dentro de caixa */
+html[data-pele="vidro"].tem-papel .pg-estudos:has(.est-vazio-acoes) .est-corpo {
+  min-height: auto;
+  margin-top: min(12dvh, 96px);
+  padding: 32px 22px;
+  border-radius: 26px;
+  background-color: var(--mt-tinta);
+  -webkit-backdrop-filter: var(--mt-filtro);
+  backdrop-filter: var(--mt-filtro);
+  border: 1px solid var(--mt-borda);
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-hero .est-hero-sub {
+  order: 1;
+  max-width: 300px;
+  margin: 0;
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--c-texto2, var(--est-tx2, var(--tx2)));
+  text-align: center;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-hero .est-btn-revisar {
+  order: 2;
+  width: auto;
+  min-width: 220px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background-color: var(--hig-amarelo);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, .2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .2);
+  color: var(--hig-sobre-amarelo);
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-hero .est-btn-revisar:active {
+  transform: scale(.96);
+}
+
+@media (hover: hover) {
+  html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-hero .est-btn-revisar:hover {
+    background-color: #ffd966;
+    color: var(--hig-sobre-amarelo);
+  }
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-vazio-acoes,
+html[data-pele="vidro"].tem-papel .pg-estudos:has(.est-vazio-acoes) .est-vazio-acoes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-acao-texto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hig-gelo);
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-acao-texto svg {
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+}
+
+html[data-pele="vidro"] .pg-estudos:has(.est-vazio-acoes) .est-acao-texto:active {
+  transform: scale(.96);
+  opacity: .78;
+}
+
+/* ==========================================================================
+   B7. BUSCA (.cmdk)
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk {
+  position: relative;
+  padding: 14px;
+  border-radius: 26px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .ckin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 0 46px 0 14px;
+  border-radius: 999px;
+  background: var(--hig-campo);
+  border: 1px solid var(--hig-campo-borda);
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .ckin:focus-within {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .ckin > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .ckin > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .dlg-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-texto2, var(--tx2));
+  display: grid;
+  place-items: center;
+  transition: transform .14s ease, color .14s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .dlg-x:active {
+  transform: scale(.92);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk > .dlg-x svg {
+  width: 18px;
+  height: 18px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .cklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  transition: background-color .14s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit > small {
+  margin-left: auto;
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-texto2, var(--tx2));
+}
+
+/* Separadores recuados (alinhados com o texto depois do ícone) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit + .ckit::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 44px;
+  right: 12px;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit[aria-selected="true"]::before,
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit[aria-selected="true"] + .ckit::before {
+  opacity: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit[aria-selected="true"] {
+  background: var(--hig-cmdk-sel);
+  color: var(--hig-sobre-azul);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckit[aria-selected="true"] > :is(svg, small) {
+  color: rgba(255, 255, 255, .86);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ckfoot {
+  margin-top: 6px;
+  padding: 10px 12px 2px;
+  border-top: 0.5px solid var(--hig-sep);
+  font-family: var(--tx-ui, inherit);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-texto2, var(--tx2));
+}
+
+/* ==========================================================================
+   B8. TOAST (.toast) — CÁPSULA DE VIDRO LÍQUIDO
+   ========================================================================== */
+html[data-pele="vidro"] body .toast,
+html[data-pele="vidro"] body:has(.pg-tarefas) .toast {
+  left: 50%;
+  right: auto;
+  max-width: calc(100% - 32px);
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background-color: var(--lg-tinta, rgba(16, 22, 40, .82));
+  background-image: var(--lg-brilho, none);
+  -webkit-backdrop-filter: var(--lg-filtro, blur(14px) saturate(185%));
+  backdrop-filter: var(--lg-filtro, blur(14px) saturate(185%));
+  border: 1px solid var(--lg-borda, rgba(255, 255, 255, .16));
+  box-shadow: var(--lg-luz, none), var(--lg-sombra, 0 8px 26px rgba(0, 0, 0, .3));
+  color: var(--c-texto, var(--tx));
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-pele="vidro"] body .toast:has(button) {
+  padding-right: 10px;
+}
+
+html[data-pele="vidro"] body .toast button,
+html[data-pele="vidro"] body:has(.pg-tarefas) .toast button {
+  min-height: 44px;
+  padding: 0 10px;
+  margin: -8px 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hig-amarelo-tx);
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1;
+  transition: transform .14s ease, opacity .16s ease;
+}
+
+html[data-pele="vidro"] body .toast button:active {
+  transform: scale(.94);
+  opacity: .8;
+}
+
+@media (max-width: 760px) {
+  html[data-pele="vidro"]:not(.kb-open) body:not(:has(#layer .ov)):not(:has(#main .hm-foot)) .toast,
+  html[data-pele="vidro"]:not(.kb-open) body:has(.pg-tarefas):not(:has(#layer .ov)) .toast {
+    bottom: calc(var(--sab, 0px) + 96px);
+  }
+}
+
+/* ==========================================================================
+   B9. FOLHA AJUSTES (.dlg[aria-label="Aparência e ajustes"])
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] :is(.msec, h3) {
+  margin: 22px 4px 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--tx-ui, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] > .fi-barra + .mgroup > .msec,
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] > h2 + .mgroup > .msec {
+  margin-top: 8px;
+}
+
+/* Grupos com fundo material e raio 20px */
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] :is(.mgroup > .es-tema-row, .mv-papel, .mp, .pinfo, .menu) {
+  background-color: var(--mt-tinta, var(--hig-campo));
+  background-image: none;
+  border: 1px solid var(--hig-campo-borda);
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mgroup > .es-tema-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .es-tema-lbl {
+  font-family: var(--tx-ui, inherit);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--c-texto, var(--tx));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mv-papel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+/* Sublinhas dentro de Papel de parede sem caixa aninhada */
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mv-papel .es-tema-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 0.5px solid var(--hig-sep);
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mp {
+  padding: 14px;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mp .btns {
+  position: static;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] :is(.pinfo, .menu) {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .prow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 14px;
+  border: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .prow + .prow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow {
+  position: relative;
+  min-height: 54px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transition: background-color .14s ease, transform .14s ease;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow + .mrow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hig-sep);
+  pointer-events: none;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow .lb {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--c-texto, var(--tx));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow.danger :is(.lb, svg) {
+  color: var(--hig-perigo);
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow .msub {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] .mrow:active {
+  background: var(--hig-trilho);
+}
+
+/* ==========================================================================
+   B10. TIPOGRAFIA HIG NAS FOLHAS (17 / 15 / 13, peso >= 400, números tabulares)
+   ========================================================================== */
+html[data-pele="vidro"] #layer#layer .ov > .dlg {
+  font-family: var(--tx-ui, inherit);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.38;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg .hm-att-dlg-h {
+  font-weight: 600;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.meta, .hhint, .mv-papel-txt p, .mp p, .ec-mode-desc, .ec-send-txt) {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--c-texto2, var(--tx2));
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(.hicat, .mv-papel-rot, .hm-att-lim, .hm-att-rec-h, .hm-att-rec-nm, .ec-push-help, .ec-send-note, .ec-send-atts, small) {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+html[data-pele="vidro"] #layer#layer .ov > .dlg :is(
+  input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  .tx-amt-cur,
+  .tx-amt-box input,
+  .prow span:last-child,
+  .hm-custo,
+  .hm-custo-total
+) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ==========================================================================
+   B11. ACESSIBILIDADE, MOVIMENTO REDUZIDO E TRANSPARÊNCIA REDUZIDA
+   ========================================================================== */
+html[data-pele="vidro"] :is(
+  .fi-x, .fi-ok, .fi-acao, .fi-excluir,
+  .btn, .tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn,
+  .chips .chip,
+  .seg :is(label, button), .es-tema-btn, .fin-seg button, .hab-seg button, .zzz-seg-ctrl button,
+  label.inl > input.ck, .hm-switch, [role="switch"].sw,
+  details > summary,
+  .cmdk .ckit, .cmdk > .dlg-x,
+  .est-btn-revisar, .est-acao-texto,
+  .toast button,
+  .mrow, .mv-papel-op
+):focus-visible {
+  outline: 2px solid var(--hig-foco);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Movimento reduzido: sem transições, sem transformações nem esticamento do interruptor */
+@media (prefers-reduced-motion: reduce) {
+  html[data-pele="vidro"] :is(
+    .fi-x, .fi-ok, .fi-acao, .fi-excluir,
+    .btn, .tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn,
+    .chips .chip,
+    .seg > :is(label, button), .es-tema-seg > button, .fin-seg > button, .hab-seg > button, .zzz-seg-ctrl > button,
+    label.inl > input.ck,
+    input.sw, button.sw, [role="switch"].sw,
+    .hm-switch .hm-switch-k,
+    .cmdk .ckit, .cmdk > .dlg-x,
+    .est-btn-revisar, .est-acao-texto,
+    .toast button, .mrow
+  ),
+  html[data-pele="vidro"] label.inl > input.ck::after,
+  html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw)::after,
+  html[data-pele="vidro"] .hm-switch .hm-switch-k::after,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg details > summary::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  html[data-pele="vidro"] :is(
+    .fi-x, .fi-ok, .fi-acao, .fi-excluir,
+    .btn, .tb-add-c, .es-pri-btn, .es-hm-new-dk, .es-next-btn,
+    .chips .chip,
+    .seg > :is(label, button), .es-tema-seg > button, .fin-seg > button, .hab-seg > button, .zzz-seg-ctrl > button,
+    .cmdk > .dlg-x, .est-btn-revisar, .est-acao-texto, .toast button
+  ):active {
+    transform: none !important;
+  }
+
+  /* Mantém posição do botão do interruptor, sem esticar para 33px */
+  html[data-pele="vidro"] label.inl:active > input.ck[type="checkbox"]::after,
+  html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:active::after,
+  html[data-pele="vidro"] :is(input.sw[type="checkbox"], button.sw[role="switch"], [role="switch"].sw):active::after,
+  html[data-pele="vidro"] .hm-switch:active .hm-switch-k::after {
+    width: 27px;
+  }
+
+  html[data-pele="vidro"] label.inl:active > input.ck[type="checkbox"]:checked::after,
+  html[data-pele="vidro"] label.inl > input.ck[type="checkbox"]:checked:active::after,
+  html[data-pele="vidro"] :is(input.sw[type="checkbox"]:checked, button.sw[role="switch"][aria-checked="true"], [role="switch"].sw[aria-checked="true"]):active::after,
+  html[data-pele="vidro"] .hm-switch[aria-checked="true"]:active .hm-switch-k::after {
+    width: 27px;
+    transform: translateX(20px);
+  }
+}
+
+/* Transparência reduzida: remove backdrop-filter e aplica fundos sólidos */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-pele="vidro"] {
+    --hig-campo: var(--hig-solido-campo);
+    --hig-campo-borda: var(--hig-solido-borda);
+    --hig-trilho: var(--hig-solido-campo);
+    --hig-folha-topo: var(--hig-solido);
+    --hig-cmdk-sel: var(--hig-azul);
+  }
+
+  html[data-pele="vidro"] #layer#layer .ov > .dlg,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra::before,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-x,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns > .btn.danger.fi-excluir,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] :is(.mgroup > .es-tema-row, .mv-papel, .mp, .pinfo, .menu),
+  html[data-pele="vidro"].tem-papel .pg-estudos:has(.est-vazio-acoes) .est-corpo,
+  html[data-pele="vidro"] body .toast,
+  html[data-pele="vidro"] body:has(.pg-tarefas) .toast {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-image: none !important;
+  }
+
+  html[data-pele="vidro"] #layer#layer .ov > .dlg,
+  html[data-pele="vidro"] body .toast,
+  html[data-pele="vidro"] body:has(.pg-tarefas) .toast,
+  html[data-pele="vidro"].tem-papel .pg-estudos:has(.est-vazio-acoes) .est-corpo {
+    background-color: var(--hig-solido);
+    border-color: var(--hig-solido-borda);
+  }
+
+  html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-x,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg > .btns > .btn.danger.fi-excluir,
+  html[data-pele="vidro"] #layer#layer .ov > .dlg[aria-label="Aparência e ajustes"] :is(.mgroup > .es-tema-row, .mv-papel, .mp, .pinfo, .menu),
+  html[data-pele="vidro"] .btn:not(.pri):not(.hm-sbtn):not(.icon):not(.fi-ok):not(.fi-acao) {
+    background-color: var(--hig-solido-campo);
+    border-color: var(--hig-solido-borda);
+  }
+
+  html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra::before {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* ---------- Ajustes finos depois da conferência no navegador ---------- */
+/* fim da barra encostado à direita (coluna 3 agora é flexível) */
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > .fi-fim { grid-column: 3; display: flex; justify-content: flex-end; }
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra > h2 { max-width: 100%; }
+/* valor do lançamento: número grande, sem caixa dentro da caixa (o seletor genérico de campos é mais forte) */
+/* !important: o seletor genérico de campos do B2 tem :not(#f-due) e muitos :not([type]), e vence por especificidade */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box > input#f-amount {
+  min-height: 52px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: 30px !important;
+  font-weight: 650 !important;
+  text-align: right !important;
+}
+html[data-pele="vidro"] #layer#layer .ov > .dlg .tx-amt-box > input#f-amount:focus { outline: none; }
+/* estado vazio de Estudos: painel do tamanho do conteúdo */
+html[data-pele="vidro"].tem-papel .pg-estudos:has(.est-vazio-acoes) .est-corpo {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  margin-inline: 16px;
+}
