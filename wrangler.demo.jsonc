@@ -1,0 +1,9 @@
+{
+  // Versão de demonstração (branch demo-amigo): só arquivos estáticos, sem Worker, sem banco e sem segredos.
+  // O "servidor" é simulado no navegador por src/client/demo.js.
+  "name": "estela-demo",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "not_found_handling": "none" }
+}

@@ -233,6 +233,7 @@ const db = {
 
 /* ---------- Google Agenda (o banco o servidor busca sozinho: MV.bankSync) ---------- */
 async function callTool(server, tool, args) {
+  if (server === 'Google Calendar') server = 'gcal'; // demonstração: o app chama pelo nome do conector
   if (server !== 'gcal') throw err('tool_error', 'Serviço desconhecido.');
   const j = await req('POST', '/api/tool/' + server + '/' + tool, args || {});
   return { payload: j, cache: { storedAt: Date.now() } };

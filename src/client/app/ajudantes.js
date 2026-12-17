@@ -36,7 +36,7 @@ export function ckBox({act,id,checked,label,extra=''}){
 /* ---------- helpers ---------- */
 export const route=()=>{const h=location.hash.slice(1);return ROUTES.some(r=>r[0]===h)?h:'hoje'};
 export const hasEx=()=>MODS.some(m=>S[m].some(x=>x.ex));
-export const exBanner=()=>hasEx()?`<div class="banner limpo-banner"><span>Estes são dados de exemplo para você conhecer o app.</span><button type="button" class="btn sm" data-act="clearex">Apagar exemplos</button></div>`:'';
+export const exBanner=()=>false&&hasEx()?`<div class="banner limpo-banner"><span>Estes são dados de exemplo para você conhecer o app.</span><button type="button" class="btn sm" data-act="clearex">Apagar exemplos</button></div>`:'';
 export const billDue=(b,m)=>{const [y,mo]=m.split('-').map(Number);const last=new Date(y,mo,0).getDate();return `${m}-${pad(Math.min(b.day,last))}`};
 export const monthTx=m=>S.tx.filter(x=>ym(x.date)===m);
 export function sums(m){let i=0,o=0;for(const x of monthTx(m)){if(x.cat===TRANSF)continue;if(x.type==='in')i+=+x.amount;else o+=+x.amount}return{i,o,b:i-o}}
