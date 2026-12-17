@@ -149,11 +149,14 @@ document.addEventListener('click', e => {
 // Botões pequenos afundam (escala); linhas largas afundam pouco e clareiam.
 // Espera 60 ms parado antes de afundar, para a linha não piscar quando o dedo começa a rolar.
 const TOCAVEL = 'button, a[href], [role=button], label.btn, [data-act], summary';
+const VIDRO_TOQUE = '.tb-btn:not(.tb-add), .hm-tb-ico, .trf-tb-btn, .fin-tb-btn, .ag-topo-btn, .es-ni';
 let pressionado = null, candidato = null, timer = 0, desde = 0, x0 = 0, y0 = 0;
 function afundar() {
   timer = 0; const el = candidato; candidato = null; if (!el || !el.isConnected) return;
   pressionado = el; desde = performance.now();
-  el.classList.add(el.getBoundingClientRect().width > 200 ? 'mv-afunda-linha' : 'mv-afunda');
+  // vidro líquido (navegação) cresce e acende ao toque, como no iOS; o resto afunda
+  if (el.matches(VIDRO_TOQUE)) el.classList.add('mv-cresce');
+  else el.classList.add(el.getBoundingClientRect().width > 200 ? 'mv-afunda-linha' : 'mv-afunda');
 }
 function soltar(toque) {
   if (timer) {
@@ -165,7 +168,7 @@ function soltar(toque) {
   pressionado = null;
   const resto = Math.max(0, 90 - (performance.now() - desde));
   setTimeout(() => {
-    el.classList.remove('mv-afunda', 'mv-afunda-linha'); el.classList.add('mv-solta');
+    el.classList.remove('mv-afunda', 'mv-afunda-linha', 'mv-cresce'); el.classList.add('mv-solta');
     setTimeout(() => el.classList.remove('mv-solta'), 380);
   }, resto);
 }

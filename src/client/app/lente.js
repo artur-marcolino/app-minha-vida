@@ -3,7 +3,7 @@
 // Só no Chromium (Android/Chrome/Edge), que aceita url() no backdrop-filter; nos outros fica o vidro normal.
 // Sem efeito quando o sistema pede transparência reduzida.
 
-const ALVOS = '.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .hj-atalho';
+const ALVOS = '.estela-nav, .hm-barra.hm-comp.hm-composer, .tb-btn:not(.tb-add), .hm-tb-ico, .trf-tb-btn, .fin-tb-btn, .pg-agenda .ag-topo-btn';
 const MAX = 24;
 const NS = 'http://www.w3.org/2000/svg';
 const suporta = !!(navigator.userAgentData && window.CSS && CSS.supports('backdrop-filter', 'url(#a) blur(2px)'));

@@ -2,6 +2,7 @@
 // ao abrir, na mesma ordem do antigo arquivo único.
 import './app/estela-tema.js';
 import './app/lente.js';
+import './app/barra.js';
 import { conta } from './api.js';
 import { __init_base } from './app/base.js';
 import { __init_identidade, ui } from './app/identidade.js';
