@@ -376,8 +376,8 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.equal(run.model, 'claude-sonnet-5-5');
   assert.equal(run.provider, 'anthropic');
   assert.deepEqual(run.model_options, { reasoning: { effort: 'low' } });
-  assert.ok(run.instructions.includes('--model gemini-4-hydrogen-xhigh'));
-  assert.ok(run.instructions.includes('fluxo-multimodelo'));
+  assert.doesNotMatch(run.instructions, /fluxo-multimodelo|Planejar:|Revisar:|Construir:|--model gemini/);
+  assert.doesNotMatch(run.instructions, /modelo da conversa|planejar, executar e revisar/);
   // GPT respondendo no chat + papéis: "Máximo" vira "Muito alto"; os outros campos continuam
   r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ claude: { modelo: 'gpt-6.3-astra', esforco: 'max' }, papeis: { revisar: 'gpt-6.2-sol' } }) });
   j = await r.json();
@@ -392,9 +392,8 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.equal(run.model, 'gpt-6.3-astra');
   assert.equal(run.provider, 'openai-codex');
   assert.deepEqual(run.model_options, { reasoning: { effort: 'xhigh' } });
-  assert.ok(run.instructions.includes('Planejar: Claude Opus 5.5 (`-m claude-opus-5-5 --provider anthropic`)'));
-  assert.ok(run.instructions.includes('Revisar: GPT-6.2 Sol (`-m gpt-6.2-sol --provider openai-codex`)'));
-  assert.ok(run.instructions.includes('Construir: sempre o Gemini'));
+  assert.doesNotMatch(run.instructions, /fluxo-multimodelo|Planejar:|Revisar:|Construir:|--model gemini/);
+  assert.doesNotMatch(run.instructions, /modelo da conversa|planejar, executar e revisar/);
 });
 
 test('preferências: valores fora da lista são recusados', async () => {
@@ -405,7 +404,7 @@ test('preferências: valores fora da lista são recusados', async () => {
   assert.throws(() => validarPref({ claude: { esforco: 'turbo' } }));
   assert.equal(modeloAgy({ modelo: 'carbon', esforco: 'xhigh' }), 'gemini-4-carbon-high');
   assert.equal(modeloAgy({ modelo: 'auto', esforco: 'high' }), null);
-  assert.ok(aplicarPref(validarPref({})).linha.includes('modelo escolhido pela skill'));
+  assert.equal(aplicarPref(validarPref({})).linha, undefined);
   assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ papeis: { planejar: 'gemini' } }) })).status, 400);
   assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ papeis: { construir: 'gpt-6-luna' } }) })).status, 200);
 });

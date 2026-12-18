@@ -261,26 +261,7 @@ export function modeloAgy(g) {
   return `gemini-4-${g.modelo}-${esf}`;
 }
 
-// linha de instruções com a divisão de papéis (Gemini sempre constrói)
-function linhaPapeis(pref, agy) {
-  const papeis = pref.papeis || PREF_PADRAO.papeis;
-  const construir = `Construir: sempre o Gemini pelo Antigravity (skill gemini-agy-builder), ${agy ? `com \`--model ${agy}\`` : 'modelo escolhido pela skill'}.`;
-  if (papeis.planejar === 'auto' && papeis.revisar === 'auto') {
-    return `Em trabalhos grandes (código, projetos), siga a skill fluxo-multimodelo. ${construir}`;
-  }
-  const desc = id => {
-    if (id === 'auto') return 'você decide pela skill fluxo-multimodelo';
-    const m = modeloChat(id);
-    return `${m.nome} (\`-m ${m.id} --provider ${m.prov}\`)`;
-  };
-  return 'Divisão de papéis escolhida pelo dono para trabalhos grandes (código, projetos): '
-    + `Planejar: ${desc(papeis.planejar)}. ${construir} Revisar: ${desc(papeis.revisar)}. `
-    + 'Se o papel for de um modelo diferente do que está respondendo agora, consulte esse modelo com '
-    + '`hermes -z "<pedido completo, com o contexto e o diff necessários>" -m <id> --provider <provedor>` '
-    + 'e use a resposta dele; se for o mesmo modelo, faça você mesmo. Coisas pequenas não precisam dessa divisão.';
-}
-
-// campos extras da execução no Hermes e a linha de instruções sobre papéis e Gemini
+// Preserva as preferências salvas sem ativar a divisão automática de trabalho.
 export function aplicarPref(pref) {
   const corpo = {};
   const mc = modeloChat(pref.claude.modelo);
@@ -288,8 +269,7 @@ export function aplicarPref(pref) {
   let esf = pref.claude.esforco;
   if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
   if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };
-  const linha = linhaPapeis(pref, modeloAgy(pref.gemini));
-  return { corpo, linha };
+  return { corpo };
 }
 
 /* ---------- conexão com o Hermes ---------- */
@@ -1026,7 +1006,7 @@ export async function hermesRoute(req, env, url) {
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const pref = aplicarPref(await lerPref(env));
     const ta = await env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(c.id).first().catch(() => null);
-    const extra = [pref.linha, !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : ''].filter(Boolean).join(' ');
+    const extra = !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : '';
     const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: c.id, instructions: instrucoes(c.id, anexos, extra, modo), ...pref.corpo }) });
     const runId = run && run.run_id;
     if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
