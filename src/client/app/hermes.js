@@ -2096,6 +2096,7 @@ function updateScrollBtnDOM() {
 let hmLayoutRaf = 0;
 let lastBoxW = 0;
 let lastBoxH = 0;
+let ultimaRolagem = 0;
 
 // A barra lateral e o painel de uso podem mudar o espaço do chat mesmo
 // depois do resize da janela. Acompanhe a caixa real, não só a viewport.
@@ -2113,6 +2114,7 @@ function syncBoxMetrics(box) {
     observedBox = box;
     if (box) boxObserver.observe(box);
   }
+  ultimaRolagem = box?.scrollTop || 0;
   if (!box) { lastBoxW = 0; lastBoxH = 0; return; }
   lastBoxW = box.clientWidth;
   lastBoxH = box.clientHeight;
@@ -2121,9 +2123,9 @@ function syncBoxMetrics(box) {
 function syncHmViewportLayout() {
   hmLayoutRaf = 0;
   if (route() !== 'hermes') return;
-  ajustarTeclado(hm.atBottom);
+  ajustarTeclado(hm.atBottom, ultimaRolagem);
   const inp = $('#hm-input');
-  if (inp) hmResizeInput(inp);
+  if (inp && inp.clientWidth !== Number(inp.dataset.largura)) hmResizeInput(inp);
   const box = $('#hm-msgs');
   if (box) {
     if (hm.atBottom) {
@@ -3475,6 +3477,7 @@ export function hmInputChange(el) {
 export function hmResizeInput(el) {
   if (!el || !el.isConnected || el.clientWidth === 0) return;
   const prevScroll = el.scrollTop;
+  el.dataset.largura = String(el.clientWidth);
   el.style.height = 'auto';
   el.style.overflowY = 'hidden';
   const cs = getComputedStyle(el);
@@ -4157,10 +4160,15 @@ export function __init_hermes() {
     }
   }, true);
 
-  // ao redimensionar a viewport, recalcula a altura do rascunho e mantém no fim quem já estava no fim
-  addEventListener('resize', scheduleHmLayoutSync);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleHmLayoutSync);
-  window.visualViewport?.addEventListener('scroll', scheduleHmLayoutSync);
+  // A viewport já mudou no resize. Esperar outro quadro exibe a posição final antes da inicial.
+  const viewportMudou = () => {
+    if (route() !== 'hermes') return;
+    if (hmLayoutRaf) cancelAnimationFrame(hmLayoutRaf);
+    syncHmViewportLayout();
+  };
+  addEventListener('resize', viewportMudou);
+  window.visualViewport?.addEventListener('resize', viewportMudou);
+  window.visualViewport?.addEventListener('scroll', viewportMudou);
 
   // colar imagem ou arquivo direto na caixa de mensagem
   document.addEventListener('paste', e => {

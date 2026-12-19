@@ -57,6 +57,41 @@ try {
   await send('Page.reload', { ignoreCache: true });
   await sleep(1500);
   await js(`document.querySelector('[data-act="hmopen"][data-id="${CONV}"]').click()`); await sleep(1200);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  // Uma redução grande seguida pela correção da faixa de sugestões não pode cortar o movimento.
+  await js(`(()=>{
+    const box=document.querySelector('#hm-msgs'), barra=document.querySelector('.hm-foot');
+    const texto=box.querySelector('.bot .hm-mtxt');
+    window.antigo=texto.innerHTML;
+    texto.textContent='Uma conversa mais longa. '.repeat(150);
+    box.scrollTop=box.scrollHeight;
+    document.querySelector('#hm-input').focus();
+    window.quadros=[];
+    function medir(){
+      const y=barra.getBoundingClientRect().bottom;
+      const fim=box.lastElementChild.getBoundingClientRect().bottom;
+      quadros.push([innerHeight,Math.round(y),Math.round(fim),Math.round(barra.offsetHeight)]);
+      if(window.medindo) requestAnimationFrame(medir);
+    }
+    window.medindo=true; medir();
+  })()`);
+  await sleep(210);
+  await c.size(390,477,true,1); await sleep(35);
+  await c.size(390,455,true,1); await sleep(350);
+  const quadros=await js(`(window.medindo=false,quadros.filter((x,i,a)=>!i||String(x)!==String(a[i-1])))`);
+  console.log('altura, barra, fim, campo',quadros);
+  assert(quadros.every((q,i)=> !i || (q[1]<=quadros[i-1][1]+2 && quadros[i-1][1]-q[1]<165)), 'salto do teclado');
+  assert(quadros.every(q=>Math.abs(q[1]-q[2]-(quadros[0][1]-quadros[0][2]))<9), 'mensagens não acompanham a barra');
+  await c.size(390,844,true,1); await sleep(340);
+  await js(`document.querySelector('#hm-msgs .bot .hm-mtxt').innerHTML=antigo`);
+  await sleep(220);
+  await c.size(390,455,true,1); await sleep(340);
+  const topo = await js(`document.querySelector('#hm-msgs .hm-msg').getBoundingClientRect().top`);
+  await c.size(390,844,true,1); await sleep(40);
+  const volta = await js(`document.querySelector('#hm-msgs .hm-msg').getBoundingClientRect().top`);
+  console.log('Conversa curta ao fechar',topo,volta);
+  assert(Math.abs(volta-topo)<5, 'conversa curta piscou ao fechar');
+  await sleep(300);
   await js(`(()=>{const i=document.querySelector('#hm-input');i.value='Planeje minha semana';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(200);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });

@@ -57,7 +57,7 @@ export function revelarTexto(el, anterior) {
 // Chrome pode redimensionar o layout ou apenas a área visível. Compensar só a diferença.
 let altura = innerHeight, largura = innerWidth, ultima = 0;
 const movimentos = new WeakMap();
-export function ajustarTeclado(noFim) {
+export function ajustarTeclado(noFim, ultimaRolagem) {
   const painel = document.getElementById('hm-chat-pane');
   const barra = painel?.querySelector('.hm-foot');
   const vv = window.visualViewport;
@@ -73,13 +73,20 @@ export function ajustarTeclado(noFim) {
   const caixa = painel.querySelector('#hm-msgs');
   // Uma conversa curta não se move ao encolher a tela. Animar só o que rolou.
   const max = caixa ? Math.max(0, caixa.scrollHeight - caixa.clientHeight) : 0;
-  const rolagem = noFim && caixa ? max - Math.max(0, caixa.scrollHeight - caixa.clientHeight - delta) : 0;
+  const rolagem = noFim && caixa ? max - ultimaRolagem : 0;
   for (const [el, distancia] of [[barra,delta],[caixa?.parentElement,rolagem]]) {
     if (!el) continue;
-    movimentos.get(el)?.cancel();
-    // Quando o Android já entrega quadros intermediários, seguir o teclado sem outra curva.
-    if (distancia && salto && !reduzir.matches && agora - ultima > 75) {
-      movimentos.set(el, el.animate([{translate:`0 ${distancia}px`},{translate:'0 0'}], {duration:205,easing:curva}));
+    const anterior = movimentos.get(el);
+    const emCurso = anterior?.playState === 'running';
+    const restante = emCurso ? parseFloat(getComputedStyle(el).translate.split(' ')[1]) || 0 : 0;
+    anterior?.cancel();
+    // A faixa de sugestões pode ajustar a altura no meio da subida. Continuar da posição visível.
+    // Se o Android já fornece vários passos pequenos, acompanhar sem uma segunda animação.
+    if (!reduzir.matches && distancia && (emCurso || (salto && agora - ultima > 75))) {
+      const de = distancia + restante;
+      const duration = Math.min(240, Math.max(80, Math.abs(de) * .75));
+      movimentos.set(el, el.animate([{translate:`0 ${de}px`},{translate:'0 0'}],
+        {duration, easing:'cubic-bezier(.22,.61,.35,1)'}));
     }
   }
   ultima = agora;
