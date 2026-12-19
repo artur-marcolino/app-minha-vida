@@ -162,8 +162,7 @@ export function __init_eventos() {
   if(id==='ngsel'){const n=S.notes.find(x=>x.id===ui.note);if(!n)return;const v=e.target.value;if(v==='__new'){e.target.value=n.grp||'';ngDlg(null,n.id);return}
    const g=S.ngroups.find(x=>x.id===v)||null;if(g)n.grp=g.id;else delete n.grp;if(ui.ng!=='all')setNG(g?g.id:'none');save('notes');render();toast(g?'Movida para '+g.name:'Nota sem grupo');return}
   if(id==='f-due')document.querySelectorAll('[data-act=duechip]').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===e.target.value));
-  if(id==='hm-file-in'){hmAddFiles(e.target.files);e.target.value='';return}
-  if(id==='hm-file-cam'||id==='hm-file-img'){hmAddFiles(e.target.files);e.target.value='';return}
+  if(['hm-file-in','hm-file-cam','hm-file-img','hm-file-video'].includes(id)){hmAddFiles(e.target.files);e.target.value='';return}
   if(id==='mimg'){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.size>15e6){toast('Imagem grande demais (máx. 15 MB)');return}shrink(f).then(d=>{PREF.img=d;prefSave();prefsDlg();render();toast('Mascote atualizada')}).catch(()=>toast('Não consegui abrir essa imagem'))}
  });
  document.addEventListener('invalid',e=>{

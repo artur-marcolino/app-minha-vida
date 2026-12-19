@@ -986,6 +986,10 @@ export async function hmTriggerAttach() {
         <span class="hm-anx-ic" aria-hidden="true">${hmSvg('img')}</span>
         <span class="hm-anx-lb">Fotos</span>
       </button>
+      <button type="button" class="hm-anx-acao" data-act="hmattpick" data-kind="video">
+        <span class="hm-anx-ic" aria-hidden="true">${hmSvg('video')}</span>
+        <span class="hm-anx-lb">Vídeos</span>
+      </button>
       <button type="button" class="hm-anx-acao" data-act="hmattpick" data-kind="file">
         <span class="hm-anx-ic" aria-hidden="true">${hmSvg('doc')}</span>
         <span class="hm-anx-lb">Arquivo</span>
@@ -1014,7 +1018,7 @@ export async function hmTriggerAttach() {
 }
 
 export function hmAttachPick(kind) {
-  const id = kind === 'cam' ? '#hm-file-cam' : kind === 'img' ? '#hm-file-img' : '#hm-file-in';
+  const id = ['cam', 'img', 'video'].includes(kind) ? `#hm-file-${kind}` : '#hm-file-in';
   const inp = $(id) || $('#hm-file-in');
   if (inp) inp.click();
   if ($('#layer').innerHTML) closeLayer();
@@ -3959,6 +3963,7 @@ function barraChatHTML(cid) {
     <input type="file" id="hm-file-in" multiple hidden>
     <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
     <input type="file" id="hm-file-img" accept="image/*" multiple hidden>
+    <input type="file" id="hm-file-video" accept="video/*" multiple hidden>
     <div id="hm-appr-slot" data-sig="${esc(pendingApprovalsSig(cid))}">${pendingApprovalsBarHTML(cid)}</div>
     <div id="hm-fila-slot">${cid ? filaHTML(cid) : ''}</div>
     <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>

@@ -2301,11 +2301,12 @@ html[data-pele="vidro"] .hm-att-dlg-h {
 
 html[data-pele="vidro"] .hm-anx-grade {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 html[data-pele="vidro"] .hm-anx-acao {
+  padding-inline: 2px;
   appearance: none;
   border: 1px solid var(--hm-vidro-borda);
   background: var(--hm-vidro);
@@ -2341,7 +2342,7 @@ html[data-pele="vidro"] .hm-anx-ic svg {
 }
 
 html[data-pele="vidro"] .hm-anx-lb {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--hm-tx);
 }

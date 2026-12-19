@@ -103,7 +103,7 @@ try {
   await js(`(()=>{const b=document.querySelector('[data-act="hmattach"]')||document.querySelector('.hm-comp [aria-label*="nexar"]');if(!b)throw new Error('sem botão de anexar');b.click()})()`);
   await sleep(600);
   const opcoes = await js(`[...document.querySelectorAll('#layer [data-act="hmattpick"]')].map(b=>b.textContent.trim())`);
-  assert(opcoes.length === 3, 'opções de anexar: ' + JSON.stringify(opcoes));
+  assert(opcoes.join('|') === 'Câmera|Fotos|Vídeos|Arquivo', 'opções de anexar: ' + JSON.stringify(opcoes));
   await c.shot(`${pre}-4-anexar`);
   assert(await js('!!(history.state && history.state.mvLayer)') || await js('history.length') === h0 + 1, 'folha sem entrada no histórico');
   await js('history.back()'); await sleep(500);
