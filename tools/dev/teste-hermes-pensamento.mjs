@@ -15,6 +15,7 @@ const fake = `
 (() => {
   if (location.origin !== 'http://127.0.0.1:${porta}') return;
   const CONV = '${CONV}';
+  Object.defineProperty(navigator,'virtualKeyboard',{value:Object.assign(new EventTarget(),{overlaysContent:false,boundingRect:new DOMRect()})});
   const agora = Date.now();
   const W = window.__hm = { fase: 'vivo', passos: [], msgs: [{ id: 1, papel: 'dono', texto: 'Oi', ferramentas: [], em: agora - 600000 }, { id: 2, papel: 'hermes', texto: 'Olá! Em que posso ajudar?', ferramentas: [], em: agora - 590000 }], fontes: [] };
   const original = window.fetch.bind(window);
@@ -48,6 +49,7 @@ const fake = `
 
 try {
   await c.size(390, 844, true, 2);
+  await send('Emulation.setFocusEmulationEnabled',{enabled:true});
   await send('Network.enable');
   await send('Network.setBypassServiceWorker', { bypass: true });
   await send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -56,6 +58,45 @@ try {
   await c.go(`http://127.0.0.1:${porta}/?teste=ux#hermes`);
   await send('Page.reload', { ignoreCache: true });
   await sleep(1500);
+  // Android com teclado sobreposto: o navegador mantém a altura da página.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  const teclado = async nome => {
+    const medicao = js(`(async()=>{
+      const pausa=ms=>new Promise(r=>setTimeout(r,ms));
+      const campo=document.querySelector('#hm-input,#hj-input'), barra=campo.closest('.hm-barra');
+      const y=()=>Math.round(barra.getBoundingClientRect().bottom);
+      const base=y(); campo.focus(); await pausa(100); const foco=y();
+      const vk=navigator.virtualKeyboard;
+      const altura=h=>{vk.boundingRect=new DOMRect(0,innerHeight-h,innerWidth,h);vk.dispatchEvent(new Event('geometrychange'))};
+      const ativo=vk.overlaysContent;
+      altura(360); await pausa(70); const meio=y(); await pausa(320); const fim=y();
+      const topo=document.querySelector('.hm-chead,.hm-ent-head,.hj-topo')?.getBoundingClientRect().top;
+      const caixa=document.querySelector('#hm-msgs');
+      const distancia=caixa && caixa.scrollHeight-caixa.clientHeight-caixa.scrollTop;
+      await pausa(300);altura(0);await pausa(380);const volta=y();const nav=!!document.querySelector('#estela-nav')?.offsetHeight;campo.blur();await pausa(80);
+      return {nav,base,foco,ativo,meio,fim,volta,topo,distancia,liberou:!vk.overlaysContent};
+    })()`);
+    await sleep(500);
+    await c.shot(`${pre}-teclado-${nome}`);
+    const dados = await medicao;
+    console.log(nome,dados);
+    return dados;
+  };
+  await js(`document.documentElement.classList.add('tem-papel')`);
+  const entrada=await teclado('entrada');
+  await js(`document.querySelector('[data-act="hmopen"][data-id="${CONV}"]').click()`); await sleep(1200);
+  await js(`(()=>{const b=document.querySelector('#hm-msgs');const m=b.querySelector('.hm-mtxt');m.textContent='Texto longo. '.repeat(280);b.scrollTop=b.scrollHeight})()`);await sleep(180);
+  const conversa=await teclado('conversa');
+  await js(`location.hash='hoje'`);await sleep(800);
+  const hoje=await teclado('hoje');
+  for (const d of [entrada,conversa,hoje]) {
+    assert(d.ativo && d.liberou && d.base===d.foco && d.volta===d.base);
+    assert(d.meio<d.base && d.meio>d.fim && d.fim<=484 && d.fim>=460);
+  }
+  assert(entrada.nav && hoje.nav && !conversa.nav,'navegação após fechar o teclado');
+  assert(Math.abs(conversa.distancia)<2 && conversa.topo>=-1);
+  await js(`location.hash='hermes'`);await sleep(1000);
+  await send('Page.reload', {ignoreCache:true});await sleep(1500);
   await js(`document.querySelector('[data-act="hmopen"][data-id="${CONV}"]').click()`); await sleep(1200);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   // Uma redução grande seguida pela correção da faixa de sugestões não pode cortar o movimento.

@@ -1,7 +1,7 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos } from './hermes-pensamento.js';
-import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto } from './hermes-movimento.js';
+import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto, instalarTeclado } from './hermes-movimento.js';
 import { MV } from '../api.js';
 import { $, daysTo, esc, norm, pad, pl, reduce, SEM, today, ym } from './base.js';
 import { ic, marca, S } from './identidade.js';
@@ -2104,7 +2104,13 @@ let observedBox = null;
 const boxObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
   for (const { target } of entries) {
     if (target !== observedBox || !target.isConnected) continue;
-    if (target.clientWidth !== lastBoxW || target.clientHeight !== lastBoxH) scheduleHmLayoutSync();
+    if (target.clientWidth !== lastBoxW) scheduleHmLayoutSync();
+    else if (target.clientHeight !== lastBoxH) {
+      // Acompanhar a barra antes da pintura, sem deslocar quem lê o histórico.
+      if (hm.atBottom) target.scrollTop = target.scrollHeight;
+      syncBoxMetrics(target);
+      updateScrollBtnDOM();
+    }
   }
 });
 
@@ -4160,6 +4166,7 @@ export function __init_hermes() {
     }
   }, true);
 
+  instalarTeclado(syncChromeInert);
   // A viewport já mudou no resize. Esperar outro quadro exibe a posição final antes da inicial.
   const viewportMudou = () => {
     if (route() !== 'hermes') return;

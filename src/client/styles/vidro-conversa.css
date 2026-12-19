@@ -1377,8 +1377,7 @@ html[data-pele="vidro"] .hm-foot > * {
     padding-bottom: calc(var(--v-dock-h, 64px) + var(--v-dock-gap, 12px) + 12px + var(--sab));
   }
 
-  html[data-pele="vidro"].kb-open .hm-foot.hm-ent-rodape,
-  html[data-pele="vidro"] .hm-foot.hm-ent-rodape:has(#hm-input:focus) {
+  html[data-pele="vidro"].kb-open .hm-foot.hm-ent-rodape {
     padding-bottom: calc(10px + var(--sab));
   }
 

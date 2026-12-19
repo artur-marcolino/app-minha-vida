@@ -54,6 +54,49 @@ export function revelarTexto(el, anterior) {
   }
 }
 
+// No Chrome Android, manter a janela e o papel de parede inteiros atrás do teclado.
+// Só os três campos da Estela assumem a área do teclado; formulários usam o navegador.
+export function instalarTeclado(sincronizar) {
+  const vk = navigator.virtualKeyboard;
+  if (!vk || !('overlaysContent' in vk)) return;
+  const raiz = document.documentElement;
+  const celular = matchMedia('(max-width:760px)');
+  let ativo = false, encerramento;
+  const aplicar = () => {
+    if (!ativo) return;
+    const rect = vk.boundingRect;
+    const h = rect.height && rect.bottom >= innerHeight - 2 ? Math.max(0, innerHeight - rect.top) : 0;
+    raiz.style.setProperty('--hm-teclado', `${h}px`);
+    raiz.classList.toggle('hm-teclado', h > 0);
+    sincronizar();
+    if (!h && !document.activeElement?.matches('#hm-input,#hj-input')) foco();
+  };
+  const foco = () => {
+    clearTimeout(encerramento);
+    const usar = celular.matches && document.activeElement?.matches('#hm-input,#hj-input');
+    if (!!usar === ativo) return;
+    try { vk.overlaysContent = !!usar; } catch { return; }
+    ativo = !!usar && vk.overlaysContent;
+    raiz.classList.toggle('hm-sobreposto', ativo);
+    if (ativo) aplicar();
+    else {
+      raiz.classList.remove('hm-teclado');
+      raiz.style.removeProperty('--hm-teclado');
+      sincronizar();
+    }
+  };
+  document.addEventListener('focusin', foco, true);
+  document.addEventListener('focusout', () => {
+    // Não devolver o controle da janela no meio da descida do teclado.
+    clearTimeout(encerramento);
+    encerramento = setTimeout(foco, vk.boundingRect.height ? 350 : 0);
+  }, true);
+  celular.addEventListener('change', foco);
+  vk.addEventListener('geometrychange', aplicar);
+  window.addEventListener('pageshow', foco);
+  window.addEventListener('hashchange', foco);
+}
+
 // Chrome pode redimensionar o layout ou apenas a área visível. Compensar só a diferença.
 let altura = innerHeight, largura = innerWidth, ultima = 0;
 const movimentos = new WeakMap();

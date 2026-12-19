@@ -213,7 +213,7 @@ export function syncChromeInert(){
  }
  const enav=$('#estela-nav');
  if(enav){
-  const hideNav=layerOn||!mobile||rootCl.contains('studying')||rootCl.contains('kb-open')||!!$('.notes.open,.hm-shell.open,#hm-viewer-modal');
+  const hideNav=layerOn||!mobile||rootCl.contains('studying')||rootCl.contains('kb-open')||rootCl.contains('hm-teclado')||!!$('.notes.open,.hm-shell.open,#hm-viewer-modal');
   enav.inert=hideNav;
   enav.setAttribute('aria-hidden',String(hideNav));
   for(const b of enav.querySelectorAll('button,a')){
