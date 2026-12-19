@@ -1,18 +1,19 @@
-// Hermes no redesenho limpo: pensamento e etapas ao vivo, bloco "Pensou por", custo, cápsula de áudio e folha de anexar.
+// Hermes no redesenho limpo: atividade ao vivo, bloco "Trabalhou por", custo, cápsula de áudio e folha de anexar.
 // API e EventSource simulados no navegador (sem Worker, sem login). Execute após npm run build, com Edge em 9333
-// e python -m http.server 8799 --bind 127.0.0.1 --directory dist. Uso: node tools/dev/teste-hermes-pensamento.mjs [prefixo-das-capturas]
+// e python -m http.server ${porta} --bind 127.0.0.1 --directory dist. Uso: node tools/dev/teste-hermes-pensamento.mjs [prefixo-das-capturas]
 import { strict as assert } from 'node:assert';
 import { connect } from './cdp.mjs';
 
+const porta = Number(process.env.ESTELA_PORT || 8799);
 const pre = process.argv[2] || 'pens';
-const c = await connect();
+const c = await connect(Number(process.env.ESTELA_CDP || 9333));
 const { js, send, sleep } = c;
 const ok = m => console.log('OK', m);
 const CONV = 'api_1797000000_vivo01';
 
 const fake = `
 (() => {
-  if (location.origin !== 'http://127.0.0.1:8799') return;
+  if (location.origin !== 'http://127.0.0.1:${porta}') return;
   const CONV = '${CONV}';
   const agora = Date.now();
   const W = window.__hm = { fase: 'vivo', passos: [], msgs: [{ id: 1, papel: 'dono', texto: 'Oi', ferramentas: [], em: agora - 600000 }, { id: 2, papel: 'hermes', texto: 'Olá! Em que posso ajudar?', ferramentas: [], em: agora - 590000 }], fontes: [] };
@@ -52,31 +53,61 @@ try {
   await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: fake });
-  await c.go('http://127.0.0.1:8799/?teste=ux#hermes');
+  await c.go(`http://127.0.0.1:${porta}/?teste=ux#hermes`);
   await send('Page.reload', { ignoreCache: true });
   await sleep(1500);
   await js(`document.querySelector('[data-act="hmopen"][data-id="${CONV}"]').click()`); await sleep(1200);
   await js(`(()=>{const i=document.querySelector('#hm-input');i.value='Planeje minha semana';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(200);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await js(`(()=>{const b=document.querySelector('[data-act="hmsend"]');if(!b)throw new Error('sem botão de enviar');b.click()})()`);
+  assert(await js(`!!document.querySelector('.hm-msg.me:last-of-type .hm-bubble')?.getAnimations().length || !!Array.from(document.querySelectorAll('.me .hm-bubble')).at(-1)?.getAnimations().length`), 'envio sem animação');
   await sleep(900);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  assert(await js(`!document.querySelector('.hm-brilho').getAnimations().length`));
   assert(await js(`!!document.querySelector('.hm-msg.live .hm-work')`), 'sem bolha ao vivo');
   ok('bolha ao vivo');
 
   const t0 = await js('Date.now()');
   await js(`__hm.es.emit('tool.started', { tool: 'terminal', preview: 'minha_vida.py agenda --semana', timestamp: ${t0 / 1000} }, 1)`);
   await js(`__hm.passos = [{ em: ${t0 - 500}, pensamento: 'O dono quer um plano para a semana. Vou ver a agenda e as tarefas abertas antes de sugerir horários.', ferramentas: ['terminal'] }]`);
-  await sleep(3200); // a sondagem de /passos roda a cada 2,5 s
-  assert(/plano para a semana/.test(await js(`document.querySelector('.hm-msg.live .hm-work-pens')?.textContent||''`)), 'pensamento ao vivo não apareceu');
-  ok('pensamento ao vivo aparece');
+  await sleep(100);
+  const atividade = await js(`document.querySelector('.hm-msg.live .hm-work').textContent`);
+  assert.match(atividade, /Consultando a agenda/);
+  assert.doesNotMatch(atividade, /minha_vida|terminal|plano para a semana/i);
+  ok('atividade em português, sem comandos ou texto privado');
   await c.shot(`${pre}-1-vivo`);
 
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  for (const w of [360,390,1366]) {
+    await c.size(w,844,w<760,1);
+    for (const tema of ['dark','light']) {
+      await js(`document.documentElement.dataset.theme='${tema}'`);
+      await sleep(420);
+      const m = await js(`(()=>{const a=document.querySelector('.hm-atividade'),b=a.querySelector('.hm-brilho');return [a.scrollWidth-a.clientWidth,b.getAnimations().length,a.getBoundingClientRect().height]})()`);
+      console.log(w,tema,m);
+      assert(m[0]<=1 && m[1] && m[2]<=50);
+      await c.shot(`${pre}-${tema}-${w}`);
+    }
+  }
+  await c.size(390,844,true,1); await sleep(300);
+  await js(`document.querySelector('#hm-input').focus()`);
+  await c.size(390,455,true,1); await sleep(60);
+  const anim = await js(`document.querySelector('.hm-foot').getAnimations().length`);
+  await sleep(350);
+  const y = await js(`document.querySelector('.hm-foot').getBoundingClientRect().bottom`);
+  console.log('teclado',anim,y);
+  await c.shot(`${pre}-teclado`);
+  assert(anim && y<=456 && y>430);
+  await c.size(390,844,true,1); await sleep(360);
+  await js(`document.querySelector('#hm-input').blur()`);
   // o dono abre o bloco; novos eventos não podem fechá-lo
   const abriu = await js(`(()=>{const s=document.querySelector('.hm-msg.live .hm-pensou summary');if(!s)return false;s.click();return true})()`);
   assert(abriu, 'sem details ao vivo');
   await sleep(300);
   await js(`__hm.es.emit('tool.completed', { tool: 'terminal', timestamp: ${(t0 + 2000) / 1000} }, 2)`);
   await js(`__hm.es.emit('message.delta', { delta: 'Aqui vai um plano leve para a semana.' }, 3)`);
+  assert(await js(`document.querySelector('.hm-msg.live .hm-mtxt').getAnimations({subtree:true}).length > 0`));
   await sleep(400);
   assert(await js(`!!document.querySelector('.hm-msg.live .hm-pensou[open]')`), 'o bloco aberto fechou sozinho');
   ok('bloco aberto continua aberto durante a transmissão');
@@ -90,7 +121,7 @@ try {
   await sleep(1500);
   assert(await js(`!document.querySelector('.hm-msg.live')`), 'bolha ao vivo não fechou');
   const resumo = await js(`[...document.querySelectorAll('.hm-pensou-btn')].map(s=>s.textContent.trim()).pop()||''`);
-  assert(/Pensou por/.test(resumo) && /1 etapa/.test(resumo), 'resumo: ' + resumo);
+  assert(/Trabalhou por/.test(resumo) && /1 etapa/.test(resumo), 'resumo: ' + resumo);
   await js(`[...document.querySelectorAll('[data-act=hmmsgmenu]')].at(-1).click()`); await sleep(460);
   const custo = await js(`document.querySelector('#layer [data-act=hmcusto] .hm-menu-cnt')?.textContent.trim()`);
   assert.equal(custo, '≈ US$ 0,42');
@@ -106,7 +137,10 @@ try {
   assert(opcoes.join('|') === 'Câmera|Fotos|Vídeos|Arquivo', 'opções de anexar: ' + JSON.stringify(opcoes));
   await c.shot(`${pre}-4-anexar`);
   assert(await js('!!(history.state && history.state.mvLayer)') || await js('history.length') === h0 + 1, 'folha sem entrada no histórico');
-  await js('history.back()'); await sleep(500);
+  const ys = await js(`new Promise(resolve=>{const d=document.querySelector('#layer .dlg'), ys=[];history.back();function quadro(){if(!d.isConnected||ys.length>80)return resolve(ys);ys.push(Math.round(d.getBoundingClientRect().top));requestAnimationFrame(quadro)}quadro()})`);
+  console.log('descida',ys);
+  assert(ys.length>2 && ys.every((y,i)=>!i||y>=ys[i-1]) && ys.at(-1)>ys[0]+60);
+  await sleep(300);
   assert(await js(`!document.querySelector('#layer [data-act="hmattpick"]')`), 'Voltar não fechou a folha de anexar');
   ok('folha de anexar: ' + opcoes.join(', ') + '; Voltar fecha');
 

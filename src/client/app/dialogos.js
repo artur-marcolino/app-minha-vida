@@ -260,14 +260,27 @@ export function tryCloseLayer(fromPop=false,skipBack=false){
 export function closeLayer(fromPop=false,skipBack=false){
  const L=$('#layer'),o=L.firstElementChild;
  if(!o||o.dataset.closing){if(layerOpen)onLayerClose(fromPop,skipBack);return}
+ const d=o.querySelector('.dlg');
+ const folha=d&&!reduce.matches&&d.matches(':not(.gav):not(.cmdk)')&&matchMedia('(max-width:760px)').matches;
+ // Captura inclusive o deslocamento de um arraste ou de uma entrada interrompida.
+ const inicio=folha?getComputedStyle(d).transform:null;
+ const fundo=folha?getComputedStyle(o).backgroundColor:null;
  o.dataset.closing='1';
  o.inert=true;
  o.style.pointerEvents='none';
  onLayerClose(fromPop,skipBack);
- const d=o.querySelector('.dlg');
- if(reduce.matches||!d){L.innerHTML='';return}
- d.classList.add('out');d.style.transform='';
- setTimeout(()=>{if(L.firstElementChild===o)L.innerHTML=''},190);
+ const concluir=()=>{if(L.firstElementChild===o)L.innerHTML=''};
+ if(reduce.matches||!d){concluir();return}
+ if(folha){
+  for(const el of [o,d])el.style.setProperty('animation','none','important');
+  d.style.transition='none';
+  const op={duration:215,easing:'cubic-bezier(.32,.05,.5,1)',fill:'both'};
+  o.animate([{backgroundColor:fundo},{backgroundColor:'transparent'}],op);
+  d.animate([{transform:inicio},{transform:'translateY(calc(100% + 32px))'}],op).finished.then(concluir,concluir);
+ }else{
+  d.classList.add('out');d.style.transform='';
+  Promise.allSettled(d.getAnimations().map(a=>a.finished)).then(concluir);
+ }
 }
 /* Você mudou a categoria de um lançamento do banco: os parecidos (mesma descrição) vão junto, e os próximos também
    (o servidor aprende com o que você corrigiu). */

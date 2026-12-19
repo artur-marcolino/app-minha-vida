@@ -1,6 +1,7 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
-import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos, ultimoPensamento } from './hermes-pensamento.js';
+import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos } from './hermes-pensamento.js';
+import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto } from './hermes-movimento.js';
 import { MV } from '../api.js';
 import { $, daysTo, esc, norm, pad, pl, reduce, SEM, today, ym } from './base.js';
 import { ic, marca, S } from './identidade.js';
@@ -109,9 +110,9 @@ const ATALHOS = [
 ];
 
 const FERRAMENTAS = {
-  terminal: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
-  bash: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
-  shell: { nome: 'terminal', fazendo: 'Usando terminal', feito: 'Rodou um comando' },
+  terminal: { nome: 'computador', fazendo: 'Trabalhando no computador', feito: 'Trabalhou no computador' },
+  skill_view: { nome: 'guia', fazendo: 'Consultando instruções', feito: 'Consultou instruções' },
+  browser_cdp: { nome: 'página', fazendo: 'Conferindo a página', feito: 'Conferiu a página' },
   read_file: { nome: 'leitura de arquivo', fazendo: 'Lendo arquivo', feito: 'Leu um arquivo' },
   write_file: { nome: 'escrita de arquivo', fazendo: 'Escrevendo arquivo', feito: 'Escreveu um arquivo' },
   edit_file: { nome: 'edição de arquivo', fazendo: 'Editando arquivo', feito: 'Editou um arquivo' },
@@ -126,7 +127,7 @@ const FERRAMENTAS = {
   web_extract: { nome: 'leitura de página', fazendo: 'Lendo página', feito: 'Leu uma página' },
   fetch: { nome: 'web', fazendo: 'Consultando endereço', feito: 'Consultou um endereço' },
   memory: { nome: 'memória', fazendo: 'Consultando memória', feito: 'Consultou a memória' },
-  execute_code: { nome: 'código', fazendo: 'Executando código', feito: 'Executou código' },
+  execute_code: { nome: 'análise', fazendo: 'Processando dados', feito: 'Processou os dados' },
   delegate_task: { nome: 'subagente', fazendo: 'Delegando tarefa', feito: 'Delegou uma tarefa' },
   schedule_cronjob: { nome: 'agendamento', fazendo: 'Agendando tarefa', feito: 'Agendou uma tarefa' },
   vision_analyze: { nome: 'imagem', fazendo: 'Analisando imagem', feito: 'Analisou uma imagem' },
@@ -408,21 +409,13 @@ function fmtConvTempo(ms) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 }
 
-function toolLabel(name) {
+function ferramenta(name) {
   const k = String(name || '').trim();
-  return (FERRAMENTAS[k] && FERRAMENTAS[k].nome) || k;
+  return ['bash','shell'].includes(k) ? FERRAMENTAS.terminal : FERRAMENTAS[k];
 }
-
-// etapa concluída, no passado ("Rodou um comando"); ferramenta desconhecida: "Usou <nome>"
-function toolDone(name) {
-  const k = String(name || '').trim();
-  return (FERRAMENTAS[k] && FERRAMENTAS[k].feito) || `Usou ${k || 'uma ferramenta'}`;
-}
-
-function toolDoing(name) {
-  const k = String(name || '').trim();
-  return ((FERRAMENTAS[k] && FERRAMENTAS[k].fazendo) || `Usando ${k || 'ferramenta'}`) + '…';
-}
+function toolLabel(name) { return ferramenta(name)?.nome || 'apoio'; }
+function toolDone(name) { return ferramenta(name)?.feito || 'Concluiu uma etapa'; }
+function toolDoing(name) { return ferramenta(name)?.fazendo || 'Trabalhando no pedido'; }
 
 function fmtToolsMeta(list) {
   if (!Array.isArray(list) || !list.length) return null;
@@ -2128,6 +2121,7 @@ function syncBoxMetrics(box) {
 function syncHmViewportLayout() {
   hmLayoutRaf = 0;
   if (route() !== 'hermes') return;
+  ajustarTeclado(hm.atBottom);
   const inp = $('#hm-input');
   if (inp) hmResizeInput(inp);
   const box = $('#hm-msgs');
@@ -2173,7 +2167,13 @@ function patchChatDOM(opts = {}) {
   const prevTop = sameConv ? prevBox.scrollTop : null;
   const wasNear = sameConv ? (prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 130) : false;
 
+  const envio = wrap.querySelector('.hm-msg.me .hm-bubble[data-enviando]');
+  const midEnvio = envio?.closest('.hm-msg').dataset.mid;
   wrap.innerHTML = chatPaneHTML();
+  if (midEnvio && sameConv) {
+    const alvo = wrap.querySelector(`.hm-msg.me[data-mid="${CSS.escape(midEnvio)}"] .hm-bubble`);
+    if (alvo) alvo.replaceWith(envio);
+  }
   syncWrapState();
   const inp = $('#hm-input');
   if (inp) {
@@ -2261,7 +2261,27 @@ function patchLiveBubbleDOM(cid, msg) {
   if (curDet) msg.pensouAberto = curDet.open;
   const msgs = hm.msgsByConv[cid] || [];
   const isLast = msg.id === lastBotMsgId(msgs);
-  el.innerHTML = msgBubbleInnerHTML(msg, cid, isLast);
+  const anterior = el.querySelector('.hm-mtxt')?.textContent || '';
+  const proximo = document.createElement('template');
+  proximo.innerHTML = msgBubbleInnerHTML(msg, cid, isLast);
+  const trabalho = el.querySelector('.hm-work');
+  const novo = proximo.content.querySelector('.hm-work');
+  // Não reiniciar o brilho, perder foco ou rolar a lista a cada trecho recebido.
+  if (trabalho && novo && trabalho.dataset.estado === novo.dataset.estado) {
+    const bolha = trabalho.parentElement;
+    while (trabalho.nextSibling) trabalho.nextSibling.remove();
+    while (novo.nextSibling) bolha.append(novo.nextSibling);
+  } else {
+    const lista = trabalho?.querySelector('.hm-passos');
+    const topo = lista?.scrollTop || 0;
+    const segue = !lista || lista.scrollHeight - topo - lista.clientHeight < 20;
+    const foco = curDet?.querySelector('summary') === document.activeElement;
+    el.replaceChildren(proximo.content);
+    const novaLista = novo?.querySelector('.hm-passos');
+    if (novaLista && msg.pensouAberto) novaLista.scrollTop = segue ? novaLista.scrollHeight : topo;
+    if (foco) novo?.querySelector('summary')?.focus({preventScroll:true});
+  }
+  if (msg.live) revelarTexto(el.querySelector('.hm-mtxt'), anterior);
   patchApprovalsSlotDOM(cid);
   if (near) scrollMsgsBottom(true);
   else {
@@ -2599,7 +2619,7 @@ export async function hmLoadMessages(id, opts = {}) {
       texto: typeof m.texto === 'string' ? m.texto : '',
       ferramentas: Array.isArray(m.ferramentas) ? m.ferramentas : [],
       em: m.em || null,
-      pensamento: typeof m.pensamento === 'string' ? m.pensamento : '',
+
       custo: m.custo && typeof m.custo.usd === 'number' ? m.custo : null,
     }));
     // preserva a bolha ao vivo caso já exista uma resposta rodando para esta conversa
@@ -2744,7 +2764,7 @@ function closeRun(cid, clearStorage) {
   if (run) {
     try { run.es && run.es.close(); } catch {}
     if (run.timer) clearTimeout(run.timer);
-    if (run.passosTimer) clearTimeout(run.passosTimer);
+
     run.fechado = true;
     delete hm.runs[cid];
     limparRunModo(cid, run.runId);
@@ -2778,8 +2798,7 @@ function finishRun(cid, botMsg, opts = {}) {
   const desde = run ? run.desde : Date.now();
   closeRun(cid, true);
   botMsg.live = false;
-  botMsg.statusTool = '';
-  botMsg.statusPreview = '';
+
   botMsg.reconectando = false;
   if (opts.output && !botMsg.texto.trim()) botMsg.texto = opts.output;
   if (opts.erro) botMsg.erro = opts.erro;
@@ -2857,25 +2876,22 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     }
     if (ev === 'tool.started') {
       const tool = String(d.tool || d.name || '').trim();
-      const prev = String(d.preview || '').trim().replace(/\s+/g, ' ');
-      const cut = prev.length > 80 ? prev.slice(0, 80) + '…' : prev;
+      const rotulo = atividade(tool, d.preview);
       if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
       const ts = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now();
-      for (const e of botMsg.etapas) if (!e.fim) e.fim = ts;
-      botMsg.etapas.push({ tool: tool || 'ferramenta', prev: cut, ini: ts, fim: 0, erro: false });
-      botMsg.statusTool = tool || 'ferramenta';
-      botMsg.statusPreview = cut;
+      botMsg.etapas.push({ tool: tool || 'ferramenta', rotulo, ini: ts, fim: 0, erro: false });
+
       // texto antes de uma ferramenta e texto depois dela ficam em parágrafos separados
       if (botMsg.texto && !/\n\n$/.test(botMsg.texto)) botMsg.texto = botMsg.texto.replace(/\s*$/, '') + '\n\n';
       patchLiveBubbleDOM(cid, botMsg);
       return;
     }
     if (ev === 'tool.completed' || ev === 'tool.failed') {
-      const aberta = [...botMsg.etapas].reverse().find(e => !e.fim);
+      const nome = d.tool || d.name;
+      const aberta = botMsg.etapas.find(e => !e.fim && (!nome || e.tool === nome));
       if (aberta) { aberta.fim = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now(); aberta.erro = ev === 'tool.failed'; }
       if (hm.vozEnviada[runId]) hmLoadFiles(cid);
-      botMsg.statusTool = '';
-      botMsg.statusPreview = '';
+
       patchLiveBubbleDOM(cid, botMsg);
       return;
     }
@@ -2984,26 +3000,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
   };
   abrir();
 
-  // O fluxo ao vivo não traz o raciocínio do modelo: a cada 2,5 s pergunta ao servidor os passos já gravados
-  // desta execução (pensamento + ferramentas). Pausa com o app em segundo plano; para quando a execução fecha.
-  const sondarPassos = async () => {
-    run.passosTimer = null;
-    if (!vivo()) return;
-    if (!document.hidden && !run.sondando) {
-      run.sondando = true;
-      try {
-        const r = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/passos');
-        if (vivo() && Array.isArray(r.passos)) {
-          const antes = JSON.stringify(botMsg.passos || []);
-          botMsg.passos = r.passos;
-          if (JSON.stringify(r.passos) !== antes) patchLiveBubbleDOM(cid, botMsg);
-        }
-      } catch { /* sem passos agora: tenta de novo na próxima */ }
-      run.sondando = false;
-    }
-    if (vivo()) run.passosTimer = setTimeout(sondarPassos, 2500);
-  };
-  run.passosTimer = setTimeout(sondarPassos, 1200);
+  // As etapas chegam pelo fluxo de eventos, inclusive na retomada.
 }
 
 // Pergunta ao servidor o que está rodando e o que está na fila nesta conversa. Funciona depois de fechar e abrir
@@ -3114,37 +3111,27 @@ setInterval(() => {
 function trabalhoHTML(m) {
   const run = Object.values(hm.runs).find(r => r.msg === m);
   const etapas = m.etapas || [];
-  const MAX = 6;
-  const ocultas = Math.max(0, etapas.length - MAX);
-  const transcrevendoVoz = !!(run && hm.vozEnviada[run.runId]);
-  const agora = m.statusTool
-    ? toolDoing(m.statusTool)
-    : m.texto
-      ? 'Escrevendo…'
-      : etapas.length
-        ? 'Trabalhando'
-        : transcrevendoVoz
-          ? 'Transcrevendo seu áudio…'
-          : 'Pensando…';
-  const pensando = ultimoPensamento(m.passos);
-  return `<div class="hm-work" role="status" aria-live="polite">
-    <div class="hm-work-h">
-      <span class="hm-work-spin" aria-hidden="true"></span>
-      <span class="hm-work-tt">${esc(agora)}</span>
+  const atual = etapas.findLast(e => !e.fim);
+  const agora = run?.stopping ? 'Parando' : m.reconectando ? 'Reconectando'
+    : m.approvals?.some(a => a.state === 'pending') ? 'Aguardando sua aprovação'
+    : atual ? atual.rotulo || toolDoing(atual.tool)
+    : m.texto && !m.texto.endsWith('\n\n') ? 'Escrevendo'
+    : run && hm.vozEnviada[run.runId] && !etapas.length ? 'Transcrevendo áudio' : 'Pensando';
+  const estado = [agora, etapas.length, etapas.filter(e => !e.fim).length, run?.runId].join(':');
+  const titulo = `<span class="hm-brilho" role="status">${esc(agora)}</span>`;
+  return `<div class="hm-work hm-atividade" data-estado="${esc(estado)}">
+    <svg class="hm-astros" viewBox="0 0 32 28" aria-hidden="true">
+      <path d="M6 10Q7 15 11 16Q7 17 6 22Q5 17 1 16Q5 15 6 10Z"/>
+      <path d="M16 1Q17 10 24 11Q17 12 16 21Q15 12 8 11Q15 10 16 1Z"/>
+      <path d="M26 10Q27 15 31 16Q27 17 26 22Q25 17 21 16Q25 15 26 10Z"/>
+    </svg>
+    ${etapas.length ? `<details class="hm-pensou vivo"${m.pensouAberto ? ' open' : ''}>
+      <summary data-act="hmpensou" data-mid="${esc(m.id)}">${titulo}<span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>
+      ${passosListaHTML(etapas)}
+    </details>` : titulo}
       ${m.modo === 'yolo' ? '<span class="ec-live-yolo">YOLO</span>' : ''}
       <span class="hm-work-t" data-hm-desde="${Number(m.desde) || Date.now()}">${fmtDur(Date.now() - (Number(m.desde) || Date.now()))}</span>
       ${run ? `<button type="button" class="hm-work-stop" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="${run.stopping ? 'Parando resposta' : 'Parar resposta'}" title="${run.stopping ? 'Parando…' : 'Parar'}"${run.stopping ? ' disabled' : ''}><span class="hm-stop-ring" aria-hidden="true">${vozSvg('stopsq')}</span></button>` : ''}
-    </div>
-    ${etapas.length ? `<ol class="hm-steps">
-      ${ocultas ? `<li class="hm-step more">+ ${ocultas} etapa${ocultas > 1 ? 's' : ''} antes</li>` : ''}
-      ${etapas.slice(-MAX).map(e => `<li class="hm-step ${e.fim ? (e.erro ? 'err' : 'ok') : 'run'}">
-        <span class="hm-step-ic" aria-hidden="true">${e.fim ? (e.erro ? hmSvg('x') : hmSvg('check')) : ''}</span>
-        <span class="hm-step-tx"><b>${esc(e.fim ? toolDone(e.tool) : toolDoing(e.tool).replace(/…$/, ""))}</b>${e.prev ? `<span class="hm-step-pv">${esc(e.prev)}</span>` : ''}</span>
-        ${e.fim ? `<span class="hm-step-d">${esc(fmtDur(e.fim - e.ini))}</span>` : ''}
-      </li>`).join('')}
-    </ol>` : ''}
-    ${pensando ? `<p class="hm-work-pens">${esc(pensando)}</p>` : ''}
-    ${(m.passos || []).some(p => p.pensamento) ? `<details class="hm-pensou vivo"${m.pensouAberto ? ' open' : ''}><summary class="hm-pensou-s" data-act="hmpensou" data-mid="${esc(m.id)}"><span class="hm-pensou-tx">Ver pensamento e etapas</span><span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>${passosListaHTML(linhaDoTempo(m.etapas, m.passos))}</details>` : ''}
   </div>`;
 }
 
@@ -3156,8 +3143,7 @@ function novaBolhaAoVivo(runId) {
     ferramentas: [],
     em: Date.now(),
     live: true,
-    statusTool: '',
-    statusPreview: '',
+
     approvals: [],
     mudancas: [],
     erro: '',
@@ -3270,6 +3256,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     });
     return;
   }
+  const origemEnvio = inp?.getBoundingClientRect();
   if (opts && typeof opts.onConfirmed === 'function') opts.onConfirmed();
 
   hm.sending = true;
@@ -3314,6 +3301,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const userMsg = { id: 'u-' + desde, papel: 'dono', texto: displayText, ferramentas: [], em: desde };
     if (!ocupado) list.push(userMsg);
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
+    if (!ocupado && hm.convId === cid) enviarBolha(userMsg.id, origemEnvio);
 
     const payload = readyIds.length ? { texto, anexos: readyIds, ...modoEnvio } : { texto, ...modoEnvio };
     let r;
@@ -3741,17 +3729,16 @@ function mudancasHTML(list) {
 }
 
 // Pensamento e etapas de uma resposta pronta: recolhido por padrão, como "Pensou por 42 s · 5 etapas".
-// O pensamento é texto puro (nunca markdown), com as quebras de linha preservadas.
 function passosListaHTML(itens) {
-  return `<ol class="hm-passos">${itens.map(i => i.tipo === 'pensamento'
-    ? `<li class="hm-passo pens"><span class="hm-passo-ic" aria-hidden="true"></span><p class="hm-passo-p">${esc(i.texto)}</p></li>`
-    : `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}"><span class="hm-passo-ic" aria-hidden="true">${i.fim ? (i.erro ? hmSvg('x') : hmSvg('check')) : ''}</span><span class="hm-passo-f">${esc(i.fim ? toolDone(i.tool) : toolDoing(i.tool))}</span>${i.prev ? `<span class="hm-passo-pv">${esc(i.prev)}</span>` : ''}${i.fim && i.ini && i.fim - i.ini >= 1000 ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}</li>`).join('')}</ol>`;
-}
-function pensouHTML(m) {
-  if (m.papel === 'dono' || !m.passos || !m.passos.length) return '';
-  const itens = linhaDoTempo([], m.passos);
-  if (!itens.length) return '';
-  return `<details class="hm-pensou"${m.pensouAberto ? ' open' : ''}><summary class="hm-pensou-s" data-act="hmpensou" data-mid="${esc(m.id)}"><span class="hm-pensou-tx">${esc(resumoPassos(m.passos, m.duracao))}</span><span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>${passosListaHTML(itens)}</details>`;
+  return `<ol class="hm-passos">${itens.map(i => {
+    const nome = i.erro ? `Falhou: ${i.rotulo || toolDoing(i.tool)}`
+      : i.fim ? atividadeFeita(i.rotulo) || toolDone(i.tool) : i.rotulo || toolDoing(i.tool);
+    return `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}">
+      <span class="hm-passo-ic" aria-hidden="true">${i.fim ? hmSvg(i.erro ? 'x' : 'check') : ''}</span>
+      <span class="hm-passo-f">${esc(nome)}</span>
+      ${i.fim && i.ini && i.fim - i.ini >= 1000 ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}
+    </li>`;
+  }).join('')}</ol>`;
 }
 
 export function hmTogglePensou(mid, btn) {
@@ -4173,6 +4160,7 @@ export function __init_hermes() {
   // ao redimensionar a viewport, recalcula a altura do rascunho e mantém no fim quem já estava no fim
   addEventListener('resize', scheduleHmLayoutSync);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleHmLayoutSync);
+  window.visualViewport?.addEventListener('scroll', scheduleHmLayoutSync);
 
   // colar imagem ou arquivo direto na caixa de mensagem
   document.addEventListener('paste', e => {

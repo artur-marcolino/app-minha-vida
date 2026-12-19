@@ -15,7 +15,7 @@
   .mv-solta { transition: scale .38s cubic-bezier(.3, 1.6, .5, 1) !important; }
 
   /* Folhas: sobem com mola e descem rápido, o fundo escurece junto. */
-  .ov > .dlg:not(.gav):not(.cmdk):not(.out) { animation: mv-folha-sobe .42s cubic-bezier(.22, 1, .36, 1) both !important; }
+  .ov > .dlg:not(.gav):not(.cmdk):not(.out) { animation: mv-folha-sobe .34s cubic-bezier(.22, 1, .36, 1) backwards !important; }
   .ov > .dlg.out:not(.gav):not(.cmdk) { animation: mv-folha-desce .2s cubic-bezier(.4, 0, 1, 1) both !important; }
   /* o véu escurece pela cor, não pela opacidade: opacidade no .ov apagaria o vidro da folha durante a entrada */
   .ov:not([data-closing]) { animation: mv-veu-in .28s ease-out both !important; }
