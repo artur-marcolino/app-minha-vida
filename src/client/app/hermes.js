@@ -1,4 +1,5 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
+import '../styles/chat-fixes.css';
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos } from './hermes-pensamento.js';
 import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto, instalarTeclado } from './hermes-movimento.js';
@@ -519,13 +520,13 @@ function patchMsgsOnlyDOM(cid) {
   if (!box) return;
   const msgs = hm.msgsByConv[cid] || [];
   if (!msgs.length) return;
-  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 130;
+  const near = estaNoFim(box);
   const prevTop = box.scrollTop;
   box.innerHTML = renderMsgsListHTML(msgs, cid);
   if (near) scrollMsgsBottom(true);
   else {
     box.scrollTop = prevTop;
-    hm.atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) <= 48;
+    hm.atBottom = estaNoFim(box);
     syncBoxMetrics(box);
     updateScrollBtnDOM();
   }
@@ -1487,46 +1488,31 @@ export function hmAtualizarChipHoje() {
   patchModelChipDOM();
 }
 
-let draftEntTimer = 0;
-let draftEntLoaded = false;
-
-function flushDraftEntrada() {
-  if (draftEntTimer) {
-    clearTimeout(draftEntTimer);
-    draftEntTimer = 0;
-  }
-  const val = hm.draftByConv['__entrada'] || '';
+function salvarRascunho(cid, texto) {
+  const valor = String(texto ?? '');
+  hm.draftByConv[cid || '__entrada'] = valor;
+  const chave = cid ? 'mv.hermes.rascunho.' + cid : DRAFT_ENT_KEY;
   try {
-    if (val) sessionStorage.setItem(DRAFT_ENT_KEY, val);
-    else sessionStorage.removeItem(DRAFT_ENT_KEY);
-  } catch {}
+    if (valor) localStorage.setItem(chave, valor);
+    else localStorage.removeItem(chave);
+    if (!cid) sessionStorage.removeItem(DRAFT_ENT_KEY);
+  } catch { /* mantém em memória se o armazenamento estiver indisponível */ }
 }
 
-function scheduleDraftEntradaSave() {
-  clearTimeout(draftEntTimer);
-  draftEntTimer = setTimeout(flushDraftEntrada, 300);
-}
-
-export function hmRascunhoEntrada() {
-  if (!draftEntLoaded) {
-    draftEntLoaded = true;
-    if (!hm.draftByConv['__entrada']) {
-      try {
-        const saved = sessionStorage.getItem(DRAFT_ENT_KEY);
-        if (saved) hm.draftByConv['__entrada'] = saved;
-      } catch {}
-    }
+function lerRascunho(cid) {
+  const id = cid || '__entrada';
+  if (!Object.hasOwn(hm.draftByConv, id)) {
+    try {
+      const salvo = localStorage.getItem(cid ? 'mv.hermes.rascunho.' + cid : DRAFT_ENT_KEY);
+      if (!cid && salvo == null) salvarRascunho(null, sessionStorage.getItem(DRAFT_ENT_KEY));
+      else hm.draftByConv[id] = salvo || '';
+    } catch {}
   }
-  return hm.draftByConv['__entrada'] || '';
+  return hm.draftByConv[id] || '';
 }
 
-export function hmSetRascunhoEntrada(txt) {
-  draftEntLoaded = true;
-  const val = String(txt ?? '');
-  hm.draftByConv['__entrada'] = val;
-  if (!val) flushDraftEntrada();
-  else scheduleDraftEntradaSave();
-}
+export function hmRascunhoEntrada() { return lerRascunho(null); }
+export function hmSetRascunhoEntrada(txt) { salvarRascunho(null, txt); }
 
 let hjNavegando = false;
 
@@ -1535,14 +1521,8 @@ export function hmEnviarDaHoje(texto) {
   if (!raw.trim() || hm.sending || hjNavegando) return;
   hm.convId = null;
   hm.tela = 'entrada';
-  const enviar = () => hmSend(raw, undefined, {
-    daHoje: true,
-    onConfirmed: () => {
-      const hj = $('#hj-input');
-      if (hj) hj.value = '';
-      hmSetRascunhoEntrada('');
-    },
-  });
+  hmSetRascunhoEntrada(raw);
+  const enviar = () => hmSend(raw, undefined, { daHoje: true });
   if (route() === 'hermes') {
     enviar();
     return;
@@ -2161,6 +2141,34 @@ export function hmScrollToBottom() {
   if (dot) dot.hidden = true;
 }
 
+// Ao carregar, retomar ou concluir, não desmontar o campo focado nem a área de rolagem.
+function atualizarConversa(wrap, box, html) {
+  const molde = document.createElement('template');
+  molde.innerHTML = html;
+  const novo = molde.content;
+  const mensagens = novo.querySelector('#hm-msgs');
+  if (!mensagens) { wrap.replaceChildren(novo); return; }
+  const anteriores = Array.from(box.children);
+  const atuais = Array.from(mensagens.children);
+  for (let i = 0; i < atuais.length; i++) {
+    if (!anteriores[i]) box.append(atuais[i]);
+    else if (!anteriores[i].isEqualNode(atuais[i])) anteriores[i].replaceWith(atuais[i]);
+  }
+  for (const sobra of anteriores.slice(atuais.length)) sobra.remove();
+  const campo = wrap.querySelector('#hm-input');
+  const outro = novo.querySelector('#hm-input');
+  const trocar = seletor => {
+    const alvo = wrap.querySelector(seletor);
+    const conteudo = novo.querySelector(seletor);
+    if (alvo && conteudo && !alvo.isEqualNode(conteudo)) alvo.replaceWith(conteudo);
+  };
+  trocar('.hm-chead');
+  if (!campo || !outro) { trocar('.hm-foot'); return; }
+  if (campo.value !== outro.value) campo.value = outro.value;
+  for (const sel of ['#hm-fila-slot', '#hm-modo-slot', '#hm-att-bar', '.hm-barra-acoes']) trocar(sel);
+  patchApprovalsSlotDOM(hm.convId);
+}
+
 function patchChatDOM(opts = {}) {
   const wrap = $('#hm-chat-pane');
   if (!wrap) {
@@ -2173,50 +2181,46 @@ function patchChatDOM(opts = {}) {
   const prevBox = $('#hm-msgs');
   const sameConv = prevBox && prevBox.dataset.cid === String(hm.convId || '');
   const prevTop = sameConv ? prevBox.scrollTop : null;
-  const wasNear = sameConv ? (prevBox.scrollHeight - prevBox.scrollTop - prevBox.clientHeight < 130) : false;
+  const wasNear = sameConv && estaNoFim(prevBox);
 
   const envio = wrap.querySelector('.hm-msg.me .hm-bubble[data-enviando]');
   const midEnvio = envio?.closest('.hm-msg').dataset.mid;
-  wrap.innerHTML = chatPaneHTML();
+  if (sameConv && hm.tela === 'conversa') atualizarConversa(wrap, prevBox, chatPaneHTML());
+  else wrap.innerHTML = chatPaneHTML();
   if (midEnvio && sameConv) {
     const alvo = wrap.querySelector(`.hm-msg.me[data-mid="${CSS.escape(midEnvio)}"] .hm-bubble`);
-    if (alvo) alvo.replaceWith(envio);
+    if (alvo && alvo !== envio) alvo.replaceWith(envio);
   }
   syncWrapState();
   const inp = $('#hm-input');
   if (inp) {
     hmResizeInput(inp);
     if (activeId === 'hm-input' && !opts.blur) {
-      inp.focus();
+      inp.focus({ preventScroll: true });
       if (selStart != null && selEnd != null) {
         try { inp.setSelectionRange(selStart, selEnd); } catch {}
       }
     }
   }
-  if (opts.scroll || wasNear) {
-    // já no lugar certo no mesmo quadro (sem passar pelo topo) e segue no fim enquanto imagens e áudios carregam
+  if (opts.scroll || wasNear || !sameConv) {
+    // Já no lugar certo no mesmo quadro, sem passar pelo topo.
     grudarNoFim();
   } else if (prevTop != null) {
     const newBox = $('#hm-msgs');
     if (newBox) {
       newBox.scrollTop = prevTop;
-      hm.atBottom = (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight) <= 48;
-      syncBoxMetrics(newBox);
-    }
-    updateScrollBtnDOM();
-  } else {
-    const newBox = $('#hm-msgs');
-    if (newBox) {
-      hm.atBottom = (newBox.scrollHeight - newBox.scrollTop - newBox.clientHeight) <= 48;
+      hm.atBottom = estaNoFim(newBox);
       syncBoxMetrics(newBox);
     }
     updateScrollBtnDOM();
   }
 }
 
-// Mantém a lista no fim por um instante depois de redesenhar: o conteúdo cresce (markdown, imagens, players)
-// depois do primeiro quadro. Para se a pessoa rolar para cima.
-let grudeTimer = 0;
+function estaNoFim(box) {
+  return box.scrollHeight - box.scrollTop - box.clientHeight <= 2;
+}
+
+// Sem laço de reposicionamento: qualquer gesto para cima interrompe o acompanhamento.
 function grudarNoFim() {
   const box = $('#hm-msgs');
   if (!box) return;
@@ -2224,26 +2228,13 @@ function grudarNoFim() {
   hm.unreadBelow = false;
   hm.atBottom = true;
   syncBoxMetrics(box);
-  clearTimeout(grudeTimer);
-  const ate = Date.now() + 900;
-  let ultimo = box.scrollTop;
-  const passo = () => {
-    if (!box.isConnected) return;
-    if (box.scrollTop < ultimo - 40) return; // a pessoa rolou para cima
-    box.scrollTop = box.scrollHeight;
-    ultimo = box.scrollTop;
-    syncBoxMetrics(box);
-    if (Date.now() < ate) grudeTimer = setTimeout(passo, 60);
-    else updateScrollBtnDOM();
-  };
-  requestAnimationFrame(passo);
   updateScrollBtnDOM();
 }
 
 function scrollMsgsBottom(force) {
   const box = $('#hm-msgs');
   if (!box) return;
-  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 130;
+  const near = estaNoFim(box);
   if (force || near) {
     grudarNoFim();
   } else {
@@ -2255,9 +2246,9 @@ function patchLiveBubbleDOM(cid, msg) {
   if (route() !== 'hermes' || hm.convId !== cid) return;
   const safeId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(msg.id) : String(msg.id).replace(/"/g, '\\"');
   const el = document.querySelector(`.hm-msg[data-mid="${safeId}"]`);
-  if (!el) { patchChatDOM({ scroll: true }); return; }
+  if (!el) { patchChatDOM(); return; }
   const box = $('#hm-msgs');
-  const near = !box || (box.scrollHeight - box.scrollTop - box.clientHeight < 130);
+  const near = !box || estaNoFim(box);
   el.classList.toggle('live', !!msg.live);
   if (msg.live) {
     el.setAttribute('aria-live', 'polite');
@@ -2289,7 +2280,7 @@ function patchLiveBubbleDOM(cid, msg) {
     if (novaLista && msg.pensouAberto) novaLista.scrollTop = segue ? novaLista.scrollHeight : topo;
     if (foco) novo?.querySelector('summary')?.focus({preventScroll:true});
   }
-  if (msg.live) revelarTexto(el.querySelector('.hm-mtxt'), anterior);
+  if (msg.live && !anterior) revelarTexto(el.querySelector('.hm-mtxt'), anterior);
   patchApprovalsSlotDOM(cid);
   if (near) scrollMsgsBottom(true);
   else {
@@ -2301,7 +2292,8 @@ function patchLiveBubbleDOM(cid, msg) {
 function preserveCurrentDraft() {
   const inp = $('#hm-input');
   if (!inp) return;
-  if (hm.convId) hm.draftByConv[hm.convId] = inp.value;
+  if (hm.sending && !inp.value) return;
+  if (hm.convId) salvarRascunho(hm.convId, inp.value);
   else hmSetRascunhoEntrada(inp.value);
 }
 
@@ -2390,6 +2382,7 @@ export function hmIrTela(tela, id = null) {
     return;
   }
   if (tela === hm.tela && (tela !== 'trabalho' || (id || null) === hm.ctlSel)) return;
+  cancelarVoz();
   if (hm.tela === 'conversa' && hm.convId) preserveCurrentDraft();
   if (hm.tela === 'historico') saveHistScroll();
 
@@ -2421,6 +2414,7 @@ export function hmIrTela(tela, id = null) {
 }
 
 function applyPopTela(targetSt = null) {
+  cancelarVoz();
   if (hm.tela === 'conversa') {
     if (hm.convId) preserveCurrentDraft();
     clearPendingAtts();
@@ -2478,6 +2472,7 @@ export function hmSetLinhaDia(dia) {
 }
 
 export async function hmNewConv(opts = {}) {
+  if (!opts.pedidoVoz) cancelarVoz();
   const fromEntrada = !!(opts && opts.fromEntrada);
   let entradaDraft = '';
   if (fromEntrada) {
@@ -2491,6 +2486,7 @@ export async function hmNewConv(opts = {}) {
   if (hm.tela === 'historico') saveHistScroll();
   try {
     const c = await hmReq('POST', '/api/hermes/conversas', {});
+    if (opts.pedidoVoz && opts.pedidoVoz !== pedidoVoz) return null;
     const item = { id: c.id, titulo: c.titulo || 'Nova conversa', criada: c.criada || Date.now(), atualizada: c.atualizada || Date.now() };
     const prevTela = hm.tela;
     if (!fromEntrada) clearPendingAtts();
@@ -2508,9 +2504,9 @@ export async function hmNewConv(opts = {}) {
       if (opts.levarRascunho) {
         const curInp = $('#hm-input');
         const atual = curInp && prevTela === 'entrada' ? curInp.value : entradaDraft;
-        if (atual) hm.draftByConv[item.id] = atual;
+        if (atual) salvarRascunho(item.id, atual);
+        hmSetRascunhoEntrada('');
       }
-      hmSetRascunhoEntrada('');
     } else {
       limparModoEntrada();
     }
@@ -2544,7 +2540,7 @@ export async function hmOpenConv(id, keepOpen) {
   const sameConv = hm.convId === id && prevTela === 'conversa';
   if (!sameConv) {
     pararLeitura();
-    if (gravando()) pararGravacao(true);
+    cancelarVoz();
     clearPendingAtts();
     hmCloseViewer();
     limparModoEntrada();
@@ -2564,7 +2560,7 @@ export async function hmOpenConv(id, keepOpen) {
     }
     syncWrapState();
     patchSideDOM();
-    if (!sameConv) patchChatDOM({ scroll: true });
+
   }
   await hmLoadMessages(id, sameConv ? { quiet: true } : {});
   await hmCheckResume(id);
@@ -2659,7 +2655,7 @@ export async function hmLoadMessages(id, opts = {}) {
     hm.convLoading = false;
     if (route() === 'hermes' && hm.convId === id) {
       patchSideDOM();
-      patchChatDOM({ scroll: true });
+      patchChatDOM();
     }
   }
 }
@@ -2743,6 +2739,7 @@ export async function hmDeleteConv(id) {
     limparConversaControles(id);
     hm.convs = hm.convs.filter(c => c.id !== id);
     delete hm.msgsByConv[id];
+    salvarRascunho(id, '');
     delete hm.draftByConv[id];
     delete hm.filesByConv[id];
     delete hm.filesCheckedAt[id];
@@ -2806,6 +2803,7 @@ function finishRun(cid, botMsg, opts = {}) {
   const desde = run ? run.desde : Date.now();
   closeRun(cid, true);
   botMsg.live = false;
+  botMsg.approvals = [];
 
   botMsg.reconectando = false;
   if (opts.output && !botMsg.texto.trim()) botMsg.texto = opts.output;
@@ -2817,7 +2815,7 @@ function finishRun(cid, botMsg, opts = {}) {
   if ((opts.completed || opts.erro) && (route() !== 'hermes' || hm.convId !== cid)) {
     notificarConversaConcluida({ convId: cid, runId: finishedRunId, titulo: (cv && cv.titulo) || '', erro: !!opts.erro });
   }
-  if (route() === 'hermes') { patchSideDOM(); if (hm.convId === cid) patchChatDOM({ scroll: true }); }
+  if (route() === 'hermes') { patchSideDOM(); if (hm.convId === cid) patchChatDOM(); }
   if (!(opts.completed || opts.recarregar)) setTimeout(() => hmCheckResume(cid), 800);
   if (opts.completed || opts.recarregar) {
     hmLoadFiles(cid, true);
@@ -2826,7 +2824,6 @@ function finishRun(cid, botMsg, opts = {}) {
       await hmLoadMessages(cid, { quiet: true });
       const list = hm.msgsByConv[cid] || [];
       const last = [...list].reverse().find(m => m.papel === 'hermes') || botMsg;
-      if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       if (opts.completed) hmAfterCompleted(cid, desde, last);
       // a próxima da fila já começou no Hermes: passa a acompanhar
       hmCheckResume(cid);
@@ -2877,8 +2874,13 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     if (ev === 'message.delta') {
       const delta = typeof d.delta === 'string' ? d.delta : (typeof d.text === 'string' ? d.text : '');
       if (delta) {
+        const primeiro = !botMsg.texto;
         botMsg.texto += delta;
-        patchLiveBubbleDOM(cid, botMsg);
+        if (primeiro) patchLiveBubbleDOM(cid, botMsg);
+        else if (!run.quadro) run.quadro = requestAnimationFrame(() => {
+          run.quadro = 0;
+          if (vivo()) patchLiveBubbleDOM(cid, botMsg);
+        });
       }
       return;
     }
@@ -2903,8 +2905,14 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       patchLiveBubbleDOM(cid, botMsg);
       return;
     }
+    if (['approval.resolved', 'approval.expired', 'approval.responded'].includes(ev)) {
+      const id = String(d.request_id ?? d.prompt_id ?? d.id ?? '');
+      const pedido = botMsg.approvals.find(a => a.request_id === id);
+      if (pedido) { pedido.state = 'closed'; patchLiveBubbleDOM(cid, botMsg); }
+      return;
+    }
     if (ev === 'approval.request') {
-      const reqId = String(d.request_id ?? d.id ?? ('req-' + botMsg.approvals.length));
+      const reqId = String(d.request_id ?? d.prompt_id ?? d.id ?? ('req-' + botMsg.approvals.length));
       if (!botMsg.approvals.some(a => a.request_id === reqId)) {
         botMsg.approvals.push({
           request_id: reqId,
@@ -2995,7 +3003,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     try { es = new EventSource(url); } catch { agendar(); return; }
     run.es = es;
     es.onmessage = e => handle(e, null);
-    for (const name of ['message.delta', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
+    for (const name of ['message.delta', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'approval.resolved', 'approval.expired', 'approval.responded', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
       es.addEventListener(name, e => handle(e, name));
     }
     es.onopen = () => { if (vivo() && botMsg.reconectando) marcarReconectando(false); };
@@ -3027,7 +3035,8 @@ async function hmCheckResume(cid) {
     });
     const c = convById(cid);
     if (c) { c.trabalhando = !!ativa || !!hm.runs[cid]; c.fila = hm.fila[cid].length; }
-    if (ativa && !(hm.runs[cid] && hm.runs[cid].runId === ativa.run_id)) {
+    const novaAtiva = ativa && hm.runs[cid]?.runId !== ativa.run_id;
+    if (novaAtiva) {
       const localItem = locais.find(y => y.run_id === ativa.run_id) || {};
       const textoLocal = localItem.texto || '';
       const textoDono = textoLocal || ativa.texto || '';
@@ -3049,7 +3058,7 @@ async function hmCheckResume(cid) {
     }
     if (route() === 'hermes') {
       patchSideDOM();
-      if (hm.convId === cid) patchChatDOM({ scroll: true });
+      if (hm.convId === cid && (novaAtiva || locais.length || hm.fila[cid].length)) patchChatDOM();
     }
   } catch {
     // sem conexão: tenta de novo quando o app voltar a ficar visível
@@ -3070,7 +3079,7 @@ export async function hmCancelarFila(runId) {
     if (!hm.draftByConv[cid]) {
       // devolve o texto para a caixa, para não perder o que foi escrito
       const t = String(item.texto || '').replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').trim();
-      if (t) hm.draftByConv[cid] = t;
+      if (t) salvarRascunho(cid, t);
     }
     toast('Mensagem tirada da fila.');
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
@@ -3183,17 +3192,31 @@ export function hmOuvir(mid) {
   lerTexto(msg.id, msg.texto, atualizarBotoesOuvir);
 }
 
+let pedidoVoz = null;
+function cancelarVoz() {
+  pedidoVoz = null;
+  pararGravacao(true);
+}
+
 export async function hmGravar() {
-  if (gravando()) return;
-  if (!hm.convId) {
-    const created = await hmNewConv({ fromEntrada: true, levarRascunho: true });
-    if (!created) return;
+  if (gravando() || pedidoVoz || document.hidden) return;
+  const pedido = pedidoVoz = {};
+  try {
+    if (!hm.convId) {
+      const created = await hmNewConv({ fromEntrada: true, levarRascunho: true, pedidoVoz: pedido });
+      if (!created || pedidoVoz !== pedido) return;
+    }
+    const cid = hm.convId;
+    if (route() !== 'hermes' || hm.tela !== 'conversa') return;
+    await iniciarGravacao(file => { if (file) hmEnviarVoz(cid, file); }, () => {
+      if (route() === 'hermes' && hm.convId === cid && hm.tela === 'conversa') patchChatDOM();
+    });
+  } finally {
+    if (pedidoVoz === pedido) pedidoVoz = null;
   }
-  const cid = hm.convId;
-  await iniciarGravacao(file => { if (file) hmEnviarVoz(cid, file); }, () => { if (route() === 'hermes') patchChatDOM({ scroll: true }); });
 }
 export function hmGravEnviar() { pararGravacao(false); }
-export function hmGravCancelar() { pararGravacao(true); }
+export function hmGravCancelar() { cancelarVoz(); }
 
 // Sobe o áudio como anexo e manda a mensagem assim que o envio terminar
 async function hmEnviarVoz(cid, file) {
@@ -3239,6 +3262,8 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   const inp = $('#hm-input');
   const raw = overrideText != null ? String(overrideText) : (inp ? inp.value : (cid ? (hm.draftByConv[cid] || '') : hmRascunhoEntrada()));
   const texto = raw.trim();
+  const daEntrada = !cid;
+  if (texto.length > 100_000) { toast('A mensagem ultrapassa 100 mil caracteres.'); return; }
   const uploading = overrideText == null && hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   if (uploading) {
     toast('Aguarde os anexos terminarem de enviar.');
@@ -3271,11 +3296,11 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   updateSendBtnState();
   try {
     if (!cid) {
-      hmSetRascunhoEntrada('');
-      if (overrideText == null && inp) { inp.value = ''; hmResizeInput(inp); }
+      // Só descartar o texto da Hoje/Entrada depois do aceite do envio.
+      if (texto) hmSetRascunhoEntrada(raw);
       const created = await hmNewConv({ fromEntrada: true });
       if (!created) {
-        if (texto) {
+        if (texto && hmRascunhoEntrada() === raw) {
           hmSetRascunhoEntrada(raw);
           const curInp = $('#hm-input');
           if ((overrideText == null || (opts && opts.daHoje)) && curInp && hm.tela === 'entrada' && !hm.convId) {
@@ -3292,8 +3317,11 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     // com uma resposta em andamento, a mensagem vai para a fila do Hermes (ele responde quando terminar a atual)
     const ocupado = !!hm.runs[cid] || (hm.fila[cid] || []).length > 0;
     const desde = Date.now();
-    hm.draftByConv[cid] = '';
-    if (inp) { inp.value = ''; hmResizeInput(inp); }
+    // Repetir uma mensagem anterior não deve consumir outro rascunho.
+    if (overrideText == null || daEntrada || lerRascunho(cid) === raw) {
+      hm.draftByConv[cid] = '';
+      if (inp) { inp.value = ''; hmResizeInput(inp); }
+    }
 
     const readyIds = [...extraIds, ...readyAtts.map(a => a.fileId)];
     for (const a of readyAtts) {
@@ -3315,11 +3343,12 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     let r;
     try {
       r = await hmReq('POST', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/enviar', payload);
+      if (!r?.run_id) throw new Error('O Hermes não devolveu o identificador da execução.');
     } catch (e) {
       // desfaz a mensagem otimista e devolve texto e anexos para não perder nada
       hm.msgsByConv[cid] = list.filter(m => m !== userMsg);
-      if (!hm.draftByConv[cid] && texto) hm.draftByConv[cid] = texto;
-      hm.pendingAtts = prevPending;
+      if (!hm.draftByConv[cid] && texto) salvarRascunho(cid, raw);
+      if (hm.convId === cid) hm.pendingAtts = prevPending;
       if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       toast(e.message || 'Não consegui enviar a mensagem.');
       return;
@@ -3330,11 +3359,9 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
       if (a.previewUrl) try { URL.revokeObjectURL(a.previewUrl); } catch {}
     }
 
-    const runId = r && r.run_id;
-    if (!runId) {
-      toast('O Hermes não devolveu o identificador da execução.');
-      return;
-    }
+    const runId = r.run_id;
+    if (!hm.draftByConv[cid]) salvarRascunho(cid, '');
+    if (daEntrada && hmRascunhoEntrada() === raw) hmSetRascunhoEntrada('');
     if (opts.vozId && readyIds.includes(opts.vozId)) hm.vozEnviada[runId] = true;
     if (ocupado) {
       (hm.fila[cid] = hm.fila[cid] || []).push({ run_id: runId, texto: displayText, criado: desde, cancelando: false, modo: modoEnvio.modo });
@@ -3372,7 +3399,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     hmConnectRun(cid, runId, desde, botMsg, inicio);
     if (route() === 'hermes') {
       patchSideDOM();
-      if (hm.convId === cid) patchChatDOM({ scroll: true });
+      if (hm.convId === cid) patchChatDOM();
     }
   } finally {
     hm.sending = false;
@@ -3435,6 +3462,28 @@ export async function hmStop(runId) {
   }
 }
 
+// Reconcilia pedidos respondidos em outro dispositivo ou expirados sem evento SSE.
+async function atualizarPedidos(cid, run) {
+  const pendentes = run?.msg?.approvals?.filter(a => a.state === 'pending' && !a.busy);
+  if (!pendentes?.length || run.consultandoPedidos) return;
+  run.consultandoPedidos = true;
+  try {
+    const estado = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(run.runId));
+    if (hm.runs[cid] !== run || !estado?.status) return;
+    const aguardando = estado.status === 'waiting_for_approval';
+    let mudou = false;
+    for (const pedido of pendentes) {
+      if (pedido.busy || pedido.state !== 'pending') continue;
+      if (aguardando && (!Array.isArray(estado.pedidos) || estado.pedidos.includes(pedido.request_id)
+        || (/^req-\d+$/.test(pedido.request_id) && estado.pedidos.length))) continue;
+      pedido.state = 'closed';
+      mudou = true;
+    }
+    if (mudou) patchLiveBubbleDOM(cid, run.msg);
+  } catch { /* falha de rede não implica decisão */ }
+  finally { run.consultandoPedidos = false; }
+}
+
 export async function hmRespondApproval(runId, reqId, escolha) {
   const cid = hm.convId;
   const list = (cid && hm.msgsByConv[cid]) || [];
@@ -3460,6 +3509,7 @@ export async function hmRespondApproval(runId, reqId, escolha) {
     patchLiveBubbleDOM(cid, targetMsg);
   } catch (e) {
     appr.busy = false;
+    if (e.code === 'approval_not_pending') appr.state = 'closed';
     appr.err = e.message || 'Não consegui enviar sua resposta.';
     patchLiveBubbleDOM(cid, targetMsg);
     toast(appr.err);
@@ -3468,7 +3518,7 @@ export async function hmRespondApproval(runId, reqId, escolha) {
 
 export function hmInputChange(el) {
   if (!el) return;
-  if (hm.convId) hm.draftByConv[hm.convId] = el.value;
+  if (hm.convId) salvarRascunho(hm.convId, el.value);
   else hmSetRascunhoEntrada(el.value);
   hmResizeInput(el);
   const box = $('#hm-msgs');
@@ -3712,20 +3762,6 @@ function patchApprovalsSlotDOM(cid) {
   apprSlot.dataset.sig = sig;
 }
 
-function approvalsHTML(list) {
-  if (!Array.isArray(list) || !list.length) return '';
-  const resolved = list.filter(a => a && a.state !== 'pending');
-  if (!resolved.length) return '';
-  return resolved.map(a => {
-    const resTxt = a.state === 'once' ? 'Aprovado (só desta vez)' : a.state === 'deny' ? 'Negado' : '';
-    return `<div class="hm-appr done">
-      <div class="hm-appr-h">${ic('bolt')}<b>Pedido de aprovação</b></div>
-      ${a.description ? `<p class="hm-appr-d">${esc(a.description)}</p>` : ''}
-      ${a.command ? `<details class="hm-appr-det"><summary>Ver comando</summary><pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
-      ${resTxt ? `<div class="hm-appr-res ${a.state === 'once' ? 'ok' : 'no'}">${esc(resTxt)}</div>` : ''}
-    </div>`;
-  }).join('');
-}
 
 function mudancasHTML(list) {
   if (!Array.isArray(list) || !list.length) return '';
@@ -3798,7 +3834,7 @@ function prepararRascunhoPergunta(mid, modo) {
     if (inp) try { inp.focus(); } catch { }
     return;
   }
-  hm.draftByConv[cid] = pergunta;
+  salvarRascunho(cid, pergunta);
   if (inp) {
     inp.value = pergunta;
     hmResizeInput(inp);
@@ -3917,7 +3953,7 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
   return `<div class="hm-bubble">
       ${live ? trabalhoHTML(m) : ''}
       ${body}
-      ${approvalsHTML(m.approvals)}
+
       ${live && m.reconectando ? `<div class="hm-reconn" role="status"><span class="hm-pulse"></span><span>Conexão instável. Reconectando…</span></div>` : ''}
       ${m.aviso ? `<div class="hm-maviso">${esc(m.aviso)}</div>` : ''}
       ${m.erro ? `<div class="hm-merr" role="alert"><span>${esc(m.erro)}</span>${m.podeRepetir ? `<button type="button" class="btn sm" data-act="hmrepetir">Tentar de novo</button>` : ''}</div>` : ''}
@@ -3937,7 +3973,7 @@ function msgBubbleHTML(m, cid, isLastBot = false) {
 
 function barraChatHTML(cid) {
   const run = cid ? hm.runs[cid] : null;
-  const draft = cid ? (hm.draftByConv[cid] || '') : hmRascunhoEntrada();
+  const draft = lerRascunho(cid);
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
   const hasContent = !!(draft.trim() || hasReady || uploading);
@@ -4097,6 +4133,9 @@ export function __init_hermes() {
   });
 
   V.hermes = () => {
+    const anterior = $('#hm-msgs');
+    const manterTopo = anterior && anterior.dataset.cid === hm.convId && !estaNoFim(anterior)
+      ? anterior.scrollTop : null;
     hmFetchStatus({ silent: true });
     hmFetchOrq(false);
     hmStartPoll();
@@ -4107,7 +4146,14 @@ export function __init_hermes() {
     requestAnimationFrame(() => {
       const inp = $('#hm-input');
       if (inp) hmResizeInput(inp);
-      if (hm.convId && hm.tela === 'conversa') scrollMsgsBottom(true);
+      const caixa = $('#hm-msgs');
+      if (caixa && caixa !== anterior) {
+        if (manterTopo != null && caixa.dataset.cid === anterior.dataset.cid) {
+          caixa.scrollTop = manterTopo;
+          hm.atBottom = estaNoFim(caixa);
+          syncBoxMetrics(caixa);
+        } else grudarNoFim();
+      }
       if (hm.tela === 'historico') restoreHistScroll();
       updateScrollBtnDOM();
       syncWrapState();
@@ -4159,7 +4205,7 @@ export function __init_hermes() {
       const box = e.target;
       const sameSize = lastBoxW > 0 && box.clientWidth === lastBoxW && box.clientHeight === lastBoxH;
       if (sameSize || lastBoxW === 0) {
-        hm.atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) <= 48;
+        hm.atBottom = estaNoFim(box);
         syncBoxMetrics(box);
       }
       updateScrollBtnDOM();
@@ -4167,6 +4213,14 @@ export function __init_hermes() {
   }, true);
 
   instalarTeclado(syncChromeInert);
+  // Não deixar o teclado fechar e deslocar o botão entre pointerdown e click.
+  document.addEventListener('pointerdown', e => {
+    if (e.button === 0 && document.activeElement?.matches('#hm-input,#hj-input') &&
+        e.target.closest('button[data-act="hmgravar"],button[data-act="hjvoz"]')) e.preventDefault();
+  }, true);
+  document.addEventListener('load', e => {
+    if (hm.atBottom && e.target.closest?.('#hm-msgs')) grudarNoFim();
+  }, true);
   // A viewport já mudou no resize. Esperar outro quadro exibe a posição final antes da inicial.
   const viewportMudou = () => {
     if (route() !== 'hermes') return;
@@ -4272,7 +4326,7 @@ export function __init_hermes() {
       hmStopPoll();
       pararLeitura();
       pararAudioAtual();
-      if (gravando()) pararGravacao(true);
+      cancelarVoz();
       if (hmViewerIsOpen()) hmCloseViewer(true);
       clearPendingAtts();
       // trocar de rota pelo menu leva sempre para a Entrada ao voltar a #hermes
@@ -4288,14 +4342,14 @@ export function __init_hermes() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hmStopPoll();
-      if (draftEntTimer) flushDraftEntrada();
+      cancelarVoz();
     } else if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
       hmStartPoll();
       voltouAoApp();
     }
   });
-  addEventListener('pagehide', () => { if (draftEntTimer) flushDraftEntrada(); });
+  addEventListener('pagehide', cancelarVoz);
   // celular: app volta do segundo plano sem recarregar a página
   addEventListener('pageshow', e => { if (e.persisted && route() === 'hermes') voltouAoApp(); });
   // enquanto alguma conversa estiver trabalhando ou com fila, atualiza a lista (e a conversa aberta) de tempos em tempos
@@ -4303,6 +4357,7 @@ export function __init_hermes() {
     if (document.hidden || route() !== 'hermes') return;
     const algo = hm.convs.some(c => c.trabalhando || c.fila) || Object.keys(hm.runs).length || Object.values(hm.fila).some(f => f.length);
     if (!algo) return;
+    if (hm.convId) atualizarPedidos(hm.convId, hm.runs[hm.convId]);
     hmLoadConvs(true);
     if (hm.convId && !hm.runs[hm.convId] && ((convById(hm.convId) || {}).trabalhando || (hm.fila[hm.convId] || []).length)) hmCheckResume(hm.convId);
   }, 15000);

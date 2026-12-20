@@ -104,7 +104,13 @@ function ligar() {
   if (on) agendar();
 }
 if (suporta && medidor) {
-  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
+  // A resposta chega em fragmentos. Não varra a página a cada trecho de texto.
+  new MutationObserver(lote => {
+    for (const m of lote) {
+      if (m.target.closest?.('#hm-msgs, #layer, svg')) continue;
+      if ([...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) { agendar(); break; }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   if (poucaTransparencia.addEventListener) poucaTransparencia.addEventListener('change', ligar);
   addEventListener('hashchange', agendar);
 }

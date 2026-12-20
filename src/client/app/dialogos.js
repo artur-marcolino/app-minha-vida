@@ -250,6 +250,20 @@ function onLayerClose(fromPop,skipBack){
   else queueMicrotask(()=>{if(!isLayerOpen())popHist('mvLayer')});
  }
 }
+// O segundo toque em Salvar pode cair na linha revelada pela saída da folha.
+// Só protege a mesma posição, depois de fechar; não bloqueia teclado nem outra folha.
+let ultimoEnvio=null;
+window.addEventListener('click',e=>{
+ if(!e.isTrusted||!e.detail)return;
+ const agora=performance.now();
+ const anterior=ultimoEnvio;
+ ultimoEnvio=null;
+ if(anterior&&anterior.fechou&&agora-anterior.t<600&&Math.hypot(e.clientX-anterior.x,e.clientY-anterior.y)<26&&!e.target.closest('.dlg')){
+  e.preventDefault();e.stopImmediatePropagation();return;
+ }
+ const botao=e.target.closest('.dlg button');
+ if(botao?.type==='submit')ultimoEnvio={x:e.clientX,y:e.clientY,t:agora,folha:botao.closest('.dlg')};
+},true);
 let closeGuardFn=null;
 export function registerCloseGuard(fn){closeGuardFn=typeof fn==='function'?fn:null}
 export function tryCloseLayer(fromPop=false,skipBack=false){
@@ -261,6 +275,7 @@ export function closeLayer(fromPop=false,skipBack=false){
  const L=$('#layer'),o=L.firstElementChild;
  if(!o||o.dataset.closing){if(layerOpen)onLayerClose(fromPop,skipBack);return}
  const d=o.querySelector('.dlg');
+ if(d&&ultimoEnvio?.folha===d){ultimoEnvio.fechou=true;ultimoEnvio.folha=null}
  const folha=d&&!reduce.matches&&d.matches(':not(.gav):not(.cmdk)')&&matchMedia('(max-width:760px)').matches;
  // Captura inclusive o deslocamento de um arraste ou de uma entrada interrompida.
  const inicio=folha?getComputedStyle(d).transform:null;
@@ -321,7 +336,16 @@ export function remove(mod,id){
 /* Redesenho adiado (deixa a animação do check terminar). Se nesse meio-tempo o usuário começou a digitar num campo
    da página, espera ele sair do campo em vez de redesenhar por cima do que está escrevendo. */
 let softT=null;
-export function softRender(ms){clearTimeout(softT);softT=setTimeout(()=>{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('#main')){a.addEventListener('blur',()=>softRender(0),{once:true});return}render()},ms)}
+export function softRender(ms){
+ clearTimeout(softT);
+ softT=setTimeout(()=>{
+  const a=document.activeElement;
+  if(a?.matches('input:not([type=checkbox]),textarea,select')&&a.closest('#main')){
+   a.addEventListener('blur',()=>softRender(0),{once:true});return;
+  }
+  render();
+ },ms);
+}
 export function doneTask(id,on,el){
  const t=S.tasks.find(x=>x.id===id);if(!t)return;
  const was=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;
@@ -329,7 +353,14 @@ export function doneTask(id,on,el){
  if(on)t.doneAt=today();else delete t.doneAt;
  save('tasks');
  const row=el&&el.closest('.row');if(row)row.classList.toggle('done',on);
- if(on){buzz(buzz.ok);burst(el,'#ff8a9a');const left=S.tasks.filter(x=>x.due&&x.due<=today()&&!x.done).length;if(was>0&&left===0&&t.due&&t.due<=today())setTimeout(()=>toast('Tudo feito por hoje. Brilhou!',null,'proud'),380)}else buzz(buzz.sel);
+ if(on){
+  buzz(buzz.ok);burst(el,'#ff8a9a');
+  const dia=t.doneAt,ultima=was===1&&t.due&&t.due<=dia;
+  toast(ultima?'Tudo feito por hoje. Brilhou!':'Tarefa concluída',()=>{
+   if(!S.tasks.includes(t)||!t.done||t.doneAt!==dia)return;
+   t.done=false;delete t.doneAt;save('tasks');softRender(0);
+  },ultima?'proud':null);
+ }else buzz(buzz.sel);
  softRender(420);
 }
 export function payBill(id,m,on,el){

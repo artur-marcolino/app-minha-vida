@@ -5,6 +5,20 @@ import { parseQuickTask } from '../../src/client/app/quickparse.js';
 
 const HOJE = '2026-12-12'; // sábado
 
+test('hora na prévia não altera o título, prazo ou prioridade', () => {
+  assert.deepEqual(parseQuickTask('Bom dia 10:30', HOJE), {
+    title: 'Bom dia 10:30', due: '', prio: 2, hora: '10:30',
+  });
+  for (const hora of ['10h', '9h05', '09:30', '00:00', '23H59']) {
+    assert.deepEqual(parseQuickTask(`Pagar boleto amanhã às ${hora} !alta`, HOJE), {
+      title: `Pagar boleto às ${hora}`, due: '2026-12-13', prio: 1, hora,
+    });
+  }
+  for (const texto of ['Estudar 25h', 'Ler 10:65', 'SKU10h', 'Ver 10h30min', 'Ver 1:20:30']) {
+    assert.deepEqual(parseQuickTask(texto, HOJE), { title: texto, due: '', prio: 2 });
+  }
+});
+
 test('critérios de aceite principais', () => {
   assert.deepEqual(parseQuickTask('dentista sexta', HOJE), { title: 'dentista', due: '2026-12-18', prio: 2 });
   assert.deepEqual(parseQuickTask('pagar luz amanhã !alta', HOJE), { title: 'pagar luz', due: '2026-12-13', prio: 1 });

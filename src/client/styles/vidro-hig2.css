@@ -173,7 +173,7 @@ html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-ttl {
 html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-acao,
 html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sec-cab .trf-conc-btn {
   margin: 0 !important;
-  min-height: 36px !important;
+  min-height: 44px !important;
   padding: 4px 6px !important;
   font-size: clamp(13px, calc(13px * var(--hig-escala)), 17px) !important;
   line-height: 1.3 !important;
@@ -219,6 +219,17 @@ html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-row-ttl {
 
 html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-main > :is(.trf-sinal, .trf-flag) {
   align-self: flex-start !important;
+}
+/* Em coluna, a bandeira sozinha parece uma letra solta. */
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-flag {
+  width: auto;
+  height: auto;
+  gap: 4px;
+  font-size: clamp(13px, calc(13px * var(--hig-escala)), 18px);
+  line-height: 1.3;
+}
+html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-flag::after {
+  content: attr(aria-label);
 }
 
 html[data-pele="vidro"].hig-texto-grande .pg-tarefas .trf-sinal {
@@ -945,6 +956,13 @@ html[data-pele="vidro"][data-theme="light"] .sw .swbg.on-l {
    ========================================================================== */
 html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-seg {
   margin: 0 0 10px;
+  flex-wrap: wrap;
+  border-radius: 24px;
+}
+html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .seg.ck-seg > button {
+  min-height: 44px;
+  flex: 1 0 auto;
+  padding-inline: 6px;
 }
 
 html[data-pele="vidro"] #layer#layer .ov > .dlg.cmdk .ck-rec {
@@ -1432,3 +1450,14 @@ html[data-pele="vidro"].tem-papel #main .pg-agenda .ag-g-aviso {
 }
 html[data-pele="vidro"].tem-papel #main .ag-g-aviso .ag-g-txt,
 html[data-pele="vidro"].tem-papel #main .est-acao-texto { color: var(--c-texto) !important; }
+
+/* Um só painel por grupo, também nas subpáginas abertas sobre uma foto. */
+html[data-pele="vidro"].tem-papel #main :is(.nts-ed-corpo, .est-cartoes-lista, .ag-mes-grade-sec, .ag-mes-lista-corpo) {
+  background-color: color-mix(in srgb, var(--hig-solido) 82%, transparent);
+  border-radius: 22px;
+}
+@media (prefers-reduced-transparency: no-preference) {
+  html[data-pele="vidro"].tem-papel #main :is(.nts-ed-corpo, .est-cartoes-lista, .ag-mes-grade-sec, .ag-mes-lista-corpo) {
+    backdrop-filter: blur(22px);
+  }
+}

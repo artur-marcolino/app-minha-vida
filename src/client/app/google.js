@@ -6,7 +6,7 @@ import { render } from './zzz.js';
 import { conta } from '../api.js';
 
 /* ---------- Google Agenda (connector "Google Calendar") ---------- */
-export const GS='Google Calendar';
+export const GS='gcal';
 export let G={ev:[],pend:[],st:'off',msg:'',at:0},tools=null,unw=null,gwin='';
 export const allEv=()=>S.events.concat(G.ev,G.pend.filter(p=>!p.ok||!G.ev.some(e=>e.date===p.date&&e.title===p.title)));
 function gParse(list){

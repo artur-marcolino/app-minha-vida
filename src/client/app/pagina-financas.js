@@ -620,6 +620,7 @@ export function vFinancas() {
           <button type="button" class="fin-seg-op ativo" role="tab" aria-selected="true" data-act="finvisao" data-v="mes">Mês</button>
           <button type="button" class="fin-seg-op" role="tab" aria-selected="false" data-act="finvisao" data-v="inv">Investimentos</button>
         </div>
+        <button type="button" class="fin-fab" data-act="fab" aria-label="Novo lançamento" title="Novo lançamento">${ic('plus', 'fin-fab-ic')}</button>
       </div>
       ${bankAlertsHtml()}
       <div class="fin-mes-seletor" role="group" aria-label="Mês selecionado">
@@ -656,6 +657,5 @@ export function vFinancas() {
         ${txs.length > shown.length ? '<button type="button" class="fin-link-row" data-act="txall">Ver todos</button>' : ''}
       </section>
     </div>
-    <button type="button" class="fin-fab" data-act="fab" aria-label="Novo lançamento" title="Novo lançamento">${ic('plus', 'fin-fab-ic')}</button>
   </div>`;
 }

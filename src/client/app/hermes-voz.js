@@ -15,7 +15,7 @@ const rec = { mr: null, stream: null, chunks: [], inicio: 0, timer: null, ctx: n
 export function vozSuportada() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
 }
-export function gravando() { return !!rec.mr; }
+export function gravando() { return !!rec.mr && !rec.cancelado; }
 registrarGravando(gravando);
 
 function escolherMime() {
@@ -82,15 +82,25 @@ function limpar() {
 }
 
 // Começa a gravar. onFim(file) é chamado ao terminar (null se cancelado ou vazio). onEstado() redesenha a interface.
+let solicitacao = null;
 export async function iniciarGravacao(onFim, onEstado) {
-  if (rec.mr) return false;
+  if (rec.mr || solicitacao) return false;
   if (!vozSuportada()) { toast('Este navegador não grava áudio.'); return false; }
   pararLeitura();
+  const pedido = solicitacao = {};
   try {
-    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (solicitacao !== pedido) {
+      stream.getTracks().forEach(t => t.stop());
+      return false;
+    }
+    rec.stream = stream;
   } catch (e) {
+    if (solicitacao !== pedido) return false;
     toast(e && e.name === 'NotAllowedError' ? 'Permita o uso do microfone para gravar.' : 'Não consegui acessar o microfone.');
     return false;
+  } finally {
+    if (solicitacao === pedido) solicitacao = null;
   }
   rec.mime = escolherMime();
   try {
@@ -117,7 +127,8 @@ export async function iniciarGravacao(onFim, onEstado) {
     const file = new File(chunks, `Áudio ${pad(d.getHours())}h${pad(d.getMinutes())}.${ext}`, { type: base === 'audio/mp4' ? 'audio/mp4' : base });
     cb && cb(file);
   };
-  rec.mr.start(1000);
+  try { rec.mr.start(1000); }
+  catch { limpar(); toast('Não consegui começar a gravação.'); return false; }
   rec.inicio = Date.now();
   rec.timer = setInterval(atualizarUI, 250);
   if (higVibrarAtivo() && navigator.vibrate) try { navigator.vibrate(12); } catch { }
@@ -127,9 +138,13 @@ export async function iniciarGravacao(onFim, onEstado) {
 }
 
 export function pararGravacao(cancelar) {
+  if (cancelar) solicitacao = null;
   if (!rec.mr) return;
-  rec.cancelado = !!cancelar;
-  try { rec.mr.state !== 'inactive' ? rec.mr.stop() : rec.mr.onstop(); } catch { limpar(); }
+  rec.cancelado ||= !!cancelar;
+  try {
+    if (rec.mr.state !== 'inactive') rec.mr.stop();
+    if (cancelar) rec.stream?.getTracks().forEach(t => t.stop());
+  } catch { limpar(); }
 }
 
 export function gravacaoHTML(svg) {

@@ -200,6 +200,19 @@ test('status: computador desligado aparece como offline, sem erro', async () => 
   assert.equal(j.online, false);
 });
 
+test('mensagem longa: preserva o fim no envio e na retomada; rejeita excesso sem cortar', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const enviar = texto => go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto }) });
+  const longo = 'ação '.repeat(12500) + 'fim';
+  assert.equal((await enviar(longo)).status, 202);
+  assert.equal(HERMES.calls.find(x => x.p === '/v1/runs').body.input, longo);
+  const { execucoes } = await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json();
+  assert.equal(execucoes[0].texto, longo);
+  assert.equal((await enviar(' '.repeat(10) + 'x'.repeat(100001))).status, 413);
+});
+
 test('criar conversa, mandar mensagem, acompanhar e aprovar', async () => {
   const { go, DB, HERMES } = setup();
   await hashSessao(DB);

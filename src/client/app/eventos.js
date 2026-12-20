@@ -29,7 +29,7 @@ function fmtQuickDue(iso){
 }
 function renderQuickPills(hint,p){
  hint.replaceChildren();
- if(!p.due&&p.prio===2){hint.hidden=true;return}
+ if(!p.due&&!p.hora&&p.prio===2){hint.hidden=true;return}
  const ns='http://www.w3.org/2000/svg';
  if(p.due){
   const pil=document.createElement('span');
@@ -45,6 +45,12 @@ function renderQuickPills(hint,p){
   const txt=document.createElement('span');
   txt.textContent=fmtQuickDue(p.due);
   pil.append(svg,txt);
+  hint.append(pil);
+ }
+ if(p.hora){
+  const pil=document.createElement('span');
+  pil.className='tk-pil';
+  pil.textContent=`${p.hora} no título`;
   hint.append(pil);
  }
  if(p.prio!==2){
@@ -555,7 +561,8 @@ export function __init_eventos() {
    const p=parseQuickTask(v,today()),due=p.due||(route()==='hoje'?today():'');
    S.tasks.push({id:uid(),title:p.title,due,prio:p.prio,done:false});
    save('tasks');buzz(6);const fid=inp.id;render();
-   if(p.due)toast(`Tarefa para ${fmtQuickDue(p.due)}.`);
+   if(p.hora)toast(`Tarefa criada com ${p.hora} no título, sem alarme.`);
+   else if(p.due)toast(`Tarefa para ${fmtQuickDue(p.due)}.`);
    $('#'+fid)&&$('#'+fid).focus();return;
   }
   if(f.dataset.form==='item'){

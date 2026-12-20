@@ -121,7 +121,7 @@ export function instrucoes(convId, anexos = [], extra = '', modo = 'smart') {
 const HERMES_ORIGIN = 'http://127.0.0.1:8642';
 const TIMEOUT_STATUS = 4000;
 const TIMEOUT_API = 15000;
-const MAX_TEXTO = 16000;
+const MAX_TEXTO = 100_000;
 const LIMITE_MINUTO = 12;
 const LIMITE_DIA = 300;
 const MAX_CONVERSAS = 200;
@@ -995,12 +995,12 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);
   if (r && m === 'POST') {
     const c = await conversa(env, r[1]);
-    const b = await corpo(req);
+    const b = await corpo(req, 6 * MAX_TEXTO + 4096);
     const modo = modoEnvio(b);
-    const texto = str(b.texto, MAX_TEXTO + 1).trim();
+    const texto = String(b.texto ?? '').trim();
     const anexos = await anexosDaConversa(env, c.id, b.anexos);
     if (!texto && !anexos.length) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
-    if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
+    if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
     await limiteOk(env);
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
@@ -1011,8 +1011,8 @@ export async function hermesRoute(req, env, url) {
     const runId = run && run.run_id;
     if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
     const now = Date.now();
-    // início do que foi mandado (com os marcadores): o app mostra na fila e acha a mensagem no histórico
-    const resumo = str(input.replace(/\s+/g, ' '), 200);
+    // A retomada usa o texto da fila enquanto a mensagem não entrou no histórico.
+    const resumo = input.length > 200 ? input : input.replace(/\s+/g, ' ');
     await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, c.id, now, resumo, str(run.status || 'started', 30), pref.corpo.model || null, modo).run();
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
@@ -1033,7 +1033,10 @@ export async function hermesRoute(req, env, url) {
       const mod = await env.DB.prepare('SELECT modelo FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
       custo = custoUSD((mod && mod.modelo) || MODELO_PADRAO, s.usage);
     }
-    return json({ run_id: e.run_id, conversa: e.conv_id, status: str(s.status, 30), saida: typeof s.output === 'string' ? s.output : null, custo });
+    const pedidos = Array.isArray(s.pending_controls)
+      ? s.pending_controls.filter(x => x?.kind === 'approval' && promptIdValido(x.prompt_id)).map(x => x.prompt_id)
+      : undefined;
+    return json({ run_id: e.run_id, conversa: e.conv_id, pedidos, status: str(s.status, 30), saida: typeof s.output === 'string' ? s.output : null, custo });
   }
 
   // Passos já registrados de uma execução em andamento: o que o modelo pensou e as ferramentas que chamou.

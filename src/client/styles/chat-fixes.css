@@ -1,0 +1,10 @@
+/* O navegador não deve reposicionar o histórico enquanto chega a resposta. */
+#hm-msgs { overflow-anchor: none; }
+#hm-msgs > .hm-msg { flex-shrink: 0; min-width: 0; }
+#hm-msgs .hm-bubble, #hm-msgs .hm-mtxt {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+#hm-msgs .hm-mtxt > * { min-width: 0; }
+#hm-msgs .hm-msg.live .hm-mtxt { text-wrap: wrap; }

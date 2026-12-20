@@ -57,7 +57,7 @@ function removeSpan(str, fStart, fEnd, map) {
  * Extrai título, prazo (YYYY-MM-DD ou '') e prioridade (1 alta, 2 média, 3 baixa) de uma tarefa rápida em pt-BR.
  * @param {string} texto
  * @param {string} hojeISO Data de referência no formato YYYY-MM-DD.
- * @returns {{ title: string, due: string, prio: 1 | 2 | 3 }}
+ * @returns {{ title: string, due: string, prio: 1 | 2 | 3, hora?: string }}
  */
 export function parseQuickTask(texto, hojeISO) {
   const orig = String(texto ?? '').normalize('NFC').trim();
@@ -192,7 +192,7 @@ export function parseQuickTask(texto, hojeISO) {
 
   // 2h. "dia N" (deste mês, ou do próximo se já passou / não existir neste mês)
   tryMatch(
-    /(?<![\p{L}\p{N}])(?:(?:no|ate)\s+)?dia\s+(\d{1,2})(?![\p{L}\p{N}/])/gu,
+    /(?<![\p{L}\p{N}])(?:(?:no|ate)\s+)?dia\s+(\d{1,2})(?![\p{L}\p{N}/]|:\d)/gu,
     m => {
       const day = Number(m[1]);
       if (day < 1 || day > 31) return '';
@@ -212,5 +212,7 @@ export function parseQuickTask(texto, hojeISO) {
 
   const title = cur.replace(/\s+/g, ' ').trim();
   if (!title) return { title: orig, due: '', prio: 2 };
-  return { title, due, prio };
+  // Tarefas têm prazo por dia. A hora é só para a prévia, sem removê-la do título.
+  const hora = /(?<![\p{L}\p{N}:])(?:[01]?\d|2[0-3])(?:h(?:[0-5]\d)?|:[0-5]\d)(?![\p{L}\p{N}:])/iu.exec(title)?.[0];
+  return hora ? { title, due, prio, hora } : { title, due, prio };
 }

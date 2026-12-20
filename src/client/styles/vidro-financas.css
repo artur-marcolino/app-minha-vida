@@ -296,6 +296,32 @@ html[data-pele="vidro"] .pg-financas .fin-seg {
 
 html[data-pele="vidro"] .pg-financas .fin-seg-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+}
+html[data-pele="vidro"] .pg-financas .fin-seg-2 > .fin-seg-op {
+  min-height: 44px;
+  flex-basis: auto;
+}
+
+/* No celular o + participa do fluxo: nenhum valor passa por baixo dele. */
+@media (max-width: 760px) {
+  html[data-pele="vidro"] .pg-financas .fin-visao-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px;
+    align-items: center;
+    gap: 8px;
+  }
+  html[data-pele="vidro"] #main .pg-financas .fin-visao-wrap .fin-fab {
+    position: static;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    z-index: auto;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
 }
 
 html[data-pele="vidro"] .pg-financas .fin-seg-3 {

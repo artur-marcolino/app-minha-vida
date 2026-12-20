@@ -89,9 +89,10 @@ export function mvEntrada(tipo = 'rota', painel = false) {
     blocos(w, 8).forEach(el => { if (!temVidro(el)) anima(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); });
     return;
   }
-  // rota
-  blocos(w).forEach((el, i) => entra(el, 'translateY(12px) scale(.985)', { duration: 420, delay: i * 32, easing: MOLA }));
-  entrarFab(140);
+  // No celular evite redimensionar painéis translúcidos a cada quadro.
+  const movel = matchMedia('(max-width:760px)').matches;
+  blocos(w, movel ? 4 : 7).forEach((el, i) => entra(el, movel ? 'translateY(7px)' : 'translateY(12px) scale(.985)', { duration: movel ? 260 : 420, delay: i * (movel ? 12 : 32), easing: MOLA }));
+  entrarFab(movel ? 40 : 140);
 }
 
 /* ---------- sub-telas abertas por toque e Voltar ---------- */

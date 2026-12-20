@@ -179,15 +179,26 @@ html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-ok svg {
   stroke-width: 2.25;
 }
 
+/* Uma ação escrita precisa da largura do rótulo. O título ocupa a linha seguinte. */
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra:has(.fi-acao) {
+  grid-template-columns: 44px 1fr auto;
+  row-gap: 6px;
+}
+html[data-pele="vidro"] #layer#layer .ov > .dlg > .fi-barra:has(.fi-acao) > h2 {
+  grid-area: 2 / 1 / auto / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Botão principal com texto específico (cápsula amarela) */
 html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-acao {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  height: auto;
   min-height: 44px;
   max-width: min(60vw, 220px);
-  padding: 0 18px;
+  padding: 8px 16px;
   margin: 0;
   border-radius: 999px;
   background-color: var(--hig-amarelo);
@@ -198,10 +209,9 @@ html[data-pele="vidro"] #layer#layer .ov > .dlg .fi-barra .btn.fi-acao {
   font-family: var(--tx-ui, inherit);
   font-size: 15px;
   font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition: transform .14s ease, opacity .16s ease;
 }
 
@@ -642,6 +652,27 @@ html[data-pele="vidro"] #layer#layer .ov > .dlg details > div > fieldset:first-c
   margin-top: 4px;
 }
 
+/* Mantém o campo nativo para abrir o seletor e anunciar o arquivo escolhido. */
+html[data-pele="vidro"] #layer #impf {
+  width: 100%;
+  min-width: 0;
+  color: var(--c-texto);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+html[data-pele="vidro"] #layer #impf::file-selector-button {
+  min-height: 44px;
+  margin-inline-end: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--hig-campo-borda);
+  border-radius: 999px;
+  color: var(--v-acao);
+  background: var(--hig-campo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Chips de escolha rápida (.chips .chip e #f-due) */
 html[data-pele="vidro"] #layer#layer .ov > .dlg .chips {
   display: flex;
@@ -673,11 +704,16 @@ html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip {
   transition: transform .14s ease, background-color .16s ease, color .16s ease;
 }
 
-/* Alvo de toque de 44px mantendo visual de 36px */
-html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip::after {
+/* Nos outros grupos, a margem continua fazendo parte da área de toque. */
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips:not(:has([data-act="duechip"])) .chip::after {
   content: '';
   position: absolute;
   inset: -4px 0;
+}
+html[data-pele="vidro"] #layer#layer .ov > .dlg .chips:has([data-act="duechip"]) > :is(.chip, input#f-due[type="date"]) {
+  height: 44px;
+  min-height: 44px;
+  margin-block: 0;
 }
 
 html[data-pele="vidro"] #layer#layer .ov > .dlg .chips .chip:is([aria-pressed="true"], .on, .ativo) {
