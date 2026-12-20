@@ -4175,6 +4175,7 @@ export function __init_hermes() {
               <input type="search" id="hm-hist-q" class="hm-busca-in" placeholder="Buscar pelo título" value="${esc(hm.histBusca)}" autocomplete="off">
             </label>
           </div>
+          <a class="hm-local-link" href="/local.html">Chat local<span>no computador</span></a>
           <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
         </aside>
         <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Estela">

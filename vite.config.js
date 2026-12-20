@@ -38,6 +38,7 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    rollupOptions: { input: { main: fileURLToPath(new URL('./src/client/index.html', import.meta.url)), local: fileURLToPath(new URL('./src/client/local.html', import.meta.url)) } },
   },
   plugins: [swAssets()],
 });

@@ -7,6 +7,7 @@
 //   /api/tool/gcal/*   Google Agenda (listar, criar, editar, excluir eventos)
 //   /api/bank/sync     Open Finance pela Pluggy (somente leitura): busca, categoriza e grava no D1
 //   /api/rates         CDI, Selic, IPCA e projeções do mercado (Banco Central), para a previsão dos investimentos
+//   /api/local/*       chat simples com um modelo no Ollama do computador (src/local.js)
 //   /api/hermes/*      conversa com o Hermes, o agente no computador do dono (src/hermes.js)
 //   /api/agente/*      o computador do dono manda dados ao servidor (segredo AGENT_TOKEN), ex.: uso dos planos de IA
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
@@ -17,6 +18,7 @@ import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZ
 import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
+import { localRoute } from './local.js';
 import { pushRoute, cronEstela } from './push.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
@@ -36,7 +38,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/auth/')) return await auth(req, env, url);
-      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname.startsWith('/api/')) return await api(req, env, url, ctx);
       if (url.pathname.startsWith('/hooks/')) return await hook(req, env, url, ctx);
       return env.ASSETS.fetch(req);
     } catch (e) {
@@ -240,18 +242,18 @@ function sameOrigin(req, url) {
   throw new HttpError(403, 'forbidden', 'Origem não permitida.');
 }
 
-async function api(req, env, url) {
+async function api(req, env, url, ctx) {
   // O computador do dono (Hermes) fala com o servidor com o segredo AGENT_TOKEN, sem sessão de navegador
   if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url, { gcalTool });
   if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
   const sess = await session(req, env);
   if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
-  const res = await apiRoute(req, env, url, sess.hash);
+  const res = await apiRoute(req, env, url, sess.hash, ctx);
   if (sess.renew) res.headers.append('Set-Cookie', sess.renew);
   return res;
 }
 
-async function apiRoute(req, env, url, sessHash) {
+async function apiRoute(req, env, url, sessHash, ctx) {
   const m = req.method;
   const p = url.pathname;
 
@@ -262,6 +264,7 @@ async function apiRoute(req, env, url, sessHash) {
 
   if (p === '/api/hermes/push') return await pushRoute(req, env, url, sessHash);
   if (p.startsWith('/api/hermes/')) return await hermesRoute(req, env, url);
+  if (p.startsWith('/api/local/')) return await localRoute(req, env, url, ctx);
 
   if (p === '/api/docs' && m === 'GET') {
     // x-have: {"mod": rev} do que o aparelho já tem guardado. Módulo na mesma versão não vem de novo (vai em "same").

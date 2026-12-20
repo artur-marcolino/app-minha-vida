@@ -19,7 +19,9 @@
   ],
   // Hermes no computador do dono, por Workers VPC + Cloudflare Tunnel (sem endereço público). Ver src/hermes.js.
   "vpc_services": [
-    { "binding": "HERMES", "service_id": "01a26b1d-acc4-7242-bebf-d48882ae74ec", "remote": true }
+    { "binding": "HERMES", "service_id": "01a26b1d-acc4-7242-bebf-d48882ae74ec", "remote": true },
+    // Ollama (chat local, src/local.js) no mesmo túnel.
+    { "binding": "OLLAMA", "service_id": "01a293ed-3cee-7e71-807a-b8858190ac6e", "remote": true }
   ],
   "triggers": { "crons": ["17 */4 * * *", "47 */4 * * *", "* * * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
