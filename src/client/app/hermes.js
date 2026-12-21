@@ -12,6 +12,7 @@ import { billDue, buzz, byTime, getHojeRec, nowHM, route, untilHM, up1 } from '.
 import { allIds, sCnt } from './estudos-fila.js';
 import estelaAvatar from '../estela/estela-avatar.webp';
 import { rami } from './k98-rami.js';
+import { px } from './k98-icones.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
 import { closeLayer, goHash, isLayerOpen, pushHistTela, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
@@ -105,11 +106,12 @@ const DEFAULT_OPCOES = {
 const normalizePrefPadrao = () => ({ claude: { ...DEFAULT_PREF.claude }, gemini: { ...DEFAULT_PREF.gemini }, papeis: { ...DEFAULT_PREF.papeis } });
 const opcoesOk = o => !!(o && o.claude && o.gemini && o.papeis);
 
-const ATALHOS = [
-  'Resumo do meu dia',
-  'Planeje minha semana',
-  'Analise meus gastos do mês',
-  'O que tenho de atrasado?',
+// Sugestões acima do prompt (etiquetas ciano): o toque escreve a frase no campo; quem envia é o dono.
+const SUGESTOES = [
+  { rotulo: 'Resumo do dia', texto: 'Resumo do meu dia' },
+  { rotulo: 'O que vence esta semana?', curto: 'O que vence?', texto: 'O que vence esta semana?' },
+  { rotulo: 'Criar tarefa', texto: 'Crie uma tarefa: ' },
+  { rotulo: 'Estudar agora', texto: 'O que devo estudar agora?', soPc: true },
 ];
 
 const FERRAMENTAS = {
@@ -511,9 +513,12 @@ function lastBotMsgId(msgs) {
   return null;
 }
 
+// A primeira linha do terminal (linha de sistema) vem junto das mensagens, para sobreviver aos redesenhos da caixa.
+const sisLinhaHTML = () => `<span class="ln sy hm-sysline" id="hm-sysline">${linhaSistemaHTML()}</span>`;
+
 function renderMsgsListHTML(msgs, cid) {
   const lastId = lastBotMsgId(msgs);
-  return msgs.map(m => msgBubbleHTML(m, cid, m.id === lastId)).join('');
+  return sisLinhaHTML() + msgs.map(m => msgBubbleHTML(m, cid, m.id === lastId)).join('');
 }
 
 function patchMsgsOnlyDOM(cid) {
@@ -892,6 +897,9 @@ function pendingAttsHTML() {
   }).join('');
 }
 
+// Ícone em pixel do botão rosa da barra de escrita: voz, enviar ou parar.
+const icPrim = k => k === 'stopsq' ? '<span class="hm-stop-sq"></span>' : k === 'onda' ? px('voice', 16) : px('left', 16, 'px-cima');
+
 function updateSendBtnState() {
   const btn = $('#hm-send-btn');
   const mic = $('#hm-mic-btn');
@@ -922,7 +930,7 @@ function updateSendBtnState() {
     btn.disabled = !!run.stopping;
     btn.title = run.stopping ? 'Parando…' : 'Parar resposta';
     btn.setAttribute('aria-label', run.stopping ? 'Parando resposta' : 'Parar resposta');
-    if (circ) circ.innerHTML = vozSvg('stopsq');
+    if (circ) circ.innerHTML = icPrim('stopsq');
     return;
   }
   btn.classList.remove('is-stop');
@@ -933,13 +941,13 @@ function updateSendBtnState() {
     btn.disabled = hm.sending;
     btn.title = 'Gravar áudio';
     btn.setAttribute('aria-label', 'Gravar áudio');
-    if (circ) circ.innerHTML = vozSvg('onda');
+    if (circ) circ.innerHTML = icPrim('onda');
     return;
   }
   btn.classList.remove('is-voice');
   btn.dataset.act = 'hmsend';
   btn.disabled = hm.sending || uploading || (!txt && !hasReady);
-  if (circ) circ.innerHTML = vozSvg('arrowup');
+  if (circ) circ.innerHTML = icPrim('arrowup');
   if (uploading) {
     btn.title = 'Enviando anexos…';
     btn.setAttribute('aria-label', 'Enviando anexos…');
@@ -1179,20 +1187,12 @@ function shortWindowLabel(j) {
 }
 
 function statusBadgeHTML() {
-  if (hm.statusErr && !hm.status) {
-    return `<span class="hm-st off" title="${esc(hm.statusErr)}"><i class="hm-dot"></i><span>Sem conexão</span></span>`;
-  }
-  if (!hm.status) {
-    return `<span class="hm-st off"><i class="hm-dot"></i><span>${hm.statusLoading ? 'Verificando…' : 'Sem leitura'}</span></span>`;
-  }
-  if (hm.status.configurado === false) {
-    return `<span class="hm-st off" title="Rami não configurada"><i class="hm-dot"></i><span>Não configurada</span></span>`;
-  }
-  if (hm.status.online) {
-    const lat = hm.status.latencia != null ? ` title="Latência: ${esc(hm.status.latencia)} ms"` : '';
-    return `<span class="hm-st on"${lat}><i class="hm-dot"></i><span>Online</span></span>`;
-  }
-  return `<span class="hm-st off" title="Offline (o computador pode estar desligado)"><i class="hm-dot"></i><span>Offline</span></span>`;
+  const tag = (cls, txt, dica = '') => `<span class="tag${cls ? ' ' + cls : ''} hm-conn-tag"${dica ? ` title="${esc(dica)}"` : ''}>${esc(txt)}</span>`;
+  if (hm.statusErr && !hm.status) return tag('am', 'Sem conexão', hm.statusErr);
+  if (!hm.status) return tag('', hm.statusLoading ? 'Verificando…' : 'Sem leitura');
+  if (hm.status.configurado === false) return tag('am', 'Não configurada', 'Rami não configurada');
+  if (hm.status.online) return tag('bl', 'Online', hm.status.latencia != null ? `Latência: ${hm.status.latencia} ms` : '');
+  return tag('am', 'Offline', 'Offline (o computador pode estar desligado)');
 }
 
 // "ChatGPT Plus (Hermes)" -> "Plus · Hermes"; "Gemini (Antigravity)" -> "Antigravity"
@@ -1247,16 +1247,13 @@ function usoMetaHTML() {
   const st = hm.status;
   const uso = st && st.uso;
   const parts = [];
-  if (st && st.configurado !== false && !st.online) {
-    parts.push(`<span class="hm-uoff">Offline (o computador pode estar desligado)</span>`);
-  }
   if (uso && uso.coletado) {
     const upd = fmtAtualizado(uso.coletado);
-    if (upd.txt) parts.push(`<span class="hm-uupd${upd.stale ? ' stale' : ''}">${esc(upd.txt)}${upd.stale ? ' · leitura antiga' : ''}</span>`);
+    const txt = upd.txt.replace(/^Atualizado\s+/, '');
+    if (txt) parts.push(`<span>${esc(txt)}${upd.stale ? ' · leitura antiga' : ''}</span>`);
   }
-  if (hm.statusErr) {
-    parts.push(`<span class="hm-uwarn">${esc(hm.statusErr)}</span>`);
-  }
+  if (st && st.configurado !== false && !st.online) parts.push('<span>o computador pode estar desligado</span>');
+  if (hm.statusErr) parts.push(`<span class="hm-conn-erro">${esc(hm.statusErr)}</span>`);
   return parts.join('');
 }
 
@@ -1301,7 +1298,7 @@ function patchCtlPilulaDOM() {
   if (el) el.innerHTML = ctlPilulaHTML(hm.orq, hm.status && hm.status.uso);
 }
 
-const CTL_SCROLL_SELS = ['.hm-ctl-host', '.ctl-tela', '.ctl-trab-corpo', '.ctl-dia-corpo', '.ctl-planos-corpo', '.ctl-agora'];
+const CTL_SCROLL_SELS = ['.hm-planos-rolo', '.hm-ctl-host', '.ctl-tela', '.ctl-trab-corpo', '.ctl-dia-corpo', '.ctl-planos-corpo', '.ctl-agora'];
 function patchCtlPaneDOM() {
   if (route() !== 'hermes' || !CTL_TELAS.includes(hm.tela)) return;
   const pane = $('#hm-chat-pane');
@@ -1335,7 +1332,12 @@ function patchUsoDOM(usoMudou = false, planosLoadingChanged = false) {
     const sp = btn.querySelector('span');
     if (sp) sp.textContent = hm.statusLoading ? 'Atualizando…' : 'Atualizar';
   }
-  if (usoMudou) patchCtlPilulaDOM();
+  if (usoMudou) {
+    patchCtlPilulaDOM();
+    patchPlanoChipDOM();
+    const nav = $('.hm-planos-nav');
+    if (nav) nav.innerHTML = planosNavItemHTML();
+  }
   if (route() === 'hermes') {
     if (hm.tela === 'planos' && (usoMudou || planosLoadingChanged)) {
       patchCtlPaneDOM();
@@ -1371,38 +1373,46 @@ export async function hmFetchOrq(force = false) {
   return hm.orq;
 }
 
+// Linha "Modelo e permissão" da RAMI.CFG: abre MODELO.CFG.
+function cfgModeloLinhaHTML(p = modelChipParts()) {
+  return `<span class="grow t1">${esc(p.mod)}${p.esf ? ` · ${esc(p.esf)}` : ''}</span><span class="tag${p.perm === 'yolo' ? ' am' : ''}">${esc(p.permNome)}</span>${setaDir()}`;
+}
+
+// RAMI.CFG · ajustes da conversa: modelo e permissão, voz, avisos e conexão.
+function ramiCfgHTML() {
+  const lendoAuto = lerAuto();
+  return `<section class="win hm-cfg" id="hm-cfg" aria-label="Ajustes da conversa">
+    <div class="bar"><span class="t1">RAMI.CFG · ajustes da conversa</span><span class="wb" aria-hidden="true"></span></div>
+    <div class="bd hm-cfg-bd">
+      <h3 class="sec">Modelo e permissão</h3>
+      <button type="button" class="row hm-row" id="hm-cfg-modelo" data-act="hmmodelos" aria-haspopup="dialog" aria-label="Modelo, esforço e permissão">${cfgModeloLinhaHTML()}</button>
+      <h3 class="sec">Voz</h3>
+      <button type="button" id="hm-lerauto" class="row hm-row hm-row-topo" role="switch" aria-checked="${lendoAuto ? 'true' : 'false'}" data-act="hmlerauto">
+        <span class="col grow hm-row-tx"><span>Ler respostas em voz alta</span><span class="mut hm-ajuda">Quando você mandar áudio, a Rami lê a resposta usando a voz do aparelho.</span></span>
+        <span class="chk hm-chk" aria-hidden="true"></span>
+      </button>
+      <h3 class="sec">Avisos</h3>
+      <div id="hm-ajustes-avisos">${avisosSecaoHTML()}</div>
+      <h3 class="sec">Conexão</h3>
+      <div class="rowx hm-cfg-conn">
+        <span id="hm-status-badge" class="hm-conn-st">${statusBadgeHTML()}</span>
+        <span id="hm-uso-meta" class="mut hm-conn-meta">${usoMetaHTML()}</span>
+        <span class="grow"></span>
+        <button type="button" id="hm-refresh-btn" class="btn" data-act="hmstatus" aria-label="Atualizar conexão e uso dos planos"${hm.statusLoading ? ' disabled' : ''}>${px('sync', 16)}<span>${hm.statusLoading ? 'Atualizando…' : 'Atualizar'}</span></button>
+      </div>
+    </div>
+  </section>`;
+}
+
+// O atalho antigo de "Ajustes" leva à tela dos planos, onde mora a RAMI.CFG.
 export function hmOpenAjustesSheet() {
   prepararPushParaFolha();
-  $('#layer').innerHTML = sheet(`
-    <div id="hm-ajustes-body" class="hm-ajustes-body">
-      <h2 class="hm-aj-ttl">Ajustes</h2>
-      <div class="hm-modelo-nav hm-aj-planos" role="group" aria-label="Planos de IA">${planosNavItemHTML()}</div>
-      <section class="hm-aj-sec" aria-labelledby="hm-aj-voz">
-        <h3 id="hm-aj-voz" class="hm-sec-rotulo">Voz</h3>
-        <div class="hm-aj-card">
-          <button type="button" id="hm-lerauto" class="hm-switch" role="switch" aria-checked="${lerAuto() ? 'true' : 'false'}" data-act="hmlerauto">
-            <span class="hm-switch-txt">Ler respostas em voz alta</span>
-            <span class="hm-switch-k" aria-hidden="true"></span>
-          </button>
-          <p class="hm-aj-help">Quando você mandar áudio, a Rami lê a resposta usando a voz do aparelho.</p>
-        </div>
-      </section>
-      <section class="hm-aj-sec" aria-labelledby="hm-aj-avisos">
-        <h3 id="hm-aj-avisos" class="hm-sec-rotulo">Avisos</h3>
-        <div id="hm-ajustes-avisos">${avisosSecaoHTML()}</div>
-      </section>
-      <section class="hm-aj-sec" aria-labelledby="hm-aj-conn">
-        <h3 id="hm-aj-conn" class="hm-sec-rotulo">Conexão</h3>
-        <div class="hm-aj-card hm-aj-conn-card">
-          <div class="hm-aj-conn-row">
-            <span id="hm-status-badge" class="hm-st-wrap">${statusBadgeHTML()}</span>
-            <button type="button" id="hm-refresh-btn" class="btn sm" data-act="hmstatus" aria-label="Atualizar conexão e uso dos planos"${hm.statusLoading ? ' disabled' : ''}>${ic('sync')}<span>${hm.statusLoading ? 'Atualizando…' : 'Atualizar'}</span></button>
-          </div>
-          <div id="hm-uso-meta" class="hm-umeta">${usoMetaHTML()}</div>
-        </div>
-      </section>
-    </div>
-  `, 'Ajustes', 'div', '', 'hm-ajustes-dlg');
+  if (isLayerOpen()) closeLayer();
+  if (hm.tela !== 'planos') hmIrTela('planos');
+  requestAnimationFrame(() => {
+    const cfg = $('#hm-cfg');
+    if (cfg) try { cfg.scrollIntoView({ block: 'nearest' }); } catch {}
+  });
 }
 
 export function hmToggleUso() {
@@ -1428,13 +1438,6 @@ function shortChatModelName(id, fullName) {
   return semMarca || raw;
 }
 
-function shortPapelName(id, modelos) {
-  if (!id || id === 'auto') return 'Auto';
-  const m = (modelos || []).find(x => x.id === id);
-  const s = shortChatModelName(id, m && m.nome);
-  return s.split(/\s+/)[0] || s;
-}
-
 function modelChipParts() {
   const c = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
   const modelos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.modelos) || DEFAULT_OPCOES.claude.modelos;
@@ -1456,7 +1459,44 @@ function modelChipParts() {
       : '';
   const esfDesc = esf ? `, esforço ${esf}` : '';
   const ariaLabel = `Modelo: ${mod}${esfDesc}${modoDesc}`;
-  return { mod, esf, permVisual, ariaLabel };
+  const perm = permVisual || 'smart';
+  const permNome = perm === 'yolo' ? 'YOLO' : perm === 'manual' ? 'Perguntar' : 'Inteligente';
+  return { mod, esf, permVisual, ariaLabel, perm, permNome, yoloAoVivo: liveYolo };
+}
+
+// Esforço abreviado para o botão do modelo no celular: "Muito alto" → "M. alto".
+const esforcoCurto = e => String(e || '').replace(/^Muito\s+/i, 'M. ');
+const setaBaixo = () => px('left', 12, 'px-baixo');
+const setaDir = () => px('left', 12, 'px-dir');
+
+// Barra de escrita: botão do modelo com o esforço (OPUS 5.5 · MUITO ALTO; no celular, M. ALTO).
+function chipModeloBarraHTML(p = modelChipParts()) {
+  return `<span class="hm-mc-tx"><span class="hm-mc-mod">${esc(p.mod)}</span>${p.esf
+    ? `<span class="hm-mc-esf so-pc"> · ${esc(p.esf)}</span><span class="hm-mc-esf so-cel"> · ${esc(esforcoCurto(p.esf))}</span>`
+    : ''}</span>${setaBaixo()}`;
+}
+// Barra de escrita: botão da permissão (cadeado + nome; no celular, só o cadeado).
+function chipPermBarraHTML(p = modelChipParts()) {
+  return `${px('lock', 16)}<span class="hm-pc-tx so-pc">${esc(p.permNome)}</span>`;
+}
+// Maior uso da janela de 5 horas entre os planos (o "40% do plano" da barra e do cabeçalho).
+function usoPlanoPct() {
+  const v = maiorUso5h(hm.status && hm.status.uso);
+  return v == null || !Number.isFinite(Number(v)) ? null : Math.round(Math.max(0, Math.min(100, Number(v))));
+}
+function chipPlanoBarraHTML() {
+  const pct = usoPlanoPct();
+  return `<span>${pct == null ? 'Planos' : `${pct}% do plano`}</span>${setaDir()}`;
+}
+function fmtDataSistema(d = new Date()) {
+  return `${DIAS_SEM[d.getDay()].replace('.', '')} ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+// Primeira linha do terminal: no PC mostra modelo, esforço e permissão; no celular, o uso do plano.
+function linhaSistemaHTML() {
+  const p = modelChipParts();
+  const pct = usoPlanoPct();
+  const data = fmtDataSistema();
+  return `<span class="so-pc">KŌBŌ-98 · RAMI.SYS v1.0 · ${esc(data)} · ${esc(p.mod.toUpperCase())}${p.esf ? ` · esforço ${esc(p.esf.toUpperCase())}` : ''} · permissão ${esc(p.permNome.toUpperCase())}</span><span class="so-cel">RAMI.SYS v1.0 · ${esc(data)}${pct == null ? '' : ` · plano ${pct}%`}</span>`;
 }
 
 function modelChipInnerHTML(opts = {}) {
@@ -1471,13 +1511,43 @@ function modelChipInnerHTML(opts = {}) {
 }
 
 function patchModelChipDOM() {
-  const chips = ['#hm-model-chip', '#hj-model-chip'].map(s => $(s)).filter(Boolean);
-  if (!chips.length) return;
   const p = modelChipParts();
-  for (const chip of chips) {
-    chip.innerHTML = modelChipInnerHTML({ mostrarModo: chip.id === 'hj-model-chip' });
-    chip.setAttribute('aria-label', p.ariaLabel);
+  const hj = $('#hj-model-chip');
+  if (hj) {
+    hj.innerHTML = modelChipInnerHTML({ mostrarModo: true });
+    hj.setAttribute('aria-label', p.ariaLabel);
   }
+  const chip = $('#hm-model-chip');
+  if (chip) {
+    chip.innerHTML = chipModeloBarraHTML(p);
+    chip.setAttribute('aria-label', `Modelo: ${p.mod}${p.esf ? `, esforço ${p.esf}` : ''}`);
+  }
+  const perm = $('#hm-perm-chip');
+  if (perm) {
+    perm.innerHTML = chipPermBarraHTML(p);
+    perm.className = `btn hm-pchip is-${p.perm}`;
+    perm.setAttribute('aria-label', `Permissão: ${p.permNome}`);
+  }
+  patchPlanoChipDOM();
+  const sis = $('#hm-sysline');
+  if (sis) sis.innerHTML = linhaSistemaHTML();
+  const cfg = $('#hm-cfg-modelo');
+  if (cfg) cfg.innerHTML = cfgModeloLinhaHTML(p);
+}
+
+// O uso do plano aparece na barra de escrita (PC) e no cabeçalho rosa (celular).
+function patchPlanoChipDOM() {
+  const pct = usoPlanoPct();
+  const b = $('#hm-plano-chip');
+  if (b) b.innerHTML = chipPlanoBarraHTML();
+  for (const el of document.querySelectorAll('.hm-cab-pct')) {
+    el.hidden = pct == null;
+    el.setAttribute('aria-label', pct == null ? 'Uso dos planos' : `Uso dos planos: ${pct}%`);
+    const tx = el.querySelector('span');
+    if (tx) tx.textContent = pct == null ? '' : `${pct}%`;
+  }
+  const sis = $('#hm-sysline');
+  if (sis) sis.innerHTML = linhaSistemaHTML();
 }
 
 export function hmChipModeloRotulo() {
@@ -1597,16 +1667,6 @@ export function hmAnexarDaHoje() {
   location.hash = 'hermes';
 }
 
-function resumoTrabalhosGrandes() {
-  const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
-  const pp = (hm.pref && hm.pref.papeis) || DEFAULT_PREF.papeis;
-  const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
-  const plan = shortPapelName(pp.planejar, op.papeis.modelos);
-  const constroi = gm.modelo === 'auto' ? 'Gemini' : shortChatModelName(gm.modelo, (op.gemini.modelos.find(x => x.id === gm.modelo) || {}).nome);
-  const rev = shortPapelName(pp.revisar, op.papeis.modelos);
-  return `${plan} · ${constroi} · ${rev}`;
-}
-
 function usoPlanosResumo5h() {
   const uso = hm.status && hm.status.uso;
   const planos = (uso && Array.isArray(uso.planos))
@@ -1631,91 +1691,21 @@ function usoPlanosResumo5h() {
   return { maxPct, bars };
 }
 
-function modelRadioRowHTML(m, on, prov) {
-  return `<button type="button" class="hm-mod-item${on ? ' selecionado' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="${prov}" data-field="modelo" data-val="${esc(m.id)}">
-    <span class="hm-mod-info">
-      <span class="hm-mod-nome">${esc(m.nome)}</span>
-      ${m.nota ? `<span class="hm-mod-nota">${esc(m.nota)}</span>` : ''}
+// Linha de modelo de MODELO.CFG: nome, nota (só no PC) e a caixa marcada à direita.
+function modelRadioRowHTML(m, on) {
+  return `<button type="button" class="row hm-row hm-modelo${on ? ' on' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="modelo" data-val="${esc(m.id)}">
+    <span class="col grow hm-row-tx">
+      <span class="t1">${esc(m.nome)}</span>
+      ${m.nota ? `<span class="mut hm-row-nota">${esc(m.nota)}</span>` : ''}
     </span>
-    <span class="hm-radio-circ${on ? ' ativo' : ''}" aria-hidden="true"></span>
+    <span class="chk hm-chk" aria-hidden="true"></span>
   </button>`;
 }
 
-// select de um papel (planejar/revisar), com os modelos agrupados por Claude e GPT
-function papelSelectHTML(f, atual, modelos) {
-  const grupos = [];
-  for (const m of modelos) {
-    if (!m.grupo) continue;
-    let g = grupos.find(x => x.nome === m.grupo);
-    if (!g) grupos.push(g = { nome: m.grupo, itens: [] });
-    g.itens.push(m);
-  }
-  const opt = m => `<option value="${esc(m.id)}"${m.id === atual ? ' selected' : ''}>${esc(m.nome)}</option>`;
-  const auto = modelos.find(m => m.id === 'auto');
-  return `<label class="hm-papel">
-          <span class="hm-papel-txt"><span class="hm-papel-nm">${esc(f.nome)}</span>${f.nota ? `<span class="hm-mopt-nota">${esc(f.nota)}</span>` : ''}</span>
-          <select data-papel="${esc(f.id)}" aria-label="Modelo para ${esc(f.nome.toLowerCase())}">
-            ${auto ? opt(auto) : ''}
-            ${grupos.map(g => `<optgroup label="${esc(g.nome)}">${g.itens.map(opt).join('')}</optgroup>`).join('')}
-          </select>
-        </label>`;
-}
-
+// MODELO.CFG: quem responde, esforço, permissão e o atalho para o uso dos planos. O rodapé (Salvo + Concluir) fica na folha.
 function modelsBodyHTML() {
   const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
   const cl = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
-  const gm = (hm.pref && hm.pref.gemini) || DEFAULT_PREF.gemini;
-  const pp = (hm.pref && hm.pref.papeis) || DEFAULT_PREF.papeis;
-
-  if (hm.modelsPage === 'trabalhos') {
-    const gmAuto = gm.modelo === 'auto';
-    const gmCarbon = gm.modelo === 'carbon';
-    const gmMods = op.gemini.modelos;
-    const gmEsfs = op.gemini.esforcos;
-    return `
-      <header class="hm-folha-cab hm-folha-cab-sub">
-        <div class="hm-folha-cab-esq">
-          <button type="button" class="hm-tb-ico" data-act="hmmodelospag" data-v="main" aria-label="Voltar para Modelo">${ic('left')}</button>
-          <h2 class="hm-folha-ttl">Trabalhos grandes</h2>
-        </div>
-        <span id="hm-pref-saved" class="hm-saved" role="status" aria-live="polite" hidden>Salvo</span>
-        <button type="button" class="hm-btn-concluir-alvo" data-act="close"><span class="hm-btn-concluir">Concluir</span></button>
-      </header>
-      <div class="hm-folha-scroll">
-        <section class="hm-msec-v2" aria-labelledby="hm-ms-papeis">
-          <h3 id="hm-ms-papeis" class="hm-sec-rotulo">Papéis</h3>
-          <div class="hm-papeis">
-            ${op.papeis.funcoes.map(f => papelSelectHTML(f, pp[f.id] || 'auto', op.papeis.modelos)).join('')}
-            <div class="hm-papel hm-papel-fixo">
-              <span class="hm-papel-txt"><span class="hm-papel-nm">Construir</span><span class="hm-mopt-nota">Sempre o Gemini, pelo Antigravity</span></span>
-              <span class="hm-papel-val">Gemini</span>
-            </div>
-          </div>
-          <p class="hm-perm-nota">Automático segue o fluxo combinado: Claude planeja, Gemini constrói e GPT revisa.</p>
-        </section>
-
-        <section class="hm-msec-v2" aria-labelledby="hm-ms-gemini">
-          <h3 id="hm-ms-gemini" class="hm-sec-rotulo">Gemini — quem constrói</h3>
-          <div class="hm-mod-lista" role="radiogroup" aria-label="Modelo do Gemini">
-            ${gmMods.map(m => modelRadioRowHTML(m, gm.modelo === m.id, 'gemini')).join('')}
-          </div>
-          <div class="hm-esf-bloco">
-            <div class="hm-ef-head">
-              <span class="hm-sec-rotulo">Esforço do Gemini</span>
-              ${gmAuto ? `<span class="hm-ef-sub">O Hermes escolhe</span>` : gmCarbon ? `<span class="hm-ef-sub">Carbon vai até Alto</span>` : ''}
-            </div>
-            <div class="hm-seg-ctrl hm-seg-4${gmAuto ? ' disabled' : ''}" role="radiogroup" aria-label="Esforço do Gemini">
-              ${gmEsfs.map(e => {
-                const dis = gmAuto || (gmCarbon && e.id === 'xhigh');
-                const on = !gmAuto && (gmCarbon && gm.esforco === 'xhigh' ? e.id === 'high' : gm.esforco === e.id);
-                return `<button type="button" class="hm-seg-op${on ? ' ativo' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="gemini" data-field="esforco" data-val="${esc(e.id)}"${dis ? ' disabled' : ''}>${esc(e.nome)}</button>`;
-              }).join('')}
-            </div>
-          </div>
-        </section>
-      </div>`;
-  }
-
   const clMods = op.claude.modelos;
   const clEsfs = op.claude.esforcos;
   const clAtual = clMods.find(m => m.id === cl.modelo);
@@ -1732,58 +1722,36 @@ function modelsBodyHTML() {
     g.itens.push(m);
   }
   const validEsfs = clEsfs.filter(e => !e.so || e.so === clProv);
-  const uso5 = usoPlanosResumo5h();
+  const guardados = clMods.filter(m => !visiveis.includes(m)).map(m => String(m.nome || m.id).replace(/^Claude\s+/, '')).join(', ');
 
   return `
-    <header class="hm-folha-cab">
-      <div class="hm-folha-cab-esq">
-        <h2 class="hm-folha-ttl">Modelo</h2>
-        <span id="hm-pref-saved" class="hm-saved" role="status" aria-live="polite" hidden>Salvo</span>
-      </div>
-      <button type="button" class="hm-btn-concluir-alvo" data-act="close"><span class="hm-btn-concluir">Concluir</span></button>
-    </header>
-    <div class="hm-folha-scroll">
-      <section class="hm-msec-v2" aria-labelledby="hm-ms-claude">
-        <h3 id="hm-ms-claude" class="hm-sec-rotulo">Quem responde</h3>
-        <div class="hm-mod-lista" role="radiogroup" aria-label="Quem responde">
-          ${semGrupo.map(m => modelRadioRowHTML(m, cl.modelo === m.id, 'claude')).join('')}
-          ${grupos.map(g => `<span class="hm-mod-grp" aria-hidden="true">${esc(g.nome)}</span>
-          ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id, 'claude')).join('')}`).join('')}
-        </div>
-        <button type="button" class="hm-mais-modelos" data-act="hmmodelosmais" aria-expanded="${hm.modelsExpanded ? 'true' : 'false'}">
-          <span>${hm.modelsExpanded ? 'Menos modelos' : 'Mais modelos'}</span>
-          <span class="hm-chev-suave" aria-hidden="true">${ic(hm.modelsExpanded ? 'down' : 'right')}</span>
-        </button>
-      </section>
+    <h3 class="sec" id="hm-ms-claude">Quem responde</h3>
+    <div class="col hm-modelos" role="radiogroup" aria-labelledby="hm-ms-claude">
+      ${grupos.map(g => `<span class="dg mut hm-grp" aria-hidden="true">${esc(g.nome)}</span>
+      ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id)).join('')}`).join('')}
+      ${semGrupo.length ? `${grupos.length ? '<span class="dg mut hm-grp" aria-hidden="true">Outros</span>' : ''}${semGrupo.map(m => modelRadioRowHTML(m, cl.modelo === m.id)).join('')}` : ''}
+      <button type="button" class="row hm-row hm-mais" data-act="hmmodelosmais" aria-expanded="${hm.modelsExpanded ? 'true' : 'false'}">
+        <span class="col grow hm-row-tx">
+          <span class="t1">${hm.modelsExpanded ? 'Menos modelos' : 'Mais modelos'}</span>
+          ${!hm.modelsExpanded && guardados ? `<span class="mut hm-row-nota">${esc(guardados)}</span>` : ''}
+        </span>
+        ${hm.modelsExpanded ? setaBaixo() : setaDir()}
+      </button>
+    </div>
 
-      <section class="hm-esf-bloco" aria-labelledby="hm-ms-esf">
-        <div class="hm-ef-head">
-          <h3 id="hm-ms-esf" class="hm-sec-rotulo">Esforço</h3>
-          ${clProv !== 'anthropic' ? `<span class="hm-ef-sub">GPT vai até Muito alto</span>` : ''}
-        </div>
-        <div class="hm-seg-ctrl hm-seg-esf" data-n="${validEsfs.length}" role="radiogroup" aria-label="Nível de esforço">
-          ${validEsfs.map(e => {
-            const on = cl.esforco === e.id;
-            return `<button type="button" class="hm-seg-op${on ? ' ativo' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}">${esc(e.nome)}</button>`;
-          }).join('')}
-        </div>
-      </section>
+    <h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
+    <div class="hm-esf-chips" data-n="${validEsfs.length}" role="radiogroup" aria-labelledby="hm-ms-esf">
+      ${validEsfs.map(e => {
+        const on = cl.esforco === e.id;
+        return `<button type="button" class="chip hm-esf-chip${on ? ' on' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="esforco" data-val="${esc(e.id)}">${esc(e.nome)}</button>`;
+      }).join('')}
+    </div>
 
-      <section id="hm-models-perm" class="hm-perm-bloco" aria-label="Permissão">
-        ${permissaoSecaoHTML()}
-      </section>
+    <section id="hm-models-perm" class="col hm-perm" aria-label="Permissão">
+      ${permissaoSecaoHTML()}
+    </section>
 
-      <div class="hm-modelo-nav" role="group" aria-label="Mais opções de modelo">
-        <button type="button" class="hm-modelo-nav-item" data-act="hmmodelospag" data-v="trabalhos">
-          <span class="hm-modelo-nav-lb">Trabalhos grandes</span>
-          <span class="hm-modelo-nav-dir">
-            <span class="hm-modelo-nav-val">${esc(resumoTrabalhosGrandes())}</span>
-            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
-          </span>
-        </button>
-        ${planosNavItemHTML(uso5)}
-      </div>
-    </div>`;
+    <div class="hm-planos-nav">${planosNavItemHTML()}</div>`;
 }
 
 function patchModelsSheetDOM() {
@@ -1796,11 +1764,10 @@ export function hmToggleMaisModelos() {
   patchModelsSheetDOM();
 }
 
-export function hmSetModelsPage(pag) {
-  hm.modelsPage = pag === 'trabalhos' ? 'trabalhos' : 'main';
+// "Trabalhos grandes" saiu da interface: a folha tem uma página só. Mantido para o atalho antigo não quebrar.
+export function hmSetModelsPage() {
+  hm.modelsPage = 'main';
   patchModelsSheetDOM();
-  const sc = $('#hm-models-body .hm-folha-scroll');
-  if (sc) sc.scrollTop = 0;
 }
 
 export function hmIrPlanosDaFolha() {
@@ -1821,11 +1788,13 @@ export function hmIrPlanosDaFolha() {
 function flashPrefSaved() {
   const el = $('#hm-pref-saved');
   if (!el) return;
-  el.hidden = false;
+  const pe = el.closest('.hm-models-pe');
+  if (!pe) return;
+  pe.classList.remove('salvou');
+  void pe.offsetWidth;
+  pe.classList.add('salvou');
   clearTimeout(hm.prefSavedTimer);
-  hm.prefSavedTimer = setTimeout(() => {
-    if (el.isConnected) el.hidden = true;
-  }, 2200);
+  hm.prefSavedTimer = setTimeout(() => { if (pe.isConnected) pe.classList.remove('salvou'); }, 1200);
 }
 
 export async function hmLoadPrefs(force = false) {
@@ -1847,37 +1816,40 @@ export async function hmLoadPrefs(force = false) {
   }
 }
 
-// Linha "Uso dos planos" (folha Modelo e Ajustes): leva à tela Planos.
-function planosNavItemHTML(uso5 = usoPlanosResumo5h()) {
-  return `<button type="button" class="hm-modelo-nav-item" data-act="hmplanosgo">
-          <span class="hm-modelo-nav-lb">Uso dos planos</span>
-          <span class="hm-modelo-nav-dir">
-            <span class="hm-mini-barras" aria-hidden="true">
-              ${uso5.bars.map(b => `<span class="hm-mini-barra"><span class="hm-mini-barra-fill hm-mb-${b}"></span></span>`).join('')}
-            </span>
-            <span class="hm-modelo-nav-pct num">${uso5.maxPct != null ? `${Math.round(uso5.maxPct)}%` : '—'}</span>
-            <span class="hm-chev-suave" aria-hidden="true">${ic('right')}</span>
-          </span>
-        </button>`;
+// Linha "Uso dos planos" de MODELO.CFG: barrinha com o maior uso de 5 horas, a porcentagem e a seta para PLANOS.DAT.
+function planosNavItemHTML() {
+  const pct = usoPlanoPct();
+  return `<button type="button" class="row hm-row hm-planos-lk" data-act="hmplanosgo" aria-label="Uso dos planos${pct == null ? '' : `: ${pct}%`}">
+    <span class="grow t1">Uso dos planos</span>
+    <span class="pbar hm-pbar-mini" aria-hidden="true"><span class="fill${pct != null && pct >= 90 ? ' am' : ''}" style="width:${pct == null ? 0 : pct}%"></span></span>
+    <span class="dg hm-planos-pct">${pct == null ? '—' : `${pct}%`}</span>
+    ${setaDir()}
+  </button>`;
 }
 
-export function hmOpenModelsSheet() {
+// MODELO.CFG abre pelo botão do modelo ou pelo da permissão (foco = 'perm' rola até a permissão).
+export function hmOpenModelsSheet(foco = '') {
   hm.modelsPage = 'main';
   hm.modelsExpanded = false;
   resetYoloPendente();
   $('#layer').innerHTML = sheet(`
-    <div id="hm-models-body" class="hm-models-body hm-folha-inner">${modelsBodyHTML()}</div>
-  `, 'Modelo', 'div', '', 'hm-models-dlg hm-folha-modelo');
+    <div id="hm-models-body" class="hm-mcfg-bd">${modelsBodyHTML()}</div>
+    <div class="status hm-models-pe"><span class="sq10 hm-salvo-sq" aria-hidden="true"></span><span class="grow" id="hm-pref-saved" role="status" aria-live="polite">Salvo</span><button type="button" class="btn pri" data-act="close">Concluir</button></div>
+  `, 'Modelo, esforço e permissão', 'div', '', 'hm-mcfg', 'MODELO.CFG');
   if (!hm.prefLoaded) hmLoadPrefs(true);
-  // Aberta pela Hoje, a Estela ainda pode não ter lido o uso: busca e atualiza só a linha
+  if (foco === 'perm') requestAnimationFrame(() => {
+    const alvo = $('#hm-models-perm');
+    if (alvo) try { alvo.scrollIntoView({ block: 'start' }); } catch {}
+  });
+  // Aberta pela Hoje, a Rami ainda pode não ter lido o uso: busca e atualiza só a linha
   // "Uso dos planos", sem redesenhar a folha (isso perderia a rolagem e o foco).
   hmFetchStatus({ silent: true }).then(() => {
-    const atual = $('#hm-models-body [data-act=hmplanosgo]');
-    if (!atual) return;
+    const nav = $('#hm-models-body .hm-planos-nav');
+    if (!nav) return;
+    const novo = planosNavItemHTML();
     const tmp = document.createElement('div');
-    tmp.innerHTML = modelsBodyHTML();
-    const novo = tmp.querySelector('[data-act=hmplanosgo]');
-    if (novo && novo.innerHTML !== atual.innerHTML) atual.innerHTML = novo.innerHTML;
+    tmp.innerHTML = novo;
+    if (nav.firstElementChild && tmp.firstElementChild && !nav.firstElementChild.isEqualNode(tmp.firstElementChild)) nav.innerHTML = novo;
   }).catch(() => {});
 }
 
@@ -2702,21 +2674,37 @@ export function hmOpenConvMenu(id) {
   const c = convById(id || hm.convId);
   if (!c) return;
   const filesCount = convFilesList(c.id).length;
+  const titulo = c.titulo || 'Nova conversa';
   $('#layer').innerHTML = sheet(`
-    <h2>${esc(c.titulo || 'Nova conversa')}</h2>
-    <div class="menu">
-      <button type="button" class="nv" data-act="hmrename" data-id="${esc(c.id)}">${ic('edit')}<span class="lb">Renomear</span></button>
-      <button type="button" class="nv" data-act="hmfiles">${hmSvg('files')}<span class="lb">Arquivos da conversa</span>${filesCount ? `<span class="meta hm-menu-cnt">${filesCount}</span>` : ''}</button>
-      <button type="button" class="nv danger" data-act="hmdel" data-id="${esc(c.id)}">${hmSvg('trash')}<span class="lb">Apagar conversa</span></button>
+    <p class="hm-menu-ttl t1">${esc(titulo)}</p>
+    <div class="col hm-menu">
+      <button type="button" class="mi" data-act="hmrename" data-id="${esc(c.id)}">${px('note', 16)}<span>Renomear</span></button>
+      <button type="button" class="mi" data-act="hmfiles">${px('disk', 16)}<span>Arquivos da conversa</span>${filesCount ? `<span class="tag hm-menu-cnt">${filesCount}</span>` : ''}</button>
+      <button type="button" class="mi hm-mi-apagar" data-act="hmdel" data-id="${esc(c.id)}">${px('trash', 16)}<span>Apagar conversa</span></button>
     </div>
     ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É só referência: você usa o plano.</p>` : ''}
     <details class="es-segredo">
-      <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Rami</span><span class="es-segredo-chev" aria-hidden="true">${ic('down')}</span></summary>
+      <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Rami</span><span class="es-segredo-chev" aria-hidden="true">${setaBaixo()}</span></summary>
       <div class="es-segredo-body">
         <img class="es-segredo-img" src="${estelaAvatar}" width="120" height="120" alt="Retrato da Rami" loading="lazy" decoding="async">
       </div>
     </details>
-  `, 'Opções da conversa');
+  `, 'Opções da conversa', 'div', '', 'ctx hm-conv-menu', 'CONVERSA.MNU');
+  ancorarMenuConversa(c.id);
+}
+
+// No PC o menu abre colado na linha da conversa (CONVERSAS.LOG), como um menu de contexto; no celular é a folha de sempre.
+function ancorarMenuConversa(id) {
+  if (!matchMedia('(min-width:761px)').matches) return;
+  const dlg = document.querySelector('#layer .dlg.hm-conv-menu');
+  const botao = [...document.querySelectorAll('.hm-hist-opcoes')].find(b => b.dataset.id === id && b.getClientRects().length);
+  if (!dlg || !botao) return;
+  const r = botao.getBoundingClientRect();
+  dlg.classList.add('ancorado');
+  const alt = dlg.offsetHeight || 0;
+  const cabeEmbaixo = r.bottom + 2 + alt <= innerHeight - 56;
+  dlg.style.top = Math.max(8, Math.round(cabeEmbaixo ? r.bottom + 2 : r.top - alt - 2)) + 'px';
+  dlg.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
 }
 
 export function hmOpenDeleteConfirm(id) {
@@ -3141,7 +3129,7 @@ function filaHTML(cid) {
       return `<div class="hm-fila-i${x.cancelando ? ' off' : ''}" role="listitem">
         <span class="hm-fila-n" aria-hidden="true">${i + 1}</span>
         <span class="hm-fila-t" title="${esc(rot)}">${esc(rot)}${t && anexos ? ` <span class="meta">+ ${anexos} anexo${anexos > 1 ? 's' : ''}</span>` : ''}</span>
-        <button type="button" class="hm-fila-x" data-act="hmfilax" data-run="${esc(x.run_id)}" aria-label="Tirar da fila"${x.cancelando ? ' disabled' : ''}>${hmSvg('x')}</button>
+        <button type="button" class="hm-fila-x" data-act="hmfilax" data-run="${esc(x.run_id)}" aria-label="Tirar da fila"${x.cancelando ? ' disabled' : ''}>${px('x', 16)}</button>
       </div>`;
     }).join('')}
   </div>`;
@@ -3215,7 +3203,7 @@ function atualizarBotoesOuvir() {
   document.querySelectorAll('.hm-ouvir[data-act="hmouvir"]').forEach(b => {
     const on = lendo(b.dataset.mid);
     b.classList.toggle('on', on);
-    b.innerHTML = vozSvg(on ? 'parar' : 'som');
+    b.textContent = on ? 'parar' : 'ouvir';
     b.setAttribute('aria-label', on ? 'Parar leitura' : 'Ouvir resposta');
     b.title = on ? 'Parar leitura' : 'Ouvir resposta';
   });
@@ -3645,21 +3633,18 @@ function recentesHTML() {
   const top3 = hm.convs.slice(0, 3);
   return `
     <div class="hm-rec-cab">
-      <h2 class="hm-rec-ttl-sec">Recentes</h2>
-      <button type="button" class="hm-ver-todas" data-act="hmtela" data-v="historico">
-        <span>Ver todas</span>
-        <span class="hm-ver-chev" aria-hidden="true">${ic('right')}</span>
-      </button>
+      <h2 class="hm-rec-ttl-sec">[Conversas recentes]</h2>
+      <button type="button" class="tag cy hm-ver-todas" data-act="hmtela" data-v="historico">ver todas</button>
     </div>
     <ul class="hm-lista-limpa">
       ${top3.map(c => {
         const running = !!(hm.runs[c.id] || c.trabalhando);
         return `<li class="hm-rec-li">
           <button type="button" class="hm-rec-item" data-act="hmopen" data-id="${esc(c.id)}">
-            <span class="hm-rec-ic" aria-hidden="true">${vozSvg('balao')}</span>
+            <span class="hm-rec-ic" aria-hidden="true">&gt;</span>
             <span class="hm-rec-ttl">${esc(c.titulo || 'Nova conversa')}</span>
             ${running
-              ? `<span class="hm-andamento"><i class="hm-and-dot" aria-hidden="true"></i><span>Em andamento</span></span>`
+              ? '<span class="tag bl live hm-and">em andamento</span>'
               : `<span class="hm-rec-hora num">${esc(fmtConvTempo(c.atualizada || c.criada))}</span>`}
           </button>
         </li>`;
@@ -3671,11 +3656,12 @@ function fmtHistTempo(ms, grupo) {
   if (!ms) return '';
   const d = new Date(ms);
   if (isNaN(d.getTime())) return '';
+  if (grupo === 'hoje' && Date.now() - d.getTime() < 60000) return 'agora';
   if (grupo === 'hoje' || grupo === 'ontem') {
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
   if (grupo === 'semana') {
-    return DIAS_SEM[d.getDay()];
+    return DIAS_SEM[d.getDay()].replace('.', '');
   }
   const hj = new Date();
   const ddmm = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
@@ -3724,7 +3710,7 @@ function convListHTML() {
   }
   return groups.map(g => `
     <section class="hm-hist-grupo" aria-label="${esc(g.label)}">
-      <h3 class="hm-hist-grupo-ttl">${esc(g.label)}</h3>
+      <h3 class="sec hm-hist-grupo-ttl">${esc(g.label)}</h3>
       <ul class="hm-hist-lista">
         ${g.items.map(c => {
           const active = c.id === hm.convId && hm.tela === 'conversa';
@@ -3734,10 +3720,10 @@ function convListHTML() {
             <button type="button" class="hm-hist-open" data-act="hmopen" data-id="${esc(c.id)}" aria-current="${active ? 'true' : 'false'}">
               <span class="hm-hist-nome">${esc(titulo)}</span>
               ${running
-                ? `<span class="hm-andamento"><i class="hm-and-dot" aria-hidden="true"></i><span>Em andamento</span></span>`
+                ? '<span class="tag bl live hm-and">em andamento</span>'
                 : `<span class="hm-hist-meta num">${esc(fmtHistTempo(c.atualizada || c.criada, g.key))}</span>`}
             </button>
-            <button type="button" class="hm-hist-opcoes" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções de ${esc(titulo)}">${ic('mais')}</button>
+            <button type="button" class="hm-hist-opcoes" data-act="hmmenu" data-id="${esc(c.id)}" aria-haspopup="dialog" aria-label="Opções de ${esc(titulo)}">${px('dots', 16)}</button>
           </li>`;
         }).join('')}
       </ul>
@@ -3770,21 +3756,26 @@ function pendingApprovalsBarHTML(cid, openKeys = null) {
     }
   }
   if (!pend.length) return '';
+  const permNome = modelChipParts().permNome;
   return pend.map(a => {
     const dis = a.busy ? ' disabled' : '';
     const key = `${a.run_id || ''}:${a.request_id || ''}`;
     const openAttr = openKeys && openKeys.has(key) ? ' open' : '';
-    return `<div class="hm-appr hm-appr-bar" role="region" aria-label="Pedido de aprovação">
-      <div class="hm-appr-h">${ic('bolt')}<b>A Rami pede sua aprovação para rodar um comando</b></div>
-      ${a.description ? `<p class="hm-appr-d">${esc(a.description)}</p>` : ''}
-      ${a.command ? `<details class="hm-appr-det" data-appr-key="${esc(key)}"${openAttr}><summary>Ver comando</summary><pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
-      <div class="hm-appr-btns">
-        <button type="button" class="btn sm pri" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="once" aria-label="Aprovar comando só desta vez"${dis}>Aprovar</button>
-        <button type="button" class="btn sm danger" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="deny" aria-label="Negar comando"${dis}>Negar</button>
+    return `<section class="win hm-aprovar" role="region" aria-label="Pedido de aprovação">
+      <div class="bar err"><span class="t1">APROVAR.DLG · ação sensível</span><span class="wb" aria-hidden="true"></span></div>
+      <div class="bd hm-aprovar-bd">
+        <p class="hm-aprovar-ttl">${px('bolt', 16)}<span>A Rami quer rodar um comando</span></p>
+        ${a.description ? `<p class="hm-aprovar-tx">${esc(a.description)}</p>` : ''}
+        ${a.command ? `<details class="hm-appr-det" data-appr-key="${esc(key)}"${openAttr}><summary>Ver comando</summary><pre class="hm-aprovar-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
+        ${a.err ? `<p class="hm-aprovar-erro" role="alert">${esc(a.err)}</p>` : ''}
+        <div class="rowx hm-aprovar-btns">
+          <button type="button" class="btn pri" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="once" aria-label="Permitir comando só desta vez"${dis}>Permitir</button>
+          <button type="button" class="btn" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="deny" aria-label="Negar comando"${dis}>Negar</button>
+        </div>
       </div>
-      ${a.err ? `<p class="hm-merr">${esc(a.err)}</p>` : ''}
-    </div>`;
-  }).join('');
+      <div class="status">${px('lock', 16)}<span class="t1">Permissão: ${esc(permNome)}</span></div>
+    </section>`;
+  }).join('') + '<span class="ln wa hm-aprovar-ln" role="status">[AGUARDANDO APROVAÇÃO]</span>';
 }
 
 function patchApprovalsSlotDOM(cid) {
@@ -3958,32 +3949,23 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
   const passosItens = !me && !live && m.passos && m.passos.length ? linhaDoTempo([], m.passos) : [];
   const hasPensou = passosItens.length > 0;
   const hasMenu = !me && !live && (hasCopy || hasPerg || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
+  // "Trabalhou por 12 s · 2 etapas" vira a linha de sistema [TRABALHOU 12 S · 2 ETAPAS]
+  const trabalhou = hasPensou || (!me && !live && m.duracao > 0)
+    ? `[${resumoPassos(m.passos, m.duracao).replace(' por ', ' ')}]`
+    : '';
+  const etq = (act, txt, rotulo, extra = '') => `<button type="button" class="tag cy hm-etq${extra}" data-act="${act}" data-mid="${esc(m.id)}" aria-label="${rotulo}" title="${rotulo}">${txt}</button>`;
+  const ouvindo = lendo(m.id);
   const botFoot = !me && !live && (hasPensou || hasMenu)
     ? `<div class="hm-resp-foot">
-        <div class="hm-mact hm-resp-meta">
+        <div class="hm-trab-ln">
+          ${trabalhou ? `<span class="hm-trab num">${esc(trabalhou)}</span>` : ''}
           ${hasPensou
-            ? `<button type="button" class="hm-pensou-btn${m.pensouAberto ? ' open' : ''}" data-act="hmpensou" data-mid="${esc(m.id)}" aria-expanded="${m.pensouAberto ? 'true' : 'false'}">
-                <span class="hm-pensou-tx num">${esc(resumoPassos(m.passos, m.duracao))}</span>
-                <span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span>
-              </button>`
-            : '<span aria-hidden="true"></span>'}
-          <span class="hm-resp-acoes">
-            ${isLastBot && hasCopy && leituraSuportada()
-              ? `<button type="button" class="hm-copy-btn hm-acao-mini hm-ouvir${lendo(m.id) ? ' on' : ''}" data-act="hmouvir" data-mid="${esc(m.id)}" aria-label="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}" title="${lendo(m.id) ? 'Parar leitura' : 'Ouvir resposta'}">${vozSvg(lendo(m.id) ? 'parar' : 'som')}</button>`
-              : ''}
-            ${isLastBot && hasCopy
-              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmcopymsg" data-mid="${esc(m.id)}" aria-label="Copiar resposta" title="Copiar resposta">${hmSvg('copy')}</button>`
-              : ''}
-            ${isLastBot && hasPerg
-              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmeditarperg" data-mid="${esc(m.id)}" aria-label="Editar pergunta no campo" title="Editar pergunta">${ic('edit')}</button>`
-              : ''}
-            ${isLastBot && hasPerg
-              ? `<button type="button" class="hm-copy-btn hm-acao-mini" data-act="hmrepetirresp" data-mid="${esc(m.id)}" aria-label="Carregar pergunta para tentar de novo" title="Tentar de novo">${ic('sync')}</button>`
-              : ''}
-            ${hasMenu
-              ? `<button type="button" class="hm-acao-mini" data-act="hmmsgmenu" data-mid="${esc(m.id)}" aria-label="Mais opções da resposta" title="Mais opções">${ic('mais')}</button>`
-              : ''}
-          </span>
+            ? `<button type="button" class="tag cy hm-etq hm-pensou-btn${m.pensouAberto ? ' open' : ''}" data-act="hmpensou" data-mid="${esc(m.id)}" aria-expanded="${m.pensouAberto ? 'true' : 'false'}" aria-label="Ver as etapas desta resposta">etapas</button>`
+            : ''}
+          ${isLastBot && hasCopy && leituraSuportada() ? etq('hmouvir', ouvindo ? 'parar' : 'ouvir', ouvindo ? 'Parar leitura' : 'Ouvir resposta', ` hm-ouvir${ouvindo ? ' on' : ''}`) : ''}
+          ${isLastBot && hasCopy ? etq('hmcopymsg', 'copiar', 'Copiar resposta') : ''}
+          ${isLastBot && hasPerg ? etq('hmrepetirresp', 'refazer', 'Carregar a pergunta para tentar de novo') : ''}
+          ${hasMenu ? etq('hmmsgmenu', 'mais', 'Mais opções da resposta') : ''}
         </div>
         ${hasPensou ? `<div class="hm-passos-wrap"${m.pensouAberto ? '' : ' hidden'}>${passosListaHTML(passosItens)}</div>` : ''}
       </div>`
@@ -4029,6 +4011,8 @@ function barraChatHTML(cid) {
         ? 'Enviando anexos…'
         : 'Enviar mensagem';
 
+  const sugestoes = SUGESTOES.map((g, i) => `<button type="button" class="tag cy hm-sug-i${g.soPc ? ' hm-so-pc' : ''}" data-act="hmsug" data-i="${i}">${g.curto ? `<span class="so-pc">${esc(g.rotulo)}</span><span class="so-cel">${esc(g.curto)}</span>` : esc(g.rotulo)}</button>`).join('');
+
   return `
     <input type="file" id="hm-file-in" multiple hidden>
     <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
@@ -4038,42 +4022,64 @@ function barraChatHTML(cid) {
     <div id="hm-fila-slot">${cid ? filaHTML(cid) : ''}</div>
     <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>
     ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-barra hm-comp hm-composer" role="group" aria-label="Nova mensagem">
+      <div class="hm-sug" role="group" aria-label="Sugestões">${sugestoes}</div>
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
-      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
-      <div class="hm-barra-acoes">
-        <div class="hm-barra-esq">
-          <button type="button" class="hm-barra-alvo hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">
-            <span class="hm-barra-circ" aria-hidden="true">${ic('plus')}</span>
-          </button>
-          <button type="button" id="hm-model-chip" class="hm-barra-chip-alvo hm-mchip" data-act="hmmodelos" aria-label="${esc(chip.ariaLabel)}">
-            ${modelChipInnerHTML()}
-          </button>
-          <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
-        </div>
-        <div class="hm-barra-dir">
-          ${vozSuportada() ? `<button type="button" id="hm-mic-btn" class="hm-barra-alvo hm-mic" data-act="hmgravar" aria-label="Falar por voz" title="Falar por voz"${hasContent ? '' : ' hidden'}${uploading || hm.sending ? ' disabled' : ''}><span class="hm-barra-circ hm-barra-circ-suave" aria-hidden="true">${vozSvg('mic')}</span></button>` : ''}
-          <button type="button" id="hm-send-btn" class="hm-barra-alvo hm-sbtn hm-send${showStop ? ' is-stop' : ''}${showVoice ? ' is-voice' : ''}" data-act="${primAct}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${esc(primAria)}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-barra-circ-prim hm-send-circle" aria-hidden="true">${vozSvg(primIcon)}</span></button>
-        </div>
+      <div class="hm-cmd">
+        <label class="vt hm-prompt" for="hm-input" aria-hidden="true">C:\\HUB&gt;</label>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
+      </div>
+      <div class="status hm-barra-acoes">
+        <button type="button" class="btn sq hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${px('plus', 16)}</button>
+        <button type="button" id="hm-model-chip" class="btn hm-mchip" data-act="hmmodelos" aria-haspopup="dialog" aria-label="${esc(`Modelo: ${chip.mod}${chip.esf ? `, esforço ${chip.esf}` : ''}`)}">${chipModeloBarraHTML(chip)}</button>
+        <button type="button" id="hm-perm-chip" class="btn hm-pchip is-${chip.perm}" data-act="hmmodelos" data-foco="perm" aria-haspopup="dialog" aria-label="Permissão: ${esc(chip.permNome)}">${chipPermBarraHTML(chip)}</button>
+        <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
+        <span class="grow"></span>
+        <button type="button" id="hm-plano-chip" class="btn hm-plchip" data-act="hmplanosgo" aria-label="Uso dos planos">${chipPlanoBarraHTML()}</button>
+        ${vozSuportada() ? `<button type="button" id="hm-mic-btn" class="btn sq hm-mic" data-act="hmgravar" aria-label="Falar por voz" title="Falar por voz"${hasContent ? '' : ' hidden'}${uploading || hm.sending ? ' disabled' : ''}>${px('voice', 16)}</button>` : ''}
+        <button type="button" id="hm-send-btn" class="btn sq rm hm-sbtn hm-send${showStop ? ' is-stop' : ''}${showVoice ? ' is-voice' : ''}" data-act="${primAct}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${esc(primAria)}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-send-circle" aria-hidden="true">${icPrim(primIcon)}</span></button>
       </div>
     </div>`}`;
+}
+
+// Etiqueta de sugestão: escreve a frase no campo e põe o cursor no fim; não envia sozinha nem apaga o que já foi digitado.
+ACOES.hmsug = b => {
+  const g = SUGESTOES[Number(b.dataset.i)];
+  const inp = $('#hm-input');
+  if (!g || !inp) return;
+  if (inp.value.trim()) { try { inp.focus(); } catch {} return; }
+  inp.value = g.texto;
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  try { inp.focus(); inp.setSelectionRange(g.texto.length, g.texto.length); } catch {}
+  buzz(5);
+};
+
+// Barra rosa da Rami. PC: nome da janela e o quadradinho; celular: voltar (nas telas de dentro), uso do plano,
+// lista de conversas e busca. A casca esconde a barra dela nesta área no celular (rami.css), então esta é a única.
+function cabecalhoRamiHTML({ titulo = 'conversa', dica = '', voltar = '', lista = true, pct = true, cls = '' } = {}) {
+  const p = usoPlanoPct();
+  return `<header class="hm-cab bar rami${cls ? ' ' + cls : ''}">
+    ${voltar ? `<button type="button" class="mbtn hm-cab-voltar" data-act="${voltar}" aria-label="Voltar">${px('left', 20)}</button>` : ''}
+    <h1 class="hm-ctitle"${dica ? ` title="${esc(dica)}"` : ''}>${esc(titulo)}</h1>
+    ${pct ? `<button type="button" class="mbtn hm-cab-pct" data-act="hmplanosgo" aria-label="${p == null ? 'Uso dos planos' : `Uso dos planos: ${p}%`}"${p == null ? ' hidden' : ''}><span class="dg">${p == null ? '' : `${p}%`}</span></button>` : ''}
+    ${lista ? `<button type="button" class="mbtn hm-cab-lista" data-act="hmtela" data-v="historico" aria-label="Conversas">${px('menu', 20)}</button>` : ''}
+    <button type="button" class="mbtn hm-cab-busca" data-act="cmdk" aria-label="Buscar ou criar">${px('search', 20)}</button>
+    <span class="wb hm-cab-wb" aria-hidden="true"></span>
+  </header>`;
 }
 
 function entradaPaneHTML() {
   const ctx = estelaContexto();
   const saudHTML = ctx.firstName
-    ? `${esc(ctx.saudacao)},<br>${esc(ctx.firstName)}.`
+    ? `${esc(ctx.saudacao)}, ${esc(ctx.firstName)}.`
     : `${esc(ctx.saudacao)}.`;
   return `
     <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
     <div class="hm-entrada">
-      <header class="es-hm-head hm-ent-head">
-        <button type="button" class="tb-btn hm-ent-menu" data-act="menu" aria-label="Abrir menu">${ic('menu')}</button>
-        <div class="es-hm-brand">${marca(22)}<h1>Rami</h1></div>
-        <button type="button" class="tb-btn hm-ent-ajustes" data-act="hmajustes" aria-label="Ajustes" title="Ajustes">${hmSvg('sliders')}</button>
-      </header>
+      ${cabecalhoRamiHTML({ cls: 'hm-ent-head' })}
       <div class="hm-ent-scroll">
+        ${sisLinhaHTML()}
         <div class="hm-faixa">
-          <p class="hm-saudacao">${saudHTML}</p>
+          <p class="hm-saudacao">${saudHTML} Em que posso ajudar?</p>
         </div>
         <div id="hm-ctl-pilula" class="hm-ctl-pilula-wrap">${ctlPilulaHTML(hm.orq, hm.status && hm.status.uso)}</div>
         <section id="hm-rec-section" class="hm-ent-rec" aria-label="Conversas recentes">${recentesHTML()}</section>
@@ -4084,16 +4090,24 @@ function entradaPaneHTML() {
     </div>`;
 }
 
+const CTL_TITULOS = { constelacao: 'constelação', trabalho: 'trabalho', linha: 'linha do dia', planos: 'planos' };
+
 function chatPaneHTML() {
   if (CTL_TELAS.includes(hm.tela)) {
-    return `<div class="hm-ctl-host">${ctlTelaHTML(hm.tela, {
+    const corpo = ctlTelaHTML(hm.tela, {
       orq: hm.orq,
       uso: hm.status && hm.status.uso,
       status: hm.status,
       sel: hm.ctlSel,
       dia: hm.ctlDia,
       carregando: hm.tela === 'planos' ? hm.statusLoading : hm.orqCarregando,
-    })}</div>`;
+    });
+    // Planos: PLANOS.DAT e RAMI.CFG, lado a lado no PC e uma embaixo da outra no celular.
+    if (hm.tela === 'planos') {
+      return `${cabecalhoRamiHTML({ titulo: 'planos', voltar: 'hmvoltar', lista: false, pct: false, cls: 'hm-chead hm-cab-sub' })}
+        <div class="hm-ctl-host hm-planos-host"><div class="hm-planos-rolo">${corpo}${ramiCfgHTML()}</div></div>`;
+    }
+    return `${cabecalhoRamiHTML({ titulo: CTL_TITULOS[hm.tela] || 'conversa', cls: 'hm-chead hm-cab-sub hm-cab-so-cel' })}<div class="hm-ctl-host">${corpo}</div>`;
   }
   const c = hm.convId ? convById(hm.convId) : null;
   if (!c || hm.tela !== 'conversa') {
@@ -4104,24 +4118,19 @@ function chatPaneHTML() {
 
   return `
     <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
-    <header class="hm-chead bar rami">
-      <button type="button" class="hm-tb-ico hm-chead-back" data-act="hmback" aria-label="Voltar">${ic('left')}</button>
-      <h1 class="hm-ctitle" title="${esc(titulo)}">${esc(titulo)}</h1>
-      <button type="button" class="hm-tb-ico hm-tb-ico-suave" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções da conversa: ${esc(titulo)}" title="Opções da conversa">${ic('mais')}</button>
-      <button type="button" class="hm-tb-ico hm-new-btn" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
-    </header>
+    ${cabecalhoRamiHTML({ titulo, dica: titulo, cls: 'hm-chead' })}
     <div class="hm-msgs-wrap">
       <div id="hm-msgs" class="hm-msgs" data-cid="${esc(c.id)}">
         ${hm.convLoading && !msgs.length
-          ? `<p class="meta hm-cmsg">Carregando mensagens…</p>`
+          ? `${sisLinhaHTML()}<p class="meta hm-cmsg">Carregando mensagens…</p>`
           : hm.convErr && !msgs.length
-            ? `<div class="hm-cerr"><p class="meta">${esc(hm.convErr)}</p><button type="button" class="btn sm" data-act="hmretryconv">Tentar novamente</button></div>`
+            ? `${sisLinhaHTML()}<div class="hm-cerr"><p class="meta">${esc(hm.convErr)}</p><button type="button" class="btn sm" data-act="hmretryconv">Tentar novamente</button></div>`
             : msgs.length
               ? renderMsgsListHTML(msgs, c.id)
-              : `<div class="hm-welcome hm-conv-vazia"><div class="hm-conv-vazia-marca" aria-hidden="true">${marca(26)}</div><p class="hm-conv-vazia-txt">Comece a conversar com a Rami.</p></div>`}
+              : `${sisLinhaHTML()}<div class="hm-welcome hm-conv-vazia"><p class="hm-conv-vazia-txt">Comece a conversar com a Rami.</p></div>`}
       </div>
       <button type="button" id="hm-scroll-btn" class="hm-scroll-btn" data-act="hmscrollbot" aria-label="Ir para a mensagem mais recente" title="Ir para a mensagem mais recente" hidden>
-        ${hmSvg('arrowdown')}
+        ${px('left', 16, 'px-baixo')}
         <span class="hm-scroll-dot" aria-hidden="true"${hm.unreadBelow ? '' : ' hidden'}></span>
       </button>
     </div>
@@ -4201,27 +4210,25 @@ export function __init_hermes() {
     const sub = hm.tela !== 'entrada';
     return `<div class="wrap hm-wrap${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}" data-sub="${sub ? '1' : '0'}">
       <div id="hm-shell" class="hm-shell${sub ? ' open' : ''}${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}">
-        <aside class="card hm-side" style="--c:var(--violet)" aria-label="Histórico de conversas">
-          <header class="hm-hist-head bar">
-            <button type="button" class="hm-tb-ico hm-hist-back" data-act="hmvoltar" aria-label="Voltar">${ic('left')}</button>
-            <h2 class="hm-hist-ttl">CONVERSAS.LOG</h2>
-            <button type="button" class="hm-hist-new" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
-          </header>
-          <button type="button" class="btn pri hm-side-novo" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}<span>Nova conversa</span></button>
-          <div class="hm-busca-wrap">
-            <label class="hm-busca" aria-label="Buscar pelo título">
-              <span class="hm-busca-ic" aria-hidden="true">${ic('search')}</span>
-              <input type="search" id="hm-hist-q" class="hm-busca-in" placeholder="Buscar pelo título" value="${esc(hm.histBusca)}" autocomplete="off">
-            </label>
+        <aside class="hm-side" aria-label="Histórico de conversas">
+          ${cabecalhoRamiHTML({ titulo: 'conversas', voltar: 'hmvoltar', lista: false, pct: false, cls: 'hm-cab-sub hm-cab-so-cel' })}
+          <div class="hm-side-rolo">
+            <section class="win hm-log">
+              <header class="hm-hist-head bar"><h2 class="hm-hist-ttl">CONVERSAS.LOG</h2><span class="wb" aria-hidden="true"></span></header>
+              <div class="hm-log-bd">
+                <button type="button" class="btn pri hm-side-novo" data-act="hmnew" aria-label="Nova conversa">${px('plus', 16)}<span>Nova conversa</span></button>
+                <input type="search" id="hm-hist-q" class="fld hm-busca-in" placeholder="Buscar pelo título" aria-label="Buscar pelo título" value="${esc(hm.histBusca)}" autocomplete="off">
+                <a class="hm-local-link" href="/local.html">${px('pad', 16)}<span class="grow t1">Chat local</span><span class="mut hm-local-sub">no computador</span></a>
+                <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
+              </div>
+            </section>
+            <section class="win hm-chr" aria-label="Estado da Rami">
+              <div class="bar rami"><span>RAMI.CHR · estado</span><span class="wb" aria-hidden="true"></span></div>
+              <div id="hm-chr" class="bd hm-chr-bd">${ramiChrHTML()}</div>
+            </section>
           </div>
-          <a class="hm-local-link" href="/local.html">Chat local<span>no computador</span></a>
-          <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
-          <section class="win hm-chr" aria-label="Estado da Rami">
-            <div class="bar rami"><span>RAMI.CHR · estado</span><span class="wb" aria-hidden="true"></span></div>
-            <div id="hm-chr" class="bd hm-chr-bd">${ramiChrHTML()}</div>
-          </section>
         </aside>
-        <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Rami">
+        <section id="hm-chat-pane" class="hm-chat" aria-label="Rami">
           ${chatPaneHTML()}
         </section>
         <section id="hm-viewer-pane" class="card hm-viewer" style="--c:var(--violet)" tabindex="-1" hidden></section>

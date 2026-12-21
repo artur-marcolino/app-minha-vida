@@ -329,22 +329,14 @@ export function modoFaixaHTML(cid, activeRun) {
   const modo = getModoConversa(key);
   const liveYolo = cid ? runEmYolo(cid, activeRun) : false;
   if (modo === 'yolo') {
-    return `<div class="ec-yolo-bar" role="status" aria-live="polite">
-      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
-      <span class="ec-yolo-bar-tx">
-        <b>YOLO no próximo envio</b>
-        <span>Depois, volta para Inteligente.</span>
-      </span>
-      <button type="button" class="btn sm" data-act="hmyoloff" aria-label="Desativar modo YOLO">Desativar</button>
+    return `<div class="hm-yolo-faixa" role="status" aria-live="polite">
+      <span class="ln wa grow">[YOLO] no próximo envio. Depois, volta para Inteligente.</span>
+      <button type="button" class="tag am hm-yolo-off" data-act="hmyoloff" aria-label="Desativar modo YOLO">desativar</button>
     </div>`;
   }
   if (liveYolo) {
-    return `<div class="ec-yolo-bar is-live" role="status" aria-live="polite">
-      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
-      <span class="ec-yolo-bar-tx">
-        <b>YOLO em uso nesta resposta</b>
-        <span>Aprovações automáticas por até 2 h.</span>
-      </span>
+    return `<div class="hm-yolo-faixa is-live" role="status" aria-live="polite">
+      <span class="ln wa grow">[YOLO] em uso nesta resposta. Aprovações automáticas por até 2 h.</span>
     </div>`;
   }
   return '';
@@ -477,6 +469,7 @@ function permSheetBodyHTML() {
     <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`;
 }
 
+// Bloco "Permissão" de MODELO.CFG: três linhas com a caixa à direita e a descrição da marcada embaixo.
 export function permissaoSecaoHTML() {
   const cid = activeCid();
   const realCid = host.getConvId();
@@ -484,68 +477,67 @@ export function permissaoSecaoHTML() {
   const modo = getModoConversa(cid);
   const liveYolo = realCid ? runEmYolo(realCid, run) : false;
   const ativoInfo = MODOS[modo] || MODOS.smart;
+  const desc = ativoInfo.id === 'smart'
+    ? `Inteligente ${ativoInfo.desc.charAt(0).toLowerCase()}${ativoInfo.desc.slice(1)}`
+    : `${ativoInfo.nome}: ${ativoInfo.desc}${ativoInfo.nota ? ' ' + ativoInfo.nota : ''}`;
 
   const itens = [
-    { id: 'smart', icKey: 'smart', etq: 'Padrão', etqCls: 'hm-etq-azul' },
-    { id: 'manual', icKey: 'manual', etq: '', etqCls: '' },
-    { id: 'yolo', icKey: 'yoloShield', etq: 'Só a próxima resposta', etqCls: 'hm-etq-alerta' },
+    { id: 'smart', etq: 'padrão', etqCls: 'bl' },
+    { id: 'manual', etq: '', etqCls: '' },
+    { id: 'yolo', etq: 'só a próxima resposta', etqCls: 'am' },
   ].map(it => {
     const m = MODOS[it.id];
     const on = modo === it.id;
     const pend = it.id === 'yolo' && yoloPendenteConfirmacao && !on;
-    return `<button type="button" class="hm-perm-linha${on ? ' selecionado' : ''}${it.id === 'yolo' ? ' alerta' : ''}${pend ? ' is-pending' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetmodo" data-val="${it.id}">
-      <span class="hm-perm-esq">
-        <span class="hm-perm-ic" aria-hidden="true">${ecSvg(it.icKey)}</span>
-        <span class="hm-perm-nome">${esc(m.nome)}</span>
-        ${it.etq ? `<span class="hm-etiqueta ${it.etqCls}">${esc(it.etq)}</span>` : ''}
+    return `<button type="button" class="row hm-row hm-perm-op${on ? ' on' : ''}${pend ? ' is-pending' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetmodo" data-val="${it.id}">
+      <span class="rowx grow hm-row-etq">
+        <span class="t1">${esc(m.nome)}</span>
+        ${it.etq ? `<span class="tag ${it.etqCls}">${esc(it.etq)}</span>` : ''}
       </span>
-      <span class="hm-radio-circ${on ? ' ativo' : ''}" aria-hidden="true"></span>
+      <span class="chk hm-chk" aria-hidden="true"></span>
     </button>`;
   }).join('');
 
   return `
-    <h3 class="hm-sec-rotulo">Permissão</h3>
-    ${liveYolo ? `<div class="ec-yolo-live-box" role="status">
-      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
-      <span>A resposta em andamento está rodando em <b>YOLO</b>. Você pode interrompê-la pelo botão Parar.</span>
-    </div>` : ''}
-    <div class="hm-perm-lista" role="radiogroup" aria-label="Nível de permissão">
+    <h3 class="sec">Permissão</h3>
+    ${liveYolo ? '<p class="hm-yolo-nota" role="status">A resposta em andamento está rodando em <b>YOLO</b>. Você pode interrompê-la pelo botão Parar.</p>' : ''}
+    <div class="col hm-perm-ops" role="radiogroup" aria-label="Nível de permissão">
       ${itens}
     </div>
-    <p class="hm-perm-nota">${esc(ativoInfo.desc)}</p>
-    ${yoloPendenteConfirmacao && modo !== 'yolo' ? `<div id="ec-yolo-box" class="ec-yolo-confirm" role="region" aria-labelledby="ec-yolo-h">
-      <p id="ec-yolo-h" class="ec-yolo-confirm-h">${ecSvg('warn')}<span>Confirmar risco do modo YOLO?</span></p>
-      <ul class="ec-yolo-list">
+    <p class="mut hm-perm-desc">${esc(desc)}</p>
+    ${yoloPendenteConfirmacao && modo !== 'yolo' ? `<div id="ec-yolo-box" class="hm-yolo-box" role="region" aria-labelledby="ec-yolo-h">
+      <p id="ec-yolo-h" class="dg hm-yolo-ttl">Confirmar o risco do modo YOLO?</p>
+      <ul class="hm-yolo-lista">
         <li>Vale <b>somente para a próxima resposta</b> desta conversa e volta para Inteligente assim que enviar.</li>
         <li>Após o envio, fechar o app não interrompe as aprovações.</li>
         <li>Pode executar comandos e alterar arquivos sem perguntar. A verificação ocorre a cada minuto, por até 2 h.</li>
         <li>Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças.</li>
         <li>Você pode parar a execução. Ações já autorizadas não são desfeitas.</li>
       </ul>
-      <div class="ec-yolo-acts">
-        <button type="button" class="btn sm" data-act="hmyolocancel">Cancelar</button>
-        <button type="button" id="ec-yolo-confirm" class="btn sm ec-yolo-go" data-act="hmyoloconfirm">Confirmar YOLO</button>
+      <div class="rowx hm-yolo-btns">
+        <span class="grow"></span>
+        <button type="button" class="btn" data-act="hmyolocancel">Cancelar</button>
+        <button type="button" id="ec-yolo-confirm" class="btn hm-yolo-ok" data-act="hmyoloconfirm">Confirmar YOLO</button>
       </div>
     </div>` : ''}
-    ${modo === 'yolo' ? `<div class="ec-yolo-live-box" role="status">
-      <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
-      <span>YOLO confirmado para a próxima mensagem. <button type="button" class="btn sm mt-2" data-act="hmyoloff">Voltar para Inteligente</button></span>
+    ${modo === 'yolo' ? `<div class="rowx hm-yolo-nota hm-yolo-armado" role="status">
+      <span class="grow">YOLO confirmado para a próxima mensagem.</span>
+      <button type="button" class="btn" data-act="hmyoloff">Voltar para Inteligente</button>
     </div>` : ''}`;
 }
 
+// Bloco "Avisos" da RAMI.CFG: a linha com a caixa, a etiqueta do estado neste aparelho e a ajuda.
 export function avisosSecaoHTML() {
   const pInfo = estadoPushTexto();
-  return `<div class="ec-push-card">
-    <button type="button" id="hm-avisos" class="hm-switch ec-push-sw" role="switch" aria-checked="${pushState.ativo ? 'true' : 'false'}" data-act="hmavisos"${pInfo.dis || pushState.busy ? ' disabled' : ''}>
-      <span class="ec-push-txt">
-        <span class="ec-push-title">Avisos no celular</span>
-        <span class="ec-push-sub${pInfo.subCls ? ' ' + pInfo.subCls : ''}">${esc(pInfo.sub)}</span>
+  return `<button type="button" id="hm-avisos" class="row hm-row hm-row-topo" role="switch" aria-checked="${pushState.ativo ? 'true' : 'false'}" data-act="hmavisos"${pInfo.dis || pushState.busy ? ' disabled' : ''}>
+      <span class="col grow hm-row-tx">
+        <span>Avisos no celular</span>
+        <span class="hm-row-etq"><span class="tag${pInfo.subCls === 'ok' ? ' bl' : pInfo.subCls === 'err' ? ' am' : ''}">${esc(pInfo.sub)}</span></span>
+        <span class="mut hm-ajuda">${esc(pInfo.help)}</span>
       </span>
-      <span class="hm-switch-k" aria-hidden="true"></span>
+      <span class="chk hm-chk" aria-hidden="true"></span>
     </button>
-    <p class="ec-push-help">${esc(pInfo.help)}</p>
-    ${pushState.erro ? `<p id="ec-push-msg" class="ec-push-err" role="alert">${esc(pushState.erro)}</p>` : ''}
-  </div>`;
+    ${pushState.erro ? `<p id="ec-push-msg" class="hm-aviso-erro" role="alert">${esc(pushState.erro)}</p>` : ''}`;
 }
 
 export function prepararPushParaFolha() {
