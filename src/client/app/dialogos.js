@@ -18,12 +18,18 @@ import { papelControlesHTML } from './papel.js';
 import { higAjustesHTML } from './hig-retorno.js';
 
 /* ---------- dialogs and sheets ---------- */
-export const sheet=(inner,label,tag='div',attrs='',cls='')=>`<div class="ov" data-act="close"><${tag} class="dlg glass ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button>${inner}</${tag}></div>`;
+// Janela (PC) ou folha (celular). A barra leva o nome em MAIÚSCULAS com extensão (NOVA-TAREFA.DLG).
+// `barra` é HTML já pronto (quando o caller quer dois nomes, um por tamanho de tela). A barra é um h2 para o arraste da folha (gestos.js: .dlg>h2).
+export const sheet=(inner,label,tag='div',attrs='',cls='',barra='')=>{
+  const nome=barra||esc(String(label).toUpperCase().replace(/\s+/g,'-')+'.DLG');
+  const alerta=/\bdanger\b/.test(inner)?' err':'';
+  return `<div class="ov" data-act="close"><${tag} class="dlg glass win ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><h2 class="bar${alerta}"><span class="bar-nome">${nome}</span><button type="button" class="wb dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button></h2>${inner}</${tag}></div>`;
+};
 const FORMS={
- events:{t:'Compromisso',f:[['title','Título','text'],['date','Data','date'],['time','Hora (opcional)','time'],['note','Observação','textarea',null,1]]},
- tasks:{t:'Tarefa',f:[['title','Tarefa','text'],['due','Prazo','due'],['prio','Prioridade','seg',[['1','Alta'],['2','Média'],['3','Baixa']],1]]},
- tx:{t:'Lançamento',f:[['amount','Valor','txmoney'],['type','Tipo','seg',[['out','Gasto'],['in','Receita']]],['desc','Descrição','text'],['cat','Categoria','select',CATS.map(c=>[c,c]),1],['date','Data','date',null,1]]},
- bills:{t:'Conta fixa',f:[['name','Nome da conta','text'],['amount','Valor (R$)','money'],['day','Vence todo dia','number'],['cat','Categoria','select',CATS.map(c=>[c,c]),1]]},
+  events:{t:'Compromisso',n:'NOVO COMPROMISSO',f:[['title','Título','text'],['date','Data','date'],['time','Hora (opcional)','time'],['note','Observação','textarea',null,1]]},
+  tasks:{t:'Tarefa',n:'NOVA TAREFA',f:[['title','Tarefa','text'],['due','Prazo','due'],['prio','Prioridade','seg',[['1','Alta'],['2','Média'],['3','Baixa']],1]]},
+  tx:{t:'Lançamento',n:'NOVO LANÇAMENTO',f:[['amount','Valor','txmoney'],['type','Tipo','seg',[['out','Gasto'],['in','Receita']]],['desc','Descrição','text'],['cat','Categoria','select',CATS.map(c=>[c,c]),1],['date','Data','date',null,1]]},
+  bills:{t:'Conta fixa',n:'NOVA CONTA FIXA',f:[['name','Nome da conta','text'],['amount','Valor (R$)','money'],['day','Vence todo dia','number'],['cat','Categoria','select',CATS.map(c=>[c,c]),1]]},
  habits:{t:'Hábito',f:[['name','Hábito','text']]}
 };
 export const DEF={events:()=>({title:'',date:route()==='agenda'?(ui.sel||today()):today(),time:'',note:''}),tasks:()=>({title:'',due:'',prio:2,done:false}),tx:()=>({type:'out',desc:'',amount:'',cat:'Outros',date:today()}),bills:()=>({name:'',amount:'',day:10,cat:'Contas',paid:{}}),habits:()=>({name:'',log:{}})};
@@ -82,7 +88,7 @@ export function openForm(mod,id,preset,errMsg){
  ${adv.length?`<details><summary>Mais opções</summary><div>${adv.map(f=>field(f,item,mod,f===lastF)).join('')}</div></details>`:''}
  ${g?`<label class="inl"><input type="checkbox" class="ck" id="f-google" ${preset&&preset.google===false?'':'checked'} style="--c:var(--azure)"> Salvar no Google Agenda</label>`:''}
  <p class="err" id="f-err" role="alert">${esc(errMsg||'')}</p>
- <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`);
+ <div class="btns">${id?'<button type="button" class="btn danger" data-act="del">Excluir</button>':''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn pri">Salvar</button></div>`,F.t,'form',`data-form="item" data-mod="${mod}" data-id="${id||''}" ${id?'':'data-new="1"'}`,'',esc((id?'EDITAR '+F.t:F.n).toUpperCase().replace(/\s+/g,'-')+'.DLG'));
  // Novo lançamento: foca o valor inclusive no celular para abrir o teclado numérico de imediato
  if(mod==='tx'&&!id){const amt=$('#f-amount');if(amt)try{amt.focus()}catch(e){}}
  setTimeout(()=>{
@@ -450,8 +456,8 @@ export function runFab(){
  if(cfg&&cfg.run)cfg.run();
 }
 export function newMenu(){
- const T=[['tasks','Tarefa','tarefas','crimson'],['events','Compromisso','agenda','azure'],['tx','Gasto','financas','gold'],['note','Nota','notas','lav'],['habits','Hábito','habitos','cyan'],['bills','Conta fixa','bill','gold'],['cards','Card de estudo','estudos','mint']];
- $('#layer').innerHTML=sheet(`<h2>Criar</h2><div class="tiles">${T.map(([m,l,i,c])=>`<button type="button" class="tile" style="--c:var(--${c})" ${m==='note'?'data-act="newnote"':`data-act="new" data-mod="${m}"`}>${ic(i)}${l}</button>`).join('')}</div>`,'Criar');
+ const T=[['tasks','Nova tarefa','tarefas'],['events','Novo compromisso','agenda'],['tx','Novo lançamento','financas'],['note','Nova nota','notas'],['habits','Novo hábito','habitos'],['bills','Nova conta fixa','bill'],['cards','Novo card de estudo','estudos']];
+ $('#layer').innerHTML=sheet(`<div class="novo-lista">${T.map(([m,l,i])=>`<button type="button" class="mi" ${m==='note'?'data-act="newnote"':`data-act="new" data-mod="${m}"`}>${ic(i)}<span>${l}</span></button>`).join('')}</div>`,'Criar','div','','novo','NOVO.EXE');
 }
 export function gavetaToolsHTML(showKbd=false){
  const kbd=showKbd?`<kbd id="kbd">${/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌘K':'Ctrl K'}</kbd>`:'';
@@ -474,12 +480,12 @@ export function gavetaMenu(){
   <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Rami">Nova conversa</button>
   <nav class="nav" aria-label="Áreas">${navHTML(ROUTES.map(x=>x[0]),false)}</nav>
   <div class="gav-tools">${gavetaToolsHTML(false)}</div>
-  <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav');
+  <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav','<span class="so-pc">MENU.DIR</span><span class="so-cel">MAIS.DIR</span>');
 }
 export function moreMenu(){return gavetaMenu()}
 export function prefsDlg(){
  const sy=$('#sync').lastElementChild.textContent,email=(MV.me()||{}).email||'';
- $('#layer').innerHTML=sheet(`<h2>Aparência e ajustes</h2>
+ $('#layer').innerHTML=sheet(`<h2>Rami e ajustes</h2>
  <div class="mgroup"><div class="msec">Aparência</div>
   ${temaControlesHTML()}
   ${higAjustesHTML()}
@@ -507,7 +513,7 @@ export function prefsDlg(){
    <button class="nv mrow danger" type="button" data-act="logoutall" title="Encerra a sessão no computador, no celular e em qualquer outro aparelho">${ic('logout')}<span class="mtxt"><span class="lb">Sair de todos os aparelhos</span><span class="msub">Encerra a sessão em qualquer aparelho</span></span></button>
   </div>
  </div>
- <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Aparência e ajustes');
+ <div class="btns"><span class="sp"></span><button type="button" class="btn pri" data-act="close">Fechar</button></div>`,'Rami e ajustes','div','','','AJUSTES.CFG');
 }
 export function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const Z=320,c=document.createElement('canvas');c.width=Z;c.height=Z;const x=c.getContext('2d'),s=Math.max(Z/img.width,Z/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(Z-w)/2,h>Z?-(h-Z)*.06:(Z-h)/2,w,h);URL.revokeObjectURL(u);let d=c.toDataURL('image/webp',.84);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');res(d)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 

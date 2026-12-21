@@ -10,7 +10,7 @@ import { closeLayer, pushHist, registerCloseGuard } from './dialogos.js';
 const snapshots = new WeakMap();
 const lastFocused = new WeakMap();
 
-const IGNORAR_SEL = '.gav, .cmdk, .ctx, .zag-page, [data-no-draft="1"], [aria-label="Aparência e ajustes"]';
+const IGNORAR_SEL = '.gav, .cmdk, .ctx, .zag-page, [data-no-draft="1"], [aria-label="Rami e ajustes"]';
 
 function ehFormEditavel(dlg) {
   if (!dlg || dlg.tagName !== 'FORM') return false;
@@ -170,7 +170,11 @@ function abrirPromptEmbutido(form, { fromPop = false, skipBack = false } = {}) {
   });
 
   acoes.append(btnSalvar, btnDescartar, btnCont);
-  card.append(ttl, desc, acoes);
+  // Cabeçalho de confirmação (amarelo, como CONFIRMAR.DLG na prancha)
+  const barra = document.createElement('div');
+  barra.className = 'bar err';
+  barra.innerHTML = '<span>CONFIRMAR.DLG</span>';
+  card.append(barra, ttl, desc, acoes);
   ov.append(card);
   for (const child of form.children) {
     if (!child.inert) { child.inert = true; child.dataset.higPausa = '1'; }
