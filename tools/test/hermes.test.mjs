@@ -311,6 +311,9 @@ test('custo equivalente na API: preço por modelo, cache mais barato, padrão do
   assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).usd, 8);
   assert.equal(custoUSD('claude-opus-5-5', {}), null);
   assert.equal(custoUSD('claude-opus-5-5', null), null);
+  const f = custoUSD('claude-fable-5-2', { input_tokens: 1e6, output_tokens: 1e6 });
+  assert.equal(f.modelo, 'claude-fable-5-2');
+  assert.equal(f.usd, 48);
 });
 
 test('histórico compactado: recupera a conversa inteira na ordem do Hermes, inclusive antes do cursor', async () => {

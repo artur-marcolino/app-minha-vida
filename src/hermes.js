@@ -143,7 +143,8 @@ function json(obj, status = 200) {
    Gemini: sempre o construtor, via Antigravity (agy); vai nas instruções.
    Papéis: quem planeja e quem revisa trabalhos grandes; vai nas instruções. */
 const MODELOS_CHAT = [
-  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'O mais capaz', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2', nota: 'O mais capaz, para trabalho pesado', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
   { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
@@ -156,6 +157,7 @@ const MODELOS_CHAT = [
    US$ por milhão de tokens (preço base, sem as faixas de contexto longo), de models.dev, dez/2026.
    Sem modelo escolhido no app, o computador usa o padrão dele (GPT-6.3 Astra). */
 export const PRECOS = {
+  'claude-fable-5-2': { e: 8, s: 40, cl: 0.2, ce: 10 },
   'claude-opus-5-5': { e: 4, s: 20, cl: 0.2, ce: 5 },
   'claude-sonnet-5-5': { e: 2, s: 10, cl: 0.1, ce: 2.5 },
   'claude-haiku-5-5': { e: 0.1, s: 0.5, cl: 0.01, ce: 0.125 },
