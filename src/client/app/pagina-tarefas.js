@@ -8,17 +8,16 @@ import { render } from './zzz.js';
 import { ACOES } from './acoes.js';
 import { estaEmModoMover, moverBarraHTML, moverControlesHTML, ordenarLocal } from './hig-menu.js';
 
-const IC_FLAG = '<svg class="trf-flag-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V4.5M6 5h10.5l-2.2 4 2.2 4H6"/></svg>';
+// prioridade vira etiqueta (.tag); só a alta usa o azul (.bl), como na prancha
+const PRIO_TAG = { 1: ['bl', 'Alta'], 2: ['', 'Média'], 3: ['', 'Baixa'] };
 const IC_MAIS = '<svg class="trf-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
 
 function trfRow(t, opts = {}) {
   const td = today();
   const late = !!(t.due && t.due < td && !t.done);
-  const alta = t.prio == 1 && !t.done;
   const st = opts.st == null ? '' : opts.st >= 0 && opts.st < 8 ? ` data-st="${opts.st}"` : ' data-st="off"';
 
   let sinalHtml = '';
-  let srPrio = '';
   if (t.done) {
     if (!opts.hideDoneDate && t.doneAt && t.doneAt !== td) {
       const dt = daysTo(t.doneAt);
@@ -29,7 +28,6 @@ function trfRow(t, opts = {}) {
     const d = Math.max(1, -daysTo(t.due));
     const q = d === 1 ? 'ontem' : `${d} dias`;
     sinalHtml = `<span class="trf-sinal atraso num">${esc(q)}</span>`;
-    if (alta) srPrio = '<span class="sr-only">, prioridade alta</span>';
   } else if (t.due && t.due > td) {
     const dt = daysTo(t.due);
     let q;
@@ -39,15 +37,16 @@ function trfRow(t, opts = {}) {
       q = dt <= 6 ? `${SEM[d.getDay()].slice(0, 3)}, ${d.getDate()}` : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }).replace('.', '');
     }
     sinalHtml = `<span class="trf-sinal num">${esc(q)}</span>`;
-    if (alta) srPrio = '<span class="sr-only">, prioridade alta</span>';
-  } else if (alta) {
-    sinalHtml = `<span class="trf-flag" role="img" aria-label="Prioridade alta">${IC_FLAG}</span>`;
   }
+
+  const pr = PRIO_TAG[t.prio];
+  const prioHtml = !t.done && pr ? `<span class="tag trf-tag${pr[0] ? ' ' + pr[0] : ''}">${pr[1]}</span>` : '';
+  const metaHtml = sinalHtml || prioHtml ? `<span class="trf-meta">${sinalHtml}${prioHtml}</span>` : '';
 
   const ckLabel = `${t.done ? 'Desmarcar' : 'Concluir'} ${t.title}`;
   const mvHtml = opts.groupKey ? moverControlesHTML('tasks', opts.groupKey, t.id, opts.idx ?? 0, opts.total ?? 0, t.title) : '';
   const emMover = !!(opts.groupKey && estaEmModoMover('tasks', opts.groupKey));
-  return `<div class="sw trf-li${emMover ? ' is-mover' : ''}" data-sw="task" data-id="${esc(t.id)}" data-hig-item="${esc(t.id)}"${st}><div class="row row-task trf-row${t.done ? ' done' : ''}${late ? ' is-late' : ''}">${ckBox({ act: 'tdone', id: t.id, checked: t.done, label: ckLabel })}<button type="button" class="link grow task-main trf-main" data-act="edit" data-mod="tasks" data-id="${esc(t.id)}"><span class="ttl trf-row-ttl">${esc(t.title)}</span>${srPrio}${sinalHtml}</button>${mvHtml}</div></div>`;
+  return `<div class="sw trf-li${emMover ? ' is-mover' : ''}" data-sw="task" data-id="${esc(t.id)}" data-hig-item="${esc(t.id)}"${st}><div class="row row-task trf-row${t.done ? ' done' : ''}${late ? ' is-late' : ''}">${ckBox({ act: 'tdone', id: t.id, checked: t.done, label: ckLabel })}<button type="button" class="link grow task-main trf-main" data-act="edit" data-mod="tasks" data-id="${esc(t.id)}"><span class="ttl trf-row-ttl">${esc(t.title)}</span>${metaHtml}</button>${mvHtml}</div></div>`;
 }
 
 function openMaisSheet() {
@@ -138,7 +137,7 @@ export function vTarefas() {
       return `
       <section class="trf-sec${isLate ? ' is-late' : ''}" aria-label="${esc(n)}">
         <div class="trf-sec-cab">
-          <h2 class="trf-sec-ttl${isLate ? ' atraso' : ''}">${esc(n)}</h2>
+          <h2 class="sec trf-sec-ttl${isLate ? ' am atraso' : ''}">${esc(n)}</h2>
           ${isLate ? '<button type="button" class="trf-sec-acao" data-act="tkhoje">Trazer para hoje</button>' : ''}
         </div>
         ${moverBarraHTML('tasks', gKey, n)}
@@ -154,12 +153,12 @@ export function vTarefas() {
         ? `<div class="trf-list">${feitasHoje.map(x => trfRow(x, { hideDoneDate: true })).join('')}</div>`
         : '';
       const antHtml = feitasAnt.length
-        ? `${feitasHoje.length ? '<h3 class="trf-sub-ttl">Anteriores</h3>' : ''}<div class="trf-list">${feitasAnt.map(x => trfRow(x)).join('')}</div>`
+        ? `${feitasHoje.length ? '<h3 class="sec trf-sub-ttl">Anteriores</h3>' : ''}<div class="trf-list">${feitasAnt.map(x => trfRow(x)).join('')}</div>`
         : '';
       concHtml = `
         <section class="trf-sec trf-conc-sec" aria-label="${esc(concTitulo)}">
           <div class="trf-sec-cab">
-            <button type="button" class="trf-conc-btn" data-act="tkfeitas" aria-expanded="true">
+            <button type="button" class="sec trf-conc-btn" data-act="tkfeitas" aria-expanded="true">
               <span>${esc(concTitulo)}</span>
               ${ic('down', 'trf-conc-chev')}
             </button>
@@ -170,7 +169,7 @@ export function vTarefas() {
     } else {
       concHtml = `
         <div class="trf-conc-bar">
-          <button type="button" class="trf-conc-btn" data-act="tkfeitas" aria-expanded="false">
+          <button type="button" class="sec trf-conc-btn" data-act="tkfeitas" aria-expanded="false">
             <span>${esc(concTitulo)}</span>
             ${ic('down', 'trf-conc-chev')}
           </button>
@@ -178,26 +177,23 @@ export function vTarefas() {
     }
   }
 
-  return `<div class="wrap pg-tarefas">
-    <header class="trf-topo">
-      <h1 class="trf-ttl">Tarefas</h1>
-      <div class="trf-top-acoes">
-        <button type="button" class="trf-tb-btn trf-tb-busca" data-act="cmdk" aria-label="Buscar tarefas" title="Buscar tarefas">${ic('search', 'trf-ic')}</button>
-        <button type="button" class="trf-tb-btn" data-act="trfmais" aria-label="Mais opções" title="Mais opções">${IC_MAIS}</button>
+  return `<div class="wrap pg-tarefas trf-raiz">
+    <section class="win trf-win">
+      <div class="bar"><h1 class="trf-ttl">TAREFAS.TXT</h1><span class="trf-bar-acoes">
+        <button type="button" class="btn sq trf-tb-btn trf-tb-busca" data-act="cmdk" aria-label="Buscar tarefas" title="Buscar tarefas">${ic('search', 'trf-ic')}</button>
+        <button type="button" class="btn sq trf-tb-btn" data-act="trfmais" aria-label="Mais opções" title="Mais opções">${IC_MAIS}</button>
+      </span><span class="wb" aria-hidden="true"></span></div>
+      <div class="bd scroll trf-bd">
+        <form class="qa tk-qa trf-qa" data-form="quicktask">
+          <input type="text" id="qt-main" class="fld trf-qa-in" placeholder="Adicionar tarefa, ex.: pagar boleto sexta" aria-label="Adicionar tarefa" enterkeyhint="done" autocomplete="off">
+          <button type="submit" class="btn pri trf-qa-ic" aria-label="Adicionar tarefa">${ic('plus', 'trf-ic-18')}<span>Adicionar</span></button>
+        </form>
+        <div class="qt-hint tk-pilulas trf-pilulas" data-qthint="qt-main" aria-live="polite" hidden></div>
+        <div class="trf-corpo">
+          ${body || `<div class="hig-empty"><p class="hig-empty-ttl">Nada pendente</p><p class="hig-empty-sub">Aproveite o respiro ou anote o próximo passo para não esquecer.</p><button type="button" class="btn pri hig-empty-cta" data-act="new" data-mod="tasks">${ic('plus')}<span>Nova tarefa</span></button></div>`}
+          ${concHtml}
+        </div>
       </div>
-    </header>
-    <div class="trf-qa-wrap">
-      <form class="qa tk-qa trf-qa" data-form="quicktask">
-        <button type="submit" class="trf-qa-ic" aria-label="Adicionar tarefa">${ic('plus', 'trf-ic-18')}</button>
-        <input type="text" id="qt-main" class="trf-qa-in" placeholder="Adicionar tarefa" aria-label="Adicionar tarefa" enterkeyhint="done" autocomplete="off">
-        <span class="trf-qa-dica" aria-hidden="true">ex.: sexta</span>
-      </form>
-      <div class="qt-hint tk-pilulas trf-pilulas" data-qthint="qt-main" aria-live="polite" hidden></div>
-    </div>
-    <div class="trf-corpo">
-      ${body || `<div class="hig-empty"><p class="hig-empty-ttl">Nada pendente</p><p class="hig-empty-sub">Aproveite o respiro ou anote o próximo passo para não esquecer.</p><button type="button" class="btn pri hig-empty-cta" data-act="new" data-mod="tasks">${ic('plus')}<span>Nova tarefa</span></button></div>`}
-      ${concHtml}
-    </div>
-    <button type="button" class="trf-fab" data-act="fab" aria-label="Nova tarefa" title="Nova tarefa">${ic('plus', 'trf-fab-ic')}</button>
+    </section>
   </div>`;
 }

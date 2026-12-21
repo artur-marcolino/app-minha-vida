@@ -1,1 +1,110 @@
-/* KŌBŌ 98 · Tarefas (PcTarefas, MTarefas). */
+/* KŌBŌ 98 · Tarefas (PcTarefas, MTarefas).
+   Uma janela TAREFAS.TXT (.win) com a busca rápida, as seções (.sec) e as linhas (.row com .ck-wrap de caixinha).
+   PC: a janela enche a área útil e a lista rola dentro dela. Celular (≤ 760 px): janela de largura total, sem rolagem interna
+   (quem rola é o #main). Tudo com o prefixo .trf-raiz para não vazar para outras áreas. */
+
+.trf-raiz { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.trf-raiz .trf-win { flex: 1 1 auto; min-height: 0; min-width: 0; }
+
+/* barra de título: nome do arquivo à esquerda, ações e quadradinho à direita */
+.trf-raiz .trf-ttl {
+  margin: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; color: #FFF; letter-spacing: 0;
+}
+.trf-raiz .trf-bar-acoes { display: flex; align-items: center; gap: 6px; flex: none; }
+.trf-raiz .trf-tb-btn {
+  position: relative; width: 30px; min-width: 30px; height: 28px; min-height: 28px; padding: 0;
+  box-shadow: 2px 2px 0 #000;
+}
+/* alvo de toque de 44 px sem mudar o tamanho visual do botão */
+.trf-raiz .trf-tb-btn::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.trf-raiz .trf-tb-btn svg { width: 16px; height: 16px; }
+.trf-raiz .trf-tb-btn:active { box-shadow: none; }
+
+/* corpo da janela */
+.trf-raiz .trf-bd { flex: 1 1 auto; min-height: 0; overflow: hidden auto; padding: 14px 16px 16px; gap: 12px; }
+
+/* adicionar: campo afundado + botão azul, como na prancha */
+.trf-raiz .trf-qa { display: flex; flex-direction: row; align-items: stretch; gap: 8px; flex: none; margin: 0; min-width: 0; }
+.trf-raiz .trf-qa-in { flex: 1 1 auto; min-width: 0; width: auto; min-height: 36px; }
+.trf-raiz .trf-qa-ic { min-height: 36px; width: auto; min-width: 0; padding: 0 12px; flex: none; }
+.trf-raiz .trf-qa-ic > span { flex: none; white-space: nowrap; }
+.trf-raiz .trf-qa-ic svg { width: 16px; height: 16px; }
+.trf-raiz .trf-pilulas:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+
+/* corpo: as seções seguem umas às outras */
+.trf-raiz .trf-corpo { display: flex; flex-direction: column; gap: 18px; flex: none; min-width: 0; }
+.trf-raiz .trf-sec { display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+.trf-raiz .trf-sec-cab { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trf-raiz .trf-sec-cab > .sec { flex: 1 1 auto; min-width: 0; margin: 0; }
+.trf-raiz .trf-sec-ttl { margin: 0; }
+.trf-raiz .trf-sec-acao {
+  flex: none; background: none; border: 0; box-shadow: none; margin: 0; padding: 0 0 0 8px; min-height: 32px;
+  font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; cursor: pointer; white-space: nowrap;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.trf-raiz .trf-list { display: flex; flex-direction: column; min-width: 0; }
+.trf-raiz .trf-li { min-width: 0; }
+
+/* linha: caixinha, título e, à direita, data e prioridade */
+.trf-raiz .trf-row {
+  gap: 10px; min-height: 44px; padding: 4px 6px 4px 2px; border-bottom: 1px dotted #5A5A80;
+  align-items: center; animation: none;
+}
+.trf-raiz .trf-row .ck-wrap {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px -6px -10px;
+  flex: none; cursor: pointer;
+}
+.trf-raiz .trf-row .ck {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 1; cursor: pointer;
+}
+.trf-raiz .trf-row .ck-ui {
+  width: 20px; height: 20px; display: block; pointer-events: none; transform: none; transition: none; border-radius: 0;
+  background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80;
+}
+.trf-raiz .trf-row .ck-ui svg { display: none; }
+.trf-raiz .trf-row .ck:checked + .ck-ui { background: #2B2DFF; box-shadow: inset 0 0 0 3px #FFF; }
+.trf-raiz .trf-row .ck:focus-visible + .ck-ui { outline: 2px dashed #2B2DFF; outline-offset: 2px; }
+.trf-raiz .trf-row .ck-wrap:active .ck-ui { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+
+.trf-raiz .trf-main {
+  display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 0;
+  margin: 0; background: none; border: 0; text-align: left; text-decoration: none; color: #000; cursor: pointer; font: inherit;
+}
+.trf-raiz .trf-row-ttl {
+  flex: 1 1 auto; min-width: 0; font: 15px/1.3 'IBM Plex Mono', ui-monospace, monospace; color: #000;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.trf-raiz .trf-meta { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.trf-raiz .trf-sinal { font: 12px/1.2 'IBM Plex Mono', ui-monospace, monospace; color: #2B2DFF; white-space: nowrap; }
+.trf-raiz .trf-sinal.atraso { color: #000; background: #FFD84A; padding: 1px 4px; }
+.trf-raiz .trf-row.done .trf-row-ttl { text-decoration: line-through; color: #5A5A80; }
+.trf-raiz .trf-row.done .trf-sinal { color: #5A5A80; }
+.trf-raiz .trf-row.done .trf-tag { display: none; }
+@media (hover: hover) { .trf-raiz .trf-row:hover { background: #FFF; } }
+
+/* concluídas: recolhidas ou abertas, no mesmo ritmo das seções */
+.trf-raiz .trf-conc-sec { gap: 6px; }
+.trf-raiz .trf-conc-bar { display: flex; flex: none; }
+.trf-raiz .trf-conc-btn {
+  flex: 1 1 auto; min-width: 0; min-height: 32px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none;
+  display: flex; align-items: center; gap: 8px; color: #000; text-align: left; cursor: pointer;
+}
+.trf-raiz .trf-conc-btn > span { white-space: nowrap; }
+.trf-raiz .trf-conc-chev { width: 12px; height: 12px; flex: none; }
+.trf-raiz .trf-sub-ttl { margin: 6px 0 0; }
+
+/* vazio: texto curto e o botão de criar */
+.trf-raiz .hig-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 0; }
+.trf-raiz .hig-empty-ttl { margin: 0; font: 18px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #000; }
+.trf-raiz .hig-empty-sub { margin: 0; font-size: 13px; line-height: 1.5; color: #000; }
+
+@media (max-width: 760px) {
+  .trf-raiz .trf-win { flex: none; }
+  .trf-raiz .trf-bd { overflow: visible; padding: 12px 12px 14px; }
+  .trf-raiz .trf-qa-in { font-size: 16px; }
+  .trf-raiz .trf-row { min-height: 48px; }
+  .trf-raiz .trf-main { min-height: 48px; }
+  /* a busca do celular já está na barra de cima (casca): não repete aqui */
+  .trf-raiz .trf-tb-busca { display: none; }
+}
