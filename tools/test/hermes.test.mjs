@@ -313,6 +313,28 @@ test('custo equivalente na API: preço por modelo, cache mais barato, padrão do
   assert.equal(custoUSD('claude-opus-5-5', null), null);
 });
 
+test('histórico compactado: recupera a conversa inteira na ordem do Hermes, inclusive antes do cursor', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const id = 'api_123_abcdef';
+  DB.t.conv.set(id, { id, title: 'x', created: 1, updated: 1 });
+  const cursor = 'pagina+/=2';
+  const recente = { id: 20, role: 'user', content: 'e agora?' };
+  HERMES.fetch = async u => {
+    const q = new URL(u).searchParams;
+    if (q.get('include_compacted') !== 'true') return Response.json({ data: [recente] });
+    if (!q.has('before_cursor')) return Response.json({ data: [recente], pagination: { has_more: true, next_cursor: cursor } });
+    assert.equal(q.get('before_cursor'), cursor);
+    return Response.json({ data: [
+      { id: 19, role: 'user', content: 'início' }, { role: 'session_meta', content: 'interno' },
+      { role: 'tool', content: 'privado' }, { id: 2, role: 'assistant', content: 'resposta' },
+    ], pagination: { has_more: false } });
+  };
+  const r = await go('/api/hermes/conversas/' + id + '/mensagens');
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).mensagens.map(m => m.texto), ['início', 'resposta', 'e agora?']);
+});
+
 test('custo vai para a última resposta do turno certo', () => {
   const msgs = [
     { papel: 'dono', texto: 'oi' }, { papel: 'hermes', texto: 'passo' }, { papel: 'hermes', texto: 'Olá!' },

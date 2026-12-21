@@ -962,25 +962,33 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/mensagens$/);
   if (r && m === 'GET') {
     const c = await conversa(env, r[1]);
-    const hr = await hfetch(env, '/api/sessions/' + c.id + '/messages');
-    if (hr.status === 404) {
-      // a conversa foi apagada no próprio computador: tira da lista do app
-      await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
-      throw new HttpError(404, 'conversa_sumiu', 'Esta conversa não existe mais no Hermes e saiu da lista.');
-    }
-    if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
-    const h = await hr.json().catch(() => ({}));
-    const arquivos = env.ARQUIVOS ? await listarArquivos(env, c.id) : [];
-    const brutas = Array.isArray(h && h.data) ? h.data : [];
-    let titulo = c.title;
-    for (let i = brutas.length - 1; i >= 0; i--) {
-      const b = brutas[i];
-      if (b && b.role === 'assistant' && typeof b.content === 'string' && tituloDoTexto(b.content)) {
-        titulo = (await aplicarTitulo(env, c.id, b.content)) || titulo;
-        break;
+    // A visão ativa é só o contexto atual do modelo. A tela precisa também dos turnos compactados.
+    // Cada página já vem em ordem de exibição (os IDs podem mudar na compactação).
+    const base = '/api/sessions/' + c.id + '/messages?include_compacted=true&order=latest&limit=500&tool_preview_chars=1';
+    const paginas = [], vistos = new Set();
+    let cursor = '', tituloNovo = null;
+    for (;;) {
+      const hr = await hfetch(env, base + (cursor ? '&before_cursor=' + encodeURIComponent(cursor) : ''));
+      if (!cursor && hr.status === 404) {
+        // a conversa foi apagada no próprio computador: tira da lista do app
+        await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
+        throw new HttpError(404, 'conversa_sumiu', 'Esta conversa não existe mais no Hermes e saiu da lista.');
       }
+      if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
+      const h = await hr.json().catch(() => null);
+      if (!Array.isArray(h?.data)) throw new HttpError(502, 'hermes_error', 'Não foi possível ler o histórico.');
+      if (!tituloNovo) tituloNovo = h.data.findLast(b => b?.role === 'assistant' && typeof b.content === 'string' && tituloDoTexto(b.content))?.content;
+      paginas.push(limparMensagens(h.data));
+      if (!h.pagination?.has_more) break;
+      cursor = h.pagination.next_cursor;
+      if (typeof cursor !== 'string' || !cursor || vistos.has(cursor) || paginas.length >= 32) {
+        throw new HttpError(502, 'historico_incompleto', 'Não foi possível carregar todo o histórico.');
+      }
+      vistos.add(cursor);
     }
-    const mensagens = limparMensagens(brutas);
+    const mensagens = paginas.reverse().flat();
+    const arquivos = env.ARQUIVOS ? await listarArquivos(env, c.id) : [];
+    const titulo = (tituloNovo && await aplicarTitulo(env, c.id, tituloNovo)) || c.title;
     await completarUso(env, c.id);
     const custoTotal = anexarCustos(mensagens, await custosDaConversa(env, c.id));
     return json({ conversa: { id: c.id, titulo }, mensagens, arquivos, custoTotal });
