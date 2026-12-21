@@ -1,8 +1,9 @@
 // Estela · página Finanças (vidro). Telas Mês e Investimentos, folhas de opções e categorias.
 import { MV } from '../api.js';
-import { $, brl, daysTo, esc, fdate, HIDE, MES, parse, rel, today, TRANSF, ym } from './base.js';
+import { $, brl, daysTo, esc, HIDE, MES, parse, rel, today, TRANSF, ym } from './base.js';
 import { ic, S, ui } from './identidade.js';
-import { B, Pb, pSync } from './banco.js';
+import { px } from './k98-icones.js';
+import { B, bankTotals, nextDue, Pb, pSync, relTime } from './banco.js';
 import {
   bankAlertsHtml,
   cardDueItems,
@@ -12,7 +13,7 @@ import {
   openInv,
   openPatrimonioSheet,
 } from './investimentos.js';
-import { billDue, ckBox, go, monthTx, pendBills, route, sums, up1 } from './ajudantes.js';
+import { billDue, ckBox, go, hasEx, monthTx, pendBills, route, sums, up1 } from './ajudantes.js';
 import { closeLayer, importDlg, openForm, popHist, pushHist, sheet } from './dialogos.js';
 import { render } from './zzz.js';
 import { ACOES } from './acoes.js';
@@ -23,11 +24,6 @@ let finInvPer = '6m';
 const finSvg = (body, cls = 'fin-ic') =>
   `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 
-const IC_MAIS = finSvg(
-  '<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
-);
-const IC_LEFT = finSvg('<path d="M14.5 6.5L9 12l5.5 5.5"/>');
-const IC_RIGHT = finSvg('<path d="M9.5 6.5L15 12l-5.5 5.5"/>');
 const IC_PIZZA = finSvg('<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/>');
 
 const CAT_PATHS = {
@@ -377,36 +373,64 @@ function buildSparkSvg(pts, ariaLabel) {
   </svg>`;
 }
 
+/* ---------- molduras KŌBŌ 98 (janelas, topo) ---------- */
+const abasFin = ativa => `<div class="tabbar fin-tabs" role="tablist" aria-label="Visão de Finanças">
+    <button type="button" class="tab${ativa === 'mes' ? ' on' : ''}" role="tab" aria-selected="${ativa === 'mes'}" data-act="finvisao" data-v="mes">Mês</button>
+    <button type="button" class="tab${ativa === 'inv' ? ' on' : ''}" role="tab" aria-selected="${ativa === 'inv'}" data-act="finvisao" data-v="inv">Investimentos</button>
+  </div>`;
+
+const olhoFin = () => {
+  const rot = HIDE ? 'Mostrar valores' : 'Ocultar valores';
+  return `<button type="button" class="btn sq fin-tb-btn${HIDE ? ' on' : ''}" data-act="hidev" aria-pressed="${HIDE}" aria-label="${rot}" title="${rot}">${ic(HIDE ? 'eyeoff' : 'eye')}</button>`;
+};
+
+const topoFin = (ativa, mesHtml, maisAct, maisLbl) => `<header class="fin-topo">
+    <h1 class="fin-ttl">Finanças</h1>
+    ${abasFin(ativa)}
+    ${mesHtml}
+    <div class="fin-top-acoes">${olhoFin()}<button type="button" class="btn sq fin-tb-btn" data-act="${maisAct}" aria-label="${maisLbl}" title="${maisLbl}">${px('dots', 16)}</button></div>
+  </header>`;
+
+const mesSeletorFin = mesLbl => `<div class="fin-mes-seletor" role="group" aria-label="Mês selecionado">
+    <button type="button" class="btn sq" data-act="fin" data-n="-1" aria-label="Mês anterior">${px('left', 16)}</button>
+    <span class="dg fin-mes-nome">${esc(mesLbl)}</span>
+    <button type="button" class="btn sq" data-act="fin" data-n="1" aria-label="Próximo mês">${px('left', 16, 'px-dir')}</button>
+  </div>`;
+
+const winFin = (titulo, corpo, { cls = '', rodape = '' } = {}) => `<section class="win${cls ? ' ' + cls : ''}" aria-label="${esc(titulo)}">
+    <div class="bar"><span>${esc(titulo)}</span><span class="wb" aria-hidden="true"></span></div>
+    <div class="bd">${corpo}</div>${rodape ? `
+    <div class="status">${rodape}</div>` : ''}
+  </section>`;
+
+/* ---------- aba Investimentos ---------- */
 function renderInvestimentos() {
   const spark = invSparkData(finInvPer);
   const items = invListItems(finInvPer);
-  const eyeBtn = `<button type="button" class="fin-tb-btn${HIDE ? ' is-on' : ''}" data-act="hidev" aria-pressed="${HIDE}" aria-label="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}" title="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}">${ic(HIDE ? 'eyeoff' : 'eye', 'fin-ic')}</button>`;
+  const avisos = bankAlertsHtml();
 
   let corpo = '';
   if (!items.length) {
     const syncBtn = spark.hasBank
-      ? `<button type="button" class="fin-vazio-btn" data-act="psync"${spark.syncing ? ' disabled' : ''}>${ic('sync', 'fin-ic fin-ic-18')}<span>${spark.syncing ? 'Sincronizando…' : 'Sincronizar banco'}</span></button>`
+      ? `<button type="button" class="btn pri" data-act="psync"${spark.syncing ? ' disabled' : ''}>${ic('sync')}<span>${spark.syncing ? 'Sincronizando…' : 'Sincronizar banco'}</span></button>`
       : '';
     const accBtn = B.acc.length
-      ? `<button type="button" class="fin-vazio-btn" data-act="finbanco">${ic('bank', 'fin-ic fin-ic-18')}<span>Ver contas e patrimônio</span></button>`
+      ? `<button type="button" class="btn" data-act="finbanco">${ic('bank')}<span>Ver contas e patrimônio</span></button>`
       : '';
-    corpo = `
-      ${bankAlertsHtml()}
-      <section class="fin-inv-vazio" aria-label="Sem investimentos">
-        <p class="fin-inv-vazio-ttl">Nenhum investimento listado</p>
-        <p class="fin-inv-vazio-sub">Suas posições e previsões aparecem automaticamente quando o banco ou corretora está sincronizado pela Pluggy.</p>
-        ${(syncBtn || accBtn) ? `<div class="fin-inv-vazio-acoes">${syncBtn}${accBtn}</div>` : ''}
-      </section>`;
+    corpo = `${avisos}
+      ${winFin('INVESTIMENTOS.DAT', `<p class="fin-vazio-ttl">Nenhum investimento listado</p>
+        <p class="fin-sub">Suas posições e previsões aparecem automaticamente quando o banco ou corretora está sincronizado pela Pluggy.</p>
+        ${(syncBtn || accBtn) ? `<div class="fin-acoes">${syncBtn}${accBtn}</div>` : ''}`)}`;
   } else {
     let deltaHtml = '';
     if (HIDE) {
-      deltaHtml = `<p class="fin-inv-delta oculto num">R$ ••••• <span class="fin-inv-delta-per">${esc(spark.periodLabel)}</span></p>`;
+      deltaHtml = `<p class="fin-inv-delta"><span class="money">R$ •••••</span> <span class="fin-sub">${esc(spark.periodLabel)}</span></p>`;
     } else if (spark.deltaVal != null) {
       const neg = spark.deltaVal < 0;
       const sign = neg ? '−' : '+';
       const pctTxt = spark.deltaPct != null ? ` (${fmtPct1(spark.deltaPct)})` : '';
       const sufixo = spark.isProj ? `${spark.periodLabel} · previsão` : spark.periodLabel;
-      deltaHtml = `<p class="fin-inv-delta num${neg ? ' neg' : ''}">${sign} ${brl(Math.abs(spark.deltaVal))}${pctTxt} <span class="fin-inv-delta-per">${esc(sufixo)}</span></p>`;
+      deltaHtml = `<p class="fin-inv-delta"><span class="money">${sign} ${brl(Math.abs(spark.deltaVal))}${pctTxt}</span> <span class="fin-sub">${esc(sufixo)}</span></p>`;
     }
 
     const sparkLabel = HIDE
@@ -417,26 +441,21 @@ function renderInvestimentos() {
 
     const perBtns = [['1m', '1M'], ['6m', '6M'], ['1a', '1A']].map(([k, lb]) => {
       const on = finInvPer === k;
-      return `<button type="button" class="fin-seg-op${on ? ' ativo' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="fininvper" data-v="${k}">${lb}</button>`;
+      return `<button type="button" class="chip${on ? ' on' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="fininvper" data-v="${k}">${lb}</button>`;
     }).join('');
 
     const posRows = items.map(x => {
-      let varHtml = '';
-      if (x.varPct != null) {
-        if (HIDE) {
-          varHtml = '<span class="fin-pos-var fin-pos-var-oculto">•••</span>';
-        } else {
-          varHtml = `<span class="fin-pos-var ${x.varPct < 0 ? 'fin-pos-var-neg' : 'fin-pos-var-pos'}">${fmtPct1(x.varPct)}</span>`;
-        }
-      }
+      const varHtml = x.varPct != null
+        ? `<span class="money fin-pos-var">${fmtPct1(x.varPct)}</span>`
+        : '';
       return `<li class="fin-pos-li">
-        <button type="button" class="fin-pos-item" data-act="inv" data-id="${esc(x.id)}">
+        <button type="button" class="row fin-pos-item" data-act="inv" data-id="${esc(x.id)}">
           <span class="fin-pos-info">
-            <span class="fin-pos-nome">${esc(x.nome)}</span>
-            ${x.subTxt ? `<span class="fin-pos-tipo num">${esc(x.subTxt)}</span>` : ''}
+            <span class="t1 b5 fin-pos-nome">${esc(x.nome)}</span>
+            ${x.subTxt ? `<span class="t1 fin-sub">${esc(x.subTxt)}</span>` : ''}
           </span>
-          <span class="fin-pos-nums num">
-            <span class="fin-pos-val">${brl(x.valor)}</span>
+          <span class="fin-pos-nums">
+            <span class="money fin-pos-val">${brl(x.valor)}</span>
             ${varHtml}
           </span>
         </button>
@@ -445,39 +464,32 @@ function renderInvestimentos() {
 
     const rodape = ['Valores líquidos de IR', spark.updatedTxt].filter(Boolean).join(' · ');
 
-    corpo = `
-      ${bankAlertsHtml()}
-      <section class="fin-inv-hero" aria-label="Total investido">
-        <span class="fin-inv-rotulo">Total investido</span>
-        <p class="fin-inv-total num${HIDE ? ' oculto' : ''}">${brl(spark.tot)}</p>
+    const carteira = `<div class="fin-hero">
+        <span class="fin-rot">Total investido</span>
+        <span class="knum money">${brl(spark.tot)}</span>
         ${deltaHtml}
-      </section>
-      <section class="fin-spark-caixa" aria-label="Evolução da carteira">
+      </div>
+      <div class="fin-spark-caixa">
         <button type="button" class="fin-spark-btn" data-act="inv" data-id="*" aria-label="Abrir previsão detalhada da carteira">
           ${buildSparkSvg(spark.pts, sparkLabel)}
         </button>
-        <div class="fin-seg fin-seg-3 num" role="radiogroup" aria-label="Período de evolução">${perBtns}</div>
-      </section>
-      <section class="fin-pos-sec" aria-label="Posições">
-        <h2 class="fin-sec-rotulo">Posições</h2>
-        <ul class="fin-pos-lista">${posRows}</ul>
-      </section>
-      <p class="fin-inv-rodape num">${esc(rodape)}</p>`;
+        <div class="fin-chips" role="radiogroup" aria-label="Período de evolução">${perBtns}</div>
+      </div>`;
+
+    corpo = `${avisos}
+      <div class="fin-grade">
+        ${winFin('PATRIMONIO.DAT · investimentos', carteira, { cls: 'fin-largo', rodape: esc(rodape) })}
+        ${winFin('APLICACOES.CSV · posições', `<ul class="fin-pos-lista">${posRows}</ul>`, { cls: 'fin-largo', rodape: 'Toque numa aplicação para ver imposto, liquidez e previsão' })}
+      </div>`;
   }
 
-  return `<div class="wrap pg-financas${HIDE ? ' is-hidden' : ''}" data-visao="inv">
-    <header class="fin-topo-sub">
-      <button type="button" class="fin-tb-ico" data-act="finvisao" data-v="mes" aria-label="Voltar para Finanças">${IC_LEFT}</button>
-      <h1 class="fin-ttl">Investimentos</h1>
-      <div class="fin-top-acoes">
-        ${eyeBtn}
-        <button type="button" class="fin-tb-btn" data-act="fininvmais" aria-label="Mais opções de investimentos" title="Mais opções">${IC_MAIS}</button>
-      </div>
-    </header>
-    <div class="fin-inv-corpo">${corpo}</div>
+  return `<div class="wrap pg-financas${HIDE ? ' k-olho' : ''}" data-visao="inv">
+    ${topoFin('inv', '', 'fininvmais', 'Mais opções de investimentos')}
+    ${corpo}
   </div>`;
 }
 
+/* ---------- aba Mês ---------- */
 export function vFinancas() {
   if (finView === 'inv') return renderInvestimentos();
 
@@ -488,34 +500,16 @@ export function vFinancas() {
   const pend = pendBills(m);
   const paid = S.bills.filter(b => b.paid?.[m]).sort((a, b) => billDue(a, m).localeCompare(billDue(b, m)));
   const shown = ui.txAll ? txs : txs.slice(0, 8);
-  const t = today();
-  const curY = parse(t).getFullYear();
-
-  const byDay = [];
-  for (const x of shown) {
-    let g = byDay[byDay.length - 1];
-    if (!g || g.date !== x.date) byDay.push((g = { date: x.date, items: [] }));
-    g.items.push(x);
-  }
-
-  const dayLbl = iso => {
-    const r = rel(iso);
-    const fd = fdate(iso);
-    if (r === 'hoje') return `Hoje · ${fd}`;
-    if (r === 'ontem') return `Ontem · ${fd}`;
-    const d = parse(iso);
-    return d.getFullYear() !== curY ? `${fd} ${d.getFullYear()}` : fd;
-  };
 
   const dueInfo = iso => {
-    if (!iso) return { txt: '', late: false };
+    if (!iso) return { txt: '', late: false, soon: false };
     const dd = parse(iso);
     const dia = `Dia ${dd.getDate()}`;
     const dt = daysTo(iso);
-    if (dt < 0) return { txt: `${dia} · atrasada`, late: true };
-    if (dt === 0) return { txt: `${dia} · hoje`, late: false };
-    if (dt === 1) return { txt: `${dia} · amanhã`, late: false };
-    return { txt: dia, late: false };
+    if (dt < 0) return { txt: `${dia} · atrasada`, late: true, soon: false };
+    if (dt === 0) return { txt: `${dia} · hoje`, late: false, soon: true };
+    if (dt === 1) return { txt: `${dia} · amanhã`, late: false, soon: true };
+    return { txt: dia, late: false, soon: false };
   };
 
   const aPagar = [
@@ -527,33 +521,36 @@ export function vFinancas() {
     || (a.kind === 'bill' ? -1 : 1) - (b.kind === 'bill' ? -1 : 1)
   );
 
+  // dia de vencimento: etiqueta amarela quando vence logo (hoje, amanhã) ou já atrasou
+  const diaHtml = dInfo => {
+    if (!dInfo.txt) return '';
+    return dInfo.late || dInfo.soon
+      ? `<span class="tag am">${esc(dInfo.txt)}</span>`
+      : `<span class="fin-vencer-dia">${esc(dInfo.txt)}</span>`;
+  };
+
   const aPagarHtml = aPagar.length
     ? `<ul class="fin-lista">${aPagar.map(it => {
         const dInfo = dueInfo(it.due);
         if (it.kind === 'card') {
-          const inner = `<span class="fin-vencer-ic" aria-hidden="true">${ic('card', 'fin-ic fin-ic-18')}</span>
-            <span class="fin-vencer-info">
-              <span class="fin-vencer-nome">${esc(it.label)}</span>
-              ${dInfo.txt ? `<span class="fin-vencer-dia num">${esc(dInfo.txt)}</span>` : ''}
-            </span>
-            <span class="fin-vencer-val num">${brl(it.card.saldo)}</span>`;
-          return `<li class="fin-vencer-item fin-vencer-card${dInfo.late ? ' atrasada' : ''}">
-            <button type="button" class="fin-vencer-btn" data-act="finfaturas">${inner}</button>
+          return `<li class="row fin-vencer-item fin-vencer-card${dInfo.late ? ' atrasada' : ''}">
+            <span class="fin-vencer-sp" aria-hidden="true"></span>
+            <button type="button" class="fin-vencer-btn" data-act="finfaturas">
+              <span class="fin-vencer-info"><span class="fin-vencer-nome">${esc(it.label)}</span>${diaHtml(dInfo)}</span>
+              <span class="money fin-vencer-val">${brl(it.card.saldo)}</span>
+            </button>
           </li>`;
         }
         const b = it.bill;
-        return `<li class="fin-vencer-item${dInfo.late ? ' atrasada' : ''}">
+        return `<li class="row fin-vencer-item${dInfo.late ? ' atrasada' : ''}">
           ${ckBox({ act: 'bpay', id: b.id, checked: false, label: `Marcar ${b.name} como paga`, extra: ` data-m="${esc(m)}"` })}
           <button type="button" class="fin-vencer-btn" data-act="edit" data-mod="bills" data-id="${esc(b.id)}">
-            <span class="fin-vencer-info">
-              <span class="fin-vencer-nome">${esc(b.name)}</span>
-              ${dInfo.txt ? `<span class="fin-vencer-dia num">${esc(dInfo.txt)}</span>` : ''}
-            </span>
-            <span class="fin-vencer-val num">${brl(b.amount)}</span>
+            <span class="fin-vencer-info"><span class="fin-vencer-nome">${esc(b.name)}</span>${diaHtml(dInfo)}</span>
+            <span class="money fin-vencer-val">${brl(b.amount)}</span>
           </button>
         </li>`;
       }).join('')}</ul>`
-    : `<div class="hig-empty hig-empty-compact"><p class="fin-vazio">Nenhuma conta a vencer neste mês.</p><button type="button" class="btn sm hig-empty-cta" data-act="finconta">${ic('plus')}<span>Nova conta fixa</span></button></div>`;
+    : `<p class="fin-vazio">Nenhuma conta a vencer neste mês.</p><button type="button" class="btn fin-acao" data-act="finconta">${px('plus', 16)}<span>Nova conta fixa</span></button>`;
 
   const pagasHtml = paid.length
     ? `<button type="button" class="fin-pagas-btn" data-act="finpagas" aria-expanded="${ui.finPagas ? 'true' : 'false'}">
@@ -561,101 +558,142 @@ export function vFinancas() {
         ${ic('down', 'fin-pagas-chev')}
       </button>${ui.finPagas ? `<ul class="fin-lista fin-pagas-lista">${paid.map(b => {
         const dd = parse(billDue(b, m));
-        return `<li class="fin-vencer-item is-done">
+        return `<li class="row fin-vencer-item is-done">
           ${ckBox({ act: 'bpay', id: b.id, checked: true, label: `Desmarcar ${b.name} como paga`, extra: ` data-m="${esc(m)}"` })}
           <button type="button" class="fin-vencer-btn" data-act="edit" data-mod="bills" data-id="${esc(b.id)}">
-            <span class="fin-vencer-info">
-              <span class="fin-vencer-nome">${esc(b.name)}</span>
-              <span class="fin-vencer-dia num">Dia ${dd.getDate()} · paga</span>
-            </span>
-            <span class="fin-vencer-val num">${brl(b.amount)}</span>
+            <span class="fin-vencer-info"><span class="fin-vencer-nome">${esc(b.name)}</span><span class="fin-vencer-dia">Dia ${dd.getDate()} · paga</span></span>
+            <span class="money fin-vencer-val">${brl(b.amount)}</span>
           </button>
         </li>`;
       }).join('')}</ul>` : ''}`
     : '';
 
-  const txHtml = byDay.length
-    ? byDay.map(g => `<div class="fin-dia-grupo">
-        <p class="fin-dia-rotulo num">${esc(dayLbl(g.date))}</p>
-        <ul class="fin-lista">${g.items.map(x => {
-          const tf = x.cat === TRANSF;
-          const isIn = !tf && x.type === 'in';
-          const vTxt = HIDE ? brl(x.amount) : `${tf ? '↔' : isIn ? '+' : '−'} ${brl(x.amount)}`;
-          const sub = [x.cat || 'Outros', x.bank || ''].filter(Boolean).join(' · ');
-          return `<li class="fin-tx-li">
-            <button type="button" class="fin-tx-item${isIn ? ' entrada' : ''}${tf ? ' transf' : ''}" data-act="edit" data-mod="tx" data-id="${esc(x.id)}">
-              <span class="fin-cat-circ" aria-hidden="true">${catIcon(x.cat)}</span>
-              <span class="fin-tx-info">
-                <span class="fin-tx-desc">${esc(x.desc)}</span>
-                <span class="fin-tx-cat">${esc(sub)}</span>
-              </span>
-              <span class="fin-tx-val num">${vTxt}</span>
-            </button>
-          </li>`;
-        }).join('')}</ul>
-      </div>`).join('')
-    : `<div class="hig-empty hig-empty-compact"><p class="fin-vazio">Nenhum lançamento neste mês.</p><button type="button" class="btn sm pri hig-empty-cta" data-act="new" data-mod="tx">${ic('plus')}<span>Novo lançamento</span></button></div>`;
+  const linhasTx = shown.map(x => {
+    const tf = x.cat === TRANSF;
+    const isIn = !tf && x.type === 'in';
+    const vTxt = HIDE ? brl(x.amount) : `${tf ? '↔' : isIn ? '+' : '−'} ${brl(x.amount)}`;
+    const cat = x.cat || 'Outros';
+    const conta = x.bank || 'manual';
+    const dia = `${x.date.slice(8, 10)}/${x.date.slice(5, 7)}`;
+    return `<tr>
+        <td class="fin-c-data">${dia}</td>
+        <td><button type="button" class="fin-tx-item${isIn ? ' entrada' : ''}${tf ? ' transf' : ''}" data-act="edit" data-mod="tx" data-id="${esc(x.id)}">
+          <span class="fin-tx-desc">${esc(x.desc)}</span>
+          <span class="fin-tx-sub">${esc(cat)} · ${esc(conta)}</span>
+        </button></td>
+        <td class="fin-c-cat"><span class="tag">${esc(cat)}</span></td>
+        <td class="fin-c-conta">${esc(conta)}</td>
+        <td class="fin-c-val"><span class="money">${vTxt}</span></td>
+      </tr>`;
+  }).join('');
 
-  const fluxoTot = s.i + s.o;
-  const entPct = HIDE || fluxoTot <= 0 ? 0 : (s.i / fluxoTot) * 100;
-  const saiPct = HIDE || fluxoTot <= 0 ? 0 : (s.o / fluxoTot) * 100;
-  const propBarHtml = HIDE || fluxoTot <= 0
-    ? '<span class="fin-prop-vazio"></span>'
-    : `${entPct > 0 ? `<span class="fin-prop-ent" style="--p:${entPct.toFixed(1)}%"></span>` : ''}${saiPct > 0 ? `<span class="fin-prop-sai" style="--p:${saiPct.toFixed(1)}%"></span>` : ''}`;
+  const txHtml = shown.length
+    ? `<table class="tbl fin-tbl" aria-label="Lançamentos do mês">
+        <thead><tr><th scope="col" class="fin-c-data">Data</th><th scope="col">Descrição</th><th scope="col" class="fin-c-cat">Categoria</th><th scope="col" class="fin-c-conta">Conta</th><th scope="col" class="fin-c-val">Valor</th></tr></thead>
+        <tbody>${linhasTx}</tbody>
+      </table>`
+    : `<p class="fin-vazio">Nenhum lançamento neste mês.</p><button type="button" class="btn pri" data-act="new" data-mod="tx">${px('plus', 16)}<span>Novo lançamento</span></button>`;
 
-  const mesLbl = `${up1(MES[mo - 1])}${y !== curY ? ' ' + y : ''}`;
-  requestAnimationFrame(() => bindBarCharts($('#main')));
+  const cats = monthCategories(m);
+  const catTot = cats.reduce((a, [, v]) => a + v, 0);
+  const maxFlux = Math.max(s.i, s.o, 1);
+  const wEnt = HIDE ? 0 : (s.i / maxFlux) * 100;
+  const wSai = HIDE ? 0 : (s.o / maxFlux) * 100;
+  const catHtml = cats.length
+    ? cats.map(([c, v], i) => {
+        const pct = catTot > 0 ? Math.round((v / catTot) * 100) : 0;
+        return `<div class="fin-cat-row">
+          <span class="fin-cat-nome">${esc(c)}</span>
+          <div class="pbar fin-cat-barra" role="img" aria-label="${esc(c)}: ${pct}% dos gastos"><div class="fill" style="width:${HIDE ? 0 : pct}%;--d:${200 + i * 60}ms"></div></div>
+          <span class="money fin-cat-pct">${pct}%</span>
+          <span class="money fin-cat-val">${brl(v)}</span>
+        </div>`;
+      }).join('')
+    : '<p class="fin-vazio">Nenhuma saída registrada neste mês.</p>';
 
-  return `<div class="wrap pg-financas${HIDE ? ' is-hidden' : ''}" data-visao="mes">
-    <header class="fin-topo">
-      <h1 class="fin-ttl">Finanças</h1>
-      <div class="fin-top-acoes">
-        <button type="button" class="fin-tb-btn${HIDE ? ' is-on' : ''}" data-act="hidev" aria-pressed="${HIDE}" aria-label="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}" title="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}">${ic(HIDE ? 'eyeoff' : 'eye', 'fin-ic')}</button>
-        <button type="button" class="fin-tb-btn" data-act="finmais" aria-label="Mais opções" title="Mais opções">${IC_MAIS}</button>
+  const resumoCorpo = `<div class="fin-res-topo">
+      <div class="fin-saldo">
+        <span class="fin-rot">Saldo do mês</span>
+        <span class="knum money${!HIDE && s.b < 0 ? ' neg' : ''}">${brl(s.b)}</span>
       </div>
-    </header>
-    <div class="fin-corpo">
-      <div class="fin-visao-wrap">
-        <div class="fin-seg fin-seg-2" role="tablist" aria-label="Visão de Finanças">
-          <button type="button" class="fin-seg-op ativo" role="tab" aria-selected="true" data-act="finvisao" data-v="mes">Mês</button>
-          <button type="button" class="fin-seg-op" role="tab" aria-selected="false" data-act="finvisao" data-v="inv">Investimentos</button>
-        </div>
-        <button type="button" class="fin-fab" data-act="fab" aria-label="Novo lançamento" title="Novo lançamento">${ic('plus', 'fin-fab-ic')}</button>
+      <div class="fin-fluxo">
+        <span class="fin-rot">Entradas <b class="money">${brl(s.i)}</b></span>
+        <div class="pbar" role="img" aria-label="Entradas do mês"><div class="fill" style="width:${wEnt.toFixed(1)}%"></div></div>
       </div>
-      ${bankAlertsHtml()}
-      <div class="fin-mes-seletor" role="group" aria-label="Mês selecionado">
-        <button type="button" class="fin-mes-seta" data-act="fin" data-n="-1" aria-label="Mês anterior">${IC_LEFT}</button>
-        <span class="fin-mes-nome">${esc(mesLbl)}</span>
-        <button type="button" class="fin-mes-seta" data-act="fin" data-n="1" aria-label="Próximo mês">${IC_RIGHT}</button>
+      <div class="fin-fluxo">
+        <span class="fin-rot">Saídas <b class="money">${brl(s.o)}</b></span>
+        <div class="pbar" role="img" aria-label="Saídas do mês"><div class="fill gy" style="width:${wSai.toFixed(1)}%"></div></div>
       </div>
-      <section class="fin-saldo-bloco" aria-label="Saldo do mês">
-        <span class="fin-saldo-rotulo">Saldo do mês</span>
-        <p class="fin-saldo-valor num${!HIDE && s.b < 0 ? ' neg' : ''}${HIDE ? ' oculto' : ''}">${brl(s.b)}</p>
-        <div class="fin-prop-barra${HIDE ? ' oculta' : ''}" aria-hidden="true">${propBarHtml}</div>
-        <div class="fin-prop-legenda">
-          <span class="fin-prop-it">
-            <span class="fin-prop-ponto fin-prop-ponto-ent" aria-hidden="true"></span>
-            <span class="fin-prop-k">Entradas</span>
-            <span class="fin-prop-v fin-prop-v-ent num">${brl(s.i)}</span>
-          </span>
-          <span class="fin-prop-it">
-            <span class="fin-prop-ponto fin-prop-ponto-sai" aria-hidden="true"></span>
-            <span class="fin-prop-k">Saídas</span>
-            <span class="fin-prop-v num">${brl(s.o)}</span>
-          </span>
-        </div>
-      </section>
-      ${monthCategories(m).length ? `<details class="fin-sec hig-chart-det" id="fin-chart-det"><summary class="hig-chart-sum"><span>Gastos por categoria</span>${ic('down', 'fin-pagas-chev')}</summary><div class="hig-chart-det-body">${finGastosChartHTML(m)}</div></details>` : ''}
-      <section class="fin-sec" aria-label="A vencer">
-        <h2 class="fin-sec-rotulo">A vencer</h2>
-        ${aPagarHtml}
-        ${pagasHtml}
-      </section>
-      <section class="fin-sec" aria-label="Lançamentos">
-        <h2 class="fin-sec-rotulo">Lançamentos</h2>
-        ${txHtml}
-        ${txs.length > shown.length ? '<button type="button" class="fin-link-row" data-act="txall">Ver todos</button>' : ''}
-      </section>
+    </div>
+    <div class="sec">Gastos por categoria</div>
+    <div class="fin-cats">${catHtml}</div>`;
+
+  const resumoRodape = `<span>Transferências ficam fora dos totais</span>${hasEx() ? '<span class="tag fin-ex">Valores de exemplo</span>' : ''}`;
+
+  // contas com banco ligado: saldo em conta, faturas e sincronizar
+  let bancoWin = '';
+  if (B.acc.length) {
+    const tb = bankTotals();
+    const bancoAt = Math.max(0, ...B.con.map(c => Date.parse(c.atualizadoEm) || 0)) || B.at || 0;
+    const r = bancoAt ? relTime(bancoAt) : '';
+    const info = Pb.st === 'err'
+      ? (Pb.msg || 'Não consegui falar com o servidor da Pluggy agora.')
+      : B.err
+        ? `A última busca no banco falhou: ${B.err}`
+        : bancoAt
+          ? `Banco atualizado ${/^\d/.test(r) ? 'em ' + r : r}`
+          : 'Conecte seu banco pela Pluggy para o saldo entrar sozinho.';
+    const linhasBanco = B.acc.map(a => {
+      if (a.tipo === 'cartao') {
+        const ve = nextDue(a.vencimento);
+        const val = a.saldo == null ? '—' : (+a.saldo > 0 ? '− ' : '') + brl(a.saldo);
+        return `<li class="row fin-vencer-item">
+          <span class="fin-vencer-sp" aria-hidden="true"></span>
+          <span class="fin-vencer-info"><span class="fin-vencer-nome">Fatura atual · ${esc(a.nome)}${a.final ? ' · final ' + esc(a.final) : ''}</span><span class="fin-vencer-dia">${ve ? 'vence ' + esc(rel(ve)) : 'cartão'}</span></span>
+          <span class="money fin-vencer-val">${val}</span>
+        </li>`;
+      }
+      return `<li class="row fin-vencer-item">
+        <span class="fin-vencer-sp" aria-hidden="true"></span>
+        <span class="fin-vencer-info"><span class="fin-vencer-nome">${esc(a.nome)}${a.final ? ' · final ' + esc(a.final) : ''}</span><span class="fin-vencer-dia">Saldo em conta</span></span>
+        <span class="money fin-vencer-val">${a.saldo != null ? brl(a.saldo) : '—'}</span>
+      </li>`;
+    }).join('');
+    const bancoAcoes = [
+      (MV.me() || {}).bank ? `<button type="button" class="btn pri" data-act="psync"${Pb.st === 'sync' ? ' disabled' : ''}>${ic('sync')}<span>${Pb.st === 'sync' ? 'Sincronizando…' : 'Sincronizar'}</span></button>` : '',
+      B.acc.some(a => a.tipo === 'cartao') ? '<button type="button" class="btn" data-act="finfaturas">Faturas anteriores</button>' : '',
+    ].join('');
+    bancoWin = winFin('BANCO.DAT · Open Finance', `<div class="fin-hero">
+        <span class="fin-rot">Patrimônio líquido</span>
+        <span class="knum money${!HIDE && tb.p < 0 ? ' neg' : ''}">${brl(tb.p)}</span>
+      </div>
+      <ul class="fin-lista">${linhasBanco}</ul>
+      ${bancoAcoes ? `<div class="fin-acoes">${bancoAcoes}</div>` : ''}`, { rodape: `<span>${esc(info)}</span>` });
+  }
+
+  const contasWin = winFin('CONTAS.FIX · contas fixas', `<div class="sec">A vencer</div>
+      ${aPagarHtml}
+      ${pagasHtml}`, {
+    cls: B.acc.length ? '' : 'fin-largo',
+    rodape: '<span>Marcar como paga cria o lançamento</span>',
+  });
+
+  const lancCorpo = `<div class="fin-lanc-topo">
+      <button type="button" class="btn" data-act="finimp">${px('import', 16)}<span>Importar extrato</span></button>
+    </div>
+    ${txHtml}
+    ${txs.length > shown.length ? '<div class="fin-lanc-mais"><button type="button" class="btn" data-act="txall">Ver todos</button></div>' : ''}`;
+
+  const mesLbl = `${up1(MES[mo - 1])} ${y}`;
+
+  return `<div class="wrap pg-financas${HIDE ? ' k-olho' : ''}" data-visao="mes">
+    ${topoFin('mes', mesSeletorFin(mesLbl), 'finmais', 'Mais opções')}
+    ${bankAlertsHtml()}
+    <div class="fin-grade">
+      ${winFin(`RESUMO.DAT · ${MES[mo - 1]}`, resumoCorpo, { cls: 'fin-largo', rodape: resumoRodape })}
+      ${contasWin}
+      ${bancoWin}
+      ${winFin('LANCAMENTOS.CSV', lancCorpo, { cls: 'fin-largo' })}
     </div>
   </div>`;
 }
