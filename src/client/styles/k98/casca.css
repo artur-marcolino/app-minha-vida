@@ -47,11 +47,11 @@ body.k98 { overflow: hidden; }
 .k-doca-ctl { gap: 8px; border-top: 0; padding: 8px 8px 6px; }
 .k-doca-modelo { max-width: 220px; overflow: hidden; }
 /* o chip do modelo vem pronto de hermes.js (hm-barra-chip): aqui só perde a cara antiga */
-.k98 .k-doca-modelo .hm-barra-chip { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0; box-shadow: none; color: inherit; font: inherit; text-transform: uppercase; min-width: 0; height: auto; }
-.k98 .k-doca-modelo :is(.hm-chip-mod, .hm-chip-esf, .hm-chip-perm-lb) { color: inherit; font: inherit; background: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.k98 .k-doca-modelo .hm-chip-esf::before { content: '· '; }
-.k98 .k-doca-modelo .hm-chip-perm { display: inline-flex; align-items: center; gap: 4px; background: none; color: inherit; padding: 0; }
-.k98 .k-doca-modelo .hm-chip-perm.is-yolo { color: #FF2E88; }
+.k98 :is(.k-doca-modelo, .hj-chip) .hm-barra-chip { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0; box-shadow: none; color: inherit; font: inherit; text-transform: uppercase; min-width: 0; height: auto; }
+.k98 :is(.k-doca-modelo, .hj-chip) :is(.hm-chip-mod, .hm-chip-esf, .hm-chip-perm-lb, .hm-chip-chev) { color: inherit; font: inherit; background: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k98 :is(.k-doca-modelo, .hj-chip) .hm-chip-esf::before { content: '· '; }
+.k98 :is(.k-doca-modelo, .hj-chip) .hm-chip-perm { display: inline-flex; align-items: center; gap: 4px; background: none; color: inherit; padding: 0; }
+.k98 :is(.k-doca-modelo, .hj-chip) .hm-chip-perm.is-yolo { color: #FF2E88; }
 .k98 .k-doca-modelo svg { width: 12px; height: 12px; flex: none; stroke: currentColor; }
 .k-doca-pe { gap: 10px; padding: 6px 8px; }
 .k-ava { width: 44px; height: 44px; background: #07070B; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
@@ -131,7 +131,9 @@ svg.marca-rami { overflow: visible; }
 .k98 .mv-inst { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000; animation: k-pop2 .2s steps(3) backwards; }
 .k98 .mv-inst img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
 .k98 .mv-inst .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
-.k98 .mv-inst .tx b { font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; }
+.k98 .mv-inst .tx b { font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; color: #000; }
+.k98 .mv-inst .tx span { color: #5A5A80; }
+.k98 .mv-inst .tx span b { font: inherit; font-weight: 700; color: #000; }
 .k98 .mv-inst .bt { display: flex; gap: 8px; flex: none; }
 .k98 .mv-inst.out { display: none; }
 @media (max-width: 760px) { .k98 .mv-inst { flex-wrap: wrap; } .k98 .mv-inst .bt { width: 100%; justify-content: flex-end; } }
