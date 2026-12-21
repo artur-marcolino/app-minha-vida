@@ -9,7 +9,7 @@ Páginas do canvas: PC, Celular, Movimento e diálogos. No modo Play, os ícones
 - `REDESIGN.md`: este arquivo. Leia primeiro.
 - `DESIGN.md`: tokens e regras do sistema, com os tempos de movimento usados no redesign.
 - `k98.css`: a folha de estilo usada nas telas. Tem os componentes e todas as animações. Serve de base para o `src/client/styles/app.css`.
-- `telas/`: as 25 telas como páginas HTML soltas, que abrem direto no navegador (`telas/index.html` lista todas). São a referência visual: a marcação e as classes de cada tela estão ali. Os nomes dos arquivos são os da tabela abaixo.
+- `telas/`: as 30 telas como páginas HTML soltas, que abrem direto no navegador (`telas/index.html` lista todas). São a referência visual: a marcação e as classes de cada tela estão ali. Os nomes dos arquivos são os da tabela abaixo.
 - `icones.json`: os 27 ícones em pixel (grade de 16 × 16), cada um como lista de caminhos SVG. Use com `fill-rule="evenodd"` e `shape-rendering="crispEdges"`.
 - `rami/`: o bichinho da Rami em SVG (seis expressões e a folha com todas), o favicon e os ícones do app.
 - `rami_100.txt`: o retrato em texto (100 colunas × 44 linhas). O que vem aqui é o bichinho guardando o lugar; o dono do app troca pelo arquivo dele, com o mesmo nome e tamanho.
@@ -23,6 +23,9 @@ Nas telas, os dados são de exemplo. Os dados de verdade continuam vindo de onde
 | entrada (login), com o retrato em texto | PcBoot | MBoot |
 | #hoje | Main | MHoje |
 | conversa com a Rami | PcRami | MRami |
+| modelo, esforço e permissão | PcRamiModelo | MRamiModelo |
+| uso dos planos e ajustes da conversa | PcPlanos | MPlanos |
+| lista de conversas | coluna direita de PcRami e PcPlanos | MConversas |
 | #agenda | PcAgenda | MAgenda |
 | #tarefas | PcTarefas | MTarefas |
 | #notas | PcNotas | MNotas (a nota abre em folha) |
@@ -51,6 +54,25 @@ Ao abrir a tela, o retrato desce de cima para baixo em 500 ms (`k-scan`, 22 degr
 - Escalas usadas: 1,05 no Hoje do PC, 0,52 no Hoje do celular, 0,9 na abertura do PC e 0,57 na abertura do celular.
 
 No PC, a casca usa `.pctop.solo` (duas colunas, sem a doca). As outras telas continuam com a doca.
+
+## Conversa da Rami
+
+É a rota `#hermes` do app. Tudo o que a conversa tem hoje continua existindo, com uma exceção: **"Trabalhos grandes" sai** (o item do diálogo Modelo que configurava quem planeja, constrói e revisa). Tire o item e a tela dele.
+
+- **Barra de escrita:** anexar, o botão do modelo com o esforço (`OPUS 5.5 · MUITO ALTO`), o botão da permissão (cadeado + `INTELIGENTE`), o atalho `40% DO PLANO` e o microfone. No celular, a permissão vira só o cadeado e o uso do plano vai para o cabeçalho.
+- **MODELO.CFG:** abre pelo botão do modelo ou pelo da permissão. No PC é uma janela sobre a direita da tela; no celular, uma folha. Tem três blocos e um atalho:
+  - *Quem responde:* Claude (Fable 5.2, Opus 5.5, Sonnet 5.5) e GPT (GPT-6.3 Astra, GPT-6.2 Sol), mais "Mais modelos" (Padrão do computador, Haiku 5.5, GPT-6.1 Terra, GPT-6 Luna).
+  - *Esforço:* Padrão, Baixo, Médio, Alto, Muito alto, Máximo.
+  - *Permissão:* Inteligente (padrão), Perguntar e YOLO (só a próxima resposta), com a descrição da opção marcada embaixo.
+  - *Uso dos planos:* a linha com a barrinha e a porcentagem leva à tela de planos.
+- **PLANOS.DAT:** uma faixa por plano (Claude pelo Hermes, ChatGPT, Gemini pelo Antigravity, Claude no Antigravity), cada uma com a janela de 5 horas e a semana: barra, porcentagem e quando renova. A partir de 90% a barra fica âmbar e aparece a etiqueta "quase no limite". Em cima, o resumo ("Folga até o fim do dia."); embaixo, a dica da Rami, o estado da conexão e o botão Atualizar.
+- **RAMI.CFG (ajustes da conversa):** modelo e permissão, ler respostas em voz alta, avisos no celular e conexão.
+- **Conversas:** Nova conversa, busca pelo título, Chat local (no computador), grupos por data, a etiqueta "em andamento" piscando na conversa que está rodando e o menu de cada conversa (Renomear, Arquivos da conversa, Apagar conversa).
+- **Dentro da conversa:** depois de cada resposta, a linha `[TRABALHOU 12 S · 2 ETAPAS]` com etapas, ouvir, copiar e refazer. Quando a Rami precisa de aprovação, aparece a janela âmbar `APROVAR.DLG` com Permitir e Negar, e a linha `[AGUARDANDO APROVAÇÃO]`.
+
+A janela `APROVAR.DLG` é uma proposta: o desenho não partiu da tela de aprovação que o app tem hoje. Mantenha o comportamento atual e use só o visual.
+
+Não há tela nova para a Constelação nem para a Linha do dia.
 
 ## Inicialização
 
