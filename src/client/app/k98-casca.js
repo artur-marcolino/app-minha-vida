@@ -214,7 +214,8 @@ export function syncCasca(r = route()) {
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  const atual = ABAS.includes(r) ? r : 'mais';
+  // na conversa da Rami nenhuma aba fica marcada (prancha MRami): ela não é uma das abas nem está em Mais
+  const atual = ABAS.includes(r) ? r : r === 'hermes' ? '' : 'mais';
   for (const a of document.querySelectorAll('#estela-nav .mtab')) {
     const on = a.dataset.r === atual;
     a.classList.toggle('on', on);

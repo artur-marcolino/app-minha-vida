@@ -46,7 +46,8 @@ const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
 const ORQ_TTL_MS = 30000;
 const MODELOS_PRINCIPAIS = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-6.3-astra', 'gpt-6.2-sol'];
-const DESKTOP_MQ = () => matchMedia('(min-width: 1020px)');
+// o mesmo corte do CSS do KŌBŌ 98: acima de 760 px a lista de conversas fica sempre ao lado
+const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
 const DEFAULT_PREF = {
   claude: { modelo: 'padrao', esforco: 'padrao' },
