@@ -98,7 +98,7 @@ export function __init_telas() {
    if(inp)hjResizeInput(inp);
   });
 
-  return `<div class="hoje-wrap">
+  return `<div class="wrap hoje-wrap">
    <section class="win hj-janela k-anim" aria-label="HOJE.EXE">
     <div class="bar"><span>HOJE.EXE</span><span class="wb" aria-hidden="true"></span></div>
     <div class="bd hj-bd">

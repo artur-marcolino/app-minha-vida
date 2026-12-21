@@ -31,6 +31,14 @@ Escreva tudo em português do Brasil: textos da interface, comentários e a mens
   - `ramiAsc(escala, classes)` em `app/k98-asc.js`: o retrato em texto (`.asc`), lido de `src/client/k98/rami_100.txt`. Não embuta o desenho nem mude o font-size: o tamanho vem da escala.
   - `ramiFala(rota)` em `app/k98-casca.js`: uma frase curta da Rami com os dados reais da área.
 
+## Lições do piloto (Hoje)
+- Mantenha a classe `wrap` no elemento raiz que sua área devolve (`<div class="wrap ...">`): `api.js` e `movimento.js` procuram `#main > .wrap`.
+  A casca já tira dele a largura máxima e o respiro do visual antigo e o deixa como coluna flex com o mesmo espaçamento do `#main`.
+- No celular a faixa da Rami (embaixo, `.mrami`) já mostra a fala dela sobre a área: não repita essa fala dentro do conteúdo no celular.
+- Os componentes antigos que você mantiver (chips, botões `hm-*`, `tb-btn`...) ainda carregam cor e fundo do visual antigo: sobrescreva no seu CSS
+  ou troque a classe pela do KŌBŌ 98 (`.btn`, `.chip`, `.tag`).
+- O visual antigo pinta textos de claro; dentro de `.win` e `.sheet` o texto já herda a cor escura da janela.
+
 ## Regras (valem sempre)
 1. **Só a camada visual.** Mude o HTML gerado e o CSS. Não mude regras de negócio, dados, gravação, rotas da API, o Worker (`src/*.js` fora de `src/client`), `api.js`, `main.js` nem `eventos.js`.
 2. **Só os arquivos permitidos na sua tarefa.** Se precisar de algo fora deles, não mexa: anote no relatório final.

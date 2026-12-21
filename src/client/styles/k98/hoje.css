@@ -1,3 +1,5 @@
+/* No celular a fala da Rami já está na faixa de baixo (.mrami): não repete dentro da janela. */
+@media (max-width: 760px) { .hoje-wrap .hj-fala { display: none; } }
 /* KŌBŌ 98 · Hoje (Main, MHoje).
    Uma janela escura (HOJE.EXE). PC: duas colunas, texto à esquerda e retrato à direita (sem doca, a casca já cuida disso).
    Celular (≤ 760 px): o retrato no topo e o resto embaixo. Tudo com o prefixo .hoje-wrap para não vazar para outras áreas. */
