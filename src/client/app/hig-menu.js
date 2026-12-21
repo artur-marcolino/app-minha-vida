@@ -619,7 +619,7 @@ function montarContexto(alvo) {
   const renderIcon = name => (name === 'pin' || name === 'copy' ? icExtra(name) : ic(name));
   const gruposHtml = grupos.filter(g => g.length).map(g => `
     <div class="hig-ctx-grp" role="group">
-      ${g.map(a => `<button type="button" class="hig-ctx-it${a.danger ? ' is-danger' : ''}" role="menuitem" data-act="higctx" data-i="${a.idx}"${a.disabled ? ' disabled' : ''}>
+      ${g.map(a => `<button type="button" class="hig-ctx-it mi${a.danger ? ' is-danger' : ''}" role="menuitem" data-act="higctx" data-i="${a.idx}"${a.disabled ? ' disabled' : ''}>
         <span class="hig-ctx-ic" aria-hidden="true">${renderIcon(a.icon)}</span>
         <span class="hig-ctx-tx">${esc(a.label)}</span>
       </button>`).join('')}

@@ -61,7 +61,7 @@ function cmdGroups(q, scope = 'tudo') {
   base.push({ t: 'Nova nota', i: 'notas', run: newNote }, { t: 'Novo card de estudo', i: 'estudos', run: () => openCardForm() }, { t: 'Estudar agora', i: 'estudos', sub: 'Estudos', run: () => { closeLayer(); sOpen('all'); } }, { t: 'Estatísticas de estudo', i: 'trend', sub: 'Estudos', run: () => { ui.est = 'stats'; if (route() !== 'estudos') goHash('estudos'); else { closeLayer(); render(); } } }, { t: 'Importar cards', i: 'imp', sub: 'Estudos', run: () => sImport() }, { t: 'Equipes e Farm (ZZZ)', i: 'zzz', sub: 'ZZZ', run: () => { zUi.tab = 'equipes'; if (route() !== 'zzz') goHash('zzz'); else { closeLayer(); render(); } } }, { t: 'Sincronizar HoYoLAB (ZZZ)', i: 'sync', sub: 'ZZZ', run: () => { if (route() !== 'zzz') goHash('zzz'); else closeLayer(); zSyncNow(); } });
   if (ZD.st === 'idle') zInit();
   if ((MV.me() || {}).bank) base.push({ t: 'Sincronizar banco', i: 'sync', run: () => { closeLayer(); pSync(true); } });
-  base.push({ t: 'Importar extrato', i: 'imp', run: importDlg }, { t: 'Aparência e ajustes', i: 'ajustes', sub: 'Tema e conta', run: prefsDlg }, { t: 'Backup dos dados', i: 'bk', run: backupDlg });
+  base.push({ t: 'Importar extrato', i: 'imp', run: importDlg }, { t: 'Rami e ajustes', i: 'ajustes', sub: 'Conta e dados', run: prefsDlg }, { t: 'Backup dos dados', i: 'bk', run: backupDlg });
   const nav = ROUTES.map(([k, l]) => ({ t: 'Ir para ' + l, i: k, sub: 'Área', run: () => goHash(k) }));
   const all = [...base, ...nav];
 
@@ -172,7 +172,7 @@ export function cmdk() {
   ck.scope = 'tudo';
   ck.q = '';
   const escoposHtml = `<div class="seg ck-seg" role="group" aria-label="Escopo da busca">${BUSCA_ESCOPOS.map(([v, l]) => `<button type="button" data-act="ckscope" data-v="${v}" aria-pressed="${v === ck.scope}">${l}</button>`).join('')}</div>`;
-  $('#layer').innerHTML = `<div class="ov top" data-act="close"><div class="dlg glass cmdk" role="dialog" aria-modal="true" aria-label="Buscar ou criar" tabindex="-1"><button type="button" class="dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button><div class="ckin">${ic('search')}<input type="search" id="ckq" placeholder="Buscar ou criar…" enterkeyhint="search" autocomplete="off" aria-label="Buscar ou criar" role="combobox" aria-controls="cklist" aria-expanded="true"></div>${escoposHtml}<div id="ckrec"></div><div class="cklist" id="cklist" role="listbox"></div><div class="ckfoot">↑ ↓ para escolher · Enter para abrir · Esc para fechar</div></div></div>`;
+  $('#layer').innerHTML = `<div class="ov top" data-act="close"><div class="dlg glass win cmdk" role="dialog" aria-modal="true" aria-label="Buscar ou criar" tabindex="-1"><h2 class="bar"><span class="bar-nome">BUSCAR.EXE · buscar ou criar</span><button type="button" class="wb dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button></h2><div class="ckin"><span class="ck-prompt" aria-hidden="true">C:\\HUB&gt;</span><input type="search" id="ckq" placeholder="Buscar ou criar…" enterkeyhint="search" autocomplete="off" aria-label="Buscar ou criar" role="combobox" aria-controls="cklist" aria-expanded="true"></div>${escoposHtml}<div id="ckrec"></div><div class="cklist" id="cklist" role="listbox"></div><div class="ckfoot">↑ ↓ para escolher · Enter para abrir · Esc para fechar</div></div></div>`;
   ck.i = 0;
   ckRender('');
   const inp = $('#ckq'); if (inp) inp.focus();
@@ -185,11 +185,11 @@ export function ckRender(q) {
   const flat = [];
   let html = '';
   for (const g of groups) {
-    html += `<div class="ckgrp-h" role="presentation">${esc(g.title)}</div>`;
+    html += `<div class="ckgrp-h sec" role="presentation">${esc(g.title)}</div>`;
     for (const x of g.items) {
       const idx = flat.length;
       flat.push(x);
-      html += `<button type="button" class="ckit" role="option" data-act="ckrun" data-i="${idx}" aria-selected="false">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>`;
+      html += `<button type="button" class="ckit mi" role="option" data-act="ckrun" data-i="${idx}" aria-selected="false">${ic(x.i)}<span>${esc(x.t)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>`;
     }
   }
   ck.items = flat;
