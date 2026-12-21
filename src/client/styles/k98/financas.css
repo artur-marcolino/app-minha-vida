@@ -1,1 +1,154 @@
-/* KŌBŌ 98 · Finanças (PcFinancas, MFinancas). */
+/* KŌBŌ 98 · Finanças (PcFinancas, MFinancas).
+   Mês: RESUMO.DAT, CONTAS.FIX, BANCO.DAT (só com conta ligada) e LANCAMENTOS.CSV.
+   Investimentos: PATRIMONIO.DAT e APLICACOES.CSV. Tudo com o prefixo .pg-financas (raiz da área).
+   O olho: a raiz ganha .k-olho e base.css troca os .money por barras pontilhadas.
+   Sem movimento próprio: as entradas vêm do base.css, só nas trocas de área. */
+
+/* o legado (vidro) põe barra colada, altura fixa e vidro nestes elementos: zera aqui com seletor mais forte */
+:root .k98 .pg-financas { max-width: none; min-width: 0; }
+:root .k98 .pg-financas .fin-topo {
+  position: static; top: auto; z-index: auto; height: auto; min-height: 0; margin: 0; padding: 0;
+  background: none; border: 0; transition: none;
+}
+:root .k98 .pg-financas .fin-topo h1.fin-ttl { transform: none; transition: none; }
+:root .k98 .pg-financas .fin-mes-seletor,
+:root .k98 .pg-financas .fin-top-acoes,
+:root .k98 .pg-financas .fin-tabs {
+  height: auto; min-height: 0; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none;
+}
+:root .k98 .pg-financas .fin-tabs { display: flex; }
+
+.pg-financas { min-width: 0; }
+
+/* topo: abas, mês e olho. PC: uma linha. Celular: título, abas e mês em linhas */
+.pg-financas .fin-topo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "abas mes acoes";
+  align-items: center; gap: 8px 12px; min-width: 0;
+}
+.pg-financas .fin-ttl { margin: 0; grid-area: ttl; font: 24px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; color: #E7E7FF; }
+.pg-financas .fin-tabs { grid-area: abas; }
+.pg-financas .tab.on { background: #2B2DFF; color: #FFF; border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.pg-financas .fin-mes-seletor { grid-area: mes; justify-self: center; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pg-financas .fin-mes-nome { font: 15px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #E7E7FF; white-space: nowrap; min-width: 150px; text-align: center; }
+.pg-financas .fin-top-acoes { grid-area: acoes; display: flex; gap: 8px; }
+@media (min-width: 761px) {
+  /* no PC a casca já mostra o nome da área: o título fica só para o leitor de tela */
+  .pg-financas .fin-ttl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  .pg-financas .fin-topo { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "ttl acoes" "abas abas" "mes mes"; gap: 10px; }
+  .pg-financas .fin-ttl { font-size: 26px; }
+  .pg-financas .fin-mes-seletor { justify-self: stretch; justify-content: center; }
+}
+
+/* grade das janelas: duas colunas no PC, uma coluna no celular */
+.pg-financas .fin-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.pg-financas .fin-grade > .win { min-width: 0; }
+.pg-financas .fin-largo { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .pg-financas .fin-grade { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+/* rodapé das janelas: quebra linha em vez de cortar */
+.pg-financas .status { white-space: normal; overflow: visible; flex-wrap: wrap; row-gap: 6px; }
+.pg-financas .fin-rot { display: block; font-size: 12px; color: #5A5A80; }
+.pg-financas .fin-sub { font-size: 12px; color: #5A5A80; }
+.pg-financas .fin-vazio { margin: 0; font-size: 13px; color: #5A5A80; }
+.pg-financas .fin-acao { align-self: flex-start; }
+.pg-financas .fin-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-financas .fin-hero { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+/* RESUMO.DAT: saldo grande, entradas e saídas com barras, gastos por categoria */
+.pg-financas .fin-res-topo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: end; }
+.pg-financas .fin-saldo, .pg-financas .fin-fluxo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pg-financas .fin-saldo .knum { font-size: 44px; line-height: 1; }
+.pg-financas .fin-fluxo { font-size: 12px; }
+.pg-financas .fin-fluxo b { font-weight: 400; font-size: 14px; color: #000; }
+.pg-financas .fin-fluxo .pbar { height: 14px; }
+.pg-financas .fin-cats { display: flex; flex-direction: column; gap: 6px; }
+.pg-financas .fin-cat-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 44px 112px; align-items: center; gap: 12px; font-size: 14px; }
+.pg-financas .fin-cat-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pg-financas .fin-cat-barra { height: 14px; }
+.pg-financas .fin-cat-pct { text-align: right; font-size: 13px; }
+.pg-financas .fin-cat-val { text-align: right; }
+.pg-financas .fin-ex { font-size: 11px; }
+@media (max-width: 760px) {
+  .pg-financas .fin-res-topo { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pg-financas .fin-saldo .knum { font-size: 40px; }
+  .pg-financas .fin-cat-row { grid-template-columns: minmax(0, 92px) minmax(0, 1fr) 36px 96px; gap: 8px; font-size: 13px; }
+}
+
+/* CONTAS.FIX: linhas com caixinha, dia e valor; etiqueta amarela para o que vence logo */
+.pg-financas .fin-lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pg-financas .fin-lista .row { padding: 6px 2px; min-height: 44px; }
+.pg-financas .fin-vencer-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pg-financas .fin-vencer-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pg-financas .fin-vencer-nome { max-width: 100%; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-financas .fin-vencer-dia { font-size: 12px; line-height: 1.2; color: #5A5A80; }
+.pg-financas .fin-vencer-val { flex: none; font-size: 14px; white-space: nowrap; }
+.pg-financas .fin-vencer-sp { width: 20px; flex: none; }
+.pg-financas .fin-vencer-item.is-done .fin-vencer-nome { text-decoration: line-through; color: #5A5A80; }
+.pg-financas .fin-vencer-item.atrasada .fin-vencer-dia { color: #000; }
+/* caixinha quadrada (o ckBox já vem marcado no HTML; aqui só o visual) */
+.pg-financas .ck-wrap { position: relative; display: inline-flex; width: 20px; height: 20px; flex: none; cursor: pointer; }
+.pg-financas .ck { position: absolute; inset: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; }
+.pg-financas .ck-ui { display: block; width: 20px; height: 20px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.pg-financas .ck-ui svg { display: none; }
+.pg-financas .ck:checked + .ck-ui { background: #2B2DFF; box-shadow: inset 0 0 0 3px #FFF; }
+.pg-financas .ck:focus-visible + .ck-ui { outline: 2px dashed #2B2DFF; outline-offset: 2px; }
+.pg-financas .fin-pagas-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 6px; padding: 0; background: none; border: 0; color: #2B2DFF; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+.pg-financas .fin-pagas-btn::after { content: ''; order: 1; flex: 1; border-top: 2px dotted #5A5A80; }
+.pg-financas .fin-pagas-chev { order: 2; }
+.pg-financas .fin-pagas-lista { margin-top: 4px; }
+
+/* LANCAMENTOS.CSV: importar, tabela com data, descrição, categoria, conta e valor */
+.pg-financas .fin-lanc-topo { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pg-financas .fin-lanc-mais { display: flex; justify-content: center; }
+.pg-financas .fin-tbl { table-layout: fixed; }
+.pg-financas .fin-tbl th, .pg-financas .fin-tbl td { padding: 7px 6px; font-size: 13px; }
+.pg-financas .fin-tbl .fin-c-data { width: 64px; }
+.pg-financas .fin-tbl .fin-c-cat { width: 128px; }
+.pg-financas .fin-tbl .fin-c-conta { width: 96px; }
+.pg-financas .fin-tbl .fin-c-val { width: 132px; text-align: right; }
+.pg-financas .fin-tbl .tag { font-size: 11px; }
+.pg-financas .fin-tbl td .money { white-space: nowrap; }
+.pg-financas .fin-tx-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pg-financas .fin-tx-desc { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-financas .fin-tx-sub { display: none; font-size: 12px; color: #5A5A80; }
+@media (max-width: 760px) {
+  .pg-financas .fin-tbl .fin-c-cat, .pg-financas .fin-tbl .fin-c-conta { display: none; }
+  .pg-financas .fin-tbl .fin-c-data { width: 56px; }
+  .pg-financas .fin-tbl .fin-c-val { width: 108px; }
+  .pg-financas .fin-tbl th, .pg-financas .fin-tbl td { padding: 7px 4px; }
+  .pg-financas .fin-tx-sub { display: block; }
+}
+
+/* Investimentos: total, variação, evolução (linha), períodos e posições */
+.pg-financas .fin-inv-delta { margin: 0; font-size: 14px; }
+.pg-financas .fin-spark-caixa { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pg-financas .fin-spark-btn { display: block; width: 100%; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.pg-financas .fin-spark-svg { display: block; width: 100%; height: 76px; overflow: visible; }
+.pg-financas .fin-spark-base { stroke: #5A5A80; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.pg-financas .fin-spark-area { fill: #B9B5FF; }
+.pg-financas .fin-spark-line { fill: none; stroke: #2B2DFF; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pg-financas .fin-spark-dot { fill: #2B2DFF; stroke: #000; stroke-width: 1; }
+.pg-financas .fin-spark-svg.is-muted .fin-spark-line { stroke: #5A5A80; stroke-dasharray: 3 4; }
+.pg-financas .fin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-financas .fin-pos-lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pg-financas .fin-pos-item { width: 100%; min-width: 0; min-height: 44px; padding: 6px 2px; background: none; border: 0; border-bottom: 1px dotted #5A5A80; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pg-financas .fin-pos-item:hover { background: #FFF; }
+.pg-financas .fin-pos-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pg-financas .fin-pos-nome { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-financas .fin-pos-nums { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.pg-financas .fin-pos-val { font-size: 14px; }
+.pg-financas .fin-pos-var { font-size: 12px; color: #5A5A80; }
+.pg-financas .fin-vazio-ttl { margin: 0; font: 16px/1.2 'DotGothic16', 'MS Gothic', sans-serif; }
+
+/* avisos do banco (conexão a renovar, busca que falhou): faixa âmbar no topo da área */
+.pg-financas .fn-avisos { display: flex; flex-direction: column; gap: 8px; }
+.pg-financas .fn-aviso { margin: 0; padding: 8px 10px; background: #FFD84A; color: #0B0B0F; border: 2px solid; border-color: #FFF #000 #000 #FFF; font-size: 13px; }
+
+/* olho ligado: os valores viram barras pontilhadas (base.css pinta; aqui só dá o tamanho) */
+.pg-financas.k-olho .money { display: inline-block; min-width: 5em; height: .8em; vertical-align: middle; }
+.pg-financas.k-olho .knum.money { min-width: 7em; height: .7em; }
+.pg-financas.k-olho .fin-pos-var { min-width: 3em; }
