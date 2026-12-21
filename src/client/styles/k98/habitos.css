@@ -1,1 +1,217 @@
-/* KŌBŌ 98 · Hábitos (PcHabitos, MHabitos). */
+/* KŌBŌ 98 · Hábitos (PcHabitos, MHabitos).
+   PC: HOJE.HAB e EVOLUCAO.GRF lado a lado, o MAPA-DO-ANO.MAP embaixo e um cartão por hábito.
+   Celular (≤ 760 px): as mesmas janelas empilhadas (quem rola é o #main). Tudo com o prefixo .hab-page
+   para não vazar para outras áreas. Os gráficos (linha e barras) são SVG do app: aqui só ganham as cores e os traços da casa. */
+
+.hab-page { flex: none; min-width: 0; position: relative; display: flex; flex-direction: column; gap: 16px; color: #000; }
+.hab-page > * { flex: none; }
+.hab-page .hab-ttl { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hab-page h2, .hab-page h3 { margin: 0; font-weight: 400; }
+.hab-page .win { min-width: 0; }
+.hab-page .bar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hab-page .bd { min-width: 0; gap: 12px; padding: 14px 16px 16px; }
+.hab-page .meta { margin: 0; color: #5A5A80; font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; }
+.hab-page .sec { margin: 0; }
+.hab-page .hab-num { font-variant-numeric: tabular-nums; }
+.hab-page .ic-px { width: 12px; height: 12px; }
+
+/* PC: duas janelas lado a lado */
+.hab-page .hab-g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+
+/* HOJE.HAB */
+.hab-page .hab-new-btn { min-height: 26px; padding: 0 8px; flex: none; font-size: 12px; box-shadow: 2px 2px 0 #000; }
+.hab-page .hab-seg { display: flex; gap: 6px; }
+.hab-page .hab-seg-btn { flex: 1 1 0; justify-content: center; min-height: 30px; }
+.hab-page .hab-seg-btn[aria-pressed="true"] { background: #2B2DFF; color: #FFF; border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+
+.hab-page .hab-faixa-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hab-page .hab-dia-cel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; padding: 4px 0; font: 11px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; background: #E7E7FF; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000; cursor: pointer; }
+.hab-page .hab-dia-cel:hover { background: #FFF; }
+.hab-page .hab-dia-cel:active { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.hab-page .hab-dia-cel.hoje .hab-dia-sem { color: #2B2DFF; }
+.hab-page .hab-dia-cel.ativo { background: #2B2DFF; color: #FFF; border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.hab-page .hab-dia-cel.ativo .hab-dia-sem { color: #FFF; }
+.hab-page .hab-dia-num { font: 16px/1 'DotGothic16', 'MS Gothic', sans-serif; }
+
+.hab-page .hab-feitos { display: flex; flex-direction: column; gap: 6px; }
+.hab-page .hab-feitos-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; min-height: 30px; }
+.hab-page .hab-feitos-cab .knum { font-size: 34px; }
+.hab-page .hab-feitos-cab .meta { font-size: 13px; }
+.hab-page .hab-feitos .pbar { height: 14px; }
+.hab-page .hab-link-hoje { margin-left: auto; align-self: center; min-height: 32px; padding: 0 6px; background: none; border: 0; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #2B2DFF; text-decoration: underline; cursor: pointer; }
+
+/* grupos (Manhã, Tarde, Noite) e linhas dos hábitos */
+.hab-page .hab-sec { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.hab-page .hab-sec-rot { margin: 6px 0 2px; }
+.hab-page .hab-grupo { display: flex; flex-direction: column; min-width: 0; background: none; }
+.hab-page .hab-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 4px 0; background: none; border: 0; border-bottom: 1px dotted #5A5A80; border-radius: 0; color: #000; }
+.hab-page .hab-row:last-child { border-bottom: 0; }
+.hab-page .hab-row.is-mover { background: #FFF; }
+.hab-page .hab-row.feito .hab-nome { color: #5A5A80; text-decoration: line-through; }
+
+.hab-page .hab-row > .hab-alvo { width: 44px; height: 44px; min-width: 44px; flex: none; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; box-shadow: none; cursor: pointer; }
+.hab-page .hab-ck-vazio { display: block; width: 20px; height: 20px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.hab-page .hab-ck-feito { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: #2B2DFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.hab-page .hab-ck-feito svg { width: 14px; height: 14px; fill: none; stroke: #FFF; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
+.hab-page .hab-ck-parcial, .hab-page .hab-ck-parcial svg { display: block; width: 22px; height: 22px; }
+.hab-page .aro-trilho { fill: none; stroke: #B9B5FF; stroke-width: 3; }
+.hab-page .aro-prog { fill: none; stroke: #2B2DFF; stroke-width: 3; stroke-linecap: butt; }
+
+.hab-page .hab-nome-btn { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 0; background: none; border: 0; text-align: left; color: #000; font: 15px/1.25 'IBM Plex Mono', ui-monospace, monospace; cursor: pointer; }
+.hab-page .hab-nome-btn:hover .hab-nome { text-decoration: underline; }
+.hab-page .hab-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hab-page .hab-ico { width: 22px; height: 22px; flex: none; }
+.hab-page .hsvg { fill: none; stroke: #000; stroke-width: 1.7; stroke-linecap: square; stroke-linejoin: miter; }
+.hab-page .hsvg .d { fill: #8F8CFF; }
+.hab-page .hsvg .w { fill: #FFF; }
+.hab-page .hsvg .s { fill: #000; stroke: none; }
+
+.hab-page .hab-seq { display: inline-flex; align-items: center; gap: 3px; flex: none; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #2B2DFF; }
+.hab-page .hab-seq svg { fill: #2B2DFF; }
+.hab-page .hab-dir { display: flex; align-items: center; gap: 6px; flex: none; }
+.hab-page .hab-meta { font: 12px/1 'IBM Plex Mono', ui-monospace, monospace; color: #2B2DFF; white-space: nowrap; }
+.hab-page .hab-contagem-btn { min-height: 32px; padding: 0 8px; font: 13px/1 'IBM Plex Mono', ui-monospace, monospace; color: #000; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; white-space: nowrap; cursor: pointer; }
+.hab-page .hab-contagem-btn.feito { background: #2B2DFF; color: #FFF; }
+.hab-page .hab-dir > .hab-alvo { width: 32px; height: 32px; min-width: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background: #E7E7FF; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000; cursor: pointer; }
+.hab-page .hab-dir > .hab-alvo:active { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.hab-page .hab-dir > .hab-alvo:disabled { background: #D2D2F0; border-color: #D2D2F0; box-shadow: none; cursor: default; }
+.hab-page .hab-ctrl-disc { display: flex; }
+.hab-page .hab-ctrl-disc svg { width: 14px; height: 14px; fill: none; stroke: #000; stroke-width: 3; stroke-linecap: square; }
+
+/* sem dia com hábito (folga, nenhum previsto) */
+.hab-page .hig-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 0; }
+.hab-page .hig-empty-ttl { margin: 0; font: 18px/1.2 'DotGothic16', 'MS Gothic', sans-serif; }
+.hab-page .hig-empty-sub { margin: 0; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.hab-page .hab-empty { display: flex; flex-direction: column; gap: 12px; }
+.hab-page .hab-empty-t { font: 24px/1.2 'DotGothic16', 'MS Gothic', sans-serif; }
+.hab-page .hab-empty .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hab-page .hab-empty .chip { min-height: 30px; }
+.hab-page .hab-empty .chip .hsvg { width: 16px; height: 16px; }
+
+.hab-page .hab-outros { border-top: 2px solid #5A5A80; padding-top: 8px; min-width: 0; }
+.hab-page .hab-outros > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; list-style: none; cursor: pointer; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #2B2DFF; text-transform: uppercase; letter-spacing: .08em; }
+.hab-page .hab-outros > summary::-webkit-details-marker { display: none; }
+.hab-page .hab-outros-lbl { flex: 1 1 auto; }
+.hab-page .hab-outros-grupo { margin-top: 4px; }
+
+/* EVOLUCAO.GRF */
+.hab-page .hab-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hab-page .hab-kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; background: #FFF; border: 1px solid #B9B5FF; }
+.hab-page .hab-kpi-k { font: 12px/1.25 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.hab-page .hab-kpi-v { font: 24px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; white-space: nowrap; }
+.hab-page .hab-kpi:first-child .hab-kpi-v { font-size: 40px; color: #2B2DFF; }
+
+.hab-page .chart { display: block; min-width: 0; }
+.hab-page .hig-chart-concl { margin: 0 0 6px; font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; color: #000; }
+.hab-page .hig-chart-box { position: relative; min-width: 0; }
+.hab-page .hig-chart-box > svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.hab-page .cg { stroke: #B9B5FF; stroke-width: 1; stroke-dasharray: 2 3; }
+.hab-page .cx { stroke: #000; stroke-width: 1; }
+.hab-page .cline { fill: none; stroke: #2B2DFF; stroke-width: 2; stroke-linejoin: miter; stroke-linecap: square; animation: none; }
+.hab-page .carea { fill: none; }
+.hab-page .cm, .hab-page .cdot { fill: #2B2DFF; stroke: #000; stroke-width: 1; }
+.hab-page .cref { stroke: #000; stroke-dasharray: 4 3; }
+.hab-page .cy, .hab-page .cxl, .hab-page .cl { font: 11px 'IBM Plex Mono', ui-monospace, monospace; fill: #000; }
+.hab-page .cv { font: 13px 'DotGothic16', 'MS Gothic', sans-serif; fill: #000; }
+.hab-page .ctip { position: absolute; z-index: 3; pointer-events: none; min-width: 120px; padding: 6px 8px; background: #07070B; color: #00F5FF; border: 2px solid #00F5FF; box-shadow: 3px 3px 0 #000; font: 16px/1.15 'VT323', 'Courier New', monospace; text-shadow: 0 0 6px rgba(0, 245, 255, .55); }
+.hab-page .ctip[hidden] { display: none; }
+.hab-page .ctip b, .hab-page .ctip span { display: block; font-weight: 400; }
+
+/* DIAS DA SEMANA: barras verticais retas (o SVG continua o mesmo, com os mesmos números e o toque de ler cada dia) */
+.hab-page .hig-chart { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hab-page .hig-bar-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hab-page .hig-cg { stroke: #B9B5FF; stroke-width: 1; stroke-dasharray: 2 3; }
+.hab-page .hig-cy { font: 11px 'IBM Plex Mono', ui-monospace, monospace; fill: #5A5A80; }
+.hab-page .hig-bar { fill: #2B2DFF; rx: 0; ry: 0; }
+.hab-page .hig-bar-g.is-empty .hig-bar { fill: #D2D2F0; }
+.hab-page .hig-bar-g.is-active .hig-bar { fill: #5557FF; stroke: #000; stroke-width: 2; }
+.hab-page .hig-bar-mark { fill: #000; }
+.hab-page .hig-cx-lbl { font: 12px 'DotGothic16', 'MS Gothic', sans-serif; fill: #000; }
+.hab-page .hig-cx-lbl.is-today { fill: #2B2DFF; }
+.hab-page .hig-chart-readout { min-height: 18px; font: 12px/1.3 'IBM Plex Mono', ui-monospace, monospace; color: #000; }
+.hab-page .hig-chart-tbl-det > summary { cursor: pointer; font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; color: #2B2DFF; }
+.hab-page .hig-chart-tbl { width: 100%; border-collapse: collapse; font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; }
+.hab-page .hig-chart-tbl th, .hab-page .hig-chart-tbl td { padding: 4px 6px; text-align: left; border-bottom: 1px dotted #5A5A80; }
+
+/* MAPA-DO-ANO.MAP */
+.hab-page .heatw { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hab-page .heatsc { min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.hab-page .heat { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; grid-auto-flow: row; grid-auto-columns: auto; gap: 4px 6px; width: max-content; }
+.hab-page .hmo { grid-column: 2; grid-row: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 10px; gap: 2px; font: 11px/1 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; white-space: nowrap; }
+.hab-page .hwd { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, 10px); gap: 2px; font: 9px/10px 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.hab-page .hgr { grid-column: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 10px); grid-auto-columns: 10px; gap: 2px; }
+.hab-page .hgr i { display: block; width: 10px; height: 10px; background: #D2D2F0; }
+.hab-page .hgr i.l1 { background: #B9B5FF; }
+.hab-page .hgr i.l2 { background: #8F8CFF; }
+.hab-page .hgr i.l3 { background: #5557FF; }
+.hab-page .hgr i.l4 { background: #2B2DFF; }
+.hab-page .hgr i.pre, .hab-page .hgr i.fu { background: transparent; }
+.hab-page .hgr i.pre { box-shadow: inset 0 0 0 1px #B9B5FF; }
+.hab-page .hgr i.td { box-shadow: inset 0 0 0 2px #000; }
+.hab-page .htip { position: absolute; z-index: 3; pointer-events: none; padding: 4px 6px; background: #07070B; color: #00F5FF; border: 2px solid #00F5FF; font: 16px/1.1 'VT323', 'Courier New', monospace; white-space: nowrap; }
+.hab-page .htip[hidden] { display: none; }
+.hab-page .hleg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.2 'IBM Plex Mono', ui-monospace, monospace; color: #000; }
+.hab-page .hls { color: #000; }
+.hab-page .hlk { display: inline-flex; align-items: center; gap: 4px; color: #5A5A80; }
+.hab-page .hlk i { display: inline-block; width: 10px; height: 10px; background: #D2D2F0; }
+.hab-page .hlk i.l1 { background: #B9B5FF; }
+.hab-page .hlk i.l2 { background: #8F8CFF; }
+.hab-page .hlk i.l3 { background: #5557FF; }
+.hab-page .hlk i.l4 { background: #2B2DFF; }
+
+/* cartões por hábito (e os arquivados) */
+.hab-page .hab-cards, .hab-page .hcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.hab-page .harch { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hab-page .hcard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; padding: 10px 10px 9px; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 3px 3px 0 #000; text-align: left; cursor: pointer; font: inherit; }
+.hab-page .hcard:hover { background: #FFF; }
+.hab-page .hcard:active { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.hab-page .hico { grid-column: 1; grid-row: 1; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+.hab-page .hico svg { width: 22px; height: 22px; }
+.hab-page .hct { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hab-page .hct > .ttl { font: 13px/1.2 'DotGothic16', 'MS Gothic', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hab-page .hct > .meta { font-size: 11px; }
+.hab-page .hstat { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.hab-page .hstat > span:first-child { display: none; }
+.hab-page .hstat > b { font: 24px/1 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; color: #000; }
+.hab-page .hbar { display: block; width: 100%; height: 14px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.hab-page .hbar i { display: block; height: 100%; background: #2B2DFF; }
+.hab-page .hdots { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px; }
+.hab-page .hdots i { display: block; width: 8px; height: 8px; background: #FFF; border: 1px solid #5A5A80; }
+.hab-page .hdots i.on { background: #2B2DFF; border-color: #2B2DFF; }
+.hab-page .hdots i.part { background: #B9B5FF; }
+.hab-page .hdots i.off { background: transparent; border: 1px dotted #5A5A80; }
+.hab-page .hcf { grid-column: 1 / -1; font: 12px/1.35 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.hab-page .hcard > .tag { grid-column: 1 / -1; justify-self: start; }
+
+/* 7 dias (grade) */
+.hab-page .hab-grade-card { display: flex; flex-direction: column; min-width: 0; }
+.hab-page .hab-g-cab { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hab-page .hab-g-dia { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font: 11px/1.1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; }
+.hab-page .hab-g-dia.hoje { color: #2B2DFF; }
+.hab-page .hab-g-dia-num { font: 16px/1 'DotGothic16', 'MS Gothic', sans-serif; }
+.hab-page .hab-g-hab { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 0; border-bottom: 1px dotted #5A5A80; }
+.hab-page .hab-g-hab:last-child { border-bottom: 0; }
+.hab-page .hab-g-nome { min-width: 0; padding: 0; background: none; border: 0; text-align: left; font: 14px/1.25 'IBM Plex Mono', ui-monospace, monospace; color: #000; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hab-page .hab-g-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hab-page .hab-g-cel { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 40px; padding: 0; background: #FFF; color: #000; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; cursor: pointer; }
+.hab-page .hab-g-cel:disabled { background: #D2D2F0; border-color: #D2D2F0; cursor: default; }
+.hab-page .hab-g-cel[aria-pressed="true"] { background: #2B2DFF; color: #FFF; }
+.hab-page .hab-dom-sep { box-shadow: inset 2px 0 0 #5A5A80; }
+.hab-page .hab-g-feito svg { width: 14px; height: 14px; fill: none; stroke: #FFF; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
+.hab-page .hab-g-traco { display: block; width: 12px; height: 2px; background: #5A5A80; }
+.hab-page .hab-g-vazio { display: block; width: 8px; height: 8px; border: 1px dotted #5A5A80; }
+.hab-page .hab-g-parcial { position: relative; display: block; width: 30px; height: 30px; }
+.hab-page .hab-g-parcial svg { display: block; width: 30px; height: 30px; }
+.hab-page .hab-g-parcial .hab-cel-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 12px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; }
+
+@media (max-width: 760px) {
+  .hab-page .hab-g2 { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .hab-page .hab-new-btn { display: none; }
+  .hab-page .hab-nome { white-space: normal; }
+  .hab-page .hab-cards, .hab-page .hcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hab-page .hab-faixa-dias { gap: 3px; }
+  .hab-page .hab-dia-cel { min-height: 48px; }
+  .hab-page .hab-feitos-cab .knum { font-size: 28px; }
+  .hab-page .hab-kpi-v { font-size: 20px; }
+  .hab-page .hab-kpi:first-child .hab-kpi-v { font-size: 34px; }
+}

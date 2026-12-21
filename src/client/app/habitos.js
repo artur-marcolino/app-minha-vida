@@ -9,6 +9,7 @@ import { buzz, ph, ring, route, sec } from './ajudantes.js';
 import { V } from './telas.js';
 import { burst, closeLayer, sheet, softRender, toast } from './dialogos.js';
 import { render } from './zzz.js';
+import { px } from './k98-icones.js';
 import { estaEmModoMover, moverBarraHTML, moverControlesHTML, ordenarLocal } from './hig-menu.js';
 
 /* ---------- hábitos: força (fórmula do Loop Habit Tracker), sequência, constância ---------- */
@@ -310,15 +311,15 @@ function hCard(h,x){
  x=x||{sc:hScore(h),st:hStreak(h),rate:hRate(h)};
  const t=today(),dots=Array.from({length:14},(_,i)=>addDays(t,i-13)).map(d=>{const v=hVal(h,d);return `<i class="${v>=1?'on':v>0?'part':!hSched(h,d)?'off':''}"></i>`}).join('');
  return `<button type="button" class="hcard" data-act="hopen" data-id="${h.id}" style="--c:var(--${hc(h)})"><span class="hico">${hIco(h)}</span><span class="hct"><span class="ttl">${esc(h.name)}</span><span class="meta">${hFreqTxt(h)}${h.part?' · '+HPART[h.part].toLowerCase():''}${hGoal(h)?` · ${hGoal(h)}${hUnit(h)}`:''}</span></span>
- <span class="hstat"><span>Força</span><span class="hbar"><i style="width:${Math.round(x.sc*100)}%"></i></span><b>${hpc(x.sc)}</b></span><span class="hdots" aria-hidden="true">${dots}</span>
- <span class="meta hcf">${x.st?`${hStrTxt(h,x.st)} ${hSeg(h,x.st)}`:'Sem sequência agora'}${x.rate!=null?' · constância '+hpc(x.rate):''}</span></button>`;
+ <span class="hstat"><span>Força</span><b>${hpc(x.sc)}</b><span class="hbar"><i style="width:${Math.round(x.sc*100)}%"></i></span></span><span class="hdots" aria-hidden="true">${dots}</span>
+ <span class="meta hcf">${x.st?`${hStrTxt(h,x.st)} ${hSeg(h,x.st)}`:'Sem sequência agora'}${x.rate!=null?' · constância '+hpc(x.rate):''}</span>${hMissed(h)?'<span class="tag am">não falhe 2×</span>':''}</button>`;
 }
 function hEmpty(){
- return `<section class="card hnew hab-empty">
+ return `<div class="hab-empty">
  <h2 class="hab-empty-t">Comece seu primeiro hábito</h2>
  <p class="meta m0">Uma versão de dois minutos já conta. Ligue a algo que você já faz todos os dias.</p>
  <div class="chips">${HTPL.map((x,i)=>`<button type="button" class="chip" data-act="hnewt" data-i="${i}">${hSvg(x.icon)}${x.name}</button>`).join('')}</div>
- <div><button type="button" class="btn hab-outline" data-act="new" data-mod="habits">${ic('plus')}Criar hábito</button></div></section>`;
+ <div><button type="button" class="btn hab-outline" data-act="new" data-mod="habits">${ic('plus')}Criar hábito</button></div></div>`;
 }
 function hInsight(L,stats,due,dn){
  if(due.length&&dn===due.length)return ['proud','Dia completo: todos os hábitos de hoje feitos. É assim que eles ficam fortes.'];
@@ -355,8 +356,6 @@ function bindHabBarChart(){
  });
 }
 export function drawHab(){
- const more=$('#hab-more');
- if(more&&!more.open)return;
  const c=$('#hch');
  if(c&&HABV&&HABV.pts.length>1){
   const p0=HABV.pts[0].v,p1=HABV.pts[HABV.pts.length-1].v,dif=Math.round((p1-p0)*100);
@@ -506,14 +505,7 @@ export function hTpl(f,x){
 const HAB_CHK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6 7.4-7.6"/></svg>';
 const HAB_MIN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
 const HAB_ADD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
-const HAB_HIST_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5h16"/><path d="M5.5 14.5l4-4 3.5 2.5 5.5-6"/><path d="M15.5 7h3v3"/></svg>';
-const HAB_PART_IC={
- m:['ouro','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v2.5M5.8 6.8l1.8 1.8M18.2 6.8l-1.8 1.8"/><path d="M7 15.5a5 5 0 0 1 10 0"/><path d="M3.5 15.5h17M6.5 19h11"/></svg>'],
- t:['ouro','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.5M12 18.5V21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M3 12h2.5M18.5 12H21M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>'],
- n:['gelo','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 4a6.5 6.5 0 0 0 7.5 7.5 8.2 8.2 0 1 1-7.5-7.5z"/></svg>'],
- '':['gelo','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg>']
-};
-let habMoreOpen=false,habOutrosOpen=false,habRef='';
+let habOutrosOpen=false,habRef='';
 // Uma tela que ficou em segundo plano não pode gravar como “hoje” na data anterior.
 function habVirouDia(){
  if(route()!=='habitos'||!habRef||habRef===today())return false;
@@ -545,6 +537,10 @@ function habFaixaRotulo(days){
  const d0=parse(days[0]),d6=parse(days[6]);
  if(d0.getMonth()===d6.getMonth())return `${d0.getDate()} a ${d6.getDate()} de ${MES[d6.getMonth()]}`;
  return `${d0.getDate()} de ${MES[d0.getMonth()].slice(0,3)} a ${d6.getDate()} de ${MES[d6.getMonth()].slice(0,3)}`;
+}
+function habDiaCurto(d){
+ const dt=parse(d);
+ return `${WD3[dt.getDay()].toLowerCase()} ${dt.getDate()} ${MES[dt.getMonth()].slice(0,3).toLowerCase()}`;
 }
 function habDiaToast(d,t=today()){
  if(d===t)return 'hoje';
@@ -662,20 +658,23 @@ function habTimeRingSvg(v){
 function habDiaRow(h,d,mv=null){
  const g=hGoal(h),raw=hRaw(h,d),v=hVal(h,d),done=v>=1,isTime=g>0&&hIsTime(h);
  const unitTxt=h.unit?' '+esc(h.unit):'',unitAria=h.unit?' '+h.unit:'';
- let dir='';
- if(!g){
+ const emMover=!!(mv&&estaEmModoMover('habits',mv.groupKey));
+ let lead='',trail='';
+ if(emMover){
+  trail=moverControlesHTML('habits',mv.groupKey,h.id,mv.idx,mv.total,h.name);
+ }else if(!g){
   const wk=h.freq==='w'?`<span class="hab-meta hab-num">${wkCount(h,wkStart(d))}/${hN(h)} na semana</span>`:'';
   const icEl=done?`<span class="hab-ck-feito" aria-hidden="true">${HAB_CHK_SVG}</span>`:'<span class="hab-ck-vazio" aria-hidden="true"></span>';
-  dir=`${wk}<button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'marcar como feito'}">${icEl}</button>`;
+  lead=`<button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'marcar como feito'}">${icEl}</button>`;
+  trail=wk;
  }else if(isTime){
   const icEl=done?`<span class="hab-ck-feito" aria-hidden="true">${HAB_CHK_SVG}</span>`:v>0?habTimeRingSvg(v):'<span class="hab-ck-vazio" aria-hidden="true"></span>';
-  dir=`<button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: ajustar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'completar meta'}">${icEl}</button>`;
+  trail=`<button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: ajustar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hmarcar" data-id="${h.id}" data-d="${d}" aria-pressed="${done}" aria-label="${esc(h.name)}: ${done?'desmarcar':'completar meta'}">${icEl}</button>`;
  }else{
-  dir=`<button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="-1" ${raw<=0?'disabled':''} aria-label="${esc(h.name)}: diminuir 1"><span class="hab-ctrl-disc" aria-hidden="true">${HAB_MIN_SVG}</span></button><button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: editar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="1" ${raw>=9999?'disabled':''} aria-label="${esc(h.name)}: adicionar 1"><span class="hab-ctrl-disc ouro" aria-hidden="true">${HAB_ADD_SVG}</span></button>`;
+  trail=`<button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="-1" ${raw<=0?'disabled':''} aria-label="${esc(h.name)}: diminuir 1"><span class="hab-ctrl-disc" aria-hidden="true">${HAB_MIN_SVG}</span></button><button type="button" class="hab-contagem-btn hab-num${done?' feito':''}" data-act="hquant" data-id="${h.id}" data-d="${d}" aria-label="${esc(h.name)}: editar quantidade, ${raw} de ${g}${esc(unitAria)}">${raw}/${g}${unitTxt}</button><button type="button" class="hab-alvo" data-act="hpasso" data-id="${h.id}" data-d="${d}" data-v="1" ${raw>=9999?'disabled':''} aria-label="${esc(h.name)}: adicionar 1"><span class="hab-ctrl-disc" aria-hidden="true">${HAB_ADD_SVG}</span></button>`;
  }
- const emMover=!!(mv&&estaEmModoMover('habits',mv.groupKey));
- const mvHtml=mv?moverControlesHTML('habits',mv.groupKey,h.id,mv.idx,mv.total,h.name):'';
- return `<div class="hab-row${done?' feito':''}${emMover?' is-mover':''}" data-hig-item="${esc(h.id)}"><button type="button" class="hab-nome-btn" data-act="hopen" data-id="${h.id}"><span class="hab-nome">${esc(h.name)}</span></button><div class="hab-dir">${emMover?mvHtml:dir}</div></div>`;
+ const st=hStreak(h);
+ return `<div class="hab-row${done?' feito':''}${emMover?' is-mover':''}" data-hig-item="${esc(h.id)}">${lead}<button type="button" class="hab-nome-btn" data-act="hopen" data-id="${h.id}">${hIco(h,'hab-ico')}<span class="hab-nome">${esc(h.name)}</span></button>${st?`<span class="hab-seq" title="${st} ${pl(st,'dia')} seguido">${px('fire',12)}<span class="hab-num">${st}</span></span>`:''}<div class="hab-dir">${trail}</div></div>`;
 }
 function habDiaView(L,days,selD,t){
  const strip=`<div class="hab-faixa-dias" role="group" aria-label="Últimos sete dias">${days.map(d=>{
@@ -686,6 +685,10 @@ function habDiaView(L,days,selD,t){
  const on=disponiveis.filter(h=>hSched(h,selD)),off=disponiveis.filter(h=>!hSched(h,selD));
  const groups=['m','t','n',''].map(p=>[p,on.filter(h=>(h.part||'')===p)]).filter(g=>g[1].length);
  const multi=groups.length>1;
+ const ST=new Map(L.map(h=>[h,hStart(h)]));
+ const [dn,du]=hDayStat(L,ST,selD);
+ const linkHoje=selD!==t?'<button type="button" class="hab-link-hoje" data-act="hhoje">Hoje</button>':'';
+ const feitos=du?`<div class="hab-feitos"><div class="hab-feitos-cab"><span class="knum hab-num">${dn}/${du}</span><span class="meta">${selD===t?'feitos hoje':'feitos neste dia'}</span>${linkHoje}</div><div class="pbar"><i class="fill" style="width:${Math.round(dn/du*100)}%"></i></div></div>`:linkHoje?`<div class="hab-feitos-cab">${linkHoje}</div>`:'';
  let body='';
  if(groups.length){
   body=groups.map(([p,list])=>{
@@ -695,15 +698,14 @@ function habDiaView(L,days,selD,t){
    const bar=moverBarraHTML('habits',gKey,gLbl);
    const rows=`<div class="hab-grupo" data-hig-group="${esc(gKey)}" data-hig-group-label="${esc(gLbl)}">${ord.map((h,idx)=>habDiaRow(h,selD,{groupKey:gKey,idx,total:ord.length})).join('')}</div>`;
    if(!multi)return `<section class="hab-sec hab-sec-solo" aria-label="Hábitos">${bar}${rows}</section>`;
-   const [tone,svg]=HAB_PART_IC[p]||HAB_PART_IC[''];
-   return `<section class="hab-sec" aria-label="${HPART[p]}"><div class="hab-sec-cab"><span class="hab-sec-ic ${tone}" aria-hidden="true">${svg}</span><h2 class="hab-sec-rot">${HPART[p]}</h2></div>${bar}${rows}</section>`;
+   return `<section class="hab-sec" aria-label="${HPART[p]}"><h2 class="sec hab-sec-rot">${HPART[p]}</h2>${bar}${rows}</section>`;
   }).join('');
  }else{
   body=`<div class="hig-empty"><p class="hig-empty-ttl">Nenhum hábito previsto</p><p class="hig-empty-sub">${selD===t?'Você pode criar um hábito novo ou ajustar os dias da semana.':'Nenhum hábito estava agendado para este dia.'}</p><button type="button" class="btn pri hig-empty-cta" data-act="${selD===t?'new':'hhoje'}"${selD===t?' data-mod="habits"':''}>${selD===t?`${ic('plus')}<span>Novo hábito</span>`:'<span>Voltar para hoje</span>'}</button></div>`;
  }
  const offHasLog=off.some(h=>hVal(h,selD)>0);
  const outros=off.length?`<details class="hab-outros" id="hab-outros"${habOutrosOpen||offHasLog?' open':''}><summary><span class="hab-outros-lbl">Outros dias</span><span class="hab-hist-chev" aria-hidden="true">${ic('down')}</span></summary><div class="hab-grupo hab-outros-grupo">${off.map(h=>habDiaRow(h,selD)).join('')}</div></details>`:'';
- return `${strip}${body}${outros}`;
+ return `${strip}${feitos}${body}${outros}`;
 }
 function habGradeParcialSvg(v,raw){
  const C=69.12,dash=(Math.min(1,Math.max(0,v))*C).toFixed(2);
@@ -738,9 +740,9 @@ function habGradeView(L,days,ST,t){
 export function __init_habitos() {
  V.habitos=()=>{
   const L=hAct(),A=S.habits.filter(h=>h.arch),t=today();
-  const newBtn=`<button type="button" class="btn dk hab-new-btn" data-act="new" data-mod="habits">${ic('plus')}Novo hábito</button>`;
+  const newBtn=`<button type="button" class="btn hab-new-btn" data-act="new" data-mod="habits">${ic('plus')}<span class="hab-novo-txt">Novo hábito</span></button>`;
   const arch=A.length?`<div class="harch"><button type="button" class="btn sm" data-act="harchs" aria-expanded="${!!ui.harch}">${ui.harch?'Esconder arquivados':'Arquivados ('+A.length+')'}</button>${ui.harch?`<div class="hcards">${A.map(h=>hCard(h)).join('')}</div>`:''}</div>`:'';
-  if(!L.length){HABV=null;return `<div class="wrap hab-page"><header class="hab-cab"><h1 class="hab-ttl">Hábitos</h1><div class="hab-cab-dir">${newBtn}</div></header>${hEmpty()}${arch?`<section class="hab-sec">${arch}</section>`:''}</div>`}
+  if(!L.length){HABV=null;return `<div class="wrap hab-page"><h1 class="hab-ttl">Hábitos</h1><section class="win hab-vazio" style="--d:0ms"><div class="bar"><span>HABITOS.DAT</span><span class="wb" aria-hidden="true"></span></div><div class="bd">${hEmpty()}</div></section>${arch}</div>`}
   const modo=ui.hModo==='7d'?'7d':'dia';
   if(habRef!==t)ui.hDia=null;
   habRef=t;
@@ -760,26 +762,22 @@ export function __init_habitos() {
   const {pts,hh}=hMemoAll.v;
   HABV={pts,marks:L.map(h=>({d:ST.get(h),label:esc(h.name)+' começou',icon:HI[hIc(h)][3]})).filter(m=>m.d>pts[0]?.d&&m.d<=t)};
   const [heat,act,perf]=hh;
-  const seg=`<div class="hab-seg" role="group" aria-label="Modo de visualização"><button type="button" class="hab-seg-btn${modo==='dia'?' ativo':''}" data-act="hmodo" data-v="dia" aria-pressed="${modo==='dia'}">Dia</button><button type="button" class="hab-seg-btn${modo==='7d'?' ativo':''}" data-act="hmodo" data-v="7d" aria-pressed="${modo==='7d'}">7 dias</button></div>`;
-  const dataBar=modo==='dia'
-   ?`<div class="hab-data-bar"><p class="hab-data-ttl hab-num">${esc(habDiaRotulo(selD,t))}</p>${selD!==t?'<button type="button" class="hab-link-hoje" data-act="hhoje">Hoje</button>':''}</div>`
-   :`<div class="hab-data-bar"><p class="hab-data-ttl hab-num">${esc(habFaixaRotulo(days))}</p></div>`;
+  const seg=`<div class="tabbar hab-seg" role="group" aria-label="Modo de visualização"><button type="button" class="tab hab-seg-btn${modo==='dia'?' ativo':''}" data-act="hmodo" data-v="dia" aria-pressed="${modo==='dia'}">Dia</button><button type="button" class="tab hab-seg-btn${modo==='7d'?' ativo':''}" data-act="hmodo" data-v="7d" aria-pressed="${modo==='7d'}">7 dias</button></div>`;
   const ordenados=['m','t','n',''].flatMap(p=>ordenarLocal('habits',p||'q',L.filter(h=>(h.part||'')===p)));
   const mainView=modo==='7d'?habGradeView(ordenados,days,ST,t):habDiaView(L,days,selD,t);
   const kpis=`<div class="hab-kpis"><div class="hab-kpi"><span class="hab-kpi-k">Força média</span><span class="hab-kpi-v hab-num">${hpc(avg)}</span></div><div class="hab-kpi"><span class="hab-kpi-k">Constância 30 dias</span><span class="hab-kpi-v hab-num">${rate==null?'—':hpc(rate)}</span></div><div class="hab-kpi"><span class="hab-kpi-k">Feitos no mês</span><span class="hab-kpi-v hab-num">${mon}</span></div></div>`;
+  const rot=modo==='7d'?habFaixaRotulo(days):habDiaCurto(selD);
+  const legMapa=heat.replace('<div class="hleg" aria-hidden="true">',`<div class="hleg"><span class="hls">${act} ${pl(act,'dia com hábito feito','dias com hábito feito')} · ${perf} ${pl(perf,'dia completo','dias completos')}</span><span aria-hidden="true" class="hlk">`).replace('Mais</div></div>','Mais</span></div></div>');
   return `<div class="wrap hab-page">
-  <header class="hab-cab"><h1 class="hab-ttl">Hábitos</h1><div class="hab-cab-dir">${newBtn}${seg}</div></header>
-  ${dataBar}
-  ${mainView}
-  <details class="hab-more" id="hab-more"${habMoreOpen?' open':''}><summary><span class="hab-hist-ic" aria-hidden="true">${HAB_HIST_SVG}</span><span class="hab-hist-lbl">Evolução e histórico</span><span class="hab-hist-chev" aria-hidden="true">${ic('down')}</span></summary>
-   <div class="hab-more-body">
-    ${kpis}
-    <div class="hab-block"><h3 class="hab-h2">Evolução (90 dias)</h3>${pts.length>1?'<div class="chart hchart" id="hch"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>'}</div>
-    <div class="hab-block"><h3 class="hab-h2">Dias da semana</h3>${hWdays(L)}</div>
-    <div class="hab-block"><h3 class="hab-h2">Mapa do ano</h3>${heat.replace('<div class="hleg" aria-hidden="true">',`<div class="hleg"><span class="hls">${act} ${pl(act,'dia com hábito feito','dias com hábito feito')} · ${perf} ${pl(perf,'dia completo','dias completos')}</span><span aria-hidden="true" class="hlk">`).replace('Mais</div></div>','Mais</span></div></div>')}</div>
-    ${arch}
-   </div>
-  </details></div>`;
+  <h1 class="hab-ttl">Hábitos</h1>
+  <div class="hab-g2">
+   <section class="win hab-hoje" style="--d:0ms"><div class="bar"><span>HOJE.HAB · ${rot}</span>${newBtn}<span class="wb" aria-hidden="true"></span></div><div class="bd">${seg}${mainView}</div></section>
+   <section class="win hab-evol" style="--d:60ms"><div class="bar"><span>EVOLUCAO.GRF</span><span class="wb" aria-hidden="true"></span></div><div class="bd">${kpis}${pts.length>1?'<div class="chart hchart" id="hch"></div>':'<p class="meta">O gráfico aparece a partir do segundo dia.</p>'}<h3 class="sec">Dias da semana</h3>${hWdays(L)}</div></section>
+  </div>
+  <section class="win hab-mapa" style="--d:120ms"><div class="bar"><span>MAPA-DO-ANO.MAP · ${t.slice(0,4)}</span><span class="wb" aria-hidden="true"></span></div><div class="bd">${legMapa}</div></section>
+  <div class="hcards hab-cards">${stats.map(x=>hCard(x.h,x)).join('')}</div>
+  ${arch}
+ </div>`;
  };
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)habVirouDia()});
  addEventListener('pageshow',habVirouDia);
@@ -789,15 +787,12 @@ export function __init_habitos() {
   if(agora!==emHab){
    ui.hModo='dia';
    ui.hDia=null;
-   habMoreOpen=false;
    habOutrosOpen=false;
    emHab=agora;
   }
  });
  addEventListener('resize',()=>{clearTimeout(habRT);habRT=setTimeout(()=>{if(route()==='habitos')drawHab();drawHabD()},150)});
  document.addEventListener('toggle',e=>{
-  if(!e.target)return;
-  if(e.target.id==='hab-more'){habMoreOpen=e.target.open;if(e.target.open)requestAnimationFrame(drawHab)}
-  else if(e.target.id==='hab-outros'){habOutrosOpen=e.target.open}
+  if(e.target&&e.target.id==='hab-outros')habOutrosOpen=e.target.open;
  },true);
 }
