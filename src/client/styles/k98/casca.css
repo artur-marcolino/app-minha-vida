@@ -82,6 +82,8 @@ body.k98 { overflow: hidden; }
   }
   .k98 .app > .icons, .k98 .app > .dock, .k98 .app > .task { display: none; }
   .k98 .app > .mbar { display: flex; padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); }
+  /* com o botão + na tela, o fundo é de 84 px: o fim da área rola para cima dele (fixo, 52 px) sem ficar escondido */
+  html:not(.fab-off) .k98 .app > #main { padding-bottom: 84px; }
   .k98 .app > #main { flex: 1; gap: 14px; padding: 14px 17px 20px 12px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(17px, env(safe-area-inset-right)); }
   .k98 .app > .mrami { display: flex; color: #FF2E88; }
   .k98 .app > .mrami[hidden] { display: none; }
