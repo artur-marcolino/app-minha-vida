@@ -7,7 +7,9 @@ const c = await connect(CDP);
 try {
   const W = +w;
   await c.size(W, W >= 1000 ? 900 : 844, W < 1000, W < 1000 ? 2 : 1);
+  await c.send('Network.enable');
   await c.send('Network.setBypassServiceWorker', { bypass: true });
+  await c.send('Network.setCacheDisabled', { cacheDisabled: true });
   await c.go(`http://127.0.0.1:${PORTA}/?teste=ux#${rota}`);
   await c.sleep(1500);
   const r = await c.js(`(async()=>{try{return JSON.stringify(await (${expr}),null,1)}catch(e){return 'ERRO '+e.message}})()`);
