@@ -1,1 +1,215 @@
-/* KŌBŌ 98 · ZZZ (PcZzz, MZzz). */
+/* KŌBŌ 98 · ZZZ (PcZzz, MZzz). Classes kz-* são desta área; zzz-* só onde o JS ainda procura (ids, retratos).
+   Sem arredondados, sem gradiente, sem sombra difusa. Janelas e barras vêm de base.css. */
+
+/* --- abas e barra do topo --- */
+.zzz-tabs-wrap{min-width:0;max-width:100%}
+.zzz-tabs{flex-wrap:wrap}
+.kz-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.kz-barra>.zzz-tabs-wrap{flex:1 1 auto}
+.kz-top-acoes{display:flex;gap:8px;align-items:center;flex:none}
+.zzz-tabs .tab[aria-pressed="true"]{background:#2B2DFF;color:#FFF;border-color:#5A5A80 #FFF #FFF #5A5A80;box-shadow:none;transform:translate(1px,1px)}
+.zzz-seg{margin-top:0}
+
+/* --- layout das janelas --- */
+.zzz-inicio,.kz-reg-corpo,.zzz-reg-corpo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;min-width:0}
+.kz-w2{grid-column:1 / -1}
+.kz-w1{grid-column:auto}
+.kz-win{min-width:0;width:100%}
+.zzz-panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.zzz-panel>.sec{margin-top:4px}
+.zzz-panel>.sec:first-child{margin-top:0}
+.zzz-panel>.kz-flt,.zzz-panel>#zares,.zzz-panel>#zwres{min-width:0}
+.kz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;min-width:0}
+.kz-eq-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+.kz-eq-g>.kz-win{min-width:0}
+
+/* --- Início: bateria --- */
+.kz-bat-topo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.kz-bat-num{display:flex;align-items:baseline;gap:6px;flex:none}
+.kz-bat-ic{display:inline-flex;align-self:center;margin-right:2px}
+.kz-bat-max{font:16px/1 'DotGothic16','MS Gothic',sans-serif}
+.kz-bat-info{display:flex;flex-direction:column;gap:6px;flex:1;min-width:160px}
+.kz-bat-man{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kz-bat-lb{display:flex;align-items:center;gap:8px;font:13px/1 'DotGothic16','MS Gothic',sans-serif;margin-left:auto}
+.kz-bat-in{width:110px;min-width:0}
+.kz-diarias{display:flex;flex-direction:column;min-width:0}
+.kz-diaria{width:100%;background:transparent;border:0;border-bottom:1px dotted #5A5A80;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.kz-diaria:hover{background:#FFF}
+.kz-box{width:16px;height:16px;flex:none;background:#FFF;border:2px solid;border-color:#5A5A80 #FFF #FFF #5A5A80}
+.kz-box.on{background:#2B2DFF;box-shadow:inset 0 0 0 3px #FFF}
+.kz-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+
+/* --- Início: resets --- */
+.kz-rs-lista{display:flex;flex-direction:column;min-width:0}
+.kz-rs{padding:7px 4px}
+.kz-rs-v{font:16px/1 'DotGothic16','MS Gothic',sans-serif;white-space:nowrap;flex:none}
+.kz-nh{display:flex;gap:6px;flex-wrap:wrap}
+
+/* --- Início: conta --- */
+.kz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;min-width:0}
+.kz-stats3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kz-stats4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kz-stats .stat b{font-size:20px}
+.kz-plano{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;border-bottom:1px dotted #5A5A80;cursor:pointer;text-align:left;font:inherit;color:inherit;padding:8px 4px}
+.kz-plano:hover{background:#FFF}
+.kz-plano-info{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.kz-plano-topo{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
+.kz-plano-topo .t1{min-width:0}
+.kz-plano-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.kz-ik-in{width:90px;min-width:0}
+.kz-atalhos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;min-width:0}
+.kz-atalhos .btn{width:100%;justify-content:flex-start}
+
+/* --- Início: pity (Sinais) --- */
+.kz-pity-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.kz-pity-tile{display:flex;flex-direction:column;gap:8px;align-items:stretch;background:#FFF;border:1px solid #B9B5FF;padding:10px;cursor:pointer;text-align:left;font:inherit;color:inherit;min-width:0}
+.kz-pity-tile:hover{border-color:#2B2DFF}
+.kz-pity-num{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.kz-pity-num .meta{font:14px/1 'IBM Plex Mono',monospace}
+.kz-pity-tile .pbar{width:100%}
+
+/* --- banners --- */
+.kz-banlista{display:flex;flex-direction:column;min-width:0}
+.kz-ban-item{padding:10px 8px;border-bottom:1px dotted #5A5A80;min-width:0}
+.kz-ban-item:last-child{border-bottom:0}
+.kz-ban-item.want{background:#FFF;border-left:4px solid #2B2DFF;padding-left:6px}
+.kz-ban-row{align-items:flex-start;gap:12px;padding:0;border:0;min-height:0}
+.kz-ban-txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kz-ban-nm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.kz-ban-nm .t1{min-width:0;flex:0 1 auto}
+.kz-ban-row>.btn{align-self:center}
+.kz-ban-feat{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;min-width:0}
+.kz-ban-feat .m0{margin:0}
+.kz-cd{font:14px/1 'DotGothic16','MS Gothic',sans-serif;white-space:nowrap}
+
+/* --- cartões (Agentes, Motores, Equipes) --- */
+.kz-card{display:flex;align-items:center;gap:10px;width:100%;background:#E7E7FF;color:#000;border:2px solid;border-color:#FFF #5A5A80 #5A5A80 #FFF;box-shadow:2px 2px 0 #000;padding:8px;cursor:pointer;text-align:left;font:inherit;min-width:0}
+.kz-card:hover{background:#FFF}
+.kz-card.owned{border-left:6px solid #2B2DFF}
+.kz-card-foto{flex:none;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:#FFF;border:1px solid #5A5A80;overflow:hidden}
+.kz-card-foto .zzz-av{width:100%;height:100%}
+.kz-card-txt{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.kz-card-nm{display:flex;align-items:center;gap:6px;min-width:0}
+.kz-card-nm .t1{min-width:0}
+.kz-card-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kz-card-st .num{font:14px/1 'DotGothic16','MS Gothic',sans-serif}
+
+/* --- retratos sem imagem: bloco com iniciais --- */
+.zzz-ag-foto{flex:none;display:inline-flex;align-items:center;justify-content:center;background:#2B2DFF;color:#FFF;border:2px solid;border-color:#FFF #5A5A80 #5A5A80 #FFF;overflow:hidden;position:relative}
+.zzz-ag-foto.rank-s{background:#FFD84A;color:#0B0B0F}
+.zzz-ag-foto-28{width:28px;height:28px}
+.zzz-ag-foto-40{width:40px;height:40px}
+.zzz-ag-foto-42{width:42px;height:42px}
+.zzz-ag-foto-44{width:44px;height:44px}
+.zzz-ag-foto img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:auto}
+.zzz-ag-init{font:14px/1 'DotGothic16','MS Gothic',sans-serif}
+.zzz-ag-foto-28 .zzz-ag-init{font-size:11px}
+
+/* --- filtros --- */
+.kz-flt{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kz-flt-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;min-width:0}
+
+/* --- equipes --- */
+.kz-eq-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kz-nota{max-width:72ch;margin:0;flex:1 1 320px}
+.kz-tlist{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kz-tcard{background:#FFF;border:1px solid #B9B5FF;padding:10px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-width:0}
+.kz-tcard:hover{border-color:#2B2DFF}
+.kz-tcard.sel{border:2px solid #2B2DFF;background:#E7E7FF}
+.kz-thead{display:flex;align-items:center;gap:8px;min-width:0}
+.kz-tnm{flex:1;min-width:0;font:16px/1.2 'DotGothic16','MS Gothic',sans-serif}
+.kz-tslots{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.kz-tslot{display:flex;align-items:center;gap:8px;padding:6px;background:#E7E7FF;min-width:0;flex:1 1 180px}
+.kz-tslot-txt{min-width:0}
+.kz-tmeta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kz-tbb{display:inline-flex;align-items:center;gap:6px}
+.kz-tbb img{width:24px;height:24px;image-rendering:pixelated;object-fit:contain}
+.kz-farm-acts{display:flex;flex-wrap:wrap;gap:8px}
+.kz-days{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kz-day{background:#FFF;border:1px solid #B9B5FF;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kz-dayh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.kz-dsteps{display:flex;flex-direction:column;min-width:0}
+.kz-dstep{padding:4px 0}
+.kz-mat-ic{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center}
+.kz-mat-ic.sm{width:22px;height:22px}
+.kz-mat-ic img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.kz-mat-row{padding:6px 4px}
+.kz-mat-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kz-ag-pills{display:flex;flex-wrap:wrap;gap:6px}
+.kz-syn-list{display:flex;flex-direction:column;min-width:0}
+.kz-syn-row{align-items:flex-start;padding:8px 4px}
+.kz-syn-txt{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.kz-syn-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.kz-syn-top .t1{min-width:0}
+.kz-agcell{display:flex;align-items:center;gap:8px;min-width:0}
+
+/* --- relatório --- */
+.kz-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kz-twrap{overflow-x:auto;min-width:0;border:1px solid #B9B5FF;background:#FFF}
+.kz-twrap .tbl{min-width:640px}
+.kz-twrap .tbl th,.kz-twrap .tbl td{white-space:nowrap}
+
+/* --- Sinais --- */
+.kz-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.kz-two label{display:flex;flex-direction:column;gap:4px;min-width:0;font:13px/1.2 'DotGothic16','MS Gothic',sans-serif}
+.kz-gacha{display:flex;flex-direction:column;gap:10px;min-width:0}
+.kz-gacha-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kz-gacha-foot .btn{margin-left:auto}
+.kz-inl{display:inline-flex;align-items:center;gap:6px;font:13px/1.2 'DotGothic16','MS Gothic',sans-serif}
+.kz-status-row{display:flex;flex-wrap:wrap;gap:6px}
+.kz-wish-lista{display:flex;flex-direction:column;min-width:0}
+.kz-wish{padding:6px 4px;min-width:0}
+.kz-wish-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:transparent;border:0;cursor:pointer;text-align:left;font:inherit;color:inherit;padding:0}
+.kz-wish-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kz-ev{padding:6px 4px;min-width:0}
+.kz-ev.done{opacity:.55}
+.kz-ev-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.kz-ev-cd{font:13px/1 'DotGothic16','MS Gothic',sans-serif;color:#5A5A80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kz-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}
+.kz-hist-li{min-width:0}
+.kz-hist-linha{width:100%;background:transparent;border:0;cursor:default;text-align:left;font:inherit;color:inherit;padding:6px 4px}
+button.kz-hist-linha{cursor:pointer}
+button.kz-hist-linha:hover{background:#FFF}
+.kz-hist-av{position:relative;flex:none;display:inline-flex}
+.kz-selo{position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;background:#FFD84A;border:1px solid #000;display:flex;align-items:center;justify-content:center}
+.kz-selo svg{width:12px;height:12px;display:block}
+.kz-hist-mid{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.kz-hist-sub{font-size:12px;color:#5A5A80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kz-hist-tiro{font:14px/1 'DotGothic16','MS Gothic',sans-serif;flex:none;white-space:nowrap}
+.kz-det{min-width:0}
+.kz-det summary{cursor:pointer;font:13px/1.2 'DotGothic16','MS Gothic',sans-serif;color:#2B2DFF;padding:4px 0}
+.kz-det .kz-acoes{margin-top:8px}
+.kz-det .fld{flex:1 1 220px}
+
+/* --- botões especiais --- */
+.kz-sync.is-busy{opacity:.75}
+
+/* --- celular --- */
+@media (max-width:760px){
+ .zzz-tabs-wrap{overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px 4px}
+ .zzz-tabs-wrap::-webkit-scrollbar{display:none}
+ .zzz-tabs{flex-wrap:nowrap;width:max-content;min-width:100%}
+ .zzz-tabs .tab{flex:none}
+ .kz-barra{flex-direction:column;align-items:stretch}
+ .kz-top-acoes{justify-content:flex-end}
+ .kz-sync-txt{display:none}
+ .zzz-inicio,.kz-reg-corpo,.zzz-reg-corpo,.kz-eq-g{grid-template-columns:minmax(0,1fr)}
+ .kz-w2,.kz-w1{grid-column:auto}
+ .kz-grid{grid-template-columns:minmax(0,1fr)}
+ .kz-bat-lb{margin-left:0}
+ .kz-two{grid-template-columns:minmax(0,1fr)}
+ .kz-stats3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kz-stats4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kz-pity-grade{grid-template-columns:minmax(0,1fr)}
+ .kz-tslot{flex:1 1 100%}
+ .kz-card-foto{width:52px;height:52px}
+ .kz-gacha-foot .btn{margin-left:0;width:100%}
+ .kz-twrap .tbl th:nth-child(3),.kz-twrap .tbl td:nth-child(3),
+ .kz-twrap .tbl th:nth-child(5),.kz-twrap .tbl td:nth-child(5),
+ .kz-twrap .tbl th:nth-child(6),.kz-twrap .tbl td:nth-child(6),
+ .kz-twrap .tbl th:nth-child(7),.kz-twrap .tbl td:nth-child(7),
+ .kz-twrap .tbl th:nth-child(8),.kz-twrap .tbl td:nth-child(8),
+ .kz-twrap .tbl th:nth-child(10),.kz-twrap .tbl td:nth-child(10){display:none}
+ .kz-twrap .tbl{min-width:0}
+ .kz-twrap .tbl th,.kz-twrap .tbl td{white-space:normal}
+}
