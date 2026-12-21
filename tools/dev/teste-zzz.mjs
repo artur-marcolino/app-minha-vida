@@ -27,14 +27,14 @@ async function main() {
     await c.go(`${BASE}/auth/dev`);
     await c.sleep(800);
 
-    // 1. Visão geral do ZZZ
+    // 1. Visão geral do ZZZ (seletores do visual KŌBŌ 98: kz-*, .tbl, .hoje-wrap)
     await c.go(`${BASE}/#zzz`);
     await c.sleep(1500);
     const title = await c.js(`document.querySelector('h1')?.textContent`);
-    assert(title === 'Zenless Zone Zero (ZZZ)', 'Título da aba ZZZ renderizado');
-    const banners = await c.js(`document.querySelectorAll('.zzz-bcard').length`);
+    assert(/^Zenless Zone Zero/.test(title || ''), 'Título da aba ZZZ renderizado');
+    const banners = await c.js(`document.querySelectorAll('.kz-ban-item').length`);
     assert(banners >= 2, `Banners atual e próxima fase exibidos (${banners})`);
-    const cdText = await c.js(`document.querySelector('.zzz-cd')?.textContent || ''`);
+    const cdText = await c.js(`document.querySelector('.kz-cd')?.textContent || ''`);
     assert(/Termina em|Começa em/.test(cdText), `Contagem regressiva do banner ativa: ${cdText}`);
     const rsText = await c.js(`document.querySelector('[data-zmode="reset"]')?.textContent || ''`);
     assert(/\d+h|\d+d/.test(rsText), `Contagem regressiva do reset diário ativa: ${rsText}`);
@@ -45,13 +45,13 @@ async function main() {
     await c.js(`(()=>{const i=document.querySelector('#z-ik');i.value='50';i.dispatchEvent(new Event('change',{bubbles:true}))})()`);
     await c.sleep(300);
     await c.click('[data-act="znh"][data-n="1"]');
-    const nhTxt = await c.js(`document.body.innerText.includes('1 / 3')`);
+    const nhTxt = await c.js(`/1 (\\/|de) 3/i.test(document.body.innerText)`);
     assert(nhTxt, 'Contador semanal Caça Notória atualizado (1 / 3)');
 
     // 2. Agentes: abrir, marcar 3 agentes com níveis, habilidades, motor e discos
     await c.click('[data-act="ztab"][data-v="agentes"]');
     await c.sleep(600);
-    const agCount = await c.js(`document.querySelectorAll('.zzz-card').length`);
+    const agCount = await c.js(`document.querySelectorAll('.kz-card').length`);
     assert(agCount === 65, `Catálogo completo de agentes (${agCount})`);
     await checkImgs(c, 'Catálogo de agentes');
 
@@ -97,7 +97,7 @@ async function main() {
     // 3. Motores
     await c.click('[data-act="ztab"][data-v="motores"]');
     await c.sleep(600);
-    const wpCount = await c.js(`document.querySelectorAll('.zzz-card').length`);
+    const wpCount = await c.js(`document.querySelectorAll('.kz-card').length`);
     assert(wpCount === 106, `Catálogo completo de motores (${wpCount})`);
     await c.click('[data-act="zwp"][data-id="14160"]');
     await c.sleep(300);
@@ -122,7 +122,7 @@ async function main() {
       f.requestSubmit();
     })()`);
     await c.sleep(600);
-    const synOk = await c.js(`document.body.innerText.includes('Sinergia da equipe') && document.querySelectorAll('.zzz-day').length > 0`);
+    const synOk = await c.js(`document.body.innerText.includes('Sinergia da equipe') && document.querySelectorAll('.kz-day').length > 0`);
     assert(synOk, 'Equipe criada com sinergia da Habilidade Adicional e rotina de farm diária');
     await checkImgs(c, 'Equipes e Farm');
     await c.shot('zzz-desktop-equipes');
@@ -154,7 +154,7 @@ async function main() {
     // 6. Relatório
     await c.click('[data-act="ztab"][data-v="relatorio"]');
     await c.sleep(500);
-    const relRows = await c.js(`document.querySelectorAll('.zzz-tbl tbody tr').length`);
+    const relRows = await c.js(`document.querySelectorAll('.tbl tbody tr').length`);
     assert(relRows === 3, `Relatório lista os 3 agentes possuídos (${relRows})`);
     await c.shot('zzz-desktop-relatorio');
 
@@ -162,7 +162,7 @@ async function main() {
     await c.go(`${BASE}/#hoje`);
     await c.sleep(1000);
     // A Hoje limpa (B1) não tem mais o quadro do ZZZ: só confere que ela abre.
-    const hojeOk = await c.js(`!!document.querySelector('.limpo-hoje')`);
+    const hojeOk = await c.js(`!!document.querySelector('.hoje-wrap')`);
     assert(hojeOk, 'Hoje abre sem o quadro do ZZZ');
     await c.shot('zzz-desktop-hoje');
 
