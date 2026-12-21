@@ -7,6 +7,7 @@ import { descartarNotasVazias, ngDlg } from './comandos.js';
 import { closeLayer, popSub, remove, sheet, toast } from './dialogos.js';
 import { render, renderPart } from './zzz.js';
 import { ACOES } from './acoes.js';
+import { px } from './k98-icones.js';
 
 const CORES_VALIDAS = new Set(['cyan', 'azure', 'lav', 'royal', 'gold', 'crimson']);
 const SEM_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -80,6 +81,9 @@ function fmtDataEditor(ts, curYear) {
 function notaPreview(body) {
   return String(body || '').trim().replace(/\s+/g, ' ').slice(0, 160);
 }
+
+// Nome do arquivo na barra da nota: maiúsculas, espaços viram hífen, terminado em .TXT.
+const nomeArquivoNota = t => (String(t || '').trim().toUpperCase().replace(/\s/g, '-') || 'SEM-TITULO') + '.TXT';
 
 function notaAtual() {
   return ui.note ? S.notes.find(n => n.id === ui.note) || null : null;
@@ -313,6 +317,13 @@ addEventListener('hashchange', () => {
 document.addEventListener('pointerdown', e => {
   if (e.target.closest && e.target.closest('.pg-notas [data-act=ntsfmt]')) e.preventDefault();
 });
+// Só visual: o nome do arquivo na barra da nota acompanha o título enquanto o dono digita.
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'ntitle') {
+    const arq = document.querySelector('.pg-notas .nts-arq');
+    if (arq) arq.textContent = nomeArquivoNota(e.target.value);
+  }
+});
 
 export function vNotas() {
   ultimaRotaNotas = 'notas';
@@ -337,14 +348,12 @@ export function vNotas() {
   const tdDate = parse(td);
   const curYear = tdDate.getFullYear();
   const wkStart = weekStartIso(td);
-  const mostraBusca = buscaAberta || !!ui.q;
-
-  // Pílulas horizontais de grupos (sem contadores numéricos)
+  // Chips de grupo (sem contadores numéricos)
   const pill = (id, label, color) => {
     const ativo = ui.ng === id;
-    return `<button type="button" class="nts-grp-alvo" data-act="ng" data-id="${esc(id)}" aria-pressed="${ativo}"><span class="nts-grp-pil${ativo ? ' ativo' : ''}">${color ? dotHtml(color) : ''}${label}</span></button>`;
+    return `<button type="button" class="chip nts-grp-alvo${ativo ? ' on' : ''}" data-act="ng" data-id="${esc(id)}" aria-pressed="${ativo}">${color ? dotHtml(color) : ''}<span>${label}</span></button>`;
   };
-  const gruposHtml = `<div class="nts-grupos" role="group" aria-label="Grupos de notas">${pill('all', 'Todas')}${G.map(x => pill(x.id, esc(x.name), x.color)).join('')}${hasNone ? pill('none', 'Sem grupo') : ''}<button type="button" class="nts-grp-alvo" data-act="ngnew" aria-label="Novo grupo"><span class="nts-grp-pil nts-grp-add">${ntsIc('plus', 'nts-svg-14')}<span>Grupo</span></span></button></div>`;
+  const gruposHtml = `<div class="nts-grupos" role="group" aria-label="Grupos de notas">${pill('all', 'Todas')}${G.map(x => pill(x.id, esc(x.name), x.color)).join('')}${hasNone ? pill('none', 'Sem grupo') : ''}<button type="button" class="chip nts-grp-add" data-act="ngnew" aria-label="Novo grupo">${px('plus', 12)}<span>Grupo</span></button></div>`;
 
   // Agrupamento em Fixadas, Hoje, Esta semana, Antes
   const secFixadas = [];
@@ -366,16 +375,17 @@ export function vNotas() {
     const grp = ngOf(n);
     const prev = notaPreview(n.body);
     const dia = fmtDataLista(n.updated, secKey, td, wkStart, curYear);
-    return `<li class="nts-li"><button type="button" class="nitem nts-row" data-act="opennote" data-id="${esc(n.id)}" aria-current="${n.id === ui.note}"><span class="nts-row-top"><span class="ttl nts-row-ttl">${esc(n.title || 'Sem título')}</span><span class="nts-row-dia num">${esc(dia)}</span></span><span class="nts-row-bot"><span class="fl nts-row-prev">${esc(prev || 'Sem texto')}</span>${grp ? dotHtml(grp.color, 'Grupo ' + grp.name) : ''}</span></button></li>`;
+    const sel = n.id === ui.note;
+    return `<li class="nts-li"><button type="button" class="row nitem nts-row${sel ? ' sel' : ''}" data-act="opennote" data-id="${esc(n.id)}" aria-current="${sel}"><span class="nts-row-top"><span class="ttl nts-row-ttl">${esc(n.title || 'Sem título')}</span><span class="nts-row-dia num">${esc(dia)}</span></span><span class="nts-row-bot"><span class="fl nts-row-prev">${esc(prev || 'Sem texto')}</span>${grp ? dotHtml(grp.color, 'Grupo ' + grp.name) : ''}</span></button></li>`;
   };
 
   const renderSec = (titulo, key, items, comPin = false) => {
     if (!items.length) return '';
-    return `<section class="nts-sec" aria-label="${esc(titulo)}"><div class="nts-sec-cab">${comPin ? `<span class="nts-sec-ic">${ntsIc('pin', 'nts-svg-14')}</span>` : ''}<h2 class="nts-sec-ttl">${esc(titulo)}</h2></div><ul class="nts-lista">${items.map(n => renderRow(n, key)).join('')}</ul></section>`;
+    return `<section class="nts-sec" aria-label="${esc(titulo)}"><h2 class="sec nts-sec-ttl">${comPin ? px('pin', 12) : ''}${esc(titulo)}</h2><ul class="nts-lista">${items.map(n => renderRow(n, key)).join('')}</ul></section>`;
   };
 
   const grpBar = activeGrp
-    ? `<div class="nts-grp-bar"><span class="nts-grp-bar-nm">${dotHtml(activeGrp.color)}<span>${esc(activeGrp.name)}</span></span><button type="button" class="nts-grp-edit" data-act="ngedit" data-id="${esc(activeGrp.id)}">Editar grupo</button></div>`
+    ? `<div class="nts-grp-bar"><span class="nts-grp-bar-nm">${dotHtml(activeGrp.color)}<span>${esc(activeGrp.name)}</span></span><button type="button" class="btn nts-grp-edit" data-act="ngedit" data-id="${esc(activeGrp.id)}">Editar grupo</button></div>`
     : '';
 
   const secoesHtml = list.length
@@ -386,69 +396,75 @@ export function vNotas() {
         renderSec('Antes', 'antes', secAntes),
       ].join('')
     : q
-      ? `<div class="hig-empty"><p class="hig-empty-ttl">Nenhuma nota encontrada</p><p class="hig-empty-sub">Tente outro termo ou limpe a busca para ver todas as notas.</p><button type="button" class="btn sm hig-empty-cta" data-act="ntsbuscax">Limpar busca</button></div>`
+      ? `<div class="hig-empty"><p class="hig-empty-ttl">Nenhuma nota encontrada</p><p class="hig-empty-sub">Tente outro termo ou limpe a busca para ver todas as notas.</p><button type="button" class="btn hig-empty-cta" data-act="ntsbuscax">Limpar busca</button></div>`
       : activeGrp
-        ? `<div class="nts-empty-box hig-empty"><p class="hig-empty-ttl">Nenhuma nota em ${esc(activeGrp.name)}</p><p class="hig-empty-sub">Comece uma nota já organizada neste grupo.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nota neste grupo</span></button></div>`
-        : `<div class="hig-empty"><p class="hig-empty-ttl">Um lugar calmo para suas ideias</p><p class="hig-empty-sub">Anote lembretes, listas ou rascunhos rápidos aqui.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nova nota</span></button></div>`;
+        ? `<div class="nts-empty-box hig-empty"><p class="hig-empty-ttl">Nenhuma nota em ${esc(activeGrp.name)}</p><p class="hig-empty-sub">Comece uma nota já organizada neste grupo.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${px('plus', 16)}<span>Nota neste grupo</span></button></div>`
+        : `<div class="hig-empty"><p class="hig-empty-ttl">Um lugar calmo para suas ideias</p><p class="hig-empty-sub">Anote lembretes, listas ou rascunhos rápidos aqui.</p><button type="button" class="btn pri hig-empty-cta" data-act="newnote">${px('plus', 16)}<span>Nova nota</span></button></div>`;
 
-  // Editor da nota aberta (tela cheia no celular, painel direito no desktop)
+  // Editor da nota aberta (tela cheia no celular, janela da direita no PC)
+  let arquivo = 'NOTA.TXT';
   let editorHtml = '';
   if (cur) {
+    arquivo = nomeArquivoNota(cur.title);
     const edData = fmtDataEditor(cur.updated, curYear);
-    const grpSel = `<span class="nts-ed-grp-alvo"><span class="nts-ed-grp-pil">${cg ? dotHtml(cg.color) : '<i class="nts-ponto nts-ponto-neutro" aria-hidden="true"></i>'}<span class="nts-ed-grp-nm">${cg ? esc(cg.name) : 'Sem grupo'}</span>${ntsIc('down', 'nts-svg-12 nts-ed-grp-chev')}</span><select id="ngsel" class="nts-ed-grp-sel" aria-label="Grupo da nota"><option value="">Sem grupo</option>${G.map(x => `<option value="${esc(x.id)}"${cur.grp === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Novo grupo…</option></select></span>`;
+    const grpSel = `<span class="nts-ed-grp-alvo"><span class="nts-ed-grp-pil">${cg ? dotHtml(cg.color) : '<i class="nts-ponto nts-ponto-neutro" aria-hidden="true"></i>'}<span class="nts-ed-grp-nm">${cg ? esc(cg.name) : 'Sem grupo'}</span>${px('left', 12, 'px-baixo')}</span><select id="ngsel" class="nts-ed-grp-sel" aria-label="Grupo da nota"><option value="">Sem grupo</option>${G.map(x => `<option value="${esc(x.id)}"${cur.grp === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Novo grupo…</option></select></span>`;
 
     editorHtml = `
-      <header class="nts-ed-topo">
-        <button type="button" class="nts-ico-btn back" data-act="closenote" aria-label="Voltar para notas">${ntsIc('back')}</button>
-        ${grpSel}
-        <span class="nts-ed-esp" aria-hidden="true"></span>
-        <button type="button" class="nts-ico-btn nts-ico-suave" data-act="ntsmais" aria-label="Mais opções">${ntsIc('more')}</button>
-        <button type="button" class="nts-pronto-alvo" data-act="ntspronto" aria-label="Concluir edição"><span class="nts-pronto">Pronto</span></button>
-      </header>
-      <div class="nts-ed-corpo">
-        <div class="nts-ed-meta num">
-          ${cur.pinned ? `<span class="nts-ed-meta-pin">${ntsIc('pin', 'nts-svg-12')}</span>` : ''}
-          <span>${esc(edData)}${edData ? ' · ' : ''}<span id="nts-salvo">Salvo</span></span>
+      <div class="bar"><span class="nts-arq">${esc(arquivo)}</span><span class="wb" aria-hidden="true"></span></div>
+      <div class="bd nts-ed-bd">
+        <i class="grab nts-grab" aria-hidden="true"></i>
+        <header class="nts-ed-topo">
+          <button type="button" class="btn sq nts-ico-btn" data-act="closenote" aria-label="Voltar para notas">${px('left', 16)}</button>
+          ${grpSel}
+          <span class="nts-ed-esp" aria-hidden="true"></span>
+          <button type="button" class="btn sq${cur.pinned ? ' on' : ''}" data-act="ntspin" aria-label="${cur.pinned ? 'Desafixar nota' : 'Fixar nota'}" aria-pressed="${!!cur.pinned}">${px('pin', 16)}</button>
+          <button type="button" class="btn sq" data-act="ntsdel" aria-label="Apagar nota">${px('trash', 16)}</button>
+          <button type="button" class="btn sq" data-act="ntsmais" aria-label="Mais opções">${px('dots', 16)}</button>
+          <button type="button" class="btn pri" data-act="ntspronto" aria-label="Concluir edição">Pronto</button>
+        </header>
+        <div class="nts-ed-corpo">
+          <div class="nts-ed-meta num"><span>${esc(edData)}${edData ? ' · ' : ''}<span id="nts-salvo">Salvo</span></span></div>
+          <input class="title nts-ed-ttl" type="text" id="ntitle" value="${esc(cur.title)}" placeholder="Título" aria-label="Título da nota" autocomplete="off">
+          <textarea id="nbody" class="nts-ed-body" placeholder="Escreva aqui..." aria-label="Texto da nota">${esc(cur.body)}</textarea>
         </div>
-        <input class="title nts-ed-ttl" type="text" id="ntitle" value="${esc(cur.title)}" placeholder="Título" aria-label="Título da nota" autocomplete="off">
-        <textarea id="nbody" class="nts-ed-body" placeholder="Escreva aqui..." aria-label="Texto da nota">${esc(cur.body)}</textarea>
+        <div class="nts-fmt-barra" role="toolbar" aria-label="Formatação do texto">
+          <div class="nts-fmt-grupo">
+            <button type="button" class="btn sq nts-fmt-btn" data-act="ntsfmt" data-fmt="h" aria-label="Subtítulo" title="Subtítulo">Aa</button>
+            <button type="button" class="btn sq nts-fmt-btn" data-act="ntsfmt" data-fmt="ul" aria-label="Lista com marcadores" title="Lista com marcadores">${px('menu', 16)}</button>
+            <button type="button" class="btn sq nts-fmt-btn" data-act="ntsfmt" data-fmt="ck" aria-label="Lista de checagem" title="Lista de checagem">${px('check', 16)}</button>
+          </div>
+          <button type="button" class="btn sq nts-fmt-btn nts-fmt-kbd" data-act="ntskbd" aria-label="Ocultar teclado" title="Ocultar teclado">${px('left', 16, 'px-baixo')}</button>
+        </div>
       </div>
-      <div class="nts-fmt-barra" role="toolbar" aria-label="Formatação do texto">
-        <div class="nts-fmt-grupo">
-          <button type="button" class="nts-fmt-btn" data-act="ntsfmt" data-fmt="h" aria-label="Subtítulo" title="Subtítulo">Aa</button>
-          <button type="button" class="nts-fmt-btn" data-act="ntsfmt" data-fmt="ul" aria-label="Lista com marcadores" title="Lista com marcadores">${ntsIc('ul', 'nts-svg-18')}</button>
-          <button type="button" class="nts-fmt-btn" data-act="ntsfmt" data-fmt="ck" aria-label="Lista de checagem" title="Lista de checagem">${ntsIc('ck', 'nts-svg-18')}</button>
-        </div>
-        <button type="button" class="nts-fmt-btn nts-fmt-kbd" data-act="ntskbd" aria-label="Ocultar teclado" title="Ocultar teclado">${ntsIc('down', 'nts-svg-18')}</button>
-      </div>`;
+      <div class="status nts-ed-status"><span class="sq10" aria-hidden="true"></span><span>Salvo enquanto você digita</span></div>`;
   } else {
     editorHtml = `
-      <div class="nts-empty-ed">
+      <div class="bar"><span class="nts-arq">${esc(arquivo)}</span><span class="wb" aria-hidden="true"></span></div>
+      <div class="bd nts-empty-ed">
         <p class="nts-empty">Escolha uma nota ou comece uma nova.</p>
-        <button type="button" class="nts-empty-cta" data-act="newnote">${ntsIc('plus', 'nts-svg-18')}<span>Nova nota</span></button>
+        <button type="button" class="btn pri nts-empty-cta" data-act="newnote">${px('plus', 16)}<span>Nova nota</span></button>
       </div>`;
   }
 
   return `<div class="wrap pg-notas">
     <div class="notes${cur ? ' open' : ''}">
-      <div class="nlist nts-col-lista">
-        <header class="nts-topo">
-          <h1 class="nts-ttl">Notas</h1>
-          <div class="nts-topo-dir">
-            <button type="button" class="nts-tb-btn nts-busca-tog" data-act="ntsbusca" aria-label="Buscar nas notas" aria-expanded="${mostraBusca}">${ntsIc('search')}</button>
-            <button type="button" class="nts-desk-new" data-act="newnote">${ntsIc('plus', 'nts-svg-16')}<span>Nova nota</span></button>
+      <section class="win nlist nts-col-lista" aria-label="Lista de notas">
+        <div class="bar"><h1 class="nts-ttl">NOTAS.DIR</h1><span class="wb" aria-hidden="true"></span></div>
+        <div class="bd nts-lista-bd">
+          <div class="nts-topo-busca">
+            <div class="nts-busca">
+              <span class="nts-busca-ic" aria-hidden="true">${px('search', 16)}</span>
+              <input type="search" class="fld" id="nq" value="${esc(ui.q)}" placeholder="Buscar nas notas" aria-label="Buscar nas notas" enterkeyhint="search" autocomplete="off">
+              <button type="button" class="nts-busca-x" data-act="ntsbuscax" aria-label="Limpar busca">${px('x', 12)}</button>
+            </div>
+            <button type="button" class="btn pri nts-desk-new" data-act="newnote">${px('plus', 16)}<span>Nova</span></button>
           </div>
-        </header>
-        <div class="nts-busca${mostraBusca ? ' is-open' : ''}">
-          <span class="nts-busca-ic">${ntsIc('search', 'nts-svg-18')}</span>
-          <input type="search" id="nq" value="${esc(ui.q)}" placeholder="Buscar nas notas" aria-label="Buscar nas notas" enterkeyhint="search" autocomplete="off">
-          <button type="button" class="nts-busca-x" data-act="ntsbuscax" aria-label="Limpar e fechar busca">${ntsIc('x', 'nts-svg-16')}</button>
+          ${gruposHtml}
+          <div id="nres" class="part nts-corpo scroll">${grpBar}${secoesHtml}</div>
         </div>
-        ${gruposHtml}
-        <div id="nres" class="part nts-corpo">${grpBar}${secoesHtml}</div>
-      </div>
-      <section class="editor nts-editor" aria-label="Editor de nota">${editorHtml}</section>
+      </section>
+      <section class="win editor nts-editor" aria-label="Editor de nota">${editorHtml}</section>
     </div>
-    <button type="button" class="nts-fab" data-act="newnote" aria-label="Nova nota">${ntsIc('plus', 'nts-svg-24')}</button>
+    <button type="button" class="nts-fab" data-act="newnote" aria-label="Nova nota">${px('plus', 24)}</button>
   </div>`;
 }

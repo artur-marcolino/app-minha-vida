@@ -1,1 +1,125 @@
-/* KŌBŌ 98 · Notas (PcNotas, MNotas). */
+/* KŌBŌ 98 · Notas (PcNotas e MNotas). Visual só: a marcação e as ações vêm de app/pagina-notas.js.
+   Tudo escopado em .pg-notas. Esta folha não tem camada: ganha do legado (vidro-notas.css, em @layer legado),
+   então zera também o que o legado ainda põe nos blocos reestilizados (nitem, nts-corpo, editor). */
+
+/* ---------- cores dos grupos (quadradinho) ---------- */
+.pg-notas .nts-ponto { display: inline-block; width: 8px; height: 8px; flex: none; margin: 0; border: 1px solid #000; border-radius: 0; box-shadow: none; background: #5A5A80; }
+.pg-notas .nts-ponto-cyan { background: #00F5FF; }
+.pg-notas .nts-ponto-azure { background: #1FA8FF; }
+.pg-notas .nts-ponto-lav { background: #B9B5FF; }
+.pg-notas .nts-ponto-royal { background: #2B2DFF; }
+.pg-notas .nts-ponto-gold { background: #FFD84A; }
+.pg-notas .nts-ponto-crimson { background: #B3163F; }
+.pg-notas .nts-ponto-neutro { background: #FFF; }
+
+/* ---------- raiz e colunas (PC) ---------- */
+.pg-notas { height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 0 7px 7px 0; box-sizing: border-box; }
+.pg-notas .notes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.pg-notas .nts-col-lista, .pg-notas .nts-editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; margin: 0; }
+.pg-notas .nts-editor { gap: 0; }
+.pg-notas .nts-lista-bd { flex: 1; min-height: 0; gap: 10px; padding: 12px 14px; overflow: hidden; }
+.pg-notas .nts-corpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 4px 0 0; background: none; border: 0; box-shadow: none; }
+
+/* título da janela (h1 escondido de tamanho, o texto é o nome do arquivo) */
+.pg-notas .bar .nts-ttl { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; letter-spacing: 0; color: inherit; }
+.pg-notas .nts-arq { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- busca e Nova ---------- */
+.pg-notas .nts-topo-busca { display: flex; align-items: stretch; gap: 8px; flex: none; }
+.pg-notas .nts-busca { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; opacity: 1; visibility: visible; height: auto; min-height: 36px; max-height: none; overflow: visible; clip-path: none; transform: none; background: none; padding: 0; border: 0; backdrop-filter: none; }
+.pg-notas .nts-busca .fld { margin: 0; padding-left: 32px; padding-right: 8px; }
+.pg-notas .nts-busca:has(.fld:not(:placeholder-shown)) .fld { padding-right: 30px; }
+.pg-notas .nts-busca .fld::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+.pg-notas .nts-busca-ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; z-index: 1; }
+.pg-notas .nts-busca-x { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; background: none; border: 0; color: #000; cursor: pointer; z-index: 1; }
+.pg-notas .nts-busca:has(.fld:placeholder-shown) .nts-busca-x { display: none; }
+.pg-notas .nts-desk-new { flex: none; display: inline-flex; }
+
+/* ---------- chips de grupo ---------- */
+.pg-notas .nts-grupos { display: flex; flex-wrap: wrap; gap: 6px; flex: none; background: none; }
+.pg-notas .nts-grupos .chip { min-height: 26px; }
+
+/* ---------- seções e linhas ---------- */
+.pg-notas .nts-sec { display: flex; flex-direction: column; gap: 2px; margin: 0; flex: none; }
+.pg-notas .nts-sec-ttl { margin: 6px 0 2px; font-weight: 400; }
+.pg-notas .nts-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pg-notas .nts-li { border-bottom: 1px dotted #5A5A80; }
+.pg-notas .nts-li:last-child { border-bottom: 0; }
+.pg-notas .nts-row { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 7px 6px; min-height: 0; border: 0; border-radius: 0; background: transparent; color: #000; font: inherit; text-align: left; cursor: pointer; box-shadow: none; }
+@media (hover: hover) { .pg-notas .nts-row:hover { background: #FFF; } }
+.pg-notas .nts-row.sel, .pg-notas .nts-row[aria-current="true"] { background: #2B2DFF; color: #FFF; }
+.pg-notas .nts-row-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pg-notas .nts-row-ttl { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px/1.3 'DotGothic16', 'MS Gothic', sans-serif; color: inherit; }
+.pg-notas .nts-row-dia { flex: none; font: 12px/1.3 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.pg-notas .nts-row-bot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pg-notas .nts-row-prev { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.pg-notas .nts-row.sel .nts-row-dia, .pg-notas .nts-row[aria-current="true"] .nts-row-dia { color: #FFF; }
+.pg-notas .nts-row.sel .nts-row-prev, .pg-notas .nts-row[aria-current="true"] .nts-row-prev { color: #D2D2F0; }
+
+/* barra do grupo ativo */
+.pg-notas .nts-grp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0 4px; }
+.pg-notas .nts-grp-bar-nm { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font: 14px/1.2 'DotGothic16', 'MS Gothic', sans-serif; }
+.pg-notas .nts-grp-edit { margin-left: auto; min-height: 28px; padding: 0 8px; font-size: 12px; }
+
+/* estados vazios */
+.pg-notas .hig-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 4px; background: none; border: 0; }
+.pg-notas .hig-empty-ttl { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; }
+.pg-notas .hig-empty-sub { margin: 0; font-size: 13px; line-height: 1.5; color: #5A5A80; }
+.pg-notas .hig-empty-cta { margin-top: 4px; }
+.pg-notas .nts-empty-ed { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 16px; }
+.pg-notas .nts-empty { margin: 0; font-size: 14px; color: #5A5A80; }
+
+/* ---------- janela da nota (editor) ---------- */
+.pg-notas .nts-ed-bd { flex: 1; min-height: 0; gap: 10px; padding: 12px 16px 14px; }
+.pg-notas .nts-grab { display: none; }
+.pg-notas .nts-fmt-barra { position: static; inset: auto; margin: 0; background: none; box-shadow: none; backdrop-filter: none; border-radius: 0; }
+.pg-notas .nts-ed-topo { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+.pg-notas .nts-ed-grp-alvo { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 200px; min-height: 32px; padding: 0 8px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; cursor: pointer; }
+.pg-notas .nts-ed-grp-pil { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pg-notas .nts-ed-grp-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-notas .nts-ed-grp-pil .px { flex: none; }
+.pg-notas .nts-ed-grp-sel { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; border: 0; cursor: pointer; font-size: 16px; }
+.pg-notas .nts-ed-esp { flex: 1; min-width: 0; }
+.pg-notas .nts-ed-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.pg-notas .nts-ed-meta { font: 12px/1.4 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
+.pg-notas .nts-ed-ttl { width: 100%; min-width: 0; margin: 0; padding: 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; font: 28px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; letter-spacing: 0; color: #000; }
+.pg-notas .nts-ed-body { flex: 1; min-height: 160px; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: none; font: 15px/1.65 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0; color: #000; }
+.pg-notas .nts-ed-body::placeholder, .pg-notas .nts-ed-ttl::placeholder { color: #5A5A80; }
+.pg-notas .nts-fmt-barra { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 2px solid #5A5A80; }
+.pg-notas .nts-fmt-grupo { display: flex; gap: 6px; }
+.pg-notas .nts-fmt-btn[data-fmt="h"] { width: auto; padding: 0 8px; font-size: 13px; }
+.pg-notas .nts-ed-status { flex: none; font-size: 12px; color: #000; }
+.pg-notas .nts-ed-status .sq10 { background: #2B2DFF; }
+
+/* o + da própria página some: no celular a casca já tem o + (Novo); a Nova da janela cobre o mesmo ato */
+.pg-notas .nts-fab { display: none; }
+
+/* ---------- celular (até 760 px): lista ocupa a tela; a nota abre em folha ---------- */
+@media (max-width: 760px) {
+  .pg-notas { height: auto; min-height: 100%; padding: 0; }
+  .pg-notas .notes { display: flex; flex-direction: column; gap: 14px; flex: none; height: auto; }
+  .pg-notas .nts-col-lista { width: 100%; height: auto; }
+  .pg-notas .nts-lista-bd { overflow: visible; padding: 12px 12px 14px; }
+  .pg-notas .nts-corpo { flex: none; overflow: visible; padding: 0; }
+  .pg-notas .nts-busca .fld { font-size: 16px; }
+  .pg-notas .nts-desk-new { display: inline-flex; }
+
+  /* o legado esconde a lista e o editor por classe; o display do .win (base.css) ganharia, então repete aqui */
+  .pg-notas .notes.open .nts-col-lista { display: none; }
+  .pg-notas .notes:not(.open) .nts-editor { display: none; }
+
+  .pg-notas:has(.notes.open) { height: 100%; min-height: 0; }
+  .pg-notas .notes.open { flex: 1 1 auto; height: 100%; min-height: 0; gap: 0; }
+  .pg-notas .notes.open .nts-editor { flex: 1 1 auto; height: 100%; min-height: 0; box-shadow: 0 -4px 0 #000; border-width: 2px 0 0 0; }
+  .pg-notas .nts-grab { display: block; width: 44px; height: 4px; margin: 8px auto 2px; padding: 0; border: 0; background: #5A5A80; box-sizing: border-box; }
+  /* no celular, Pronto fecha a nota como a seta de voltar: a seta sai para o grupo e os botões caberem */
+  .pg-notas .nts-ico-btn { display: none; }
+  .pg-notas .nts-ed-bd { padding: 8px 14px 12px; }
+  .pg-notas .nts-ed-ttl { font-size: 24px; }
+  .pg-notas .nts-ed-body { min-height: 0; }
+  .pg-notas .nts-ed-grp-alvo { max-width: 150px; }
+}
+/* com a nota aberta, a folha ocupa a área toda, sem a respiração da lista */
+@media (max-width: 760px) {
+  .k98 .app > #main:has(.pg-notas .notes.open) { padding: 0; overflow: hidden; }
+}
