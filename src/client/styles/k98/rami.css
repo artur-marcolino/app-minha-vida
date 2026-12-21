@@ -339,7 +339,7 @@
 .k98 .hm-chr { flex: none; margin: 0; }
 .k98 .hm-chr-bd { padding: 14px 14px 16px; gap: 0; background: #0B0B0F; color: #E7E7FF; align-items: center; text-align: center; }
 .k98 .hm-chr-cena { display: flex; justify-content: center; padding: 6px 0 8px; }
-.k98 .hm-chr-cena svg.rami { width: 88px; height: auto; }
+.k98 .hm-chr-cena svg.rami { width: 96px; height: auto; }
 .k98 .hm-chr-nm { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
 .k98 .hm-chr-nm span { color: #FF2E88; }
 .k98 .hm-chr-sub { margin: 6px 0 0; font: 22px/1.2 'VT323', monospace; color: #B9B5FF; text-shadow: none; }

@@ -2070,7 +2070,7 @@ function ramiChrHTML() {
   } else if (!st) {
     expr = 'dormindo'; rotulo = 'VERIFICANDO'; sub = 'Conferindo a conexão.';
   }
-  return `<div class="hm-chr-cena">${rami(expr, 88, '', 'Rami, ' + rotulo.toLowerCase())}</div>
+  return `<div class="hm-chr-cena">${rami(expr, 96, '', 'Rami, ' + rotulo.toLowerCase())}</div>
     <p class="hm-chr-nm"><span>RAMI</span> · ${rotulo}</p>
     <p class="hm-chr-sub">${sub}</p>`;
 }
