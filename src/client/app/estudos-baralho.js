@@ -95,20 +95,20 @@ export function sDeckView(id) {
     </li>`).join('');
 
   const listHtml = rows
-    ? `<ul class="est-cartoes-lista" aria-label="Cartões de ${esc(d.name)}">${rows}</ul>${L.length > lim ? `<button type="button" class="est-mais-btn" data-act="cmore">Mostrar mais</button>` : ''}`
+    ? `<ul class="est-cartoes-lista" aria-label="Cartões de ${esc(d.name)}">${rows}</ul>${L.length > lim ? `<button type="button" class="btn est-mais-btn" data-act="cmore">Mostrar mais</button>` : ''}`
     : `<p class="est-vazio">${nq ? 'Nenhum cartão encontrado.' : 'Nenhum cartão neste baralho ainda.'}</p>`;
 
   return `
     <header class="est-topbar-sub">
-      <button type="button" class="est-tb-ico" data-act="estvoltar" aria-label="Voltar para Estudos">${IC_BACK}</button>
+      <button type="button" class="btn sq" data-act="estvoltar" aria-label="Voltar para Estudos">${IC_BACK}</button>
       <h1 class="est-topo-ttl">${esc(d.name)}</h1>
-      <button type="button" class="est-tb-btn" data-act="estbarmais" data-id="${esc(d.id)}" aria-label="Mais opções do baralho">${IC_MORE}</button>
+      <button type="button" class="btn sq" data-act="estbarmais" data-id="${esc(d.id)}" aria-label="Mais opções do baralho">${IC_MORE}</button>
     </header>
     <div class="est-bar-sub-linha">
       <p class="est-bar-proxima">${esc(proxTxt)}</p>
       ${hasCards ? (q.tot
-        ? `<button type="button" class="est-bar-revisar-lk" data-act="sstudy" data-k="${esc(d.id)}">Revisar</button>`
-        : `<button type="button" class="est-bar-revisar-lk" data-act="smore" data-k="${esc(d.id)}">Estudar mais</button>`) : ''}
+        ? `<button type="button" class="btn" data-act="sstudy" data-k="${esc(d.id)}">Revisar</button>`
+        : `<button type="button" class="btn" data-act="smore" data-k="${esc(d.id)}">Estudar mais</button>`) : ''}
     </div>
     <div class="est-bar-busca-wrap">
       <div class="est-bar-busca" role="search" aria-label="Buscar cartões em ${esc(d.name)}">
@@ -118,9 +118,12 @@ export function sDeckView(id) {
       </div>
     </div>
     <span id="ccnt" class="sr-only" aria-live="polite">${L.length} ${pl(L.length, 'cartão', 'cartões')}</span>
-    <div id="cres" class="part est-bar-corpo">${listHtml}</div>
+    <section class="win est-cards-win" aria-label="Cartões de ${esc(d.name)}">
+      <div class="bar"><span>CARDS.DIR · ${esc(d.name)}</span><span class="wb" aria-hidden="true"></span></div>
+      <div id="cres" class="bd part est-bar-corpo">${listHtml}</div>
+    </section>
     <footer class="est-bar-rodape">
-      <button type="button" class="est-btn-adicionar" data-act="scard" data-deck="${esc(d.id)}">
+      <button type="button" class="btn pri" data-act="scard" data-deck="${esc(d.id)}">
         ${IC_PLUS}
         <span>Adicionar cartão</span>
       </button>
@@ -180,9 +183,9 @@ export function sBrowse() {
     </div>
     <span id="ccnt" class="sr-only" aria-live="polite">${L.length} ${pl(L.length, 'cartão', 'cartões')}</span>
     <div id="cres" class="part est-bar-corpo">
-      <div class="est-filtros" role="group" aria-label="Filtrar cartões">${CFL.map(([v, l]) => `<button type="button" class="est-flt-alvo" data-act="cflt" data-v="${v}" aria-pressed="${f === v}"><span class="est-flt-pil${f === v ? ' ativo' : ''}">${l}</span></button>`).join('')}</div>
+      <div class="est-filtros" role="group" aria-label="Filtrar cartões">${CFL.map(([v, l]) => `<button type="button" class="chip${f === v ? ' on' : ''}" data-act="cflt" data-v="${v}" aria-pressed="${f === v}">${l}</button>`).join('')}</div>
       ${rows ? `<ul class="est-cartoes-lista">${rows}</ul>` : `<p class="est-vazio">${q || f !== 'all' ? 'Nenhum cartão combina com esse filtro.' : 'Nenhum cartão por aqui ainda.'}</p>`}
-      ${L.length > lim ? `<button type="button" class="est-mais-btn" data-act="cmore">Mostrar mais</button>` : ''}
+      ${L.length > lim ? `<button type="button" class="btn est-mais-btn" data-act="cmore">Mostrar mais</button>` : ''}
     </div>`;
 }
 
@@ -199,7 +202,7 @@ export function openDeck(id) {
     ${d.desc ? `<p class="meta m0 pre-line">${esc(d.desc)}</p>` : ''}
     <div class="figs sm">${SCOL.map(([k, , l]) => `<div class="fig"><div class="k">${l}</div><div class="v num">${q[k]}</div></div>`).join('')}<div class="fig"><div class="k">Acertos 30 dias</div><div class="v num">${r == null ? '—' : r + '%'}</div></div></div>
     ${sStk(st)}
-    <button type="button" class="est-btn-revisar sgo" data-act="sstudy" data-k="${esc(id)}" ${q.tot ? '' : 'disabled'}>${q.tot ? 'Revisar agora' : 'Tudo em dia neste baralho'}</button>
+    <button type="button" class="btn pri lg sgo" data-act="sstudy" data-k="${esc(id)}" ${q.tot ? '' : 'disabled'}>${q.tot ? 'Revisar agora' : 'Tudo em dia neste baralho'}</button>
     <div class="est-opt-lista">
       <button type="button" class="est-opt-it" data-act="scard" data-deck="${esc(id)}">${ic('plus', 'est-svg est-svg-18')}<span>Adicionar cartões</span></button>
       <button type="button" class="est-opt-it" data-act="scards" data-id="${esc(id)}">${ic('search', 'est-svg est-svg-18')}<span>Ver cartões</span></button>

@@ -3,7 +3,7 @@ import { $, addDays, esc, fdate, MES, pl, ym, ymd } from './base.js';
 import { mascot, S, sp, ui } from './identidade.js';
 import { fdy } from './banco.js';
 import { save } from './armazenamento.js';
-import { route, sec } from './ajudantes.js';
+import { route } from './ajudantes.js';
 import { wkStart } from './habitos.js';
 import { ddiff, DOPT, dOpt, dstart, fnum, fR, FW, plain, sday, SGR, trunc } from './estudos-fsrs.js';
 import { fEval, fOpt, hCount, HMIN, hOk, hPack, hRecalc, hTs, wInfo } from './estudos-historico.js';
@@ -16,6 +16,10 @@ import { toast } from './dialogos.js';
 /* ---------- estatísticas de estudo ---------- */
 const SPER=[['7','7 dias'],['30','30 dias'],['90','3 meses'],['365','1 ano'],['0','Tudo']];
 const SLR=[['azure','Novos'],['crimson','Aprendendo'],['mint','Revisões']];
+/* caixa de janela KŌBŌ 98 (.win): a barra leva o título; o corpo é o que a função monta. A cor (tint) não se usa mais. */
+function kwin(title,extra,body,_tint,cls=''){
+ return `<section class="win ${cls}"><div class="bar"><span>${title}</span>${extra?`<span class="est-bar-x">${extra}</span>`:''}<span class="wb" aria-hidden="true"></span></div><div class="bd">${body}</div></section>`;
+}
 function sAgg(from,k,to){
  const o={n:0,t:0,a:[0,0,0,0],nw:0,rv:0,rok:0,ry:0,ryok:0,days:new Map()};
  for(const e of S.revlog){
@@ -106,19 +110,19 @@ export function sStats(){
   hour=sBars(hr.map(x=>x[0]),hr.map((x,h)=>`${h}h: ${x[0]} ${pl(x[0],'resposta')}${x[1]?` · ${sPct(x[2]/x[1])} de acertos em ${x[1]} ${pl(x[1],'revisão','revisões')}`:''}`),['0h','6h','12h','18h','23h'],'Respostas por hora do dia',new Date().getHours())+(bw?`<p class="meta small">Você acerta mais entre ${bw.h}h e ${bw.h+3}h (${sPct(bw.r)} das revisões).</p>`:'<p class="meta small">Toque numa barra para ver os acertos naquela hora.</p>');
  }
  const half=[
-  sec(`Respostas por ${unit}`,`<span class="cnt">${A.n}</span>`,bars,'mint'),
-  sec('Botões',`<span class="cnt">${tot}</span>`,ans,'mint'),
-  sec('Intervalos',`<span class="cnt">${ivt}</span>`,ivt?sBars(iv,IV.map(([a,b,l],i)=>`${l[0].toUpperCase()+l.slice(1)}: ${iv[i]} ${pl(iv[i],'card')} (${Math.round(iv[i]/ivt*100)}%)`),['1 dia','1 a 3 meses','1 ano ou mais'],'Cards em revisão por intervalo',-1)+'<p class="meta small">Em quanto tempo cada card em revisão volta. Toque numa barra para ver a faixa.</p>':'<p class="meta">Nenhum card em revisão ainda.</p>','azure'),
-  sec('Dificuldade',`<span class="cnt">${dft}</span>`,dft?sBars(df,df.map((v,i)=>`Dificuldade ${i*10} a ${i*10+10}%: ${v} ${pl(v,'card')}`),['fácil','','difícil'],'Cards por faixa de dificuldade',-1)+'<p class="meta small">Calculada pelo FSRS a cada resposta: sobe com Errei e Difícil, desce com Fácil. Cards mais difíceis voltam mais cedo.</p>':'<p class="meta">Aparece depois das primeiras respostas.</p>','gold'),
-  decks?sec('Por baralho','',decks,'mint'):'',
-  sec('Jovens e maduros','',`<div class="figs sm"><div class="fig"><div class="k">Cards jovens</div><div class="v">${sPct(yg)}</div></div><div class="fig"><div class="k">Cards maduros</div><div class="v">${sPct(mt)}</div></div><div class="fig"><div class="k">Memória agora</div><div class="v">${rn?sPct(rs/rn):'—'}</div></div></div><p class="meta small">Acertos nas revisões dos cards jovens (voltam em menos de 21 dias) e maduros (21 dias ou mais). Memória agora: a chance média, pelo FSRS, de você lembrar hoje de um card em revisão.</p>`,'mint')].filter(Boolean);
+  kwin(`Respostas por ${unit}`,`<span class="cnt">${A.n}</span>`,bars,'mint'),
+  kwin('Botões',`<span class="cnt">${tot}</span>`,ans,'mint'),
+  kwin('Intervalos',`<span class="cnt">${ivt}</span>`,ivt?sBars(iv,IV.map(([a,b,l],i)=>`${l[0].toUpperCase()+l.slice(1)}: ${iv[i]} ${pl(iv[i],'card')} (${Math.round(iv[i]/ivt*100)}%)`),['1 dia','1 a 3 meses','1 ano ou mais'],'Cards em revisão por intervalo',-1)+'<p class="meta small">Em quanto tempo cada card em revisão volta. Toque numa barra para ver a faixa.</p>':'<p class="meta">Nenhum card em revisão ainda.</p>','azure'),
+  kwin('Dificuldade',`<span class="cnt">${dft}</span>`,dft?sBars(df,df.map((v,i)=>`Dificuldade ${i*10} a ${i*10+10}%: ${v} ${pl(v,'card')}`),['fácil','','difícil'],'Cards por faixa de dificuldade',-1)+'<p class="meta small">Calculada pelo FSRS a cada resposta: sobe com Errei e Difícil, desce com Fácil. Cards mais difíceis voltam mais cedo.</p>':'<p class="meta">Aparece depois das primeiras respostas.</p>','gold'),
+  decks?kwin('Por baralho','',decks,'mint'):'',
+  kwin('Jovens e maduros','',`<div class="figs sm"><div class="fig"><div class="k">Cards jovens</div><div class="v">${sPct(yg)}</div></div><div class="fig"><div class="k">Cards maduros</div><div class="v">${sPct(mt)}</div></div><div class="fig"><div class="k">Memória agora</div><div class="v">${rn?sPct(rs/rn):'—'}</div></div></div><p class="meta small">Acertos nas revisões dos cards jovens (voltam em menos de 21 dias) e maduros (21 dias ou mais). Memória agora: a chance média, pelo FSRS, de você lembrar hoje de um card em revisão.</p>`,'mint')].filter(Boolean);
  /* número ímpar de caixas pela metade: a última ocupa a linha toda */
- if(half.length%2)half[half.length-1]=half[half.length-1].replace('<section class="card ','<section class="card fspan ');
+ if(half.length%2)half[half.length-1]=half[half.length-1].replace('<section class="win ','<section class="win fspan ');
  return `${flt}<div class="fgrid hub">${kpi}
- ${sec('Acertos ao longo do tempo',`<span class="cnt">meta ${Math.round(goal*100)}%</span>`,line,'mint','fspan')}
+ ${kwin('Acertos ao longo do tempo',`<span class="cnt">meta ${Math.round(goal*100)}%</span>`,line,'mint','fspan')}
  ${half.join('')}
- ${sec('Horário','',hour,'azure','fspan')}
- ${sec('Cards mais difíceis',`<span class="cnt">${hard.length}</span>`,hardH,'crimson','fspan')}
+ ${kwin('Horário','',hour,'azure','fspan')}
+ ${kwin('Cards mais difíceis',`<span class="cnt">${hard.length}</span>`,hardH,'crimson','fspan')}
  ${sOptHTML()}
  </div>`;
 }
@@ -132,7 +136,7 @@ function sOptHTML(){
  else body=`<p class="m0">Hoje o app usa os pesos padrão do FSRS, calculados com as revisões de milhões de pessoas. Com o seu histórico, ele aprende o seu ritmo: quanto você esquece de verdade entre uma revisão e outra, e ajusta os intervalos a isso.</p>
   <div class="sopm"><span class="hbar big"><i style="width:${Math.min(100,m/HMIN*100).toFixed(1)}%"></i></span><span class="meta">${m<HMIN?`${m} de ${HMIN} revisões`:`${m} revisões guardadas`}</span></div>
   <p class="meta small">${m<HMIN?`Faltam ${HMIN-m} ${pl(HMIN-m,'revisão','revisões')}: respostas a cartões que voltaram depois de 1 dia ou mais, contadas a partir de quando o app começou a guardar cada resposta.`:'Pronto para ajustar. Com mil revisões ou mais o ajuste fica ainda melhor.'}</p><div class="btns"><button type="button" class="btn pri" data-act="sopt"${m<HMIN?' disabled':''}>Ajustar ao meu histórico</button></div>`;
- return sec('Ajuste ao seu jeito',inf?'<span class="cnt">ajustado</span>':'<span class="cnt">padrão</span>',`<div class="sopt">${body}</div>`,'royal','fspan');
+ return kwin('Ajuste ao seu jeito',inf?'<span class="cnt">ajustado</span>':'<span class="cnt">padrão</span>',`<div class="sopt">${body}</div>`,'royal','fspan');
 }
 /* Separa as sequências (uma por card) em treino e teste (pSplit vem de src/shared/fsrs-opt.ts). */
 export async function sOptRun(){
