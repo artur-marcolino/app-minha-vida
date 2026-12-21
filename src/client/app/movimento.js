@@ -174,8 +174,11 @@ function soltar(toque) {
     setTimeout(() => el.classList.remove('mv-solta'), 380);
   }, resto);
 }
+// KŌBŌ 98: o toque já tem resposta seca no CSS (:active em degraus, styles/k98). O "afunda e volta com mola"
+// do visual antigo (classes mv-afunda, mv-afunda-linha, mv-cresce e mv-solta) fica desligado.
+const TOQUE_ANTIGO = false;
 document.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || reduz.matches) return;
+  if (!TOQUE_ANTIGO || e.button !== 0 || reduz.matches) return;
   const el = e.target && e.target.closest && e.target.closest(TOCAVEL);
   if (!el || el.disabled || el.matches('input, textarea, select, [contenteditable], .ov') || el.closest('[contenteditable=true]')) return;
   const w = el.getBoundingClientRect().width;

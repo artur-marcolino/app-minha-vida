@@ -23,6 +23,8 @@
     backdrop-filter: none;
     font-family: inherit;
     letter-spacing: inherit;
+    /* as transições suaves do visual antigo (molas, ease) saem todas; as do KŌBŌ 98 são declaradas fora de camada, em steps() */
+    transition: none;
   }
   body { font: 14px/1.5 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0; }
   button, input, textarea, select { font: inherit; color: inherit; }
@@ -38,4 +40,6 @@
      (.app::after) e o brilho atrás da entrada da conversa */
   .app::before, .app::after, .hm-entrada::before, .hm-entrada::after { content: none; }
   .tabbar { background-image: none; }
+  /* toque do visual antigo (encolhe e volta com mola): não entra no KŌBŌ 98 */
+  .mv-afunda, .mv-afunda-linha, .mv-solta, .mv-cresce { scale: none; }
 }
