@@ -27,7 +27,7 @@ async function main() {
     await c.go(`${BASE}/auth/dev`);
     await c.sleep(800);
 
-    // 1. Visão geral do ZZZ (seletores do visual KŌBŌ 98: kz-*, .tbl, .hoje-wrap)
+    // 1. Visão geral do ZZZ (seletores do visual KŌBŌ 98: kz-*, .tbl, .hoje-wrap; textContent porque as etiquetas .tag são em maiúsculas por CSS)
     await c.go(`${BASE}/#zzz`);
     await c.sleep(1500);
     const title = await c.js(`document.querySelector('h1')?.textContent`);
@@ -74,7 +74,7 @@ async function main() {
       f.requestSubmit();
     })()`);
     await c.sleep(500);
-    const belowBadge = await c.js(`document.querySelector('[data-act="zag"][data-id="1601"]')?.innerText || ''`);
+    const belowBadge = await c.js(`document.querySelector('[data-act="zag"][data-id="1601"]')?.textContent || ''`);
     assert(belowBadge.includes('Falta p/ 60') && belowBadge.includes('Discos prontos'), 'Agente salvo com indicador abaixo do teto e discos prontos');
 
     // Marcar Robin (1661) no teto (Nv 60) e Anby (1011) no Nv 40
@@ -90,7 +90,7 @@ async function main() {
       })()`);
       await c.sleep(400);
     }
-    const robinTxt = await c.js(`document.querySelector('[data-act="zag"][data-id="1661"]')?.innerText || ''`);
+    const robinTxt = await c.js(`document.querySelector('[data-act="zag"][data-id="1661"]')?.textContent || ''`);
     assert(robinTxt.includes('No teto IK'), 'Indicador No teto IK exibido para agente no nível máximo');
     await c.shot('zzz-desktop-agentes');
 
@@ -122,7 +122,7 @@ async function main() {
       f.requestSubmit();
     })()`);
     await c.sleep(600);
-    const synOk = await c.js(`document.body.innerText.includes('Sinergia da equipe') && document.querySelectorAll('.kz-day').length > 0`);
+    const synOk = await c.js(`document.body.textContent.includes('Sinergia da equipe') && document.querySelectorAll('.kz-day').length > 0`);
     assert(synOk, 'Equipe criada com sinergia da Habilidade Adicional e rotina de farm diária');
     await checkImgs(c, 'Equipes e Farm');
     await c.shot('zzz-desktop-equipes');
@@ -132,7 +132,7 @@ async function main() {
     await c.sleep(500);
     await c.go(`${BASE}/#tarefas`);
     await c.sleep(800);
-    const hasFarmTask = await c.js(`document.body.innerText.includes('[ZZZ · Time Alvorada]')`);
+    const hasFarmTask = await c.js(`document.body.textContent.includes('[ZZZ · Time Alvorada]')`);
     assert(hasFarmTask, 'Rotina de farm enviada para o módulo Tarefas');
 
     // 5. Sinais e Desejos
@@ -148,7 +148,7 @@ async function main() {
       f.requestSubmit();
     })()`);
     await c.sleep(400);
-    const tirosTxt = await c.js(`document.body.innerText.includes('70') && document.body.innerText.includes('55')`);
+    const tirosTxt = await c.js(`document.body.textContent.includes('70') && document.body.textContent.includes('55')`);
     assert(tirosTxt, 'Planejador de tiros calcula tiros (70) e falta p/ pity 90 (55)');
 
     // 6. Relatório
