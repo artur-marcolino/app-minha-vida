@@ -1,1 +1,149 @@
-/* KŌBŌ 98 · Hoje (Main, MHoje). */
+/* KŌBŌ 98 · Hoje (Main, MHoje).
+   Uma janela escura (HOJE.EXE). PC: duas colunas, texto à esquerda e retrato à direita (sem doca, a casca já cuida disso).
+   Celular (≤ 760 px): o retrato no topo e o resto embaixo. Tudo com o prefixo .hoje-wrap para não vazar para outras áreas. */
+
+.hoje-wrap { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.hoje-wrap .hj-janela {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  background: #0B0B0F; color: #E7E7FF;
+  border-color: #8F8CFF #2B2DFF #2B2DFF #8F8CFF;
+  box-shadow: 5px 5px 0 #000;
+}
+/* a janela entra em 22 degraus (k-scan, 500 ms) só na troca de área; base.css já para quando #main não tem .k-entra */
+.hoje-wrap .k-anim { animation: k-scan .5s steps(22) backwards; }
+
+.hoje-wrap .hj-bd {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; flex-direction: row; align-items: stretch; gap: 0;
+  padding: 0 24px 0 48px; overflow: hidden;
+  background: #0B0B0F conic-gradient(#17132E 25%, transparent 0 50%, #17132E 0 75%, transparent 0) 0 0/4px 4px;
+  color: #E7E7FF;
+}
+
+/* PC: coluna da esquerda */
+.hoje-wrap .hj-esq {
+  flex: 1 1 0; min-width: 0; max-width: 560px; min-height: 0;
+  display: flex; flex-direction: column; gap: 26px;
+  padding: 28px 0; overflow: hidden auto;
+}
+.hoje-wrap .hj-esq > :first-child { margin-top: auto; }
+.hoje-wrap .hj-esq > :last-child { margin-bottom: auto; }
+
+.hoje-wrap .hj-data { color: #00F5FF; }
+.hoje-wrap .hj-cap { color: #B9B5FF; }
+
+.hoje-wrap .hj-saudacao {
+  margin: 0; font-family: 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400;
+  font-size: clamp(36px, 4.4vw, 68px); line-height: 1.05;
+  color: #FFF; text-shadow: 5px 5px 0 #FF2E88; white-space: nowrap;
+}
+
+.hoje-wrap .hj-fala {
+  margin: 0; font-family: 'VT323', monospace; font-size: 22px; line-height: 1.25;
+  color: #FF2E88; text-shadow: 0 0 6px rgba(255, 46, 136, .6);
+  overflow-wrap: anywhere;
+}
+.hoje-wrap .hj-fala .ln { display: block; }
+
+/* compromisso e tarefa: linhas compactas, o link leva à área */
+.hoje-wrap .hj-itens { display: flex; flex-direction: column; gap: 10px; max-width: 430px; }
+.hoje-wrap .hj-item {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  min-height: 56px; padding: 10px 12px;
+  border: 2px solid #2B2DFF; background: #0B0B0F; color: #E7E7FF;
+  text-decoration: none;
+}
+.hoje-wrap .hj-item:hover { background: #17132E; border-color: #8F8CFF; }
+.hoje-wrap .hj-item-ic { flex: none; display: flex; color: #00F5FF; }
+.hoje-wrap .hj-item-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hoje-wrap .hj-rot {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.3;
+  color: #B9B5FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hoje-wrap .hj-tit {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; line-height: 1.3;
+  color: #FFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hoje-wrap .hj-hora {
+  flex: none; font-size: 22px; line-height: 1; color: #00F5FF;
+  text-shadow: 0 0 6px rgba(0, 245, 255, .55);
+}
+.hoje-wrap .hj-item .tag { color: #0B0B0F; margin-left: 6px; vertical-align: 1px; }
+
+/* linha C:\HUB> : fundo de terminal, prompt ciano em VT323 */
+.hoje-wrap .hj-rodape {
+  display: flex; flex-direction: column; min-width: 0;
+  background: #07070B repeating-linear-gradient(0deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 3px);
+  border: 1px solid #2B2DFF;
+}
+.hoje-wrap .hj-linha { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px 8px; }
+.hoje-wrap .hj-linha:focus-within { box-shadow: inset 0 0 0 1px #00F5FF; }
+.hoje-wrap .hj-prompt {
+  flex: none; margin: 0; cursor: text; white-space: nowrap;
+  font-size: 20px; line-height: 24px; color: #00F5FF; text-shadow: 0 0 6px rgba(0, 245, 255, .55);
+}
+.hoje-wrap .hj-input {
+  flex: 1 1 auto; width: 100%; min-width: 0; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0;
+  resize: none; overflow-y: hidden;
+  font-family: 'VT323', monospace; font-size: 20px; line-height: 24px;
+  color: #00F5FF; caret-color: #00F5FF;
+}
+.hoje-wrap .hj-input::placeholder { color: #3C8F96; opacity: 1; }
+.hoje-wrap .hj-input:focus-visible { outline: 0; }
+
+.hoje-wrap .hj-ctl {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 6px 8px; border-top: 1px dotted #5A5A80;
+}
+.hoje-wrap .hj-ctl-btn,
+.hoje-wrap .hj-send {
+  flex: none; width: 32px; height: 32px; margin: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #E7E7FF; color: #000; cursor: pointer; border-radius: 0;
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000;
+}
+.hoje-wrap .hj-send { background: #2B2DFF; color: #FFF; }
+.hoje-wrap .hj-send:disabled { opacity: .5; cursor: default; }
+/* o círculo amarelo do legado (vidro) não entra aqui: o ícone fica no próprio botão */
+.hoje-wrap .hj-send .hm-barra-circ-prim { display: inline-flex; width: auto; height: auto; background: transparent; color: inherit; border: 0; border-radius: 0; box-shadow: none; }
+.hoje-wrap .hj-ctl-btn:active,
+.hoje-wrap .hj-send:active { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px, 1px); }
+.hoje-wrap .hj-chip {
+  flex: 0 1 auto; min-width: 0; max-width: 60%; min-height: 32px; margin: 0; padding: 0 8px;
+  display: inline-flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap;
+  background: transparent; color: #B9B5FF; border: 1px solid #5A5A80; border-radius: 0; cursor: pointer;
+  font: 12px/1 'DotGothic16', 'MS Gothic', sans-serif;
+}
+.hoje-wrap .hj-chip svg { flex: none; width: 12px; height: 12px; }
+
+/* aviso de dados de exemplo: discreto, dentro da janela */
+.hoje-wrap .hj-aviso { font-size: 12px; color: #5A5A80; }
+.hoje-wrap .hj-aviso .banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 0; padding: 0; background: none; border: 0; box-shadow: none;
+  color: #B9B5FF; font-size: 12px;
+}
+.hoje-wrap .hj-aviso .btn { min-height: 28px; padding: 0 8px; font-size: 12px; }
+
+/* PC: o retrato em texto, rosa, sem moldura, à direita */
+.hoje-wrap .hj-ret {
+  flex: none; order: 2; align-self: center; display: block; margin-left: 24px;
+  color: #FF2E88; text-decoration: none; cursor: pointer;
+}
+
+/* celular: retrato no topo (escala 0,52), o resto embaixo */
+@media (max-width: 760px) {
+  .hoje-wrap { flex: none; padding-bottom: 72px; }
+  .hoje-wrap .hj-janela { flex: none; }
+  .hoje-wrap .hj-bd { flex-direction: column; align-items: stretch; padding: 4px 0 14px; }
+  .hoje-wrap .hj-ret { order: 0; align-self: center; margin: 0; }
+  .hoje-wrap .hj-ret .asc { --s: .52 !important; }
+  .hoje-wrap .hj-esq { flex: none; max-width: none; gap: 10px; padding: 0 14px; overflow: visible; }
+  .hoje-wrap .hj-esq > :first-child,
+  .hoje-wrap .hj-esq > :last-child { margin: 0; }
+  .hoje-wrap .hj-saudacao { font-size: 36px; line-height: 1.06; text-shadow: 3px 3px 0 #FF2E88; }
+  .hoje-wrap .hj-fala { font-size: 20px; }
+  .hoje-wrap .hj-itens { max-width: none; }
+  .hoje-wrap .hj-item { min-height: 52px; padding: 8px 12px; }
+}
