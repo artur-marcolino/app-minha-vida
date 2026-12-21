@@ -190,7 +190,7 @@ export function goHash(r){
 export function scrollFormErr(el){if(el&&el.textContent&&el.textContent.trim())try{el.scrollIntoView({block:'nearest'})}catch(e){}}
 export function syncChromeInert(){
  const layerOn=isLayerOpen();
- for(const sel of ['#main','.side','.skip-link']){const el=$(sel);if(el)el.inert=layerOn}
+ for(const sel of ['#main','.side','.skip-link','#k-icons','#k-dock','#k-task','#k-mrami']){const el=$(sel);if(el)el.inert=layerOn}
  const mobile=matchMedia('(max-width:760px)').matches;
  const rootCl=document.documentElement.classList;
  const hideTop=layerOn||rootCl.contains('studying')||(mobile&&(
@@ -470,8 +470,8 @@ export function gavetaMenu(){
  const sy=syEl&&syEl.lastElementChild?syEl.lastElementChild.textContent:'';
  const syOk=!!(syEl&&syEl.classList.contains('ok'));
  $('#layer').innerHTML=sheet(`
-  <div class="gav-head"><span class="marca-box" aria-hidden="true">${marca(20)}</span><span class="marca-txt">Estela</span></div>
-  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Estela">Nova conversa</button>
+  <div class="gav-head"><span class="marca-box" aria-hidden="true">${marca(20)}</span><span class="marca-txt">Rami</span></div>
+  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Rami">Nova conversa</button>
   <nav class="nav" aria-label="Áreas">${navHTML(ROUTES.map(x=>x[0]),false)}</nav>
   <div class="gav-tools">${gavetaToolsHTML(false)}</div>
   <div class="gav-foot"><div class="sync${syOk?' ok':''}"><i></i><span>${esc(sy)}</span></div></div>`,'Menu','div','','gav');
@@ -484,8 +484,8 @@ export function prefsDlg(){
   ${temaControlesHTML()}
   ${higAjustesHTML()}
   ${papelControlesHTML()}
-  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua imagem">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Estela'}</b><p class="meta mt-1">${PREF.img?'Imagem personalizada salva só na sua conta.':'Você pode escolher uma imagem própria para usar como avatar pessoal; ela fica salva só na sua conta.'}</p>
-  <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Estela</button>':''}</div></div></div>
+  <div class="mp">${PREF.img?`<img src="${esc(PREF.img)}" alt="Sua imagem">`:estela('happy',96)}<div><b>${PREF.img?'Sua imagem':'Rami'}</b><p class="meta mt-1">${PREF.img?'Imagem personalizada salva só na sua conta.':'Você pode escolher uma imagem própria para usar como avatar pessoal; ela fica salva só na sua conta.'}</p>
+  <div class="btns"><label class="btn sm" for="mimg">Escolher imagem</label><input type="file" id="mimg" class="sr-only" accept="image/png,image/jpeg,image/webp">${PREF.img?'<button type="button" class="btn sm" data-act="mreset">Voltar para a Rami</button>':''}</div></div></div>
  </div>
  <div class="mgroup"><div class="msec">Dados</div>
   <div class="pinfo">

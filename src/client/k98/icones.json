@@ -1,0 +1,98 @@
+{
+ "home": [
+  "M7 2h2v1h1v1h1v1h1v1h1v1h1v2h-2v5h-3v-4H7v4H4V9H2V7h1V6h1V5h1V4h1V3h1z"
+ ],
+ "cal": [
+  "M2 3h12v11H2zM3 7h10v6H3z",
+  "M4 1h2v3H4zM10 1h2v3h-2z",
+  "M5 9h2v2H5zM9 9h2v2H9z"
+ ],
+ "check": [
+  "M2 2h12v12H2zM3 3h10v10H3z",
+  "M11 5h1v2h-1v1h-1v1H9v1H8v1H7v-1H6V9H5V7h1v1h1v1h1V8h1V7h1V6h1z"
+ ],
+ "note": [
+  "M3 1h7v1h1v1h1v1h1v11H3zM4 2h5v4h3v8H4z",
+  "M5 8h6v1H5zM5 10h6v1H5zM5 12h4v1H5z"
+ ],
+ "coin": [
+  "M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2zM5 4h6v1h1v6h-1v1H5v-1H4V5h1z",
+  "M7 5h2v1h1v1H8v1h2v2H9v1H7v-1H6V9h2V8H6V6h1z"
+ ],
+ "bars": [
+  "M2 9h3v5H2zM6 5h3v9H6zM10 2h3v12h-3zM1 14h14v1H1z"
+ ],
+ "cards": [
+  "M5 2h9v9h-2v-1h1V3H5z",
+  "M2 5h10v9H2zM3 6h8v7H3z",
+  "M5 8h4v1H5zM5 10h3v1H5z"
+ ],
+ "pad": [
+  "M3 5h10v1h1v5h-1v1h-3v-1H6v1H3v-1H2V6h1zM5 7h1v1h1v1H6v1H5V9H4V8h1zM10 7h1v1h-1zM11 9h1v1h-1z"
+ ],
+ "search": [
+  "M5 2h4v1h1v1h1v4h-1v1H9v1H5V9H4V8H3V4h1V3h1zM5 4h4v4H5z",
+  "M10 10h1v1h1v1h1v1h1v1h-2v-1h-1v-1h-1z"
+ ],
+ "plus": [
+  "M7 3h2v4h4v2H9v4H7V9H3V7h4z"
+ ],
+ "menu": [
+  "M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z"
+ ],
+ "x": [
+  "M3 3h2v1h1v1h1v1h2V5h1V4h1V3h2v2h-1v1h-1v1h-1v2h1v1h1v1h1v2h-2v-1h-1v-1H9v-1H7v1H6v1H5v1H3v-2h1v-1h1V9h1V7H5V6H4V5H3z"
+ ],
+ "left": [
+  "M9 3h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8v-1H7v-1H6V9H5V7h1V6h1V5h1V4h1z"
+ ],
+ "eye": [
+  "M5 4h6v1h2v1h1v1h1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2V9H1V7h1V6h1V5h2zM5 6h6v1h1v2h-1v1H5V9H4V7h1z",
+  "M7 7h2v2H7z"
+ ],
+ "sync": [
+  "M5 2h6v1h2v2h-2V4H5v1H4v6h1v1h6v-1h1V9h2v2h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z",
+  "M10 5h4v4h-1V7h-1V6h-2z"
+ ],
+ "pin": [
+  "M6 2h5v1h-1v4h1v1h1v2H9v4H8v-4H4V8h1V7h1z"
+ ],
+ "trash": [
+  "M6 2h4v1h3v2H3V3h3z",
+  "M4 6h8v8H4zM6 8h1v4H6zM9 8h1v4H9z"
+ ],
+ "voice": [
+  "M2 7h2v2H2zM5 4h2v8H5zM8 2h2v12H8zM11 5h2v6h-2zM14 7h1v2h-1z"
+ ],
+ "bolt": [
+  "M8 1h4v1h-1v2h-1v2h3v2h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H5v-2h1v-2h1V9H4V7h1V6h1V4h1V2h1z"
+ ],
+ "tune": [
+  "M2 4h8v1H2zM12 4h2v1h-2zM10 2h2v5h-2zM2 11h2v1H2zM6 11h8v1H6zM4 9h2v5H4z"
+ ],
+ "disk": [
+  "M2 2h10v1h1v1h1v10H2zM4 3h6v4H4zM5 9h6v4H5z",
+  "M8 4h1v2H8z"
+ ],
+ "import": [
+  "M7 2h2v5h2v1h-1v1H9v1H7V9H6V8H5V7h2z",
+  "M2 11h2v2h8v-2h2v4H2z"
+ ],
+ "exit": [
+  "M2 2h7v2H4v8h5v2H2z",
+  "M10 5h1v1h1v1h1v2h-1v1h-1v1h-1V9H6V7h4z"
+ ],
+ "fire": [
+  "M8 1h1v2h1v1h1v2h1v2h1v4h-1v1h-1v1H6v-1H5v-1H4V8h1V6h1v2h1V5h1z"
+ ],
+ "dots": [
+  "M2 7h2v2H2zM7 7h2v2H7zM12 7h2v2h-2z"
+ ],
+ "star": [
+  "M7 1h2v4h2v1h4v2h-2v1h-1v2h1v3h-2v-1h-1v-1H7v1H6v1H4v-3h1V9H4V8H2V6h4V5h1z"
+ ],
+ "lock": [
+  "M5 2h6v1h1v4h1v7H3V7h1V3h1zM6 4h4v3H6z",
+  "M7 9h2v3H7z"
+ ]
+}

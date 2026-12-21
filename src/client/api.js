@@ -404,7 +404,7 @@ function showInstall() {
   el.className = 'mv-inst glass';
   el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Instalar o app');
   el.innerHTML = `<img src="/icons/icon-192.png" width="46" height="46" alt="">
-<div class="tx"><b>Instale a Estela</b><span>${iosMode ? 'Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'Ganha um ícone na tela inicial e abre em tela cheia, até sem internet.'}</span></div>
+<div class="tx"><b>Instale a Rami</b><span>${iosMode ? 'Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'Ganha um ícone na tela inicial e abre em tela cheia, até sem internet.'}</span></div>
 <div class="bt"><button type="button" class="btn sm" data-i="no">${iosMode ? 'Entendi' : 'Agora não'}</button>${iosMode ? '' : '<button type="button" class="btn pri sm" data-i="ok">Instalar</button>'}</div>`;
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-i]');
@@ -454,8 +454,8 @@ function gate() {
   el.className = 'gate';
   el.innerHTML = `<div class="card" role="main">
  <div class="gate-marca" aria-hidden="true">${marca(32)}</div>
- <h1>Estela</h1>
- <p>Agenda, tarefas, notas, finanças, hábitos e estudos num lugar só, com a Estela no computador e no celular.</p>
+ <h1>Rami</h1>
+ <p>Agenda, tarefas, notas, finanças, hábitos e estudos num lugar só, com a Rami no computador e no celular.</p>
  ${erro ? `<div class="er" role="alert">${erro}</div>` : ''}
  <button class="g" type="button" id="glogin"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com o Google</button>
  <small>Ao entrar, você permite que o app veja e altere os eventos da sua agenda Google. Seus dados ficam no seu próprio servidor. <a href="/privacidade">Privacidade</a></small>

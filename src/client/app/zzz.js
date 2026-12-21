@@ -12,6 +12,7 @@ import { drawStudy } from './estudos-pagina.js';
 import { dl } from './estudos-baralho.js';
 import { closeLayer, gavetaToolsHTML, popHist, pushHist, sheet, syncChromeInert, syncFab, toast } from './dialogos.js';
 import { ACOES } from './acoes.js';
+import { syncCasca } from './k98-casca.js';
 
 /* ---------- Zenless Zone Zero (ZZZ) ---------- */
 const ZEL_COL={200:'#d9ad5c',201:'#ff6b4a',202:'#62d6e8',203:'#6e85ff',204:'#56dcab',205:'#c57bff',300:'#f5d878'};
@@ -1340,14 +1341,16 @@ export function navHTML(keys,mobile){
  }).join('');
 }
 const DOCK_TABS=['hoje','agenda','hermes','tarefas','mais'];
-function syncEstelaNav(r){
+// KŌBŌ 98: a casca nova (k98-casca.js) monta as abas, os ícones, a doca e a barra de tarefas.
+function syncEstelaNav(r){syncCasca(r)}
+function syncEstelaNavAntigo(r){
  const nav=$('#estela-nav');if(!nav)return;
  if(!nav.dataset.ready){
   nav.dataset.ready='1';
   nav.innerHTML=`<span class="es-nav-ind" aria-hidden="true"></span>
    <a class="es-ni" href="#hoje" data-r="hoje">${ic('hoje')}<span class="lb">Hoje</span></a>
    <a class="es-ni" href="#agenda" data-r="agenda">${ic('agenda')}<span class="lb">Agenda</span></a>
-   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-marca" aria-hidden="true">${marca(27)}</span><span class="lb">Estela</span></a>
+   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-marca" aria-hidden="true">${marca(27)}</span><span class="lb">Rami</span></a>
    <a class="es-ni" href="#tarefas" data-r="tarefas">${ic('tarefas')}<span class="es-ni-dot" aria-hidden="true" hidden></span><span class="lb">Tarefas</span></a>
    <button class="es-ni" type="button" data-act="menu" data-r="mais">${ic('grade')}<span class="lb">Mais</span></button>`;
   nav.addEventListener('click',e=>{
@@ -1379,6 +1382,8 @@ function syncZTabsFade(){
  if(!sc.dataset.fadeBound){sc.dataset.fadeBound='1';sc.addEventListener('scroll',update,{passive:true})}
  update();
 }
+// KŌBŌ 98: a área nova entra em degraus (styles/k98/base.css, .k-entra); some sozinha no fim.
+function k98Entrada(){const m=$('#main');if(!m)return;m.classList.remove('k-entra');void m.offsetWidth;m.classList.add('k-entra');setTimeout(()=>m.classList.remove('k-entra'),900)}
 let lastRoute='',lastZTab='';
 let zTabHist=false;
 addEventListener('popstate',()=>{
@@ -1397,7 +1402,7 @@ export function render(){
  }
  zIdx=null;
  const R=ROUTES.find(x=>x[0]===r)||ROUTES[0];
- document.title=R[0]==='hermes'?'Estela':`${R[1]} · Estela`;
+ document.title=R[0]==='hermes'?'Rami':`${R[1]} · Rami`;
  const sn=$('#snav');if(sn)sn.innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  const st=$('#stools');if(st)st.innerHTML=gavetaToolsHTML(true);
  syncEstelaNav(r);
@@ -1420,7 +1425,7 @@ export function render(){
  $('#main').innerHTML=V[r]();
  // movimento (movimento.js): área nova entra em cascata; aba do ZZZ entra com direção; dia novo só na lista
  const raiz=document.documentElement;
- if(routeChanged){mvEntrada('rota');raiz.dataset.mvok='1'}
+ if(routeChanged){mvEntrada('rota');raiz.dataset.mvok='1';k98Entrada()}
  else if(zTabChanged){mvEntrada(zUi.tab==='visao'?'pop':'push');raiz.dataset.mvok='1'}
  else if(raiz.dataset.vt==='day')mvEntrada('dia');
  if(r==='zzz'){

@@ -29,6 +29,27 @@ function swAssets() {
   };
 }
 
+// KŌBŌ 98: o visual antigo (styles/legado) entra numa camada de cascata própria e sem !important.
+// Assim qualquer regra do visual novo (styles/k98, fora de camada) ganha dele sem briga de especificidade,
+// e o legado só segura o que ninguém redesenhou ainda (estrutura, estados escondidos, folhas).
+// @font-face e @property ficam fora da camada (não precisam dela e alguns navegadores recusam @property dentro).
+function legado() {
+  return {
+    name: 'k98-legado',
+    enforce: 'pre',
+    transform(code, id) {
+      const f = id.split('?')[0].replace(/\\/g, '/');
+      if (!/\/styles\/legado\/[^/]+\.css$/.test(f)) return null;
+      const fora = [];
+      const resto = code
+        .replace(/@property\s+[^{]+\{[^}]*\}/g, m => { fora.push(m); return ''; })
+        .replace(/@font-face\s*\{[^}]*\}/g, m => { fora.push(m); return ''; })
+        .replace(/\s*!important/g, '');
+      return { code: `${fora.join('\n')}\n@layer legado{\n${resto}\n}\n`, map: null };
+    },
+  };
+}
+
 export default defineConfig({
   root: 'src/client',
   publicDir: '../../public',
@@ -40,5 +61,5 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     rollupOptions: { input: { main: fileURLToPath(new URL('./src/client/index.html', import.meta.url)), local: fileURLToPath(new URL('./src/client/local.html', import.meta.url)) } },
   },
-  plugins: [swAssets()],
+  plugins: [legado(), swAssets()],
 });

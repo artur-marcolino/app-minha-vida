@@ -479,7 +479,7 @@ function nomeCurtoAgente(ref, orq) {
     if (ag) return ag.nome;
   }
   const low = s.toLowerCase();
-  if (low === 'estela') return 'Estela';
+  if (low === 'estela') return 'Rami';
   if (low === 'opus') return 'Opus 5.5';
   if (low === 'astra') return 'Astra';
   if (low === 'gemini') return 'Gemini 4 Neon';
@@ -779,7 +779,7 @@ function telaConstelacaoHTML(ctx) {
     ${topbarHTML('Constelação', btnLinha)}
     <div class="ctl-mapa" aria-label="Mapa da constelação de IAs">
       <div class="ctl-mapa-palco">
-        <svg class="ctl-mapa-svg" viewBox="0 0 390 344" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`Estela no centro (${estelaRotulo}) com ${nomesAria.join(', ')}`)}">
+        <svg class="ctl-mapa-svg" viewBox="0 0 390 344" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`Rami no centro (${estelaRotulo}) com ${nomesAria.join(', ')}`)}">
           <defs>
             <radialGradient id="ctl-ceu-centro" cx="50%" cy="46%" r="54%">
               <stop offset="0%" class="ctl-stop-ceu1"/>
@@ -819,15 +819,15 @@ function telaConstelacaoHTML(ctx) {
 
           <path d="M 14 336 Q 195 312 376 336" fill="none" stroke="url(#ctl-arco-horizonte)" stroke-width="1.2" stroke-linecap="round"/>
 
-          <g aria-label="${esc(`Estela · ${estelaRotulo}`)}">
+          <g aria-label="${esc(`Rami · ${estelaRotulo}`)}">
             <circle cx="195" cy="156" r="54" fill="url(#ctl-halo-estela)"/>
             <circle class="ctl-pulso-centro" cx="195" cy="156" r="42" fill="none" stroke-width="1"/>
-            <text class="ctl-svg-centro-ttl" x="195" y="212" text-anchor="middle">Estela<tspan class="ctl-svg-centro-sub"> · ${esc(estelaRotulo)}</tspan></text>
+            <text class="ctl-svg-centro-ttl" x="195" y="212" text-anchor="middle">Rami<tspan class="ctl-svg-centro-sub"> · ${esc(estelaRotulo)}</tspan></text>
           </g>
 
           ${nosEstrelas.join('')}
         </svg>
-        <span class="ctl-retrato" role="img" aria-label="Estela"></span>
+        <span class="ctl-retrato" role="img" aria-label="Rami"></span>
       </div>
     </div>
 
@@ -1264,7 +1264,7 @@ function sugestaoPlanosHTML(planos, agoraMs) {
   const hhmm = fmtHora(melhor.renovaMs);
   if (!hhmm) return '';
 
-  return `<aside class="ctl-sugestao" aria-label="Sugestão da Estela">
+  return `<aside class="ctl-sugestao" aria-label="Sugestão da Rami">
     <svg class="ctl-sugestao-ic" viewBox="0 0 100 100" aria-hidden="true"><path d="${ESTELA_TRIADE}"/></svg>
     <p class="ctl-sugestao-tx">Bom momento para revisões longas: o ${esc(melhor.nome)} tem folga até <span class="ctl-num">${esc(hhmm)}</span>.</p>
   </aside>`;

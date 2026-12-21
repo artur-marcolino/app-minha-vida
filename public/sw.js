@@ -112,7 +112,7 @@ self.addEventListener('fetch', e => {
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(font(e, req));
 });
 
-// Avisos push da Estela: um aviso por conversa (o mais novo substitui o anterior), com o nome da conversa.
+// Avisos push da Rami: um aviso por conversa (o mais novo substitui o anterior), com o nome da conversa.
 // O app fecha o aviso quando a conversa é aberta (estela-controles.js → limparAvisosConversa).
 const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
 const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
@@ -160,7 +160,7 @@ self.addEventListener('push', e => {
     try { janelas = await janelasDoApp(); } catch {}
     // com essa conversa aberta na tela o aviso chega sem som e o app o fecha em seguida
     const conversaNaTela = !!conversa && janelas.some(c => c.visibilityState === 'visible' && telaPorJanela.get(c.id) === conversa);
-    await self.registration.showNotification(titulo || 'Estela', {
+    await self.registration.showNotification(titulo || 'Rami', {
       body: titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',

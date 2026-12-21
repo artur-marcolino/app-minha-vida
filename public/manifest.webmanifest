@@ -1,14 +1,14 @@
 {
-  "name": "Estela",
-  "short_name": "Estela",
-  "description": "Agenda, tarefas, notas, finanças, hábitos e estudos com a Estela.",
+  "name": "Rami",
+  "short_name": "Rami",
+  "description": "Agenda, tarefas, notas, finanças, hábitos e estudos com a Rami.",
   "lang": "pt-BR",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#050811",
-  "theme_color": "#050811",
+  "background_color": "#0B0B0F",
+  "theme_color": "#0B0B0F",
   "icons": [
     {
       "src": "/icons/icon-192.png",

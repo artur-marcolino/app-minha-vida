@@ -113,6 +113,9 @@ export async function aplicarPapel() {
 
 let temMinha = false;
 export function papelControlesHTML() {
+  return ''; // KŌBŌ 98: sem papel de parede
+}
+export function papelControlesAntigoHTML() {
   const p = pref(), ativo = document.documentElement.classList.contains('tem-papel') ? p.fonte : 'nenhum';
   const esc2 = p.escuro || 'medio';
   const opcao = (v, rot, cls) => `<button type="button" class="mv-papel-op" data-papel-fonte="${v}" aria-pressed="${ativo === v}"><span class="mv-papel-mini ${cls}" aria-hidden="true"></span><span class="mv-papel-rot">${esc(rot)}</span></button>`;
@@ -159,5 +162,5 @@ document.addEventListener('click', async e => {
   redesenhar();
 });
 
-aplicarPapel();
-previaMinha().then(t => { temMinha = t; redesenhar(); });
+// KŌBŌ 98: sem papel de parede (tema único sobre o fundo pontilhado). A imagem guardada continua no aparelho.
+document.documentElement.classList.remove('tem-papel');

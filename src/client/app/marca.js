@@ -1,3 +1,4 @@
+import { rami } from './k98-rami.js';
 // Estela · Tríade da Alvorada (três estrelas facetadas em coroa sobre arco de horizonte) e luz ambiente do Hoje.
 // Paths preenchidos sem contorno em viewBox 0 0 100 100; ordem do array: esquerda, centro, direita.
 export const ESTRELAS = [
@@ -17,7 +18,11 @@ export const COMPACTA = [
   'M 81 43 Q 84 53 89 56 L 99 61 L 89 66 Q 84 69 81 79 Q 78 69 73 66 L 63 61 L 73 56 Q 78 53 81 43 Z',
 ].join(' ');
 
+// KŌBŌ 98: a marca do app passa a ser a Rami em pixel art.
 export function marca(sz = 20) {
+  return rami('neutra', sz, 'marca-rami');
+}
+export function marcaAntiga(sz = 20) {
   const d = sz < 24 ? COMPACTA : TRACO_ESTELA;
   return `<svg class="marca-est" viewBox="0 0 100 100" width="${sz}" height="${sz}" aria-hidden="true" focusable="false"><path d="${d}" fill="currentColor"/></svg>`;
 }

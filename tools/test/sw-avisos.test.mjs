@@ -62,7 +62,7 @@ test('push: sem título ou com dados inválidos cai no aviso genérico; título 
   await sw.disparar('push', push({ conversa: CONV, run: 'run_aaaaaaaa01' }));
   await sw.disparar('push', push({ conversa: 'x', titulo: 42 }));
   await sw.disparar('push', push({ conversa: CONV, titulo: 'a\n'.repeat(5) + 'b'.repeat(90) }));
-  assert.equal(sw.mostradas[0].titulo, 'Estela');
+  assert.equal(sw.mostradas[0].titulo, 'Rami');
   assert.equal(sw.mostradas[0].body, 'Uma resposta ficou pronta.');
   assert.equal(sw.mostradas[1].tag, 'estela-aviso');
   assert.equal(sw.mostradas[1].data.conversa, null);

@@ -1,0 +1,35 @@
+/* KŌBŌ 98 · neutraliza o visual antigo (styles/legado) enquanto ele ainda segura alguma estrutura.
+   Fica na camada k98-comum: ganha da camada legado (declarada antes, no index.html) e perde para qualquer regra
+   do KŌBŌ 98 fora de camada (base.css, casca.css e os arquivos de cada rota). */
+@layer k98-comum {
+  :root {
+    color-scheme: dark;
+    /* tokens antigos → paleta grade de laser: azul para ação, ciano para você, rosa só para a Rami */
+    --c-fundo: #0B0B0F; --c-sup: #17132E; --c-sup2: #1E1A3D; --c-linha: #5A5A80;
+    --c-texto: #E7E7FF; --c-texto2: #B9B5FF; --c-texto3: #8F8CFF;
+    --c-ouro: #00F5FF; --c-atraso: #FFD84A; --c-tom: #2B2DFF; --c: #2B2DFF;
+    --ink: #E7E7FF; --ink2: #B9B5FF; --ink3: #8F8CFF; --line: #5A5A80; --line2: #3A3866;
+    --v-acao: #2B2DFF; --v-azul: #2B2DFF; --v-sobre-azul: #FFFFFF; --v-acao-borda: #2B2DFF; --v-acao-suave: #17132E;
+    --v-borda: #5A5A80; --v-divisoria: #5A5A80; --v-painel: #17132E; --v-sombra: none; --v-vidro-blur: 0px;
+    --v-raio-pilula: 0; --v-dur-toque: 80ms; --v-dur: 120ms; --ease-out: steps(3); --v-ease: steps(3); --v-suave: steps(3);
+    --violet: #FF2E88; --gold: #00F5FF; --crimson: #FFD84A; --amber: #FFD84A; --mint: #00F5FF; --azure: #2B2DFF; --royal: #2B2DFF;
+    --hm-tx: #E7E7FF; --hm-tx-2: #B9B5FF; --zz-tx: #E7E7FF; --zz-tx2: #B9B5FF; --ag-tx: #E7E7FF; --fin-tx: #E7E7FF;
+    --es-ok: #00F5FF; --es-sucesso: #00F5FF; --es-on-acc: #FFFFFF; --es-contraste: #FFFFFF; --es-shadow-sm: none;
+    --f-serifa: 'DotGothic16', 'MS Gothic', sans-serif; --f-ui: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  html, body { background: #0B0B0F conic-gradient(#17132E 25%, transparent 0 50%, #17132E 0 75%, transparent 0) 0 0/4px 4px; color: #E7E7FF; }
+  *, *::before, *::after {
+    border-radius: 0;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+  body { font: 14px/1.5 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  input, textarea, select { border-radius: 0; }
+  ::selection { background: #2B2DFF; color: #FFFFFF; }
+  .mesh, #stars, .es-luz-arco, .es-arte, .estela-arte { display: none; }
+  /* sem a arte da Eldreda e sem papel de parede no KŌBŌ 98 */
+  :root { --hm-arte-retrato: none; --hm-arte-faixa: none; }
+  body::before, body::after { content: none; background: none; }
+}

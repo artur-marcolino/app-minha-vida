@@ -1,5 +1,5 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
-import '../styles/chat-fixes.css';
+import '../styles/legado/chat-fixes.css';
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos } from './hermes-pensamento.js';
 import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto, instalarTeclado } from './hermes-movimento.js';
@@ -784,7 +784,7 @@ function filesSheetListHTML(cid) {
   return list.map(f => {
     const img = isDisplayImage(f.tipo);
     const kind = fileIconKind(f.tipo, f.nome);
-    const quem = f.origem === 'dono' ? 'Você' : 'Estela';
+    const quem = f.origem === 'dono' ? 'Você' : 'Rami';
     const hora = f.criado ? ` · ${fmtMsgHora(f.criado)}` : '';
     return `<button type="button" class="hm-flist-item" data-act="hmview" data-id="${esc(f.id)}">
       ${img
@@ -1185,7 +1185,7 @@ function statusBadgeHTML() {
     return `<span class="hm-st off"><i class="hm-dot"></i><span>${hm.statusLoading ? 'Verificando…' : 'Sem leitura'}</span></span>`;
   }
   if (hm.status.configurado === false) {
-    return `<span class="hm-st off" title="Estela não configurada"><i class="hm-dot"></i><span>Não configurada</span></span>`;
+    return `<span class="hm-st off" title="Rami não configurada"><i class="hm-dot"></i><span>Não configurada</span></span>`;
   }
   if (hm.status.online) {
     const lat = hm.status.latencia != null ? ` title="Latência: ${esc(hm.status.latencia)} ms"` : '';
@@ -1383,7 +1383,7 @@ export function hmOpenAjustesSheet() {
             <span class="hm-switch-txt">Ler respostas em voz alta</span>
             <span class="hm-switch-k" aria-hidden="true"></span>
           </button>
-          <p class="hm-aj-help">Quando você mandar áudio, a Estela lê a resposta usando a voz do aparelho.</p>
+          <p class="hm-aj-help">Quando você mandar áudio, a Rami lê a resposta usando a voz do aparelho.</p>
         </div>
       </section>
       <section class="hm-aj-sec" aria-labelledby="hm-aj-avisos">
@@ -1513,6 +1513,23 @@ function lerRascunho(cid) {
 }
 
 export function hmRascunhoEntrada() { return lerRascunho(null); }
+// KŌBŌ 98 · doca da Rami no PC (k98-casca.js): só lê o que já está em memória, sem mudar a conversa aberta.
+export function hmDocaResumo(n = 6) {
+  const cid = hm.convId || (hm.convs[0] && hm.convs[0].id) || null;
+  const conv = cid ? convById(cid) : null;
+  const msgs = (cid && Array.isArray(hm.msgsByConv[cid])) ? hm.msgsByConv[cid] : [];
+  return {
+    convId: cid,
+    titulo: conv ? String(conv.titulo || '') : '',
+    trabalhando: !!((conv && conv.trabalhando) || (cid && hm.runs[cid])),
+    online: hm.status ? hm.status.online !== false : null,
+    convs: hm.convs.slice(0, 4).map(c => ({ id: c.id, titulo: String(c.titulo || 'Conversa') })),
+    msgs: msgs.filter(m => m && (m.papel === 'dono' || m.papel === 'hermes') && String(m.texto || '').trim()).slice(-n).map(m => ({ papel: m.papel, texto: String(m.texto || '') })),
+  };
+}
+export function hmDocaCarregar() {
+  if (!hm.convsLoaded && !hm.convsLoading) hmLoadConvs(true).catch(() => {});
+}
 export function hmSetRascunhoEntrada(txt) { salvarRascunho(null, txt); }
 
 let hjNavegando = false;
@@ -1992,7 +2009,7 @@ export function hmTodayCard() {
       return { nome: p.nome || p.id, erro: false, max, ren };
     });
     const linhaTxt = resumo.map(x => `${x.nome} ${x.erro ? 'erro' : x.max == null ? '—' : fmtPct(x.max)}`).join(' · ');
-    body = `<a class="hm-today-link" href="#hermes" aria-label="Planos de IA: ${esc(linhaTxt)}. Abrir Estela">
+    body = `<a class="hm-today-link" href="#hermes" aria-label="Planos de IA: ${esc(linhaTxt)}. Abrir Rami">
       <div class="hm-today-rows">
         ${resumo.map(x => {
           const lv = x.max == null ? 'ok' : barLevel(x.max);
@@ -2010,8 +2027,8 @@ export function hmTodayCard() {
       ${upd.txt ? `<div class="hm-today-foot${upd.stale ? ' stale' : ''}">${esc(upd.txt)}</div>` : ''}
     </a>`;
   } else {
-    body = `<a class="hm-today-link" href="#hermes" aria-label="Abrir Estela e ver uso dos planos de IA">
-      <p class="meta hm-today-empty">${hm.statusLoading ? 'Verificando uso dos planos…' : 'Ainda sem dados de uso · Abrir Estela'}</p>
+    body = `<a class="hm-today-link" href="#hermes" aria-label="Abrir Rami e ver uso dos planos de IA">
+      <p class="meta hm-today-empty">${hm.statusLoading ? 'Verificando uso dos planos…' : 'Ainda sem dados de uso · Abrir Rami'}</p>
     </a>`;
   }
   // recolher é só no celular (no computador o card fica sempre aberto e sem botão)
@@ -2674,9 +2691,9 @@ export function hmOpenConvMenu(id) {
     </div>
     ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É só referência: você usa o plano.</p>` : ''}
     <details class="es-segredo">
-      <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Estela</span><span class="es-segredo-chev" aria-hidden="true">${ic('down')}</span></summary>
+      <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Rami</span><span class="es-segredo-chev" aria-hidden="true">${ic('down')}</span></summary>
       <div class="es-segredo-body">
-        <img class="es-segredo-img" src="${estelaAvatar}" width="120" height="120" alt="Retrato da Estela" loading="lazy" decoding="async">
+        <img class="es-segredo-img" src="${estelaAvatar}" width="120" height="120" alt="Retrato da Rami" loading="lazy" decoding="async">
       </div>
     </details>
   `, 'Opções da conversa');
@@ -3677,7 +3694,7 @@ function convListHTML() {
   }
   if (!hm.convs.length) {
     return `<div class="hm-cempty">
-      <p class="es-cempty-txt">Nenhuma conversa ainda. Comece uma para falar com a Estela.</p>
+      <p class="es-cempty-txt">Nenhuma conversa ainda. Comece uma para falar com a Rami.</p>
       <button type="button" class="btn pri sm" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}Nova conversa</button>
     </div>`;
   }
@@ -3738,7 +3755,7 @@ function pendingApprovalsBarHTML(cid, openKeys = null) {
     const key = `${a.run_id || ''}:${a.request_id || ''}`;
     const openAttr = openKeys && openKeys.has(key) ? ' open' : '';
     return `<div class="hm-appr hm-appr-bar" role="region" aria-label="Pedido de aprovação">
-      <div class="hm-appr-h">${ic('bolt')}<b>A Estela pede sua aprovação para rodar um comando</b></div>
+      <div class="hm-appr-h">${ic('bolt')}<b>A Rami pede sua aprovação para rodar um comando</b></div>
       ${a.description ? `<p class="hm-appr-d">${esc(a.description)}</p>` : ''}
       ${a.command ? `<details class="hm-appr-det" data-appr-key="${esc(key)}"${openAttr}><summary>Ver comando</summary><pre class="hm-appr-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
       <div class="hm-appr-btns">
@@ -3766,7 +3783,7 @@ function patchApprovalsSlotDOM(cid) {
 
 function mudancasHTML(list) {
   if (!Array.isArray(list) || !list.length) return '';
-  return `<div class="hm-mods" aria-label="Alterações feitas pela Estela">
+  return `<div class="hm-mods" aria-label="Alterações feitas pela Rami">
     ${list.map(m => {
       const cor = MOD_COR[m.modulo] || 'violet';
       return `<div class="hm-mod" style="--c:var(--${cor})"><i class="hm-mod-dot"></i><span>${esc(fmtMudanca(m))}</span></div>`;
@@ -4002,7 +4019,7 @@ function barraChatHTML(cid) {
     <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>
     ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-barra hm-comp hm-composer" role="group" aria-label="Nova mensagem">
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
-      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Estela" aria-label="Fale com a Estela" enterkeyhint="send">${esc(draft)}</textarea>
+      <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
       <div class="hm-barra-acoes">
         <div class="hm-barra-esq">
           <button type="button" class="hm-barra-alvo hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">
@@ -4031,7 +4048,7 @@ function entradaPaneHTML() {
     <div class="hm-entrada">
       <header class="es-hm-head hm-ent-head">
         <button type="button" class="tb-btn hm-ent-menu" data-act="menu" aria-label="Abrir menu">${ic('menu')}</button>
-        <div class="es-hm-brand">${marca(22)}<h1>Estela</h1></div>
+        <div class="es-hm-brand">${marca(22)}<h1>Rami</h1></div>
         <button type="button" class="tb-btn hm-ent-ajustes" data-act="hmajustes" aria-label="Ajustes" title="Ajustes">${hmSvg('sliders')}</button>
       </header>
       <div class="hm-ent-scroll">
@@ -4081,7 +4098,7 @@ function chatPaneHTML() {
             ? `<div class="hm-cerr"><p class="meta">${esc(hm.convErr)}</p><button type="button" class="btn sm" data-act="hmretryconv">Tentar novamente</button></div>`
             : msgs.length
               ? renderMsgsListHTML(msgs, c.id)
-              : `<div class="hm-welcome hm-conv-vazia"><div class="hm-conv-vazia-marca" aria-hidden="true">${marca(26)}</div><p class="hm-conv-vazia-txt">Comece a conversar com a Estela.</p></div>`}
+              : `<div class="hm-welcome hm-conv-vazia"><div class="hm-conv-vazia-marca" aria-hidden="true">${marca(26)}</div><p class="hm-conv-vazia-txt">Comece a conversar com a Rami.</p></div>`}
       </div>
       <button type="button" id="hm-scroll-btn" class="hm-scroll-btn" data-act="hmscrollbot" aria-label="Ir para a mensagem mais recente" title="Ir para a mensagem mais recente" hidden>
         ${hmSvg('arrowdown')}
@@ -4179,7 +4196,7 @@ export function __init_hermes() {
           <a class="hm-local-link" href="/local.html">Chat local<span>no computador</span></a>
           <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
         </aside>
-        <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Estela">
+        <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Rami">
           ${chatPaneHTML()}
         </section>
         <section id="hm-viewer-pane" class="card hm-viewer" style="--c:var(--violet)" tabindex="-1" hidden></section>

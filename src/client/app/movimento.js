@@ -12,7 +12,8 @@ let seq = 0; // conta as entradas animadas: quem já animou por outro caminho n�
 let fabAnim = null;
 
 const VIDRO = '.hj-atalho, .hm-barra, .hm-comp, .tb-btn, .trf-tb-btn, .fin-tb-btn, .fin-seg, .es-tema-seg, .tk-qa, .zzz-tabs, .hm-faixa, .glass';
-const quieto = () => reduz.matches || document.documentElement.classList.contains('kb-open') || document.hidden;
+// KŌBŌ 98: as entradas e toques agora são animações CSS em degraus (styles/k98). As curvas suaves daqui ficam desligadas.
+const quieto = () => true;
 const visivel = el => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight; };
 const temVidro = el => el.matches(VIDRO) || !!el.querySelector(VIDRO);
 

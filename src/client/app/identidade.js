@@ -3,6 +3,8 @@ import { $, esc, MODS, today, ym } from './base.js';
 import { toast } from './dialogos.js';
 import estelaAvatarUrl from '../estela/estela-avatar.webp';
 import { marca, TRACO_ESTELA } from './marca.js';
+import { pxDeIc } from './k98-icones.js';
+import { rami } from './k98-rami.js';
 
 export { estelaAvatarUrl, marca, TRACO_ESTELA };
 
@@ -39,9 +41,13 @@ const P={
  logout:'<path d="M9 4.5H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H9M15.5 16l4-4-4-4M19.5 12H9.5"/>',
  trash:'<path d="M5 7h14M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
  left:'<path d="M14.5 6l-6 6 6 6"/>',right:'<path d="M9.5 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',bill:'<path d="M6.5 3.5h11v17l-2.75-1.8-2.75 1.8-2.75-1.8-2.75 1.8z"/><path d="M9.5 8.5h5M9.5 12h5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
-export const ic=(k,c='')=>`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
+// KŌBŌ 98: ícone em pixel quando há equivalente (k98-icones.js); senão o traço antigo.
+export const ic=(k,c='')=>pxDeIc(k,c)||`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
 const BODY=sp(60,60,54,.28,.5);
-export function estela(mood='happy',size=96){
+// KŌBŌ 98: o mascote é a Rami em pixel art; o humor antigo vira uma expressão dela.
+const HUMOR_RAMI={happy:'feliz',proud:'comemorando',worried:'confusa',sleepy:'dormindo'};
+export function estela(mood='happy',size=96){return rami(HUMOR_RAMI[mood]||'neutra',Math.max(32,Math.round(size/32)*32),'bob')}
+export function estelaAntiga(mood='happy',size=96){
  const eyes=mood==='proud'?'<path d="M46.5 59.5q4.5-5.5 9 0" stroke="#d9a63a"/><path d="M64.5 59.5q4.5-5.5 9 0" stroke="#4f9bf0"/>'
   :mood==='sleepy'?'<path d="M46.5 59h9M64.5 59h9" stroke="#3a4682"/>'
   :'<ellipse cx="51" cy="58" rx="4.6" ry="5.8" fill="#e8b84a"/><ellipse cx="69" cy="58" rx="4.6" ry="5.8" fill="#64aef7"/><ellipse cx="51" cy="58.8" rx="2.4" ry="3.4" fill="#5a3d0c"/><ellipse cx="69" cy="58.8" rx="2.4" ry="3.4" fill="#16336e"/><circle cx="52.6" cy="56" r="1.6" fill="#fff"/><circle cx="70.6" cy="56" r="1.6" fill="#fff"/>';
@@ -56,7 +62,7 @@ export const empty=(txt,mood='happy')=>`<div class="empty">${mascot(mood,56)}<sp
 /* (vai para __init_identidade) */
 /* (vai para __init_identidade) */
 
-export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['hermes','Estela','violet','#a87dff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
+export const ROUTES=[['hoje','Hoje','royal','#5a6cff'],['hermes','Rami','violet','#a87dff'],['agenda','Agenda','azure','#4f9dff'],['tarefas','Tarefas','crimson','#ff5a6e'],['notas','Notas','lav','#8d9de6'],['financas','Finanças','gold','#d9ad5c'],['habitos','Hábitos','cyan','#3fc6dc'],['estudos','Estudos','mint','#56dcab'],['zzz','ZZZ','amber','#f28c38']];
 export const TABS=['hoje','agenda','hermes','tarefas','mais'];
 
 export let S={notes:[],events:[],tasks:[],tx:[],bills:[],habits:[],decks:[],cards:[],revlog:[],hist:[],zzz:[],ngroups:[]};

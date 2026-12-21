@@ -6,7 +6,7 @@
    ========================================================================== */
 @font-face {
   font-family: 'Geist';
-  src: url('../estela/fonts/Geist-latin.woff2') format('woff2');
+  src: url('../../estela/fonts/Geist-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -14,7 +14,7 @@
 
 @font-face {
   font-family: 'Fraunces';
-  src: url('../estela/fonts/Fraunces-latin.woff2') format('woff2');
+  src: url('../../estela/fonts/Fraunces-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -22,7 +22,7 @@
 
 @font-face {
   font-family: 'Geist Mono';
-  src: url('../estela/fonts/GeistMono-latin.woff2') format('woff2');
+  src: url('../../estela/fonts/GeistMono-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;

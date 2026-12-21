@@ -103,7 +103,7 @@ export function __init_telas() {
    </div>
    <footer class="hm-foot hj-rodape">
     <div class="hm-barra hm-comp hm-composer hj-barra" role="group" aria-label="Nova mensagem">
-     <textarea id="hj-input" class="hm-input hj-input" rows="1" placeholder="Fale com a Estela" aria-label="Fale com a Estela" enterkeyhint="send">${esc(draft)}</textarea>
+     <textarea id="hj-input" class="hm-input hj-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
      <div class="hm-barra-acoes">
       <div class="hm-barra-esq">
        <button type="button" class="hm-barra-alvo hm-abtn" data-act="hjanexar" aria-label="Anexar arquivo" title="Anexar arquivo">

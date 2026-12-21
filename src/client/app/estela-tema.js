@@ -1,7 +1,7 @@
 // Estela · tema (auto/light/dark) aplicado no início do boot, inclusive offline.
 const TEMA_KEY = 'mv.estela.tema';
 const VALID = new Set(['auto', 'light', 'dark']);
-const META_COLORS = { dark: '#050811', light: '#f2f4f9' };
+const META_COLORS = { dark: '#0B0B0F', light: '#0B0B0F' };
 const mqLight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
 
 export function getTemaPref() {
@@ -27,9 +27,11 @@ export function syncTemaBtns(pref = getTemaPref()) {
   });
 }
 
+// KŌBŌ 98: tema único. O visual novo não tem claro/escuro; o legado roda sempre na variante escura,
+// que é a base sobre a qual styles/k98/comum.css remapeia as cores.
 export function applyTema(pref = getTemaPref()) {
   const mode = VALID.has(pref) ? pref : 'auto';
-  const theme = resolveTema(mode);
+  const theme = 'dark';
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', META_COLORS[theme]);
@@ -47,6 +49,9 @@ export function setTema(pref) {
 }
 
 export function temaControlesHTML() {
+  return ''; // KŌBŌ 98: tema único, sem seletor
+}
+export function temaControlesAntigoHTML() {
   const cur = getTemaPref();
   const opts = [
     ['auto', 'Automático'],

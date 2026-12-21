@@ -1,5 +1,5 @@
 // Estela · permissões locais por conversa, avisos push do aparelho, deep-link e aviso interno.
-import '../styles/estela-controles.css';
+import '../styles/legado/estela-controles.css';
 import { MV } from '../api.js';
 import { $, esc } from './base.js';
 import { buzz, route } from './ajudantes.js';
@@ -30,8 +30,8 @@ const MODOS = {
     nome: 'Perguntar',
     curto: 'Perguntar',
     tag: '',
-    desc: 'Você confirma o envio. A Estela deve pedir seu aval antes de fazer mudanças.',
-    nota: 'É uma instrução para a Estela, não um bloqueio técnico.',
+    desc: 'Você confirma o envio. A Rami deve pedir seu aval antes de fazer mudanças.',
+    nota: 'É uma instrução para a Rami, não um bloqueio técnico.',
   },
   yolo: {
     id: 'yolo',
@@ -383,7 +383,7 @@ function estadoPushTexto() {
     case 'negado':
       return { sub: 'Bloqueado no navegador', subCls: 'err', help: 'A permissão de notificações foi negada. Libere este site nas configurações do navegador ou do aparelho e reabra esta folha.', dis: true };
     case 'ios_instalar':
-      return { sub: 'Precisa estar na Tela de Início', subCls: 'err', help: 'No iPhone ou iPad, toque em Compartilhar e depois em “Adicionar à Tela de Início”, e abra a Estela pelo ícone instalado para ativar avisos.', dis: true };
+      return { sub: 'Precisa estar na Tela de Início', subCls: 'err', help: 'No iPhone ou iPad, toque em Compartilhar e depois em “Adicionar à Tela de Início”, e abra a Rami pelo ícone instalado para ativar avisos.', dis: true };
     case 'sem_suporte':
       return { sub: 'Indisponível neste navegador', subCls: 'err', help: 'Este navegador não oferece suporte a notificações push em segundo plano.', dis: true };
     case 'nao_configurado':
@@ -464,7 +464,7 @@ function permSheetBodyHTML() {
       <div class="ec-push-card">
         <button type="button" id="hm-avisos" class="hm-switch ec-push-sw" role="switch" aria-checked="${pushState.ativo ? 'true' : 'false'}" data-act="hmavisos"${pInfo.dis || pushState.busy ? ' disabled' : ''}>
           <span class="ec-push-txt">
-            <span class="ec-push-title">Notificações quando a Estela responder</span>
+            <span class="ec-push-title">Notificações quando a Rami responder</span>
             <span class="ec-push-sub${pInfo.subCls ? ' ' + pInfo.subCls : ''}">${esc(pInfo.sub)}</span>
           </span>
           <span class="hm-switch-k" aria-hidden="true"></span>
@@ -674,7 +674,7 @@ export function abrirConfirmacaoEnvioManual({ texto, anexos = [], extraIds = [],
       ${trecho ? `<p class="ec-send-txt">${esc(trecho)}</p>` : ''}
       ${resumoAnexos ? `<div class="ec-send-atts">${esc(resumoAnexos)}</div>` : ''}
     </div>
-    <p class="ec-send-note">A Estela receberá instrução para apresentar um plano e pedir sua confirmação antes de alterar algo (não é bloqueio técnico). Se voltar, seu rascunho e anexos continuam intactos.</p>
+    <p class="ec-send-note">A Rami receberá instrução para apresentar um plano e pedir sua confirmação antes de alterar algo (não é bloqueio técnico). Se voltar, seu rascunho e anexos continuam intactos.</p>
     <div class="btns">
       <span class="sp"></span>
       <button type="button" class="btn" data-act="hmconfcancel">Voltar e editar</button>

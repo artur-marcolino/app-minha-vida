@@ -1,0 +1,112 @@
+/* KŌBŌ 98 · casca do app (montada por app/k98-casca.js).
+   PC (> 760 px): ícones da área de trabalho | #main | doca da Rami, e a barra de tarefas embaixo.
+   No Hoje e na conversa a doca some (.app.solo). Entre 761 e 1099 px a doca também some, para o conteúdo respirar.
+   Celular (≤ 760 px): barra de título, #main, faixa da Rami, abas e botão +. */
+
+html, body.k98 { height: 100%; margin: 0; }
+body.k98 { overflow: hidden; }
+.k98 .app {
+  position: relative; z-index: 1;
+  display: grid; height: 100%; min-height: 0;
+  grid-template-columns: 104px minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr) 46px;
+  grid-template-areas: "icons main dock" "task task task";
+  column-gap: 20px; row-gap: 18px;
+  padding: 20px 22px 0 16px;
+}
+.k98 .app.solo { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "icons main" "task task"; }
+.k98 .app.solo > .dock { display: none; }
+.k98 .app > .icons { grid-area: icons; overflow: hidden auto; scrollbar-width: none; }
+.k98 .app > #main { grid-area: main; min-height: 0; overflow: hidden auto; outline: 0; }
+.k98 .app > .dock { grid-area: dock; }
+.k98 .app > .task { grid-area: task; margin: 0 -22px 0 -16px; position: relative; z-index: 5; }
+.k98 .app > .mbar, .k98 .app > .mrami, .k98 .app > .mtabs, .k98 .app > .fab { display: none; }
+
+/* links da casca sem sublinhado (o legado sublinha <a>) */
+.k98 :is(.dico, .mtab, .mrami, .tbtn, .k-doca-conv) { text-decoration: none; }
+
+/* pular para o conteúdo */
+.k98 .skip-link { position: absolute; left: 8px; top: -60px; z-index: 50; background: #2B2DFF; color: #FFF; padding: 8px 12px; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; }
+.k98 .skip-link:focus { top: 8px; }
+
+/* ícones */
+.k98 .dico { color: #FFF; }
+.k98 .dico svg.px { width: 32px; height: 32px; }
+.k98 .dico svg.rami { width: 34px; height: auto; }
+.k98 .dico:focus-visible { outline: 2px dashed #00F5FF; }
+
+/* doca da Rami */
+.k-doca-win { flex: 1; min-height: 0; }
+.k-doca-win .bar .wb { cursor: pointer; }
+.k-doca-tela { flex: 1; min-height: 120px; overflow: hidden auto; padding: 12px 14px 8px; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; border-bottom: 0; font-size: 19px; line-height: 1.3; }
+.k-doca-tela .ln + .ln { margin-top: 2px; }
+.k-doca-tela .k-doca-conv { color: #00F5FF; cursor: pointer; }
+.k-doca-tela .k-doca-conv:hover { color: #FFF; }
+.k-doca-cmd { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #07070B; border: 2px solid; border-color: transparent #FFF #FFF #5A5A80; border-top: 2px dashed #00F5FF; }
+.k-prompt { color: #00F5FF; font-size: 20px; line-height: 1; text-shadow: 0 0 6px rgba(0, 245, 255, .55); flex: none; }
+.k-doca-ctl { gap: 8px; border-top: 0; padding: 8px 8px 6px; }
+.k-doca-modelo { max-width: 210px; overflow: hidden; }
+.k-doca-modelo > span { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.k-doca-pe { gap: 10px; padding: 6px 8px; }
+.k-ava { width: 44px; height: 44px; background: #07070B; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.k-doca-estado { font-size: 13px; }
+.k-doca-pe .live { background: #FF2E88; }
+
+/* barra de tarefas */
+.task .tbtn svg.rami { width: 22px; height: auto; }
+.task .tbtn .kbd { margin-left: 4px; }
+.task a.tbtn[hidden] { display: none; }
+.task .tick { display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
+.task .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5A5A80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task .sync i { width: 8px; height: 8px; background: #5A5A80; border: 1px solid #000; flex: none; display: inline-block; }
+.task .sync.ok i { background: #2B2DFF; }
+.task .sync.err i, .task .sync.warn i { background: #FFD84A; }
+
+@media (max-width: 1099px) and (min-width: 761px) {
+  .k98 .app, .k98 .app.solo { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "icons main" "task task"; column-gap: 16px; padding: 16px 16px 0 10px; }
+  .k98 .app > .dock { display: none; }
+  .k98 .app > .task { margin: 0 -16px 0 -10px; }
+  .task .tbtn .kbd, #k-task-rami span { display: none; }
+}
+
+/* ---------- celular ---------- */
+@media (max-width: 760px) {
+  .k98 .app {
+    display: flex; flex-direction: column; padding: 0; gap: 0;
+  }
+  .k98 .app > .icons, .k98 .app > .dock, .k98 .app > .task { display: none; }
+  .k98 .app > .mbar { display: flex; padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); }
+  .k98 .app > #main { flex: 1; gap: 14px; padding: 14px 17px 20px 12px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(17px, env(safe-area-inset-right)); }
+  .k98 .app > .mrami { display: flex; color: #FF2E88; }
+  .k98 .app > .mrami[hidden] { display: none; }
+  .k98 .app > .mrami .t1 { font: 19px/1 'VT323', monospace; }
+  .k98 .app > .mrami svg.px { color: #FF2E88; }
+  .k98 .app > .mtabs { display: grid; height: calc(58px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); position: relative; inset: auto; margin: 0; width: auto; max-width: none; transform: none; z-index: 4; }
+  .k98 .app > .mrami { position: relative; z-index: 4; }
+  .k98 .app > .fab { display: flex; position: fixed; bottom: calc(58px + 50px + 16px + env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); }
+  .k98 .app > .fab[hidden] { display: none; }
+  html.fab-hide .k98 .app > .fab { transform: translateY(calc(140px + env(safe-area-inset-bottom))); pointer-events: none; }
+  .mbar .t1 { letter-spacing: .02em; }
+  .mbar.rami { background: #FF2E88; color: #0B0B0F; }
+  .mbar.rami .mbtn { color: #0B0B0F; }
+  .mtab { border: 0; background: transparent; padding: 0; }
+  .mtab svg.px { width: 18px; height: 18px; }
+  .mtab:focus-visible { outline-offset: -4px; }
+  /* teclado aberto, sessão de estudo ou nota/conversa em tela cheia: só o conteúdo */
+  html.kb-open .k98 .app > :is(.mtabs, .mrami, .fab),
+  html.studying .k98 .app > :is(.mtabs, .mrami, .fab, .mbar),
+  html.hm-teclado .k98 .app > :is(.mtabs, .mrami, .fab),
+  body.k98:has(.notes.open, .hm-shell.open, #hm-viewer-modal) .app > :is(.mtabs, .mrami, .fab) { display: none; }
+}
+
+/* entrada da área ao trocar de rota (surface-enter 120 ms em 3 degraus) */
+#main.k-entra { animation: k-rise .12s steps(3) backwards; }
+
+/* ícones em pixel no lugar dos traços antigos (ic() em identidade.js) */
+svg.ic-px { width: 16px; height: 16px; fill: currentColor; stroke: none; flex: none; }
+svg.px-dir { transform: scaleX(-1); }
+svg.px-baixo { transform: rotate(-90deg); }
+svg.px-off { opacity: .5; }
+
+/* marca: a Rami em pixel no lugar das estrelas */
+svg.marca-rami { overflow: visible; }

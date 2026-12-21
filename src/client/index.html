@@ -3,80 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#050811">
-<meta name="description" content="Agenda, tarefas, notas, finanças, hábitos e estudos com a Estela.">
+<meta name="theme-color" content="#0B0B0F">
+<meta name="description" content="Agenda, tarefas, notas, finanças, hábitos e estudos com a Rami.">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Estela">
+<meta name="apple-mobile-web-app-title" content="Rami">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Estela</title>
-<link rel="preload" href="./estela/fonts/Geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./estela/fonts/Fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<title>Rami</title>
+<link rel="preload" href="/fonts/k98/DotGothic16-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/k98/VT323-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/k98/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Visual antigo: entra em @layer legado (plugin no vite.config.js) e perde para o KŌBŌ 98 -->
+<link rel="stylesheet" href="./styles/legado/app.css">
+<link rel="stylesheet" href="./styles/legado/telas-limpo.css">
+<link rel="stylesheet" href="./styles/legado/areas-limpo.css">
+<link rel="stylesheet" href="./styles/legado/hermes-limpo.css">
+<link rel="stylesheet" href="./styles/legado/estela.css">
+<link rel="stylesheet" href="./styles/legado/estela-areas.css">
+<link rel="stylesheet" href="./styles/legado/estela-hub.css">
+<link rel="stylesheet" href="./styles/legado/estela-chat.css">
+<link rel="stylesheet" href="./styles/legado/vidro-tokens.css">
+<link rel="stylesheet" href="./styles/legado/vidro-superficies.css">
+<link rel="stylesheet" href="./styles/legado/vidro-areas.css">
+<link rel="stylesheet" href="./styles/legado/vidro-chat.css">
+<link rel="stylesheet" href="./styles/legado/vidro-conversa.css">
+<link rel="stylesheet" href="./styles/legado/vidro-constelacao.css">
+<link rel="stylesheet" href="./styles/legado/vidro-hoje.css">
+<link rel="stylesheet" href="./styles/legado/vidro-agenda.css">
+<link rel="stylesheet" href="./styles/legado/vidro-tarefas.css">
+<link rel="stylesheet" href="./styles/legado/vidro-notas.css">
+<link rel="stylesheet" href="./styles/legado/vidro-financas.css">
+<link rel="stylesheet" href="./styles/legado/vidro-estudos.css">
+<link rel="stylesheet" href="./styles/legado/vidro-zzz.css">
+<link rel="stylesheet" href="./styles/legado/marca.css">
+<link rel="stylesheet" href="./styles/legado/vidro-movimento.css">
+<link rel="stylesheet" href="./styles/legado/vidro-liquido.css">
+<link rel="stylesheet" href="./styles/legado/vidro-integrado.css">
+<link rel="stylesheet" href="./styles/legado/vidro-papel.css">
+<link rel="stylesheet" href="./styles/legado/vidro-lente.css">
+<link rel="stylesheet" href="./styles/legado/vidro-apple.css">
+<link rel="stylesheet" href="./styles/legado/vidro-hig.css">
+<link rel="stylesheet" href="./styles/legado/vidro-hig2.css">
+<link rel="stylesheet" href="./styles/legado/estela-atividade.css">
+<!-- KŌBŌ 98: entrada única do visual novo -->
 <link rel="stylesheet" href="./styles/app.css">
-<link rel="stylesheet" href="./styles/telas-limpo.css">
-<link rel="stylesheet" href="./styles/areas-limpo.css">
-<link rel="stylesheet" href="./styles/hermes-limpo.css">
-<link rel="stylesheet" href="./styles/estela.css">
-<link rel="stylesheet" href="./styles/estela-areas.css">
-<link rel="stylesheet" href="./styles/estela-hub.css">
-<link rel="stylesheet" href="./styles/estela-chat.css">
-<link rel="stylesheet" href="./styles/vidro-tokens.css">
-<link rel="stylesheet" href="./styles/vidro-superficies.css">
-<link rel="stylesheet" href="./styles/vidro-areas.css">
-<link rel="stylesheet" href="./styles/vidro-chat.css">
-<link rel="stylesheet" href="./styles/vidro-conversa.css">
-<link rel="stylesheet" href="./styles/vidro-constelacao.css">
-<link rel="stylesheet" href="./styles/vidro-hoje.css">
-<link rel="stylesheet" href="./styles/vidro-agenda.css">
-<link rel="stylesheet" href="./styles/vidro-tarefas.css">
-<link rel="stylesheet" href="./styles/vidro-notas.css">
-<link rel="stylesheet" href="./styles/vidro-financas.css">
-<link rel="stylesheet" href="./styles/vidro-estudos.css">
-<link rel="stylesheet" href="./styles/vidro-zzz.css">
-<link rel="stylesheet" href="./styles/marca.css">
-<link rel="stylesheet" href="./styles/vidro-movimento.css">
-<link rel="stylesheet" href="./styles/vidro-liquido.css">
-<link rel="stylesheet" href="./styles/vidro-integrado.css">
-<link rel="stylesheet" href="./styles/vidro-papel.css">
-<link rel="stylesheet" href="./styles/vidro-lente.css">
-<link rel="stylesheet" href="./styles/vidro-apple.css">
-<link rel="stylesheet" href="./styles/vidro-hig.css">
-<link rel="stylesheet" href="./styles/vidro-hig2.css">
-<link rel="stylesheet" href="./styles/estela-atividade.css">
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
- <radialGradient id="eg-glow"><stop offset="0" stop-color="#7fb2ff" stop-opacity=".45"/><stop offset=".6" stop-color="#5a6cff" stop-opacity=".12"/><stop offset="1" stop-color="#5a6cff" stop-opacity="0"/></radialGradient>
- <linearGradient id="eg-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e3e9fb"/><stop offset="1" stop-color="#9eb0ea"/></linearGradient>
- <linearGradient id="eg-shade" x1="0" y1="0" x2="1" y2="1"><stop offset=".48" stop-color="#3a4fb0" stop-opacity="0"/><stop offset="1" stop-color="#26357f" stop-opacity=".42"/></linearGradient>
- <linearGradient id="eg-cape" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3550e0"/><stop offset=".55" stop-color="#1d2c8c"/><stop offset="1" stop-color="#0e1650"/></linearGradient>
- <linearGradient id="eg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="#c8963c"/></linearGradient>
- <symbol id="spk" viewBox="-1 -1 2 2"><path d="M0 -1C.1 -.32 .32 -.1 1 0C.32 .1 .1 .32 0 1C-.1 .32 -.32 .1 -1 0C-.32 -.1 -.1 -.32 0 -1Z" fill="currentColor"/></symbol>
-</defs></svg>
-<div class="mesh" aria-hidden="true"><svg id="stars" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice"></svg></div>
-<div class="app">
+<body class="k98">
+<div class="app" id="k-app">
  <a class="skip-link" href="#main" data-act="skipmain">Pular para o conteúdo</a>
- <aside class="side" aria-label="Navegação">
-  <!-- Manter o traço compacto da gaveta igual a ESTRELAS.join(' ') em app/marca.js. -->
-  <div class="gav-head"><span class="marca-box" aria-hidden="true"><svg class="marca-est" viewBox="0 0 100 100" width="20" height="20" aria-hidden="true" focusable="false"><path d="M 19 43 Q 22 53 27 56 L 37 61 L 27 66 Q 22 69 19 79 Q 16 69 11 66 L 1 61 L 11 56 Q 16 53 19 43 Z M 50 11 Q 52 23 55 29 L 59 33 Q 65 36 77 38 Q 65 40 59 43 L 55 47 Q 52 53 50 65 Q 48 53 45 47 L 41 43 Q 35 40 23 38 Q 35 36 41 33 L 45 29 Q 48 23 50 11 Z M 81 43 Q 84 53 89 56 L 99 61 L 89 66 Q 84 69 81 79 Q 78 69 73 66 L 63 61 L 73 56 Q 78 53 81 43 Z" fill="currentColor"/></svg></span><span class="marca-txt">Estela</span></div>
-  <button class="gav-hm" type="button" data-act="hmnewgo" aria-label="Nova conversa com a Estela">Nova conversa</button>
-  <nav class="nav" id="snav" aria-label="Áreas"></nav>
-  <div class="gav-tools" id="stools"></div>
-  <div class="gav-foot">
-   <div class="sync" id="sync"><i></i><span>Salvando neste navegador</span></div>
-  </div>
- </aside>
- <header class="topbar" id="topbar">
-  <button class="tb-btn tb-menu" type="button" data-act="menu" aria-label="Abrir menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <span class="tb-sp" aria-hidden="true"></span>
-  <button class="tb-btn" type="button" data-act="cmdk" aria-label="Buscar ou criar" title="Buscar ou criar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-  <button class="tb-btn tb-add" id="tb-add" type="button" data-act="fab" aria-label="Criar novo" title="Criar novo"><span class="tb-add-c" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
- </header>
- <main id="main" tabindex="-1"></main>
- <nav class="estela-nav" id="estela-nav" aria-label="Navegação principal"></nav>
+ <nav class="icons" id="k-icons" aria-label="Áreas do hub"></nav>
+ <header class="mbar topbar" id="k-mbar"><span class="grow t1" id="k-mbar-t">工房 · Hoje</span><button class="mbtn" type="button" data-act="cmdk" aria-label="Buscar ou criar"><svg class="px" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 2h4v1h1v1h1v4h-1v1H9v1H5V9H4V8H3V4h1V3h1zM5 4h4v4H5z"/><path fill-rule="evenodd" d="M10 10h1v1h1v1h1v1h1v1h-2v-1h-1v-1h-1z"/></svg></button></header>
+ <main id="main" class="main dscroll" tabindex="-1"></main>
+ <aside class="dock" id="k-dock" aria-label="Rami"></aside>
+ <a class="mrami" id="k-mrami" href="#hermes" aria-label="Conversar com a Rami"></a>
+ <nav class="mtabs estela-nav" id="estela-nav" aria-label="Navegação principal"></nav>
+ <button class="fab tb-add" id="tb-add" type="button" data-act="fab" aria-label="Criar novo"></button>
+ <footer class="task" id="k-task"></footer>
 </div>
 <div id="layer"></div>
 <script type="module" src="./main.js"></script>
