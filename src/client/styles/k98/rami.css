@@ -1,1 +1,447 @@
-/* KŌBŌ 98 · Rami: a conversa (PcRami, MRami). */
+/* KŌBŌ 98 · Rami: a conversa (PcRami, MRami) e a entrada.
+   PC: a conversa é a janela RAMI.SYS (terminal: .hm-chat.win com a barra .hm-chead.bar.rami); a lista é CONVERSAS.LOG
+   (.hm-side.win) à direita, com a janela RAMI.CHR embaixo (estado da Rami). Celular: a conversa ocupa a tela como terminal.
+   Terminal: falas do dono em ciano com o prefixo C:\HUB>, da Rami em rosa com RAMI>, avisos [OK]/[ERRO] em lilás/âmbar.
+   Tudo com o prefixo .k98 para não vazar. O legado (@layer legado) perde para esta folha, sem !important. */
+
+/* ---------- área ---------- */
+.k98 #main > .hm-wrap { flex: 1 1 auto; min-height: 0; height: 100%; }
+.k98 .hm-shell {
+  flex: 1 1 auto; min-height: 0; height: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 30px; align-items: stretch;
+}
+.k98 .hm-shell > * { min-height: 0; min-width: 0; }
+.k98 .hm-side { order: 2; }
+@media (max-width: 1100px) { .k98 .hm-shell { grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; } }
+
+/* janelas: moldura KŌBŌ 98 aplicada aqui (não usamos .win, que tem display:flex sem camada e esconde o que o legado oculta no celular) */
+.k98 .hm-side, .k98 .hm-chat, .k98 .hm-viewer, .k98 .hm-chr {
+  border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: #E7E7FF; color: #000;
+}
+.k98 .hm-side, .k98 .hm-chat {
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000;
+}
+.k98 .hm-chat { overflow: hidden; }
+.k98 .hm-chat:has(.hm-msgs-wrap), .k98 .hm-chat:has(.hm-entrada) { background: #07070B; }
+
+/* ---------- barra da janela (RAMI.SYS, rosa) ---------- */
+/* o legado põe a barra e o rodapé em posição absoluta (sobre as mensagens); aqui eles ocupam sua linha na coluna */
+.k98 .hm-chat > .hm-chead, .k98 .hm-chat > .hm-foot, .k98 .hm-chat > .hm-entrada > .hm-ent-head, .k98 .hm-chat > .hm-entrada > .hm-ent-rodape {
+  position: relative; inset: auto; top: auto; bottom: auto; left: auto; right: auto; z-index: auto;
+}
+.k98 .hm-chat > .hm-foot, .k98 .hm-chat > .hm-entrada > .hm-ent-rodape { display: flex; flex-direction: column; }
+.k98 .hm-chead, .k98 .hm-ent-head {
+  flex: none; margin: 0; min-height: 30px; padding: 6px 8px 6px 10px;
+  display: flex; align-items: center; gap: 8px; border: 0;
+  background: #FF2E88; color: #0B0B0F;
+  font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; white-space: nowrap;
+}
+.k98 .hm-ctitle {
+  flex: 1; min-width: 0; margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif;
+  color: #0B0B0F; overflow: hidden; text-overflow: ellipsis;
+}
+.k98 .hm-ctitle::before { content: 'RAMI.SYS · '; }
+.k98 .hm-chead .hm-tb-ico, .k98 .hm-ent-head .tb-btn, .k98 .hm-ent-head .hm-ent-ajustes {
+  width: 28px; height: 28px; min-height: 28px; padding: 0; flex: none;
+  align-items: center; justify-content: center;
+  background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF;
+  box-shadow: none; border-radius: 0;
+}
+.k98 .hm-chead .hm-tb-ico:hover, .k98 .hm-ent-head .tb-btn:hover { background: #FFF; }
+.k98 .hm-chead .hm-chead-back { display: none; }                 /* PC: a lista já está ao lado */
+.k98 .hm-ent-head .hm-ent-menu { display: none; }      /* PC: o menu é a barra de tarefas */
+.k98 .hm-ent-head .es-hm-brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.k98 .hm-ent-head .es-hm-brand h1 { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #0B0B0F; }
+.k98 .hm-ent-head .es-hm-brand h1::before { content: 'RAMI.SYS · '; }
+.k98 .hm-ent-head .es-hm-brand svg { flex: none; }
+
+/* ---------- terminal (mensagens) ---------- */
+.k98 .hm-msgs-wrap {
+  flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden;
+  background: #07070B repeating-linear-gradient(0deg, rgba(255,255,255,.045) 0 1px, transparent 1px 3px);
+}
+.k98 .hm-msgs {
+  height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 16px;
+  font: 22px/1.25 'VT323', 'Courier New', monospace; color: #00F5FF;
+  text-shadow: 0 0 6px rgba(0,245,255,.55);
+  scrollbar-color: #2B2DFF #0B0B0F;
+}
+.k98 .hm-msg {
+  position: relative; margin: 0; min-width: 0; max-width: none; width: 100%;
+  align-self: stretch; align-items: stretch;
+  background: transparent; border: 0; padding: 0;
+  color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55);
+}
+.k98 .hm-msg.me { padding-left: 8ch; }
+.k98 .hm-msg.me::before {
+  content: 'C:\\HUB>'; position: absolute; left: 0; top: 0;
+  color: #00F5FF; white-space: pre;
+}
+.k98 .hm-msg.bot { padding-left: 6ch; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
+.k98 .hm-msg.bot::before {
+  content: 'RAMI>'; position: absolute; left: 0; top: 0;
+  color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); white-space: pre;
+}
+.k98 .hm-msg .hm-bubble {
+  display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0;
+  background: transparent; border: 0; border-radius: 0; width: auto; max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.k98 .hm-msg.me .hm-bubble { color: #00F5FF; }
+.k98 .hm-msg.me .hm-mtxt, .k98 .hm-msg.me .hm-mtxt * { color: #00F5FF; font: inherit; }
+.k98 .hm-mtxt {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  font: inherit; color: inherit; line-height: 1.25;
+}
+.k98 .hm-mtxt p, .k98 .hm-mtxt h1, .k98 .hm-mtxt h2, .k98 .hm-mtxt h3, .k98 .hm-mtxt h4 { margin: 0; font: inherit; color: inherit; }
+.k98 .hm-mtxt strong, .k98 .hm-mtxt b { font-weight: 400; color: #FFFFFF; text-shadow: 0 0 6px rgba(255,255,255,.5); }
+.k98 .hm-mtxt em { font-style: normal; text-decoration: underline dotted; }
+.k98 .hm-mtxt ul, .k98 .hm-mtxt ol { margin: 0; padding: 0; list-style: none; }
+.k98 .hm-mtxt li { position: relative; padding-left: 2ch; min-width: 0; }
+.k98 .hm-mtxt li::before { content: '-'; position: absolute; left: 0; top: 0; }
+.k98 .hm-mtxt ol { counter-reset: rami-li; }
+.k98 .hm-mtxt ol > li { counter-increment: rami-li; }
+.k98 .hm-mtxt ol > li::before { content: counter(rami-li) '.'; }
+.k98 .hm-mtxt a, .k98 .hm-mtxt .md-link { color: #00F5FF; text-decoration: underline dotted; text-underline-offset: 3px; }
+.k98 .hm-mtxt blockquote, .k98 .hm-mtxt .md-bq { margin: 0; padding-left: 2ch; border-left: 2px dashed #00F5FF; color: #B9B5FF; text-shadow: none; }
+.k98 .hm-mtxt hr, .k98 .hm-mtxt .md-hr { border: 0; border-top: 2px dashed #2B2DFF; margin: 4px 0; }
+.k98 .hm-mtxt code {
+  font: 15px/1.4 'IBM Plex Mono', 'Courier New', monospace; color: #E7E7FF; text-shadow: none;
+  background: #17132E; padding: 0 4px;
+}
+.k98 .hm-mtxt pre {
+  margin: 0; padding: 8px 10px; overflow-x: auto; white-space: pre; text-shadow: none;
+  background: #0B0B0F; border: 2px solid #2B2DFF; color: #E7E7FF;
+  font: 15px/1.45 'IBM Plex Mono', 'Courier New', monospace;
+}
+.k98 .hm-mtxt pre code { background: none; padding: 0; color: inherit; font: inherit; }
+.k98 .hm-mtxt .md-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1 'DotGothic16', sans-serif; color: #B9B5FF; }
+.k98 .hm-mtxt .md-tbl-wrap { overflow-x: auto; }
+.k98 .hm-mtxt table { border-collapse: collapse; font: 19px/1.2 'VT323', monospace; }
+.k98 .hm-mtxt th, .k98 .hm-mtxt td { border: 1px dashed #00F5FF; padding: 2px 8px; text-align: left; vertical-align: top; }
+.k98 .hm-mtxt th { color: #FFFFFF; font-weight: 400; }
+.k98 .hm-mtxt img, .k98 .hm-mtxt .md-img { max-width: 100%; height: auto; border: 2px solid #00F5FF; }
+.k98 .hm-msg.bot .hm-mtxt, .k98 .hm-msg.bot .hm-mtxt * { color: #FF2E88; }
+.k98 .hm-msg.bot .hm-mtxt strong { color: #FFFFFF; }
+.k98 .hm-msg.bot .hm-mtxt a { color: #FF8FBF; }
+.k98 .hm-msg.bot .hm-mtxt pre, .k98 .hm-msg.bot .hm-mtxt pre * { color: #E7E7FF; text-shadow: none; }
+.k98 .hm-msg.bot .hm-mtxt code { color: #FFD9EA; }
+
+/* avisos e erros: [ERRO] em âmbar; [OK] e avisos em lilás */
+.k98 .hm-merr {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  color: #FFD84A; text-shadow: none; font: 22px/1.25 'VT323', monospace;
+}
+.k98 .hm-merr::before { content: '[ERRO] '; color: #FFD84A; }
+.k98 .hm-merr .btn { font: 13px/1 'DotGothic16', sans-serif; }
+.k98 .hm-maviso, .k98 .hm-reconn { color: #B9B5FF; text-shadow: none; font: 20px/1.25 'VT323', monospace; display: flex; align-items: center; gap: 8px; }
+.k98 .hm-msgs .hm-cmsg, .k98 .hm-msgs .meta { color: #B9B5FF; text-shadow: none; font: 20px/1.25 'VT323', monospace; }
+.k98 .hm-cerr { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: #FFD84A; }
+.k98 .hm-cerr .meta { color: #FFD84A; }
+
+/* anexos e áudio dentro do terminal: cartões claros, como janelas pequenas */
+.k98 .hm-fcard { color: #000; text-shadow: none; }
+.k98 .hm-fcard {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: #E7E7FF; color: #000;
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000;
+  font: 15px/1.2 'IBM Plex Mono', monospace; max-width: 100%;
+}
+.k98 .hm-fname { font: 15px/1.2 'DotGothic16', sans-serif; color: #000; }
+.k98 .hm-fmeta { font: 13px/1.2 'IBM Plex Mono', monospace; color: #5A5A80; }
+.k98 .hm-fimg { display: inline-block; max-width: 100%; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; background: #E7E7FF; padding: 0; }
+.k98 .hm-fimg img { display: block; max-width: 100%; max-height: 260px; }
+.k98 .hm-voz { background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; padding: 6px 8px; max-width: 100%; text-shadow: none; }
+.k98 .hm-voz-tr { font: 15px/1.4 'IBM Plex Mono', monospace; color: #000; }
+
+/* trabalho ao vivo e pensamento: linhas lilás, sem enfeite */
+.k98 .hm-atividade { color: #B9B5FF; text-shadow: none; font: 20px/1.25 'VT323', monospace; }
+.k98 .hm-brilho { color: #B9B5FF; }
+.k98 .hm-pensou { border: 0; background: transparent; }
+.k98 .hm-pensou > summary, .k98 .hm-pensou-btn {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font: 20px/1.2 'VT323', monospace; color: #B9B5FF; text-shadow: none;
+  background: transparent; border: 0; padding: 0; list-style: none;
+}
+.k98 .hm-pensou-tx { color: #B9B5FF; text-decoration: underline dotted; text-underline-offset: 4px; }
+.k98 .hm-passos { margin: 4px 0 0; padding: 0 0 0 2ch; list-style: none; border-left: 2px dashed #5A5A80; }
+.k98 .hm-passo { display: flex; align-items: center; gap: 8px; font: 19px/1.3 'VT323', monospace; color: #B9B5FF; padding: 1px 0; }
+.k98 .hm-passo.ok .hm-passo-ic { color: #00F5FF; }
+.k98 .hm-passo.err { color: #FFD84A; }
+.k98 .hm-passo-d { color: #5A5A80; }
+.k98 .hm-mods { font: 19px/1.3 'VT323', monospace; color: #B9B5FF; }
+.k98 .hm-mod { display: flex; align-items: center; gap: 8px; }
+.k98 .hm-mod-dot { width: 8px; height: 8px; background: #B9B5FF; border: 1px solid #000; flex: none; }
+.k98 .hm-resp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.k98 .hm-resp-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.k98 .hm-resp-acoes { display: inline-flex; align-items: center; gap: 4px; }
+.k98 .hm-acao-mini, .k98 .hm-copy-btn {
+  width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: #B9B5FF; border: 1px solid #5A5A80; box-shadow: none;
+}
+.k98 .hm-acao-mini:hover, .k98 .hm-copy-btn:hover { color: #00F5FF; border-color: #00F5FF; background: transparent; }
+.k98 .hm-acao-mini svg, .k98 .hm-copy-btn svg { width: 16px; height: 16px; }
+
+/* conversa vazia */
+.k98 .hm-conv-vazia { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding-top: 12px; }
+.k98 .hm-conv-vazia-txt { margin: 0; font: 22px/1.25 'VT323', monospace; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
+.k98 .hm-conv-vazia-txt::before { content: 'RAMI> '; }
+
+/* botão de ir para o fim */
+.k98 .hm-scroll-btn {
+  position: absolute; right: 14px; bottom: 12px; z-index: 3;
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000; border-radius: 0;
+}
+.k98 .hm-scroll-btn .hm-scroll-dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; background: #FF2E88; border: 1px solid #000; }
+
+/* ---------- rodapé: linha C:\HUB> e barra de controles ---------- */
+.k98 .hm-conv-rodape, .k98 .hm-ent-rodape { flex: none; background: #07070B; border: 0; margin: 0; padding: 0; }
+.k98 .hm-foot { border-top: 2px dashed #00F5FF; }
+.k98 .hm-composer {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 10px;
+  width: 100%; max-width: none; min-width: 0; margin: 0; padding: 10px 14px 0; border: 0; border-radius: 0; box-shadow: none; background: #07070B;
+  color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55);
+}
+.k98 .hm-mchip .hm-barra-chip { background: transparent; border: 0; padding: 0; min-height: 0; color: #000; box-shadow: none; }
+.k98 .hm-composer::before {
+  content: 'C:\\HUB>'; order: 0; flex: none; align-self: center;
+  font: 22px/1 'VT323', monospace; color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55); white-space: pre;
+}
+.k98 .hm-input {
+  order: 1; flex: 1 1 0; min-width: 0; resize: none; max-height: 120px; overflow-y: auto;
+  font: 22px/1.25 'VT323', 'Courier New', monospace; color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55);
+  background: transparent; border: 0; outline: 0; padding: 0; margin: 0; box-shadow: none; border-radius: 0;
+  caret-color: #00F5FF;
+}
+.k98 .hm-input::placeholder { color: #3C8F96; text-shadow: none; }
+.k98 .hm-input:focus-visible { outline: none; }
+.k98 .hm-att-bar { order: -1; flex: 1 1 100%; }
+.k98 .hm-barra-acoes {
+  order: 3; flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #E7E7FF; color: #000; margin: 8px -14px 0; padding: 8px 10px; border-top: 2px solid #FFF;
+}
+.k98 .hm-barra-esq, .k98 .hm-barra-dir { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.k98 .hm-barra-circ, .k98 .hm-barra-circ-suave, .k98 .hm-barra-circ-prim, .k98 .hm-send-circle {
+  background: transparent; border: 0; box-shadow: none; width: auto; height: auto; padding: 0; border-radius: 0;
+  display: inline-flex; align-items: center; justify-content: center; color: inherit;
+}
+.k98 .hm-barra-alvo { border-radius: 0; }
+.k98 .hm-abtn, .k98 .hm-mchip, .k98 .hm-mic {
+  min-height: 40px; background: #E7E7FF; color: #000;
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000;
+  padding: 0; cursor: pointer; border-radius: 0; flex: none;
+}
+.k98 .hm-abtn { width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.k98 .hm-abtn svg { width: 16px; height: 16px; }
+.k98 .hm-mchip { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; max-width: 260px; }
+.k98 .hm-mchip:hover, .k98 .hm-abtn:hover, .k98 .hm-mic:hover { background: #FFF; }
+.k98 .hm-mchip:active, .k98 .hm-abtn:active, .k98 .hm-mic:active { border-color: #5A5A80 #FFF #FFF #5A5A80; box-shadow: none; transform: translate(1px,1px); }
+.k98 .hm-mic { width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.k98 .hm-mic .hm-barra-circ svg { width: 18px; height: 18px; }
+.k98 .hm-chip-mod { font: 13px/1 'DotGothic16', sans-serif; color: #000; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k98 .hm-chip-esf { font: 13px/1 'DotGothic16', sans-serif; color: #2B2DFF; text-transform: uppercase; white-space: nowrap; }
+.k98 .hm-chip-chev svg { width: 12px; height: 12px; }
+.k98 .hm-chip-perm { display: inline-flex; align-items: center; gap: 4px; color: #000; }
+.k98 .hm-chip-perm-lb { font: 13px/1 'DotGothic16', sans-serif; }
+.k98 .hm-att-hint { font: 13px/1 'DotGothic16', sans-serif; color: #2B2DFF; }
+/* o botão rosa é o de enviar e o de voz (também no modo voz, que o legado pinta de âmbar) */
+.k98 .hm-barra-dir .hm-sbtn, .k98 .hm-barra-dir .hm-send, .k98 .hm-barra-dir .hm-sbtn.is-voice, .k98 .hm-barra-dir .hm-send.is-voice {
+  width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #FF2E88; color: #0B0B0F; border: 2px solid; border-color: #FF8FBF #7A0F43 #7A0F43 #FF8FBF; box-shadow: 2px 2px 0 #000;
+  cursor: pointer;
+}
+.k98 .hm-barra-dir .hm-mic { background: #E7E7FF; }
+.k98 .hm-barra-esq .hm-abtn { background: #E7E7FF; color: #000; }
+.k98 .hm-sbtn:hover, .k98 .hm-send:hover { background: #FF4D9A; }
+.k98 .hm-sbtn:disabled, .k98 .hm-send:disabled { background: #5A5A80; color: #E7E7FF; border-color: #5A5A80; box-shadow: none; cursor: default; }
+.k98 .hm-sbtn.is-stop, .k98 .hm-send.is-stop { background: #FFD84A; border-color: #FFF1A8 #8A6A00 #8A6A00 #FFF1A8; }
+.k98 .hm-send-circle svg, .k98 .hm-sbtn svg { width: 18px; height: 18px; }
+
+/* faixas do rodapé: aprovação, fila e modo (viram janelas pequenas) */
+.k98 .hm-fila, .k98 .hm-appr-bar {
+  margin: 8px 14px 0; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF;
+  box-shadow: 2px 2px 0 #000; text-shadow: none; font: 15px/1.35 'IBM Plex Mono', monospace;
+}
+.k98 .hm-fila-h { font: 13px/1 'DotGothic16', sans-serif; color: #2B2DFF; text-transform: uppercase; padding: 6px 8px; border-bottom: 2px solid #5A5A80; }
+.k98 .hm-fila-i { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px dotted #5A5A80; }
+.k98 .hm-fila-n { font: 13px/1 'DotGothic16', sans-serif; color: #2B2DFF; }
+.k98 .hm-fila-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k98 .hm-fila-x { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; background: #E7E7FF; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; cursor: pointer; border-radius: 0; }
+.k98 .hm-appr-h { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #FFD84A; color: #0B0B0F; font: 14px/1.2 'DotGothic16', sans-serif; }
+.k98 .hm-appr-d { margin: 6px 8px 0; }
+.k98 .hm-appr-btns { display: flex; gap: 8px; padding: 8px; flex-wrap: wrap; }
+
+/* ---------- PC: lista CONVERSAS.LOG e RAMI.CHR ---------- */
+.k98 .hm-hist-head {
+  flex: none; margin: 0; min-height: 30px; padding: 6px 8px 6px 10px; gap: 10px;
+  background: #2B2DFF; color: #FFF; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; border: 0;
+}
+.k98 .hm-hist-ttl { flex: 1; min-width: 0; margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #FFF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k98 .hm-hist-head .hm-tb-ico, .k98 .hm-hist-head .hm-hist-new {
+  width: 28px; height: 28px; min-height: 28px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: none; border-radius: 0;
+}
+.k98 .hm-hist-head .hm-hist-new { display: none; }     /* PC: o botão largo de baixo já faz isso */
+.k98 .hm-hist-head .hm-hist-back { display: none; }    /* PC: sem tela para voltar */
+.k98 .hm-side-novo {
+  flex: none; margin: 10px 10px 8px; min-height: 36px; justify-content: center;
+  background: #2B2DFF; color: #FFF; border: 2px solid; border-color: #4547FF #1E20C8 #1E20C8 #4547FF; box-shadow: 2px 2px 0 #000;
+}
+.k98 .hm-side-novo:hover { background: #4547FF; }
+.k98 .hm-busca-wrap { flex: none; padding: 0 10px 8px; }
+.k98 .hm-busca { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; cursor: text; }
+.k98 .hm-busca-ic svg { width: 14px; height: 14px; }
+.k98 .hm-busca-in { flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font: 14px/1.2 'IBM Plex Mono', monospace; color: #000; padding: 0; }
+.k98 .hm-busca-in::placeholder { color: #5A5A80; }
+.k98 .hm-local-link {
+  flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px dotted #5A5A80; font: 14px/1.2 'IBM Plex Mono', monospace; color: #2B2DFF;
+}
+.k98 .hm-local-link span { font: 12px/1.2 'IBM Plex Mono', monospace; color: #5A5A80; }
+.k98 .hm-clist { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.k98 .hm-hist-grupo { margin: 0; }
+.k98 .hm-hist-grupo-ttl { margin: 0; padding: 10px 12px 4px; font: 13px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #2B2DFF; text-transform: none; letter-spacing: .02em; font-weight: 400; }
+.k98 .hm-hist-lista { list-style: none; margin: 0; padding: 0; }
+.k98 .hm-hist-item { position: relative; display: flex; align-items: stretch; border-bottom: 1px dotted #5A5A80; }
+.k98 .hm-hist-item:last-child { border-bottom: 0; }
+.k98 .hm-hist-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 10px 9px 12px; background: transparent; border: 0; color: #000; cursor: pointer; text-align: left;
+  font: 15px/1.2 'IBM Plex Mono', monospace;
+}
+.k98 .hm-hist-open:hover { background: #FFF; }
+.k98 .hm-hist-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #000; font: inherit; }
+.k98 .hm-hist-meta { flex: none; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #2B2DFF; white-space: nowrap; }
+.k98 .hm-hist-item.ativo { background: #2B2DFF; }
+.k98 .hm-hist-item.ativo .hm-hist-open { background: #2B2DFF; color: #FFF; }
+.k98 .hm-hist-item.ativo .hm-hist-meta, .k98 .hm-hist-item.ativo .hm-andamento { color: #FFF; }
+.k98 .hm-hist-item.ativo .hm-hist-opcoes { background: transparent; color: #FFF; }
+.k98 .hm-hist-item.ativo .hm-hist-open:hover { background: #2B2DFF; }
+.k98 .hm-hist-opcoes {
+  flex: none; width: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 0; color: #5A5A80; cursor: pointer; border-radius: 0;
+}
+.k98 .hm-hist-opcoes:hover { color: #000; background: #FFF; }
+.k98 .hm-hist-item.ativo .hm-hist-opcoes { color: #FFF; }
+.k98 .hm-hist-opcoes svg { width: 16px; height: 16px; }
+.k98 .hm-andamento { display: inline-flex; align-items: center; gap: 6px; font: 13px/1 'DotGothic16', sans-serif; color: #2B2DFF; white-space: nowrap; }
+.k98 .hm-and-dot { width: 8px; height: 8px; background: #FFD84A; border: 1px solid #000; display: inline-block; animation: k-blink 1s steps(1) infinite; }
+.k98 .hm-cempty { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 12px; }
+.k98 .hm-cempty .es-cempty-txt { margin: 0; font: 15px/1.4 'IBM Plex Mono', monospace; color: #000; }
+.k98 .hm-cmsg { margin: 0; padding: 12px; font: 14px/1.4 'IBM Plex Mono', monospace; color: #5A5A80; }
+
+/* RAMI.CHR: a Rami no estado atual, sobre fundo escuro */
+.k98 .hm-chr { flex: none; margin: 0; }
+.k98 .hm-chr-bd { padding: 14px 14px 16px; gap: 0; background: #0B0B0F; color: #E7E7FF; align-items: center; text-align: center; }
+.k98 .hm-chr-cena { display: flex; justify-content: center; padding: 6px 0 8px; }
+.k98 .hm-chr-cena svg.rami { width: 96px; height: auto; }
+.k98 .hm-chr-nm { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
+.k98 .hm-chr-nm span { color: #FF2E88; }
+.k98 .hm-chr-sub { margin: 6px 0 0; font: 22px/1.2 'VT323', monospace; color: #B9B5FF; text-shadow: none; }
+
+/* ---------- entrada (sem conversa aberta) ---------- */
+.k98 .hm-entrada { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #07070B; }
+.k98 .hm-ent-scroll {
+  flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 18px;
+  padding: 22px 24px 18px; background: #07070B repeating-linear-gradient(0deg, rgba(255,255,255,.045) 0 1px, transparent 1px 3px);
+  font: 22px/1.25 'VT323', monospace; color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55);
+}
+.k98 .hm-faixa { padding: 0; }
+.k98 .hm-saudacao {
+  margin: 0; font: 26px/1.2 'VT323', monospace; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6);
+}
+.k98 .hm-saudacao::before { content: 'RAMI> '; }
+.k98 .hm-ent-rec { display: flex; flex-direction: column; gap: 4px; }
+.k98 .hm-rec-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 2px dashed #00F5FF; padding-bottom: 4px; }
+.k98 .hm-rec-ttl-sec { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #00F5FF; text-shadow: none; font-weight: 400; }
+.k98 .hm-ver-todas { display: inline-flex; align-items: center; gap: 4px; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #00F5FF; background: none; border: 0; cursor: pointer; padding: 0; }
+.k98 .hm-ver-todas svg { width: 12px; height: 12px; }
+.k98 .hm-lista-limpa { list-style: none; margin: 0; padding: 0; }
+.k98 .hm-rec-li { border-bottom: 1px dotted #2B2DFF; }
+.k98 .hm-rec-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 6px; background: transparent; border: 0; color: #00F5FF; cursor: pointer; text-align: left; font: 22px/1.2 'VT323', monospace; }
+.k98 .hm-rec-item:hover { background: #17132E; }
+.k98 .hm-rec-ic { flex: none; display: inline-flex; color: #00F5FF; }
+.k98 .hm-rec-ic svg { width: 16px; height: 16px; }
+.k98 .hm-rec-ttl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 22px/1.2 'VT323', monospace; color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55); }
+.k98 .hm-rec-item .hm-rec-hora { font: 18px/1 'VT323', monospace; color: #B9B5FF; }
+.k98 .hm-ent-scroll { justify-content: flex-start; }
+.k98 .hm-rec-hora { flex: none; font: 18px/1 'VT323', monospace; color: #B9B5FF; text-shadow: none; }
+
+/* ---------- celular (≤ 760 px): conversa em tela cheia, com a lista em outra tela ---------- */
+@media (max-width: 760px) {
+  .k98 .hm-shell { display: flex; flex-direction: column; grid-template-columns: none; gap: 0; }
+  .k98 .hm-shell.open { height: 100%; }
+  .k98 .hm-side { border: 0; box-shadow: none; padding: 0; }
+  .k98 .hm-chat { border: 0; box-shadow: none; }
+  .k98 .hm-side .hm-chr { display: none; }
+  .k98 .hm-hist-head .hm-hist-back, .k98 .hm-hist-head .hm-hist-new { display: inline-flex; }
+  .k98 .hm-chead .hm-chead-back { display: inline-flex; }
+  .k98 .hm-chead, .k98 .hm-ent-head { min-height: 44px; padding: 4px 8px 4px 10px; background: #07070B; color: #E7E7FF; border-bottom: 2px solid #FF2E88; }
+  .k98 .hm-chead .hm-ctitle, .k98 .hm-ent-head .es-hm-brand h1 { color: #E7E7FF; font-size: 16px; }
+  .k98 .hm-ctitle::before, .k98 .hm-ent-head .es-hm-brand h1::before { content: none; }
+  .k98 .hm-ent-head .hm-ent-menu { display: inline-flex; }
+  .k98 .hm-msgs { padding: 14px 14px 12px; font-size: 19px; gap: 10px; }
+  .k98 .hm-composer { padding: 8px 10px 0; }
+  .k98 .hm-composer::before { font-size: 19px; }
+  .k98 .hm-input { font-size: 19px; }
+  .k98 .hm-barra-acoes { margin: 8px -10px 0; padding: 8px 10px; }
+  .k98 .hm-barra-esq { flex: 1 1 auto; min-width: 0; }
+  .k98 .hm-mchip { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .k98 .hm-ent-scroll { padding: 16px 14px 12px; }
+  .k98 .hm-saudacao { font-size: 22px; }
+  .k98 .hm-scroll-btn { bottom: 10px; right: 10px; }
+}
+
+/* ---------- folha de modelo da Rami (Modelo) e planos: janelas claras com barra azul ---------- */
+.k98 .dlg.hm-folha-modelo {
+  width: min(520px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 0; overflow: hidden;
+  display: flex; flex-direction: column; background: #E7E7FF; color: #000;
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000; border-radius: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.k98 .dlg.hm-folha-modelo .hm-folha-cab {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 30px; padding: 6px 8px 6px 10px; background: #2B2DFF; color: #FFF; border: 0; margin: 0;
+}
+.k98 .dlg.hm-folha-modelo .hm-folha-cab-esq { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.k98 .dlg.hm-folha-modelo .hm-folha-ttl { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #FFF; font-weight: 400; }
+.k98 .dlg.hm-folha-modelo .hm-saved { font: 13px/1 'DotGothic16', sans-serif; color: #FFD84A; }
+.k98 .dlg.hm-folha-modelo .hm-btn-concluir-alvo {
+  flex: none; min-height: 28px; padding: 0 10px; display: inline-flex; align-items: center;
+  background: #E7E7FF; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: none; cursor: pointer; border-radius: 0;
+}
+.k98 .dlg.hm-folha-modelo .hm-btn-concluir { font: 13px/1 'DotGothic16', sans-serif; color: #000; text-shadow: none; background: transparent; padding: 0; }
+.k98 .dlg.hm-folha-modelo .hm-folha-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 14px 14px; background: #E7E7FF; }
+.k98 .dlg.hm-folha-modelo .hm-folha-scroll :where(p, span, div, button, label, h3, strong, small) { color: #000; text-shadow: none; }
+.k98 .dlg.hm-folha-modelo .hm-sec-rotulo { margin: 14px 0 4px; font: 13px/1.2 'DotGothic16', sans-serif; color: #2B2DFF; font-weight: 400; }
+.k98 .dlg.hm-folha-modelo .hm-folha-scroll :where(.hm-mod-lista, .hm-mod-item, .hm-mod-row, [role="radio"]) { border-radius: 0; }
+.k98 .dlg.hm-folha-modelo .hm-folha-scroll :where(.hm-mod-lista > *) { border-bottom: 1px dotted #5A5A80; }
+.k98 .dlg.hm-folha-modelo .hm-folha-scroll :where(input[type="radio"], input[type="checkbox"]) { accent-color: #2B2DFF; }
+
+/* planos (Rami › planos): texto escuro sobre a janela clara (o estilo antigo era para fundo escuro) */
+.k98 .hm-chat:has(.ctl-tela) { background: #E7E7FF; color: #000; }
+.k98 .hm-chat .ctl-top {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 6px 8px 6px 10px;
+  background: #2B2DFF; color: #FFF; border: 0; margin: 0;
+}
+.k98 .hm-chat .ctl-top .ctl-ttl { margin: 0; flex: 1; font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; color: #FFF; font-weight: 400; }
+.k98 .hm-chat .ctl-voltar {
+  width: 28px; height: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; border-radius: 0; box-shadow: none;
+}
+.k98 .hm-chat .ctl-tela { padding: 12px 16px 18px; color: #000; font: 16px/1.35 'IBM Plex Mono', monospace; }
+.k98 .hm-chat .ctl-tela :where(p, span, div, li, strong, h2, h3, small, button) { color: #000; text-shadow: none; }
+.k98 .hm-chat .ctl-tela :where(.ctl-vazio, .ctl-plano-sub, .ctl-plano-id, .ctl-previsao-sub, .ctl-plano-vazio, .ctl-sugestao-tx, .ctl-planos-rodape) { color: #5A5A80; }
+.k98 .hm-chat .ctl-tela .ctl-plano-erro { color: #B0004B; }
+.k98 .hm-chat .ctl-tela .ctl-num { font-family: 'IBM Plex Mono', monospace; }
+.k98 .hm-chat .ctl-tela .ctl-previsao, .k98 .hm-chat .ctl-tela .ctl-sugestao, .k98 .hm-chat .ctl-tela .ctl-planos-fundo, .k98 .hm-chat .ctl-tela .ctl-planos-lista > li, .k98 .hm-chat .ctl-tela .ctl-planos-corpo {
+  border-radius: 0; background: transparent;
+}
+.k98 .hm-chat .ctl-tela .ctl-planos-lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.k98 .hm-chat .ctl-tela .ctl-planos-lista > li { border-bottom: 1px dotted #5A5A80; padding: 8px 0; }
+.k98 .hm-chat .ctl-tela .ctl-planos-acoes .ctl-btn, .k98 .hm-chat .ctl-tela button.ctl-btn { min-height: 34px; padding: 0 12px; }
