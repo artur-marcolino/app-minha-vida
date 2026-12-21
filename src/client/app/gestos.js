@@ -226,33 +226,9 @@ export function __init_gestos() {
   },true);
  }
 
- // FAB: some ao rolar para baixo e volta ao rolar para cima (só no celular <=760px)
- const mainEl=$('#main');
- let fabY=0,fabDown=0,fabUp=0,fabRaf=0;
- const setFabHide=hide=>{
-  const root=document.documentElement;
-  if(root.classList.contains('fab-hide')===hide)return;
-  root.classList.toggle('fab-hide',hide);
-  syncChromeInert();
- };
- const resetFabScroll=()=>{fabY=mainEl?mainEl.scrollTop:0;fabDown=0;fabUp=0;setFabHide(false)};
- if(mainEl){
-  mainEl.addEventListener('scroll',()=>{
-   if(fabRaf)return;
-   fabRaf=requestAnimationFrame(()=>{
-    fabRaf=0;
-    if(!matchMedia('(max-width:760px)').matches){
-     setFabHide(false);fabY=mainEl.scrollTop;fabDown=0;fabUp=0;return;
-    }
-    const y=Math.max(0,mainEl.scrollTop);
-    const maxS=Math.max(0,mainEl.scrollHeight-mainEl.clientHeight);
-    const dy=y-fabY;fabY=y;
-    if(y<40||maxS<=40||(maxS-y)<40){fabDown=0;fabUp=0;setFabHide(false);return}
-    if(dy>0){fabDown+=dy;fabUp=0;if(fabDown>24)setFabHide(true)}
-    else if(dy<0){fabUp+=-dy;fabDown=0;if(fabUp>12)setFabHide(false)}
-   });
-  },{passive:true});
- }
+ // O botão + fica parado no lugar ao rolar (KŌBŌ 98). O antigo "some ao rolar para baixo" saiu: ele deslizava por cima
+ // da barra de abas. resetFabScroll só limpa a classe que uma versão antiga em cache possa ter deixado.
+ const resetFabScroll=()=>document.documentElement.classList.remove('fab-hide');
 
  // detecta teclado virtual aberto (suporta resizes-visual e interactive-widget=resizes-content)
  let baseH=window.innerHeight,baseW=window.innerWidth;
@@ -264,7 +240,6 @@ export function __init_gestos() {
   }else if(window.innerHeight>baseH){baseH=window.innerHeight}
   const shrunk=(window.innerHeight-h>150)||(baseH-h>150);
   document.documentElement.classList.toggle('kb-open',focused&&shrunk);
-  if(!matchMedia('(max-width:760px)').matches)document.documentElement.classList.remove('fab-hide');
   syncChromeInert();
  };
  if(window.visualViewport)window.visualViewport.addEventListener('resize',syncKb);

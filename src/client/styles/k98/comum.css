@@ -34,4 +34,8 @@
   /* sem a arte da Eldreda e sem papel de parede no KŌBŌ 98 */
   :root { --hm-arte-retrato: none; --hm-arte-faixa: none; }
   body::before, body::after { content: none; background: none; }
+  /* véus e brilhos do visual antigo que ficavam por cima da casca nova: a faixa em degradê sobre as abas do celular
+     (.app::after) e o brilho atrás da entrada da conversa */
+  .app::before, .app::after, .hm-entrada::before, .hm-entrada::after { content: none; }
+  .tabbar { background-image: none; }
 }

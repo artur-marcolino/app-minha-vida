@@ -81,7 +81,8 @@ body.k98 { overflow: hidden; }
     display: flex; flex-direction: column; padding: 0; gap: 0;
   }
   .k98 .app > .icons, .k98 .app > .dock, .k98 .app > .task { display: none; }
-  .k98 .app > .mbar { display: flex; padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); }
+  /* min-height: 0 tira os 60 px que o .topbar antigo ainda impunha (a prancha tem 48 px) */
+  .k98 .app > .mbar { display: flex; padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); min-height: 0; }
   /* com o botão + na tela, o fundo é de 84 px: o fim da área rola para cima dele (fixo, 52 px) sem ficar escondido */
   html:not(.fab-off) .k98 .app > #main { padding-bottom: 84px; }
   .k98 .app > #main { flex: 1; gap: 14px; padding: 14px 17px 20px 12px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(17px, env(safe-area-inset-right)); }
@@ -93,8 +94,10 @@ body.k98 { overflow: hidden; }
   .k98 .app > .mrami { position: relative; z-index: 4; }
   .k98 .app > .fab { display: flex; position: fixed; bottom: calc(58px + 50px + 16px + env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); }
   .k98 .app > .fab[hidden] { display: none; }
-  html.fab-hide .k98 .app > .fab { transform: translateY(calc(140px + env(safe-area-inset-bottom))); pointer-events: none; }
   .mbar .t1 { letter-spacing: .02em; }
+  /* o botão de busca é um <button>: sem a cara cinza padrão do navegador (na prancha é só o ícone branco) */
+  .mbar .mbtn { background: none; border: 0; padding: 0; margin: 0; box-shadow: none; }
+  .mbar .mbtn:active { background: #1E20C8; }
   .mbar.rami { background: #FF2E88; color: #0B0B0F; }
   .mbar.rami .mbtn { color: #0B0B0F; }
   .mtab { border: 0; background: transparent; padding: 0; }

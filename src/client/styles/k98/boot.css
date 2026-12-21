@@ -33,6 +33,9 @@
 @media (max-height: 940px) and (min-width: 761px) { .k-boot-ret { --s: .8; } .k-boot-col { width: 480px; } }
 .k-boot-win small a { color: #2B2DFF; text-decoration: underline; }
 .k-boot-win .status .sq10 { background: #2B2DFF; }
+/* a frase do rodapé quebra em duas linhas na janela estreita do PC em vez de sair cortada */
+.k-boot-win .status { white-space: normal; align-items: flex-start; line-height: 1.4; }
+.k-boot-win .status .sq10 { flex: none; margin-top: 3px; }
 .k-boot-erro { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #000; }
 /* pular: tudo no estado final na hora */
 .k-boot.k-pula *, .k-boot.k-pula *::before, .k-boot.k-pula *::after { animation: none !important; }
