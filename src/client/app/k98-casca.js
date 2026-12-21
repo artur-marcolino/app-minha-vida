@@ -195,7 +195,7 @@ function docaTela(r) {
   el.scrollTop = el.scrollHeight;
   const est = $('#k-doca-estado'); if (est) est.textContent = d.trabalhando ? 'RAMI · PENSANDO' : d.online === false ? 'RAMI · FORA DO AR' : 'RAMI · OUVINDO';
   const mod = $('#k-doca-modelo');
-  if (mod) { try { const chip = hmChipModeloRotulo(); mod.innerHTML = `<span>${chip.html}</span>${px('left', 12, 'px-baixo')}`; mod.setAttribute('aria-label', chip.ariaLabel); } catch (e) { } }
+  if (mod) { try { const chip = hmChipModeloRotulo(); mod.innerHTML = chip.html; mod.setAttribute('aria-label', chip.ariaLabel); } catch (e) { } }
 }
 
 /* ---------- a cada desenho ---------- */

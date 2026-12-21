@@ -45,8 +45,14 @@ body.k98 { overflow: hidden; }
 .k-doca-cmd { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #07070B; border: 2px solid; border-color: transparent #FFF #FFF #5A5A80; border-top: 2px dashed #00F5FF; }
 .k-prompt { color: #00F5FF; font-size: 20px; line-height: 1; text-shadow: 0 0 6px rgba(0, 245, 255, .55); flex: none; }
 .k-doca-ctl { gap: 8px; border-top: 0; padding: 8px 8px 6px; }
-.k-doca-modelo { max-width: 210px; overflow: hidden; }
-.k-doca-modelo > span { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.k-doca-modelo { max-width: 220px; overflow: hidden; }
+/* o chip do modelo vem pronto de hermes.js (hm-barra-chip): aqui só perde a cara antiga */
+.k98 .k-doca-modelo .hm-barra-chip { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0; box-shadow: none; color: inherit; font: inherit; text-transform: uppercase; min-width: 0; height: auto; }
+.k98 .k-doca-modelo :is(.hm-chip-mod, .hm-chip-esf, .hm-chip-perm-lb) { color: inherit; font: inherit; background: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k98 .k-doca-modelo .hm-chip-esf::before { content: '· '; }
+.k98 .k-doca-modelo .hm-chip-perm { display: inline-flex; align-items: center; gap: 4px; background: none; color: inherit; padding: 0; }
+.k98 .k-doca-modelo .hm-chip-perm.is-yolo { color: #FF2E88; }
+.k98 .k-doca-modelo svg { width: 12px; height: 12px; flex: none; stroke: currentColor; }
 .k-doca-pe { gap: 10px; padding: 6px 8px; }
 .k-ava { width: 44px; height: 44px; background: #07070B; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
 .k-doca-estado { font-size: 13px; }
@@ -107,6 +113,10 @@ body.k98 { overflow: hidden; }
 #main.k-entra { animation: k-rise .12s steps(3) backwards; }
 
 /* ícones em pixel no lugar dos traços antigos (ic() em identidade.js) */
+/* o legado pinta svg dentro de botões com traço e sem preenchimento; ícone em pixel é sempre preenchido e sem traço */
+.k98 svg.px { fill: currentColor; stroke: none; stroke-width: 0; }
+.k98 svg.px path { stroke: none; }
+.k98 svg.px:not(.rami) path:not([fill]) { fill: currentColor; }
 svg.ic-px { width: 16px; height: 16px; fill: currentColor; stroke: none; flex: none; }
 svg.px-dir { transform: scaleX(-1); }
 svg.px-baixo { transform: rotate(-90deg); }
