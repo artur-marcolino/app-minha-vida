@@ -10,6 +10,8 @@ try {
   await c.send('Network.setBypassServiceWorker', { bypass: true });
   await c.send('Network.setCacheDisabled', { cacheDisabled: true });
   await c.go(`http://127.0.0.1:${PORTA}/?teste=ux#${rota}`);
+  await c.js(`navigator.serviceWorker?.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))`);
+  await c.send('Page.reload', { ignoreCache: true });
   await c.sleep(1500);
   await c.send('DOM.enable'); await c.send('CSS.enable');
   const { root } = await c.send('DOM.getDocument', { depth: -1 });
