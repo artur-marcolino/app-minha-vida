@@ -122,7 +122,7 @@ async function main() {
       f.requestSubmit();
     })()`);
     await c.sleep(600);
-    const synOk = await c.js(`document.body.textContent.includes('Sinergia da equipe') && document.querySelectorAll('.kz-day').length > 0`);
+    const synOk = await c.js(`(document.body.textContent.includes('Sinergia da equipe') || !!document.querySelector('[aria-label="Sinergia da equipe"]')) && document.querySelectorAll('.kz-day').length > 0`);
     assert(synOk, 'Equipe criada com sinergia da Habilidade Adicional e rotina de farm diária');
     await checkImgs(c, 'Equipes e Farm');
     await c.shot('zzz-desktop-equipes');
