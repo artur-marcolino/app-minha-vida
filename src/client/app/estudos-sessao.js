@@ -1,6 +1,7 @@
 // Minha Vida · estudos-sessao (Vidro 2 · revisão em modo foco).
 import { $, addDays, esc, norm, pl } from './base.js';
 import { ic, S } from './identidade.js';
+import { px } from './k98-icones.js';
 import { flushSaves, save } from './armazenamento.js';
 import { buzz } from './ajudantes.js';
 import { CZ, czR, deckOf, dOpt, dstart, fmt, MINMS, mLbl, plain, sched, sday, SGR, sPrev } from './estudos-fsrs.js';
@@ -141,30 +142,49 @@ export function sRender() {
     <div class="est-rev-verso">
       ${ty
         ? tyCmp(SQ.typed, plain(n.b), SQ.tv)
-        : `${mine ? `<div class="est-rev-escrito"><span class="est-rev-verso-rotulo">Você escreveu</span><p class="est-rev-escrito-txt">${esc(mine)}</p></div>` : ''}<span class="est-rev-verso-rotulo">Resposta</span><div class="est-rev-resposta sa">${a}</div>`}
+        : `${mine ? `<div class="est-rev-escrito"><span class="tag bl">Você escreveu</span><p class="est-rev-escrito-txt">${esc(mine)}</p></div>` : ''}<span class="est-rev-verso-rotulo">Resposta</span><div class="est-rev-resposta sa">${a}</div>`}
     </div>` : '';
 
+  const virou = !!SQ.virou; SQ.virou = 0;
+  const wrOn = !!sWr();
   const rodapeHtml = SQ.shown
-    ? `<div class="est-rev-notas sans" role="group" aria-label="Avaliar resposta">${SGR.map((_, i) => `<button type="button" class="sgb est-nota-btn ${SCLS[i]}${SQ.tv && SQ.tv.sug === i + 1 ? ' sug' : ''}" data-act="sans" data-g="${i + 1}" aria-label="${SLBL[i]}, volta em ${pv[i]}${SQ.tv && SQ.tv.sug === i + 1 ? ', sugerido' : ''}"><span class="est-nota-lb lb">${SLBL[i]}</span><span class="est-nota-iv iv num">${pv[i]}</span></button>`).join('')}</div>`
+    ? `<div class="est-rev-notas sans" role="group" aria-label="Avaliar resposta">${SGR.map((_, i) => `<button type="button" class="sgb est-nota-btn ${SCLS[i]}${SQ.tv && SQ.tv.sug === i + 1 ? ' sug' : ''}" data-act="sans" data-g="${i + 1}" aria-label="${SLBL[i]}, volta em ${pv[i]}${SQ.tv && SQ.tv.sug === i + 1 ? ', sugerido' : ''}"><span class="kbd" aria-hidden="true">${i + 1}</span><span class="est-nota-lb lb">${SLBL[i]}</span><span class="est-nota-iv iv num">${pv[i]}</span></button>`).join('')}</div>`
     : `<button type="button" class="est-btn-mostrar sshow" data-act="sshow">Mostrar resposta</button>`;
+  const utilHtml = `<div class="est-rev-utils">
+      <button type="button" class="btn" data-act="sundo"${SQ.undo.length ? '' : ' disabled'} aria-label="Desfazer a última resposta" title="Desfazer (Z)">${px('left', 16)}<span>Desfazer</span></button>
+      <button type="button" class="btn${wrOn ? ' on' : ''}" data-act="estwr" aria-pressed="${wrOn}" title="Escrever a resposta antes de ver (W)"><span>Escrever</span></button>
+      ${o.tts && 'speechSynthesis' in window ? `<button type="button" class="btn sq" data-act="estsay" aria-label="Ouvir o cartão" title="Ouvir (R)">${px('voice', 16)}</button>` : ''}
+      <button type="button" class="btn sq" data-act="smenu" aria-label="Ações do cartão" title="Ações do cartão">${IC_MORE}</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" data-act="sclose">Fechar</button>
+    </div>`;
 
   el.innerHTML = `<div class="stdy est-rev" role="dialog" aria-modal="true" aria-label="Revisão · ${esc(SQ.title)}" tabindex="-1">
-    <header class="est-rev-topo">
-      <button type="button" class="est-tb-ico" data-act="sclose" aria-label="Fechar revisão" title="Fechar (Esc)">${IC_X}</button>
-      <div class="est-rev-prog" role="progressbar" aria-label="Progresso da revisão" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Cartão ${step} de ${tot}">
-        <span class="est-rev-prog-fill" style="width:${pct.toFixed(1)}%"></span>
+    <section class="win est-sess">
+      <div class="bar"><span>SESSAO.FSRS · estudando</span><button type="button" class="wb" data-act="sclose" aria-label="Fechar revisão" title="Fechar (Esc)"></button></div>
+      <div class="bd est-sess-bd">
+        <header class="est-rev-topo">
+          <span class="est-rev-cont" aria-hidden="true">${String(step).padStart(2, '0')}/${tot}</span>
+          <div class="pbar est-rev-prog" role="progressbar" aria-label="Progresso da revisão" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Cartão ${step} de ${tot}">
+            <span class="est-rev-prog-fill" style="width:${pct.toFixed(1)}%"></span>
+          </div>
+          <span class="est-rev-chips" aria-hidden="true"><span class="tag bl">${cnt.nw}</span><span class="tag am">${cnt.lr}</span><span class="tag">${cnt.rv}</span></span>
+        </header>
+        <div class="est-rev-corpo sbody" aria-label="Cartão em revisão">
+          <article class="sface est-rev-card${SQ.shown ? ' on' : ''}${virou ? ' is-virando' : ''}">
+            <p class="est-rev-baralho"><span class="tag">${esc(dk.name || SQ.title)} · ${['novo', 'aprendendo', 'revisão', 'reaprendendo'][st] || 'novo'}${n.fl ? ' · marcado' : ''}</span></p>
+            <div class="est-rev-frente sq">${q}</div>
+            ${(ty || wr) && !SQ.shown ? `<input type="text" id="sty" class="sty est-rev-input fld" placeholder="${ty ? 'Digite a resposta' : 'Escreva a sua resposta'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Sua resposta" enterkeyhint="done">` : ''}
+            ${versoHtml}
+          </article>
+        </div>
+        <footer class="est-rev-rodape sfoot">
+          ${SQ.shown ? '<p class="est-rev-legenda">Você escolhe a nota. Cada botão mostra quando o card volta.</p>' : ''}
+          ${rodapeHtml}
+          ${utilHtml}
+        </footer>
       </div>
-      <button type="button" class="est-tb-ico est-tb-ico-suave" data-act="smenu" aria-label="Ações do cartão">${IC_MORE}</button>
-    </header>
-    <div class="est-rev-corpo sbody" aria-label="Cartão em revisão">
-      <article class="sface est-rev-card${SQ.shown ? ' on' : ''}">
-        <p class="est-rev-baralho">${esc(dk.name || SQ.title)}${n.fl ? ' · marcado' : ''}</p>
-        <div class="est-rev-frente sq">${q}</div>
-        ${(ty || wr) && !SQ.shown ? `<input type="text" id="sty" class="sty est-rev-input" placeholder="${ty ? 'Digite a resposta' : 'Escreva a sua resposta'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Sua resposta" enterkeyhint="done">` : ''}
-        ${versoHtml}
-      </article>
-    </div>
-    <footer class="est-rev-rodape sfoot">${rodapeHtml}</footer>
+    </section>
   </div>`;
 
   if ((ty || wr) && !SQ.shown) setTimeout(() => { const i = $('#sty'); i && i.focus(); }, 30);
@@ -179,37 +199,41 @@ function sDoneHTML() {
   const prox = `${nx ? `${SQ.L.length} ${pl(SQ.L.length, 'cartão em aprendizado volta', 'cartões em aprendizado voltam')} em ${mLbl(Math.max(0, (nx - now) / MINMS))}. ` : ''}${tm ? `Amanhã: ${tm} ${pl(tm, 'revisão', 'revisões')}.` : 'Amanhã tem pouco ou nada para revisar.'}`;
 
   return `<div class="stdy est-rev" role="dialog" aria-modal="true" aria-label="Revisão concluída" tabindex="-1">
-    <header class="est-rev-topo">
-      <button type="button" class="est-tb-ico" data-act="sclose" aria-label="Fechar revisão">${IC_X}</button>
-      <div class="est-rev-prog" role="progressbar" aria-label="Revisão concluída" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">
-        <span class="est-rev-prog-fill" style="width:100%"></span>
-      </div>
-      ${SQ.undo.length ? `<button type="button" class="est-tb-ico est-tb-ico-suave" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)">${ic('undo', 'est-svg')}</button>` : '<span class="est-tb-esp" aria-hidden="true"></span>'}
-    </header>
-    <div class="est-rev-corpo sbody">
-      <article class="est-rev-card est-rev-fim">
-        <p class="est-rev-baralho">${esc(SQ.title)}</p>
-        <div class="est-rev-fim-meio">
-          <h2 class="est-rev-fim-ttl">${SQ.done ? 'Por agora é só.' : 'Nada para revisar agora.'}</h2>
-          ${resumo ? `<p class="est-rev-fim-res num">${esc(resumo)}</p>` : ''}
-          <p class="est-rev-fim-sub">${esc(prox)}</p>
+    <section class="win est-sess">
+      <div class="bar"><span>SESSAO.FSRS · fim</span><button type="button" class="wb" data-act="sclose" aria-label="Fechar revisão"></button></div>
+      <div class="bd est-sess-bd">
+        <header class="est-rev-topo">
+          <div class="pbar est-rev-prog" role="progressbar" aria-label="Revisão concluída" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">
+            <span class="est-rev-prog-fill" style="width:100%"></span>
+          </div>
+          ${SQ.undo.length ? `<button type="button" class="btn" data-act="sundo" aria-label="Desfazer a última resposta" title="Desfazer (Z)">${px('left', 16)}<span>Desfazer</span></button>` : ''}
+        </header>
+        <div class="est-rev-corpo sbody">
+          <article class="sface est-rev-card est-rev-fim">
+            <p class="est-rev-baralho"><span class="tag">${esc(SQ.title)}</span></p>
+            <div class="est-rev-fim-meio">
+              <h2 class="est-rev-fim-ttl">${SQ.done ? 'Por agora é só.' : 'Nada para revisar agora.'}</h2>
+              ${resumo ? `<p class="est-rev-fim-res num">${esc(resumo)}</p>` : ''}
+              <p class="est-rev-fim-sub">${esc(prox)}</p>
+            </div>
+          </article>
         </div>
-      </article>
-    </div>
-    <footer class="est-rev-rodape est-rev-rodape-fim sfoot">
-      <div class="est-rev-fim-acoes">
-        ${nx ? `<button type="button" class="est-btn-sec" data-act="sagain">Estudar os que faltam</button>` : ''}
-        <button type="button" class="est-btn-sec" data-act="smore" data-k="${esc(SQ.k)}">Estudar mais</button>
+        <footer class="est-rev-rodape est-rev-rodape-fim sfoot">
+          <div class="est-rev-fim-acoes">
+            ${nx ? `<button type="button" class="btn" data-act="sagain">Estudar os que faltam</button>` : ''}
+            <button type="button" class="btn" data-act="smore" data-k="${esc(SQ.k)}">Estudar mais</button>
+            <button type="button" class="btn pri" data-act="sclose">Fechar</button>
+          </div>
+        </footer>
       </div>
-      <button type="button" class="est-btn-mostrar" data-act="sclose">Fechar</button>
-    </footer>
+    </section>
   </div>`;
 }
 
 export function sShow() {
   if (!SQ || !SQ.cur || SQ.shown) return;
   const i = $('#sty'); if (i) SQ.typed = i.value;
-  SQ.shown = true;
+  SQ.shown = true; SQ.virou = 1;
   SQ.tv = SQ.cur[0].t === 'y' ? tyJudge(SQ.typed, plain(SQ.cur[0].b), dOpt(deckOf(SQ.cur[0])).tol) : null;
   sRender();
   if (sSide(SQ.cur) === 'a' && dOpt(deckOf(SQ.cur[0])).tta) setTimeout(() => sSay(), 200);

@@ -1,12 +1,15 @@
 // Minha Vida · estudos-pagina (Vidro 2).
-import { $, addDays, esc, pl } from './base.js';
+import { $, addDays, esc, pl, ymd } from './base.js';
 import { ic, S, ui } from './identidade.js';
+import { px } from './k98-icones.js';
+import { fdy } from './banco.js';
 import { lineChart, lk } from './investimentos.js';
 import { go, route } from './ajudantes.js';
 import { V } from './telas.js';
 import { heatTip, hpc, hxl } from './habitos.js';
-import { dstart, sday } from './estudos-fsrs.js';
-import { allIds, bindTips, sCnt, sDone, sSec } from './estudos-fila.js';
+import { dOpt, dstart, sday } from './estudos-fsrs.js';
+import { allIds, bindTips, sCnt, sDone, sSec, sStates } from './estudos-fila.js';
+import { hCount, HMIN, wInfo } from './estudos-historico.js';
 import { SRET, sStats } from './estudos-estatisticas.js';
 import { openDeckMenu, sBrowse, sDeckView } from './estudos-baralho.js';
 import { SQ } from './estudos-sessao.js';
@@ -152,24 +155,38 @@ let stRT;
 
 function sEmptyBody() {
   return `
-    <section class="est-hero" aria-label="Começar estudos">
-      <button type="button" class="est-btn-revisar" data-act="sdeck">Criar primeiro baralho</button>
-      <p class="est-hero-sub">Cartões de pergunta e resposta que voltam na hora certa</p>
-    </section>
-    <div class="est-vazio-acoes">
-      <button type="button" class="est-acao-texto" data-act="sexample">${ic('estudos', 'est-svg est-svg-18')}<span>Criar baralho de exemplo</span></button>
-      <button type="button" class="est-acao-texto" data-act="simp">${ic('imp', 'est-svg est-svg-18')}<span>Importar lista</span></button>
-    </div>`;
+    <section class="win est-hero" aria-label="Começar estudos">
+      <div class="bar"><span>ESTUDOS.FSRS · vazio</span><span class="wb" aria-hidden="true"></span></div>
+      <div class="bd">
+        <p class="meta m0">Cartões de pergunta e resposta que voltam na hora certa.</p>
+        <button type="button" class="btn pri lg est-estudar" data-act="sdeck">Criar primeiro baralho</button>
+        <div class="est-acoes-baralhos">
+          <button type="button" class="btn" data-act="sexample">${px('cards', 16)}<span>Criar baralho de exemplo</span></button>
+          <button type="button" class="btn" data-act="simp">${px('import', 16)}<span>Importar lista</span></button>
+        </div>
+      </div>
+    </section>`;
+}
+
+/* abas de Estudos (Visão geral, Cards, Estatísticas) e o menu "…" no fim da faixa */
+function tabsEst(v) {
+  const aba = (id, rotulo, act) => v === id
+    ? `<button type="button" class="tab on" aria-current="page">${rotulo}</button>`
+    : `<button type="button" class="tab" data-act="${act}"${act === 'esttab' ? ` data-v="${id}"` : ''}>${rotulo}</button>`;
+  return `<div class="tabbar est-tabs" role="group" aria-label="Seções de Estudos">
+    ${aba('hub', 'Visão geral', 'estvoltar')}
+    ${aba('cards', 'Cards', 'esttab')}
+    ${aba('stats', 'Estatísticas', 'esttab')}
+    <button type="button" class="btn sq est-tb-mais" data-act="estmais" aria-label="Mais opções">${IC_MORE}</button>
+  </div>`;
 }
 
 function renderHub() {
   const hasDecks = S.decks.length > 0;
   if (!hasDecks) {
     return `<div class="wrap est-page pg-estudos">
-      <header class="est-topbar">
-        <h1 class="est-topo-ttl">Estudos</h1>
-        <button type="button" class="est-tb-btn" data-act="estmais" aria-label="Mais opções">${IC_MORE}</button>
-      </header>
+      <h1 class="sr-only">Estudos</h1>
+      ${tabsEst('hub')}
       <div class="est-corpo">${sEmptyBody()}</div>
     </div>`;
   }
@@ -179,19 +196,20 @@ function renderHub() {
   const hasCards = S.cards.length > 0;
   const est = Math.max(1, Math.ceil(q.tot * sSec() / 60));
 
-  let heroHtml;
+  /* HOJE.FSRS: o que cai para hoje, em três números e um botão grande */
+  const numeros = `<div class="est-stats3">
+      <div class="stat"><b>${q.nw}</b><span>Novos</span></div>
+      <div class="stat"><b>${q.lr}</b><span>Aprendendo</span></div>
+      <div class="stat"><b>${q.rv}</b><span>Revisões</span></div>
+    </div>`;
+  let hojeBody, hojeStatus = '';
   if (!hasCards) {
-    heroHtml = `
-      <section class="est-hero" aria-label="Adicionar cartões">
-        <button type="button" class="est-btn-revisar" data-act="scard">Adicionar cartão</button>
-        <p class="est-hero-sub">Adicione cartões ou importe uma lista para começar</p>
-      </section>`;
+    hojeBody = `<p class="meta m0">Adicione cartões ou importe uma lista para começar.</p>
+      <button type="button" class="btn pri lg est-estudar" data-act="scard">Adicionar cartão</button>`;
   } else if (q.tot > 0) {
-    heroHtml = `
-      <section class="est-hero" aria-label="Revisão do dia">
-        <button type="button" class="est-btn-revisar" data-act="sstudy" data-k="all">Revisar agora</button>
-        <p class="est-hero-sub num">Cerca de ${est} ${pl(est, 'minuto', 'minutos')}</p>
-      </section>`;
+    hojeBody = `${numeros}
+      <button type="button" class="btn pri lg est-estudar" data-act="sstudy" data-k="all">${px('cards', 16)}<span>Estudar agora · ${q.tot} ${pl(q.tot, 'cartão', 'cartões')}</span></button>`;
+    hojeStatus = `<div class="status"><span>Cerca de ${est} min</span><span class="grow"></span><span>O dia de estudo vira às 4h</span></div>`;
   } else {
     const day = sday(), a = dstart(addDays(day, 1)), b = dstart(addDays(day, 2));
     let hasTomorrow = false;
@@ -201,59 +219,74 @@ function renderHub() {
       }
       if (hasTomorrow) break;
     }
-    heroHtml = `
-      <section class="est-hero is-em-dia" aria-label="Revisão do dia">
-        <button type="button" class="est-btn-revisar is-sec" data-act="smore" data-k="all">Estudar mais</button>
-        <p class="est-hero-sub">${hasTomorrow ? 'Tudo em dia · próxima revisão amanhã' : 'Tudo em dia por hoje'}</p>
-      </section>`;
+    hojeBody = `${numeros}
+      <p class="meta m0">${hasTomorrow ? 'Tudo em dia · próxima revisão amanhã' : 'Tudo em dia por hoje'}</p>
+      <button type="button" class="btn lg est-estudar" data-act="smore" data-k="all">Estudar mais</button>`;
   }
 
+  /* AJUSTE.FSRS: quantas revisões faltam para o ajuste ao seu ritmo, e a retenção desejada */
+  const m = hCount(), inf = wInfo(), run = ui.sopt != null;
+  let ajBody;
+  if (run) {
+    ajBody = `<p class="meta m0">Analisando ${m} ${pl(m, 'revisão', 'revisões')}…</p>
+      <div class="pbar"><span class="est-prog" id="soptb" style="width:${Math.round(ui.sopt * 100)}%"></span></div>`;
+  } else if (inf) {
+    ajBody = `<p class="m0">Os intervalos já seguem o seu ritmo: pesos ajustados em ${fdy(ymd(new Date(inf.at)))} com ${inf.n} ${pl(inf.n, 'revisão', 'revisões')}.</p>
+      <div class="est-btns"><button type="button" class="btn" data-act="soptreset">Voltar ao padrão</button><button type="button" class="btn pri" data-act="sopt"${m < HMIN ? ' disabled' : ''}>Ajustar de novo</button></div>`;
+  } else {
+    ajBody = `<div class="est-ajuste-topo"><span class="knum">${Math.min(m, HMIN)}/${HMIN}</span><span class="est-ajuste-tit">Ajuste ao seu jeito</span></div>
+      <div class="pbar"><span class="est-prog" style="width:${Math.min(100, m / HMIN * 100).toFixed(1)}%"></span></div>
+      <p class="m0">Com ${HMIN} revisões completas, o app ajusta os pesos do FSRS ao seu ritmo. O treino roda à parte e não trava a tela.</p>
+      <div class="est-btns"><button type="button" class="btn pri" data-act="sopt"${m < HMIN ? ' disabled' : ''}>Ajustar agora</button>${m < HMIN ? `<span class="meta">faltam ${HMIN - m} ${pl(HMIN - m, 'revisão', 'revisões')}</span>` : ''}</div>`;
+  }
+  const rets = [...new Set(S.decks.map(d => dOpt(d).ret))];
+  const retTxt = rets.length === 1 ? `${Math.round(rets[0] * 100)}%` : 'diferente em cada baralho';
+
+  /* BARALHOS.DIR: os com revisão pendente primeiro; cada um com as contagens de hoje e o progresso */
   const sorted = S.decks.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
-  const pendentes = [];
-  const emDia = [];
-  for (const d of sorted) {
-    const c = sCnt([d.id]);
-    if (c.tot > 0) pendentes.push(d);
-    else emDia.push(d);
-  }
-
-  const pendHtml = pendentes.length ? `
-    <ul class="est-baralhos-lista" aria-label="Baralhos com revisão pendente">
-      ${pendentes.map(d => `
-        <li class="dkr est-baralho-row">
-          <button type="button" class="est-baralho-btn" data-act="estbar" data-id="${esc(d.id)}">
+  const linhas = sorted.map(d => {
+    const c = sCnt([d.id]), st = sStates(S.cards.filter(n => n.deck === d.id));
+    const nc = st.nw + st.lr + st.yg + st.mt + st.su, pr = nc ? (st.yg + st.mt) / nc : 0, em = c.tot === 0;
+    const tag = (n, cls, lbl) => `<span class="tag ${cls}${n ? '' : ' zero'}" title="${lbl}: ${n}">${n}</span>`;
+    return { em, html: `<li class="dkr est-baralho-row${em ? ' em-dia' : ''}">
+        <button type="button" class="est-baralho-btn" data-act="estbar" data-id="${esc(d.id)}">
+          <span class="est-baralho-linha">
             <span class="est-baralho-nome">${esc(d.name)}</span>
-            <span class="est-ponto-pendente" aria-label="Revisão pendente"></span>
-          </button>
-        </li>`).join('')}
-    </ul>` : '';
-
-  const emDiaHtml = emDia.length ? `
-    <section class="est-em-dia-sec${pendentes.length ? '' : ' is-solo'}" aria-label="Baralhos em dia">
-      <h2 class="est-secao-rotulo">Em dia</h2>
-      <ul class="est-baralhos-lista">
-        ${emDia.map(d => `
-          <li class="dkr est-baralho-row em-dia">
-            <button type="button" class="est-baralho-btn" data-act="estbar" data-id="${esc(d.id)}">
-              <span class="est-baralho-nome">${esc(d.name)}</span>
-            </button>
-          </li>`).join('')}
-      </ul>
-    </section>` : '';
+            ${em ? '<span class="tag">Em dia</span>' : `<span class="est-baralho-tags">${tag(c.nw, 'bl', 'Novos hoje')}${tag(c.lr, 'am', 'Aprendendo')}${tag(c.rv, '', 'Revisões hoje')}</span>`}
+          </span>
+          <span class="est-baralho-meta">${nc} ${pl(nc, 'cartão', 'cartões')} · retenção desejada ${Math.round(dOpt(d).ret * 100)}%</span>
+          <span class="pbar" role="img" aria-label="${Math.round(pr * 100)}% dos cartões já em revisão"><span class="est-prog" style="width:${(pr * 100).toFixed(1)}%"></span></span>
+        </button>
+      </li>` };
+  });
+  linhas.sort((a, b) => a.em - b.em);
 
   return `<div class="wrap est-page pg-estudos">
-    <header class="est-topbar">
-      <h1 class="est-topo-ttl">Estudos</h1>
-      <button type="button" class="est-tb-btn" data-act="estmais" aria-label="Mais opções">${IC_MORE}</button>
-    </header>
-    <div class="est-corpo">
-      ${heroHtml}
-      ${pendHtml}
-      ${emDiaHtml}
-      <button type="button" class="est-acao-texto" data-act="sdeck">
-        ${IC_PLUS}
-        <span>Novo baralho</span>
-      </button>
+    <h1 class="sr-only">Estudos</h1>
+    ${tabsEst('hub')}
+    <div class="est-grade">
+      <section class="win est-hoje" aria-label="Hoje">
+        <div class="bar"><span>HOJE.FSRS · para hoje</span><span class="wb" aria-hidden="true"></span></div>
+        <div class="bd">${hojeBody}</div>
+        ${hojeStatus}
+      </section>
+      <section class="win est-ajuste" aria-label="Ajuste do FSRS">
+        <div class="bar"><span>AJUSTE.FSRS</span><span class="wb" aria-hidden="true"></span></div>
+        <div class="bd">
+          ${ajBody}
+          <p class="meta">Acertos desejados: <b>${retTxt}</b>. Mude em cada baralho, em Opções.</p>
+        </div>
+      </section>
+      <section class="win est-baralhos" aria-label="Baralhos">
+        <div class="bar"><span>BARALHOS.DIR</span><span class="wb" aria-hidden="true"></span></div>
+        <div class="bd est-lista-bd">
+          <ul class="est-baralhos-lista">${linhas.map(x => x.html).join('')}</ul>
+        </div>
+        <div class="est-acoes-baralhos">
+          <button type="button" class="btn" data-act="sdeck">${px('plus', 16)}<span>Novo baralho</span></button>
+          <button type="button" class="btn" data-act="simp">${px('import', 16)}<span>Importar cards</span></button>
+        </div>
+      </section>
     </div>
   </div>`;
 }
@@ -278,14 +311,13 @@ export function __init_estudos_pagina() {
 
     if (ui.est === 'cards') {
       return `<div class="wrap est-page pg-estudos is-sub is-cards">
-        <header class="est-topbar-sub">
-          <button type="button" class="est-tb-ico" data-act="estvoltar" aria-label="Voltar para Estudos">${IC_BACK}</button>
-          <h1 class="est-topo-ttl">Todos os cartões</h1>
-          <button type="button" class="est-tb-btn" data-act="estmais" aria-label="Mais opções">${IC_MORE}</button>
-        </header>
-        <div class="tpanel est-cards-panel">${sBrowse()}</div>
+        ${tabsEst('cards')}
+        <section class="win est-cards-win" aria-label="Todos os cartões">
+          <div class="bar"><span>CARDS.DIR</span><span class="wb" aria-hidden="true"></span></div>
+          <div class="bd tpanel est-cards-panel">${sBrowse()}</div>
+        </section>
         <footer class="est-bar-rodape">
-          <button type="button" class="est-btn-adicionar" data-act="scard">
+          <button type="button" class="btn pri" data-act="scard">
             ${IC_PLUS}
             <span>Adicionar cartão</span>
           </button>
@@ -295,11 +327,7 @@ export function __init_estudos_pagina() {
 
     if (ui.est === 'stats') {
       return `<div class="wrap est-page pg-estudos is-sub is-stats">
-        <header class="est-topbar-sub">
-          <button type="button" class="est-tb-ico" data-act="estvoltar" aria-label="Voltar para Estudos">${IC_BACK}</button>
-          <h1 class="est-topo-ttl">Estatísticas</h1>
-          <button type="button" class="est-tb-btn" data-act="estmais" aria-label="Mais opções">${IC_MORE}</button>
-        </header>
+        ${tabsEst('stats')}
         <div class="tpanel est-stats-panel">${sStats()}</div>
       </div>`;
     }
