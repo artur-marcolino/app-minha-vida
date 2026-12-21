@@ -1,6 +1,8 @@
 // Estela · módulo da Constelação (mapa estelar, detalhe de trabalho, linha do dia e uso dos planos).
 import { addDays, esc, pad, today, ymd } from './base.js';
 import { ic } from './identidade.js';
+import { px } from './k98-icones.js';
+import { rami } from './k98-rami.js';
 
 export const CTL_TELAS = ['constelacao', 'trabalho', 'linha', 'planos'];
 
@@ -28,9 +30,6 @@ const POS_ESTRELAS = [
   { x: 102, y: 242 },
   { x: 195, y: 44 },
 ];
-
-// Traço compacto da tríade da Estela (100×100) para a sugestão de planos
-const ESTELA_TRIADE = 'M 19 43 Q 22 53 27 56 L 37 61 L 27 66 Q 22 69 19 79 Q 16 69 11 66 L 1 61 L 11 56 Q 16 53 19 43 Z M 50 11 Q 52 23 55 29 L 59 33 Q 65 36 77 38 Q 65 40 59 43 L 55 47 Q 52 53 50 65 Q 48 53 45 47 L 41 43 Q 35 40 23 38 Q 35 36 41 33 L 45 29 Q 48 23 50 11 Z M 81 43 Q 84 53 89 56 L 99 61 L 89 66 Q 84 69 81 79 Q 78 69 73 66 L 63 61 L 73 56 Q 78 53 81 43 Z';
 
 /* ==========================================================================
    UTILITÁRIOS DE VALIDAÇÃO, DATA E FORMATAÇÃO
@@ -499,10 +498,6 @@ function estrelaPeqSVG(cls, sz = 14) {
 
 function relogioSVG() {
   return '<svg class="ctl-ic ctl-ic-18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.5l3 1.8"/></svg>';
-}
-
-function atualizarSVG() {
-  return '<svg class="ctl-ic ctl-ic-18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"/><path d="M19.2 4.8v4.3h-4.3"/></svg>';
 }
 
 function checkSVG() {
@@ -1177,73 +1172,8 @@ function telaLinhaHTML(ctx) {
 /* ==========================================================================
    TELA 4 · PLANOS
    ========================================================================== */
-function aneisPlanoSVG(extPct, intPct) {
-  const cExt = 125.7; // 2 * pi * 20
-  const cInt = 81.7;  // 2 * pi * 13
-  const extArc = extPct > 0 ? ((extPct / 100) * cExt).toFixed(1) : null;
-  const intArc = intPct > 0 ? ((intPct / 100) * cInt).toFixed(1) : null;
-  const lvExt = nivelUso(extPct);
-  const lvInt = nivelUso(intPct);
-
-  return `<svg class="ctl-aneis-svg" viewBox="0 0 48 48" aria-hidden="true">
-    <circle class="ctl-svg-trilho" cx="24" cy="24" r="20" stroke-width="3.2"/>
-    ${extArc ? `<circle class="ctl-svg-anel ctl-anel-${lvExt}" cx="24" cy="24" r="20" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${extArc} ${cExt}" transform="rotate(-90 24 24)"/>` : ''}
-    <circle class="ctl-svg-trilho-int" cx="24" cy="24" r="13" stroke-width="3.2"/>
-    ${intArc ? `<circle class="ctl-svg-anel ctl-anel-int ctl-anel-${lvInt}" cx="24" cy="24" r="13" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${intArc} ${cInt}" transform="rotate(-90 24 24)"/>` : ''}
-  </svg>`;
-}
-
-function sparklineHTML(j5, idx, agoraMs) {
-  const info = projetarJanela5h(j5, agoraMs);
-  if (info.pts.length < 2) return '';
-
-  const pts = info.pts;
-  const renovaMs = info.renovaMs;
-  const fimMs = renovaMs && renovaMs > pts[pts.length - 1].t ? renovaMs : pts[pts.length - 1].t;
-  const inicioMs = renovaMs ? Math.min(pts[0].t, renovaMs - JANELA_5H_MS) : pts[0].t;
-  const span = Math.max(1, fimMs - inicioMs);
-
-  const W = 277;
-  const toX = t => clamp(((t - inicioMs) / span) * W, 0, W);
-  const toY = u => 22 - (clamp(u, 0, 100) / 100) * 19.5;
-
-  const coords = pts.map(p => ({ x: toX(p.t), y: toY(p.usado) }));
-  const dLinha = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
-  const ultimo = coords[coords.length - 1];
-  const dArea = `${dLinha} L ${ultimo.x.toFixed(1)} 22.5 L ${coords[0].x.toFixed(1)} 22.5 Z`;
-
-  const temProj = !!(renovaMs && renovaMs > pts[pts.length - 1].t);
-  const projY = toY(Math.min(100, info.proj));
-  const midX = ((ultimo.x + W) / 2).toFixed(1);
-  const midY = ((ultimo.y + projY) / 2).toFixed(1);
-  const dProj = temProj ? `M ${ultimo.x.toFixed(1)} ${ultimo.y.toFixed(1)} L ${midX} ${midY} L ${W} ${projY.toFixed(1)}` : '';
-
-  const lv = nivelUso(Math.max(info.usado, info.proj));
-  const projArred = Math.min(999, Math.round(info.proj));
-  const horaRen = renovaMs ? fmtHora(renovaMs) : '';
-  const nota = `Projeção: ${projArred}% ao renovar${horaRen ? ` às ${horaRen}` : ''}`;
-  const gid = `ctl-spark-area-${idx}`;
-
-  return `<div class="ctl-spark">
-    <svg class="ctl-spark-svg ctl-spark-${lv}" viewBox="0 0 280 24" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`Curva de uso das últimas 5 horas e ${nota}`)}">
-      <defs>
-        <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" class="ctl-spark-stop" stop-opacity="0.22"/>
-          <stop offset="100%" class="ctl-spark-stop" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      <line class="ctl-spark-base" x1="0" y1="22.5" x2="280" y2="22.5" stroke-width="1"/>
-      <path d="${dArea}" fill="url(#${gid})"/>
-      <path class="ctl-spark-ln" d="${dLinha}" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-      ${dProj ? `<path class="ctl-spark-proj" d="${dProj}" fill="none" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round"/>` : ''}
-      <circle class="ctl-spark-pt" cx="${ultimo.x.toFixed(1)}" cy="${ultimo.y.toFixed(1)}" r="2.6"/>
-      ${temProj ? `<circle class="ctl-spark-alvo" cx="${W}" cy="${projY.toFixed(1)}" r="2" fill="none" stroke-width="1.4"/>` : ''}
-    </svg>
-    <p class="ctl-spark-nota ctl-num">${esc(nota)}</p>
-  </div>`;
-}
-
-function sugestaoPlanosHTML(planos, agoraMs) {
+// Dica da Rami: o plano de Claude ou GPT com mais folga na janela de 5 horas.
+function sugestaoPlanosTexto(planos, agoraMs) {
   let melhor = null;
   for (const p of planos) {
     if (p.erro) continue;
@@ -1263,13 +1193,32 @@ function sugestaoPlanosHTML(planos, agoraMs) {
   if (!melhor) return '';
   const hhmm = fmtHora(melhor.renovaMs);
   if (!hhmm) return '';
-
-  return `<aside class="ctl-sugestao" aria-label="Sugestão da Rami">
-    <svg class="ctl-sugestao-ic" viewBox="0 0 100 100" aria-hidden="true"><path d="${ESTELA_TRIADE}"/></svg>
-    <p class="ctl-sugestao-tx">Bom momento para revisões longas: o ${esc(melhor.nome)} tem folga até <span class="ctl-num">${esc(hhmm)}</span>.</p>
-  </aside>`;
+  return `Bom momento para revisões longas: o ${melhor.nome} tem folga até ${hhmm}.`;
 }
 
+// Quando a janela renova: "renova 12:40", "renova sáb 21:38"; no mesmo dia, depois de amanhecer, "renova hoje 20:27".
+function fmtRenovaPlano(j, agoraMs) {
+  const ren = fmtRenovaCurto(j.renova, agoraMs);
+  if (!ren) return (Number(j.usado) || 0) > 0 ? '' : 'sem uso';
+  const t = parseTs(j.renova);
+  const mesmoDia = /^\d\d:\d\d$/.test(ren);
+  return `renova ${mesmoDia && !isJanela5h(j) && t - agoraMs > 0 ? 'hoje ' : ''}${ren}`;
+}
+
+// Uma janela de uso (5 horas ou semana): rótulo, barra, porcentagem e quando renova. A partir de 90% a barra fica âmbar.
+function janelaPlanoHTML(j, agoraMs) {
+  const pct = clamp(Number(j.usado) || 0, 0, 100);
+  const curto = labelJanelaCurto(j);
+  const longo = curto === '5h' ? '5 horas' : curto === 'sem.' ? 'semana' : curto;
+  return `<div class="rowx hm-jan">
+    <span class="dg mut hm-jan-rot"><span class="so-pc">${esc(longo)}</span><span class="so-cel">${esc(curto)}</span></span>
+    <div class="pbar hm-jan-bar" role="img" aria-label="${esc(`${longo}: ${Math.round(pct)}%`)}"><div class="fill${pct >= 90 ? ' am' : ''}" style="width:${pct}%"></div></div>
+    <span class="dg hm-jan-pct">${Math.round(pct)}%</span>
+    <span class="mut hm-jan-ren">${esc(fmtRenovaPlano(j, agoraMs))}</span>
+  </div>`;
+}
+
+// PLANOS.DAT · uso dos planos: resumo em cima, um bloco por plano, a dica da Rami e, embaixo, a conexão e o Atualizar.
 function telaPlanosHTML(ctx) {
   const agoraMs = Date.now();
   const uso = ctx.uso || null;
@@ -1278,40 +1227,27 @@ function telaPlanosHTML(ctx) {
   const planos = getPlanos(uso);
 
   const online = !!(status && status.online);
-  const temStatus = !!status;
-  const estadoTxt = !temStatus ? 'Sem leitura' : online ? 'Online' : 'Offline';
-
-  const acoesTopo = `<div class="ctl-planos-acoes">
-    <span class="ctl-estado">
-      <span class="ctl-ponto-st${online ? ' ctl-ponto-on' : ''}" aria-hidden="true"></span>
-      <span>${esc(estadoTxt)}</span>
-    </span>
-    <button type="button" class="ctl-circ-btn" data-act="hmstatus" aria-label="Atualizar uso dos planos">
-      <span class="ctl-circ-inner">${atualizarSVG()}</span>
-    </button>
-  </div>`;
-
+  const estadoTxt = !status ? 'Sem leitura' : online ? 'Online' : 'Offline';
   const prev = ctlPrevisao(uso);
 
   let listaHTML = '';
   if (carregando && !planos.length) {
-    listaHTML = '<p class="ctl-vazio">Carregando…</p>';
+    listaHTML = '<p class="mut hm-planos-vazio">Carregando…</p>';
   } else if (!planos.length) {
-    listaHTML = '<p class="ctl-vazio">Ainda sem leitura de uso.</p>';
+    listaHTML = '<p class="mut hm-planos-vazio">Ainda sem leitura de uso.</p>';
   } else {
-    listaHTML = `<ul class="ctl-planos-lista" aria-label="Uso por plano">${planos.map((p, idx) => {
+    listaHTML = `<div class="col hm-planos-lista" role="list" aria-label="Uso por plano">${planos.map(p => {
       const nomeCompleto = p.nome || p.id || 'Plano';
-      const nomeCurto = nomeCurtoPlano(nomeCompleto);
       const sub = subtituloPlano(nomeCompleto);
       const js = Array.isArray(p.janelas) ? p.janelas.filter(isObj) : [];
       const j5 = janela5h(js);
       const jSem = js.find(isJanelaSemanal) || js.find(j => j !== j5) || null;
-
-      const pct5 = !p.erro && j5 ? clamp(Number(j5.usado) || 0, 0, 100) : 0;
-      const pctSem = !p.erro && jSem ? clamp(Number(jSem.usado) || 0, 0, 100) : (!p.erro && !jSem && j5 ? pct5 : 0);
       const todosZero = !p.erro && (!js.length || js.every(j => (Number(j.usado) || 0) <= 0));
+      const ord = [j5, jSem].filter(Boolean);
+      if (!ord.length) ord.push(...js.slice(0, 2));
+      const noLimite = !p.erro && ord.some(j => (Number(j.usado) || 0) >= 90);
 
-      let metricasHTML = '';
+      let corpo = '';
       if (p.erro) {
         const errRaw = typeof p.erro === 'string'
           ? p.erro
@@ -1325,56 +1261,44 @@ function telaPlanosHTML(ctx) {
         const errTxt = /cool|disabled|rate.?limit|429|quota|exhaust/i.test(errDet)
           ? 'Conta em pausa agora'
           : 'Leitura indisponível';
-        metricasHTML = `<span class="ctl-plano-erro"${errDet ? ` title="${esc(errDet)}"` : ''}>${esc(errTxt)}</span>`;
+        corpo = `<span class="hm-plano-erro"${errDet ? ` title="${esc(errDet)}"` : ''}>${esc(errTxt)}</span>`;
       } else if (todosZero) {
-        metricasHTML = '<span class="ctl-plano-vazio">Sem uso</span>';
+        corpo = '<span class="mut hm-plano-vazio">Sem uso</span>';
       } else {
-        const linhas = [];
-        const ord = [j5, jSem].filter(Boolean);
-        if (!ord.length) ord.push(...js.slice(0, 2));
-        for (const j of ord) {
-          const pct = clamp(Number(j.usado) || 0, 0, 100);
-          const lv = nivelUso(pct);
-          const rot = labelJanelaCurto(j);
-          const ren = fmtRenovaCurto(j.renova, agoraMs);
-          const renTxt = ren ? (isJanela5h(j) ? ` · renova ${ren}` : ` · ${ren}`) : '';
-          linhas.push(`<span class="ctl-plano-lin">${esc(rot)} <strong class="ctl-pct-${lv}">${Math.round(pct)}%</strong>${esc(renTxt)}</span>`);
-        }
-        metricasHTML = linhas.join('');
+        corpo = ord.map(j => janelaPlanoHTML(j, agoraMs)).join('');
       }
 
-      const spark = !p.erro && j5 ? sparklineHTML(j5, idx, agoraMs) : '';
-
-      return `<li class="ctl-plano-bloco">
-        <div class="ctl-plano-linha">
-          ${aneisPlanoSVG(pctSem, pct5)}
-          <div class="ctl-plano-id">
-            <h3 class="ctl-plano-nome">${esc(nomeCurto)}</h3>
-            ${sub ? `<span class="ctl-plano-sub">${esc(sub)}</span>` : ''}
-          </div>
-          <div class="ctl-plano-metricas ctl-num">${metricasHTML}</div>
+      return `<div class="col hm-plano" role="listitem">
+        <div class="rowx hm-plano-cab">
+          <h3 class="dg t1 hm-plano-nome">${esc(nomeCurtoPlano(nomeCompleto))}</h3>
+          ${sub ? `<span class="mut t1 hm-plano-sub">${esc(sub)}</span>` : ''}
+          <span class="grow"></span>
+          ${noLimite ? '<span class="tag am">quase no limite</span>' : ''}
         </div>
-        ${spark}
-      </li>`;
-    }).join('')}</ul>`;
+        ${corpo}
+      </div>`;
+    }).join('')}</div>`;
   }
 
-  const sugestao = planos.length ? sugestaoPlanosHTML(planos, agoraMs) : '';
+  const dica = planos.length ? sugestaoPlanosTexto(planos, agoraMs) : '';
   const tsAt = (uso && (uso.atualizado || uso.coletado)) || (status && (status.atualizado || status.coletado));
-  const rodapeTxt = fmtAtualizadoHa(tsAt, agoraMs);
+  const atualizado = fmtAtualizadoHa(tsAt, agoraMs);
+  const haTxt = atualizado.replace(/^Atualizado\s+/, '');
 
-  return `<section class="ctl-tela ctl-planos">
-    ${topbarHTML('Planos', acoesTopo)}
-    <div class="ctl-planos-corpo">
-      <div class="ctl-previsao" aria-label="Previsão dos planos">
-        <h2 class="ctl-previsao-ttl">${esc(prev.titulo)}</h2>
-        <p class="ctl-previsao-sub">${esc(prev.texto)}</p>
+  return `<section class="win hm-planos" aria-label="Uso dos planos">
+    <div class="bar"><span class="t1">PLANOS.DAT · uso dos planos</span><button type="button" class="wb hm-wb-fechar" data-act="hmvoltar" aria-label="Fechar os planos e voltar para a conversa"></button></div>
+    <div class="bd hm-planos-bd">
+      <div class="col hm-planos-resumo" aria-label="Previsão dos planos">
+        <h2 class="dg hm-planos-ttl">${esc(prev.titulo)}</h2>
+        <p class="hm-planos-tx">${esc(prev.texto)}</p>
       </div>
       ${listaHTML}
-      ${(sugestao || rodapeTxt) ? `<div class="ctl-planos-fundo">
-        ${sugestao}
-        ${rodapeTxt ? `<p class="ctl-planos-rodape ctl-num">${esc(rodapeTxt)}</p>` : ''}
-      </div>` : ''}
+      ${dica ? `<div class="rowx hm-dica" aria-label="Dica da Rami">${rami('neutra', 32, '', 'Rami')}<span class="vt hm-dica-tx">RAMI&gt; ${esc(dica)}</span></div>` : ''}
+    </div>
+    <div class="status hm-planos-pe">
+      <span class="sq10${online ? ' live hm-sq-on' : ' hm-sq-off'}" aria-hidden="true"></span>
+      <span class="grow t1">${esc(estadoTxt)}${haTxt ? `<span class="so-pc"> · ${esc(atualizado.charAt(0).toLowerCase() + atualizado.slice(1))}</span><span class="so-cel"> · ${esc(haTxt)}</span>` : ''}</span>
+      <button type="button" class="btn" data-act="hmstatus" aria-label="Atualizar uso dos planos"${carregando ? ' disabled' : ''}>${px('sync', 16)}<span>${carregando ? 'Atualizando…' : 'Atualizar'}</span></button>
     </div>
   </section>`;
 }

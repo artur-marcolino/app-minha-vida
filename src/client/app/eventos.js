@@ -141,7 +141,6 @@ export function __init_eventos() {
   clearFieldErr(e.target);
   const id=e.target.id;
   if(id==='impf'||id==='impcard')return previewImport();
-  if(e.target.dataset&&e.target.dataset.papel){hmSetPref('papeis',e.target.dataset.papel,e.target.value);return}
   if(id==='f-cat'){e.target.dataset.touched=1;syncTxCatChips(e.target.value);return}
   if(e.target.name==='type'&&e.target.closest('form[data-mod=tx]')){
    const f=e.target.form,c=$('#f-cat'),box=$('#tx-cats');
@@ -395,7 +394,7 @@ export function __init_eventos() {
   if(a==='hmlerauto'){hmToggleLerAuto();return}
   if(a==='hmcopymsg'){hmCopyMsg(b.dataset.mid,b);return}
   if(a==='hmscrollbot'){hmScrollToBottom();return}
-  if(a==='hmmodelos'){hmOpenModelsSheet();return}
+  if(a==='hmmodelos'){hmOpenModelsSheet(b.dataset.foco||'');return}
   if(a==='hmsetpref'){hmSetPref(b.dataset.prov,b.dataset.field,b.dataset.val);return}
   if(a==='hmappr'){hmRespondApproval(b.dataset.run,b.dataset.req,b.dataset.choice);return}
   if(a==='mdcopy'){hmCopyCode(b);return}

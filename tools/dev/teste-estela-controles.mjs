@@ -59,8 +59,8 @@ try {
   const root=`http://127.0.0.1:${port}/?teste=ux&t=${Date.now()}`;
   const click=async s=>{await js(`document.querySelector(${JSON.stringify(s)}).scrollIntoView({block:'center'})`);await sleep(180);await c.click(s)};
   await c.size(360,640,true,2);await c.go(root+'#hermes');await sleep(800);
-  // Avisos ficam nos Ajustes da entrada; permissões ficam dentro do painel de Modelo.
-  await click('[data-act=hmajustes]');await sleep(250);assert.equal(await js('ask'),0);await click('#hm-avisos');await c.shot('ec-ativo');assert.equal(await js('ask'),1);assert.equal(await js('changes.includes("PUT")'),true);await click('#hm-avisos');assert.equal(await js('changes.includes("DELETE")'),true);console.log('avisos',await js('changes'));await click('#layer [data-act=close]');await sleep(250);
+  // Avisos ficam em RAMI.CFG (tela dos planos); permissões ficam dentro de MODELO.CFG.
+  await js(`[...document.querySelectorAll('[data-act=hmplanosgo]')].find(x=>x.offsetWidth).click()`);await sleep(600);assert.equal(await js('ask'),0);await click('#hm-avisos');await c.shot('ec-ativo');assert.equal(await js('ask'),1);assert.equal(await js('changes.includes("PUT")'),true);await click('#hm-avisos');assert.equal(await js('changes.includes("DELETE")'),true);console.log('avisos',await js('changes'));await js(`[...document.querySelectorAll('[data-act=hmvoltar]')].find(x=>x.offsetWidth).click()`);await sleep(400);
   await click('[data-act=hmtela][data-v=historico]');await sleep(300);
   const visible=`[...document.querySelectorAll('[data-act=hmnew]')].find(x=>x.offsetWidth)`;
   await js(visible+'.click()');await sleep(320);assert.deepEqual(await js(`[window.creates,document.body.innerText.includes('Falha ao criar')]`),[1,true]);
