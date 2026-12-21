@@ -133,3 +133,6 @@ svg.marca-rami { overflow: visible; }
 .k98 .mv-inst .bt { display: flex; gap: 8px; flex: none; }
 .k98 .mv-inst.out { display: none; }
 @media (max-width: 760px) { .k98 .mv-inst { flex-wrap: wrap; } .k98 .mv-inst .bt { width: 100%; justify-content: flex-end; } }
+
+/* hidden sempre esconde: as classes do KŌBŌ 98 (.win, .row, .btn...) dão display e passariam por cima do atributo */
+.k98 [hidden] { display: none !important; }
