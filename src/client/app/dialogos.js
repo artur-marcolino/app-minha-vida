@@ -22,7 +22,8 @@ import { higAjustesHTML } from './hig-retorno.js';
 // `barra` é HTML já pronto (quando o caller quer dois nomes, um por tamanho de tela). A barra é um h2 para o arraste da folha (gestos.js: .dlg>h2).
 export const sheet=(inner,label,tag='div',attrs='',cls='',barra='')=>{
   const nome=barra||esc(String(label).toUpperCase().replace(/\s+/g,'-')+'.DLG');
-  const alerta=/\bdanger\b/.test(inner)?' err':'';
+  // amarela só para confirmar algo perigoso (o título da folha começa com apagar, excluir, sair, descartar ou confirmar)
+  const alerta=/^\s*(apagar|excluir|sair|descartar|confirmar)\b/i.test(String(label))?' err':'';
   return `<div class="ov" data-act="close"><${tag} class="dlg glass win ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}" tabindex="-1" ${attrs}><button type="button" class="grab" aria-label="Fechar" data-act="close"></button><h2 class="bar${alerta}"><span class="bar-nome">${nome}</span><button type="button" class="wb dlg-x" aria-label="Fechar" data-act="close">${ic('x')}</button></h2>${inner}</${tag}></div>`;
 };
 const FORMS={

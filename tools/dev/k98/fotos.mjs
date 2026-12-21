@@ -66,19 +66,26 @@ try {
     await sleep(1800);
     for (const r of ROTAS) {
       const [base, extra] = r.includes('-') ? r.split(/-(.+)/) : [r, ''];
-      const rota = base === 'gaveta' || base === 'novo' || base === 'busca' ? 'hoje' : base === 'form' ? extra : base;
+      const rota = base === 'gaveta' || base === 'novo' || base === 'busca' || base === 'ajustes' ? 'hoje' : base === 'form' ? extra : base;
       await js(`location.hash='${rota}'`); await sleep(movimento ? 1600 : 700);
       let ok = true;
       if (r === 'hermes-conversa') { ok = await js(`(()=>{const b=document.querySelector('[data-act="hmopen"][data-id="${CONV}"]')||document.querySelector('[data-act="hmopen"]');if(!b)return false;b.click();return true})()`); await sleep(1500); }
-      else if (r === 'estudos-sessao') { ok = await clicar('[data-act="study"],[data-act="studyall"],[data-act="sstart"]'); await sleep(900); }
+      else if (r === 'estudos-sessao') { ok = await clicar('[data-act="sstudy"],[data-act="study"],[data-act="studyall"],[data-act="sstart"]'); await sleep(900); }
       else if (r === 'notas-aberta') { ok = await clicar('[data-act="nopen"],[data-act="note"],.nrow,[data-act="opennote"]'); await sleep(700); }
       else if (base === 'gaveta') { ok = await clicar(w < 761 ? '#estela-nav [data-act="more"]' : '.task [data-act="menu"]'); await sleep(600); }
       else if (base === 'novo') { ok = await clicar(w < 761 ? '#tb-add' : '.task [data-act="newmenu"]'); await sleep(600); }
       else if (base === 'busca') { ok = await clicar(w < 761 ? '.mbar [data-act="cmdk"]' : '.task [data-act="cmdk"]'); await sleep(600); }
-      else if (base === 'form') { await js(`window.scrollTo(0,0)`); ok = await clicar(w < 761 ? '#tb-add' : '.task [data-act="newmenu"]'); await sleep(600); if (w >= 761) { ok = await clicar('#layer [data-act]'); await sleep(600); } }
+      else if (base === 'form') {
+        const mod = { tarefas: 'tasks', agenda: 'events', financas: 'tx', habitos: 'habits', estudos: 'cards' }[extra] || 'tasks';
+        await js(`window.scrollTo(0,0)`); ok = await clicar(w < 761 ? '#tb-add' : '.task [data-act="newmenu"]'); await sleep(600);
+        if (!(await js(`!!document.querySelector('#layer form')`))) { await fechar(); await clicar(w < 761 ? '#tb-add' : '.task [data-act="newmenu"]'); await sleep(400); }
+        if (!(await js(`!!document.querySelector('#layer form')`))) { ok = await clicar(`#layer [data-act="new"][data-mod="${mod}"]`); await sleep(700); }
+        ok = await js(`!!document.querySelector('#layer form')`);
+      }
+      else if (base === 'ajustes') { ok = await clicar(w < 761 ? '#estela-nav [data-act="more"]' : '.task [data-act="menu"]'); await sleep(500); ok = await clicar('#layer [data-act="prefs"]'); await sleep(700); }
       await c.shot(`${pre}-${w}-${r}`);
       medidas.push({ onde: `${w} ${r}`, abriu: ok, ...(await medir()) });
-      if (['gaveta', 'novo', 'busca', 'form'].includes(base) || r === 'estudos-sessao' || r === 'notas-aberta') await fechar();
+      if (['gaveta', 'novo', 'busca', 'form', 'ajustes'].includes(base) || r === 'estudos-sessao' || r === 'notas-aberta') await fechar();
     }
   }
   for (const m of medidas) console.log(JSON.stringify(m));
