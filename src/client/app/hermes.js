@@ -11,6 +11,7 @@ import { connect } from './armazenamento.js';
 import { billDue, buzz, byTime, getHojeRec, nowHM, route, untilHM, up1 } from './ajudantes.js';
 import { allIds, sCnt } from './estudos-fila.js';
 import estelaAvatar from '../estela/estela-avatar.webp';
+import { rami } from './k98-rami.js';
 import { V } from './telas.js';
 import { render } from './zzz.js';
 import { closeLayer, goHash, isLayerOpen, pushHistTela, scrollFormErr, sheet, syncChromeInert, toast } from './dialogos.js';
@@ -2053,6 +2054,25 @@ function patchSideDOM() {
   if (el) el.innerHTML = convListHTML();
   const rec = $('#hm-rec-section');
   if (rec) rec.innerHTML = recentesHTML();
+  const chr = $('#hm-chr');
+  if (chr) chr.innerHTML = ramiChrHTML();
+}
+
+// Janela RAMI.CHR (lista, PC): só o estado atual da Rami, com a expressão do bichinho e o status que o app já tem.
+function ramiChrHTML() {
+  const rodando = !!(hm.convId && hm.runs[hm.convId]);
+  const st = hm.status;
+  let expr = 'neutra', rotulo = 'ONLINE', sub = 'Pronta para a conversa.';
+  if (rodando) {
+    expr = 'pensando'; rotulo = 'PENSANDO'; sub = 'Pensando na resposta.';
+  } else if (hm.statusErr || (st && (st.configurado === false || st.online === false))) {
+    expr = 'confusa'; rotulo = 'FORA DO AR'; sub = 'O computador pode estar desligado.';
+  } else if (!st) {
+    expr = 'dormindo'; rotulo = 'VERIFICANDO'; sub = 'Conferindo a conexão.';
+  }
+  return `<div class="hm-chr-cena">${rami(expr, 88, '', 'Rami, ' + rotulo.toLowerCase())}</div>
+    <p class="hm-chr-nm"><span>RAMI</span> · ${rotulo}</p>
+    <p class="hm-chr-sub">${sub}</p>`;
 }
 
 function syncWrapState() {
@@ -4084,7 +4104,7 @@ function chatPaneHTML() {
 
   return `
     <div class="hm-drop-ov" aria-hidden="true"><span>Solte os arquivos para anexar</span></div>
-    <header class="hm-chead">
+    <header class="hm-chead bar rami">
       <button type="button" class="hm-tb-ico hm-chead-back" data-act="hmback" aria-label="Voltar">${ic('left')}</button>
       <h1 class="hm-ctitle" title="${esc(titulo)}">${esc(titulo)}</h1>
       <button type="button" class="hm-tb-ico hm-tb-ico-suave" data-act="hmmenu" data-id="${esc(c.id)}" aria-label="Opções da conversa: ${esc(titulo)}" title="Opções da conversa">${ic('mais')}</button>
@@ -4182,11 +4202,12 @@ export function __init_hermes() {
     return `<div class="wrap hm-wrap${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}" data-sub="${sub ? '1' : '0'}">
       <div id="hm-shell" class="hm-shell${sub ? ' open' : ''}${hmViewerIsOpen() ? ' viewing' : ''}" data-tela="${esc(hm.tela)}">
         <aside class="card hm-side" style="--c:var(--violet)" aria-label="Histórico de conversas">
-          <header class="hm-hist-head">
+          <header class="hm-hist-head bar">
             <button type="button" class="hm-tb-ico hm-hist-back" data-act="hmvoltar" aria-label="Voltar">${ic('left')}</button>
-            <h2 class="hm-hist-ttl">Conversas</h2>
+            <h2 class="hm-hist-ttl">CONVERSAS.LOG</h2>
             <button type="button" class="hm-hist-new" data-act="hmnew" aria-label="Nova conversa" title="Nova conversa">${vozSvg('compose')}</button>
           </header>
+          <button type="button" class="btn pri hm-side-novo" data-act="hmnew" aria-label="Nova conversa">${ic('plus')}<span>Nova conversa</span></button>
           <div class="hm-busca-wrap">
             <label class="hm-busca" aria-label="Buscar pelo título">
               <span class="hm-busca-ic" aria-hidden="true">${ic('search')}</span>
@@ -4195,6 +4216,10 @@ export function __init_hermes() {
           </div>
           <a class="hm-local-link" href="/local.html">Chat local<span>no computador</span></a>
           <div id="hm-clist" class="hm-clist">${convListHTML()}</div>
+          <section class="win hm-chr" aria-label="Estado da Rami">
+            <div class="bar rami"><span>RAMI.CHR · estado</span><span class="wb" aria-hidden="true"></span></div>
+            <div id="hm-chr" class="bd hm-chr-bd">${ramiChrHTML()}</div>
+          </section>
         </aside>
         <section id="hm-chat-pane" class="card hm-chat" style="--c:var(--violet)" aria-label="Rami">
           ${chatPaneHTML()}
