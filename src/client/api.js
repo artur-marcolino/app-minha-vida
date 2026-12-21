@@ -460,7 +460,7 @@ function gate() {
   el.innerHTML = `<div class="k-boot-col" role="main">
  <div class="k-boot-topo vt">
   ${linha('rami@kobo98:~$ cat rami_100.ans', 150, 'sy')}
-  <div class="k-boot-asc">${ramiAsc(null, 'k-boot-ret', 'Retrato da Rami em texto, desenhado linha por linha enquanto o app carrega')}</div>
+  <div class="k-boot-asc">${ramiAsc(null, 'k-boot-ret hd', 'Retrato da Rami em texto, desenhado linha por linha enquanto o app carrega')}</div>
   <div class="rowx k-boot-carga"><span class="ln ra">Carregando RAMI.SYS</span><div class="pbar grow"><div class="fill pk"></div></div><button type="button" class="ln sy k-boot-pula" data-boot="pula">[Esc] pula</button></div>
  </div>
  <div class="k-boot-baixo">

@@ -102,7 +102,7 @@ export function __init_telas() {
    <section class="win hj-janela k-anim" aria-label="HOJE.EXE">
     <div class="bar"><span>HOJE.EXE</span><span class="wb" aria-hidden="true"></span></div>
     <div class="bd hj-bd">
-     <a href="#hermes" class="hj-ret" aria-label="Conversar com a Rami">${ramiAsc(1.05,'fluid')}</a>
+     <a href="#hermes" class="hj-ret" aria-label="Conversar com a Rami">${ramiAsc(1.05,'fluid hd')}</a>
      <div class="hj-esq">
       <span class="cap hj-data">${esc(dataTxt)}</span>
       <h1 class="dg hj-saudacao">${greetHtml}</h1>
