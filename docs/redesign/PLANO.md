@@ -64,3 +64,17 @@ O prompt pede para perguntar quando a prancha conflita com o app. Como o dono pe
 ## Verificação
 
 `npm run build && npm run check && npm test`; capturas no Edge headless (9333) com a API simulada (`tools/dev/k98/fotos.mjs`) em 390, 360 e 1440, comparadas às pranchas; medida de texto cortado e rolagem lateral.
+
+## Revisão de 21 de dezembro de 2026 (celular e PC)
+
+O dono relatou botões saindo do lugar ao rolar, principalmente no celular, e mandou o retrato da Rami em texto. A revisão foi feita com dois mapeamentos independentes (celular e PC) e correção em seguida.
+
+- **Retrato da Rami:** `src/client/k98/rami_100.txt` (100 × 44, celular) e `rami_160.txt` (160 × 70, PC, classe `hd` do `.asc`) são o desenho do dono. Ficam em rosa sobre o fundo escuro da janela, como o `DESIGN.md` manda; as versões `.ans` com fundo ciano são arte decorativa e não entram na interface.
+- **Nada se mexe ao rolar:** o botão + descia 140 px por cima das abas (`fab-hide`); saiu. `barra.js` e `lente.js` foram removidos e `hig-retorno.js` deixou de ligar `ph-min`: as três classes já não mudavam nada no visual novo e só forçavam o recálculo de estilo da página inteira.
+- **Movimento só em degraus:** a camada `k98-comum` zera todas as transições do visual antigo (`transition: none`); o toque que encolhia e voltava com mola (`mv-afunda`) está desligado em `movimento.js`; fechar folha (80 ms) e soltar a linha deslizada (120 ms) usam `steps()`; a faísca de concluir virou quadradinhos em 4 degraus.
+- **Convite de instalar no PC:** é um balão fixo acima da barra de tarefas. Dentro do fluxo ele chegava segundos depois e encolhia a janela do Hoje.
+- **Doca da Rami:** só a partir de 1280 px de largura (antes 1100), e só redesenha quando o texto muda.
+- **Botão + no celular:** um só por tela (a Agenda tinha um segundo, próprio, exatamente em cima do da casca). No Hoje os controles do campo `C:\HUB>` recuam 46 px à direita para não ficar embaixo dele.
+- **Rolagem elástica:** `overscroll-behavior: none` na página e `contain` no `#main`; puxar para baixo no topo não desloca mais a tela.
+- **Método de teste que engana:** ir para a mesma URL com outro `#rota` não recarrega a página. Depois de `npm run build`, os roteiros precisam de `Page.reload` com `ignoreCache`, senão medem o CSS antigo.
+- **Ficou de fora:** alvos de toque de 32 px nas abas e setas (as pranchas desenham 32 px; só fechar e opções das barras de título ganharam área de 44 px); os chips de filtro e o rodapé de contagem da prancha MTarefas (função nova); o foco que cai no `body` ao fechar com Esc um formulário aberto pelo Novo.
