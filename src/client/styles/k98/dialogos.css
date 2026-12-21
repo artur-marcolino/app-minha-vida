@@ -167,6 +167,7 @@
 .k98 .dlg.cmdk .ckgrp-h{margin:6px 12px 2px}
 .k98 .dlg.cmdk .ckit{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 14px;background:transparent;border:0;color:#000;font:14px/1 'DotGothic16','MS Gothic',sans-serif;text-align:left;cursor:pointer}
 .k98 .dlg.cmdk .ckit > svg{flex:none}
+.k98 .dlg.cmdk .ckit > svg.rami{margin:0 -2px}
 .k98 .dlg.cmdk .ckit > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k98 .dlg.cmdk .ckit > small{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1 'IBM Plex Mono',monospace;color:#5A5A80}
 .k98 .dlg.cmdk .ckit:hover,.k98 .dlg.cmdk .ckit[aria-selected="true"]{background:#2B2DFF;color:#FFF}
@@ -221,4 +222,10 @@
 
 @media (prefers-reduced-motion:reduce){
   .k98 .ov, .k98 .ov > .dlg, .k98 .toast{animation:none!important}
+}
+
+/* celular: os botões pequenos das barras de título (fechar, opções) ganham área de toque de 44 px sem mudar de tamanho */
+@media (max-width:760px){
+  .k98 .dlg > .bar .dlg-x,.k98 .bar [data-act="agdmais"],.k98 .bar [data-act="trfmais"]{position:relative}
+  .k98 .dlg > .bar .dlg-x::after,.k98 .bar [data-act="agdmais"]::after,.k98 .bar [data-act="trfmais"]::after{content:'';position:absolute;inset:-12px}
 }

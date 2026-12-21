@@ -271,3 +271,9 @@
 .est-opt-sub { font-size: 12px; color: #5A5A80; }
 .est-opt-it:hover .est-opt-sub { color: #D2D2F0; }
 .est-opt-it .kbd { margin-left: auto; }
+
+/* resumo das estatísticas: painel claro como as outras janelas (no cartão escuro os números ficavam claros sobre branco) */
+.pg-estudos .card.sst { background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000; }
+.pg-estudos .card.sst .fig .v, .pg-estudos .card.sst .hins { color: #000; }
+/* o contador da barra de título fica junto do quadradinho, não solto no meio */
+.pg-estudos .bar > .est-bar-x { margin-left: auto; }

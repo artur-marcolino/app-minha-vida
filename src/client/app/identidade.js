@@ -42,7 +42,7 @@ const P={
  trash:'<path d="M5 7h14M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
  left:'<path d="M14.5 6l-6 6 6 6"/>',right:'<path d="M9.5 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',bill:'<path d="M6.5 3.5h11v17l-2.75-1.8-2.75 1.8-2.75-1.8-2.75 1.8z"/><path d="M9.5 8.5h5M9.5 12h5"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 // KŌBŌ 98: ícone em pixel quando há equivalente (k98-icones.js); senão o traço antigo.
-export const ic=(k,c='')=>pxDeIc(k,c)||`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
+export const ic=(k,c='')=>k==='hermes'?rami('neutra',20,c,'Rami'):pxDeIc(k,c)||`<svg viewBox="0 0 24 24" class="${c}" aria-hidden="true">${P[k]||''}</svg>`;
 const BODY=sp(60,60,54,.28,.5);
 // KŌBŌ 98: o mascote é a Rami em pixel art; o humor antigo vira uma expressão dela.
 const HUMOR_RAMI={happy:'feliz',proud:'comemorando',worried:'confusa',sleepy:'dormindo'};
