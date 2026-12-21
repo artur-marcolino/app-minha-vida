@@ -50,6 +50,17 @@ Cada construtor recebe o briefing do PROMPT-HERMES.md. Arquivos permitidos abaix
 
 **Por que `hermes -z` e não `delegate_task`:** esta conversa vem pelo servidor de API, onde a delegação roda em segundo plano e o resultado chega depois que o turno acaba (o app daria a resposta como encerrada no meio do trabalho). Rodar cada construtor como processo `hermes -z` com `-m claude-haiku-5-5` dá o mesmo resultado (subagente Haiku, sem contexto da conversa, numa worktree própria) com o modelo garantido na linha de comando e sem mexer na configuração global do Hermes.
 
+## Decisões tomadas sem perguntar (modo yolo; regra 8 do prompt)
+
+O prompt pede para perguntar quando a prancha conflita com o app. Como o dono pediu o fluxo inteiro sem paradas, a regra usada foi: **nada de função nova, nada de função perdida**.
+
+- Prancha mostra algo que o app não tem → fica de fora: feriados na agenda, TAREFA.DET com seleção, legenda de estados do RAMI.CHR (só o estado atual aparece), janela TAREFAS.TXT dentro da conversa no celular, seção CRIAR da Rami.
+- App tem algo que a prancha não mostra → continua, no estilo novo: chat local, custos e pensamento da Rami, convite de instalar, aviso de dados de exemplo, tarefas e contas do dia na agenda.
+- Agenda: o app abria em semana. Agora a grade do mês fica sempre à vista e a semana atual vem marcada nela. Mês e semana continuam usando os mesmos dados e as mesmas ações.
+- Hoje no celular: a fala da Rami aparece só na faixa de baixo (`.mrami`), para não repetir.
+- Entrada: as linhas do teste de memória dizem só o que é verdade nessa hora (acervo local, rede, conta ainda não entrou). Os números inventados da prancha saíram.
+- Nomes técnicos com "estela" (classes, chaves, `data-act`, nomes de função) ficaram iguais. Só o texto que aparece na tela mudou.
+
 ## Verificação
 
 `npm run build && npm run check && npm test`; capturas no Edge headless (9333) com a API simulada (`tools/dev/k98/fotos.mjs`) em 390, 360 e 1440, comparadas às pranchas; medida de texto cortado e rolagem lateral.

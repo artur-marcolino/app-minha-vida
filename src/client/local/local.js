@@ -62,7 +62,7 @@ function telaLista() {
     : !st.convs.length ? `<div class="lc-vazio">Nenhuma conversa ainda.<br><button type="button" class="lc-nova" data-a="nova">Nova conversa</button></div>`
     : `<ul>${st.convs.map(c => `<li><button type="button" class="lc-row" data-a="abrir" data-id="${esc(c.id)}"><span class="lc-row-nome">${esc(c.titulo)}</span><span class="lc-row-quando">${esc(quando(c.atualizada))}</span></button></li>`).join('')}</ul>`;
   $app.innerHTML = topo(
-    `<button type="button" class="lc-ico" data-a="sair" aria-label="Voltar para a Estela">${IC.voltar}</button>`,
+    `<button type="button" class="lc-ico" data-a="sair" aria-label="Voltar para a Rami">${IC.voltar}</button>`,
     'Chat local', sub,
     `<button type="button" class="lc-ico" data-a="nova" aria-label="Nova conversa">${IC.nova}</button>`, off)
     + `<main class="lc-lista">${corpo}</main>`;
