@@ -134,6 +134,15 @@
   color: #FF2E88; text-decoration: none; cursor: pointer;
 }
 
+/* PC em tela baixa (notebook de 720 px): aperta os respiros para o aviso do fim não ficar cortado */
+@media (min-width: 761px) and (max-height: 840px) {
+  .hoje-wrap .hj-esq { gap: 14px; padding: 14px 0; }
+  .hoje-wrap .hj-saudacao { font-size: clamp(34px, 3.4vw, 46px); text-shadow: 4px 4px 0 #FF2E88; }
+  .hoje-wrap .hj-fala { font-size: 20px; }
+  .hoje-wrap .hj-item { min-height: 48px; padding: 6px 12px; }
+  .hoje-wrap .hj-itens { gap: 8px; }
+}
+
 /* celular: retrato no topo (escala 0,52), o resto embaixo */
 @media (max-width: 760px) {
   .hoje-wrap { flex: none; padding-bottom: 72px; }
@@ -148,4 +157,6 @@
   .hoje-wrap .hj-fala { font-size: 20px; }
   .hoje-wrap .hj-itens { max-width: none; }
   .hoje-wrap .hj-item { min-height: 52px; padding: 8px 12px; }
+  /* o botão + da casca fica fixo sobre o canto direito: os controles do campo recuam para não ficar embaixo dele */
+  .hoje-wrap .hj-linha, .hoje-wrap .hj-ctl { padding-right: 46px; }
 }

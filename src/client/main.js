@@ -1,8 +1,6 @@
 // Estela · ponto de entrada. O tema aplica cedo; a ponte (api.js) carrega primeiro; depois cada parte do app roda
 // ao abrir, na mesma ordem do antigo arquivo único.
 import './app/estela-tema.js';
-import './app/lente.js';
-import './app/barra.js';
 import './app/folha-ios.js';
 import './app/hig-retorno.js';
 import './app/hig-rascunho.js';

@@ -60,8 +60,8 @@ function swEnd(e){
  if(e&&e.pointerId!=null&&sw.id!=null&&e.pointerId!==sw.id)return;
  const s=sw;sw=null;if(!s.on)return;
  if(!cancel)s.host.dataset.swiped=Date.now();
- s.row.style.transition='transform .45s var(--spring)';s.row.style.transform='';
- setTimeout(()=>{s.bg&&s.bg.remove();s.host.classList.remove('drag')},420);
+ s.row.style.transition='transform .12s steps(3,end)';s.row.style.transform='';
+ setTimeout(()=>{s.bg&&s.bg.remove();s.host.classList.remove('drag')},140);
  if(cancel||s.dead||!s.arm)return;
  const k=s.host.dataset.sw,id=s.host.dataset.id;
  if(k==='task'){if(s.arm===1){const t=S.tasks.find(x=>x.id===id);if(t)doneTask(id,!t.done,s.host.querySelector('.ck'))}else setTimeout(()=>remove('tasks',id),120)}

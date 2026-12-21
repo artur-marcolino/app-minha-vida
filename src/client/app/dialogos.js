@@ -296,7 +296,7 @@ export function closeLayer(fromPop=false,skipBack=false){
  if(folha){
   for(const el of [o,d])el.style.setProperty('animation','none','important');
   d.style.transition='none';
-  const op={duration:215,easing:'cubic-bezier(.32,.05,.5,1)',fill:'both'};
+  const op={duration:80,easing:'steps(4,end)',fill:'both'};
   o.animate([{backgroundColor:fundo},{backgroundColor:'transparent'}],op);
   d.animate([{transform:inicio},{transform:'translateY(calc(100% + 32px))'}],op).finished.then(concluir,concluir);
  }else{

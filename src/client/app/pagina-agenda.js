@@ -384,9 +384,6 @@ export function vAgenda() {
     </div>
   </div>`;
 
-  const fabHtml = `<button type="button" class="ag-fab" data-act="fab" aria-label="Novo compromisso">
-    ${agSvg(IC.plus, 'ag-ic ag-ic-24')}
-  </button>`;
 
   const pickerHtml = mesOpen && ui.agAnos ? renderPicker(y, m, t) : '';
   const gradeHtml = `<section class="ag-mes-grade-sec" aria-label="Calendário de ${MES[mo - 1]} de ${y}">
@@ -489,6 +486,5 @@ export function vAgenda() {
         ${proxWin}
       </div>
     </div>
-    ${fabHtml}
   </div>`;
 }

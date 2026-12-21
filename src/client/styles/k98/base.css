@@ -119,7 +119,7 @@ a.row:hover,label.row:hover{background:#FFF}
 .tbtn.on{border-color:#5A5A80 #FFF #FFF #5A5A80;background:#FFF conic-gradient(#E7E7FF 25%,transparent 0 50%,#E7E7FF 0 75%,transparent 0) 0 0/4px 4px}
 .tbtn.start{background:#2B2DFF;color:#FFF;box-shadow:2px 2px 0 #000}
 .tick{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:12px;color:#5A5A80}
-.tick span{display:inline-block;padding-left:100%;animation:k-marq 26s steps(260) infinite}
+.tick>span{display:inline-block;padding-left:100%;animation:k-marq 26s steps(260) infinite}
 .clock{font:20px/1 'VT323',monospace;padding:4px 10px;border:2px solid;border-color:#5A5A80 #FFF #FFF #5A5A80;background:#07070B;color:#00F5FF;flex:none}
 .clock b{font-weight:400;animation:k-blink 2s steps(1) infinite}
 /* sobreposições */
@@ -215,6 +215,7 @@ a.row:hover,label.row:hover{background:#FFF}
 /* retrato de 160 × 70 letras (960 × 840 px): no PC entra no lugar do de 100, na mesma caixa (× 0,625) */
 .asc>pre.a160{display:none;width:960px;height:840px;transform:scale(calc(var(--s,1)*.625));text-shadow:0 0 3px rgba(255,46,136,.5)}
 @media (min-width:761px){.asc.hd>pre.a100{display:none}.asc.hd>pre.a160{display:block}}
+@media (min-width:761px) and (max-height:780px){.asc.fluid{--s:.9!important}}
 @media (max-width:1180px){.asc.fluid{--s:.8!important}}
 @media (max-width:960px){.asc.fluid{--s:.6!important}}
 @media (prefers-reduced-motion:reduce){.k98 *,.k98 *::before,.k98 *::after{animation:none!important;transition:none!important}}

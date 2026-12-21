@@ -11,7 +11,7 @@
 .pg-agenda .win { min-width: 0; }
 
 /* barra do calendário: botão de opções e o quadradinho (o legado põe 44 px de alvo de toque aqui) */
-.pg-agenda .ag-bar-dir { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.pg-agenda .ag-bar-dir { display: inline-flex; align-items: center; gap: 6px; flex: none; margin: 0 0 0 auto; }
 .pg-agenda .ag-topo-btn { width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; border-radius: 0; display: inline-flex; align-items: center; justify-content: center; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: none; cursor: pointer; flex: none; }
 
 .pg-agenda .ag-cal-bd { padding: 12px; gap: 10px; }
@@ -56,7 +56,7 @@
 .pg-agenda .ag-cal-rod { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; padding-top: 8px; border-top: 2px solid #5A5A80; font: 12px/1.3 'IBM Plex Mono', ui-monospace, monospace; color: #5A5A80; }
 .pg-agenda .ag-leg { display: inline-flex; align-items: center; gap: 6px; font: 13px/1 'DotGothic16', 'MS Gothic', sans-serif; color: #000; flex: none; }
 .pg-agenda .ag-leg-q { width: 10px; height: 10px; background: #2B2DFF; display: inline-block; flex: none; }
-.pg-agenda .ag-g-aviso { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 auto; min-width: 0; margin-left: auto; }
+.pg-agenda .ag-g-aviso { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 auto; min-width: 0; margin: 0 0 0 auto; padding: 0; border: 0; background: none; box-shadow: none; }
 .pg-agenda .ag-g-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-agenda .ag-g-aviso.is-err .ag-g-txt { background: #FFD84A; color: #0B0B0F; padding: 2px 6px; }
 .pg-agenda .ag-g-aviso.is-ask .ag-g-txt { color: #000; }
@@ -135,8 +135,14 @@
   .pg-agenda .ag-dia-ponto.vazio { background: transparent; }
   .pg-agenda .ag-mes-cel.sel .ag-dia-ponto { background: #FFF; }
   .pg-agenda .ag-cal-rod { font-size: 11px; }
-  .pg-agenda .ag-g-aviso { flex-wrap: wrap; }
+  .pg-agenda .ag-g-aviso { flex-wrap: wrap; justify-content: flex-start; margin: 8px 0 0; }
   .pg-agenda .ag-g-txt { white-space: normal; }
-  .pg-agenda .ag-fab { display: flex; position: fixed; z-index: 10; right: max(14px, env(safe-area-inset-right)); bottom: calc(58px + 50px + 16px + env(safe-area-inset-bottom)); width: 52px; height: 52px; align-items: center; justify-content: center; padding: 0; background: #2B2DFF; color: #FFF; border: 2px solid; border-color: #8F8CFF #000 #000 #8F8CFF; box-shadow: 4px 4px 0 #000; cursor: pointer; }
-  .pg-agenda .ag-fab:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
 }
+
+/* tarefas do dia: a mesma caixinha quadrada de Tarefas e Finanças (o visual antigo desenhava um círculo) */
+.pg-agenda .ck-wrap { position: relative; display: inline-flex; width: 20px; height: 20px; flex: none; cursor: pointer; }
+.pg-agenda .ck { position: absolute; inset: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; }
+.pg-agenda .ck-ui { display: block; width: 20px; height: 20px; background: #FFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; transform: none; }
+.pg-agenda .ck-ui svg { display: none; }
+.pg-agenda .ck:checked + .ck-ui { background: #2B2DFF; box-shadow: inset 0 0 0 3px #FFF; }
+.pg-agenda .ck:focus-visible + .ck-ui { outline: 2px dashed #2B2DFF; outline-offset: 2px; }

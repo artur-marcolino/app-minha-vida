@@ -4,6 +4,11 @@
    com a doca e a barra de tarefas à vista no PC; em tela cheia no celular, com a classe studying no html).
    Nada aqui anima a cada desenho: o app redesenha #main e #study a cada mudança de dado. */
 
+/* janela "vazio": o visual antigo fazia dela um cartão em linha, centralizado, e a barra de título encolhia */
+.pg-estudos .est-corpo { padding: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.pg-estudos .est-corpo > .est-hero { width: 100%; max-width: 560px; }
+.pg-estudos .win.est-hero { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; margin: 0; }
+
 /* ---------- abas (Visão geral / Cards / Estatísticas) ---------- */
 .pg-estudos .tabbar { align-items: center; }
 .pg-estudos .tab.on,

@@ -140,18 +140,6 @@ export function higAjustesHTML() {
   </div>`;
 }
 
-/* ---------- Título grande que encolhe ao rolar #main (item 7) ---------- */
-function syncTituloCompacto() {
-  const raiz = document.documentElement;
-  const main = document.getElementById('main');
-  if (!main) return;
-  const y = main.scrollTop || 0;
-  const compacto = y > 28;
-  if (raiz.classList.contains('ph-min') !== compacto) {
-    raiz.classList.toggle('ph-min', compacto);
-  }
-}
-
 /* ---------- Estado de rota e rolagem (item 16) ---------- */
 function rotaAtualHash() {
   const h = (location.hash || '').replace(/^#/, '').split('/')[0];
@@ -224,7 +212,6 @@ export function restaurarPosicaoInicial() {
       const max = main.scrollHeight - main.clientHeight;
       if (max < y && performance.now() < fim) { setTimeout(tentar, 90); return; }
       main.scrollTop = Math.max(0, Math.min(y, max));
-      syncTituloCompacto();
       encerrar();
     };
     requestAnimationFrame(tentar);
@@ -268,7 +255,6 @@ function iniciar() {
   const main = document.getElementById('main');
   if (main) {
     main.addEventListener('scroll', () => {
-      syncTituloCompacto();
       clearTimeout(scrollSaveT);
       scrollSaveT = setTimeout(salvarEstadoSessao, 180);
     }, { passive: true });
@@ -282,11 +268,6 @@ function iniciar() {
     if (main.firstElementChild) restaurarPosicaoInicial();
     else obs.observe(main, { childList: true });
   }
-
-  addEventListener('hashchange', () => {
-    document.documentElement.classList.remove('ph-min');
-    setTimeout(syncTituloCompacto, 40);
-  });
 
   addEventListener('pagehide', salvarEstadoSessao);
   document.addEventListener('visibilitychange', () => {

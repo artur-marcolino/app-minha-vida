@@ -159,13 +159,15 @@ export function montarCasca() {
   }, true);
   addEventListener('focus', () => { if (inp && document.activeElement !== inp) inp.value = hmRascunhoEntrada(); botaoDoca(); });
 }
+/* Troca o HTML só quando ele mudou: cada render() passa por aqui e recriar o mesmo desenho reinicia as animações. */
+function poe(el, html) { if (!el || el.__h === html) return false; el.__h = html; el.innerHTML = html; return true; }
 function botaoDoca() {
   const inp = $('#k-doca-in'), b = $('#k-doca-env');
   if (!b) return;
   const tem = !!(inp && inp.value.trim());
   b.dataset.act = tem ? 'k98enviar' : 'hjvoz';
   b.setAttribute('aria-label', tem ? 'Enviar para a Rami' : 'Falar com a Rami');
-  b.innerHTML = px(tem ? 'left' : 'voice', 16, tem ? 'px-dir' : '');
+  poe(b, px(tem ? 'left' : 'voice', 16, tem ? 'px-dir' : ''));
 }
 function relogio() {
   const c = $('#k-clock'); if (!c) return;
@@ -191,11 +193,12 @@ function docaTela(r) {
   }
   if (d.online === false) linhas.push(linhaTela('wa', '[ERRO] Rami fora do ar. O PC de casa está desligado?'));
   if (d.trabalhando) linhas.push(`<span class="ln ra">RAMI&gt; pensando<span class="cur" aria-hidden="true"></span></span>`);
-  el.innerHTML = linhas.join('');
-  el.scrollTop = el.scrollHeight;
+  // quem rolou a doca para reler fica onde está; só acompanha o fim quem já estava nele
+  const noFim = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  if (poe(el, linhas.join('')) && noFim) el.scrollTop = el.scrollHeight;
   const est = $('#k-doca-estado'); if (est) est.textContent = d.trabalhando ? 'RAMI · PENSANDO' : d.online === false ? 'RAMI · FORA DO AR' : 'RAMI · OUVINDO';
   const mod = $('#k-doca-modelo');
-  if (mod) { try { const chip = hmChipModeloRotulo(); mod.innerHTML = chip.html; mod.setAttribute('aria-label', chip.ariaLabel); } catch (e) { } }
+  if (mod) { try { const chip = hmChipModeloRotulo(); poe(mod, chip.html); mod.setAttribute('aria-label', chip.ariaLabel); } catch (e) { } }
 }
 
 /* ---------- a cada desenho ---------- */
@@ -217,14 +220,14 @@ export function syncCasca(r = route()) {
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  const ta = $('#k-task-atual'); if (ta) ta.innerHTML = `${icoRota(r, 16)}<span>${info.arq}</span>`;
+  const ta = $('#k-task-atual'); poe(ta, `${icoRota(r, 16)}<span>${info.arq}</span>`);
   const tr = $('#k-task-rami'); if (tr) tr.hidden = r === 'hermes';
   const mb = $('#k-mbar-t'); if (mb) mb.textContent = r === 'hermes' ? 'RAMI.SYS · conversa' : `工房 · ${info.nome}`;
   const bar = $('#k-mbar'); if (bar) bar.classList.toggle('rami', r === 'hermes');
   const mr = $('#k-mrami');
   if (mr) {
     mr.hidden = r === 'hermes';
-    mr.innerHTML = `${rami('neutra', 32, 'bob', 'Rami')}<span class="grow t1">RAMI&gt; ${esc(ramiFala(r))}</span>${px('left', 16, 'px-dir')}`;
+    poe(mr, `${rami('neutra', 32, 'bob', 'Rami')}<span class="grow t1">RAMI&gt; ${esc(ramiFala(r))}</span>${px('left', 16, 'px-dir')}`);
   }
   if (!SEM_DOCA.has(r)) docaTela(r);
   botaoDoca();

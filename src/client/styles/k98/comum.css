@@ -39,7 +39,8 @@
   /* véus e brilhos do visual antigo que ficavam por cima da casca nova: a faixa em degradê sobre as abas do celular
      (.app::after) e o brilho atrás da entrada da conversa */
   .app::before, .app::after, .hm-entrada::before, .hm-entrada::after { content: none; }
-  .tabbar { background-image: none; }
+  .tabbar, .zzz-tabs, .tk-qa { background-image: none; }
+  .zzz-tabs, .tk-qa, .skip-link { box-shadow: none; }
   /* toque do visual antigo (encolhe e volta com mola): não entra no KŌBŌ 98 */
   .mv-afunda, .mv-afunda-linha, .mv-solta, .mv-cresce { scale: none; }
 }

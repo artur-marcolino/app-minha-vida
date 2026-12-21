@@ -1,6 +1,6 @@
 /* KŌBŌ 98 · casca do app (montada por app/k98-casca.js).
    PC (> 760 px): ícones da área de trabalho | #main | doca da Rami, e a barra de tarefas embaixo.
-   No Hoje e na conversa a doca some (.app.solo). Entre 761 e 1099 px a doca também some, para o conteúdo respirar.
+   No Hoje e na conversa a doca some (.app.solo). Entre 761 e 1279 px a doca também some, para o conteúdo respirar.
    Celular (≤ 760 px): barra de título, #main, faixa da Rami, abas e botão +. */
 
 html, body.k98 { height: 100%; margin: 0; }
@@ -64,16 +64,23 @@ body.k98 { overflow: hidden; }
 .task a.tbtn[hidden] { display: none; }
 .task .tick { display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
 .task .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5A5A80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task .sync { padding: 0; min-width: 0; }
+.task .sync span { display: inline; padding-left: 0; animation: none; transform: none; overflow: hidden; text-overflow: ellipsis; }
 .task .sync i { width: 8px; height: 8px; background: #5A5A80; border: 1px solid #000; flex: none; display: inline-block; }
 .task .sync.ok i { background: #2B2DFF; }
 .task .sync.err i, .task .sync.warn i { background: #FFD84A; }
 
-@media (max-width: 1099px) and (min-width: 761px) {
+@media (max-width: 1279px) and (min-width: 761px) {
   .k98 .app, .k98 .app.solo { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "icons main" "task task"; column-gap: 16px; padding: 16px 16px 0 10px; }
   .k98 .app > .dock { display: none; }
   .k98 .app > .task { margin: 0 -16px 0 -10px; }
+}
+@media (max-width: 1099px) and (min-width: 761px) {
   .task .tbtn .kbd, #k-task-rami span { display: none; }
 }
+
+html, body.k98 { overscroll-behavior: none; }
+.k98 .app > #main { overscroll-behavior-y: contain; }
 
 /* ---------- celular ---------- */
 @media (max-width: 760px) {
@@ -115,7 +122,8 @@ body.k98 { overflow: hidden; }
 @media (max-width: 760px) { :where(#main) > .wrap { gap: 14px; } }
 
 /* entrada da área ao trocar de rota (surface-enter 120 ms em 3 degraus) */
-#main.k-entra { animation: k-rise .12s steps(3) backwards; }
+#main.k-entra { animation: k-acende .12s steps(3) backwards; }
+@keyframes k-acende { from { opacity: 0; } }
 
 /* ícones em pixel no lugar dos traços antigos (ic() em identidade.js) */
 /* o legado pinta svg dentro de botões com traço e sem preenchimento; ícone em pixel é sempre preenchido e sem traço */
@@ -132,13 +140,18 @@ svg.marca-rami { overflow: visible; }
 
 /* convite para instalar (api.js põe dentro do Hoje) */
 .k98 .mv-inst { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000; animation: k-pop2 .2s steps(3) backwards; }
-.k98 .mv-inst img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+.k98 .mv-inst img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; box-shadow: none; border-radius: 0; }
 .k98 .mv-inst .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
 .k98 .mv-inst .tx b { font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; color: #000; }
 .k98 .mv-inst .tx span { color: #5A5A80; }
 .k98 .mv-inst .tx span b { font: inherit; font-weight: 700; color: #000; }
 .k98 .mv-inst .bt { display: flex; gap: 8px; flex: none; }
 .k98 .mv-inst.out { display: none; }
+/* PC: o convite chega uns segundos depois da tela; como balão acima da barra de tarefas ele não empurra a janela do Hoje. */
+@media (min-width: 761px) {
+  .k98 .mv-inst { position: fixed; right: 22px; bottom: 62px; z-index: 6; width: clamp(300px, calc(100vw - 500px), 470px); flex-wrap: wrap; }
+  .k98 .mv-inst .bt { margin-left: auto; }
+}
 @media (max-width: 760px) { .k98 .mv-inst { flex-wrap: wrap; } .k98 .mv-inst .bt { width: 100%; justify-content: flex-end; } }
 
 /* hidden sempre esconde: as classes do KŌBŌ 98 (.win, .row, .btn...) dão display e passariam por cima do atributo */

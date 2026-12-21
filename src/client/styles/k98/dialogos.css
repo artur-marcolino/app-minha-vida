@@ -30,6 +30,9 @@
 /* ---------- campos e rótulos ---------- */
 .k98 .dlg label{display:grid;gap:4px;font:13px/1.2 'DotGothic16','MS Gothic',sans-serif;color:#2B2DFF;min-width:0}
 .k98 .dlg label.inl{display:flex;align-items:center;gap:8px;font:14px/1.3 'IBM Plex Mono',monospace;color:#000}
+/* o visual antigo fazia de cada rótulo com data, hora ou caixinha um cartão em linha, que espremia o campo */
+.k98 .dlg label:has(> input[type=date],> input[type=time],> input[type=datetime-local],> input[type=month]){padding:0;margin:0;min-height:0;max-width:none;background:none;border:0;box-shadow:none;justify-content:stretch;justify-items:stretch;grid-template-columns:minmax(0,1fr)}
+.k98 .dlg label:has(> input[type=date],> input[type=time],> input[type=datetime-local],> input[type=month]) > input{width:100%;max-width:none;min-width:0;margin:0;text-align:left}
 .k98 .dlg fieldset{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}
 .k98 .dlg legend{padding:0;margin:0 0 4px;font:13px/1.2 'DotGothic16','MS Gothic',sans-serif;color:#2B2DFF}
 .k98 .dlg :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font:14px/1.2 'IBM Plex Mono',ui-monospace,monospace;color:#000;background:#FFF;border:2px solid;border-color:#5A5A80 #FFF #FFF #5A5A80;min-height:36px;padding:6px 8px;width:100%;min-width:0;margin:0;border-radius:0;box-shadow:none}
@@ -116,7 +119,7 @@
 .k98 .dlg .hig-ctx-ttl{margin:0;font:15px/1.2 'DotGothic16','MS Gothic',sans-serif;color:#000}
 .k98 .dlg .hig-ctx-sub{margin:0;font:12px/1.3 'IBM Plex Mono',monospace;color:#5A5A80}
 .k98 .dlg .hig-ctx-menu{display:grid;padding:4px 0}
-.k98 .dlg .hig-ctx-grp{display:grid;padding:2px 0;border-bottom:1px dotted #5A5A80}
+.k98 .dlg .hig-ctx-grp{display:grid;padding:2px 0;background:transparent;border-bottom:1px dotted #5A5A80}
 .k98 .dlg .hig-ctx-it{display:flex;align-items:center;gap:10px;min-height:40px;width:100%;padding:0 14px;background:transparent;border:0;color:#000;font:14px/1 'DotGothic16','MS Gothic',sans-serif;text-align:left;cursor:pointer}
 .k98 .dlg .hig-ctx-it:hover,.k98 .dlg .hig-ctx-it:focus-visible{background:#2B2DFF;color:#FFF;outline:none}
 .k98 .dlg .hig-ctx-it[disabled]{opacity:.45;cursor:default}
@@ -170,6 +173,17 @@
 .k98 .dlg.cmdk .ckit:hover > small,.k98 .dlg.cmdk .ckit[aria-selected="true"] > small{color:#D2D2F0}
 .k98 .dlg.cmdk .meta{padding:8px 12px}
 .k98 .dlg.cmdk .ckfoot{margin:0;padding:6px 12px;border-top:2px solid #5A5A80;font:12px/1.2 'IBM Plex Mono',monospace;color:#5A5A80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* fundo que aparece ao deslizar uma linha (gestos.js): azul para concluir, âmbar para excluir */
+.k98 .swbg{border-radius:0;background:#07070B;color:#B9B5FF;padding:0 10px;font:12px/1 'DotGothic16','MS Gothic',sans-serif;font-weight:400}
+.k98 .swbg.on-r{background:#2B2DFF;color:#FFF}
+.k98 .swbg.on-l{background:#FFD84A;color:#000}
+
+/* faísca ao concluir: quadradinhos ciano que saltam em 4 degraus (no lugar das estrelas com giro do visual antigo) */
+.k98 .spark{width:6px;height:6px;background:#00F5FF;clip-path:none;border-radius:0;box-shadow:1px 1px 0 #000;animation:k-faisca .32s steps(4) both}
+.k98 .spark:nth-of-type(3n){background:#FFF}
+@keyframes k-faisca{0%{transform:translate(-50%,-50%)}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)))}}
+@media (min-width:761px){.k98 .toast{bottom:62px}}
 
 /* ---------- avisos (toast): terminal escuro, VT323 ciano, botão Desfazer ---------- */
 .k98 .toast{display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);min-height:40px;padding:6px 8px 6px 12px;background:#07070B;color:#00F5FF;border:2px solid #00F5FF;border-radius:0;box-shadow:4px 4px 0 #000;font:20px/1.1 'VT323','Courier New',monospace;animation:k-up .16s steps(3) backwards}
