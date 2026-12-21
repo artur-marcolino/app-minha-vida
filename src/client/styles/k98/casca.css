@@ -110,3 +110,12 @@ svg.px-off { opacity: .5; }
 
 /* marca: a Rami em pixel no lugar das estrelas */
 svg.marca-rami { overflow: visible; }
+
+/* convite para instalar (api.js põe dentro do Hoje) */
+.k98 .mv-inst { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 5px 5px 0 #000; animation: k-pop2 .2s steps(3) backwards; }
+.k98 .mv-inst img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+.k98 .mv-inst .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
+.k98 .mv-inst .tx b { font: 15px/1.2 'DotGothic16', 'MS Gothic', sans-serif; font-weight: 400; }
+.k98 .mv-inst .bt { display: flex; gap: 8px; flex: none; }
+.k98 .mv-inst.out { display: none; }
+@media (max-width: 760px) { .k98 .mv-inst { flex-wrap: wrap; } .k98 .mv-inst .bt { width: 100%; justify-content: flex-end; } }

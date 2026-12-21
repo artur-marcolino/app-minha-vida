@@ -20,7 +20,7 @@
   html, body { background: #0B0B0F conic-gradient(#17132E 25%, transparent 0 50%, #17132E 0 75%, transparent 0) 0 0/4px 4px; color: #E7E7FF; }
   *, *::before, *::after {
     border-radius: 0;
-    backdrop-filter: none; -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     font-family: inherit;
     letter-spacing: inherit;
   }
