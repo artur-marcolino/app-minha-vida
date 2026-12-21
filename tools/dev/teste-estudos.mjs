@@ -25,7 +25,7 @@ console.log('carregou: cards', s.cards.length, 'hist', s.hist.length, 'revlog', 
 // No redesenho, Estatísticas fica no menu '…' da página.
 await c.click('[data-act=estmais]'); await c.sleep(500);
 await c.click('[data-act=esttab][data-v=stats]'); await c.sleep(900);
-const secs = await c.js(`[...document.querySelectorAll('#main section .ch h2')].map(x=>x.textContent).join(' | ')`);
+const secs = await c.js(`[...document.querySelectorAll('#main section .bar > span:first-child')].map(x=>x.textContent).join(' | ')`);
 console.log('seções:', secs);
 console.log('resumo:', await c.js(`document.querySelector('.sst').innerText.replace(/\\s+/g,' ')`));
 console.log('gráfico de linha:', await c.js(`!!document.querySelector('#sret svg .cline')`), '| barras empilhadas:', await c.js(`document.querySelectorAll('.sbg.stk i span').length`));
@@ -34,13 +34,13 @@ await c.shot('t46-stats', true);
 const tip = await c.js(`(()=>{const i=[...document.querySelectorAll('.sbg.stk i')].filter(x=>!x.classList.contains('z')).pop();i.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));const t=i.closest('.sbars').querySelector('.htip');return t.hidden?'(oculta)':t.textContent})()`);
 console.log('tooltip barra:', tip);
 // períodos e filtro de baralho
-for (const p of ['7', '90', '365', '0']) { await c.click(`[data-act=ssp][data-v="${p}"]`); await c.sleep(400); console.log(`período ${p}:`, await c.js(`document.querySelector('.sst .ring span').innerText+' | respostas '+[...document.querySelectorAll('.sst .fig')].find(f=>f.querySelector('.k').textContent==='Respostas').querySelector('.v').textContent+' | título barras: '+[...document.querySelectorAll('#main section .ch h2')].find(h=>h.textContent.startsWith('Respostas por')).textContent`)); }
+for (const p of ['7', '90', '365', '0']) { await c.click(`[data-act=ssp][data-v="${p}"]`); await c.sleep(400); console.log(`período ${p}:`, await c.js(`document.querySelector('.sst .ring span').innerText+' | respostas '+[...document.querySelectorAll('.sst .fig')].find(f=>f.querySelector('.k').textContent==='Respostas').querySelector('.v').textContent+' | título barras: '+[...document.querySelectorAll('#main section .bar > span:first-child')].find(h=>h.textContent.startsWith('Respostas por')).textContent`)); }
 await c.click(`[data-act=ssp][data-v="90"]`); await c.sleep(300);
 await c.js(`(()=>{const s=document.querySelector('#ssd');s.value='dkB';s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await c.sleep(500);
 console.log('só Anatomia:', await c.js(`document.querySelector('.sst .ring span').innerText+' | por baralho visível: '+!!document.querySelector('.sdkl')`));
 await c.js(`(()=>{const s=document.querySelector('#ssd');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await c.sleep(500);
 console.log('por baralho:', await c.js(`[...document.querySelectorAll('.sdkr')].map(r=>r.innerText.replace(/\\s+/g,' ')).join(' || ')`));
-console.log('horário:', await c.js(`(document.querySelector('.sbg[aria-label="Respostas por hora do dia"]')?'barras ok · ':'')+[...document.querySelectorAll('#main section')].find(s=>s.querySelector('h2')?.textContent==='Horário').querySelector('p').textContent`));
+console.log('horário:', await c.js(`(document.querySelector('.sbg[aria-label="Respostas por hora do dia"]')?'barras ok · ':'')+[...document.querySelectorAll('#main section')].find(s=>s.querySelector('.bar > span')?.textContent==='Horário').querySelector('p').textContent`));
 console.log('ajuste (antes):', await c.js(`document.querySelector('.sopt').innerText.replace(/\\s+/g,' ').slice(0,260)`));
 // roda o ajuste
 const t0 = Date.now();
