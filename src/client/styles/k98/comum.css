@@ -28,6 +28,8 @@
   button, input, textarea, select { font: inherit; color: inherit; }
   input, textarea, select { border-radius: 0; }
   ::selection { background: #2B2DFF; color: #FFFFFF; }
+  /* dentro das janelas claras, o texto herda a cor da janela (o legado pinta p, h1, small... de claro) */
+  .win *, .sheet * { color: inherit; }
   .mesh, #stars, .es-luz-arco, .es-arte, .estela-arte { display: none; }
   /* sem a arte da Eldreda e sem papel de parede no KŌBŌ 98 */
   :root { --hm-arte-retrato: none; --hm-arte-faixa: none; }

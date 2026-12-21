@@ -1,1 +1,48 @@
-/* KŌBŌ 98 · Inicialização e entrada (PcBoot, MBoot). */
+/* KŌBŌ 98 · Inicialização e entrada (PcBoot, MBoot). Montada por gate() em api.js quando não há conta.
+   Sequência (ms): comando digita 150 → retrato desenha linha a linha 724–2524 (k-scan, 44 degraus) com a barra rosa junto →
+   marca 2584 → teste de memória 2784–3984 → janela ENTRAR.EXE 4376. Esc ou toque fora da janela pula (.k-pula). */
+.gate.k-boot {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 40px; overflow: auto;
+  background: #0B0B0F conic-gradient(#17132E 25%, transparent 0 50%, #17132E 0 75%, transparent 0) 0 0/4px 4px;
+  color: #E7E7FF;
+}
+.k-boot-col { width: 540px; max-width: 100%; display: flex; flex-direction: column; gap: 16px; margin: auto; }
+.k-boot-topo { display: flex; flex-direction: column; gap: 6px; font-size: 18px; line-height: 1.25; color: #00F5FF; text-shadow: 0 0 6px rgba(0, 245, 255, .55); min-width: 0; }
+.k-boot-asc { display: flex; justify-content: center; }
+.k-boot-ret { --s: .9; animation: k-scan 1800ms steps(44) 724ms backwards; }
+.k-boot-carga { gap: 10px; font-size: 18px; }
+.k-boot-carga .ln { flex: none; }
+.k-boot-carga .pbar { border-color: #FF2E88; background: #07070B; height: 12px; }
+.k-boot-carga .fill { width: 100%; animation-duration: 1800ms; animation-timing-function: steps(44); animation-delay: 724ms; }
+.k-boot-pula { background: none; border: 0; padding: 0; font: inherit; color: #B9B5FF; cursor: pointer; min-height: 32px; }
+.k-boot-baixo { display: flex; gap: 22px; align-items: flex-start; }
+.k-boot-log { gap: 10px; flex: none; }
+.k-boot-marca { gap: 10px; align-items: flex-end; animation: k-rise .2s steps(3) 2584ms backwards; }
+.k-boot-marca h1 { font-size: 38px; line-height: 1; color: #FFF; text-shadow: 3px 3px 0 #FF2E88; margin: 0; font-weight: 400; }
+.k-boot-marca span { font-size: 20px; color: #00F5FF; line-height: 1.2; }
+.k-boot-linhas { font-size: 18px; line-height: 1.25; color: #00F5FF; text-shadow: 0 0 6px rgba(0, 245, 255, .55); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.k-boot-linhas .type, .k-boot-topo .type { white-space: pre; }
+.k-boot-win { flex: 1; min-width: 0; animation: k-pop2 .2s steps(3) 4376ms backwards; }
+.k-boot-win .bd { gap: 10px; padding: 12px; }
+.k-boot-txt { gap: 2px; }
+.k-boot-txt h2 { font-size: 18px; margin: 0; font-weight: 400; }
+.k-boot-txt p { font-size: 13px; margin: 0; }
+.k-boot-win small { font-size: 12px; line-height: 1.4; color: #5A5A80; }
+@media (max-height: 940px) and (min-width: 761px) { .k-boot-ret { --s: .8; } .k-boot-col { width: 480px; } }
+.k-boot-win small a { color: #2B2DFF; text-decoration: underline; }
+.k-boot-win .status .sq10 { background: #2B2DFF; }
+.k-boot-erro { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #000; }
+/* pular: tudo no estado final na hora */
+.k-boot.k-pula *, .k-boot.k-pula *::before, .k-boot.k-pula *::after { animation: none !important; }
+
+@media (max-width: 760px) {
+  .gate.k-boot { padding: 18px 0; padding-top: max(18px, env(safe-area-inset-top)); }
+  .k-boot-col { width: 342px; gap: 12px; }
+  .k-boot-topo, .k-boot-carga, .k-boot-linhas { font-size: 16px; }
+  .k-boot-ret { --s: .57; }
+  .k-boot-baixo { flex-direction: column; gap: 12px; }
+  .k-boot-win { width: 100%; }
+  .k-boot-marca h1 { font-size: 32px; }
+}

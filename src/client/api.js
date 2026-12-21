@@ -3,7 +3,7 @@
    falando com /api. Também cuida da tela de login, da fila offline e do service worker. */
 import { merge3 } from '../shared/merge3.ts';
 import { SGS, FOCUS, focusPath, parseBcbToday } from '../shared/taxas.ts';
-import { marca } from './app/marca.js';
+import { ramiAsc } from './app/k98-asc.js';
 
 const ME = 'mv.me', QUEUE = 'mv.queue', WCACHE = 'mv.wcache.', BASE = 'mv.base', REJ = 'mv.rej.';
 let me = null, gated = false, inflight = 0;
@@ -448,21 +448,51 @@ const ERROS = {
 const q = new URLSearchParams(location.search), erro = ERROS[q.get('erro')] || '';
 if (q.has('erro')) history.replaceState(null, '', location.pathname + location.hash);
 
+// KŌBŌ 98 · a entrada (pranchas PcBoot e MBoot): o retrato da Rami desenha linha a linha, a barra carrega,
+// o teste de memória digita e a janela ENTRAR.EXE aparece. Esc ou um toque fora da janela pula a animação.
+// As linhas do teste dizem só o que é verdade nesta hora (sem conta ainda; rede de verdade).
 function gate() {
   if (gated) return; gated = true;
   const el = document.createElement('div');
-  el.className = 'gate';
-  el.innerHTML = `<div class="card" role="main">
- <div class="gate-marca" aria-hidden="true">${marca(32)}</div>
- <h1>Rami</h1>
- <p>Agenda, tarefas, notas, finanças, hábitos e estudos num lugar só, com a Rami no computador e no celular.</p>
- ${erro ? `<div class="er" role="alert">${erro}</div>` : ''}
- <button class="g" type="button" id="glogin"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com o Google</button>
- <small>Ao entrar, você permite que o app veja e altere os eventos da sua agenda Google. Seus dados ficam no seu próprio servidor. <a href="/privacidade">Privacidade</a></small>
+  el.className = 'gate k-boot';
+  const online = navigator.onLine !== false;
+  const linha = (txt, ms, cls = '') => `<span class="ln ${cls}"><span class="type" style="width:${txt.length}ch;--n:${txt.length};--t:${Math.max(160, txt.length * 9)}ms;--d:${ms}ms">${txt}</span></span>`;
+  el.innerHTML = `<div class="k-boot-col" role="main">
+ <div class="k-boot-topo vt">
+  ${linha('rami@kobo98:~$ cat rami_100.ans', 150, 'sy')}
+  <div class="k-boot-asc">${ramiAsc(null, 'k-boot-ret', 'Retrato da Rami em texto, desenhado linha por linha enquanto o app carrega')}</div>
+  <div class="rowx k-boot-carga"><span class="ln ra">Carregando RAMI.SYS</span><div class="pbar grow"><div class="fill pk"></div></div><button type="button" class="ln sy k-boot-pula" data-boot="pula">[Esc] pula</button></div>
+ </div>
+ <div class="k-boot-baixo">
+  <div class="col k-boot-log">
+   <div class="rowx k-boot-marca"><h1 class="dg">KŌBŌ 98</h1><span class="dg" aria-hidden="true">工房</span></div>
+   <div class="vt k-boot-linhas">
+    ${linha('Memória base .... 640K    [ OK ]', 2784)}
+    ${linha('Acervo .......... local   [ OK ]', 3084)}
+    ${linha(online ? 'Rede ............ online   [ OK ]' : 'Rede ............ fora     [ -- ]', 3384, online ? '' : 'wa')}
+    ${linha('Conta ........... aguarda  [ .. ]', 3684)}
+    ${linha('RAMI&gt; Preciso que você entre.', 3984, 'ra')}
+   </div>
+  </div>
+  <section class="win k-boot-win" aria-labelledby="k-boot-tt">
+   <div class="bar"><span>ENTRAR.EXE</span><span class="wb" aria-hidden="true"></span></div>
+   <div class="bd">
+    <span class="col k-boot-txt"><h2 class="dg" id="k-boot-tt">Bem-vindo de volta.</h2><p>O hub é pessoal: só a conta dona entra.</p></span>
+    ${erro ? `<div class="k-boot-erro" role="alert"><span class="tag am">ERRO</span><span>${erro}</span></div>` : ''}
+    <button class="btn pri lg" type="button" id="glogin">Entrar com Google</button>
+    <small class="mut">Ao entrar, o app passa a ver e alterar os eventos da sua agenda Google. Seus dados ficam no seu servidor. <a href="/privacidade">Privacidade</a></small>
+   </div>
+   <div class="status"><span class="sq10" aria-hidden="true"></span>${online ? 'Acesso só com a conta Google dona do app' : 'Sem internet: entre quando a rede voltar'}</div>
+  </section>
+ </div>
 </div>`;
   document.body.appendChild(el);
+  const pular = () => el.classList.add('k-pula');
+  const tecla = e => { if (e.key === 'Escape') { pular(); removeEventListener('keydown', tecla); } };
+  addEventListener('keydown', tecla);
+  el.addEventListener('click', e => { if (!e.target.closest('.k-boot-win')) pular(); });
   el.querySelector('#glogin').addEventListener('click', () => { location.href = '/auth/login'; });
-  el.querySelector('#glogin').focus();
+  el.querySelector('#glogin').focus({ preventScroll: true });
 }
 ready.then(m => { if (!m) gate(); });
 export { MVStore };
