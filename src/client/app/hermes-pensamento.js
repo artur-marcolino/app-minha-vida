@@ -2,6 +2,8 @@
 // O histórico do Hermes grava cada etapa de uma resposta como uma mensagem própria (pensamento, ferramenta, texto).
 // Aqui elas viram um turno só, com a lista de passos para o bloco "Pensou por…" e o custo de referência na API.
 
+import { blocosDeMensagem, entregarSub } from './hermes-blocos.js';
+
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 // "≈ US$ 0,18" · "< US$ 0,01" · '' quando não há dado (nunca "US$ 0,00")
@@ -34,25 +36,36 @@ export function fmtDuracao(ms) {
 // Junta mensagens seguidas do Hermes num turno: texto emendado, ferramentas sem repetir, passos em ordem
 // (cada passo = o que o modelo pensou e as ferramentas que chamou naquela etapa), custo da última que tiver,
 // e a duração desde a mensagem do dono que começou o turno. Bolhas ao vivo não se misturam.
+// Cada turno leva também `blocos`, a linha do tempo que a tela desenha (hermes-blocos.js).
 export function juntarTurnos(list) {
   const out = [];
   let donoEm = null;
   for (const m of Array.isArray(list) ? list : []) {
     if (!m) continue;
+    const prev = out[out.length - 1];
+    const continua = prev && prev.papel === 'hermes' && !prev.live && !m.live;
+    // orientação no meio do trabalho faz parte da resposta em andamento
+    if (m.papel === 'dono' && m.meio && continua) { blocosDeMensagem(prev.blocos, m); continue; }
     if (m.papel === 'dono') { donoEm = num(m.em); out.push({ ...m }); continue; }
+    if (m.papel === 'sistema' && m.sub) {
+      // o resultado de um subagente volta para o cartão dele, mesmo que a conversa já tenha andado
+      const dono = out.findLast(t => t.blocos && entregarSub(t.blocos, m.sub, m.em, false));
+      if (dono) continue;
+    }
     const passo = (m.pensamento || (m.ferramentas && m.ferramentas.length))
       ? { pensamento: m.pensamento || '', ferramentas: [...(m.ferramentas || [])], em: num(m.em) }
       : null;
-    const prev = out[out.length - 1];
-    if (prev && prev.papel === 'hermes' && !prev.live && !m.live) {
-      prev.texto = [String(prev.texto || '').trim(), String(m.texto || '').trim()].filter(Boolean).join('\n\n');
+    if (continua) {
+      prev.texto = [String(prev.texto || '').trim(), m.papel === 'sistema' ? '' : String(m.texto || '').trim()].filter(Boolean).join('\n\n');
       for (const f of m.ferramentas || []) if (!prev.ferramentas.includes(f)) prev.ferramentas.push(f);
       if (passo) prev.passos.push(passo);
       if (m.custo) prev.custo = m.custo;
       prev.em = m.em || prev.em;
       prev.id = m.id;
+      blocosDeMensagem(prev.blocos, m);
     } else {
-      const novo = { ...m, ferramentas: [...(m.ferramentas || [])], passos: passo ? [passo] : [] };
+      const novo = { ...m, papel: 'hermes', texto: m.papel === 'sistema' ? '' : m.texto, ferramentas: [...(m.ferramentas || [])], passos: passo ? [passo] : [] };
+      novo.blocos = m.live ? m.blocos || [] : blocosDeMensagem([], m);
       if (!m.live) novo.inicioTurno = donoEm;
       out.push(novo);
     }
@@ -62,37 +75,13 @@ export function juntarTurnos(list) {
   return out;
 }
 
-// Linha do tempo ao vivo: pensamentos vindos da sondagem de /passos + etapas de ferramenta do fluxo (SSE).
-// O fluxo é a fonte das ferramentas; as ferramentas da sondagem só entram se o fluxo não trouxe nenhuma
-// (ex.: reabriu o app no meio da resposta). Ordenado pelo tempo.
-export function linhaDoTempo(etapas, passos) {
-  const itens = [];
-  const sse = Array.isArray(etapas) ? etapas : [];
-  for (const e of sse) itens.push({ tipo: 'ferramenta', tool: e.tool, prev: e.prev || '', ini: num(e.ini), fim: num(e.fim), erro: !!e.erro, t: num(e.ini) ?? 0 });
-  for (const p of Array.isArray(passos) ? passos : []) {
-    const t = num(p.em) ?? 0;
-    if (p.pensamento) itens.push({ tipo: 'pensamento', texto: p.pensamento, t: t - 1 }); // o pensamento vem antes da ferramenta da mesma etapa
-    if (!sse.length) for (const f of p.ferramentas || []) itens.push({ tipo: 'ferramenta', tool: f, prev: '', ini: t, fim: t, erro: false, t });
-  }
-  return itens.sort((a, b) => a.t - b.t);
-}
-
 // Texto do resumo recolhido: "Pensou por 42 s · 5 etapas" / "Pensamento e etapas"
-export function resumoPassos(passos, duracaoMs) {
+export function resumoPassos(passos, duracaoMs, blocos) {
   const lista = Array.isArray(passos) ? passos : [];
-  const etapas = lista.reduce((n, p) => n + ((p.ferramentas && p.ferramentas.length) || 0), 0);
+  // o mesmo número que a linha do tempo mostra: a lista de tarefas e os subagentes não são etapas
+  const etapas = blocos ? blocos.filter(b => b.t === 'etapa').length : lista.reduce((n, p) => n + ((p.ferramentas && p.ferramentas.length) || 0), 0);
   const pensou = lista.some(p => p.pensamento);
   const dur = num(duracaoMs) != null && duracaoMs > 0 ? fmtDuracao(duracaoMs) : '';
   const base = dur ? (pensou ? 'Pensou por ' : 'Trabalhou por ') + dur : (pensou ? 'Pensamento' : 'Etapas');
   return etapas ? `${base} · ${etapas} ${etapas === 1 ? 'etapa' : 'etapas'}` : base;
-}
-
-// O último trecho do pensamento, para a linha "pensando agora" (sem quebras, curto)
-export function ultimoPensamento(passos, max = 220) {
-  const lista = Array.isArray(passos) ? passos : [];
-  for (let i = lista.length - 1; i >= 0; i--) {
-    const t = String(lista[i].pensamento || '').replace(/\s+/g, ' ').trim();
-    if (t) return t.length > max ? '…' + t.slice(t.length - max + 1) : t;
-  }
-  return '';
 }

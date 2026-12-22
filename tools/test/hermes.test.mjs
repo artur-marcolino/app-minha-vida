@@ -20,12 +20,13 @@ function fakeDb() {
           if (s.startsWith('SELECT expires FROM sessions')) return t.sessions.get(a[0]) || null;
           if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv WHERE id')) return t.conv.get(a[0]) || null;
           if (s.startsWith('SELECT run_id, conv_id FROM hermes_runs')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND fim IS NULL')) return [...t.runs.values()].find(r => r.conv_id === a[0] && r.fim == null) || null;
           if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_modelos'")) return t.kv.get('hermes_modelos') || null;
           if (s.startsWith("SELECT v FROM kv WHERE k = 'hermes_pref'")) return t.kv.get('hermes_pref') || null;
           if (s.startsWith('SELECT modelo FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
-          if (s.startsWith('SELECT created FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT created, texto FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
           if (s.startsWith('SELECT fim, escolha_claim, escolha_ate FROM hermes_runs WHERE run_id')) {
             const row = t.runs.get(a[0]);
             return row && row.conv_id === a[1]
@@ -67,6 +68,7 @@ function fakeDb() {
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
+          else if (s.startsWith('UPDATE hermes_conv SET continuou')) { const c = t.conv.get(a[1]); if (!c || c.continuou === a[0]) return { meta: { changes: 0 } }; c.continuou = a[0]; }
           else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], modelo: a[5] ?? null, modo: a[6] ?? 'smart', fim: null, escolha_claim: null, escolha_ate: null });
           else if (s.startsWith('UPDATE hermes_runs SET uso = ?')) { const row = t.runs.get(a[1]); if (row && (!s.includes('uso IS NULL') || row.uso == null)) row.uso = a[0]; }
           else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) { const row = t.runs.get(a[2]); if (row && row.fim == null) Object.assign(row, { status: a[0], fim: a[1] }); }
@@ -130,8 +132,8 @@ function fakeHermes({ offline = false } = {}) {
   const modelos = { atual: MODELOS_HERMES };
   const runPend = {}; // run_id -> pending_controls (Hermes com session authority)
   let n = 0;
-  return {
-    calls, runStatus, runPend, modelos,
+  const api = {
+    calls, runStatus, runPend, modelos, mensagens: null,
     async fetch(u, init = {}) {
       const url = new URL(u), p = url.pathname, m = init.method || 'GET';
       calls.push({ p, m, auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null, lastId: new Headers(init.headers).get('last-event-id') });
@@ -143,6 +145,8 @@ function fakeHermes({ offline = false } = {}) {
       if (p === '/v1/runs' && m === 'POST') { const id = 'run_0123456789abcd' + String(n++).padStart(2, '0'); runStatus[id] = n === 1 ? 'running' : 'queued'; return j({ run_id: id, status: 'started' }, 202); }
       const rs = p.match(/^\/v1\/runs\/(run_[a-z0-9]+)$/);
       if (rs && m === 'GET') return runStatus[rs[1]] ? j({ run_id: rs[1], status: runStatus[rs[1]], ...(runStatus[rs[1]] === 'completed' ? { usage: { input_tokens: 41000, output_tokens: 200, cache_read_tokens: 30000 } } : {}), ...(runPend[rs[1]] ? { pending_controls: runPend[rs[1]], execution_generation: 2 } : {}) }) : j({}, 404);
+      if (p.endsWith('/messages') && api.mensagens) return j({ data: api.mensagens });
+      if (p.endsWith('/steer')) return runStatus[p.split('/')[3]] === 'running' ? j({ accepted: true }) : j({ error: { code: 'run_not_steerable' } }, 409);
       if (p.endsWith('/messages')) return j({ data: [
         { id: 1, role: 'user', content: 'oi' },
         { id: 2, role: 'assistant', content: '', reasoning: 'segredo interno', tool_calls: [{ function: { name: 'terminal', arguments: '{"command":"cat senha.txt"}' } }] },
@@ -163,6 +167,7 @@ function fakeHermes({ offline = false } = {}) {
       return j({}, 404);
     },
   };
+  return api;
 }
 
 const ORIGIN = 'https://app.test';
@@ -298,21 +303,21 @@ test('limite de mensagens por minuto', async () => {
   assert.equal(r.status, 429);
 });
 
-test('histórico mostra o pensamento do modelo, mas não argumentos nem saídas de ferramentas', () => {
+test('histórico mostra pensamento, comando e começo do resultado, sem segredos', () => {
   const m = limparMensagens([
     { id: 1, role: 'user', content: 'oi' },
-    { id: 2, role: 'assistant', content: '', reasoning: 'Vou olhar a agenda primeiro.', tool_calls: [{ function: { name: 'terminal', arguments: 'cat senha' } }] },
-    { id: 3, role: 'tool', content: 'senha123' },
+    { id: 2, role: 'assistant', content: '', reasoning: 'Vou olhar a agenda primeiro.', tool_calls: [{ id: 'c1', function: { name: 'terminal', arguments: '{"command":"cat config"}' } }] },
+    { id: 3, role: 'tool', tool_call_id: 'c1', content: '{"output":"token=abc123def456","exit_code":0}' },
     { id: 4, role: 'assistant', content: 'Olá!' },
     { id: 5, role: 'assistant', content: '', reasoning_content: 'só pensei' },
   ]);
   assert.equal(m.length, 4);
   assert.deepEqual(m[1].ferramentas, ['terminal']);
   assert.equal(m[1].pensamento, 'Vou olhar a agenda primeiro.');
+  assert.equal(m[1].chamadas[0].comando, 'cat config');
+  assert.equal(m[1].chamadas[0].saida, 'token=***');
   assert.equal(m[2].pensamento, undefined);
   assert.equal(m[3].pensamento, 'só pensei');
-  const s = JSON.stringify(m);
-  assert.ok(!s.includes('senha') && !s.includes('cat '));
 });
 
 test('custo equivalente na API: preço por modelo, cache mais barato, padrão do computador', () => {
@@ -380,7 +385,7 @@ test('conversa guarda o uso ao terminar e devolve o custo no histórico; passos 
   const st = await (await go('/api/hermes/execucoes/' + e.run_id)).json();
   assert.equal(st.custo.usd, resp.custo.usd);
   const p = await (await go('/api/hermes/execucoes/' + e.run_id + '/passos')).json();
-  assert.ok(Array.isArray(p.passos));
+  assert.ok(Array.isArray(p.mensagens));
 });
 
 test('uso: só com o token do agente, e o app lê depois', async () => {
@@ -592,4 +597,45 @@ test('fakeDb: aprovação serializa claim concorrente com 409, libera no finally
   const ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
   assert.equal(ex.length, 1);
   assert.equal(ex[0].modo, 'smart');
+});
+
+test('orientar: manda para a execução em andamento e avisa quando ela não aceita mais', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const { run_id } = await (await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) })).json();
+  const orientar = texto => go('/api/hermes/execucoes/' + run_id + '/orientar', { method: 'POST', body: JSON.stringify({ texto }) });
+  assert.equal((await orientar('em maiúsculas')).status, 200);
+  assert.deepEqual(HERMES.calls.at(-1).body, { input: 'em maiúsculas' });
+  assert.ok(HERMES.calls.at(-1).p.endsWith('/steer'));
+  assert.equal((await orientar('  ')).status, 400);
+  HERMES.runStatus[run_id] = 'completed';
+  assert.equal((await orientar('tarde demais')).status, 409);
+});
+
+test('subagentes: espera todos e continua uma vez só, sem parecer mensagem do dono', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  const agora = Date.now() / 1000;
+  const envio = [
+    { id: 1, role: 'user', content: 'delegue', timestamp: agora - 9 },
+    { id: 2, role: 'assistant', content: '', tool_calls: [{ id: 't1', function: { name: 'delegate_task', arguments: '{"tasks":[{"goal":"A"}]}' } }], timestamp: agora - 8 },
+    { id: 3, role: 'tool', tool_call_id: 't1', content: '{"status":"dispatched","delegation_id":"deleg_a1","goals":["A"]}', timestamp: agora - 7 },
+    { id: 4, role: 'assistant', content: 'Deleguei.', timestamp: agora - 6 },
+  ];
+  HERMES.mensagens = envio;
+  const ver = async () => (await go('/api/hermes/conversas/' + c.id + '/subagentes')).json();
+  assert.deepEqual(await ver(), { abertas: ['deleg_a1'], run_id: null });
+  HERMES.mensagens = [...envio, { id: 5, role: 'user', display_kind: 'async_delegation_complete', timestamp: agora - 5,
+    content: '[ASYNC DELEGATION BATCH COMPLETE — deleg_a1]\n\n--- ✓ TASK 1/1: A  (status=completed, api_calls=1, 1s) ---\nfeito' }];
+  const j = await ver();
+  assert.match(j.run_id, /^run_/);
+  assert.match(HERMES.calls.findLast(x => x.p === '/v1/runs').body.input, /^\[\[app\]\]/);
+  const { execucoes } = await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json();
+  assert.equal(execucoes[0].interno, true);
+  assert.equal(execucoes[0].texto, '');
+  HERMES.runStatus[j.run_id] = 'completed';
+  await go('/api/hermes/conversas/' + c.id + '/execucoes');
+  assert.equal((await ver()).run_id, null);
 });

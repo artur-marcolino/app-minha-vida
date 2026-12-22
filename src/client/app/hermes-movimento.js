@@ -1,28 +1,4 @@
-// Só rótulos conhecidos chegam à interface. Nunca mostramos argumentos ou saídas.
-const atividades = [
-  [/minha_vida\.py["']?\s+agenda-criar\b/i, 'Agendando compromisso', 'Agendou o compromisso'],
-  [/minha_vida\.py["']?\s+agenda\b/i, 'Consultando a agenda', 'Consultou a agenda'],
-  [/arquivo transcrever\b/i, 'Transcrevendo áudio', 'Transcreveu o áudio'],
-  [/arquivo enviar\b/i, 'Enviando arquivo', 'Enviou o arquivo'],
-  [/arquivo baixar\b/i, 'Abrindo anexo', 'Abriu o anexo'],
-  [/\blistar tasks\b/i, 'Conferindo tarefas', 'Conferiu as tarefas'],
-  [/\blistar notes\b/i, 'Lendo notas', 'Leu as notas'],
-  [/\blistar (tx|bills)\b/i, 'Conferindo finanças', 'Conferiu as finanças'],
-  [/\bcriar tasks\b/i, 'Criando tarefa', 'Criou uma tarefa'],
-  [/\bcriar notes\b/i, 'Salvando nota', 'Salvou uma nota'],
-  [/\b(?:npm (?:run )?test|pytest|node --test)\b/, 'Testando alterações', 'Testou as alterações'],
-  [/\bnpm run build\b/, 'Preparando o app', 'Preparou o app'],
-  [/\bgit (status|diff|log)\b/, 'Conferindo mudanças', 'Conferiu as mudanças'],
-  [/\bff(?:mpeg|probe)\b/, 'Analisando mídia', 'Analisou a mídia'],
-];
-export function atividade(tool, previa) {
-  if (!['terminal','bash','shell','execute_code'].includes(tool)) return '';
-  return atividades.find(([re]) => re.test(String(previa || '')))?.[1] || '';
-}
-export function atividadeFeita(rotulo) {
-  return atividades.find(([, nome]) => nome === rotulo)?.[2];
-}
-
+// Movimento do chat: envio da mensagem, texto que chega aos poucos e teclado do celular.
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 const curva = 'cubic-bezier(.2,.75,.25,1)';
 export function enviarBolha(id, origem) {

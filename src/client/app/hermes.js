@@ -1,8 +1,10 @@
 // Minha Vida · Hermes (agente de IA no computador do dono e painel de uso dos planos).
 import '../styles/legado/chat-fixes.css';
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
-import { juntarTurnos, fmtCusto, fmtTokens, linhaDoTempo, resumoPassos } from './hermes-pensamento.js';
-import { atividade, atividadeFeita, ajustarTeclado, enviarBolha, revelarTexto, instalarTeclado } from './hermes-movimento.js';
+import { juntarTurnos, fmtCusto, fmtTokens, resumoPassos } from './hermes-pensamento.js';
+import { aplicarEvento, blocosDeMensagem, fundir, fazendoAgora, subsAbertos, textoDosBlocos } from './hermes-blocos.js';
+import { linhaHTML, atualizarLinha, detalheClicado, mostrarTodas } from './hermes-linha.js';
+import { ajustarTeclado, enviarBolha, instalarTeclado } from './hermes-movimento.js';
 import { MV } from '../api.js';
 import { $, daysTo, esc, norm, pad, pl, reduce, SEM, today, ym } from './base.js';
 import { ic, marca, S } from './identidade.js';
@@ -108,27 +110,27 @@ const SUGESTOES = [
 ];
 
 const FERRAMENTAS = {
-  terminal: { nome: 'computador', fazendo: 'Trabalhando no computador', feito: 'Trabalhou no computador' },
-  skill_view: { nome: 'guia', fazendo: 'Consultando instruções', feito: 'Consultou instruções' },
-  browser_cdp: { nome: 'página', fazendo: 'Conferindo a página', feito: 'Conferiu a página' },
-  read_file: { nome: 'leitura de arquivo', fazendo: 'Lendo arquivo', feito: 'Leu um arquivo' },
-  write_file: { nome: 'escrita de arquivo', fazendo: 'Escrevendo arquivo', feito: 'Escreveu um arquivo' },
-  edit_file: { nome: 'edição de arquivo', fazendo: 'Editando arquivo', feito: 'Editou um arquivo' },
-  patch: { nome: 'edição de arquivo', fazendo: 'Editando arquivo', feito: 'Editou um arquivo' },
-  search_files: { nome: 'busca em arquivos', fazendo: 'Buscando em arquivos', feito: 'Buscou em arquivos' },
-  list_files: { nome: 'arquivos', fazendo: 'Listando arquivos', feito: 'Listou arquivos' },
-  browser_exec: { nome: 'navegador', fazendo: 'Usando navegador', feito: 'Usou o navegador' },
-  browser_navigate: { nome: 'navegador', fazendo: 'Abrindo página no navegador', feito: 'Abriu uma página' },
-  browser_snapshot: { nome: 'navegador', fazendo: 'Lendo página no navegador', feito: 'Leu uma página' },
-  browser_click: { nome: 'navegador', fazendo: 'Interagindo no navegador', feito: 'Interagiu no navegador' },
-  web_search: { nome: 'pesquisa', fazendo: 'Pesquisando na web', feito: 'Pesquisou na web' },
-  web_extract: { nome: 'leitura de página', fazendo: 'Lendo página', feito: 'Leu uma página' },
-  fetch: { nome: 'web', fazendo: 'Consultando endereço', feito: 'Consultou um endereço' },
-  memory: { nome: 'memória', fazendo: 'Consultando memória', feito: 'Consultou a memória' },
-  execute_code: { nome: 'análise', fazendo: 'Processando dados', feito: 'Processou os dados' },
-  delegate_task: { nome: 'subagente', fazendo: 'Delegando tarefa', feito: 'Delegou uma tarefa' },
-  schedule_cronjob: { nome: 'agendamento', fazendo: 'Agendando tarefa', feito: 'Agendou uma tarefa' },
-  vision_analyze: { nome: 'imagem', fazendo: 'Analisando imagem', feito: 'Analisou uma imagem' },
+  terminal: { nome: 'computador' },
+  skill_view: { nome: 'guia' },
+  browser_cdp: { nome: 'página' },
+  read_file: { nome: 'leitura de arquivo' },
+  write_file: { nome: 'escrita de arquivo' },
+  edit_file: { nome: 'edição de arquivo' },
+  patch: { nome: 'edição de arquivo' },
+  search_files: { nome: 'busca em arquivos' },
+  list_files: { nome: 'arquivos' },
+  browser_exec: { nome: 'navegador' },
+  browser_navigate: { nome: 'navegador' },
+  browser_snapshot: { nome: 'navegador' },
+  browser_click: { nome: 'navegador' },
+  web_search: { nome: 'pesquisa' },
+  web_extract: { nome: 'leitura de página' },
+  fetch: { nome: 'web' },
+  memory: { nome: 'memória' },
+  execute_code: { nome: 'análise' },
+  delegate_task: { nome: 'subagente' },
+  schedule_cronjob: { nome: 'agendamento' },
+  vision_analyze: { nome: 'imagem' },
 };
 
 const ACAO_TXT = {
@@ -190,6 +192,7 @@ const hm = {
   runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
+  vigias: {}, // { [convId]: temporizador } subagentes que continuam depois da resposta
   vozEnviada: {}, // execuções iniciadas por voz (lê a resposta em voz alta ao terminar)
   custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
   audioDur: {}, // { [fileId]: segundos } duração conhecida de cada áudio
@@ -412,8 +415,6 @@ function ferramenta(name) {
   return ['bash','shell'].includes(k) ? FERRAMENTAS.terminal : FERRAMENTAS[k];
 }
 function toolLabel(name) { return ferramenta(name)?.nome || 'apoio'; }
-function toolDone(name) { return ferramenta(name)?.feito || 'Concluiu uma etapa'; }
-function toolDoing(name) { return ferramenta(name)?.fazendo || 'Trabalhando no pedido'; }
 
 function fmtToolsMeta(list) {
   if (!Array.isArray(list) || !list.length) return null;
@@ -891,7 +892,7 @@ function pendingAttsHTML() {
 }
 
 // Ícone em pixel do botão rosa da barra de escrita: voz, enviar ou parar.
-const icPrim = k => k === 'stopsq' ? '<span class="hm-stop-sq"></span>' : k === 'onda' ? px('voice', 16) : px('left', 16, 'px-cima');
+const icPrim = k => k === 'onda' ? px('voice', 16) : px('left', 16, 'px-cima');
 
 function updateSendBtnState() {
   const btn = $('#hm-send-btn');
@@ -903,8 +904,7 @@ function updateSendBtnState() {
   const txt = inp ? inp.value.trim() : (hm.convId ? (hm.draftByConv[hm.convId] || '') : hmRascunhoEntrada()).trim();
   const run = hm.convId ? hm.runs[hm.convId] : null;
   const hasContent = !!(txt || hasReady || uploading);
-  const showStop = !!(run && !hasContent);
-  const showVoice = !showStop && !hasContent && vozSuportada();
+  const showVoice = !hasContent && vozSuportada();
   if (hint) {
     hint.hidden = !uploading;
     hint.textContent = hm.pendingAtts.some(a => ['up','prep'].includes(a.status) && a.tipo?.startsWith('audio/')) ? 'Enviando seu áudio…' : 'Enviando…';
@@ -915,18 +915,6 @@ function updateSendBtnState() {
   }
   if (!btn) return;
   const circ = btn.querySelector('.hm-send-circle');
-  if (showStop) {
-    btn.classList.add('is-stop');
-    btn.classList.remove('is-voice');
-    btn.dataset.act = 'hmstop';
-    btn.dataset.run = run.runId;
-    btn.disabled = !!run.stopping;
-    btn.title = run.stopping ? 'Parando…' : 'Parar resposta';
-    btn.setAttribute('aria-label', run.stopping ? 'Parando resposta' : 'Parar resposta');
-    if (circ) circ.innerHTML = icPrim('stopsq');
-    return;
-  }
-  btn.classList.remove('is-stop');
   delete btn.dataset.run;
   if (showVoice) {
     btn.classList.add('is-voice');
@@ -2172,7 +2160,7 @@ function atualizarConversa(wrap, box, html) {
   if (!campo || !outro) { trocar('.hm-foot'); return; }
   if (campo.value !== outro.value) campo.value = outro.value;
   for (const sel of ['#hm-fila-slot', '#hm-modo-slot', '#hm-att-bar', '.hm-barra-acoes']) trocar(sel);
-  patchApprovalsSlotDOM(hm.convId);
+  patchVivoDOM(hm.convId);
 }
 
 function patchChatDOM(opts = {}) {
@@ -2250,8 +2238,7 @@ function scrollMsgsBottom(force) {
 
 function patchLiveBubbleDOM(cid, msg) {
   if (route() !== 'hermes' || hm.convId !== cid) return;
-  const safeId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(msg.id) : String(msg.id).replace(/"/g, '\\"');
-  const el = document.querySelector(`.hm-msg[data-mid="${safeId}"]`);
+  const el = document.querySelector(`.hm-msg[data-mid="${CSS.escape(msg.id)}"]`);
   if (!el) { patchChatDOM(); return; }
   const box = $('#hm-msgs');
   const near = !box || estaNoFim(box);
@@ -2262,32 +2249,11 @@ function patchLiveBubbleDOM(cid, msg) {
   } else {
     el.removeAttribute('aria-busy');
   }
-  const curDet = el.querySelector('details.hm-pensou');
-  if (curDet) msg.pensouAberto = curDet.open;
-  const msgs = hm.msgsByConv[cid] || [];
-  const isLast = msg.id === lastBotMsgId(msgs);
-  const anterior = el.querySelector('.hm-mtxt')?.textContent || '';
-  const proximo = document.createElement('template');
-  proximo.innerHTML = msgBubbleInnerHTML(msg, cid, isLast);
-  const trabalho = el.querySelector('.hm-work');
-  const novo = proximo.content.querySelector('.hm-work');
-  // Não reiniciar o brilho, perder foco ou rolar a lista a cada trecho recebido.
-  if (trabalho && novo && trabalho.dataset.estado === novo.dataset.estado) {
-    const bolha = trabalho.parentElement;
-    while (trabalho.nextSibling) trabalho.nextSibling.remove();
-    while (novo.nextSibling) bolha.append(novo.nextSibling);
-  } else {
-    const lista = trabalho?.querySelector('.hm-passos');
-    const topo = lista?.scrollTop || 0;
-    const segue = !lista || lista.scrollHeight - topo - lista.clientHeight < 20;
-    const foco = curDet?.querySelector('summary') === document.activeElement;
-    el.replaceChildren(proximo.content);
-    const novaLista = novo?.querySelector('.hm-passos');
-    if (novaLista && msg.pensouAberto) novaLista.scrollTop = segue ? novaLista.scrollHeight : topo;
-    if (foco) novo?.querySelector('summary')?.focus({preventScroll:true});
-  }
-  if (msg.live && !anterior) revelarTexto(el.querySelector('.hm-mtxt'), anterior);
-  patchApprovalsSlotDOM(cid);
+  const linha = el.querySelector('.hm-linha');
+  // Cada bloco é trocado sozinho: o texto que já está na tela não pisca e o detalhe aberto continua aberto.
+  if (msg.live && linha) atualizarLinha(linha, msg, mdOptsFor(cid));
+  else el.innerHTML = msgBubbleInnerHTML(msg, cid, msg.id === lastBotMsgId(hm.msgsByConv[cid] || []));
+  patchVivoDOM(cid);
   if (near) scrollMsgsBottom(true);
   else {
     if (msg.live && msg.texto) hm.unreadBelow = true;
@@ -2303,12 +2269,21 @@ function preserveCurrentDraft() {
   else hmSetRascunhoEntrada(inp.value);
 }
 
+// App fechado com uma conversa aberta: volta para ela se a Rami ainda trabalha ou se faz pouco tempo.
+const VOLTA_DIRETO = 30 * 60e3;
+function retomarConversaAberta() {
+  const c = convById(readOpenConv());
+  if (!c || hm.convId || hm.openingTargetConv || hm.sending || hm.tela !== 'entrada' || route() !== 'hermes' || temRascunho(null)) return;
+  if (c.trabalhando || Date.now() - (c.atualizada || 0) < VOLTA_DIRETO) setTimeout(() => { if (!hm.convId && !hm.sending) hmOpenConv(c.id, true); }, 0);
+}
+
 export async function hmLoadConvs(silent) {
   if (hm.convsLoading && hm.convsPromise) return hm.convsPromise;
   hm.convsLoading = true;
   if (!silent) hm.convsErr = '';
   if (route() === 'hermes') patchSideDOM();
   const prevWorking = new Map(hm.convs.filter(c => c && c.trabalhando).map(c => [c.id, c.titulo || '']));
+  const primeiraVez = !hm.convsLoaded;
   hm.convsPromise = (async () => {
     try {
       const r = await hmReq('GET', '/api/hermes/conversas');
@@ -2329,6 +2304,7 @@ export async function hmLoadConvs(silent) {
         if (hm.tela === 'conversa') hm.tela = 'entrada';
         saveOpenConv(null);
       }
+      if (primeiraVez) retomarConversaAberta();
     } catch (e) {
       hm.convsErr = e.message || 'Não consegui carregar as conversas.';
     } finally {
@@ -2605,11 +2581,17 @@ function inicioDe(texto) {
 function semRespostaAtual(list, inicio) {
   const alvo = inicioDe(inicio);
   for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].papel !== 'dono') continue;
+    if (list[i].papel !== 'dono' || list[i].meio) continue;
     if (!alvo || inicioDe(list[i].texto).startsWith(alvo) || alvo.startsWith(inicioDe(list[i].texto))) return list.slice(0, i + 1);
     return list;
   }
   return list;
+}
+
+// O histórico até a mensagem que começou a execução ao vivo; o resto é ela que mostra.
+function antesDaExecucao(list, run) {
+  if (run.interno) return list.filter(m => !m.em || m.em < run.desde - 500);
+  return semRespostaAtual(list, run.inicio);
 }
 
 export async function hmLoadMessages(id, opts = {}) {
@@ -2624,16 +2606,16 @@ export async function hmLoadMessages(id, opts = {}) {
     const fetched = Array.isArray(r.mensagens) ? r.mensagens : [];
     const activeRun = hm.runs[id];
     let list = fetched.map((m, idx) => ({
+      ...m,
       id: m.id != null ? String(m.id) : `m-${idx}-${m.em || 0}`,
-      papel: m.papel === 'dono' ? 'dono' : 'hermes',
+      papel: m.papel === 'dono' || m.papel === 'sistema' ? m.papel : 'hermes',
       texto: typeof m.texto === 'string' ? m.texto : '',
       ferramentas: Array.isArray(m.ferramentas) ? m.ferramentas : [],
       em: m.em || null,
-
       custo: m.custo && typeof m.custo.usd === 'number' ? m.custo : null,
     }));
     // preserva a bolha ao vivo caso já exista uma resposta rodando para esta conversa
-    if (activeRun && activeRun.msg) list = semRespostaAtual(list, activeRun.inicio);
+    if (activeRun && activeRun.msg) list = antesDaExecucao(list, activeRun);
     list = juntarTurnos(list);
     if (activeRun && activeRun.msg) list.push(activeRun.msg);
     hm.msgsByConv[id] = list;
@@ -2663,7 +2645,32 @@ export async function hmLoadMessages(id, opts = {}) {
       patchSideDOM();
       patchChatDOM();
     }
+    vigiarSubagentes(id);
   }
+}
+
+// Subagentes continuam depois que a resposta termina, e o fluxo ao vivo já fechou: pergunta ao servidor até todos
+// entregarem. O servidor então continua a resposta sozinho, e ela volta a ser acompanhada ao vivo.
+const SUB_PRAZO = 3 * 3600e3;
+const subsDaConversa = cid => (hm.msgsByConv[cid] || []).flatMap(m => subsAbertos(m.blocos)).filter(b => Date.now() - b.ini < SUB_PRAZO);
+function vigiarSubagentes(cid) {
+  if (hm.vigias[cid] || hm.runs[cid]) return;
+  const lista = hm.msgsByConv[cid] || [];
+  const ult = lista[lista.length - 1];
+  const entregou = ult?.blocos?.length && ult.blocos[ult.blocos.length - 1].t === 'sub';
+  if (!subsDaConversa(cid).length && !entregou) return;
+  hm.vigias[cid] = setTimeout(async () => {
+    delete hm.vigias[cid];
+    if (document.hidden || hm.convId !== cid || hm.runs[cid]) return; // volta a olhar quando a conversa reabrir
+    const antes = new Set(subsDaConversa(cid).map(b => b.deleg));
+    try {
+      const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/subagentes');
+      if (r.run_id) { await hmLoadMessages(cid, { quiet: true }); hmCheckResume(cid); return; }
+      if (antes.size > (r.abertas || []).length) { await hmLoadMessages(cid, { quiet: true }); return; }
+      if (!antes.size) return; // já entregue e já continuado (ou o dono parou)
+    } catch { /* sem conexão: tenta de novo */ }
+    vigiarSubagentes(cid);
+  }, 3500);
 }
 
 export function hmOpenConvMenu(id) {
@@ -2825,10 +2832,11 @@ function finishRun(cid, botMsg, opts = {}) {
   const desde = run ? run.desde : Date.now();
   closeRun(cid, true);
   botMsg.live = false;
-  botMsg.approvals = [];
+  for (const a of botMsg.approvals) if (a.estado === 'pendente') a.estado = 'fechado';
 
   botMsg.reconectando = false;
-  if (opts.output && !botMsg.texto.trim()) botMsg.texto = opts.output;
+  if (opts.output && !botMsg.texto.trim()) { botMsg.texto = opts.output; botMsg.blocos.push({ t: 'texto', texto: opts.output }); }
+  for (const b of botMsg.blocos) if (b.t === 'etapa' && !b.fim) b.fim = Date.now();
   if (opts.erro) botMsg.erro = opts.erro;
   if (opts.aviso) botMsg.aviso = opts.aviso;
   if (opts.podeRepetir) botMsg.podeRepetir = true;
@@ -2862,11 +2870,11 @@ function finishRun(cid, botMsg, opts = {}) {
 // Acompanha uma resposta ao vivo. Se a conexão cair (celular em segundo plano, troca de rede, servidor
 // reiniciando), reconecta sozinho continuando do último evento recebido (?desde=), sem repetir texto.
 // Erro só aparece quando o Hermes disser que a execução falhou; conexão ruim vira "Reconectando…".
-function hmConnectRun(cid, runId, desde, botMsg, inicio) {
+function hmConnectRun(cid, runId, desde, botMsg, inicio, interno = false) {
   const atual = hm.runs[cid];
   if (atual && atual.runId === runId && !atual.fechado) return; // já acompanhando esta resposta
   closeRun(cid, false);
-  const run = { runId, es: null, desde, inicio: inicio || '', msg: botMsg, stopping: false, lastId: null, tentativas: 0, timer: null, fechado: false };
+  const run = { runId, es: null, desde, inicio: inicio || '', interno, msg: botMsg, stopping: false, lastId: null, tentativas: 0, timer: null, fechado: false };
   hm.runs[cid] = run;
   const vivo = () => hm.runs[cid] === run && !run.fechado;
   const marcarReconectando = on => {
@@ -2893,61 +2901,36 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     const ev = d.event || forcedName;
     if (!ev) return;
 
-    if (ev === 'message.delta') {
-      const delta = typeof d.delta === 'string' ? d.delta : (typeof d.text === 'string' ? d.text : '');
-      if (delta) {
-        const primeiro = !botMsg.texto;
-        botMsg.texto += delta;
-        if (primeiro) patchLiveBubbleDOM(cid, botMsg);
-        else if (!run.quadro) run.quadro = requestAnimationFrame(() => {
-          run.quadro = 0;
-          if (vivo()) patchLiveBubbleDOM(cid, botMsg);
-        });
+    if (['message.delta', 'message.interim', 'reasoning.available', 'tool.started', 'tool.completed', 'tool.failed'].includes(ev)) {
+      const mudou = aplicarEvento(botMsg.blocos, ev, d);
+      if (ev.startsWith('tool.')) {
+        const tool = String(d.tool || d.name || '').trim();
+        if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
+        if (ev !== 'tool.started' && hm.vozEnviada[runId]) hmLoadFiles(cid);
+        detalhar(400);
       }
-      return;
-    }
-    if (ev === 'tool.started') {
-      const tool = String(d.tool || d.name || '').trim();
-      const rotulo = atividade(tool, d.preview);
-      if (tool && !botMsg.ferramentas.includes(tool)) botMsg.ferramentas.push(tool);
-      const ts = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now();
-      botMsg.etapas.push({ tool: tool || 'ferramenta', rotulo, ini: ts, fim: 0, erro: false });
-
-      // texto antes de uma ferramenta e texto depois dela ficam em parágrafos separados
-      if (botMsg.texto && !/\n\n$/.test(botMsg.texto)) botMsg.texto = botMsg.texto.replace(/\s*$/, '') + '\n\n';
-      patchLiveBubbleDOM(cid, botMsg);
-      return;
-    }
-    if (ev === 'tool.completed' || ev === 'tool.failed') {
-      const nome = d.tool || d.name;
-      const aberta = botMsg.etapas.find(e => !e.fim && (!nome || e.tool === nome));
-      if (aberta) { aberta.fim = Number(d.timestamp) > 0 ? Math.round(Number(d.timestamp) * 1000) : Date.now(); aberta.erro = ev === 'tool.failed'; }
-      if (hm.vozEnviada[runId]) hmLoadFiles(cid);
-
-      patchLiveBubbleDOM(cid, botMsg);
+      if (!mudou) return;
+      botMsg.texto = textoDosBlocos(botMsg.blocos);
+      // o texto chega aos pedaços: no máximo um desenho por quadro
+      if (ev !== 'message.delta') patchLiveBubbleDOM(cid, botMsg);
+      else if (!run.quadro) run.quadro = requestAnimationFrame(() => {
+        run.quadro = 0;
+        if (vivo()) patchLiveBubbleDOM(cid, botMsg);
+      });
       return;
     }
     if (['approval.resolved', 'approval.expired', 'approval.responded'].includes(ev)) {
       const id = String(d.request_id ?? d.prompt_id ?? d.id ?? '');
-      const pedido = botMsg.approvals.find(a => a.request_id === id);
-      if (pedido) { pedido.state = 'closed'; patchLiveBubbleDOM(cid, botMsg); }
+      const pedido = botMsg.approvals.find(a => a.id === id && a.estado === 'pendente');
+      if (pedido) {
+        pedido.estado = d.choice === 'deny' ? 'negado' : d.choice ? 'aprovado' : 'fechado';
+        patchLiveBubbleDOM(cid, botMsg);
+      }
       return;
     }
     if (ev === 'approval.request') {
-      const reqId = String(d.request_id ?? d.prompt_id ?? d.id ?? ('req-' + botMsg.approvals.length));
-      if (!botMsg.approvals.some(a => a.request_id === reqId)) {
-        botMsg.approvals.push({
-          request_id: reqId,
-          run_id: runId,
-          command: String(d.command || d.cmd || ''),
-          description: String(d.description || d.desc || ''),
-          state: 'pending',
-          busy: false,
-          err: '',
-        });
-        buzz(10);
-        patchLiveBubbleDOM(cid, botMsg);
-      }
+      const id = String(d.request_id ?? d.prompt_id ?? d.id ?? ('req-' + botMsg.approvals.length));
+      novoPedido(cid, botMsg, runId, { id, comando: d.command || d.cmd, motivo: d.description || d.desc });
       return;
     }
     if (ev === 'run.completed') {
@@ -2966,6 +2949,29 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
       finishRun(cid, botMsg, { erro: String(d.message || 'O Hermes foi reiniciado no meio da resposta.'), podeRepetir: true });
     }
   };
+
+  // Resultado das ferramentas, lista de tarefas, subagentes e raciocínio não vêm no fluxo: o Hermes grava no histórico.
+  // Uma busca por rajada de eventos, nunca duas ao mesmo tempo.
+  let buscaT = null, buscando = false;
+  const detalhar = atraso => {
+    if (buscaT || !vivo()) return;
+    buscaT = setTimeout(async () => {
+      buscaT = null;
+      if (!vivo()) return;
+      if (buscando) { detalhar(600); return; }
+      buscando = true;
+      try {
+        const r = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId) + '/passos');
+        if (!vivo()) return;
+        const gravados = (r.mensagens || []).reduce((b, m) => blocosDeMensagem(b, m), []);
+        botMsg.blocos = fundir(gravados, botMsg.blocos);
+        botMsg.texto = textoDosBlocos(botMsg.blocos);
+        patchLiveBubbleDOM(cid, botMsg);
+      } catch { /* o detalhe chega na próxima etapa ou no fim */ }
+      finally { buscando = false; }
+    }, atraso);
+  };
+  run.detalhar = detalhar;
 
   // Conexão caiu de vez: pergunta ao servidor como está a execução e decide.
   const verificar = async () => {
@@ -3025,7 +3031,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     try { es = new EventSource(url); } catch { agendar(); return; }
     run.es = es;
     es.onmessage = e => handle(e, null);
-    for (const name of ['message.delta', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'approval.resolved', 'approval.expired', 'approval.responded', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
+    for (const name of ['message.delta', 'message.interim', 'reasoning.available', 'tool.started', 'tool.completed', 'tool.failed', 'approval.request', 'approval.resolved', 'approval.expired', 'approval.responded', 'run.completed', 'run.failed', 'run.cancelled', 'run.interrupted']) {
       es.addEventListener(name, e => handle(e, name));
     }
     es.onopen = () => { if (vivo() && botMsg.reconectando) marcarReconectando(false); };
@@ -3037,8 +3043,18 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio) {
     };
   };
   abrir();
+  // reaberto no meio: o que já aconteceu vem do histórico, mesmo que o fluxo não repita desde o começo
+  if (Date.now() - desde > 3000) detalhar(0);
+}
 
-  // As etapas chegam pelo fluxo de eventos, inclusive na retomada.
+function novoPedido(cid, botMsg, runId, { id, comando, motivo }) {
+  if (botMsg.approvals.some(a => a.id === id)) return;
+  const pedido = { t: 'aprovar', id, run_id: runId, comando: String(comando || ''), motivo: String(motivo || ''), estado: 'pendente', busy: false, err: '' };
+  botMsg.approvals.push(pedido);
+  botMsg.blocos.push(pedido);
+  buzz(10);
+  patchLiveBubbleDOM(cid, botMsg);
+  if (hm.convId === cid && route() === 'hermes') scrollMsgsBottom(true);
 }
 
 // Pergunta ao servidor o que está rodando e o que está na fila nesta conversa. Funciona depois de fechar e abrir
@@ -3068,7 +3084,9 @@ async function hmCheckResume(cid) {
         marcarRunModo(cid, ativa.run_id, 'yolo');
       }
       botMsg.desde = ativa.criado || Date.now();
-      let msgs = semRespostaAtual(hm.msgsByConv[cid] || [], textoDono);
+      const interno = !!ativa.interno;
+      let msgs = (hm.msgsByConv[cid] || []).filter(m => !m.live);
+      if (!interno) msgs = semRespostaAtual(msgs, textoDono);
       // a mensagem que estava na fila ainda pode não estar no histórico do Hermes: mostra até ele gravar
       const ultDono = [...msgs].reverse().find(m => m.papel === 'dono');
       const alvo = inicioDe(textoDono);
@@ -3076,8 +3094,10 @@ async function hmCheckResume(cid) {
         msgs = [...msgs, { id: 'u-' + ativa.run_id, papel: 'dono', texto: textoDono, ferramentas: [], em: ativa.criado || Date.now() }];
       }
       hm.msgsByConv[cid] = [...msgs, botMsg];
-      hmConnectRun(cid, ativa.run_id, ativa.criado || Date.now(), botMsg, textoDono);
+      hmConnectRun(cid, ativa.run_id, ativa.criado || Date.now(), botMsg, textoDono, interno);
     }
+    // pedido de aprovação feito enquanto o app estava fechado
+    if (ativa?.status === 'waiting_for_approval') atualizarPedidos(cid, hm.runs[cid]);
     if (route() === 'hermes') {
       patchSideDOM();
       if (hm.convId === cid && (novaAtiva || locais.length || hm.fila[cid].length)) patchChatDOM();
@@ -3146,32 +3166,46 @@ setInterval(() => {
   document.querySelectorAll('[data-hm-desde]').forEach(el => { el.textContent = fmtDur(Date.now() - Number(el.dataset.hmDesde)); });
 }, 1000);
 
-// Bloco "Trabalhando" de uma resposta ao vivo: tempo, etapas (ferramentas) e botão Parar
-function trabalhoHTML(m) {
-  const run = Object.values(hm.runs).find(r => r.msg === m);
-  const etapas = m.etapas || [];
-  const atual = etapas.findLast(e => !e.fim);
-  const agora = run?.stopping ? 'Parando' : m.reconectando ? 'Reconectando'
-    : m.approvals?.some(a => a.state === 'pending') ? 'Aguardando sua aprovação'
-    : atual ? atual.rotulo || toolDoing(atual.tool)
-    : m.texto && !m.texto.endsWith('\n\n') ? 'Escrevendo'
-    : run && hm.vozEnviada[run.runId] && !etapas.length ? 'Transcrevendo áudio' : 'Pensando';
-  const estado = [agora, etapas.length, etapas.filter(e => !e.fim).length, run?.runId].join(':');
-  const titulo = `<span class="hm-brilho" role="status">${esc(agora)}</span>`;
-  return `<div class="hm-work hm-atividade" data-estado="${esc(estado)}">
-    <svg class="hm-astros" viewBox="0 0 32 28" aria-hidden="true">
-      <path d="M6 10Q7 15 11 16Q7 17 6 22Q5 17 1 16Q5 15 6 10Z"/>
-      <path d="M16 1Q17 10 24 11Q17 12 16 21Q15 12 8 11Q15 10 16 1Z"/>
-      <path d="M26 10Q27 15 31 16Q27 17 26 22Q25 17 21 16Q25 15 26 10Z"/>
-    </svg>
-    ${etapas.length ? `<details class="hm-pensou vivo"${m.pensouAberto ? ' open' : ''}>
-      <summary data-act="hmpensou" data-mid="${esc(m.id)}">${titulo}<span class="hm-pensou-chev" aria-hidden="true">${ic('right')}</span></summary>
-      ${passosListaHTML(etapas)}
-    </details>` : titulo}
-      ${m.modo === 'yolo' ? '<span class="ec-live-yolo">YOLO</span>' : ''}
-      <span class="hm-work-t" data-hm-desde="${Number(m.desde) || Date.now()}">${fmtDur(Date.now() - (Number(m.desde) || Date.now()))}</span>
-      ${run ? `<button type="button" class="hm-work-stop" data-act="hmstop" data-run="${esc(run.runId)}" aria-label="${run.stopping ? 'Parando resposta' : 'Parar resposta'}" title="${run.stopping ? 'Parando…' : 'Parar'}"${run.stopping ? ' disabled' : ''}><span class="hm-stop-ring" aria-hidden="true">${vozSvg('stopsq')}</span></button>` : ''}
-  </div>`;
+// Faixa fixa acima da caixa de mensagem: o que está rodando, há quanto tempo e o botão de parar, sempre à vista.
+function vivoHTML(cid) {
+  const run = cid && hm.runs[cid];
+  const subs = cid ? subsDaConversa(cid) : [];
+  if (!run && !subs.length) return '';
+  const m = run?.msg;
+  const espera = !!m?.approvals.some(a => a.estado === 'pendente');
+  const agora = !run ? (subs.length === 1 ? 'Um subagente trabalhando' : `${subs.length} subagentes trabalhando`)
+    : run.stopping ? 'Parando' : m.reconectando ? 'Reconectando' : espera ? 'Esperando você aprovar'
+    : hm.vozEnviada[run.runId] && !m.blocos.length ? 'Ouvindo o áudio' : fazendoAgora(m.blocos);
+  const desde = run ? Number(m.desde) || Date.now() : Math.min(...subs.map(b => b.ini));
+  const quando = run && !run.stopping && temRascunho(cid) ? `<div class="hm-quando" role="group" aria-label="Quando enviar">
+      <span class="hm-quando-r">Enviar</span>
+      ${[['agora', 'Agora', 'Orienta o que a Rami está fazendo'], ['depois', 'Na fila', 'Espera esta resposta terminar']].map(([v, r, dica]) => `<button type="button" class="btn${envioNoMeio() === v ? ' on' : ''}" data-act="hmquando" data-v="${v}" aria-pressed="${envioNoMeio() === v}" title="${dica}">${r}</button>`).join('')}
+    </div>` : '';
+  return `<div class="hm-vivo${espera ? ' espera' : ''}">
+    ${rami(espera ? 'neutra' : 'pensando', 32, 'hm-vivo-rami')}
+    <span class="hm-vivo-tx"><span class="hm-vivo-ag" role="status">${esc(agora)}</span>${m?.modo === 'yolo' ? ' <span class="ec-live-yolo">YOLO</span>' : ''}</span>
+    <span class="hm-vivo-t" data-hm-desde="${desde}">${fmtDur(Date.now() - desde)}</span>
+    ${run ? `<button type="button" class="btn hm-vivo-parar" data-act="hmstop" data-run="${esc(run.runId)}"${run.stopping ? ' disabled' : ''}>${run.stopping ? 'Parando' : 'Parar'}</button>` : ''}
+  </div>${quando}`;
+}
+const temRascunho = cid => !!($('#hm-input')?.value ?? (cid ? hm.draftByConv[cid] : hmRascunhoEntrada()) ?? '').trim();
+const envioNoMeio = () => { try { return localStorage.getItem('mv.hermes.noMeio') === 'depois' ? 'depois' : 'agora'; } catch { return 'agora'; } };
+ACOES.hmquando = b => { try { localStorage.setItem('mv.hermes.noMeio', b.dataset.v); } catch {} patchVivoDOM(hm.convId); $('#hm-input')?.focus(); };
+function patchVivoDOM(cid) {
+  const el = $('#hm-vivo-slot');
+  if (!el || cid !== hm.convId) return;
+  const novo = document.createElement('template');
+  novo.innerHTML = vivoHTML(cid);
+  const velho = el.firstElementChild, faixa = novo.content.firstElementChild;
+  // só o texto muda a cada etapa: trocar a faixa inteira roubaria o foco do botão de parar
+  if (velho && faixa && velho.className === faixa.className && el.children.length === novo.content.children.length && el.children.length === 1
+    && velho.querySelector('.hm-vivo-parar')?.outerHTML === faixa.querySelector('.hm-vivo-parar')?.outerHTML) {
+    const a = velho.querySelector('.hm-vivo-tx'), b = faixa.querySelector('.hm-vivo-tx');
+    if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML;
+    velho.querySelector('.hm-vivo-t').dataset.hmDesde = faixa.querySelector('.hm-vivo-t').dataset.hmDesde;
+    return;
+  }
+  el.replaceChildren(novo.content);
 }
 
 function novaBolhaAoVivo(runId) {
@@ -3188,7 +3222,7 @@ function novaBolhaAoVivo(runId) {
     erro: '',
     aviso: '',
     reconectando: false,
-    etapas: [],
+    blocos: [],
     passos: [],
     desde: Date.now(),
   };
@@ -3339,6 +3373,21 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     // com uma resposta em andamento, a mensagem vai para a fila do Hermes (ele responde quando terminar a atual)
     const ocupado = !!hm.runs[cid] || (hm.fila[cid] || []).length > 0;
     const desde = Date.now();
+    const andando = hm.runs[cid];
+    if (andando && !andando.stopping && texto && !readyAtts.length && !extraIds.length && !opts.vozId && envioNoMeio() === 'agora') {
+      try {
+        await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(andando.runId) + '/orientar', { texto });
+        andando.msg.blocos.push({ t: 'voce', texto });
+        if (overrideText == null || lerRascunho(cid) === raw) { salvarRascunho(cid, ''); if (inp) { inp.value = ''; hmResizeInput(inp); } }
+        patchLiveBubbleDOM(cid, andando.msg);
+        if (hm.convId === cid) scrollMsgsBottom(true);
+        buzz(5);
+        return;
+      } catch (e) {
+        if (e.code !== 'nao_orientavel') { toast(e.message || 'Não consegui enviar a mensagem.'); return; }
+        // terminou nesse instante: segue como mensagem normal, na fila
+      }
+    }
     // Repetir uma mensagem anterior não deve consumir outro rascunho.
     if (overrideText == null || daEntrada || lerRascunho(cid) === raw) {
       hm.draftByConv[cid] = '';
@@ -3486,37 +3535,33 @@ export async function hmStop(runId) {
 
 // Reconcilia pedidos respondidos em outro dispositivo ou expirados sem evento SSE.
 async function atualizarPedidos(cid, run) {
-  const pendentes = run?.msg?.approvals?.filter(a => a.state === 'pending' && !a.busy);
-  if (!pendentes?.length || run.consultandoPedidos) return;
+  if (!run?.msg || run.consultandoPedidos) return;
   run.consultandoPedidos = true;
   try {
     const estado = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(run.runId));
     if (hm.runs[cid] !== run || !estado?.status) return;
     const aguardando = estado.status === 'waiting_for_approval';
+    const abertos = aguardando && Array.isArray(estado.controles) ? estado.controles : [];
     let mudou = false;
-    for (const pedido of pendentes) {
-      if (pedido.busy || pedido.state !== 'pending') continue;
-      if (aguardando && (!Array.isArray(estado.pedidos) || estado.pedidos.includes(pedido.request_id)
-        || (/^req-\d+$/.test(pedido.request_id) && estado.pedidos.length))) continue;
-      pedido.state = 'closed';
+    for (const p of run.msg.approvals) {
+      if (p.busy || p.estado !== 'pendente') continue;
+      if (aguardando && (!Array.isArray(estado.pedidos) || estado.pedidos.includes(p.id)
+        || (/^req-\d+$/.test(p.id) && estado.pedidos.length))) continue;
+      p.estado = 'fechado';
       mudou = true;
     }
     if (mudou) patchLiveBubbleDOM(cid, run.msg);
+    const provisorio = run.msg.approvals.some(p => p.estado === 'pendente' && /^req-\d+$/.test(p.id));
+    if (!provisorio) for (const c of abertos) novoPedido(cid, run.msg, run.runId, c);
   } catch { /* falha de rede não implica decisão */ }
   finally { run.consultandoPedidos = false; }
 }
 
 export async function hmRespondApproval(runId, reqId, escolha) {
   const cid = hm.convId;
-  const list = (cid && hm.msgsByConv[cid]) || [];
-  let targetMsg = null;
-  let appr = null;
-  for (const m of list) {
-    if (!Array.isArray(m.approvals)) continue;
-    const found = m.approvals.find(a => a.run_id === runId && a.request_id === reqId);
-    if (found) { targetMsg = m; appr = found; break; }
-  }
-  if (!appr || appr.busy || appr.state !== 'pending') return;
+  const targetMsg = ((cid && hm.msgsByConv[cid]) || []).find(m => m.approvals?.some(a => a.run_id === runId && a.id === reqId));
+  const appr = targetMsg?.approvals.find(a => a.run_id === runId && a.id === reqId);
+  if (!appr || appr.busy || appr.estado !== 'pendente') return;
   appr.busy = true;
   appr.err = '';
   patchLiveBubbleDOM(cid, targetMsg);
@@ -3525,21 +3570,21 @@ export async function hmRespondApproval(runId, reqId, escolha) {
       request_id: reqId,
       escolha,
     });
-    appr.state = escolha === 'once' ? 'once' : 'deny';
+    appr.estado = escolha === 'once' ? 'aprovado' : 'negado';
     appr.busy = false;
     buzz(6);
-    patchLiveBubbleDOM(cid, targetMsg);
   } catch (e) {
     appr.busy = false;
-    if (e.code === 'approval_not_pending') appr.state = 'closed';
+    if (e.code === 'approval_not_pending') appr.estado = 'fechado';
     appr.err = e.message || 'Não consegui enviar sua resposta.';
-    patchLiveBubbleDOM(cid, targetMsg);
     toast(appr.err);
   }
+  patchLiveBubbleDOM(cid, targetMsg);
 }
 
 export function hmInputChange(el) {
   if (!el) return;
+  const tinha = !!$('.hm-quando');
   if (hm.convId) salvarRascunho(hm.convId, el.value);
   else hmSetRascunhoEntrada(el.value);
   hmResizeInput(el);
@@ -3549,6 +3594,7 @@ export function hmInputChange(el) {
     syncBoxMetrics(box);
     updateScrollBtnDOM();
   }
+  if (hm.convId && hm.runs[hm.convId] && tinha !== temRascunho(hm.convId)) patchVivoDOM(hm.convId);
   updateSendBtnState();
 }
 
@@ -3726,68 +3772,6 @@ function convListHTML() {
     </section>`).join('');
 }
 
-function pendingApprovalsSig(cid) {
-  if (!cid) return '';
-  const msgs = hm.msgsByConv[cid] || [];
-  const parts = [];
-  for (const m of msgs) {
-    if (!Array.isArray(m.approvals)) continue;
-    for (const a of m.approvals) {
-      if (a && a.state === 'pending') {
-        parts.push(`${a.run_id || ''}\x1f${a.request_id || ''}\x1f${a.state}\x1f${a.busy ? 1 : 0}\x1f${a.err || ''}`);
-      }
-    }
-  }
-  return parts.length ? `${cid}\x1e${parts.join('\x1e')}` : '';
-}
-
-function pendingApprovalsBarHTML(cid, openKeys = null) {
-  if (!cid) return '';
-  const msgs = hm.msgsByConv[cid] || [];
-  const pend = [];
-  for (const m of msgs) {
-    if (!Array.isArray(m.approvals)) continue;
-    for (const a of m.approvals) {
-      if (a && a.state === 'pending') pend.push(a);
-    }
-  }
-  if (!pend.length) return '';
-  const permNome = modelChipParts().permNome;
-  return pend.map(a => {
-    const dis = a.busy ? ' disabled' : '';
-    const key = `${a.run_id || ''}:${a.request_id || ''}`;
-    const openAttr = openKeys && openKeys.has(key) ? ' open' : '';
-    return `<section class="win hm-aprovar" role="region" aria-label="Pedido de aprovação">
-      <div class="bar err"><span class="t1">APROVAR.DLG · ação sensível</span><span class="wb" aria-hidden="true"></span></div>
-      <div class="bd hm-aprovar-bd">
-        <p class="hm-aprovar-ttl">${px('bolt', 16)}<span>A Rami quer rodar um comando</span></p>
-        ${a.description ? `<p class="hm-aprovar-tx">${esc(a.description)}</p>` : ''}
-        ${a.command ? `<details class="hm-appr-det" data-appr-key="${esc(key)}"${openAttr}><summary>Ver comando</summary><pre class="hm-aprovar-cmd"><code>${esc(a.command)}</code></pre></details>` : ''}
-        ${a.err ? `<p class="hm-aprovar-erro" role="alert">${esc(a.err)}</p>` : ''}
-        <div class="rowx hm-aprovar-btns">
-          <button type="button" class="btn pri" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="once" aria-label="Permitir comando só desta vez"${dis}>Permitir</button>
-          <button type="button" class="btn" data-act="hmappr" data-run="${esc(a.run_id)}" data-req="${esc(a.request_id)}" data-choice="deny" aria-label="Negar comando"${dis}>Negar</button>
-        </div>
-      </div>
-      <div class="status">${px('lock', 16)}<span class="t1">Permissão: ${esc(permNome)}</span></div>
-    </section>`;
-  }).join('') + '<span class="ln wa hm-aprovar-ln" role="status">[AGUARDANDO APROVAÇÃO]</span>';
-}
-
-function patchApprovalsSlotDOM(cid) {
-  const apprSlot = $('#hm-appr-slot');
-  if (!apprSlot) return;
-  const sig = pendingApprovalsSig(cid);
-  if (apprSlot.dataset.sig === sig) return;
-  const openKeys = new Set();
-  apprSlot.querySelectorAll('details.hm-appr-det[data-appr-key]').forEach(det => {
-    if (det.open) openKeys.add(det.dataset.apprKey);
-  });
-  apprSlot.innerHTML = pendingApprovalsBarHTML(cid, openKeys);
-  apprSlot.dataset.sig = sig;
-}
-
-
 function mudancasHTML(list) {
   if (!Array.isArray(list) || !list.length) return '';
   return `<div class="hm-mods" aria-label="Alterações feitas pela Rami">
@@ -3798,36 +3782,12 @@ function mudancasHTML(list) {
   </div>`;
 }
 
-// Pensamento e etapas de uma resposta pronta: recolhido por padrão, como "Pensou por 42 s · 5 etapas".
-function passosListaHTML(itens) {
-  return `<ol class="hm-passos">${itens.map(i => {
-    const nome = i.erro ? `Falhou: ${i.rotulo || toolDoing(i.tool)}`
-      : i.fim ? atividadeFeita(i.rotulo) || toolDone(i.tool) : i.rotulo || toolDoing(i.tool);
-    return `<li class="hm-passo ferr ${i.fim ? (i.erro ? 'err' : 'ok') : 'run'}">
-      <span class="hm-passo-ic" aria-hidden="true">${i.fim ? hmSvg(i.erro ? 'x' : 'check') : ''}</span>
-      <span class="hm-passo-f">${esc(nome)}</span>
-      ${i.fim && i.ini && i.fim - i.ini >= 1000 ? `<span class="hm-passo-d">${esc(fmtDur(i.fim - i.ini))}</span>` : ''}
-    </li>`;
-  }).join('')}</ol>`;
-}
-
-export function hmTogglePensou(mid, btn) {
-  const cid = hm.convId;
-  const m = (hm.msgsByConv[cid] || []).find(x => String(x.id) === String(mid));
-  if (!m) return;
-  const det = btn && btn.closest('details.hm-pensou');
-  if (det) {
-    m.pensouAberto = !det.open;
-    return;
-  }
-  m.pensouAberto = !m.pensouAberto;
-  if (btn) {
-    btn.setAttribute('aria-expanded', m.pensouAberto ? 'true' : 'false');
-    btn.classList.toggle('open', m.pensouAberto);
-    const wrap = btn.closest('.hm-resp-foot') && btn.closest('.hm-resp-foot').querySelector('.hm-passos-wrap');
-    if (wrap) wrap.hidden = !m.pensouAberto;
-  }
-}
+ACOES.hmdet = b => detalheClicado(b);
+ACOES.hmmaisetapas = b => {
+  mostrarTodas(b.dataset.k);
+  const run = hm.runs[hm.convId];
+  if (run) patchLiveBubbleDOM(hm.convId, run.msg);
+};
 
 // Encontra a pergunta do dono imediatamente anterior a uma resposta da Estela (texto puro, sem marcadores de arquivo).
 function perguntaAnteriorDaResposta(cid, mid) {
@@ -3934,20 +3894,16 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
   const me = m.papel === 'dono';
   const live = !!m.live;
   const opts = mdOptsFor(cid || hm.convId);
-  const rendered = m.texto
-    ? (me ? renderPlainWithFiles(m.texto, opts) : renderMarkdown(m.texto, opts))
-    : '';
-  const body = rendered
-    ? `<div class="hm-mtxt">${rendered}</div>`
-    : '';
+  const body = me
+    ? (m.texto ? `<div class="hm-mtxt">${renderPlainWithFiles(m.texto, opts)}</div>` : '')
+    : `<div class="hm-linha">${linhaHTML(m, opts)}</div>`;
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
   const hasPerg = !me && !live && !!perguntaAnteriorDaResposta(cid || hm.convId, m.id);
-  const passosItens = !me && !live && m.passos && m.passos.length ? linhaDoTempo([], m.passos) : [];
-  const hasPensou = passosItens.length > 0;
+  const hasPensou = !me && !live && !!(m.passos && m.passos.length);
   const hasMenu = !me && !live && (hasCopy || hasPerg || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
   // "Trabalhou por 12 s · 2 etapas" vira a linha de sistema [TRABALHOU 12 S · 2 ETAPAS]
   const trabalhou = hasPensou || (!me && !live && m.duracao > 0)
-    ? `[${resumoPassos(m.passos, m.duracao).replace(' por ', ' ')}]`
+    ? `[${resumoPassos(m.passos, m.duracao, m.blocos).replace(' por ', ' ')}]`
     : '';
   const etq = (act, txt, rotulo, extra = '') => `<button type="button" class="tag cy hm-etq${extra}" data-act="${act}" data-mid="${esc(m.id)}" aria-label="${rotulo}" title="${rotulo}">${txt}</button>`;
   const ouvindo = lendo(m.id);
@@ -3955,21 +3911,15 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
     ? `<div class="hm-resp-foot">
         <div class="hm-trab-ln">
           ${trabalhou ? `<span class="hm-trab num">${esc(trabalhou)}</span>` : ''}
-          ${hasPensou
-            ? `<button type="button" class="tag cy hm-etq hm-pensou-btn${m.pensouAberto ? ' open' : ''}" data-act="hmpensou" data-mid="${esc(m.id)}" aria-expanded="${m.pensouAberto ? 'true' : 'false'}" aria-label="Ver as etapas desta resposta">etapas</button>`
-            : ''}
           ${isLastBot && hasCopy && leituraSuportada() ? etq('hmouvir', ouvindo ? 'parar' : 'ouvir', ouvindo ? 'Parar leitura' : 'Ouvir resposta', ` hm-ouvir${ouvindo ? ' on' : ''}`) : ''}
           ${isLastBot && hasCopy ? etq('hmcopymsg', 'copiar', 'Copiar resposta') : ''}
           ${isLastBot && hasPerg ? etq('hmrepetirresp', 'refazer', 'Carregar a pergunta para tentar de novo') : ''}
           ${hasMenu ? etq('hmmsgmenu', 'mais', 'Mais opções da resposta') : ''}
         </div>
-        ${hasPensou ? `<div class="hm-passos-wrap"${m.pensouAberto ? '' : ' hidden'}>${passosListaHTML(passosItens)}</div>` : ''}
       </div>`
     : '';
   return `<div class="hm-bubble">
-      ${live ? trabalhoHTML(m) : ''}
       ${body}
-
       ${live && m.reconectando ? `<div class="hm-reconn" role="status"><span class="hm-pulse"></span><span>Conexão instável. Reconectando…</span></div>` : ''}
       ${m.aviso ? `<div class="hm-maviso">${esc(m.aviso)}</div>` : ''}
       ${m.erro ? `<div class="hm-merr" role="alert"><span>${esc(m.erro)}</span>${m.podeRepetir ? `<button type="button" class="btn sm" data-act="hmrepetir">Tentar de novo</button>` : ''}</div>` : ''}
@@ -3993,19 +3943,12 @@ function barraChatHTML(cid) {
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
   const hasReady = hm.pendingAtts.some(a => a.status === 'ready' && a.fileId);
   const hasContent = !!(draft.trim() || hasReady || uploading);
-  const showStop = !!(run && !hasContent);
-  const showVoice = !showStop && !hasContent && vozSuportada();
-  const sendDisabled = showStop ? !!run.stopping : showVoice ? hm.sending : (hm.sending || uploading || (!draft.trim() && !hasReady));
+  const showVoice = !hasContent && vozSuportada();
+  const sendDisabled = showVoice ? hm.sending : (hm.sending || uploading || (!draft.trim() && !hasReady));
   const chip = modelChipParts();
-  const primAct = showStop ? 'hmstop' : showVoice ? 'hmgravar' : 'hmsend';
-  const primIcon = showStop ? 'stopsq' : showVoice ? 'onda' : 'arrowup';
-  const primAria = showStop
-    ? (run.stopping ? 'Parando resposta' : 'Parar resposta')
-    : showVoice
-      ? 'Gravar áudio'
-      : uploading
-        ? 'Enviando anexos…'
-        : 'Enviar mensagem';
+  const primAct = showVoice ? 'hmgravar' : 'hmsend';
+  const primIcon = showVoice ? 'onda' : 'arrowup';
+  const primAria = showVoice ? 'Gravar áudio' : uploading ? 'Enviando anexos…' : 'Enviar mensagem';
 
   const sugestoes = SUGESTOES.map((g, i) => `<button type="button" class="tag cy hm-sug-i${g.soPc ? ' hm-so-pc' : ''}" data-act="hmsug" data-i="${i}">${g.curto ? `<span class="so-pc">${esc(g.rotulo)}</span><span class="so-cel">${esc(g.curto)}</span>` : esc(g.rotulo)}</button>`).join('');
 
@@ -4014,7 +3957,7 @@ function barraChatHTML(cid) {
     <input type="file" id="hm-file-cam" accept="image/*" capture="environment" hidden>
     <input type="file" id="hm-file-img" accept="image/*" multiple hidden>
     <input type="file" id="hm-file-video" accept="video/*" multiple hidden>
-    <div id="hm-appr-slot" data-sig="${esc(pendingApprovalsSig(cid))}">${pendingApprovalsBarHTML(cid)}</div>
+    <div id="hm-vivo-slot">${vivoHTML(cid)}</div>
     <div id="hm-fila-slot">${cid ? filaHTML(cid) : ''}</div>
     <div id="hm-modo-slot">${modoFaixaHTML(cid, run)}</div>
     ${gravando() ? gravacaoHTML(vozSvg) : `<div class="hm-barra hm-comp hm-composer" role="group" aria-label="Nova mensagem">
@@ -4032,7 +3975,7 @@ function barraChatHTML(cid) {
         <span class="grow"></span>
         <button type="button" id="hm-plano-chip" class="btn hm-plchip" data-act="hmplanosgo" aria-label="Uso dos planos">${chipPlanoBarraHTML()}</button>
         ${vozSuportada() ? `<button type="button" id="hm-mic-btn" class="btn sq hm-mic" data-act="hmgravar" aria-label="Falar por voz" title="Falar por voz"${hasContent ? '' : ' hidden'}${uploading || hm.sending ? ' disabled' : ''}>${px('voice', 16)}</button>` : ''}
-        <button type="button" id="hm-send-btn" class="btn sq rm hm-sbtn hm-send${showStop ? ' is-stop' : ''}${showVoice ? ' is-voice' : ''}" data-act="${primAct}"${showStop ? ` data-run="${esc(run.runId)}"` : ''} aria-label="${esc(primAria)}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-send-circle" aria-hidden="true">${icPrim(primIcon)}</span></button>
+        <button type="button" id="hm-send-btn" class="btn sq rm hm-sbtn hm-send${showVoice ? ' is-voice' : ''}" data-act="${primAct}" aria-label="${esc(primAria)}"${uploading ? ' title="Enviando anexos…"' : ''}${sendDisabled ? ' disabled' : ''}><span class="hm-send-circle" aria-hidden="true">${icPrim(primIcon)}</span></button>
       </div>
     </div>`}`;
 }

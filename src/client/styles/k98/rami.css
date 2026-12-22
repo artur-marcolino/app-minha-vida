@@ -164,44 +164,85 @@
 .k98 .hm-voz { background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; padding: 6px 8px; max-width: 100%; text-shadow: none; border-radius: 0; }
 .k98 .hm-voz-tr { font: 15px/1.4 'IBM Plex Mono', monospace; color: #000; }
 
-/* trabalho ao vivo e etapas: linhas lilás, sem enfeite */
-.k98 .hm-atividade { color: #B9B5FF; text-shadow: none; font: inherit; }
-.k98 .hm-brilho { color: #B9B5FF; }
-.k98 .hm-pensou { border: 0; background: transparent; }
-.k98 .hm-pensou > summary {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  font: inherit; color: #B9B5FF; text-shadow: none; background: transparent; border: 0; padding: 0; list-style: none;
-}
-.k98 .hm-pensou-tx { color: #B9B5FF; text-decoration: underline dotted; text-underline-offset: 4px; }
-/* resposta em andamento: [CONSULTANDO MEMÓRIA] 0:43 e o quadrado âmbar de parar */
-.k98 .hm-work { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 0; margin: 0 0 2px; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.k98 .hm-work:has(.hm-pensou[open]) { align-items: flex-start; }
-.k98 .hm-work > svg { display: none; }
-.k98 .hm-work .hm-pensou { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; }
-.k98 .hm-work .hm-pensou > summary { min-height: 0; text-transform: uppercase; }
-.k98 .hm-work .hm-brilho { font: inherit; font-weight: 400; color: #B9B5FF; background: none; -webkit-text-fill-color: currentColor; animation: none; }
-.k98 .hm-work .hm-brilho::before { content: '['; }
-.k98 .hm-work .hm-brilho::after { content: ']'; }
-.k98 .hm-pensou-chev { color: #B9B5FF; }
-.k98 .hm-work-t { margin: 0; font: inherit; color: #5A5A80; }
-.k98 .hm-work-stop {
-  flex: none; width: 26px; height: 26px; min-width: 0; min-height: 0; margin: 0 0 0 auto; padding: 0; cursor: pointer;
-  display: grid; place-items: center; background: transparent; color: #FFD84A; border: 1px solid #FFD84A; border-radius: 0; box-shadow: none;
-}
-.k98 .hm-work-stop .hm-stop-ring { display: block; width: 10px; height: 10px; background: #FFD84A; border: 0; border-radius: 0; }
-.k98 .hm-work-stop svg { display: none; }
-.k98 .hm-work-stop:active { background: #FFD84A; }
-.k98 .hm-work-stop:active .hm-stop-ring { background: #0B0B0F; }
-.k98 .hm-work-stop:focus-visible { outline: 2px solid #FFD84A; outline-offset: 2px; }
-.k98 .hm-passos { margin: 4px 0 0; padding: 0 0 0 2ch; list-style: none; border-left: 2px dashed #5A5A80; }
-.k98 .hm-passo { display: flex; align-items: center; gap: 8px; font: 19px/1.3 'VT323', monospace; color: #B9B5FF; padding: 1px 0; text-shadow: none; }
-.k98 .hm-passos-wrap { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.k98 .hm-passo-ic { display: none; }
-.k98 .hm-passo::before { content: '[..]'; flex: none; color: #B9B5FF; }
-.k98 .hm-passo.ok::before { content: '[OK]'; color: #00F5FF; }
-.k98 .hm-passo.err::before { content: '[ERRO]'; color: #FFD84A; }
-.k98 .hm-passo.err { color: #FFD84A; }
-.k98 .hm-passo-d { color: #5A5A80; }
+/* linha do tempo da resposta: texto, etapas, lista de tarefas, subagentes e aprovações, na ordem em que acontecem.
+   Lilás para o trabalho, ciano para o que deu certo, âmbar para erro e espera. */
+.k98 .hm-linha { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.k98 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.k98 .hm-linha summary { list-style: none; cursor: pointer; }
+.k98 .hm-linha summary::-webkit-details-marker { display: none; }
+.k98 .hm-linha summary:focus-visible { outline: 2px solid #00F5FF; outline-offset: 1px; }
+.k98 .hm-linha > :not(.hm-mtxt) { text-shadow: none; }
+.k98 .hm-grupo { color: #B9B5FF; }
+.k98 .hm-grupo > summary { display: flex; align-items: center; gap: 1ch; min-height: 28px; font: inherit; color: #B9B5FF; }
+.k98 .hm-gr-m::before { content: '[+]'; color: #00F5FF; }
+.k98 .hm-grupo[open] > summary .hm-gr-m::before { content: '[-]'; }
+.k98 .hm-etapas { margin: 0; padding: 0 0 0 1ch; list-style: none; border-left: 2px dashed #5A5A80; }
+.k98 .hm-etapa { color: #B9B5FF; font: 19px/1.25 'VT323', monospace; min-width: 0; }
+.k98 .hm-etapa summary { display: grid; grid-template-columns: 6ch minmax(0, 1fr) auto; align-items: center; gap: 0 1ch; min-height: 28px; }
+.k98 .hm-etapa summary:hover .hm-et-n { color: #FFFFFF; }
+.k98 .hm-et-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k98 .hm-etapa details[open] .hm-et-n { white-space: normal; overflow-wrap: anywhere; }
+.k98 .hm-et-det { color: #E7E7FF; }
+.k98 .hm-et-d { color: #B9B5FF; white-space: nowrap; }
+.k98 .hm-etapa.ok .hm-et-ic { color: #00F5FF; }
+.k98 .hm-etapa.err .hm-et-ic, .k98 .hm-etapa.err .hm-et-n, .k98 .hm-etapa.err .hm-et-det { color: #FFD84A; }
+.k98 .hm-etapa.run .hm-et-ic { animation: hm-espera 1s steps(1) infinite; }
+@keyframes hm-espera { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .k98 .hm-etapa.run .hm-et-ic, .k98 .hm-cursor { animation: none; } }
+.k98 .hm-et-corpo { margin: 2px 0 8px; padding: 0 0 0 7ch; display: flex; flex-direction: column; gap: 4px; }
+.k98 .hm-et-corpo pre { margin: 0; padding: 6px 8px; max-height: 220px; overflow: auto; background: #17132E; border: 0; border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 'IBM Plex Mono', monospace; color: #E7E7FF; }
+.k98 .hm-et-corpo pre code { font: inherit; color: inherit; background: none; padding: 0; }
+.k98 .hm-et-cmd code::before { content: '> '; color: #00F5FF; }
+.k98 .hm-et-vazio { margin: 0; font: 13px/1.5 'IBM Plex Mono', monospace; color: #B9B5FF; }
+.k98 .hm-et-pensou { font: 13px/1.6 'IBM Plex Mono', monospace; color: #E7E7FF; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.k98 .hm-gr-mais { padding: 0; }
+.k98 .hm-gr-btn { min-height: 28px; padding: 0 1ch 0 7ch; background: none; border: 0; color: #00F5FF; font: 19px/1.25 'VT323', monospace; text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
+/* só o último texto tem cursor */
+.k98 .hm-msg.bot.live .hm-mtxt:not(:last-child) *::after { content: none; }
+.k98 .hm-cursor { width: 1ch; height: 1em; background: #FF2E88; animation: hm-espera 1s steps(1) infinite; }
+
+.k98 .hm-tarefas { padding: 8px 10px; border: 2px dashed #5A5A80; color: #E7E7FF; font: 19px/1.25 'VT323', monospace; }
+.k98 .hm-tar-h { display: flex; justify-content: space-between; gap: 1ch; margin: 0 0 4px; font: 13px/1.3 'DotGothic16', sans-serif; color: #B9B5FF; }
+.k98 .hm-tarefas ul { margin: 0; padding: 0; list-style: none; }
+.k98 .hm-tarefas li { display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 1ch; padding: 1px 0; overflow-wrap: anywhere; }
+.k98 .hm-tarefas .completed { color: #B9B5FF; }
+.k98 .hm-tarefas .completed .hm-tar-m { color: #00F5FF; }
+.k98 .hm-tarefas .in_progress { color: #FFFFFF; }
+.k98 .hm-tarefas .in_progress .hm-tar-m { color: #FFD84A; }
+.k98 .hm-tarefas .cancelled { color: #B9B5FF; text-decoration: line-through; }
+
+.k98 .hm-sub { width: min(520px, calc(100% - 5px)); animation: none; }
+.k98 .hm-sub .bar { background: #2B2DFF; color: #FFFFFF; }
+.k98 .hm-sub .bar.off { background: #5A5A80; color: #FFFFFF; }
+.k98 .hm-sub .bar.err { background: #FFD84A; color: #0B0B0F; }
+.k98 .hm-sub-e { font: 13px/1.2 'DotGothic16', sans-serif; white-space: nowrap; }
+.k98 .hm-sub-bd { padding: 8px 10px; font: 13px/1.5 'IBM Plex Mono', monospace; color: #000; }
+.k98 .hm-sub-meta { margin: 0; overflow-wrap: anywhere; }
+.k98 .hm-sub-ver { display: inline-flex; align-items: center; min-height: 32px; color: #2B2DFF; font: 13px/1.2 'DotGothic16', sans-serif; text-decoration: underline dotted; text-underline-offset: 3px; }
+.k98 .hm-linha .hm-sub-ver:focus-visible { outline-color: #2B2DFF; }
+.k98 .hm-sub-res { max-height: 360px; overflow: auto; overflow-wrap: anywhere; padding: 8px 10px; background: #FFFFFF; border: 2px solid; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.k98 .hm-msg.bot .hm-sub-res, .k98 .hm-msg.bot .hm-sub-res * { color: #000; text-shadow: none; }
+.k98 .hm-sub-res > :first-child { margin-top: 0; } .k98 .hm-sub-res > :last-child { margin-bottom: 0; }
+.k98 .hm-sub-res pre { overflow: auto; }
+
+.k98 .hm-voce { color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55); white-space: pre-wrap; overflow-wrap: anywhere; }
+.k98 .hm-voce::before { content: 'C:\\HUB> '; }
+.k98 .hm-nota, .k98 .hm-decisao { margin: 0; color: #B9B5FF; overflow-wrap: anywhere; }
+.k98 .hm-decisao.aprovado { color: #00F5FF; } .k98 .hm-decisao.negado { color: #FFD84A; }
+.k98 .hm-decisao span { color: #E7E7FF; }
+
+/* faixa fixa acima da caixa: o que roda agora, há quanto tempo, e parar */
+.k98 .hm-vivo { display: flex; align-items: center; gap: 10px; align-self: stretch; min-height: 44px; font: 20px/1.2 'VT323', monospace; color: #B9B5FF; text-shadow: none; }
+.k98 .hm-vivo-rami { flex: none; }
+.k98 .hm-vivo-tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k98 .hm-vivo-ag { color: #E7E7FF; }
+.k98 .hm-vivo.espera .hm-vivo-ag { color: #FFD84A; }
+.k98 .hm-vivo-t { flex: none; font-variant-numeric: tabular-nums; }
+.k98 .hm-vivo-parar { flex: none; min-height: 36px; }
+.k98 .hm-quando { display: flex; align-items: center; gap: 6px; font: 13px/1 'DotGothic16', sans-serif; color: #B9B5FF; }
+.k98 .hm-quando .btn { min-height: 32px; }
+.k98 .hm-quando .btn.on { background: #00F5FF; color: #0B0B0F; }
+
 .k98 .hm-mods { font: 19px/1.3 'VT323', monospace; color: #B9B5FF; text-shadow: none; }
 .k98 .hm-mod { display: flex; align-items: center; gap: 8px; }
 .k98 .hm-mod::before { content: '[OK]'; flex: none; }
@@ -245,13 +286,13 @@
 .k98 .hm-chat > .hm-foot, .k98 .hm-chat > .hm-entrada > .hm-ent-rodape { display: flex; flex-direction: column; gap: 0; }
 /* o foco fica na linha C:\HUB> (cursor do campo); sem o contorno que o legado põe em volta da barra inteira */
 .k98 .hm-composer, .k98 .hm-composer:focus-within { outline: 0; }
-/* com aprovação pendente, as sugestões saem para a janela âmbar caber */
-.k98 .hm-foot:has(#hm-appr-slot:not(:empty)) .hm-sug { display: none; }
+/* enquanto a Rami trabalha, as sugestões dão lugar à faixa do que está rodando */
+.k98 .hm-foot:has(.hm-vivo) .hm-sug { display: none; }
 /* blocos escuros do rodapé: continuam o terminal, com 4 px de moldura clara dos lados */
-.k98 #hm-appr-slot, .k98 #hm-fila-slot, .k98 #hm-modo-slot, .k98 .hm-sug, .k98 .hm-att-bar, .k98 .hm-cmd {
+.k98 #hm-vivo-slot, .k98 #hm-fila-slot, .k98 #hm-modo-slot, .k98 .hm-sug, .k98 .hm-att-bar, .k98 .hm-cmd {
   align-self: stretch; width: auto; max-width: none; margin: 0 4px; background: #07070B; color: #00F5FF;
 }
-.k98 #hm-appr-slot:not(:empty), .k98 #hm-fila-slot:not(:empty), .k98 #hm-modo-slot:not(:empty) { padding: 4px 14px 6px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.k98 #hm-vivo-slot:not(:empty), .k98 #hm-fila-slot:not(:empty), .k98 #hm-modo-slot:not(:empty) { padding: 4px 14px 6px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .k98 .hm-composer {
   display: flex; flex-direction: column; align-items: stretch; gap: 0;
   width: 100%; max-width: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
@@ -314,12 +355,10 @@
 }
 .k98 .hm-barra-acoes > .hm-sbtn:hover { background: #FF4D9A; }
 .k98 .hm-barra-acoes > .hm-sbtn:disabled { background: #5A5A80; color: #E7E7FF; border-color: #5A5A80; box-shadow: none; cursor: default; }
-.k98 .hm-barra-acoes > .hm-sbtn.is-stop { background: #FFD84A; border-color: #FFF1A8 #8A6A00 #8A6A00 #FFF1A8; }
 .k98 .hm-send-circle { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; box-shadow: none; width: auto; height: auto; padding: 0; border-radius: 0; color: inherit; }
-.k98 .hm-stop-sq { display: block; width: 10px; height: 10px; background: #0B0B0F; }
 .k98 svg.px-cima { transform: rotate(90deg); }
 
-/* faixas do rodapé: fila (janela pequena), YOLO (linha âmbar) e aprovação (janela âmbar) */
+/* faixas do rodapé: fila (janela pequena) e YOLO (linha âmbar); a aprovação (janela âmbar) fica na conversa */
 .k98 .hm-fila {
   display: block; align-self: stretch; margin: 0; padding: 0; background: #E7E7FF; color: #000; border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF;
   box-shadow: 2px 2px 0 #000; text-shadow: none; font: 14px/1.35 'IBM Plex Mono', monospace; border-radius: 0;
@@ -334,19 +373,15 @@
 .k98 .hm-yolo-faixa { align-self: stretch; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 20px/1.2 'VT323', monospace; color: #FFD84A; text-shadow: none; }
 .k98 .hm-yolo-faixa .ln { color: #FFD84A; }
 .k98 .hm-yolo-off { cursor: pointer; color: #0B0B0F; border-radius: 0; margin: 0; }
-.k98 .hm-aprovar-ln { font: 22px/1.25 'VT323', monospace; color: #FFD84A; text-shadow: none; }
-.k98 .hm-aprovar { width: min(460px, 100%); font: 13px/1.45 'IBM Plex Mono', monospace; text-shadow: none; animation: k-pop2 .2s steps(3) backwards; }
+.k98 .hm-aprovar { width: min(520px, calc(100% - 5px)); font: 13px/1.45 'IBM Plex Mono', monospace; text-shadow: none; animation: k-pop2 .2s steps(3) backwards; }
 .k98 .hm-aprovar-bd { padding: 10px 12px 12px; gap: 8px; }
 .k98 .hm-aprovar-ttl { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 14px/1.3 'IBM Plex Mono', monospace; color: #000; }
 .k98 .hm-aprovar-tx { margin: 0; font: 13px/1.45 'IBM Plex Mono', monospace; color: #000; overflow-wrap: anywhere; }
-.k98 .hm-appr-det { margin: 0; padding: 0; border: 0; }
-.k98 .hm-appr-det > summary { display: inline-flex; align-items: center; min-height: 24px; cursor: pointer; list-style: none; font: 13px/1.2 'DotGothic16', sans-serif; color: #2B2DFF; text-decoration: underline dotted; text-underline-offset: 3px; }
-.k98 .hm-appr-det > summary::-webkit-details-marker { display: none; }
 .k98 .hm-aprovar-cmd { margin: 6px 0 0; padding: 8px 10px; max-height: 160px; overflow: auto; background: #07070B; color: #00F5FF; border: 0; border-radius: 0; font: 13px/1.45 'IBM Plex Mono', monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .k98 .hm-aprovar-cmd code { font: inherit; color: inherit; background: none; padding: 0; }
 .k98 .hm-aprovar-erro { margin: 0; padding: 6px 8px; background: #FFD84A; border: 2px solid #000; color: #000; font: 13px/1.35 'IBM Plex Mono', monospace; }
-.k98 .hm-aprovar-btns { gap: 8px; flex-wrap: wrap; }
-.k98 .hm-aprovar .status { gap: 8px; }
+.k98 .hm-aprovar-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.k98 .hm-aprovar-btns .btn { justify-content: center; min-height: 48px; }
 
 /* ---------- CONVERSAS.LOG ---------- */
 .k98 .hm-hist-head { margin: 0; height: auto; border: 0; border-radius: 0; }
@@ -602,10 +637,9 @@
   .k98 .hm-msgs-wrap, .k98 .hm-ent-scroll { margin: 0; }
   .k98 .hm-msgs, .k98 .hm-ent-scroll { padding: 12px 14px; font-size: 19px; gap: 8px; }
   .k98 .hm-prompt, .k98 .hm-input { font-size: 20px; line-height: 1.2; }
-  .k98 .hm-aprovar-ln { font-size: 19px; }
   .k98 .hm-sug { padding: 8px 12px 0; }
   .k98 .hm-cmd { padding: 10px 12px; }
-  .k98 #hm-appr-slot:not(:empty), .k98 #hm-fila-slot:not(:empty), .k98 #hm-modo-slot:not(:empty) { padding: 4px 12px 6px; }
+  .k98 #hm-vivo-slot:not(:empty), .k98 #hm-fila-slot:not(:empty), .k98 #hm-modo-slot:not(:empty) { padding: 4px 12px 6px; }
   .k98 .hm-sug-i.hm-so-pc { display: none; }
   .k98 .hm-barra-acoes { gap: 6px; padding: 6px 10px 8px; }
   .k98 .hm-barra-acoes > .btn { min-height: 44px; font-size: 15px; }
@@ -614,9 +648,14 @@
   .k98 .hm-plchip { display: none; }
   .k98 .hm-scroll-btn { bottom: 10px; right: 10px; width: 44px; height: 44px; }
   .k98 .hm-fila-x { width: 44px; height: 40px; }
-  .k98 .hm-work-stop { width: 44px; height: 36px; border-color: transparent; }
-  .k98 .hm-work-stop .hm-stop-ring { outline: 1px solid #FFD84A; outline-offset: 7px; }
-  .k98 .hm-work .hm-pensou > summary { min-height: 36px; }
+  .k98 .hm-vivo { font-size: 19px; gap: 8px; }
+  .k98 .hm-vivo-parar, .k98 .hm-quando .btn { min-height: 44px; }
+  .k98 .hm-grupo > summary, .k98 .hm-etapa summary, .k98 .hm-gr-btn, .k98 .hm-sub-ver { min-height: 44px; }
+  .k98 .hm-et-corpo { padding-left: 0; }
+  .k98 .hm-msg.bot .hm-linha > :not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-left: -6ch; }
+  .k98 .hm-sub, .k98 .hm-aprovar { width: calc(100% + 6ch - 5px); }
+  /* cartão na primeira linha: desce para não cobrir o RAMI> */
+  .k98 .hm-msg.bot .hm-linha > :first-child:not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-top: 1.4em; }
 
   /* conversas: a janela CONVERSAS.LOG ocupa a tela, abaixo da barra rosa */
   .k98 .hm-side-rolo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px 17px 20px 12px; overflow: hidden; }

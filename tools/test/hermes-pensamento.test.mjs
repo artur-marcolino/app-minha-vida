@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fmtCusto, fmtTokens, fmtDuracao, juntarTurnos, linhaDoTempo, resumoPassos, ultimoPensamento } from '../../src/client/app/hermes-pensamento.js';
+import { fmtCusto, fmtTokens, fmtDuracao, juntarTurnos, resumoPassos } from '../../src/client/app/hermes-pensamento.js';
 
 test('custo: formato pt-BR, nunca US$ 0,00', () => {
   assert.equal(fmtCusto(0.1832), '≈ US$ 0,18');
@@ -50,18 +50,8 @@ test('turno: bolha ao vivo não se mistura', () => {
   assert.ok(t[2].live);
 });
 
-test('linha do tempo: pensamento antes da ferramenta; ferramentas da sondagem só sem fluxo', () => {
-  const passos = [{ em: 100, pensamento: 'Penso', ferramentas: ['terminal'] }, { em: 300, pensamento: 'Depois', ferramentas: [] }];
-  const comFluxo = linhaDoTempo([{ tool: 'terminal', ini: 100, fim: 200 }], passos);
-  assert.deepEqual(comFluxo.map(i => i.tipo), ['pensamento', 'ferramenta', 'pensamento']);
-  const semFluxo = linhaDoTempo([], passos);
-  assert.deepEqual(semFluxo.map(i => i.tipo + ':' + (i.tool || i.texto)), ['pensamento:Penso', 'ferramenta:terminal', 'pensamento:Depois']);
-});
-
-test('resumo e último pensamento', () => {
+test('resumo do trabalho', () => {
   assert.equal(resumoPassos([{ pensamento: 'a', ferramentas: ['x', 'y'] }, { pensamento: '', ferramentas: ['z'] }], 42000), 'Pensou por 42 s · 3 etapas');
   assert.equal(resumoPassos([{ pensamento: '', ferramentas: ['x'] }], 5000), 'Trabalhou por 5 s · 1 etapa');
   assert.equal(resumoPassos([{ pensamento: 'a', ferramentas: [] }], null), 'Pensamento');
-  assert.equal(ultimoPensamento([{ pensamento: 'primeiro' }, { pensamento: '  segundo\n  linha ' }, { pensamento: '' }]), 'segundo linha');
-  assert.equal(ultimoPensamento([{ pensamento: 'x'.repeat(300) }], 10).length, 10);
 });

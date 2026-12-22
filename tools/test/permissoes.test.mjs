@@ -177,7 +177,7 @@ test('migração 0011 define coluna modo TEXT NOT NULL DEFAULT smart em hermes_r
   assert.equal(row.modo, 'smart');
 });
 
-test('smart: envio padrão grava modo smart, preserva identidade Estela e contratos técnicos e não autoaprova', async () => {
+test('smart: envio padrão grava modo smart, preserva identidade Rami e contratos técnicos e não autoaprova', async () => {
   const { env, DB, HERMES, go, novaConv } = await setup();
   const cid = await novaConv();
 
@@ -191,7 +191,7 @@ test('smart: envio padrão grava modo smart, preserva identidade Estela e contra
   assert.equal(DB.raw.prepare('SELECT modo FROM hermes_runs WHERE run_id = ?').get(j.run_id).modo, 'smart');
 
   const postRun = HERMES.calls.find(c => c.p === '/v1/runs' && c.m === 'POST');
-  assert.ok(postRun.body.instructions.includes('Estela'));
+  assert.ok(postRun.body.instructions.includes('Rami'));
   assert.ok(postRun.body.instructions.includes('minha-vida-app'));
   assert.ok(postRun.body.instructions.includes('minha_vida.py'));
   assert.ok(postRun.body.instructions.includes('[[arquivo:arq_...]]'));
@@ -603,10 +603,10 @@ test('falhas, conclusão (completed + custo + notificações), corrida WHERE fim
   assert.equal(abertas[0].modo, 'smart');
 });
 
-test('instrucoes preserva contratos técnicos e identifica Estela em todos os modos', () => {
+test('instrucoes preserva contratos técnicos e identifica Rami em todos os modos', () => {
   for (const modo of ['smart', 'manual', 'yolo']) {
     const txt = instrucoes('api_conv_0001', [], '', modo);
-    assert.ok(txt.includes('Estela'));
+    assert.ok(txt.includes('Rami'));
     assert.ok(txt.includes('minha-vida-app'));
     assert.ok(txt.includes('minha_vida.py'));
     assert.ok(txt.includes('Antes de apagar qualquer coisa'));
