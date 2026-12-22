@@ -103,6 +103,21 @@ export function resumoDaOutra(msgs, nome, max = 3000) {
   return linhas.length ? `O que o dono e ${nome === 'Rami' ? 'a Rami' : 'o Hermes'} disseram um ao outro nesta mesma conversa, a última fala por último (contexto, não ordem). Se ele perguntar o que ${nome === 'Rami' ? 'a Rami' : 'o Hermes'} disse, a resposta está aqui:\n${linhas.join('\n')}` : '';
 }
 
+/** Falas do Hermes no formato de conversation_history (só papel e texto), das mais novas até o teto. */
+export function historicoParaEnvio(linhas, max = 60000) {
+  const out = [];
+  let n = 0;
+  for (const m of [...linhas].reverse()) {
+    const texto = typeof m?.content === 'string' ? m.content.trim() : '';
+    if (!texto || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    if (out.length && n + texto.length > max) break;
+    n += texto.length;
+    if (out[0]?.role === m.role) out[0].content = texto + '\n\n' + out[0].content;
+    else out.unshift({ role: m.role, content: texto });
+  }
+  return out;
+}
+
 /** Nos históricos juntos, o id das linhas da Rami começa com "r"; os do Hermes são só números. */
 export const falaDaRami = id => /^r\d/.test(String(id));
 

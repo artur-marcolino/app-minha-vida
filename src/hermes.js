@@ -33,7 +33,7 @@
 //   /api/agente/arquivos[...]                          o Hermes manda arquivos para a conversa e baixa os anexos (src/arquivos.js)
 import { montarCatalogo, lerModelo, idModelo, CATALOGO_RESERVA } from './modelos.js';
 import { HttpError } from './http.js';
-import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
+import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
@@ -999,7 +999,7 @@ export async function continuarDelegacao(env, convId) {
 
 // Cria a execução no Hermes com o modelo escolhido pelo dono e guarda no banco.
 async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false }) {
-  let instructions, opcoes, modelo;
+  let instructions, opcoes, modelo, historico = [];
   const cat = await lerCatalogo(env);
   const pref = await lerPref(env, cat);
   if (rami) {
@@ -1018,6 +1018,7 @@ async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart'
     const ta = await env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first().catch(() => null);
     const titulo = !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : '';
     const contexto = ramiLigada(env) && !arquivosEm ? await contextoDaOutra(env, convId, 'Rami') : '';
+    if (ramiLigada(env) && !arquivosEm) historico = await historicoTrocado(env, convId);
     instructions = instrucoes(arquivosEm || convId, anexos, [titulo, extra, contexto].filter(Boolean).join(' '), modo, ramiLigada(env));
   }
   const sessao = rami ? sessaoRami(convId) : convId;
@@ -1025,7 +1026,7 @@ async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart'
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
     if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
   }
-  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: sessao, instructions, ...opcoes }) }, rami ? 'rami' : '');
+  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
   const original = String(run && run.run_id || '');
   const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
   if (!ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
@@ -1034,6 +1035,15 @@ async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart'
   const resumo = input.length > 200 ? input : input.replace(/\s+/g, ' ');
   await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, convId, now, resumo, str(run.status || 'started', 30), modelo, modo).run();
   return { run_id: runId, status: run.status || 'started', now };
+}
+
+// Até a mv-v68 a Rami usava o mesmo id de sessão do Hermes. Nessas conversas o gateway acha primeiro o registro dela e
+// carrega o histórico do banco dela no lugar do dele. Mandar o histórico certo tem prioridade sobre essa busca. Só nelas:
+// com histórico enviado, o Hermes espera os subagentes dentro da resposta em vez de deixá-los em segundo plano.
+async function historicoTrocado(env, convId) {
+  const dela = await ultimasLinhas(env, convId, 'rami', 1).catch(() => []); // 404 = conversa sem o problema
+  if (!dela.length) return [];
+  return historicoParaEnvio(await ultimasLinhas(env, convId));
 }
 
 // Rami e Hermes têm históricos separados: quem vai responder recebe um resumo do que foi dito com a outra.

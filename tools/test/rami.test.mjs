@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { caminhoHermes, juntarHistoricos, instrucoesRami, quandoAgora, pedidoDoTrabalho, guardarTrabalho, tocarTrabalhos, trabalhosDaConversa, resumoDaOutra, detalheDoTrabalho, linhaDoTrabalho } from '../../src/rami.js';
+import { caminhoHermes, juntarHistoricos, instrucoesRami, quandoAgora, pedidoDoTrabalho, guardarTrabalho, tocarTrabalhos, trabalhosDaConversa, resumoDaOutra, historicoParaEnvio, detalheDoTrabalho, linhaDoTrabalho } from '../../src/rami.js';
 import { juntarTurnos } from '../../src/client/app/hermes-pensamento.js';
 import { limparMensagens } from '../../src/historico.js';
 import { hermesRoute, acompanharEstela, tocarFila } from '../../src/hermes.js';
@@ -237,6 +237,21 @@ test('o que a Rami disse antes de ter sessão própria continua na tela e na mem
   const { mensagens } = await c.api('GET', 'conversas/conversa1/mensagens');
   assert.deepEqual(mensagens.map(m => [m.com, m.texto]), [['rami', 'meu gato é o Tofu'], ['rami', 'Anotado, Tofu.'], ['rami', 'e agora?']]);
   assert.match((await c.falar('rami')).instructions, /Dono: meu gato é o Tofu\nRami: Anotado, Tofu\./);
+});
+
+test('conversa em que a Rami usou o id do Hermes: ele recebe o próprio histórico, e só nela', async () => {
+  const c = duasVozes();
+  c.linhas.hermes = [
+    { id: 1, role: 'user', content: 'monte a VM', timestamp: 5 }, { id: 2, role: 'assistant', content: 'Vou montar.', tool_calls: [], timestamp: 6 },
+    { id: 3, role: 'tool', content: 'saída', timestamp: 7 }, { id: 4, role: 'assistant', content: 'Dois agentes trabalhando.', timestamp: 8 }];
+  assert.equal((await c.falar('hermes')).conversation_history, undefined); // conversa nova: o Hermes usa o histórico dele
+  c.linhas.antigas = [{ id: 1, role: 'user', content: 'meu gato é o Tofu', timestamp: 1 }];
+  assert.equal((await c.falar('rami')).conversation_history, undefined);
+  const h = await c.falar('hermes');
+  assert.deepEqual(h.conversation_history, [{ role: 'user', content: 'monte a VM' }, { role: 'assistant', content: 'Vou montar.\n\nDois agentes trabalhando.' }]);
+  assert.match(h.instructions, /meu gato é o Tofu/); // o que foi dito à Rami segue como contexto
+  const teto = historicoParaEnvio([{ role: 'user', content: 'a'.repeat(50) }, { role: 'assistant', content: 'b'.repeat(50) }, { role: 'user', content: 'novo' }], 60);
+  assert.deepEqual(teto.map(m => m.role), ['assistant', 'user']); // corta as mais antigas
 });
 
 test('a Rami responde no meio do trabalho do Hermes: a resposta dele não se parte', () => {
