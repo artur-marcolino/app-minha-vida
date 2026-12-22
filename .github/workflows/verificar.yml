@@ -22,4 +22,4 @@ jobs:
       - name: Conferência
         run: node tools/check.mjs
       - name: Testes de unidade
-        run: node --test tools/test/
+        run: npm test
