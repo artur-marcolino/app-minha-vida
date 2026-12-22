@@ -202,6 +202,15 @@ export async function agenteDados(req, env, url, extras = {}) {
   if (r && m === 'POST') {
     const row = await env.DB.prepare('SELECT n, mod, item_id, acao, antes, depois, desfeito FROM agente_log WHERE n = ?').bind(Number(r[1])).first();
     if (!row) throw new HttpError(404, 'not_found', 'Mudança não encontrada.');
+    // Evento do Google não está nos documentos do app: desfazer é apagar lá o que o agente criou. Vale tentar mesmo
+    // se já constar como desfeito, porque versões antigas marcavam sem apagar.
+    if (row.mod === 'gcal') {
+      if (row.acao !== 'criar' || !extras.gcalTool) throw new HttpError(409, 'conflict', 'Essa mudança não pode ser desfeita por aqui.');
+      try { await extras.gcalTool(env, 'delete_event', { eventId: row.item_id }); }
+      catch (e) { if (row.desfeito) throw new HttpError(409, 'conflict', 'Essa mudança já foi desfeita.'); throw e; }
+      await env.DB.prepare('UPDATE agente_log SET desfeito = 1 WHERE n = ?').bind(row.n).run();
+      return json({ ok: true, n: row.n });
+    }
     if (row.desfeito) throw new HttpError(409, 'conflict', 'Essa mudança já foi desfeita.');
     const antes = row.antes ? JSON.parse(row.antes) : null;
     const s = await mudar(env, row.mod, doc => {

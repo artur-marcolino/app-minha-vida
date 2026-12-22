@@ -142,3 +142,14 @@ test('conversa sem histórico neste computador continua na lista e abre com um a
   assert.match(j.mensagens[0].texto, /não está neste computador/);
   assert.equal(DB.raw.prepare('SELECT COUNT(*) AS n FROM hermes_conv').get().n, 1);
 });
+
+test('desfazer um evento criado no Google Agenda apaga o evento lá', async () => {
+  const { agenteDados } = await import('../../src/agente.js');
+  const DB = banco(), apagados = [];
+  DB.raw.exec("INSERT INTO agente_log (n, at, mod, item_id, acao) VALUES (7, 1, 'gcal', 'ev1', 'criar')");
+  const u = new URL('https://x/api/agente/desfazer/7');
+  const r = await agenteDados(new Request(u, { method: 'POST' }), { DB }, u, { gcalTool: async (_, t, a) => { apagados.push([t, a.eventId]); } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(apagados, [['delete_event', 'ev1']]);
+  assert.equal(DB.raw.prepare('SELECT desfeito FROM agente_log WHERE n = 7').get().desfeito, 1);
+});
