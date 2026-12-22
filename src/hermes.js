@@ -26,6 +26,7 @@
 //   POST   /api/agente/uso                            o computador manda o % de uso dos planos a cada poucos minutos
 //   POST   /api/agente/orquestra                      o computador manda o que as IAs fazem fora do chat (src/orquestra.js)
 //   /api/agente/arquivos[...]                          o Hermes manda arquivos para a conversa e baixa os anexos (src/arquivos.js)
+import { montarCatalogo, lerModelo, idModelo, CATALOGO_RESERVA } from './modelos.js';
 import { HttpError } from './http.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
@@ -142,20 +143,32 @@ function json(obj, status = 200) {
    Claude ou GPT (vai em cada execução: model/provider/model_options).
    Gemini: sempre o construtor, via Antigravity (agy); vai nas instruções.
    Papéis: quem planeja e quem revisa trabalhos grandes; vai nas instruções. */
-// "prov" é a família do modelo (o app usa para saber quais esforços existem). O provedor que vai para o Hermes sai
-// daqui: Claude sempre pela assinatura do dono, nunca pela chave de API ('anthropic'), que é cobrada à parte.
+// A lista de modelos vem do computador (src/modelos.js) e fica guardada em kv.hermes_modelos.
+// "prov" é a família (o app usa para saber quais esforços existem). O provedor que vai para o Hermes sai daqui:
+// Claude sempre pela assinatura do dono, nunca pela chave de API ('anthropic'), que é cobrada à parte.
 const PROVEDOR = { anthropic: 'claude-subscription-directsdk-experimental' };
-const MODELOS_CHAT = [
-  { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2', nota: 'O mais capaz, para trabalho pesado', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-6', nome: 'Claude Opus 5.6', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Versão anterior do Opus', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6.2-sol', nome: 'GPT-6.2 Sol', nota: 'Equilibrado', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6.1-terra', nome: 'GPT-6.1 Terra', nota: 'Rápido', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6-luna', nome: 'GPT-6 Luna', nota: 'O mais rápido e econômico', prov: 'openai-codex', grupo: 'GPT' },
-];
+const CATALOGO_TTL = 10 * 60e3;
+
+// atualizar = pergunta ao computador se a lista guardada passou de 10 min; desligado ou com erro, vale a guardada
+export async function lerCatalogo(env, atualizar = false) {
+  const row = await env.DB.prepare("SELECT v, at FROM kv WHERE k = 'hermes_modelos'").first();
+  let guardado = null;
+  try { guardado = row && row.v ? JSON.parse(row.v) : null; } catch { }
+  if (guardado && !Array.isArray(guardado.modelos)) guardado = null;
+  if (atualizar && !(guardado && Date.now() - row.at < CATALOGO_TTL)) {
+    try {
+      const r = await hfetch(env, '/api/model/options?include_unconfigured=false&refresh=true', {}, 12000);
+      const novo = r.ok ? montarCatalogo(await r.json()) : null;
+      if (novo) {
+        await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_modelos', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
+          .bind(JSON.stringify(novo), Date.now()).run();
+        return novo;
+      }
+    } catch { }
+  }
+  return guardado || CATALOGO_RESERVA;
+}
+
 /* ---------- custo equivalente na API ----------
    Os planos do dono são assinaturas; isto é só uma referência de quanto a mesma conversa custaria pagando a API.
    US$ por milhão de tokens (preço base, sem as faixas de contexto longo), de models.dev, dez/2026.
@@ -164,6 +177,7 @@ export const PRECOS = {
   'claude-fable-5-2': { e: 8, s: 40, cl: 0.2, ce: 10 },
   'claude-opus-5-6': { e: 4, s: 20, cl: 0.2, ce: 5 },
   'claude-opus-5-5': { e: 4, s: 20, cl: 0.2, ce: 5 },
+  'claude-sonnet-5-6': { e: 2, s: 10, cl: 0.1, ce: 2.5 },
   'claude-sonnet-5-5': { e: 2, s: 10, cl: 0.1, ce: 2.5 },
   'claude-haiku-5-5': { e: 0.1, s: 0.5, cl: 0.01, ce: 0.125 },
   'gpt-6.3-astra': { e: 8, s: 40, cl: 0.4, ce: 10 },
@@ -172,6 +186,13 @@ export const PRECOS = {
   'gpt-6-luna': { e: 0.1, s: 0.5, cl: 0.01, ce: 0.125 },
 };
 export const MODELO_PADRAO = 'claude-opus-5-6';
+// modelo sem preço na tabela (novo ou antigo): usa o da mesma família, como aproximação
+function idPreco(modelo) {
+  const id = idModelo(modelo);
+  if (PRECOS[id]) return id;
+  const { familia } = lerModelo(id);
+  return Object.keys(PRECOS).find(k => lerModelo(k).familia === familia) || MODELO_PADRAO;
+}
 const inteiro = v => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
 // uso do Hermes -> {entrada, saida, cacheLido, cacheGravado, modelo, usd}; null se não houver tokens
 export function custoUSD(modelo, uso) {
@@ -179,17 +200,20 @@ export function custoUSD(modelo, uso) {
   const entrada = inteiro(uso.input_tokens), saida = inteiro(uso.output_tokens);
   const cacheLido = inteiro(uso.cache_read_tokens), cacheGravado = inteiro(uso.cache_write_tokens);
   if (!entrada && !saida) return null;
-  const id = PRECOS[modelo] ? modelo : MODELO_PADRAO;
-  const p = PRECOS[id];
+  const id = idModelo(modelo) || MODELO_PADRAO;
+  const p = PRECOS[idPreco(id)];
   // o Hermes conta o cache dentro da entrada: só o resto paga o preço cheio
   const cheia = Math.max(0, entrada - cacheLido - cacheGravado);
   const usd = (cheia * p.e + cacheLido * p.cl + cacheGravado * p.ce + saida * p.s) / 1e6;
   return { entrada, saida, cacheLido, cacheGravado, modelo: id, usd: Math.round(usd * 10000) / 10000 };
 }
 
-export const OPCOES = {
+export const opcoesDe = cat => ({
   claude: {
-    modelos: [{ id: 'padrao', nome: 'Padrão do computador' }, ...MODELOS_CHAT],
+    modelos: [
+      { id: 'padrao', nome: 'Padrão do computador', nota: cat.padrao ? 'Hoje: ' + lerModelo(cat.padrao).nome : '' },
+      ...cat.modelos.map(({ rota, ...m }) => m),
+    ],
     esforcos: [
       { id: 'padrao', nome: 'Padrão' },
       { id: 'low', nome: 'Baixo' },
@@ -218,18 +242,19 @@ export const OPCOES = {
       { id: 'planejar', nome: 'Planejar', nota: 'Entende o pedido e monta o plano' },
       { id: 'revisar', nome: 'Revisar', nota: 'Confere o que o Gemini construiu' },
     ],
-    modelos: [{ id: 'auto', nome: 'Automático' }, ...MODELOS_CHAT.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
+    modelos: [{ id: 'auto', nome: 'Automático' }, ...cat.modelos.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
   },
-};
+});
 export const PREF_PADRAO = {
   claude: { modelo: 'padrao', esforco: 'padrao' },
   gemini: { modelo: 'auto', esforco: 'high' },
   papeis: { planejar: 'auto', revisar: 'auto' },
 };
 const tem = (lista, id) => lista.some(x => x.id === id);
-const modeloChat = id => MODELOS_CHAT.find(m => m.id === id) || null;
+const modeloChat = (id, cat) => cat.modelos.find(m => m.id === id) || null;
 
-export function validarPref(o) {
+export function validarPref(o, cat = CATALOGO_RESERVA) {
+  const OPCOES = opcoesDe(cat);
   const b = o && typeof o === 'object' ? o : {};
   const out = { claude: { ...PREF_PADRAO.claude }, gemini: { ...PREF_PADRAO.gemini }, papeis: { ...PREF_PADRAO.papeis } };
   for (const k of ['claude', 'gemini']) {
@@ -244,7 +269,7 @@ export function validarPref(o) {
     }
   }
   // GPT não tem "Máximo": vira "Muito alto"
-  const mc = modeloChat(out.claude.modelo);
+  const mc = modeloChat(out.claude.modelo, cat);
   if (mc && mc.prov !== 'anthropic' && out.claude.esforco === 'max') out.claude.esforco = 'xhigh';
   const p = b.papeis && typeof b.papeis === 'object' ? b.papeis : {};
   for (const f of OPCOES.papeis.funcoes) {
@@ -255,10 +280,16 @@ export function validarPref(o) {
   return out;
 }
 
-async function lerPref(env) {
+async function lerPref(env, cat) {
   const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'hermes_pref'").first();
-  if (!row || !row.v) return validarPref({});
-  try { return validarPref(JSON.parse(row.v)); } catch { return validarPref({}); }
+  if (!row || !row.v) return validarPref({}, cat);
+  try {
+    const o = JSON.parse(row.v);
+    // o modelo escolhido saiu da conta: volta ao padrão sem perder o resto das escolhas
+    if (o.claude && !(o.claude.modelo === 'padrao' || modeloChat(o.claude.modelo, cat))) o.claude.modelo = 'padrao';
+    for (const k of Object.keys(o.papeis || {})) if (!modeloChat(o.papeis[k], cat)) o.papeis[k] = 'auto';
+    return validarPref(o, cat);
+  } catch { return validarPref({}, cat); }
 }
 
 // id do modelo do agy: gemini-4-<família>-<esforço> (Carbon não tem "xhigh")
@@ -269,10 +300,10 @@ export function modeloAgy(g) {
 }
 
 // Preserva as preferências salvas sem ativar a divisão automática de trabalho.
-export function aplicarPref(pref) {
+export function aplicarPref(pref, cat = CATALOGO_RESERVA) {
   const corpo = {};
-  const mc = modeloChat(pref.claude.modelo);
-  if (mc) { corpo.model = mc.id; corpo.provider = PROVEDOR[mc.prov] || mc.prov; }
+  const mc = modeloChat(pref.claude.modelo, cat);
+  if (mc) { corpo.model = mc.rota; corpo.provider = PROVEDOR[mc.prov] || mc.prov; }
   let esf = pref.claude.esforco;
   if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
   if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };
@@ -907,16 +938,18 @@ export async function hermesRoute(req, env, url) {
   }
 
   if (p === '/api/hermes/preferencias' && m === 'GET') {
-    return json({ preferencias: await lerPref(env), opcoes: OPCOES });
+    const cat = await lerCatalogo(env, true);
+    return json({ preferencias: await lerPref(env, cat), opcoes: opcoesDe(cat) });
   }
   if (p === '/api/hermes/preferencias' && m === 'PUT') {
-    const atual = await lerPref(env);
+    const cat = await lerCatalogo(env);
+    const atual = await lerPref(env, cat);
     const b = await corpo(req, 4096);
     const pref = validarPref({
       claude: { ...atual.claude, ...(b.claude || {}) },
       gemini: { ...atual.gemini, ...(b.gemini || {}) },
       papeis: { ...atual.papeis, ...(b.papeis || {}) },
-    });
+    }, cat);
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_pref', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
       .bind(JSON.stringify(pref), Date.now()).run();
     return json({ preferencias: pref });
@@ -1019,7 +1052,8 @@ export async function hermesRoute(req, env, url) {
     await limiteOk(env);
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
-    const pref = aplicarPref(await lerPref(env));
+    const cat = await lerCatalogo(env);
+    const pref = aplicarPref(await lerPref(env, cat), cat);
     const ta = await env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(c.id).first().catch(() => null);
     const extra = !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : '';
     const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: c.id, instructions: instrucoes(c.id, anexos, extra, modo), ...pref.corpo }) });

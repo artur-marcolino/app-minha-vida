@@ -45,7 +45,6 @@ const CONV_KEY = 'mv.hermes.conv';
 const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
 const ORQ_TTL_MS = 30000;
-const MODELOS_PRINCIPAIS = ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-5', 'gpt-6.3-astra', 'gpt-6.2-sol'];
 // o mesmo corte do CSS do KŌBŌ 98: acima de 760 px a lista de conversas fica sempre ao lado
 const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
@@ -55,17 +54,9 @@ const DEFAULT_PREF = {
   papeis: { planejar: 'auto', revisar: 'auto' },
 };
 
-// espelho de OPCOES em src/hermes.js (usado até o servidor responder)
+// usado só até o servidor mandar a lista de verdade, que vem do computador (src/modelos.js)
 const MODELOS_CHAT = [
-  { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2', nota: 'O mais capaz, para trabalho pesado', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-6', nome: 'Claude Opus 5.6', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Versão anterior do Opus', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6.2-sol', nome: 'GPT-6.2 Sol', nota: 'Equilibrado', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6.1-terra', nome: 'GPT-6.1 Terra', nota: 'Rápido', prov: 'openai-codex', grupo: 'GPT' },
-  { id: 'gpt-6-luna', nome: 'GPT-6 Luna', nota: 'O mais rápido e econômico', prov: 'openai-codex', grupo: 'GPT' },
+  { id: 'claude-opus-5-6', nome: 'Claude Opus 5.6', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude', principal: true },
 ];
 
 const DEFAULT_OPCOES = {
@@ -1714,7 +1705,7 @@ function modelsBodyHTML() {
   const clProv = (clAtual && clAtual.prov) || 'anthropic';
   const visiveis = hm.modelsExpanded
     ? clMods
-    : clMods.filter(m => MODELOS_PRINCIPAIS.includes(m.id) || m.id === cl.modelo);
+    : clMods.filter(m => m.principal || m.id === 'padrao' || m.id === cl.modelo);
   const semGrupo = visiveis.filter(m => !m.grupo);
   const grupos = [];
   for (const m of visiveis) {
@@ -1803,11 +1794,14 @@ export async function hmLoadPrefs(force = false) {
   if (hm.prefLoading) return;
   if (hm.prefLoaded && !force) return;
   hm.prefLoading = true;
+  const seq = hm.prefSeq, antes = JSON.stringify([hm.pref, hm.opcoes]);
   try {
     const r = await hmReq('GET', '/api/hermes/preferencias');
-    if (r && r.preferencias) hm.pref = normalizePref(r.preferencias);
+    // uma escolha feita enquanto a lista carregava vale mais que a resposta antiga
+    if (r && r.preferencias && seq === hm.prefSeq) hm.pref = normalizePref(r.preferencias);
     if (r && opcoesOk(r.opcoes)) hm.opcoes = r.opcoes;
     hm.prefLoaded = true;
+    if (JSON.stringify([hm.pref, hm.opcoes]) === antes) return;
     saveCachedPref();
     patchModelChipDOM();
     patchModelsSheetDOM();
@@ -1838,7 +1832,7 @@ export function hmOpenModelsSheet(foco = '') {
     <div id="hm-models-body" class="hm-mcfg-bd">${modelsBodyHTML()}</div>
     <div class="status hm-models-pe"><span class="sq10 hm-salvo-sq" aria-hidden="true"></span><span class="grow" id="hm-pref-saved" role="status" aria-live="polite">Salvo</span><button type="button" class="btn pri" data-act="close">Concluir</button></div>
   `, 'Modelo, esforço e permissão', 'div', '', 'hm-mcfg', 'MODELO.CFG');
-  if (!hm.prefLoaded) hmLoadPrefs(true);
+  hmLoadPrefs(true); // sempre: modelo novo na conta aparece aqui
   if (foco === 'perm') requestAnimationFrame(() => {
     const alvo = $('#hm-models-perm');
     if (alvo) try { alvo.scrollIntoView({ block: 'start' }); } catch {}

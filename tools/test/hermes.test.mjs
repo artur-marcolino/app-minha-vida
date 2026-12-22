@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../src/worker.js';
-import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref, custoUSD, anexarCustos, OPCOES, PRECOS } from '../../src/hermes.js';
+import { montarCatalogo, CATALOGO_RESERVA } from '../../src/modelos.js';
+import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref, custoUSD, anexarCustos, opcoesDe, PRECOS } from '../../src/hermes.js';
 
 /* ---------- D1 falso em memória (só o SQL que a ponte usa) ---------- */
 function fakeDb() {
@@ -21,6 +22,7 @@ function fakeDb() {
           if (s.startsWith('SELECT run_id, conv_id FROM hermes_runs')) return t.runs.get(a[0]) || null;
           if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
+          if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_modelos'")) return t.kv.get('hermes_modelos') || null;
           if (s.startsWith("SELECT v FROM kv WHERE k = 'hermes_pref'")) return t.kv.get('hermes_pref') || null;
           if (s.startsWith('SELECT modelo FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
           if (s.startsWith('SELECT created FROM hermes_runs WHERE run_id')) return t.runs.get(a[0]) || null;
@@ -102,7 +104,7 @@ function fakeDb() {
           }
           else if (s.startsWith('DELETE FROM hermes_runs WHERE conv_id')) { for (const [k, v] of t.runs) if (v.conv_id === a[0]) t.runs.delete(k); }
           else if (s.startsWith('DELETE FROM hermes_conv WHERE id = ?')) t.conv.delete(a[0]);
-          else if (s.startsWith('INSERT INTO kv')) t.kv.set(s.includes("'hermes_pref'") ? 'hermes_pref' : 'hermes_uso', { v: a[0], at: a[1] });
+          else if (s.startsWith('INSERT INTO kv')) t.kv.set(s.match(/'(hermes_\w+)'/)[1], { v: a[0], at: a[1] });
           return { meta: { changes: 1 } };
         },
       };
@@ -112,18 +114,30 @@ function fakeDb() {
 }
 
 /* ---------- Hermes falso (o binding VPC) ---------- */
+const ASSINATURA = 'claude-subscription-directsdk-experimental';
+const MODELOS_HERMES = {
+  model: 'claude-opus-5-6[1m]', provider: ASSINATURA,
+  providers: [
+    { slug: 'nous', authenticated: true, models: ['nous/welcome'] },
+    { slug: 'anthropic', authenticated: true, models: ['claude-opus-4-20250514'] },
+    { slug: ASSINATURA, authenticated: true, models: ['claude-sonnet-5-5[1m]', 'claude-haiku-4-5-20251001', 'claude-opus-5-5[1m]', 'claude-opus-5-6[1m]', 'claude-fable-5-2[1m]', 'claude-fable-5'] },
+    { slug: 'openai-codex', authenticated: true, models: ['gpt-6.2-sol', 'gpt-6.3-astra'] },
+  ],
+};
 function fakeHermes({ offline = false } = {}) {
   const calls = [];
   const runStatus = {};
+  const modelos = { atual: MODELOS_HERMES };
   const runPend = {}; // run_id -> pending_controls (Hermes com session authority)
   let n = 0;
   return {
-    calls, runStatus, runPend,
+    calls, runStatus, runPend, modelos,
     async fetch(u, init = {}) {
       const url = new URL(u), p = url.pathname, m = init.method || 'GET';
       calls.push({ p, m, auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null, lastId: new Headers(init.headers).get('last-event-id') });
       if (offline) throw new TypeError('connection refused');
       const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+      if (p === '/api/model/options') return j(modelos.atual);
       if (p === '/health') return j({ status: 'ok' });
       if (p === '/api/sessions' && m === 'POST') return j({ session: { id: 'api_123_abcdef' } }, 201);
       if (p === '/v1/runs' && m === 'POST') { const id = 'run_0123456789abcd' + String(n++).padStart(2, '0'); runStatus[id] = n === 1 ? 'running' : 'queued'; return j({ run_id: id, status: 'started' }, 202); }
@@ -411,7 +425,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   DB.t.runs.clear();
   await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'de novo' }) });
   run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
-  assert.equal(run.model, 'claude-sonnet-5-5');
+  assert.equal(run.model, 'claude-sonnet-5-5[1m]');
   assert.equal(run.provider, 'claude-subscription-directsdk-experimental');
   assert.deepEqual(run.model_options, { reasoning: { effort: 'low' } });
   assert.doesNotMatch(run.instructions, /fluxo-multimodelo|Planejar:|Revisar:|Construir:|--model gemini/);
@@ -435,7 +449,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
 });
 
 test('Claude vai sempre pela assinatura, nunca pela chave de API', () => {
-  const claudes = OPCOES.claude.modelos.filter(m => m.grupo === 'Claude');
+  const claudes = opcoesDe(CATALOGO_RESERVA).claude.modelos.filter(m => m.grupo === 'Claude');
   assert.ok(claudes.some(m => m.id === 'claude-opus-5-6'));
   for (const m of claudes) {
     const { corpo } = aplicarPref(validarPref({ claude: { modelo: m.id } }));
@@ -443,6 +457,47 @@ test('Claude vai sempre pela assinatura, nunca pela chave de API', () => {
     assert.equal(corpo.provider, 'claude-subscription-directsdk-experimental');
     assert.ok(PRECOS[m.id], m.id);
   }
+});
+
+test('catálogo: nomes, ordem, principais e só provedores de plano', () => {
+  const cat = montarCatalogo(MODELOS_HERMES);
+  assert.equal(cat.padrao, 'claude-opus-5-6');
+  assert.deepEqual(cat.modelos.filter(m => m.principal).map(m => m.nome), ['Claude Fable 5.2', 'Claude Opus 5.6', 'Claude Sonnet 5.5', 'Claude Haiku 4.5', 'GPT-6.3 Astra', 'GPT-6.2 Sol']);
+  assert.deepEqual(cat.modelos.filter(m => !m.principal).map(m => m.nome), ['Claude Fable 5', 'Claude Opus 5.5']);
+  assert.ok(!cat.modelos.some(m => /nous|20250514/.test(m.id)));
+  assert.equal(cat.modelos.find(m => m.id === 'claude-opus-5-6').rota, 'claude-opus-5-6[1m]');
+  assert.equal(montarCatalogo({ providers: [] }), null);
+  assert.equal(montarCatalogo({ error: 'x' }), null);
+});
+
+test('modelo lançado depois aparece sozinho, pode ser escolhido e some sem quebrar', async () => {
+  const { go, DB, HERMES } = setup();
+  await hashSessao(DB);
+  const pega = async () => (await go('/api/hermes/preferencias')).json();
+  const nomes = j => j.opcoes.claude.modelos.map(m => m.nome);
+  const vencer = () => { DB.t.kv.get('hermes_modelos').at -= 11 * 60e3; };
+  const lancar = f => { const m = structuredClone(MODELOS_HERMES); f(m.providers); HERMES.modelos.atual = m; };
+  assert.ok(!nomes(await pega()).includes('Claude Opus 6'));
+  lancar(p => { p[2].models.push('claude-opus-6[1m]'); p[3].authenticated = false; });
+  assert.ok(!nomes(await pega()).includes('Claude Opus 6')); // dentro dos 10 min vale a lista guardada
+  vencer();
+  let j = await pega();
+  assert.equal(j.opcoes.claude.modelos.find(m => m.nome === 'Claude Opus 6').principal, true);
+  assert.equal(j.opcoes.claude.modelos.find(m => m.nome === 'Claude Opus 5.6').principal, false);
+  assert.ok(!nomes(j).some(n => n.startsWith('GPT')));
+  assert.equal((await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ claude: { modelo: 'claude-opus-6', esforco: 'high' } }) })).status, 200);
+  const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
+  await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'oi' }) });
+  const run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
+  assert.equal(run.model, 'claude-opus-6[1m]');
+  assert.equal(run.provider, ASSINATURA);
+  assert.equal(custoUSD(run.model, { input_tokens: 1e6, output_tokens: 0 }).usd, 4); // preço da família
+  // Hermes sem resposta útil: a lista guardada continua
+  HERMES.modelos.atual = { providers: [] }; vencer();
+  assert.ok(nomes(await pega()).includes('Claude Opus 6'));
+  // o modelo escolhido saiu da conta: volta ao padrão e mantém o esforço
+  HERMES.modelos.atual = MODELOS_HERMES;
+  assert.deepEqual((await pega()).preferencias.claude, { modelo: 'padrao', esforco: 'high' });
 });
 
 test('preferências: valores fora da lista são recusados', async () => {
