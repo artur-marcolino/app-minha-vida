@@ -1,5 +1,5 @@
 /* Estela · Pele Vidro — Conversa redesenhada (Entrada, Conversa, Histórico, Barra e Folhas)
-   Carregado após vidro-chat.css e antes de vidro-constelacao.css e marca.css.
+   Carregado após vidro-chat.css e antes de marca.css.
    Todo seletor é escopado em html[data-pele="vidro"] para não alterar outras peles. */
 
 /* ==========================================================================
@@ -190,7 +190,7 @@ html[data-pele="vidro"] .hm-chat {
   }
 }
 
-/* Desktop (>= 1020px): Histórico fixo à esquerda + Entrada/Conversa/Constelação à direita */
+/* Desktop (>= 1020px): Histórico fixo à esquerda + Entrada/Conversa à direita */
 @media (min-width: 1020px) {
   html[data-pele="vidro"] .hm-shell {
     grid-template-columns: minmax(270px, 316px) minmax(0, 1fr);
@@ -219,7 +219,7 @@ html[data-pele="vidro"] .hm-chat {
   }
 }
 
-html[data-pele="vidro"] .hm-ctl-host {
+html[data-pele="vidro"] .hm-planos-host {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -479,18 +479,6 @@ html[data-pele="vidro"] .hm-saudacao {
   html[data-pele="vidro"] .hm-faixa::before {
     background-position: 72% 24%;
   }
-}
-
-/* Espaço da pílula da Constelação (renderizada por constelacao.js) */
-html[data-pele="vidro"] .hm-ctl-pilula-wrap {
-  padding: 2px 20px 10px;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-}
-
-html[data-pele="vidro"] .hm-ctl-pilula-wrap:empty {
-  display: none;
 }
 
 /* Recentes (máx. 3 linhas limpas sem cartão) */

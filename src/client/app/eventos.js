@@ -13,7 +13,7 @@ import { cAct, czWrap, dl, openCardForm, openDeck, openDeckForm, sCardSave, sDec
 import { sAct, sAns, sClose, sMenu, sNext, sOpen, SQ, sSay, sShow, sUndo } from './estudos-sessao.js';
 import { __set_impT, impT, sImpFile, sImpGo, sImport, sImpPv, STPL } from './estudos-importar.js';
 import { render, renderPart, zAgRec, zAutoNote, zBatteryState, zCfg, ZD, zExportCSV, zGachaSyncNow, zInit, zOpenAg, zOpenInvDlg, zOpenTeamForm, zOpenWishDlg, zOpenWp, zPromoForLv, zSendFarmTasks, zSyncNow, zTeams, zUi, zWpRec } from './zzz.js';
-import { hmAddFiles, hmAnexarDaHoje, hmAttachPick, hmAtualizarChipHoje, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmEnviarDaHoje, hmFetchStatus, hmInputChange, hmIrPlanosDaFolha, hmIrTela, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenAjustesSheet, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenMsgMenu, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetLinhaDia, hmSetModelsPage, hmSetPref, hmSetRascunhoEntrada, hmStop, hmToggleMaisModelos, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmVoltarTela, hmVozDaHoje, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
+import { hmAddFiles, hmAnexarDaHoje, hmAttachPick, hmAtualizarChipHoje, hmAudioSeek, hmAudioToggle, hmBackToList, hmCloseViewer, hmCopyCode, hmCopyMsg, hmDeleteConv, hmEnviarDaHoje, hmFetchStatus, hmInputChange, hmIrPlanosDaFolha, hmIrTela, hmKeyDown, hmLoadConvs, hmNewConv, hmOpenAjustesSheet, hmOpenConv, hmOpenConvMenu, hmOpenCusto, hmOpenDeleteConfirm, hmOpenFilesSheet, hmOpenModelsSheet, hmOpenMsgMenu, hmOpenRename, hmRemoveAtt, hmRespondApproval, hmRetryConv, hmSaveRename, hmScrollToBottom, hmSend, hmSetModelsPage, hmSetPref, hmSetRascunhoEntrada, hmStop, hmToggleMaisModelos, hmToggleUso, hmTriggerAttach, hmViewerCopy, hmViewerIsOpen, hmViewerRetry, hmViewerSetTab, hmViewerShare, hmViewerToggleWrap, hmViewerToggleZoom, hmViewFile, hmVoltarTela, hmVozDaHoje, hmRepetir, hmGravar, hmGravEnviar, hmGravCancelar, hmOuvir, hmToggleLerAuto, hmCancelarFila } from './hermes.js';
 import { hjSyncBarra } from './telas.js';
 import { hmAbrirConversaAviso, hmCancelarEnvioManual, hmCancelarYolo, hmConfirmarEnvioManual, hmConfirmarYolo, hmDesativarYolo, hmFecharAvisoInterno, hmOpenPermSheet, hmSetModo, hmToggleAvisos } from './estela-controles.js';
 import { autoCat, backupDlg, closeLayer, DEF, doneTask, gavetaMenu, goHash, imp, importDlg, isLayerOpen, learnCat, moreMenu, newMenu, openForm, parseMoneyInput, payBill, popSub, prefsDlg, previewImport, remove, runFab, scrollFormErr, sheet, shrink, toast, tryCloseLayer, txCatChips } from './dialogos.js';
@@ -425,7 +425,6 @@ export function __init_eventos() {
   if(a==='eccloseaviso'){hmFecharAvisoInterno();return}
   if(a==='hmtela'){hmIrTela(b.dataset.v,b.dataset.id);return}
   if(a==='hmvoltar'){hmVoltarTela();return}
-  if(a==='hmlinhadia'){hmSetLinhaDia(b.dataset.v);return}
   if(a==='hmajustes'){hmOpenAjustesSheet();return}
   if(a==='hmmsgmenu'){hmOpenMsgMenu(b.dataset.mid);return}
   if(a==='hmmodelosmais'){hmToggleMaisModelos();return}

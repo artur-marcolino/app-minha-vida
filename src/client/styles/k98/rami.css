@@ -508,7 +508,6 @@
 .k98 .hm-faixa { display: block; flex: none; height: auto; min-height: 0; padding: 0; margin: 0; background: transparent; border: 0; }
 .k98 .hm-saudacao { margin: 0; max-width: none; padding-left: 6ch; text-indent: -6ch; text-align: left; font: inherit; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
 .k98 .hm-saudacao::before { content: 'RAMI> '; }
-.k98 .hm-ctl-pilula-wrap:empty { display: none; }
 .k98 .hm-ent-rec { display: flex; flex-direction: column; gap: 2px; width: auto; max-width: none; margin: 8px 0 0; padding: 0; border: 0; background: transparent; }
 .k98 .hm-ent-rec:empty { display: none; }
 .k98 .hm-rec-cab { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; min-height: 0; margin: 0 0 2px; padding: 0; }
@@ -647,8 +646,6 @@
   html[data-k98-rota="hermes"] .k98 .app > .mbar { display: none; }
   html[data-k98-rota="hermes"] body.k98 .app > #main { padding: 0; gap: 0; overflow: hidden; }
   html[data-k98-rota="hermes"] body.k98 .app > #tb-add { display: none; }
-  /* as abas continuam embaixo também dentro da conversa (somem com o teclado e com o visualizador) */
-  html[data-k98-rota="hermes"]:not(.hm-teclado):not(.kb-open) body.k98:not(:has(#hm-viewer-modal)) .app > #estela-nav { display: grid; }
 
   .k98 .hm-shell, .k98 .hm-shell.open { display: flex; flex-direction: column; grid-template-columns: none; gap: 0; height: 100%; }
   .k98 .hm-shell .hm-side { display: none; }
@@ -670,6 +667,7 @@
   .k98 .hm-msgs-wrap, .k98 .hm-ent-scroll { margin: 0; }
   .k98 .hm-msgs, .k98 .hm-ent-scroll { padding: 12px 14px; font-size: 19px; gap: 8px; }
   .k98 .hm-prompt, .k98 .hm-input { font-size: 20px; line-height: 1.2; }
+  .k98 .hm-input { padding-right: 8px; }                   /* a barra de rolagem do rascunho longo não cobre a última letra */
   .k98 .hm-sug { padding: 8px 12px 0; }
   .k98 .hm-cmd { padding: 10px 12px; }
   .k98 #hm-vivo-slot:not(:empty), .k98 #hm-fila-slot:not(:empty), .k98 #hm-modo-slot:not(:empty) { padding: 4px 12px 6px; }

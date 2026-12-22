@@ -30,8 +30,8 @@ export function revelarTexto(el, anterior) {
   }
 }
 
-// No Chrome Android, manter a janela e o papel de parede inteiros atrás do teclado.
-// Só os três campos da Estela assumem a área do teclado; formulários usam o navegador.
+// No Chrome Android, o teclado passa por cima da janela (ela não é redimensionada) e a casca reserva a altura dele:
+// --hm-teclado vira o padding de .app em styles/k98/casca.css. Só os campos da Rami usam isso; formulários ficam com o navegador.
 export function instalarTeclado(sincronizar) {
   const vk = navigator.virtualKeyboard;
   if (!vk || !('overlaysContent' in vk)) return;
@@ -40,11 +40,14 @@ export function instalarTeclado(sincronizar) {
   let ativo = false, encerramento;
   const aplicar = () => {
     if (!ativo) return;
+    // O retângulo pode terminar antes do fim da janela (barra de gestos do Android). Só o teclado flutuante, no meio da
+    // tela, não reserva espaço. Se a janela também encolheu, a conta dá zero e não desconta duas vezes.
     const rect = vk.boundingRect;
-    const h = rect.height && rect.bottom >= innerHeight - 2 ? Math.max(0, innerHeight - rect.top) : 0;
+    const h = rect.height && rect.bottom >= innerHeight - 80 ? Math.max(0, Math.round(innerHeight - rect.top)) : 0;
     raiz.style.setProperty('--hm-teclado', `${h}px`);
     raiz.classList.toggle('hm-teclado', h > 0);
     sincronizar();
+    if (h) mostrarCampo();
     if (!h && !document.activeElement?.matches('#hm-input,#hj-input')) foco();
   };
   const foco = () => {
@@ -53,7 +56,6 @@ export function instalarTeclado(sincronizar) {
     if (!!usar === ativo) return;
     try { vk.overlaysContent = !!usar; } catch { return; }
     ativo = !!usar && vk.overlaysContent;
-    raiz.classList.toggle('hm-sobreposto', ativo);
     if (ativo) aplicar();
     else {
       raiz.classList.remove('hm-teclado');
@@ -61,16 +63,26 @@ export function instalarTeclado(sincronizar) {
       sincronizar();
     }
   };
-  document.addEventListener('focusin', foco, true);
-  document.addEventListener('focusout', () => {
-    // Não devolver o controle da janela no meio da descida do teclado.
+  // Ao entrar no campo, reservar já. Ao sair, esperar o teclado descer: tocar em Enviar tira o foco antes do click, e
+  // se a caixa descesse nesse instante o toque cairia fora do botão e a mensagem não sairia.
+  const mudou = () => {
     clearTimeout(encerramento);
-    encerramento = setTimeout(foco, vk.boundingRect.height ? 350 : 0);
-  }, true);
+    if (document.activeElement?.matches('#hm-input,#hj-input')) foco();
+    else encerramento = setTimeout(foco, vk.boundingRect.height ? 350 : 0);
+  };
+  document.addEventListener('focusin', mudou, true);
+  document.addEventListener('focusout', mudou, true);
   celular.addEventListener('change', foco);
   vk.addEventListener('geometrychange', aplicar);
+  window.addEventListener('resize', aplicar);
   window.addEventListener('pageshow', foco);
   window.addEventListener('hashchange', foco);
+}
+
+// No Hoje o campo fica no meio de uma página que rola: com o teclado aberto, trazer a caixa inteira para a parte livre.
+export function mostrarCampo() {
+  const campo = document.activeElement;
+  if (campo?.id === 'hj-input') campo.closest('.hj-rodape')?.scrollIntoView({ block: 'nearest' });
 }
 
 // Chrome pode redimensionar o layout ou apenas a área visível. Compensar só a diferença.

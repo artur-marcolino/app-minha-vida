@@ -134,9 +134,9 @@ export function pushHist(state,reuseLayer=false){
 function sameTelaState(a,b){
  if(!a||!b)return false;
  if(a.mvBack!==b.mvBack)return false;
- return (a.hmTela||null)===(b.hmTela||null)&&(a.hmSel||null)===(b.hmSel||null)&&(a.hmConv||null)===(b.hmConv||null)&&(a.hmSess||null)===(b.hmSess||null);
+ return (a.hmTela||null)===(b.hmTela||null)&&(a.hmConv||null)===(b.hmConv||null)&&(a.hmSess||null)===(b.hmSess||null);
 }
-// Variante de pushHist para subtelas (compara hmTela/hmSel/hmConv/hmSess respeitando backPending)
+// Variante de pushHist para subtelas (compara hmTela/hmConv/hmSess respeitando backPending)
 export function pushHistTela(state,reuseLayer=false){
  if(backPending){pendingState=state;return}
  const cur=history.state;
@@ -218,9 +218,10 @@ export function syncChromeInert(){
   if(hideAdd)add.setAttribute('tabindex','-1');
   else add.removeAttribute('tabindex');
  }
+ // as mesmas condições que escondem a barra em casca.css: visível e inerte ao mesmo tempo é botão que não responde
  const enav=$('#estela-nav');
  if(enav){
-  const hideNav=layerOn||!mobile||rootCl.contains('studying')||rootCl.contains('kb-open')||rootCl.contains('hm-teclado')||!!$('.notes.open,.hm-shell.open,#hm-viewer-modal');
+  const hideNav=layerOn||!mobile||rootCl.contains('studying')||rootCl.contains('kb-open')||rootCl.contains('hm-teclado')||!!$('.notes.open,#hm-viewer-modal');
   enav.inert=hideNav;
   enav.setAttribute('aria-hidden',String(hideNav));
   for(const b of enav.querySelectorAll('button,a')){

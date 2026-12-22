@@ -31,7 +31,7 @@ import {
   marcarRunModo, modoFaixaHTML, notificarConversaConcluida, permissaoSecaoHTML, prepararModoParaEnvio,
   prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada,
 } from './estela-controles.js';
-import { CTL_TELAS, ctlCarregar, ctlPilulaHTML, ctlTelaHTML, janela5h, maiorUso5h } from './constelacao.js';
+import { janela5h, maiorUso5h, telaPlanosHTML } from './planos.js';
 import { ACOES } from './acoes.js';
 
 export {
@@ -47,7 +47,6 @@ const CONV_KEY = 'mv.hermes.conv';
 const COM_KEY = 'mv.hermes.com';
 const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
-const ORQ_TTL_MS = 30000;
 // o mesmo corte do CSS do KŌBŌ 98: acima de 760 px a lista de conversas fica sempre ao lado
 const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
@@ -207,13 +206,8 @@ const hm = {
   unreadBelow: false,
   atBottom: true,
 
-  tela: 'entrada', // 'entrada' | 'conversa' | 'historico' | 'constelacao' | 'trabalho' | 'linha' | 'planos'
+  tela: 'entrada', // 'entrada' | 'conversa' | 'historico' | 'planos'
   telaPilha: [],
-  ctlSel: null,
-  ctlDia: 'hoje',
-  orq: null,
-  orqCarregando: false,
-  lastOrqAt: 0,
   histBusca: '',
   histScroll: 0,
   modelsExpanded: false,
@@ -1285,28 +1279,14 @@ function usoBodyHTML() {
   </div>`;
 }
 
-function patchCtlPilulaDOM() {
-  const el = $('#hm-ctl-pilula');
-  if (el) el.innerHTML = ctlPilulaHTML(hm.orq, hm.status && hm.status.uso);
-}
-
-const CTL_SCROLL_SELS = ['.hm-planos-rolo', '.hm-ctl-host', '.ctl-tela', '.ctl-trab-corpo', '.ctl-dia-corpo', '.ctl-planos-corpo', '.ctl-agora'];
-function patchCtlPaneDOM() {
-  if (route() !== 'hermes' || !CTL_TELAS.includes(hm.tela)) return;
+// Redesenha a tela dos planos sem perder a rolagem.
+function patchPlanosPaneDOM() {
   const pane = $('#hm-chat-pane');
-  if (!pane) return;
-  const saved = [];
-  for (const sel of CTL_SCROLL_SELS) {
-    const el = pane.querySelector(sel);
-    if (el && el.scrollTop > 0) saved.push([sel, el.scrollTop]);
-  }
-  const paneScroll = pane.scrollTop;
+  if (!pane || route() !== 'hermes' || hm.tela !== 'planos') return;
+  const topo = pane.querySelector('.hm-planos-rolo')?.scrollTop || 0;
   pane.innerHTML = chatPaneHTML();
-  if (paneScroll > 0) pane.scrollTop = paneScroll;
-  for (const [sel, top] of saved) {
-    const el = pane.querySelector(sel);
-    if (el) el.scrollTop = top;
-  }
+  const rolo = pane.querySelector('.hm-planos-rolo');
+  if (rolo && topo) rolo.scrollTop = topo;
 }
 
 function patchUsoDOM(usoMudou = false, planosLoadingChanged = false) {
@@ -1325,44 +1305,11 @@ function patchUsoDOM(usoMudou = false, planosLoadingChanged = false) {
     if (sp) sp.textContent = hm.statusLoading ? 'Atualizando…' : 'Atualizar';
   }
   if (usoMudou) {
-    patchCtlPilulaDOM();
     patchPlanoChipDOM();
     const nav = $('.hm-planos-nav');
     if (nav) nav.innerHTML = planosNavItemHTML();
   }
-  if (route() === 'hermes') {
-    if (hm.tela === 'planos' && (usoMudou || planosLoadingChanged)) {
-      patchCtlPaneDOM();
-    } else if (hm.tela === 'constelacao' && usoMudou) {
-      patchCtlPaneDOM();
-    }
-  }
-}
-
-export async function hmFetchOrq(force = false) {
-  if (hm.orqCarregando) return hm.orq;
-  if (!force && hm.lastOrqAt && Date.now() - hm.lastOrqAt < ORQ_TTL_MS) return hm.orq;
-  const estavaVazio = !hm.orq;
-  hm.orqCarregando = true;
-  if (route() === 'hermes' && estavaVazio && CTL_TELAS.includes(hm.tela) && hm.tela !== 'planos') {
-    patchCtlPaneDOM();
-  }
-  const antes = JSON.stringify(hm.orq);
-  try {
-    const next = await ctlCarregar((m, p) => hmReq(m, p));
-    hm.lastOrqAt = Date.now();
-    if (next !== null) hm.orq = next;
-  } finally {
-    hm.orqCarregando = false;
-  }
-  const mudou = JSON.stringify(hm.orq) !== antes;
-  if (route() === 'hermes') {
-    if (mudou) patchCtlPilulaDOM();
-    if ((mudou || estavaVazio) && CTL_TELAS.includes(hm.tela) && hm.tela !== 'planos') {
-      patchCtlPaneDOM();
-    }
-  }
-  return hm.orq;
+  if (usoMudou || planosLoadingChanged) patchPlanosPaneDOM();
 }
 
 // Linhas "Modelo e permissão" da RAMI.CFG, uma por voz: abrem MODELO.CFG. A permissão só vale para o Hermes.
@@ -1987,7 +1934,6 @@ function hmStartPoll() {
   hm.pollTimer = setInterval(() => {
     if (route() !== 'hermes' || document.hidden) { hmStopPoll(); return; }
     hmFetchStatus({ silent: true, force: true });
-    hmFetchOrq(false);
   }, POLL_MS);
 }
 
@@ -2387,7 +2333,6 @@ export function hmTelaDifereState(st) {
   if (!st || st.mvBack !== 'hermes') return false;
   const stTela = st.hmTela || (hmHasOpenConv() ? 'conversa' : 'entrada');
   if (hm.tela !== stTela) return true;
-  if (stTela === 'trabalho' && (st.hmSel || null) !== (hm.ctlSel || null)) return true;
   if (stTela === 'conversa' && st.hmConv && st.hmConv !== hm.convId) return true;
   return false;
 }
@@ -2409,7 +2354,7 @@ export function hmHasSubTela() {
 }
 
 export function hmIrTela(tela, id = null) {
-  const valid = ['entrada', 'conversa', 'historico', ...CTL_TELAS];
+  const valid = ['entrada', 'conversa', 'historico', 'planos'];
   if (!valid.includes(tela)) return;
   if (tela === 'conversa') {
     if (id) hmOpenConv(id);
@@ -2420,7 +2365,7 @@ export function hmIrTela(tela, id = null) {
     if (q) try { q.focus(); } catch {}
     return;
   }
-  if (tela === hm.tela && (tela !== 'trabalho' || (id || null) === hm.ctlSel)) return;
+  if (tela === hm.tela) return;
   cancelarVoz();
   if (hm.tela === 'conversa' && hm.convId) preserveCurrentDraft();
   if (hm.tela === 'historico') saveHistScroll();
@@ -2430,18 +2375,15 @@ export function hmIrTela(tela, id = null) {
     pararLeitura();
     hm.telaPilha = [];
     hm.convId = null;
-    hm.ctlSel = null;
     hm.tela = 'entrada';
     saveOpenConv(null);
   } else {
-    hm.telaPilha.push({ tela: hm.tela, convId: hm.convId, ctlSel: hm.ctlSel });
+    hm.telaPilha.push({ tela: hm.tela, convId: hm.convId });
     hm.tela = tela;
-    if (tela === 'trabalho') hm.ctlSel = id || null;
     if (tela === 'historico') hm.convId = null;
-    pushTelaHist(tela, tela === 'trabalho' ? { hmSel: hm.ctlSel } : {});
+    pushTelaHist(tela);
   }
 
-  if (CTL_TELAS.includes(tela)) hmFetchOrq(false);
   if (tela === 'planos') hmFetchStatus({ silent: true });
 
   if (route() === 'hermes') {
@@ -2465,15 +2407,12 @@ function applyPopTela(targetSt = null) {
   const prev = hm.telaPilha.pop() || null;
   if (targetSt && targetSt.mvBack === 'hermes' && targetSt.hmTela) {
     hm.tela = targetSt.hmTela;
-    hm.ctlSel = targetSt.hmSel || (prev && prev.ctlSel) || null;
     hm.convId = targetSt.hmTela === 'conversa' ? (targetSt.hmConv || (prev && prev.convId) || null) : null;
   } else if (prev) {
     hm.tela = prev.tela || 'entrada';
-    hm.ctlSel = prev.ctlSel || null;
     hm.convId = prev.tela === 'conversa' ? (prev.convId || null) : null;
   } else {
     hm.tela = 'entrada';
-    hm.ctlSel = null;
     hm.convId = null;
   }
   if (hm.tela === 'entrada') {
@@ -2502,15 +2441,19 @@ export function hmVoltarTela(fromPop = false) {
   applyPopTela(null);
 }
 
-export function hmSyncPopState(st) {
-  applyPopTela(st);
+// Aba Rami tocada de dentro dela: volta ao começo. Recua no histórico o que as telas de dentro empilharam,
+// para o Voltar do Android não ficar com passos que não fazem nada.
+export function hmIrInicio() {
+  const n = hm.telaPilha.length;
+  if (hm.tela === 'entrada') return;
+  if (n && hmEstadoSessaoAtual(history.state)) {
+    hm.telaPilha.length = 1;
+    history.go(-n);
+  } else hmIrTela('entrada');
 }
 
-export function hmSetLinhaDia(dia) {
-  hm.ctlDia = dia === 'ontem' ? 'ontem' : 'hoje';
-  if (route() === 'hermes' && hm.tela === 'linha') {
-    patchChatDOM();
-  }
+export function hmSyncPopState(st) {
+  applyPopTela(st);
 }
 
 export async function hmNewConv(opts = {}) {
@@ -2556,7 +2499,7 @@ export async function hmNewConv(opts = {}) {
     buzz(5);
     if (route() === 'hermes') {
       if (prevTela !== 'conversa') {
-        hm.telaPilha.push({ tela: prevTela, convId: null, ctlSel: hm.ctlSel });
+        hm.telaPilha.push({ tela: prevTela, convId: null });
         pushTelaHist('conversa', { hmConv: item.id });
       } else if (history.state && history.state.mvBack === 'hermes') {
         try { history.replaceState({ ...history.state, hmTela: 'conversa', hmConv: item.id, hmSess }, '', location.href); } catch {}
@@ -2595,7 +2538,7 @@ export async function hmOpenConv(id, keepOpen) {
   limparAvisosDaTela();
   if (route() === 'hermes') {
     if (prevTela !== 'conversa') {
-      hm.telaPilha.push({ tela: prevTela, convId: null, ctlSel: hm.ctlSel });
+      hm.telaPilha.push({ tela: prevTela, convId: null });
       pushTelaHist('conversa', { hmConv: id });
     } else if (history.state && history.state.mvBack === 'hermes') {
       try { history.replaceState({ ...history.state, hmTela: 'conversa', hmConv: id, hmSess }, '', location.href); } catch {}
@@ -2761,7 +2704,7 @@ ACOES.hmtrababrir = b => {
   const id = b.dataset.id;
   // voltar tem de cair na conversa de onde o trabalho saiu
   preserveCurrentDraft();
-  hm.telaPilha.push({ tela: 'conversa', convId: hm.convId, ctlSel: null });
+  hm.telaPilha.push({ tela: 'conversa', convId: hm.convId });
   pushTelaHist('conversa', { hmConv: id });
   hmOpenConv(id, true);
 };
@@ -3718,30 +3661,6 @@ export async function hmStop(runId) {
   const target = runId || (convRun && convRun.runId);
   if (!target) return;
 
-  if (CTL_TELAS.includes(hm.tela)) {
-    const confirmEl = $('#hm-stop-confirm');
-    const confirmado = !!(confirmEl && !confirmEl.closest('.ov')?.dataset.closing && confirmEl.dataset.run === target);
-    if (!confirmado) {
-      const trab = (hm.orq && Array.isArray(hm.orq.trabalhos))
-        ? hm.orq.trabalhos.find(t => String(t.run_id || '') === String(target))
-        : null;
-      const titulo = trab && trab.titulo ? ` “${esc(trab.titulo)}”` : '';
-      $('#layer').innerHTML = sheet(`
-        <div id="hm-stop-confirm" data-run="${esc(target)}">
-          <h2>Parar trabalho?</h2>
-          <p class="meta m0">Deseja interromper${titulo}? O que já foi feito não é desfeito.</p>
-          <div class="btns">
-            <span class="sp"></span>
-            <button type="button" class="btn" data-act="close">Cancelar</button>
-            <button type="button" class="btn danger" data-act="hmstop" data-run="${esc(target)}">Parar</button>
-          </div>
-        </div>
-      `, 'Confirmar interrupção do trabalho');
-      return;
-    }
-    closeLayer();
-  }
-
   const run = (convRun && convRun.runId === target)
     ? convRun
     : Object.values(hm.runs).find(r => r && r.runId === target) || null;
@@ -3753,7 +3672,6 @@ export async function hmStop(runId) {
   }
   try {
     await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(target) + '/parar', {});
-    if (CTL_TELAS.includes(hm.tela)) setTimeout(() => hmFetchOrq(true), 600);
   } catch (e) {
     if (run) {
       run.stopping = false;
@@ -4197,7 +4115,7 @@ function barraChatHTML(cid) {
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
       <div class="hm-cmd">
         <label class="vt hm-prompt" for="hm-input" aria-hidden="true">C:\\HUB&gt;</label>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${convite(cid)}" aria-label="${convite(cid)}" enterkeyhint="send">${esc(draft)}</textarea>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${convite(cid)}" aria-label="${convite(cid)}" enterkeyhint="${isMobile() ? 'enter' : 'send'}">${esc(draft)}</textarea>
       </div>
       <div class="status hm-barra-acoes${falaCom(cid) === 'rami' ? ' com-rami' : ''}">
         <button type="button" class="btn sq hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${px('plus', 16)}</button>
@@ -4252,7 +4170,6 @@ function entradaPaneHTML() {
         <div class="hm-faixa">
           <p class="hm-saudacao">${saudHTML} Em que posso ajudar?</p>
         </div>
-        <div id="hm-ctl-pilula" class="hm-ctl-pilula-wrap">${ctlPilulaHTML(hm.orq, hm.status && hm.status.uso)}</div>
         <section id="hm-rec-section" class="hm-ent-rec" aria-label="Conversas recentes">${recentesHTML()}</section>
       </div>
       <footer class="hm-foot hm-ent-rodape">
@@ -4261,24 +4178,12 @@ function entradaPaneHTML() {
     </div>`;
 }
 
-const CTL_TITULOS = { constelacao: 'constelação', trabalho: 'trabalho', linha: 'linha do dia', planos: 'planos' };
-
 function chatPaneHTML() {
-  if (CTL_TELAS.includes(hm.tela)) {
-    const corpo = ctlTelaHTML(hm.tela, {
-      orq: hm.orq,
-      uso: hm.status && hm.status.uso,
-      status: hm.status,
-      sel: hm.ctlSel,
-      dia: hm.ctlDia,
-      carregando: hm.tela === 'planos' ? hm.statusLoading : hm.orqCarregando,
-    });
-    // Planos: PLANOS.DAT e RAMI.CFG, lado a lado no PC e uma embaixo da outra no celular.
-    if (hm.tela === 'planos') {
-      return `${cabecalhoRamiHTML({ titulo: 'planos', voltar: 'hmvoltar', lista: false, pct: false, cls: 'hm-chead hm-cab-sub' })}
-        <div class="hm-ctl-host hm-planos-host"><div class="hm-planos-rolo">${corpo}${ramiCfgHTML()}</div></div>`;
-    }
-    return `${cabecalhoRamiHTML({ titulo: CTL_TITULOS[hm.tela] || 'conversa', cls: 'hm-chead hm-cab-sub hm-cab-so-cel' })}<div class="hm-ctl-host">${corpo}</div>`;
+  // Planos: PLANOS.DAT e RAMI.CFG, lado a lado no PC e uma embaixo da outra no celular.
+  if (hm.tela === 'planos') {
+    const corpo = telaPlanosHTML({ uso: hm.status && hm.status.uso, status: hm.status, carregando: hm.statusLoading });
+    return `${cabecalhoRamiHTML({ titulo: 'planos', voltar: 'hmvoltar', lista: false, pct: false, cls: 'hm-chead hm-cab-sub' })}
+      <div class="hm-planos-host"><div class="hm-planos-rolo">${corpo}${ramiCfgHTML()}</div></div>`;
   }
   const c = hm.convId ? convById(hm.convId) : null;
   if (!c || hm.tela !== 'conversa') {
@@ -4356,7 +4261,6 @@ export function __init_hermes() {
     const manterTopo = anterior && anterior.dataset.cid === hm.convId && !estaNoFim(anterior)
       ? anterior.scrollTop : null;
     hmFetchStatus({ silent: true });
-    hmFetchOrq(false);
     hmStartPoll();
     if (!hm.prefLoaded && !hm.prefLoading) hmLoadPrefs();
     if (!hm.convsLoaded && !hm.convsLoading) hmLoadConvs(true);
@@ -4541,7 +4445,6 @@ export function __init_hermes() {
   addEventListener('hashchange', () => {
     if (route() === 'hermes') {
       hmFetchStatus({ silent: true, force: true });
-      hmFetchOrq(false);
       hmStartPoll();
       limparAvisosDaTela();
     } else {
@@ -4557,7 +4460,6 @@ export function __init_hermes() {
       hm.tela = 'entrada';
       hm.telaPilha = [];
       hm.convId = null;
-      hm.ctlSel = null;
       saveOpenConv(null);
       limparModoEntrada({ manterManual: route() === 'hoje' });
     }

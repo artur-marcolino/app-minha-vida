@@ -5,6 +5,7 @@ import { buzz, go, route } from './ajudantes.js';
 import { sClose, SQ } from './estudos-sessao.js';
 import { render } from './zzz.js';
 import { hmBackToList, hmCloseViewer, hmEstadoSessaoAtual, hmHasOpenConv, hmHasSubTela, hmSyncPopState, hmTelaAtual, hmTelaDifereState, hmTemPilha, hmViewerIsOpen } from './hermes.js';
+import { mostrarCampo } from './hermes-movimento.js';
 import { closeLayer, consumeExpectedBack, doneTask, isLayerOpen, newMenu, reconcileOrphan, remove, resetReconcile, syncChromeInert, tryCloseLayer } from './dialogos.js';
 
 /* ---------- swipe actions (touch) and sheet drag ---------- */
@@ -239,8 +240,9 @@ export function __init_gestos() {
    baseW=window.innerWidth;baseH=Math.max(window.innerHeight,h);
   }else if(window.innerHeight>baseH){baseH=window.innerHeight}
   const shrunk=(window.innerHeight-h>150)||(baseH-h>150);
-  document.documentElement.classList.toggle('kb-open',focused&&shrunk);
+  const abriu=document.documentElement.classList.toggle('kb-open',focused&&shrunk);
   syncChromeInert();
+  if(abriu)mostrarCampo();
  };
  if(window.visualViewport)window.visualViewport.addEventListener('resize',syncKb);
  addEventListener('resize',syncKb);

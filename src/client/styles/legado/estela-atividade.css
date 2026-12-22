@@ -32,20 +32,9 @@
 @keyframes estela-pulso {0%,65%,100%{transform:scale(.72);opacity:.55}32%{transform:scale(1.05) rotate(12deg);opacity:1}}
 @keyframes estela-luz {to{background-position:0 0}}
 
-/* Teclado sobreposto: uma única reserva móvel, sem encolher a janela inteira. */
 @media (max-width:760px) {
-  /* Voltar no Android fecha o teclado sem desfocar o campo. */
-  html:not(.kb-open):not(.hm-teclado) body:has(:is(.hm-ent-rodape,.hj-rodape) textarea:focus) #estela-nav {display:grid}
-  html.hm-teclado #estela-nav,html.hm-teclado .mv-inst {display:none !important}
-  html[data-pele].hm-teclado #main:has(.hm-foot) {padding-bottom:var(--hm-teclado) !important}
-  html[data-pele].hm-teclado #main .hm-ent-rodape {padding-bottom:12px !important}
   html[data-pele] #main .limpo-hoje .hj-corpo {min-height:0;flex:1 1 auto;overflow-y:auto}
   html[data-pele] #main .limpo-hoje .hj-rodape {flex:none}
   html[data-pele] #main .limpo-hoje .hj-faixa {flex-shrink:0}
-  @media (prefers-reduced-motion:no-preference) {
-    html.hm-sobreposto #main:has(.hm-foot),html.hm-sobreposto #main .hm-ent-rodape {
-      transition:padding-bottom 220ms cubic-bezier(.2,.72,.24,1);
-    }
-  }
 }
 @keyframes estela-etapas {from{opacity:0;transform:translateY(-4px)}}

@@ -12,7 +12,7 @@ Cada tela, o que ela faz e onde está no código. O código do navegador fica mo
   - **paleta de comandos** em Ctrl/⌘ K (`cmdk()`): busca itens, cria tarefas e pula para telas e ações;
   - atalhos de teclado no estudo.
 - **Celular:**
-  - barra de abas embaixo e botão-estrela para criar;
+  - barra de abas embaixo (Hoje, Rami, Agenda, Tarefas, Mais) e botão + para criar; as outras áreas ficam em Mais. A barra continua ativa dentro da conversa da Rami, some com o teclado aberto e volta quando ele fecha; tocar em Rami de dentro dela volta ao começo;
   - **folhas** (sheets) que se arrastam para fechar;
   - **Mais → Buscar ou criar** abre a mesma busca global do computador;
   - **gestos** nas tarefas: para a direita conclui ou reabre, para a esquerda exclui. Lançamentos e contas não mudam com um deslize;

@@ -1220,37 +1220,6 @@ export function navHTML(keys,mobile){
   return `<button class="nv${isEs?' nv-estela':''}" type="button" data-act="${k==='mais'?'more':'go'}" data-r="${k}" ${cur?'aria-current="page"':''}>${lead}<span class="lb">${R[1]}</span>${badge[k]?`<span class="n">${badge[k]}</span>`:''}</button>`;
  }).join('');
 }
-const DOCK_TABS=['hoje','agenda','hermes','tarefas','mais'];
-// KŌBŌ 98: a casca nova (k98-casca.js) monta as abas, os ícones, a doca e a barra de tarefas.
-function syncEstelaNav(r){syncCasca(r)}
-function syncEstelaNavAntigo(r){
- const nav=$('#estela-nav');if(!nav)return;
- if(!nav.dataset.ready){
-  nav.dataset.ready='1';
-  nav.innerHTML=`<span class="es-nav-ind" aria-hidden="true"></span>
-   <a class="es-ni" href="#hoje" data-r="hoje">${ic('hoje')}<span class="lb">Hoje</span></a>
-   <a class="es-ni" href="#agenda" data-r="agenda">${ic('agenda')}<span class="lb">Agenda</span></a>
-   <a class="es-ni es-ni-estela" href="#hermes" data-r="hermes"><span class="es-nav-marca" aria-hidden="true">${marca(27)}</span><span class="lb">Rami</span></a>
-   <a class="es-ni" href="#tarefas" data-r="tarefas">${ic('tarefas')}<span class="es-ni-dot" aria-hidden="true" hidden></span><span class="lb">Tarefas</span></a>
-   <button class="es-ni" type="button" data-act="menu" data-r="mais">${ic('grade')}<span class="lb">Mais</span></button>`;
-  nav.addEventListener('click',e=>{
-   const a=e.target.closest('a.es-ni');
-   if(a&&a.getAttribute('aria-current')==='page'){
-    const m=$('#main');if(m)m.scrollTo({top:0,behavior:reduce&&reduce.matches?'auto':'smooth'});
-   }
-  });
- }
- const act=DOCK_TABS.includes(r)?r:'mais';
- const idx=DOCK_TABS.indexOf(act);
- nav.style.setProperty('--es-nav-i',String(idx>=0?idx:0));
- const late=lateTasks().filter(x=>x.due<today()).length;
- const dot=nav.querySelector('.es-ni-dot');
- if(dot)dot.hidden=!late;
- for(const el of nav.querySelectorAll('.es-ni')){
-  if(el.dataset.r===act)el.setAttribute('aria-current','page');
-  else el.removeAttribute('aria-current');
- }
-}
 function syncZTabsFade(){
  const wrap=$('.zzz-tabs-wrap'),sc=wrap&&wrap.querySelector('.zzz-tabs');
  if(!wrap||!sc)return;
@@ -1285,7 +1254,7 @@ export function render(){
  document.title=R[0]==='hermes'?'Rami':`${R[1]} · Rami`;
  const sn=$('#snav');if(sn)sn.innerHTML=navHTML(ROUTES.map(x=>x[0]),false);
  const st=$('#stools');if(st)st.innerHTML=gavetaToolsHTML(true);
- syncEstelaNav(r);
+ syncCasca(r);
  const actEl=document.activeElement;
  if(!routeChanged&&r==='hoje'&&actEl&&actEl.id==='hj-input'&&actEl.isConnected){
   syncFab(r);

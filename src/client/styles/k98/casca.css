@@ -110,11 +110,15 @@ html, body.k98 { overscroll-behavior: none; }
   .mtab { border: 0; background: transparent; padding: 0; }
   .mtab svg.px { width: 18px; height: 18px; }
   .mtab:focus-visible { outline-offset: -4px; }
-  /* teclado aberto, sessão de estudo ou nota/conversa em tela cheia: só o conteúdo */
+  /* teclado sobreposto (hermes-movimento.js): a coluna inteira termina acima dele. Fora de camada de propósito: no legado
+     esta reserva perdia para o padding do #main e a caixa de escrita ficava atrás do teclado */
+  html.hm-teclado .k98 .app { padding-bottom: var(--hm-teclado, 0px); }
+  /* teclado aberto, sessão de estudo, nota ou arquivo em tela cheia: só o conteúdo. A conversa da Rami mantém as abas.
+     Mesmas condições em syncChromeInert (dialogos.js) */
   html.kb-open .k98 .app > :is(.mtabs, .mrami, .fab),
   html.studying .k98 .app > :is(.mtabs, .mrami, .fab, .mbar),
   html.hm-teclado .k98 .app > :is(.mtabs, .mrami, .fab),
-  body.k98:has(.notes.open, .hm-shell.open, #hm-viewer-modal) .app > :is(.mtabs, .mrami, .fab) { display: none; }
+  body.k98:has(.notes.open, #hm-viewer-modal) .app > :is(.mtabs, .mrami, .fab) { display: none; }
 }
 
 /* raiz de cada área: api.js e movimento.js procuram #main > .wrap; o legado dá largura máxima e respiro, aqui não */

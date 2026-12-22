@@ -9,7 +9,7 @@ import { hDone } from './habitos.js';
 import { sCnt, allIds } from './estudos-fila.js';
 import { px } from './k98-icones.js';
 import { rami } from './k98-rami.js';
-import { hmDocaResumo, hmDocaCarregar, hmEnviarDaHoje, hmRascunhoEntrada, hmSetRascunhoEntrada, hmChipModeloRotulo } from './hermes.js';
+import { hmDocaResumo, hmDocaCarregar, hmEnviarDaHoje, hmRascunhoEntrada, hmSetRascunhoEntrada, hmChipModeloRotulo, hmIrInicio } from './hermes.js';
 
 // rota → ícone em pixel, nome da janela (barra de tarefas) e rótulo
 export const K98_ROTAS = {
@@ -24,7 +24,7 @@ export const K98_ROTAS = {
   zzz: { ic: 'pad', arq: 'ZZZ.SAV', nome: 'ZZZ' },
 };
 const ORDEM = ['hoje', 'hermes', 'agenda', 'tarefas', 'notas', 'financas', 'habitos', 'estudos', 'zzz'];
-const ABAS = ['hoje', 'agenda', 'tarefas', 'financas'];
+const ABAS = ['hoje', 'hermes', 'agenda', 'tarefas']; // o resto das áreas fica em Mais
 const SEM_DOCA = new Set(['hoje', 'hermes']);
 
 export const icoRota = (r, tam = 16) => r === 'hermes' ? rami('neutra', tam === 32 ? 34 : Math.round(tam * 1.25), '', 'Rami') : px(K98_ROTAS[r]?.ic || 'home', tam);
@@ -86,7 +86,7 @@ function iconesHTML() {
   return ORDEM.map((r, i) => `<a class="dico" href="#${r}" data-r="${r}" style="--d:${80 + i * 40}ms">${icoRota(r, 32)}<span class="lb">${esc(K98_ROTAS[r].nome)}</span></a>`).join('');
 }
 function abasHTML() {
-  return ABAS.map(r => `<a class="mtab" href="#${r}" data-r="${r}">${px(K98_ROTAS[r].ic, 18)}<span>${esc(K98_ROTAS[r].nome)}</span></a>`).join('')
+  return ABAS.map(r => `<a class="mtab" href="#${r}" data-r="${r}">${r === 'hermes' ? `<i aria-hidden="true">${rami('neutra', 24)}</i>` : px(K98_ROTAS[r].ic, 18)}<span>${esc(K98_ROTAS[r].nome)}</span></a>`).join('')
     + `<button class="mtab" type="button" data-act="more" data-r="mais" aria-haspopup="dialog">${px('dots', 18)}<span>Mais</span></button>`;
 }
 function tarefaHTML() {
@@ -127,10 +127,12 @@ export function montarCasca() {
   const dk = $('#k-dock'); if (dk) dk.innerHTML = docaHTML();
   const fab = $('#tb-add'); if (fab) fab.innerHTML = px('plus', 24);
   relogio(); setInterval(relogio, 15000);
-  // tocar de novo na aba atual volta ao topo
+  // tocar de novo na aba atual volta ao topo; na Rami, volta ao começo dela
   ab && ab.addEventListener('click', e => {
     const a = e.target.closest('a.mtab');
-    if (a && a.getAttribute('aria-current') === 'page') { const m = $('#main'); if (m) m.scrollTo({ top: 0 }); }
+    if (!a || a.getAttribute('aria-current') !== 'page') return;
+    if (a.dataset.r === 'hermes') { e.preventDefault(); hmIrInicio(); return; }
+    const m = $('#main'); if (m) m.scrollTo({ top: 0 });
   });
   // doca: mesmo caminho e mesmo rascunho da barra do Hoje
   const inp = $('#k-doca-in');
@@ -214,8 +216,7 @@ export function syncCasca(r = route()) {
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  // na conversa da Rami nenhuma aba fica marcada (prancha MRami): ela não é uma das abas nem está em Mais
-  const atual = ABAS.includes(r) ? r : r === 'hermes' ? '' : 'mais';
+  const atual = ABAS.includes(r) ? r : 'mais';
   for (const a of document.querySelectorAll('#estela-nav .mtab')) {
     const on = a.dataset.r === atual;
     a.classList.toggle('on', on);
