@@ -2725,12 +2725,19 @@ function vigiarTrabalhos(cid) {
   hm.vigiaTrab[cid] = setTimeout(async () => {
     delete hm.vigiaTrab[cid];
     if (document.hidden || hm.convId !== cid) return; // volta a olhar quando a conversa reabrir
-    const antes = trabalhosVivos(cid).length;
+    const antes = trabalhosVivos(cid);
     try {
       const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/trabalhos');
       for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
       patchTrabalhosDOM(cid);
-      if (trabalhosVivos(cid).length < antes) await hmCheckResume(cid);
+      // com a conversa na tela a notificação chega sem som: quem chama a atenção é o próprio app
+      const fim = antes.map(b => trabalhos.get(b.trab)).filter(t => t && (t.estado === 'pronto' || t.estado === 'falhou'));
+      if (fim.length) {
+        const mau = fim.find(t => t.estado === 'falhou'), t = mau || fim[0];
+        buzz(mau ? buzz.erro : buzz.ok);
+        toast(`${mau ? 'Trabalho falhou' : 'Trabalho pronto'}: ${t.titulo}`);
+      }
+      if (trabalhosVivos(cid).length < antes.length) await hmCheckResume(cid);
     } catch { /* sem conexão: tenta de novo */ }
     vigiarTrabalhos(cid);
   }, 2500);

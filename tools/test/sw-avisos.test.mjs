@@ -107,3 +107,13 @@ test('toque: app aberto recebe foco e a ordem de abrir a conversa; app fechado a
   await vazio.disparar('notificationclick', notif({ conversa: CONV }));
   assert.deepEqual(vazio.abertas, ['/?conversa=' + CONV + '#hermes']);
 });
+
+test('trabalho: diz se ficou pronto ou falhou, tem aviso próprio e abre a conversa de onde saiu', async () => {
+  const sw = carregar();
+  await sw.disparar('push', push({ conversa: CONV, titulo: 'Arrumar o chat', trabalho: { id: 'api_1797000000_trab01', estado: 'pronto' } }));
+  await sw.disparar('push', push({ conversa: CONV, titulo: 'Pesquisa', trabalho: { id: 'api_1797000000_trab02', estado: 'falhou' } }));
+  await sw.disparar('push', push({ conversa: CONV, run: 'run_aaaaaaaa01', titulo: 'Papo' }));
+  assert.deepEqual(sw.mostradas.map(n => n.titulo), ['Trabalho pronto: Arrumar o chat', 'Trabalho falhou: Pesquisa', 'Papo']);
+  assert.equal(new Set(sw.mostradas.map(n => n.tag)).size, 3);
+  assert.ok(sw.mostradas.every(n => n.tag.startsWith('estela-') && n.data.conversa === CONV && !n.silent));
+});

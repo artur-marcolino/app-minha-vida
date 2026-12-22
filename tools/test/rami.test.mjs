@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { caminhoHermes, juntarHistoricos, instrucoesRami, quandoAgora, pedidoDoTrabalho, guardarTrabalho, tocarTrabalhos, trabalhosDaConversa, resumoDaOutra } from '../../src/rami.js';
+import { caminhoHermes, juntarHistoricos, instrucoesRami, quandoAgora, pedidoDoTrabalho, guardarTrabalho, tocarTrabalhos, trabalhosDaConversa, resumoDaOutra, detalheDoTrabalho, linhaDoTrabalho } from '../../src/rami.js';
 import { juntarTurnos } from '../../src/client/app/hermes-pensamento.js';
 import { limparMensagens } from '../../src/historico.js';
-import { hermesRoute } from '../../src/hermes.js';
+import { hermesRoute, acompanharEstela, tocarFila } from '../../src/hermes.js';
 
 const pasta = new URL('../../migrations/', import.meta.url);
 function banco() {
@@ -41,7 +41,7 @@ test('a Rami sabe que dia é hoje em São Paulo, mesmo de madrugada em UTC', () 
   assert.match(t, /22:30/);
   assert.match(t, /hoje, terça-feira = 2026-12-22/);
   assert.match(t, /sexta-feira = 2026-12-25/);
-  const i = instrucoesRami('api_1', { trabalhos: [{ titulo: 'X', estado: 'fila' }] });
+  const i = instrucoesRami('api_1', { trabalhos: [linhaDoTrabalho({ titulo: 'X', estado: 'fila' })] });
   assert.match(i, /ID desta conversa: api_1/);
   assert.match(i, /"X" \(na fila\)/);
 });
@@ -248,4 +248,101 @@ test('a Rami responde no meio do trabalho do Hermes: a resposta dele não se par
   ]);
   assert.deepEqual(l.map(m => [m.com, m.texto]), [['hermes', 'rode'], ['rami', '12x12?'], ['rami', '144'], ['hermes', 'Terminei.'], ['rami', 'Aviso.']]);
   assert.deepEqual([l[3].blocos.map(b => b.t), l[3].duracao, l[2].duracao], [['etapa', 'texto'], 15000, 1000]);
+});
+
+/* ---------- o dono fica sabendo: etapas quando pergunta, notícia quando termina ---------- */
+test('com o app fechado, o cron fecha a execução da Rami (o Hermes responde com o id sem "rami" e a sessão dela)', async () => {
+  for (const sessao of ['conversa1_rami', 'conversa1']) { // conversa1: execuções de antes da mv-v69
+    const DB = banco();
+    DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'x', 1, 1)");
+    DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modo) VALUES ('run_rami_abcdef0123', 'conversa1', ?, 'oi', 'started', 'smart')").run(Date.now() - 5000);
+    const env = { DB, HERMES_KEY: 'h', RAMI_KEY: 'r', HERMES: { fetch: async u => {
+      assert.equal(new URL(u).pathname, '/p/rami/v1/runs/run_abcdef0123');
+      return Response.json({ run_id: 'run_abcdef0123', session_id: sessao, status: 'completed', output: 'Oi!' });
+    } } };
+    const r = await acompanharEstela(env);
+    assert.deepEqual([r.finalizados, r.erros], [1, 0]);
+    assert.equal(DB.raw.prepare('SELECT status FROM hermes_runs').get().status, 'completed');
+  }
+});
+
+test('execução de outra conversa continua recusada pelo cron', async () => {
+  const DB = banco();
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'x', 1, 1)");
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modo) VALUES ('run_rami_abcdef0123', 'conversa1', ?, 'oi', 'started', 'smart')").run(Date.now());
+  const env = { DB, HERMES_KEY: 'h', RAMI_KEY: 'r', HERMES: { fetch: async () => Response.json({ run_id: 'run_abcdef0123', session_id: 'outra1_rami', status: 'completed' }) } };
+  assert.equal((await acompanharEstela(env)).erros, 1);
+  assert.equal(DB.raw.prepare('SELECT fim FROM hermes_runs').get().fim, null);
+});
+
+test('a Rami não atendeu na hora da notícia: tenta de novo até conseguir, sem repetir', async () => {
+  const c = cena();
+  await c.novo('trab_a'); await c.tocar();
+  c.runs[c.run('trab_a')] = { fim: true, status: 'completed', saida: 'feito' };
+  const boa = c.acoes.avisar;
+  c.acoes.avisar = async () => { throw new Error('fora do ar'); };
+  await c.tocar();
+  const aviso = () => c.env.DB.raw.prepare('SELECT aviso FROM hermes_trabalhos').get().aviso;
+  assert.deepEqual([(await c.estados()).trab_a, aviso()], ['pronto', 'pendente']);
+  c.acoes.avisar = boa;
+  await tocarTrabalhos(c.env, c.acoes, Date.now() + 10e3); // cedo demais: não insiste em cima
+  assert.equal(c.avisos.length, 0);
+  await Promise.all([1, 2, 3].map(() => tocarTrabalhos(c.env, c.acoes, Date.now() + 60e3)));
+  await tocarTrabalhos(c.env, c.acoes, Date.now() + 200e3);
+  assert.deepEqual([c.avisos.length, aviso()], [1, 'dado']);
+});
+
+test('trabalho que nem começou também vira notícia, e o parado pelo dono não', async () => {
+  const c = cena();
+  c.acoes.comecar = async () => { throw new Error('O Hermes não aceitou.'); };
+  await c.novo('trab_a'); await c.tocar();
+  assert.deepEqual(c.avisos, [['conversa1', 'trab_a', 'falhou']]);
+  const d = cena();
+  await d.novo('trab_b'); await d.tocar();
+  d.runs[d.run('trab_b')] = { fim: true, status: 'cancelled' };
+  await d.tocar();
+  assert.deepEqual([d.avisos.length, d.env.DB.raw.prepare('SELECT aviso FROM hermes_trabalhos').get().aviso], [0, null]);
+});
+
+test('etapas de um trabalho: lista, ações, última fala, sem segredo e com teto', () => {
+  const h = (id, o) => ({ id, role: 'assistant', content: '', timestamp: id, ...o });
+  const chama = (id, name, a) => ({ tool_calls: [{ id, function: { name, arguments: JSON.stringify(a) } }] });
+  const msgs = limparMensagens([
+    h(1, chama('a', 'todo_list', {})),
+    { id: 2, role: 'tool', tool_call_id: 'a', timestamp: 2, content: JSON.stringify({ todos: [{ content: 'Achar a causa', status: 'completed' }, { content: 'Corrigir', status: 'in_progress' }, { content: 'Testar', status: 'pending' }] }) },
+    h(3, { content: 'Achei a causa. ' + 'x'.repeat(900) }),
+    h(4, chama('b', 'terminal', { command: 'npm test --token=abcdef123456' })),
+  ]);
+  const agora = 300e3;
+  const l = linhaDoTrabalho({ conv_id: 't1', titulo: 'Avisos', estado: 'rodando', inicio: 0, aprovar: true }, detalheDoTrabalho(msgs), agora);
+  assert.match(l, /"Avisos" \(em andamento há 5 min\)/);
+  assert.match(l, /1 de 3/);
+  assert.match(l, /feito: Achar a causa; agora: Corrigir; falta: Testar/);
+  assert.match(l, /terminal: npm test --token=\*\*\*/);
+  assert.match(l, /Achei a causa/);
+  assert.match(l, /aprovação/);
+  assert.ok(!l.includes('abcdef123456') && l.length < 2000);
+});
+
+test('pergunta à Rami no meio do trabalho: as etapas lidas na hora vão junto; se ele acabou de terminar, a notícia vai antes', async () => {
+  const c = duasVozes();
+  await guardarTrabalho(c.env, 'trab_a', 'conversa1', pedidoDoTrabalho({ titulo: 'Arrumar o chat', objetivo: 'faça', nivel: 'simples' }));
+  await guardarTrabalho(c.env, 'trab_b', 'conversa2', pedidoDoTrabalho({ titulo: 'De outra conversa', objetivo: 'faça', nivel: 'simples' }));
+  let status = 'running';
+  const antes = c.env.HERMES.fetch;
+  c.env.HERMES.fetch = async (u, o) => (/^\/v1\/runs\/run_teste/.test(new URL(u).pathname) ? Response.json({ status, output: 'Chat arrumado.' }) : antes(u, o));
+  c.linhas.hermes = [{ id: 1, role: 'assistant', content: 'Estou trocando o seletor.', timestamp: Date.now() / 1000 }];
+  await tocarFila(c.env);
+  const p = await c.falar('rami');
+  assert.match(p.instructions, /"Arrumar o chat" \(em andamento/);
+  assert.match(p.instructions, /Estou trocando o seletor\./);
+  assert.match(p.instructions, /"De outra conversa" \(em andamento.*outra conversa/);
+  status = 'completed';
+  const n = c.envios.length;
+  await c.falar('rami');
+  const novos = c.envios.slice(n).filter(e => e.session_id === 'conversa1_rami');
+  assert.match(novos[0].input, /^\[\[app\]\] O trabalho "Arrumar o chat" terminou/);
+  assert.equal(novos[1].input, 'oi');
+  assert.match(novos[1].instructions, /"Arrumar o chat" \(pronto/);
+  assert.equal(novos.length, 2);
 });

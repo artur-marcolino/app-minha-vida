@@ -9,11 +9,12 @@
 //   1. Chama acompanharEstela(env) de ./hermes.js (quando disponível) para atualizar execuções em andamento.
 //   2. Processa hermes_runs com status = 'completed' (inclusive finalizadas pelo cliente),
 //      ignorando histórico anterior à inscrição e sessões expiradas/deslogadas (JOIN em sessions).
+//      Trabalho passado ao Hermes que termina ou falha avisa por ele mesmo (hermes_trabalhos), sem esperar a Rami escrever.
 //   3. Controla entregas por (run_id, sub_id) em push_deliveries com claim atômico, retentativa limitada,
 //      remoção automática de inscrições inválidas (404/410) e teto de subrequests por execução.
 //
 // Privacidade:
-//   - O payload criptografado (aes128gcm / RFC 8291) carrega { conversa, run, titulo }: o nome da conversa
+//   - O payload criptografado (aes128gcm / RFC 8291) carrega { conversa, run, titulo, trabalho? }: o nome da conversa ou do trabalho
 //     (até 60 caracteres) só é legível no aparelho inscrito, para o aviso dizer qual conversa ficou pronta.
 //     Nunca vai o texto das mensagens.
 //   - Os logs registram apenas contadores/códigos genéricos, nunca textos, endpoints ou chaves.
@@ -23,6 +24,7 @@ import * as hermes from './hermes.js';
 
 export const VAPID_SUBJECT = 'https://minha-vida.minha-vida-app.workers.dev';
 export const PUSH_TTL = 1800; // 30 minutos em segundos
+export const PUSH_TTL_TRABALHO = 86400; // celular desligado ou sem rede: a notícia do trabalho ainda chega em até um dia
 export const MAX_SUBS = 20;
 export const MAX_PUSHES_POR_CRON = 20;
 export const MAX_ATTEMPTS = 3;
@@ -374,13 +376,25 @@ export async function processarPushPendentes(env, opts = {}) {
     `SELECT
        r.run_id,
        r.conv_id,
-       c.title AS conv_title,
+       r.trabalho,
+       r.estado,
+       COALESCE(r.titulo, c.title) AS conv_title,
        p.id AS sub_id,
        p.endpoint,
        p.p256dh,
        p.auth,
        p.expiration_time
-     FROM hermes_runs r
+     FROM (
+       SELECT run_id, conv_id, created, fim, NULL AS trabalho, NULL AS estado, NULL AS titulo
+       FROM hermes_runs
+       WHERE status = 'completed'
+         AND conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos)
+         AND NOT (run_id LIKE 'run_rami_%' AND COALESCE(texto, '') LIKE '[[app]]%') -- a Rami contando um trabalho: já avisado abaixo
+       UNION ALL
+       SELECT 'trab_' || conv_id, pai, criado, fim, conv_id, estado, titulo
+       FROM hermes_trabalhos
+       WHERE estado IN ('pronto', 'falhou') AND aviso IS NOT NULL
+     ) r
      LEFT JOIN hermes_conv c
        ON c.id = r.conv_id
      INNER JOIN push_subs p
@@ -391,9 +405,7 @@ export async function processarPushPendentes(env, opts = {}) {
      LEFT JOIN push_deliveries d
        ON d.run_id = r.run_id
       AND d.sub_id = p.id
-     WHERE r.status = 'completed'
-       AND r.conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos) -- quem avisa do trabalho é a Rami, na conversa de origem
-       AND COALESCE(r.fim, r.created) >= ?
+     WHERE COALESCE(r.fim, r.created) >= ?
        AND (p.expiration_time IS NULL OR p.expiration_time > ?)
        AND (
          d.run_id IS NULL
@@ -445,8 +457,11 @@ export async function processarPushPendentes(env, opts = {}) {
     try {
       payload = await buildPushPayload(
         {
-          data: { conversa: item.conv_id, run: item.run_id, titulo: tituloAviso(item.conv_title) },
-          options: { ttl: PUSH_TTL },
+          data: item.trabalho
+            ? { conversa: item.conv_id, titulo: tituloAviso(item.conv_title), trabalho: { id: item.trabalho, estado: item.estado } }
+            : { conversa: item.conv_id, run: item.run_id, titulo: tituloAviso(item.conv_title) },
+          // urgência alta: com a normal, o Android em repouso segura o aviso até a próxima janela de manutenção
+          options: { ttl: item.trabalho ? PUSH_TTL_TRABALHO : PUSH_TTL, urgency: 'high' },
         },
         {
           endpoint: epSeguro,

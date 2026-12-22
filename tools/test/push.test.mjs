@@ -23,6 +23,7 @@ const sql10 = readFileSync(new URL('../../migrations/0010_push.sql', import.meta
 const sql11 = readFileSync(new URL('../../migrations/0011_permissoes.sql', import.meta.url), 'utf8');
 const sql12 = readFileSync(new URL('../../migrations/0012_escolha.sql', import.meta.url), 'utf8');
 const sql16 = readFileSync(new URL('../../migrations/0016_trabalhos.sql', import.meta.url), 'utf8');
+const sql17 = readFileSync(new URL('../../migrations/0017_trabalhos_aviso.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -41,6 +42,7 @@ function makeD1() {
   db.exec(sql11);
   db.exec(sql12);
   db.exec(sql16);
+  db.exec(sql17);
 
   const prepare = sql => {
     let args = [];
@@ -646,4 +648,39 @@ test('tituloAviso: uma linha, sem controles, até 60 caracteres', () => {
   const t = tituloAviso(longo);
   assert.equal([...t].length, 60);
   assert.ok(t.endsWith('…'));
+});
+
+test('trabalho que termina ou falha avisa o celular na hora, uma vez só, sem esperar a Rami e com prioridade alta', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const sess = await criarSessao(DB, 'tok-trabalho');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/celular-do-dono');
+  await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {});
+  const agora = Date.now() + 5000;
+  DB.raw.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, 1, 1)').run('conversa1', 'Papo com a Rami');
+  const novo = (id, estado, aviso) => {
+    DB.raw.prepare('INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, run_id, criado, inicio, fim, resultado, aviso) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)')
+      .run(id, 'conversa1', 'Título ' + id, 'pedido confidencial', estado, 'run_' + id.replace(/_/g, '0'), agora, 'resultado confidencial', aviso);
+    DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES (?, ?, 1, 'x', 'completed', ?)").run('run_' + id.replace(/_/g, '0'), id, agora);
+  };
+  novo('trab_bom', 'pronto', 'pendente'); // a Rami ainda nem escreveu
+  novo('trab_mau', 'falhou', 'dado');
+  novo('trab_velho', 'pronto', null); // terminou antes desta versão: não avisa de novo na publicação
+  novo('trab_parado', 'parado', null);
+  // a Rami contando o trabalho não vira um segundo aviso; a resposta comum dela, sim
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES ('run_rami_noticia01', 'conversa1', 1, '[[app]] O trabalho terminou', 'completed', ?)").run(agora);
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES ('run_rami_resposta1', 'conversa1', 1, 'oi', 'completed', ?)").run(agora);
+  const saidas = [];
+  const envio = async (_u, init) => { saidas.push({ h: new Headers(init.headers), d: JSON.parse(await decifrarAes128Gcm(init.body, sub)) }); return new Response(null, { status: 201 }); };
+  const r = await processarPushPendentes(env, { now: agora + 1000, fetch: envio });
+  assert.equal(r.enviadas, 3);
+  assert.deepEqual(saidas.filter(s => s.d.trabalho).map(s => s.d).sort((a, b) => a.titulo.localeCompare(b.titulo)), [
+    { conversa: 'conversa1', titulo: 'Título trab_bom', trabalho: { id: 'trab_bom', estado: 'pronto' } },
+    { conversa: 'conversa1', titulo: 'Título trab_mau', trabalho: { id: 'trab_mau', estado: 'falhou' } },
+  ]);
+  assert.deepEqual(saidas.filter(s => !s.d.trabalho).map(s => s.d.run), ['run_rami_resposta1']);
+  for (const s of saidas) assert.deepEqual([s.h.get('urgency'), s.h.get('ttl')], ['high', s.d.trabalho ? '86400' : '1800']);
+  assert.ok(!JSON.stringify(saidas).includes('confidencial'));
+  assert.equal((await processarPushPendentes(env, { now: agora + 61000, fetch: envio })).enviadas, 0);
 });

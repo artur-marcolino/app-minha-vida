@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v69';
+const V = 'mv-v70';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
@@ -154,14 +154,17 @@ self.addEventListener('push', e => {
   const conversa = payload && validConv(payload.conversa) ? payload.conversa : null;
   const run = payload && validRun(payload.run) ? payload.run : null;
   const titulo = payload ? tituloAviso(payload.titulo) : '';
-  const tag = conversa ? 'estela-conv-' + conversa : 'estela-aviso';
+  // trabalho do Hermes que terminou ou falhou: aviso próprio, que uma resposta nova da conversa não substitui
+  const t = payload && payload.trabalho && validConv(payload.trabalho.id) ? payload.trabalho : null;
+  const falhou = !!t && t.estado === 'falhou';
+  const tag = t ? 'estela-trab-' + t.id : conversa ? 'estela-conv-' + conversa : 'estela-aviso';
   e.waitUntil((async () => {
     let janelas = [];
     try { janelas = await janelasDoApp(); } catch {}
     // com essa conversa aberta na tela o aviso chega sem som e o app o fecha em seguida
     const conversaNaTela = !!conversa && janelas.some(c => c.visibilityState === 'visible' && telaPorJanela.get(c.id) === conversa);
-    await self.registration.showNotification(titulo || 'Rami', {
-      body: titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
+    await self.registration.showNotification(t ? `${falhou ? 'Trabalho falhou' : 'Trabalho pronto'}: ${titulo || 'sem nome'}` : titulo || 'Rami', {
+      body: t ? (falhou ? 'Toque para ver o que aconteceu.' : 'Toque para ver o resultado.') : titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       tag,
