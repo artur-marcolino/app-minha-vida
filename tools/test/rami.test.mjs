@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { caminhoHermes, juntarHistoricos, instrucoesRami, quandoAgora, pedidoDoTrabalho, guardarTrabalho, tocarTrabalhos, trabalhosDaConversa, resumoDaOutra } from '../../src/rami.js';
+import { juntarTurnos } from '../../src/client/app/hermes-pensamento.js';
 import { limparMensagens } from '../../src/historico.js';
 import { hermesRoute } from '../../src/hermes.js';
 
@@ -152,4 +153,99 @@ test('desfazer um evento criado no Google Agenda apaga o evento lá', async () =
   assert.equal(r.status, 200);
   assert.deepEqual(apagados, [['delete_event', 'ev1']]);
   assert.equal(DB.raw.prepare('SELECT desfeito FROM agente_log WHERE n = 7').get().desfeito, 1);
+});
+
+/* ---------- duas vozes, cada uma com o seu modelo ---------- */
+const ASSINATURA = 'claude-subscription-directsdk-experimental';
+const conta = (model, models) => ({ model, providers: [{ slug: ASSINATURA, authenticated: true, models }] });
+function duasVozes() {
+  const DB = banco(), envios = [], linhas = { rami: [], hermes: [], antigas: [] };
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'x', 1, 1)");
+  const listas = { rami: conta('claude-sonnet-5-6[1m]', ['claude-sonnet-5-6[1m]', 'claude-haiku-5-5[1m]']), hermes: conta('claude-opus-5-6[1m]', ['claude-opus-5-6[1m]', 'claude-sonnet-5-6[1m]', 'claude-haiku-5-5[1m]']) };
+  const env = { DB, HERMES_KEY: 'h', RAMI_KEY: 'r', HERMES: { fetch: async (u, o = {}) => {
+    const cru = new URL(u).pathname, voz = cru.startsWith('/p/rami/') ? 'rami' : 'hermes', p = cru.replace(/^\/p\/rami/, '');
+    assert.equal(new Headers(o.headers).get('authorization'), voz === 'rami' ? 'Bearer r' : 'Bearer h');
+    if (p === '/api/model/options') return Response.json(listas[voz]);
+    if (p === '/v1/runs') { envios.push({ voz, ...JSON.parse(o.body) }); return Response.json({ run_id: `run_teste${String(envios.length).padStart(4, '0')}` }); }
+    if (p.endsWith('/messages')) return Response.json({ data: voz === 'rami' && !p.includes('_rami/') ? linhas.antigas : linhas[voz] });
+    return Response.json({});
+  } } };
+  const api = async (m, p, b) => {
+    const req = new Request('https://x/api/hermes/' + p, { method: m, ...(b ? { body: JSON.stringify(b) } : {}) });
+    return (await hermesRoute(req, env, new URL(req.url))).json();
+  };
+  return { env, DB, envios, linhas, listas, api, falar: async para => { await api('POST', 'conversas/conversa1/enviar', { texto: 'oi', para }); return envios.at(-1); } };
+}
+
+test('cada voz usa o modelo que o dono escolheu para ela, e uma escolha não mexe na outra', async () => {
+  const c = duasVozes();
+  const { opcoes, preferencias } = await c.api('GET', 'preferencias');
+  assert.deepEqual(preferencias.rami, { modelo: 'padrao' });
+  assert.equal(opcoes.rami.modelos[0].atual, 'Claude Sonnet 5.6');
+  assert.equal(opcoes.claude.modelos[0].atual, 'Claude Opus 5.6');
+  // sem escolha: cada perfil usa o seu padrão
+  assert.equal((await c.falar('rami')).model, undefined);
+  assert.equal((await c.falar('hermes')).model, undefined);
+  await c.api('PUT', 'preferencias', { rami: { modelo: 'claude-haiku-5-5' } });
+  const j = await c.api('PUT', 'preferencias', { claude: { modelo: 'claude-sonnet-5-6', esforco: 'low' } });
+  assert.deepEqual([j.preferencias.rami.modelo, j.preferencias.claude.modelo], ['claude-haiku-5-5', 'claude-sonnet-5-6']);
+  const r = await c.falar('rami'), h = await c.falar('hermes');
+  assert.deepEqual([r.voz, r.model, r.provider, r.model_options], ['rami', 'claude-haiku-5-5[1m]', ASSINATURA, undefined]);
+  assert.deepEqual([h.voz, h.model, h.provider, h.model_options], ['hermes', 'claude-sonnet-5-6[1m]', ASSINATURA, { reasoning: { effort: 'low' } }]);
+  assert.match(h.instructions, /você é o Hermes/);
+  assert.deepEqual([r.session_id, h.session_id], ['conversa1_rami', 'conversa1']); // sessões separadas: respondem ao mesmo tempo
+  const modelos = c.DB.raw.prepare('SELECT modelo FROM hermes_runs ORDER BY rowid').all().map(x => x.modelo);
+  assert.deepEqual(modelos, ['claude-sonnet-5-6', null, 'claude-haiku-5-5[1m]', 'claude-sonnet-5-6[1m]']);
+});
+
+test('a Rami só oferece o que o perfil dela tem; o que saiu da conta volta ao padrão', async () => {
+  const c = duasVozes();
+  const { opcoes } = await c.api('GET', 'preferencias');
+  assert.ok(!opcoes.rami.modelos.some(m => m.id === 'claude-opus-5-6') && opcoes.claude.modelos.some(m => m.id === 'claude-opus-5-6'));
+  assert.match(JSON.stringify(await c.api('PUT', 'preferencias', { rami: { modelo: 'claude-opus-5-6' } }).catch(e => e.message)), /inválido/);
+  await c.api('PUT', 'preferencias', { rami: { modelo: 'claude-haiku-5-5' } });
+  c.listas.rami = conta('claude-sonnet-5-6[1m]', ['claude-sonnet-5-6[1m]']);
+  c.DB.raw.exec("UPDATE kv SET at = 0 WHERE k = 'hermes_modelos'");
+  assert.equal((await c.api('GET', 'preferencias')).preferencias.rami.modelo, 'padrao');
+});
+
+test('trabalho simples vai de Sonnet, a menos que o dono tenha escolhido o modelo do Hermes', async () => {
+  const { tocarFila } = await import('../../src/hermes.js');
+  const c = duasVozes();
+  await c.api('GET', 'preferencias');
+  const novo = id => guardarTrabalho(c.env, id, 'conversa1', pedidoDoTrabalho({ titulo: id, objetivo: 'faça', nivel: 'simples' }));
+  await novo('trab_a'); await tocarFila(c.env);
+  assert.deepEqual([c.envios.at(-1).voz, c.envios.at(-1).model], ['hermes', 'claude-sonnet-5-6[1m]']);
+  await c.api('PUT', 'preferencias', { claude: { modelo: 'claude-haiku-5-5' } });
+  await novo('trab_b'); await tocarFila(c.env);
+  assert.equal(c.envios.at(-1).model, 'claude-haiku-5-5[1m]');
+});
+
+test('no histórico cada fala diz de quem é, e Rami e Hermes seguidos não se juntam', async () => {
+  const c = duasVozes();
+  c.linhas.hermes = [{ id: 1, role: 'user', content: 'oi', timestamp: 10 }, { id: 2, role: 'assistant', content: 'Sou o Hermes.', timestamp: 11 }];
+  c.linhas.rami = [{ id: 1, role: 'user', content: '[[app]] aviso', timestamp: 12 }, { id: 2, role: 'assistant', content: 'Sou a Rami.', timestamp: 13 }];
+  const { mensagens } = await c.api('GET', 'conversas/conversa1/mensagens');
+  assert.deepEqual(mensagens.map(m => m.com), ['hermes', 'hermes', 'rami']);
+  assert.deepEqual(juntarTurnos(mensagens).map(m => m.texto), ['oi', 'Sou o Hermes.', 'Sou a Rami.']);
+});
+
+test('o que a Rami disse antes de ter sessão própria continua na tela e na memória dela', async () => {
+  const c = duasVozes();
+  c.linhas.antigas = [{ id: 1, role: 'user', content: 'meu gato é o Tofu', timestamp: 5 }, { id: 2, role: 'assistant', content: 'Anotado, Tofu.', timestamp: 6 }];
+  c.linhas.rami = [{ id: 7, role: 'user', content: 'e agora?', timestamp: 9 }];
+  const { mensagens } = await c.api('GET', 'conversas/conversa1/mensagens');
+  assert.deepEqual(mensagens.map(m => [m.com, m.texto]), [['rami', 'meu gato é o Tofu'], ['rami', 'Anotado, Tofu.'], ['rami', 'e agora?']]);
+  assert.match((await c.falar('rami')).instructions, /Dono: meu gato é o Tofu\nRami: Anotado, Tofu\./);
+});
+
+test('a Rami responde no meio do trabalho do Hermes: a resposta dele não se parte', () => {
+  const h = (o, em) => ({ papel: 'hermes', com: 'hermes', texto: '', ferramentas: [], em, ...o }), r = o => ({ com: 'rami', ferramentas: [], ...o });
+  const l = juntarTurnos([
+    { id: 1, papel: 'dono', com: 'hermes', texto: 'rode', em: 1000 }, h({ id: 2, ferramentas: ['terminal'], chamadas: [{ id: 'c', nome: 'terminal', fim: 15000 }] }, 2000),
+    r({ id: 'r1', papel: 'dono', texto: '12x12?', em: 5000 }), r({ id: 'r2', papel: 'hermes', texto: '144', em: 6000 }), h({ id: 3, texto: 'Terminei.' }, 16000),
+    r({ id: 'r3', papel: 'hermes', texto: 'Aviso.', em: 17000 }),
+  ]);
+  assert.deepEqual(l.map(m => [m.com, m.texto]), [['hermes', 'rode'], ['rami', '12x12?'], ['rami', '144'], ['hermes', 'Terminei.'], ['rami', 'Aviso.']]);
+  assert.deepEqual([l[3].blocos.map(b => b.t), l[3].duracao, l[2].duracao], [['etapa', 'texto'], 15000, 1000]);
 });

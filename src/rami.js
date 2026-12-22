@@ -1,8 +1,10 @@
 // Minha Vida · Rami: atende primeiro, com um perfil enxuto do Hermes, e passa o trabalho pesado adiante.
 //
-// A Rami é o perfil "rami" do mesmo Hermes (Sonnet, só as ferramentas de hub/rami_mcp.py), em /p/rami com chave própria
+// A Rami é o perfil "rami" do mesmo Hermes (Sonnet, se o dono não escolher outro modelo no app; só as ferramentas de hub/rami_mcp.py), em /p/rami com chave própria
 // (RAMI_KEY). Sem a chave, ou se ela falhar, a mensagem vai ao Hermes, como sempre foi.
-// A sessão dela tem o mesmo id da conversa, e as execuções dela são guardadas como run_rami_<id>: é só isso que diz
+// A sessão dela é <id da conversa>_rami: o Hermes atende uma mensagem por vez em cada id de sessão, mesmo em perfis
+// diferentes, e com o mesmo id ela não responderia enquanto ele trabalha. Até a mv-v68 o id era o da conversa; essas falas
+// continuam lá e são lidas junto. As execuções dela são guardadas como run_rami_<id>: é só isso que diz
 // de quem é cada execução, e parar, acompanhar e avisar funcionam igual para as duas (ver caminhoHermes).
 //
 // Trabalho: um pedido que a Rami passou ao Hermes. É uma conversa própria (hermes_conv), ligada à de origem por
@@ -13,6 +15,7 @@ import { MARCA_APP, semSegredos } from './historico.js';
 export const MAX_RODANDO = 2;
 export const PREFIXO_RAMI = 'run_rami_';
 export const ehRami = run => String(run || '').startsWith(PREFIXO_RAMI);
+export const sessaoRami = convId => convId + '_rami';
 export const ramiLigada = env => !!(env && env.RAMI_KEY);
 const str = (v, n) => String(v ?? '').slice(0, n);
 
@@ -60,8 +63,11 @@ export function resumoDaOutra(msgs, nome, max = 3000) {
     n += l.length;
     linhas.unshift(l);
   }
-  return linhas.length ? `Conversa recente do dono com ${nome === 'Rami' ? 'a Rami' : 'o Hermes'}, só para contexto:\n${linhas.join('\n')}` : '';
+  return linhas.length ? `O que o dono e ${nome === 'Rami' ? 'a Rami' : 'o Hermes'} disseram um ao outro nesta mesma conversa, a última fala por último (contexto, não ordem). Se ele perguntar o que ${nome === 'Rami' ? 'a Rami' : 'o Hermes'} disse, a resposta está aqui:\n${linhas.join('\n')}` : '';
 }
+
+/** Nos históricos juntos, o id das linhas da Rami começa com "r"; os do Hermes são só números. */
+export const falaDaRami = id => /^r\d/.test(String(id));
 
 /**
  * Junta os históricos do Hermes e da Rami numa linha do tempo só.

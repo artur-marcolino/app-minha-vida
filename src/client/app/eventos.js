@@ -394,7 +394,7 @@ export function __init_eventos() {
   if(a==='hmlerauto'){hmToggleLerAuto();return}
   if(a==='hmcopymsg'){hmCopyMsg(b.dataset.mid,b);return}
   if(a==='hmscrollbot'){hmScrollToBottom();return}
-  if(a==='hmmodelos'){hmOpenModelsSheet(b.dataset.foco||'');return}
+  if(a==='hmmodelos'){hmOpenModelsSheet(b.dataset.foco||'',b.dataset.quem||'');return}
   if(a==='hmsetpref'){hmSetPref(b.dataset.prov,b.dataset.field,b.dataset.val);return}
   if(a==='hmappr'){hmRespondApproval(b.dataset.run,b.dataset.req,b.dataset.choice);return}
   if(a==='mdcopy'){hmCopyCode(b);return}

@@ -2,7 +2,7 @@
 // Manda uma tarefa longa, mais duas mensagens que entram na fila, tira uma da fila, "fecha o app" (limpa a sessão e
 // abre de novo) e confere que tudo volta: conversa aberta, bloco Trabalhando com etapas, fila. No fim a segunda
 // mensagem é respondida sozinha, sem nada repetido e sem a que foi tirada da fila.
-import { connect } from './cdp.mjs';
+import { connect, falarComHermes } from './cdp.mjs';
 const BASE = 'http://127.0.0.1:8787';
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA') + ' ' + msg); if (!cond) fails++; };
@@ -20,6 +20,7 @@ try {
   await esperar(c, `!!document.querySelector('[data-act="hmnew"]')`, 15000);
   await c.click('[data-act="hmnew"]');
   await esperar(c, `!!document.querySelector('#hm-input')`, 15000);
+  await falarComHermes(c);
   await digitar(c, 'Teste de fila. Rode no terminal `sleep 9`, depois rode de novo `sleep 9`, e no fim responda exatamente: PRIMEIRA-OK');
   ok(await esperar(c, `!!document.querySelector('.hm-work .hm-work-t')`, 15000), 'Bloco "Trabalhando" com cronômetro');
   ok(await esperar(c, `document.querySelectorAll('.hm-work .hm-step').length >= 1`, 40000), 'Etapas aparecem ao vivo');

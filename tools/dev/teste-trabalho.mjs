@@ -1,6 +1,6 @@
 // O chat mostra o trabalho acontecendo (servidor local + Hermes de verdade; navegador sem janela na 9333).
 // Uso: node tools/dev/teste-trabalho.mjs [todos|etapas|subagentes|parar|orientar|antigas]
-import { connect } from './cdp.mjs';
+import { connect, falarComHermes } from './cdp.mjs';
 const BASE = process.env.ESTELA_BASE || 'http://127.0.0.1:8787';
 const quais = (process.argv[2] || 'todos').split(',');
 const roda = n => quais.includes('todos') || quais.includes(n);
@@ -9,7 +9,7 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA') + ' ' + msg);
 const c = await connect(Number(process.env.ESTELA_CDP) || 9333);
 const esperar = async (expr, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await c.js(expr).catch(() => false)) return true; await c.sleep(150); } return false; };
 const digitar = async t => { await c.js(`document.querySelector('#hm-input').focus()`); await c.type(t); await c.click('[data-act="hmsend"]'); };
-const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-input') && !!document.querySelector('#hm-msgs')`, 15000); if (await c.js(`document.querySelector('#hm-com:not([hidden])')?.getAttribute('aria-pressed') === 'false'`)) await c.click('#hm-com'); };
+const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-input') && !!document.querySelector('#hm-msgs')`, 15000); await falarComHermes(c); };
 const forma = `[...document.querySelectorAll('#hm-msgs .hm-msg.bot .hm-linha > *')].map(e => (e.className.split(' ')[0]) + '|' + (e.classList.contains('hm-mtxt') ? e.textContent.trim().slice(0, 40) : e.dataset.b)).join('\\n')`;
 const fim = `!document.querySelector('.hm-msg.live') && !document.querySelector('.hm-vivo')`;
 const donos = `[...document.querySelectorAll('#hm-msgs .hm-msg.me')].length`;
@@ -23,7 +23,7 @@ try {
 
   if (roda('etapas')) {
     await nova();
-    await digitar('Teste do chat, cinco ações, uma de cada vez: 1) crie uma lista de tarefas com 4 itens; 2) leia /etc/hostname; 3) rode no terminal "sleep 4; date"; 4) rode "ls /pasta-que-nao-existe" (vai falhar, tudo bem); 5) rode "sleep 5; uname -r". Diga o plano antes de começar; entre as ações 2 a 5 não escreva nada, só marque a lista no fim. Depois resuma em uma frase.');
+    await digitar('Teste do chat, cinco ações, uma de cada vez: 1) crie a sua lista de trabalho com a ferramenta todo_list, com 4 itens (não crie tarefas no app Minha Vida); 2) leia /etc/hostname; 3) rode no terminal "sleep 4; date"; 4) rode "ls /pasta-que-nao-existe" (vai falhar, tudo bem); 5) rode "sleep 5; uname -r". Diga o plano antes de começar; entre as ações 2 a 5 não escreva nada, só marque a lista no fim. Depois resuma em uma frase.');
     ok(await esperar(`!!document.querySelector('.hm-msg.live .hm-linha > .hm-mtxt')`, 30000), 'Primeira coisa na tela é texto');
     ok(await c.js(`document.querySelector('.hm-msg.live .hm-linha').firstElementChild.classList.contains('hm-mtxt')`), 'Plano vem antes das etapas: ' + JSON.stringify(await c.js(`document.querySelector('.hm-msg.live .hm-linha').firstElementChild.textContent.slice(0,120)`)));
     ok(await esperar(`!!document.querySelector('.hm-msg.live .hm-etapa.run')`, 40000), 'Etapa aparece em andamento: ' + JSON.stringify(await c.js(`document.querySelector('.hm-vivo-ag')?.textContent`)));

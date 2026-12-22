@@ -89,11 +89,14 @@
   content: 'C:\\HUB>'; position: absolute; left: 0; top: 0;
   color: #00F5FF; white-space: pre;
 }
-.k98 .hm-msg.bot { padding-left: 6ch; color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
+.k98 .hm-msg.bot { --rec: 6ch; padding-left: var(--rec); color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); }
 .k98 .hm-msg.bot::before {
   content: 'RAMI>'; position: absolute; left: 0; top: 0;
   color: #FF2E88; text-shadow: 0 0 6px rgba(255,46,136,.6); white-space: pre;
 }
+/* resposta do Hermes na mesma conversa: outro nome e outra cor */
+.k98 .hm-msg.bot.de-hermes { --rec: 8ch; color: #DADBFF; text-shadow: 0 0 6px rgba(143,145,255,.6); }
+.k98 .hm-msg.bot.de-hermes::before { content: 'HERMES>'; color: #8F91FF; text-shadow: 0 0 6px rgba(143,145,255,.6); }
 .k98 .hm-msg .hm-bubble {
   display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0;
   background: transparent; border: 0; border-radius: 0; width: auto; max-width: 100%;
@@ -134,6 +137,7 @@
 .k98 .hm-mtxt th { color: #FFFFFF; font-weight: 400; }
 .k98 .hm-mtxt img, .k98 .hm-mtxt .md-img { max-width: 100%; height: auto; border: 2px solid #00F5FF; }
 .k98 .hm-msg.bot .hm-mtxt, .k98 .hm-msg.bot .hm-mtxt * { color: #FF2E88; }
+.k98 .hm-msg.de-hermes .hm-mtxt, .k98 .hm-msg.de-hermes .hm-mtxt * { color: #DADBFF; }
 .k98 .hm-msg.bot .hm-mtxt strong { color: #FFFFFF; }
 .k98 .hm-msg.bot .hm-mtxt a { color: #FF8FBF; }
 .k98 .hm-msg.bot .hm-mtxt pre, .k98 .hm-msg.bot .hm-mtxt pre * { color: #E7E7FF; text-shadow: none; }
@@ -229,10 +233,26 @@
 .k98 .hm-trabalho-p { margin: 4px 0 0; color: #3A3A5C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k98 .hm-trabalho-b { display: flex; gap: 8px; margin-top: 8px; }
 .k98 .hm-trabalho-b .btn { min-height: 36px; }
-/* com a Rami, modelo e permissão saem da barra: valem só para o Hermes */
-.k98 .hm-com { padding: 0 10px; white-space: nowrap; }
-.k98 .hm-barra-acoes > .hm-com.on { background: #2B2DFF; color: #FFF; }
-.k98 .com-rami > :is(.hm-mchip, .hm-pchip) { display: none; }
+/* com a Rami, a permissão sai da barra: vale só para o Hermes */
+.k98 .com-rami > .hm-pchip { display: none; }
+/* quem responde e o modelo de cada um: [RAMI | SONNET 5.6 v] [HERMES | OPUS 5.6 v]; o nome aceso é quem recebe a mensagem */
+.k98 .hm-quem { display: flex; gap: 8px; min-width: 0; }
+.k98 .hm-quem-ag {
+  display: flex; min-width: 0; background: #E7E7FF;
+  border: 2px solid; border-color: #FFF #5A5A80 #5A5A80 #FFF; box-shadow: 2px 2px 0 #000;
+}
+.k98 .hm-quem-ag > button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: 0;
+  background: transparent; color: #000; font: 13px/1.1 'DotGothic16', 'MS Gothic', sans-serif; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; cursor: pointer; text-shadow: none; box-shadow: none;
+}
+.k98 .hm-quem-ag > button:hover { background: #FFF; }
+.k98 .hm-quem-ag > button:active { transform: none; background: #D2D2F0; }
+.k98 .hm-quem-ag > button:focus-visible { outline: 2px solid #2B2DFF; outline-offset: -4px; }
+.k98 .hm-quem-ag > .hm-quem-nm { flex: none; border-right: 2px solid #5A5A80; }
+.k98 .hm-quem-ag.on.is-rami > .hm-quem-nm { background: #FF2E88; color: #0B0B0F; }
+.k98 .hm-quem-ag.on.is-hermes > .hm-quem-nm { background: #2B2DFF; color: #FFF; }
+.k98 .hm-quem-ag.on > .hm-quem-nm:focus-visible { outline-color: #FFF; }
+.k98 .hm-quem-ag > .hm-quem-md { flex: 1 1 auto; justify-content: space-between; gap: 8px; }
 
 .k98 .hm-voce { color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55); white-space: pre-wrap; overflow-wrap: anywhere; }
 .k98 .hm-voce::before { content: 'C:\\HUB> '; }
@@ -258,7 +278,7 @@
 .k98 .hm-mod-dot { display: none; }
 
 /* depois de cada resposta: [TRABALHOU 12 S · 2 ETAPAS] e as etiquetas etapas / ouvir / copiar / refazer / mais */
-.k98 .hm-resp-foot { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 2px 0 0 -6ch; padding: 0; border: 0; background: transparent; }
+.k98 .hm-resp-foot { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 2px 0 0 calc(-1 * var(--rec, 6ch)); padding: 0; border: 0; background: transparent; }
 .k98 .hm-trab-ln {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0;
   font: inherit; color: #B9B5FF; text-shadow: none; text-transform: uppercase;
@@ -351,7 +371,6 @@
 .k98 .hm-barra-acoes > .btn[hidden] { display: none; }
 .k98 .hm-barra-acoes > .btn.sq { width: 32px; padding: 0; }
 .k98 .hm-barra-acoes > .btn svg { flex: none; }
-.k98 .hm-mchip { padding: 0 10px; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .k98 .hm-mc-tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k98 .hm-pchip { padding: 0 10px; gap: 8px; }
 .k98 .hm-pchip.is-yolo { background: #FFD84A; }
@@ -536,6 +555,11 @@
 .k98 .hm-sec-nota { font: 12px/1.2 'IBM Plex Mono', monospace; text-transform: none; letter-spacing: 0; }
 .k98 .hm-grp { margin: 4px 0 0; font-size: 12px; line-height: 1.2; letter-spacing: .08em; text-transform: uppercase; }
 .k98 .hm-modelo { min-height: 44px; }
+.k98 .hm-abas { display: flex; flex: none; gap: 8px; padding: 2px 2px 4px 0; }
+.k98 .dlg .hm-abas > .hm-aba { flex: 1 1 0; min-width: 0; height: auto; min-height: 48px; margin: 0; border-radius: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 4px 10px; }
+.k98 .dlg .hm-abas > .hm-aba.on.is-rami { background: #FF2E88; color: #0B0B0F; border-color: #7A0F43 #FF8FBF #FF8FBF #7A0F43; }
+.k98 .dlg .hm-abas > .hm-aba.on.is-hermes { background: #2B2DFF; color: #FFF; border-color: #5A5A80 #FFF #FFF #5A5A80; }
+.k98 .hm-aba-md { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .k98 .hm-mais { color: #2B2DFF; border-bottom: 0; }
 .k98 .hm-mais:hover { color: #2B2DFF; }
 .k98 .hm-esf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -653,7 +677,16 @@
   .k98 .hm-barra-acoes { gap: 6px; padding: 6px 10px 8px; }
   .k98 .hm-barra-acoes > .btn { min-height: 44px; font-size: 15px; }
   .k98 .hm-barra-acoes > .btn.sq, .k98 .hm-barra-acoes > .hm-pchip { width: 44px; padding: 0; }
-  .k98 .hm-mchip { padding: 0 12px; }
+  .k98 .hm-barra-acoes { flex-wrap: wrap; }
+  .k98 .hm-quem { gap: 6px; }
+  .k98 .hm-quem:not(.so-modelo) { order: -1; flex: 1 0 100%; }
+  .k98 .hm-quem:not(.so-modelo) > .hm-quem-ag { flex: 1 1 0; }
+  .k98 .hm-quem-ag > button { min-height: 44px; padding: 0 8px; font-size: 15px; }
+  .k98 .hm-quem-ag > .hm-quem-md { gap: 4px; }
+  .k98 .hm-quem-md .hm-mc-tx { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+  .k98 .hm-quem-md .hm-mc-tx > span { overflow: hidden; text-overflow: ellipsis; }
+  .k98 .hm-quem-md .hm-mc-esf { font-size: 12px; color: #3A3A5C; }
+  .k98 .hm-mc-tx > .so-pc { display: none; }
   .k98 .hm-plchip { display: none; }
   .k98 .hm-scroll-btn { bottom: 10px; right: 10px; width: 44px; height: 44px; }
   .k98 .hm-fila-x { width: 44px; height: 40px; }
@@ -661,8 +694,8 @@
   .k98 .hm-vivo-parar, .k98 .hm-quando .btn, .k98 .hm-trabalho-b .btn { min-height: 44px; }
   .k98 .hm-grupo > summary, .k98 .hm-etapa summary, .k98 .hm-gr-btn, .k98 .hm-sub-ver { min-height: 44px; }
   .k98 .hm-et-corpo { padding-left: 0; }
-  .k98 .hm-msg.bot .hm-linha > :not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-left: -6ch; }
-  .k98 .hm-sub, .k98 .hm-aprovar { width: calc(100% + 6ch - 5px); }
+  .k98 .hm-msg.bot .hm-linha > :not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-left: calc(-1 * var(--rec)); }
+  .k98 .hm-sub, .k98 .hm-aprovar { width: calc(100% + var(--rec, 6ch) - 5px); }
   /* cartão na primeira linha: desce para não cobrir o RAMI> */
   .k98 .hm-msg.bot .hm-linha > :first-child:not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-top: 1.4em; }
 
@@ -684,11 +717,11 @@
 
   /* MODELO.CFG: folha quase inteira; as notas dos modelos ficam só no PC */
   .k98 .ov > .dlg.hm-mcfg { height: 92dvh; max-height: 92dvh; padding: 0 0 env(safe-area-inset-bottom, 0px); }
-  .k98 .hm-row-nota { display: none; }
+  .k98 .hm-row-nota:not(.fica) { display: none; }
   .k98 .dlg .hm-esf-chip { flex: 1 1 30%; min-height: 34px; }
   .k98 .hm-models-pe .btn { min-height: 36px; }
 }
 @media (max-width: 380px) {
   .k98 .hm-jan-ren { width: 92px; font-size: 11px; }
-  .k98 .hm-mchip { padding: 0 8px; gap: 6px; font-size: 14px; }
+  .k98 .hm-quem-ag > button { padding: 0 6px; font-size: 14px; }
 }

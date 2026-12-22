@@ -396,7 +396,8 @@ npx wrangler d1 migrations apply minha-vida --remote
 ## Rami e trabalhos (Linux, dez/2026)
 
 - A Rami é o perfil `rami` do Hermes (`~/.hermes/profiles/rami`): Sonnet, sem raciocínio, só as ferramentas de `~/.hermes/hub/rami_mcp.py`. O mesmo gateway atende os dois perfis; o dela fica em `/p/rami`.
-- A sessão da Rami tem o mesmo id da conversa. As execuções dela são guardadas como `run_rami_<id>` e `src/rami.js` (`caminhoHermes`) traduz o caminho.
+- A sessão da Rami é `<id da conversa>_rami`: o Hermes tranca cada id de sessão durante uma resposta, mesmo entre perfis, e com o mesmo id a mensagem para ela falhava depois de 5 s se ele estivesse trabalhando. Até a mv-v68 o id era o da conversa; essas falas continuam lá e são lidas junto. As execuções dela são guardadas como `run_rami_<id>` e `src/rami.js` (`caminhoHermes`) traduz o caminho.
 - Trabalho passado ao Hermes = uma conversa própria ligada à de origem em `hermes_trabalhos`. Dois por vez; a fila anda quando a tela pergunta e no cron de um minuto.
+- Na conversa, a faixa `RAMI | modelo` e `HERMES | modelo` troca quem responde e o modelo de cada um. Quem responde fica guardado por conversa no aparelho (`mv.hermes.com`); os modelos, no servidor (`kv.hermes_pref`).
 - Desligar a Rami: `npx wrangler secret delete RAMI_KEY`. O chat volta a falar só com o Hermes.
-- Testes de tela com o Hermes de verdade: `tools/dev/teste-trabalho.mjs` e `tools/dev/teste-rami.mjs` (Chrome sem janela na 9333).
+- Testes de tela com o Hermes de verdade: `tools/dev/teste-duas-vozes.mjs`, `tools/dev/teste-trabalho.mjs` e `tools/dev/teste-rami.mjs` (Chrome sem janela na 9333). **As ferramentas da Rami gravam no app de produção mesmo com o servidor local:** teste com ações chama `falarComHermes` antes, e o caso `evento` do `teste-rami` cria um compromisso de verdade.

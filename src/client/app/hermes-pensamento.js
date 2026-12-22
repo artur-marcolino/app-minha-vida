@@ -39,14 +39,21 @@ export function fmtDuracao(ms) {
 // Cada turno leva também `blocos`, a linha do tempo que a tela desenha (hermes-blocos.js).
 export function juntarTurnos(list) {
   const out = [];
-  let donoEm = null;
+  const donoEm = {}; // por voz: Rami e Hermes respondem ao mesmo tempo
   for (const m of Array.isArray(list) ? list : []) {
     if (!m) continue;
-    const prev = out[out.length - 1];
-    const continua = prev && prev.papel === 'hermes' && !prev.live && !m.live;
+    let prev = out[out.length - 1];
+    // a outra voz falou no meio desta resposta (a última etapa dela foi uma ferramenta, então ainda não tinha acabado):
+    // a resposta segue inteira, no fim, como apareceu ao vivo
+    if (m.papel === 'hermes' && !m.live && m.com && prev && prev.com && prev.com !== m.com) {
+      const i = out.findLastIndex(t => t.com === m.com);
+      if (i >= 0 && out[i].papel === 'hermes' && !out[i].live && out[i].aberta) { prev = out.splice(i, 1)[0]; out.push(prev); }
+    }
+    // Rami e Hermes em seguida são duas respostas, cada uma com o seu nome
+    const continua = prev && prev.papel === 'hermes' && !prev.live && !m.live && (m.papel === 'sistema' || prev.com === m.com);
     // orientação no meio do trabalho faz parte da resposta em andamento
     if (m.papel === 'dono' && m.meio && continua) { blocosDeMensagem(prev.blocos, m); continue; }
-    if (m.papel === 'dono') { donoEm = num(m.em); out.push({ ...m }); continue; }
+    if (m.papel === 'dono') { donoEm[m.com || ''] = num(m.em); out.push({ ...m }); continue; }
     if (m.papel === 'sistema' && m.sub) {
       // o resultado de um subagente volta para o cartão dele, mesmo que a conversa já tenha andado
       const dono = out.findLast(t => t.blocos && entregarSub(t.blocos, m.sub, m.em, false));
@@ -66,10 +73,11 @@ export function juntarTurnos(list) {
     } else {
       const novo = { ...m, papel: 'hermes', texto: m.papel === 'sistema' ? '' : m.texto, ferramentas: [...(m.ferramentas || [])], passos: passo ? [passo] : [] };
       novo.blocos = m.live ? m.blocos || [] : blocosDeMensagem([], m);
-      if (!m.live) novo.inicioTurno = donoEm;
+      if (!m.live) novo.inicioTurno = donoEm[m.com || ''] ?? null;
       out.push(novo);
     }
     const ult = out[out.length - 1];
+    if (m.papel === 'hermes') ult.aberta = !!(m.ferramentas && m.ferramentas.length);
     if (!ult.live && ult.inicioTurno != null && num(ult.em) != null) ult.duracao = Math.max(0, ult.em - ult.inicioTurno);
   }
   return out;

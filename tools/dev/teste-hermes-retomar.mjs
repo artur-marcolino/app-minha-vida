@@ -1,7 +1,7 @@
 // Reprodução: resposta duplicada / erro que some. Envia uma mensagem que demora (com ferramentas), recarrega a página
 // no meio, alterna de aba algumas vezes e simula voltar do segundo plano. No fim, a tela tem de bater com o servidor:
 // mesmo número de respostas do Hermes, nenhum texto repetido, nenhuma bolha "ao vivo" sobrando, nenhum erro.
-import { connect } from './cdp.mjs';
+import { connect, falarComHermes } from './cdp.mjs';
 
 const BASE = 'http://127.0.0.1:8787';
 let fails = 0;
@@ -17,6 +17,7 @@ try {
   await esperar(c, `!!document.querySelector('[data-act="hmnew"]')`, 15000);
   await c.click('[data-act="hmnew"]');
   await esperar(c, `!!document.querySelector('#hm-input')`, 15000);
+  await falarComHermes(c);
   await c.js(`document.querySelector('#hm-input').focus()`);
   await c.type('Teste técnico. Primeiro escreva uma frase curta dizendo que vai esperar. Depois rode no terminal o comando `sleep 6` duas vezes, uma de cada vez. No fim responda exatamente: FIM-DO-TESTE');
   await c.click('[data-act="hmsend"]');
@@ -58,6 +59,7 @@ try {
   // 2. internet cai no meio da resposta e volta: nada de erro, sem repetir texto
   await c.click('[data-act="hmnew"]');
   await esperar(c, `!!document.querySelector('#hm-input') && !document.querySelector('#hm-msgs .hm-msg')`, 15000);
+  await falarComHermes(c);
   await c.js(`document.querySelector('#hm-input').focus()`);
   await c.type('Teste técnico 2. Escreva uma frase curta, depois rode no terminal `sleep 8` e no fim responda exatamente: FIM-DOIS');
   await c.click('[data-act="hmsend"]');

@@ -9,7 +9,7 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA') + ' ' + msg);
 const c = await connect(9333);
 const esperar = async (expr, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await c.js(expr).catch(() => false)) return Date.now() - t0 || 1; await c.sleep(100); } return 0; };
 const digitar = async t => { await c.js(`document.querySelector('#hm-input').focus()`); await c.type(t); await c.click('[data-act="hmsend"]'); };
-const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]') && !!document.querySelector('#hm-com:not([hidden])')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-msgs')`, 15000); await c.sleep(400); };
+const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]') && !!document.querySelector('[data-act="hmcom"]')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-msgs')`, 15000); await c.sleep(400); };
 const bots = `[...document.querySelectorAll('#hm-msgs .hm-msg.bot .hm-mtxt')].map(e => e.innerText).join('\n')`.replace("'\n'", "'\\n'");
 const parado = `!document.querySelector('.hm-msg.live')`;
 const api = (m, p, b) => c.js(`fetch(${JSON.stringify(p)},{method:'${m}',headers:{'content-type':'application/json'}${b ? `,body:JSON.stringify(${JSON.stringify(b)})` : ''}}).then(r=>r.json())`);
@@ -64,11 +64,11 @@ try {
 
   if (roda('direto')) {
     await nova();
-    await c.click('#hm-com');
+    await c.click('[data-act="hmcom"][data-v="hermes"]');
     await digitar('Responda só: SOU-O-HERMES');
     ok(await esperar(`/SOU-O-HERMES/.test(${bots})`, 30000), 'Botão fala direto com o Hermes');
-    ok(await c.js(`document.querySelector('#hm-com').getAttribute('aria-pressed')`) === 'true', 'A escolha continua marcada');
-    await c.sleep(1500); await c.click('#hm-com');
+    ok(await c.js(`document.querySelector('[data-act="hmcom"][data-v="hermes"]').getAttribute('aria-pressed')`) === 'true', 'A escolha continua marcada');
+    await c.sleep(1500); await c.click('[data-act="hmcom"][data-v="rami"]');
     await digitar('qual foi a última coisa que o Hermes me disse?');
     ok(await esperar(`${parado} && (${bots}.match(/SOU-O-HERMES/g)||[]).length >= 2`, 30000), 'A Rami sabe o que o Hermes disse');
   }

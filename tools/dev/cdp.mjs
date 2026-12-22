@@ -28,3 +28,12 @@ export async function connect(port = 9333) {
   };
   return api;
 }
+
+// Escolhe o Hermes na conversa aberta e para o teste se não conseguir. As ferramentas da Rami gravam no app de produção,
+// mesmo com o servidor local: pedido de teste com ações nunca pode cair nela por engano.
+export async function falarComHermes(c) {
+  const b = `document.querySelector('[data-act="hmcom"][data-v="hermes"]')`;
+  for (let i = 0; i < 60 && !await c.js(`!!${b}`); i++) await c.sleep(150);
+  await c.js(`${b}?.click()`); await c.sleep(200);
+  if (!await c.js(`${b}?.getAttribute('aria-pressed') === 'true'`)) throw new Error('O Hermes não ficou selecionado; teste interrompido para não mexer nos dados do dono.');
+}

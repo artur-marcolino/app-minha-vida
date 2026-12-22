@@ -44,6 +44,7 @@ const USO_OPEN_KEY = 'mv.hermes.usoAberto';
 const PREF_KEY = 'mv.hermes.pref';
 const RUNS_KEY = 'mv.hermes.runs';
 const CONV_KEY = 'mv.hermes.conv';
+const COM_KEY = 'mv.hermes.com';
 const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
 const ORQ_TTL_MS = 30000;
@@ -51,6 +52,7 @@ const ORQ_TTL_MS = 30000;
 const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
 const DEFAULT_PREF = {
+  rami: { modelo: 'padrao' },
   claude: { modelo: 'padrao', esforco: 'padrao' },
   gemini: { modelo: 'auto', esforco: 'high' },
   papeis: { planejar: 'auto', revisar: 'auto' },
@@ -62,6 +64,7 @@ const MODELOS_CHAT = [
 ];
 
 const DEFAULT_OPCOES = {
+  rami: { modelos: [{ id: 'padrao', nome: 'Padrão da Rami' }] },
   claude: {
     modelos: [
       { id: 'padrao', nome: 'Padrão do computador' },
@@ -98,7 +101,7 @@ const DEFAULT_OPCOES = {
     modelos: [{ id: 'auto', nome: 'Automático' }, ...MODELOS_CHAT.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
   },
 };
-const normalizePrefPadrao = () => ({ claude: { ...DEFAULT_PREF.claude }, gemini: { ...DEFAULT_PREF.gemini }, papeis: { ...DEFAULT_PREF.papeis } });
+const normalizePrefPadrao = () => ({ rami: { ...DEFAULT_PREF.rami }, claude: { ...DEFAULT_PREF.claude }, gemini: { ...DEFAULT_PREF.gemini }, papeis: { ...DEFAULT_PREF.papeis } });
 const opcoesOk = o => !!(o && o.claude && o.gemini && o.papeis);
 
 // Sugestões acima do prompt (etiquetas ciano): o toque escreve a frase no campo; quem envia é o dono.
@@ -193,6 +196,7 @@ const hm = {
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
   com: {}, // { [convId ou '']: 'rami' | 'hermes' } quem responde a próxima mensagem
+  vigiasVoz: new Set(), // execuções da outra voz, fora do ao vivo (vigiarOutraVoz)
   trabConvs: [], // conversas dos trabalhos: abrem pelo cartão, não aparecem na lista
   vigiaTrab: {}, // { [convId]: temporizador }
   vigias: {}, // { [convId]: temporizador } subagentes que continuam depois da resposta
@@ -255,8 +259,10 @@ function readCachedUso() {
 }
 
 function saveCachedUso(data) {
+  const antes = temRami();
   hm.status = data;
   patchBarraDOM();
+  if (temRami() !== antes) patchModelChipDOM();
   try { localStorage.setItem(USO_KEY, JSON.stringify(data)); } catch {}
 }
 
@@ -267,6 +273,7 @@ function readUsoOpen() {
 function normalizePref(p) {
   const src = p && typeof p === 'object' ? p : {};
   return {
+    rami: { modelo: (src.rami && src.rami.modelo) || DEFAULT_PREF.rami.modelo },
     claude: {
       modelo: (src.claude && src.claude.modelo) || DEFAULT_PREF.claude.modelo,
       esforco: (src.claude && src.claude.esforco) || DEFAULT_PREF.claude.esforco,
@@ -1358,9 +1365,10 @@ export async function hmFetchOrq(force = false) {
   return hm.orq;
 }
 
-// Linha "Modelo e permissão" da RAMI.CFG: abre MODELO.CFG.
-function cfgModeloLinhaHTML(p = modelChipParts()) {
-  return `<span class="grow t1">${esc(p.mod)}${p.esf ? ` · ${esc(p.esf)}` : ''}</span><span class="tag${p.perm === 'yolo' ? ' am' : ''}">${esc(p.permNome)}</span>${setaDir()}`;
+// Linhas "Modelo e permissão" da RAMI.CFG, uma por voz: abrem MODELO.CFG. A permissão só vale para o Hermes.
+function cfgModeloLinhaHTML(quem) {
+  const p = modelChipParts(quem);
+  return `<span class="grow t1">${quem === 'rami' ? 'Rami' : 'Hermes'} · ${esc(p.mod)}${p.esf ? ` · ${esc(p.esf)}` : ''}</span>${quem === 'rami' ? '' : `<span class="tag${p.perm === 'yolo' ? ' am' : ''}">${esc(p.permNome)}</span>`}${setaDir()}`;
 }
 
 // RAMI.CFG · ajustes da conversa: modelo e permissão, voz, avisos e conexão.
@@ -1370,7 +1378,8 @@ function ramiCfgHTML() {
     <div class="bar"><span class="t1">RAMI.CFG · ajustes da conversa</span><span class="wb" aria-hidden="true"></span></div>
     <div class="bd hm-cfg-bd">
       <h3 class="sec">Modelo e permissão</h3>
-      <button type="button" class="row hm-row" id="hm-cfg-modelo" data-act="hmmodelos" aria-haspopup="dialog" aria-label="Modelo, esforço e permissão">${cfgModeloLinhaHTML()}</button>
+      ${temRami() ? `<button type="button" class="row hm-row" id="hm-cfg-rami" data-act="hmmodelos" data-quem="rami" aria-haspopup="dialog">${cfgModeloLinhaHTML('rami')}</button>` : ''}
+      <button type="button" class="row hm-row" id="hm-cfg-modelo" data-act="hmmodelos" data-quem="claude" aria-haspopup="dialog">${cfgModeloLinhaHTML('claude')}</button>
       <h3 class="sec">Voz</h3>
       <button type="button" id="hm-lerauto" class="row hm-row hm-row-topo" role="switch" aria-checked="${lendoAuto ? 'true' : 'false'}" data-act="hmlerauto">
         <span class="col grow hm-row-tx"><span>Ler respostas em voz alta</span><span class="mut hm-ajuda">Quando você mandar áudio, a Rami lê a resposta usando a voz do aparelho.</span></span>
@@ -1423,15 +1432,18 @@ function shortChatModelName(id, fullName) {
   return semMarca || raw;
 }
 
-function modelChipParts() {
-  const c = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
-  const modelos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.modelos) || DEFAULT_OPCOES.claude.modelos;
+// Cada voz tem o seu modelo: 'rami' ou 'claude' (nome antigo da preferência do Hermes).
+const modelosDe = quem => ((hm.opcoes && hm.opcoes[quem]) || DEFAULT_OPCOES[quem]).modelos;
+const prefDeQuemResponde = () => (falaCom(route() === 'hoje' ? null : hm.convId) === 'rami' ? 'rami' : 'claude');
+
+function modelChipParts(quem = prefDeQuemResponde()) {
+  const c = { esforco: 'padrao', ...((hm.pref && hm.pref[quem]) || DEFAULT_PREF[quem]) };
+  const modelos = modelosDe(quem);
   const esforcos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
   const mObj = modelos.find(x => x.id === c.modelo);
   const eObj = esforcos.find(x => x.id === c.esforco);
-  const mDef = c.modelo === 'padrao';
   const eDef = c.esforco === 'padrao';
-  const mod = mDef ? 'Padrão' : shortChatModelName(c.modelo, mObj && mObj.nome);
+  const mod = c.modelo === 'padrao' && mObj?.atual ? shortChatModelName('', mObj.atual) : shortChatModelName(c.modelo, mObj && mObj.nome);
   const esf = eDef ? '' : ((eObj && eObj.nome) || c.esforco);
   const cid = route() === 'hoje' ? null : hm.convId;
   const modo = getModoConversa(cid);
@@ -1443,7 +1455,7 @@ function modelChipParts() {
       ? ', permissão Perguntar'
       : '';
   const esfDesc = esf ? `, esforço ${esf}` : '';
-  const ariaLabel = `Modelo: ${mod}${esfDesc}${modoDesc}`;
+  const ariaLabel = `Modelo ${quem === 'rami' ? 'da Rami' : 'do Hermes'}: ${mod}${esfDesc}${modoDesc}`;
   const perm = permVisual || 'smart';
   const permNome = perm === 'yolo' ? 'YOLO' : perm === 'manual' ? 'Perguntar' : 'Inteligente';
   return { mod, esf, permVisual, ariaLabel, perm, permNome, yoloAoVivo: liveYolo };
@@ -1454,12 +1466,33 @@ const esforcoCurto = e => String(e || '').replace(/^Muito\s+/i, 'M. ');
 const setaBaixo = () => px('left', 12, 'px-baixo');
 const setaDir = () => px('left', 12, 'px-dir');
 
-// Barra de escrita: botão do modelo com o esforço (OPUS 5.5 · MUITO ALTO; no celular, M. ALTO).
-function chipModeloBarraHTML(p = modelChipParts()) {
+// Barra de escrita: modelo e, se escolhido, o esforço (no PC ao lado, "· MUITO ALTO"; no celular embaixo, "M. ALTO").
+function chipModeloBarraHTML(p) {
   return `<span class="hm-mc-tx"><span class="hm-mc-mod">${esc(p.mod)}</span>${p.esf
-    ? `<span class="hm-mc-esf so-pc"> · ${esc(p.esf)}</span><span class="hm-mc-esf so-cel"> · ${esc(esforcoCurto(p.esf))}</span>`
+    ? `<span class="hm-mc-esf so-pc"> · ${esc(p.esf)}</span><span class="hm-mc-esf so-cel">${esc(esforcoCurto(p.esf))}</span>`
     : ''}</span>${setaBaixo()}`;
 }
+// Com quem o dono fala e o modelo de cada um, sempre os dois à vista: o nome troca quem responde, o modelo abre a lista.
+// Sem a Rami (desligada, ou na conversa de um trabalho) sobra o modelo do Hermes.
+const VOZES = [
+  { v: 'rami', nome: 'Rami', com: 'a Rami', de: 'da Rami', pref: 'rami', id: 'hm-model-rami' },
+  { v: 'hermes', nome: 'Hermes', com: 'o Hermes', de: 'do Hermes', pref: 'claude', id: 'hm-model-chip' },
+];
+const podeTrocarVoz = cid => temRami() && !hm.trabConvs.some(c => c.id === cid);
+const convite = cid => 'Fale com ' + (temRami() && falaCom(cid) === 'hermes' ? 'o Hermes' : 'a Rami');
+function quemHTML(cid) {
+  const troca = podeTrocarVoz(cid), com = falaCom(cid);
+  return `<div id="hm-quem" class="hm-quem${troca ? '' : ' so-modelo'}" role="group" aria-label="Quem responde e com qual modelo">
+    ${VOZES.filter(x => troca || x.v === 'hermes').map(x => {
+      const p = modelChipParts(x.pref), on = com === x.v;
+      return `<div class="hm-quem-ag is-${x.v}${on ? ' on' : ''}">
+        ${troca ? `<button type="button" class="hm-quem-nm" data-act="hmcom" data-v="${x.v}" aria-pressed="${on}" aria-label="Falar com ${x.com}">${x.nome}</button>` : ''}
+        <button type="button" id="${x.id}" class="hm-quem-md hm-mchip" data-act="hmmodelos" data-quem="${x.pref}" aria-haspopup="dialog" aria-label="${esc(rotuloModelo(x, p))}">${chipModeloBarraHTML(p)}</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+const rotuloModelo = (x, p) => `Modelo ${x.de}: ${p.mod}${p.esf ? `, esforço ${p.esf}` : ''}`;
 // Barra de escrita: botão da permissão (cadeado + nome; no celular, só o cadeado).
 function chipPermBarraHTML(p = modelChipParts()) {
   return `${px('lock', 16)}<span class="hm-pc-tx so-pc">${esc(p.permNome)}</span>`;
@@ -1502,10 +1535,12 @@ function patchModelChipDOM() {
     hj.innerHTML = modelChipInnerHTML({ mostrarModo: true });
     hj.setAttribute('aria-label', p.ariaLabel);
   }
-  const chip = $('#hm-model-chip');
-  if (chip) {
-    chip.innerHTML = chipModeloBarraHTML(p);
-    chip.setAttribute('aria-label', `Modelo: ${p.mod}${p.esf ? `, esforço ${p.esf}` : ''}`);
+  for (const x of VOZES) {
+    const chip = $('#' + x.id);
+    if (!chip) continue;
+    const q = modelChipParts(x.pref);
+    chip.innerHTML = chipModeloBarraHTML(q);
+    chip.setAttribute('aria-label', rotuloModelo(x, q));
   }
   const perm = $('#hm-perm-chip');
   if (perm) {
@@ -1516,8 +1551,10 @@ function patchModelChipDOM() {
   patchPlanoChipDOM();
   const sis = $('#hm-sysline');
   if (sis) sis.innerHTML = linhaSistemaHTML();
-  const cfg = $('#hm-cfg-modelo');
-  if (cfg) cfg.innerHTML = cfgModeloLinhaHTML(p);
+  for (const [id, quem] of [['hm-cfg-rami', 'rami'], ['hm-cfg-modelo', 'claude']]) {
+    const cfg = $('#' + id);
+    if (cfg) cfg.innerHTML = cfgModeloLinhaHTML(quem);
+  }
 }
 
 // O uso do plano aparece na barra de escrita (PC) e no cabeçalho rosa (celular).
@@ -1677,21 +1714,23 @@ function usoPlanosResumo5h() {
 }
 
 // Linha de modelo de MODELO.CFG: nome, nota (só no PC) e a caixa marcada à direita.
-function modelRadioRowHTML(m, on) {
-  return `<button type="button" class="row hm-row hm-modelo${on ? ' on' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="claude" data-field="modelo" data-val="${esc(m.id)}">
+function modelRadioRowHTML(m, on, quem) {
+  return `<button type="button" class="row hm-row hm-modelo${on ? ' on' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetpref" data-prov="${quem}" data-field="modelo" data-val="${esc(m.id)}">
     <span class="col grow hm-row-tx">
       <span class="t1">${esc(m.nome)}</span>
-      ${m.nota ? `<span class="mut hm-row-nota">${esc(m.nota)}</span>` : ''}
+      ${m.nota ? `<span class="mut hm-row-nota${m.id === 'padrao' ? ' fica' : ''}">${esc(m.nota)}</span>` : ''}
     </span>
     <span class="chk hm-chk" aria-hidden="true"></span>
   </button>`;
 }
 
-// MODELO.CFG: quem responde, esforço, permissão e o atalho para o uso dos planos. O rodapé (Salvo + Concluir) fica na folha.
+// MODELO.CFG: uma aba para a Rami (só o modelo) e outra para o Hermes (modelo, esforço e permissão), mais o atalho para o
+// uso dos planos. O rodapé (Salvo + Concluir) fica na folha.
 function modelsBodyHTML() {
   const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
-  const cl = (hm.pref && hm.pref.claude) || DEFAULT_PREF.claude;
-  const clMods = op.claude.modelos;
+  const quem = hm.modelsQuem === 'rami' && temRami() ? 'rami' : 'claude';
+  const cl = (hm.pref && hm.pref[quem]) || DEFAULT_PREF[quem];
+  const clMods = modelosDe(quem);
   const clEsfs = op.claude.esforcos;
   const clAtual = clMods.find(m => m.id === cl.modelo);
   const clProv = (clAtual && clAtual.prov) || 'anthropic';
@@ -1710,11 +1749,14 @@ function modelsBodyHTML() {
   const guardados = clMods.filter(m => !visiveis.includes(m)).map(m => String(m.nome || m.id).replace(/^Claude\s+/, '')).join(', ');
 
   return `
-    <h3 class="sec" id="hm-ms-claude">Quem responde</h3>
+    ${temRami() ? `<div class="hm-abas" role="group" aria-label="De quem é o modelo">
+      ${VOZES.map(x => `<button type="button" class="chip hm-aba is-${x.v}${quem === x.pref ? ' on' : ''}" data-act="hmmodelosde" data-quem="${x.pref}" aria-pressed="${quem === x.pref}"><span>${x.nome}</span><span class="hm-aba-md">${esc(modelChipParts(x.pref).mod)}</span></button>`).join('')}
+    </div>` : ''}
+    <h3 class="sec" id="hm-ms-claude">Modelo ${quem === 'rami' ? 'da Rami' : 'do Hermes'}</h3>
     <div class="col hm-modelos" role="radiogroup" aria-labelledby="hm-ms-claude">
       ${grupos.map(g => `<span class="dg mut hm-grp" aria-hidden="true">${esc(g.nome)}</span>
-      ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id)).join('')}`).join('')}
-      ${semGrupo.length ? `${grupos.length ? '<span class="dg mut hm-grp" aria-hidden="true">Outros</span>' : ''}${semGrupo.map(m => modelRadioRowHTML(m, cl.modelo === m.id)).join('')}` : ''}
+      ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id, quem)).join('')}`).join('')}
+      ${semGrupo.length ? `${grupos.length ? '<span class="dg mut hm-grp" aria-hidden="true">Outros</span>' : ''}${semGrupo.map(m => modelRadioRowHTML(m, cl.modelo === m.id, quem)).join('')}` : ''}
       <button type="button" class="row hm-row hm-mais" data-act="hmmodelosmais" aria-expanded="${hm.modelsExpanded ? 'true' : 'false'}">
         <span class="col grow hm-row-tx">
           <span class="t1">${hm.modelsExpanded ? 'Menos modelos' : 'Mais modelos'}</span>
@@ -1724,7 +1766,7 @@ function modelsBodyHTML() {
       </button>
     </div>
 
-    <h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
+    ${quem === 'rami' ? '' : `<h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
     <div class="hm-esf-chips" data-n="${validEsfs.length}" role="radiogroup" aria-labelledby="hm-ms-esf">
       ${validEsfs.map(e => {
         const on = cl.esforco === e.id;
@@ -1734,7 +1776,7 @@ function modelsBodyHTML() {
 
     <section id="hm-models-perm" class="col hm-perm" aria-label="Permissão">
       ${permissaoSecaoHTML()}
-    </section>
+    </section>`}
 
     <div class="hm-planos-nav">${planosNavItemHTML()}</div>`;
 }
@@ -1743,6 +1785,13 @@ function patchModelsSheetDOM() {
   const body = $('#hm-models-body');
   if (body) body.innerHTML = modelsBodyHTML();
 }
+
+ACOES.hmmodelosde = b => {
+  hm.modelsQuem = b.dataset.quem;
+  hm.modelsExpanded = false;
+  patchModelsSheetDOM();
+  $(`.hm-aba[data-quem="${hm.modelsQuem}"]`)?.focus({ preventScroll: true });
+};
 
 export function hmToggleMaisModelos() {
   hm.modelsExpanded = !hm.modelsExpanded;
@@ -1815,9 +1864,11 @@ function planosNavItemHTML() {
   </button>`;
 }
 
-// MODELO.CFG abre pelo botão do modelo ou pelo da permissão (foco = 'perm' rola até a permissão).
-export function hmOpenModelsSheet(foco = '') {
+// MODELO.CFG abre pelo botão do modelo de cada voz ou pelo da permissão (foco = 'perm' rola até a permissão).
+// Sem `quem` (Hoje, doca), abre em quem vai responder.
+export function hmOpenModelsSheet(foco = '', quem = '') {
   hm.modelsPage = 'main';
+  hm.modelsQuem = foco === 'perm' ? 'claude' : quem || prefDeQuemResponde();
   hm.modelsExpanded = false;
   resetYoloPendente();
   $('#layer').innerHTML = sheet(`
@@ -1845,7 +1896,7 @@ export async function hmSetPref(prov, field, val) {
   if (!val) return;
   if (prov === 'papeis') {
     if (field !== 'planejar' && field !== 'revisar') return;
-  } else if ((prov !== 'claude' && prov !== 'gemini') || (field !== 'modelo' && field !== 'esforco')) return;
+  } else if (!(field === 'modelo' && ['rami', 'claude', 'gemini'].includes(prov)) && !(field === 'esforco' && ['claude', 'gemini'].includes(prov))) return;
   if (prov === 'claude') {
     const mods = (opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES).claude.modelos;
     const id = field === 'modelo' ? val : hm.pref.claude.modelo;
@@ -1871,7 +1922,7 @@ async function hmSetPrefPatch(prov, patch) {
   const cur = hm.pref[prov] || {};
   if (Object.entries(patch).every(([k, v]) => cur[k] === v)) return;
 
-  const prev = { claude: { ...hm.pref.claude }, gemini: { ...hm.pref.gemini }, papeis: { ...hm.pref.papeis } };
+  const prev = { rami: { ...hm.pref.rami }, claude: { ...hm.pref.claude }, gemini: { ...hm.pref.gemini }, papeis: { ...hm.pref.papeis } };
   hm.pref[prov] = { ...cur, ...patch };
   saveCachedPref();
   patchModelChipDOM();
@@ -2597,10 +2648,13 @@ function semRespostaAtual(list, inicio) {
   return list;
 }
 
-// O histórico até a mensagem que começou a execução ao vivo; o resto é ela que mostra.
+// O histórico até a mensagem que começou a execução ao vivo; o resto é ela que mostra. O que foi dito com a outra voz
+// enquanto isso (Rami e Hermes respondem ao mesmo tempo) não é da execução: fica.
+const daOutraVoz = (m, com) => !!(com && m.com && m.com !== com);
 function antesDaExecucao(list, run) {
-  if (run.interno) return list.filter(m => !m.em || m.em < run.desde - 500);
-  return semRespostaAtual(list, run.inicio);
+  const dela = list.filter(m => !daOutraVoz(m, run.com));
+  const antes = new Set(run.interno ? dela.filter(m => !m.em || m.em < run.desde - 500) : semRespostaAtual(dela, run.inicio));
+  return list.filter(m => antes.has(m) || daOutraVoz(m, run.com));
 }
 
 export async function hmLoadMessages(id, opts = {}) {
@@ -2718,19 +2772,43 @@ ACOES.hmtrabparar = async b => {
 // Quem responde: a Rami (rápida) ou o Hermes direto. Trabalho aberto pelo cartão é sempre do Hermes.
 const temRami = () => !!(hm.status && hm.status.rami);
 const falaCom = cid => (!temRami() || hm.trabConvs.some(c => c.id === cid) ? 'hermes' : hm.com[cid || ''] || 'rami');
-ACOES.hmcom = () => {
+// A escolha fica guardada no aparelho por conversa: sem ela, o servidor diz com quem foi a última mensagem (e um anexo,
+// que sempre vai ao Hermes, trocaria a voz sozinho ao reabrir o app).
+function guardarVoz(cid, v) {
+  hm.com[cid || ''] = v;
+  try {
+    const { [cid || '']: _, ...resto } = lerVozes();
+    localStorage.setItem(COM_KEY, JSON.stringify(Object.fromEntries([...Object.entries(resto).slice(-99), [cid || '', v]])));
+  } catch { /* sem armazenamento, vale até fechar o app */ }
+}
+function lerVozes() {
+  try {
+    const o = JSON.parse(localStorage.getItem(COM_KEY) || '{}');
+    return Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => v === 'rami' || v === 'hermes'));
+  } catch { return {}; }
+}
+ACOES.hmcom = b => {
   const cid = hm.convId;
-  hm.com[cid || ''] = falaCom(cid) === 'rami' ? 'hermes' : 'rami';
+  if (!VOZES.some(x => x.v === b.dataset.v) || falaCom(cid) === b.dataset.v) return;
+  guardarVoz(cid, b.dataset.v);
   patchBarraDOM();
-  toast(falaCom(cid) === 'rami' ? 'Agora você fala com a Rami.' : 'Agora você fala direto com o Hermes.');
+  patchModelChipDOM();
+  patchVivoDOM(cid);
+  buzz(5);
 };
 function patchBarraDOM() {
   const el = $('.hm-barra-acoes');
   if (!el) return;
-  const direto = falaCom(hm.convId) === 'hermes';
-  el.classList.toggle('com-rami', !direto);
-  const b = $('#hm-com');
-  if (b) { b.setAttribute('aria-pressed', String(direto)); b.classList.toggle('on', direto); b.hidden = !temRami() || hm.trabConvs.some(c => c.id === hm.convId); }
+  const com = falaCom(hm.convId), quem = $('#hm-quem');
+  el.classList.toggle('com-rami', com === 'rami');
+  if (quem && quem.classList.contains('so-modelo') === podeTrocarVoz(hm.convId)) quem.outerHTML = quemHTML(hm.convId);
+  else for (const b of document.querySelectorAll('#hm-quem .hm-quem-nm')) {
+    const on = b.dataset.v === com;
+    b.setAttribute('aria-pressed', String(on));
+    b.parentElement.classList.toggle('on', on);
+  }
+  const inp = $('#hm-input');
+  if (inp) { inp.placeholder = convite(hm.convId); inp.setAttribute('aria-label', inp.placeholder); }
 }
 
 // Subagentes continuam depois que a resposta termina, e o fluxo ao vivo já fechou: pergunta ao servidor até todos
@@ -2937,7 +3015,7 @@ function finishRun(cid, botMsg, opts = {}) {
     (async () => {
       await hmLoadMessages(cid, { quiet: true });
       const list = hm.msgsByConv[cid] || [];
-      const last = [...list].reverse().find(m => m.papel === 'hermes') || botMsg;
+      const last = [...list].reverse().find(m => m.papel === 'hermes' && !daOutraVoz(m, botMsg.com)) || botMsg;
       if (opts.completed) hmAfterCompleted(cid, desde, last);
       // a próxima da fila já começou no Hermes: passa a acompanhar
       hmCheckResume(cid);
@@ -3176,12 +3254,15 @@ async function hmCheckResume(cid) {
   try {
     const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/execucoes');
     const lista = Array.isArray(r.execucoes) ? r.execucoes : [];
-    const ativa = lista.find(x => x.status !== 'queued');
+    const andando = lista.filter(x => x.status !== 'queued');
+    const ativa = andando.find(x => x.run_id === hm.runs[cid]?.runId) || andando[0];
+    const paralela = x => x.status !== 'queued' && vozDaExecucao(x.run_id) !== vozDaExecucao(ativa.run_id);
     const locais = hm.fila[cid] || [];
-    hm.fila[cid] = lista.filter(x => x !== ativa && x.status === 'queued' && !x.interno).map(x => {
+    hm.fila[cid] = lista.filter(x => x !== ativa && (x.status === 'queued' || paralela(x)) && !x.interno).map(x => {
       const l = locais.find(y => y.run_id === x.run_id);
       return { run_id: x.run_id, texto: (l && l.texto) || x.texto, criado: x.criado, cancelando: !!(l && l.cancelando), modo: x.modo ?? l?.modo };
     });
+    for (const x of hm.fila[cid]) vigiarOutraVoz(cid, x.run_id);
     const c = convById(cid);
     if (c) { c.trabalhando = !!ativa || !!hm.runs[cid]; c.fila = hm.fila[cid].length; }
     const novaAtiva = ativa && hm.runs[cid]?.runId !== ativa.run_id;
@@ -3197,12 +3278,12 @@ async function hmCheckResume(cid) {
       botMsg.desde = ativa.criado || Date.now();
       const interno = !!ativa.interno;
       let msgs = (hm.msgsByConv[cid] || []).filter(m => !m.live);
-      if (!interno) msgs = semRespostaAtual(msgs, textoDono);
+      if (!interno) msgs = antesDaExecucao(msgs, { com: botMsg.com, inicio: textoDono });
       // a mensagem que estava na fila ainda pode não estar no histórico do Hermes: mostra até ele gravar
-      const ultDono = [...msgs].reverse().find(m => m.papel === 'dono');
+      const ultDono = [...msgs].reverse().find(m => m.papel === 'dono' && !daOutraVoz(m, botMsg.com));
       const alvo = inicioDe(textoDono);
       if (textoDono && !(ultDono && (inicioDe(ultDono.texto).startsWith(alvo) || alvo.startsWith(inicioDe(ultDono.texto)))) ) {
-        msgs = [...msgs, { id: 'u-' + ativa.run_id, papel: 'dono', texto: textoDono, ferramentas: [], em: ativa.criado || Date.now() }];
+        msgs = [...msgs, { id: 'u-' + ativa.run_id, papel: 'dono', com: botMsg.com, texto: textoDono, ferramentas: [], em: ativa.criado || Date.now() }];
       }
       hm.msgsByConv[cid] = [...msgs, botMsg];
       hmConnectRun(cid, ativa.run_id, ativa.criado || Date.now(), botMsg, textoDono, interno);
@@ -3218,6 +3299,33 @@ async function hmCheckResume(cid) {
   } finally {
     delete hm.resuming[cid];
   }
+}
+
+// Mensagem para a voz que está livre enquanto a outra trabalha: responde na hora, mas a tela só acompanha uma execução
+// ao vivo. Esta fica na faixa até terminar e então entra na conversa, sem mexer na que está ao vivo.
+const outraVozLivre = (cid, runId) => !!hm.runs[cid] && vozDaExecucao(runId) !== hm.runs[cid].msg.com;
+function vigiarOutraVoz(cid, runId) {
+  if (hm.vigiasVoz.has(runId) || !outraVozLivre(cid, runId)) return;
+  hm.vigiasVoz.add(runId);
+  const naFaixa = () => (hm.fila[cid] || []).some(x => x.run_id === runId);
+  const olhar = async () => {
+    // saiu da faixa, ou a outra terminou e hmCheckResume assume daqui
+    if (!naFaixa() || !outraVozLivre(cid, runId)) { hm.vigiasVoz.delete(runId); return; }
+    if (!document.hidden && hm.convId === cid) try {
+      const s = await hmReq('GET', '/api/hermes/execucoes/' + encodeURIComponent(runId));
+      if (/^(completed|failed|cancell?ed|interrupted|expired|error)$/i.test(s.status || '')) {
+        hm.vigiasVoz.delete(runId);
+        if (!naFaixa()) return;
+        await hmLoadMessages(cid, { quiet: true });
+        hm.fila[cid] = (hm.fila[cid] || []).filter(x => x.run_id !== runId);
+        if (/^failed$/i.test(s.status)) toast('A resposta falhou. Mande de novo.');
+        if (route() === 'hermes' && hm.convId === cid) { patchFilaDOM(); scrollMsgsBottom(); }
+        return;
+      }
+    } catch { /* sem conexão: tenta de novo */ }
+    setTimeout(olhar, 1500);
+  };
+  setTimeout(olhar, 1000);
 }
 
 export async function hmCancelarFila(runId) {
@@ -3248,7 +3356,7 @@ function filaHTML(cid) {
   const fila = hm.fila[cid] || [];
   if (!fila.length) return '';
   return `<div class="hm-fila" role="list" aria-label="Mensagens na fila">
-    <div class="hm-fila-h">${fila.length === 1 ? 'Na fila' : `Na fila · ${fila.length}`}</div>
+    <div class="hm-fila-h">${fila.every(x => outraVozLivre(cid, x.run_id)) ? `${vozDaExecucao(fila[0].run_id) === 'rami' ? 'A Rami' : 'O Hermes'} está respondendo` : fila.length === 1 ? 'Na fila' : `Na fila · ${fila.length}`}</div>
     ${fila.map((x, i) => {
       const anexos = (String(x.texto).match(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g) || []).length;
       const t = String(x.texto || '').replace(/\[\[arquivo:arq_[a-z0-9]{20}\]\]/g, '').replace(/\s+/g, ' ').trim();
@@ -3288,9 +3396,9 @@ function vivoHTML(cid) {
     : run.stopping ? 'Parando' : m.reconectando ? 'Reconectando' : espera ? 'Esperando você aprovar'
     : hm.vozEnviada[run.runId] && !m.blocos.length ? 'Ouvindo o áudio' : fazendoAgora(m.blocos);
   const desde = run ? Number(m.desde) || Date.now() : Math.min(...subs.map(b => b.ini));
-  const quando = run && !run.stopping && temRascunho(cid) ? `<div class="hm-quando" role="group" aria-label="Quando enviar">
+  const quando = run && !run.stopping && run.com === falaCom(cid) && temRascunho(cid) ? `<div class="hm-quando" role="group" aria-label="Quando enviar">
       <span class="hm-quando-r">Enviar</span>
-      ${[['agora', 'Agora', 'Orienta o que a Rami está fazendo'], ['depois', 'Na fila', 'Espera esta resposta terminar']].map(([v, r, dica]) => `<button type="button" class="btn${envioNoMeio() === v ? ' on' : ''}" data-act="hmquando" data-v="${v}" aria-pressed="${envioNoMeio() === v}" title="${dica}">${r}</button>`).join('')}
+      ${[['agora', 'Agora', `Orienta o que ${run.com === 'rami' ? 'a Rami' : 'o Hermes'} está fazendo`], ['depois', 'Na fila', 'Espera esta resposta terminar']].map(([v, r, dica]) => `<button type="button" class="btn${envioNoMeio() === v ? ' on' : ''}" data-act="hmquando" data-v="${v}" aria-pressed="${envioNoMeio() === v}" title="${dica}">${r}</button>`).join('')}
     </div>` : '';
   return `<div class="hm-vivo${espera ? ' espera' : ''}">
     ${rami(espera ? 'neutra' : 'pensando', 32, 'hm-vivo-rami')}
@@ -3319,10 +3427,13 @@ function patchVivoDOM(cid) {
   el.replaceChildren(novo.content);
 }
 
+// Sem a Rami não há duas vozes: a resposta fica sem dono e sai como sempre saiu.
+const vozDaExecucao = runId => (String(runId).startsWith('run_rami_') ? 'rami' : temRami() ? 'hermes' : undefined);
 function novaBolhaAoVivo(runId) {
   return {
     id: 'run-' + runId,
     papel: 'hermes',
+    com: vozDaExecucao(runId),
     texto: '',
     ferramentas: [],
     em: Date.now(),
@@ -3478,7 +3589,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
         return;
       }
       cid = created.id;
-      if (hm.com['']) { hm.com[cid] = hm.com['']; delete hm.com['']; }
+      if (hm.com['']) { guardarVoz(cid, hm.com['']); guardarVoz(null, ''); delete hm.com['']; }
     }
     const modoEnvio = prepararModoParaEnvio(cid);
     if (modoEnvio.modo === 'yolo') consumirYoloConversa(cid);
@@ -3518,7 +3629,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
 
     const displayText = [texto, readyIds.map(id => `[[arquivo:${id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const list = hm.msgsByConv[cid] = hm.msgsByConv[cid] || [];
-    const userMsg = { id: 'u-' + desde, papel: 'dono', texto: displayText, ferramentas: [], em: desde };
+    const userMsg = { id: 'u-' + desde, papel: 'dono', com: temRami() ? para : undefined, texto: displayText, ferramentas: [], em: desde };
     if (!ocupado) list.push(userMsg);
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
     if (!ocupado && hm.convId === cid) enviarBolha(userMsg.id, origemEnvio);
@@ -3549,6 +3660,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     if (opts.vozId && readyIds.includes(opts.vozId)) hm.vozEnviada[runId] = true;
     if (ocupado) {
       (hm.fila[cid] = hm.fila[cid] || []).push({ run_id: runId, texto: displayText, criado: desde, cancelando: false, modo: modoEnvio.modo });
+      vigiarOutraVoz(cid, runId);
       const cv = convById(cid);
       if (cv) cv.fila = hm.fila[cid].length;
       buzz(5);
@@ -4045,7 +4157,7 @@ function msgBubbleHTML(m, cid, isLastBot = false) {
   const me = m.papel === 'dono';
   const live = !!m.live;
   const liveAttrs = live ? ' aria-live="polite" aria-busy="true"' : '';
-  return `<article class="hm-msg ${me ? 'me' : 'bot'}${live ? ' live' : ''}" data-mid="${esc(m.id)}"${liveAttrs}>
+  return `<article class="hm-msg ${me ? 'me' : 'bot'}${!me && m.com === 'hermes' ? ' de-hermes' : ''}${live ? ' live' : ''}" data-mid="${esc(m.id)}"${liveAttrs}>
     ${msgBubbleInnerHTML(m, cid, isLastBot)}
   </article>`;
 }
@@ -4078,12 +4190,11 @@ function barraChatHTML(cid) {
       <div id="hm-att-bar" class="hm-att-bar"${hm.pendingAtts.length ? '' : ' hidden'}>${pendingAttsHTML()}</div>
       <div class="hm-cmd">
         <label class="vt hm-prompt" for="hm-input" aria-hidden="true">C:\\HUB&gt;</label>
-        <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
+        <textarea id="hm-input" class="hm-input" rows="1" placeholder="${convite(cid)}" aria-label="${convite(cid)}" enterkeyhint="send">${esc(draft)}</textarea>
       </div>
       <div class="status hm-barra-acoes${falaCom(cid) === 'rami' ? ' com-rami' : ''}">
         <button type="button" class="btn sq hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${px('plus', 16)}</button>
-        <button type="button" id="hm-com" class="btn hm-com${falaCom(cid) === 'hermes' ? ' on' : ''}" data-act="hmcom" aria-pressed="${falaCom(cid) === 'hermes'}" aria-label="Falar direto com o Hermes" title="Falar direto com o Hermes, sem passar pela Rami"${temRami() && !hm.trabConvs.some(c => c.id === cid) ? '' : ' hidden'}><span class="so-pc">Hermes direto</span><span class="so-cel">Hermes</span></button>
-        <button type="button" id="hm-model-chip" class="btn hm-mchip" data-act="hmmodelos" aria-haspopup="dialog" aria-label="${esc(`Modelo: ${chip.mod}${chip.esf ? `, esforço ${chip.esf}` : ''}`)}">${chipModeloBarraHTML(chip)}</button>
+        ${quemHTML(cid)}
         <button type="button" id="hm-perm-chip" class="btn hm-pchip is-${chip.perm}" data-act="hmmodelos" data-foco="perm" aria-haspopup="dialog" aria-label="Permissão: ${esc(chip.permNome)}">${chipPermBarraHTML(chip)}</button>
         <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>
         <span class="grow"></span>
@@ -4212,6 +4323,7 @@ export function __init_hermes() {
   hm.status = readCachedUso();
   hm.usoAberto = readUsoOpen();
   readCachedPref();
+  hm.com = lerVozes();
   initViewerListeners();
   hmSetViewerMdOpts(() => mdOptsFor(hm.convId));
   initEstelaControles({
@@ -4320,7 +4432,7 @@ export function __init_hermes() {
   // Não deixar o teclado fechar e deslocar o botão entre pointerdown e click.
   document.addEventListener('pointerdown', e => {
     if (e.button === 0 && document.activeElement?.matches('#hm-input,#hj-input') &&
-        e.target.closest('button[data-act="hmgravar"],button[data-act="hjvoz"]')) e.preventDefault();
+        e.target.closest('button[data-act="hmgravar"],button[data-act="hjvoz"],button[data-act="hmcom"]')) e.preventDefault();
   }, true);
   document.addEventListener('load', e => {
     if (hm.atBottom && e.target.closest?.('#hm-msgs')) grudarNoFim();
