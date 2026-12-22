@@ -142,9 +142,13 @@ function json(obj, status = 200) {
    Claude ou GPT (vai em cada execução: model/provider/model_options).
    Gemini: sempre o construtor, via Antigravity (agy); vai nas instruções.
    Papéis: quem planeja e quem revisa trabalhos grandes; vai nas instruções. */
+// "prov" é a família do modelo (o app usa para saber quais esforços existem). O provedor que vai para o Hermes sai
+// daqui: Claude sempre pela assinatura do dono, nunca pela chave de API ('anthropic'), que é cobrada à parte.
+const PROVEDOR = { anthropic: 'claude-subscription-directsdk-experimental' };
 const MODELOS_CHAT = [
   { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2', nota: 'O mais capaz, para trabalho pesado', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-opus-5-6', nome: 'Claude Opus 5.6', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Versão anterior do Opus', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
   { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },
@@ -155,9 +159,10 @@ const MODELOS_CHAT = [
 /* ---------- custo equivalente na API ----------
    Os planos do dono são assinaturas; isto é só uma referência de quanto a mesma conversa custaria pagando a API.
    US$ por milhão de tokens (preço base, sem as faixas de contexto longo), de models.dev, dez/2026.
-   Sem modelo escolhido no app, o computador usa o padrão dele (GPT-6.3 Astra). */
+   Sem modelo escolhido no app, o computador usa o padrão dele (Claude Opus 5.6). */
 export const PRECOS = {
   'claude-fable-5-2': { e: 8, s: 40, cl: 0.2, ce: 10 },
+  'claude-opus-5-6': { e: 4, s: 20, cl: 0.2, ce: 5 },
   'claude-opus-5-5': { e: 4, s: 20, cl: 0.2, ce: 5 },
   'claude-sonnet-5-5': { e: 2, s: 10, cl: 0.1, ce: 2.5 },
   'claude-haiku-5-5': { e: 0.1, s: 0.5, cl: 0.01, ce: 0.125 },
@@ -166,7 +171,7 @@ export const PRECOS = {
   'gpt-6.1-terra': { e: 1, s: 5, cl: 0.05, ce: 1.25 },
   'gpt-6-luna': { e: 0.1, s: 0.5, cl: 0.01, ce: 0.125 },
 };
-export const MODELO_PADRAO = 'gpt-6.3-astra';
+export const MODELO_PADRAO = 'claude-opus-5-6';
 const inteiro = v => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
 // uso do Hermes -> {entrada, saida, cacheLido, cacheGravado, modelo, usd}; null se não houver tokens
 export function custoUSD(modelo, uso) {
@@ -267,7 +272,7 @@ export function modeloAgy(g) {
 export function aplicarPref(pref) {
   const corpo = {};
   const mc = modeloChat(pref.claude.modelo);
-  if (mc) { corpo.model = mc.id; corpo.provider = mc.prov; }
+  if (mc) { corpo.model = mc.id; corpo.provider = PROVEDOR[mc.prov] || mc.prov; }
   let esf = pref.claude.esforco;
   if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
   if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };

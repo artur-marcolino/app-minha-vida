@@ -45,7 +45,7 @@ const CONV_KEY = 'mv.hermes.conv';
 const DRAFT_ENT_KEY = 'mv.hermes.rascunhoEntrada';
 const POLL_MS = 60000;
 const ORQ_TTL_MS = 30000;
-const MODELOS_PRINCIPAIS = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-6.3-astra', 'gpt-6.2-sol'];
+const MODELOS_PRINCIPAIS = ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-5', 'gpt-6.3-astra', 'gpt-6.2-sol'];
 // o mesmo corte do CSS do KŌBŌ 98: acima de 760 px a lista de conversas fica sempre ao lado
 const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
@@ -58,7 +58,8 @@ const DEFAULT_PREF = {
 // espelho de OPCOES em src/hermes.js (usado até o servidor responder)
 const MODELOS_CHAT = [
   { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2', nota: 'O mais capaz, para trabalho pesado', prov: 'anthropic', grupo: 'Claude' },
-  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-opus-5-6', nome: 'Claude Opus 5.6', nota: 'Forte para o dia a dia', prov: 'anthropic', grupo: 'Claude' },
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', nota: 'Versão anterior do Opus', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5', nota: 'Rápido e bom no dia a dia', prov: 'anthropic', grupo: 'Claude' },
   { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5', nota: 'O mais rápido e econômico', prov: 'anthropic', grupo: 'Claude' },
   { id: 'gpt-6.3-astra', nome: 'GPT-6.3 Astra', nota: 'O mais capaz da OpenAI', prov: 'openai-codex', grupo: 'GPT' },

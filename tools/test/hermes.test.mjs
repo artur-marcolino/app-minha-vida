@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../src/worker.js';
-import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref, custoUSD, anexarCustos } from '../../src/hermes.js';
+import { validarUso, limparMensagens, validarPref, modeloAgy, aplicarPref, custoUSD, anexarCustos, OPCOES, PRECOS } from '../../src/hermes.js';
 
 /* ---------- D1 falso em memória (só o SQL que a ponte usa) ---------- */
 function fakeDb() {
@@ -307,8 +307,8 @@ test('custo equivalente na API: preço por modelo, cache mais barato, padrão do
   assert.equal(c.usd, Math.round((41771 * 4 + 201 * 20) / 1e6 * 10000) / 10000);
   const cache = custoUSD('claude-opus-5-5', { input_tokens: 41771, output_tokens: 201, cache_read_tokens: 40000 });
   assert.ok(cache.usd < c.usd / 3);
-  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).modelo, 'gpt-6.3-astra');
-  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).usd, 8);
+  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).modelo, 'claude-opus-5-6');
+  assert.equal(custoUSD(null, { input_tokens: 1e6, output_tokens: 0 }).usd, 4);
   assert.equal(custoUSD('claude-opus-5-5', {}), null);
   assert.equal(custoUSD('claude-opus-5-5', null), null);
   const f = custoUSD('claude-fable-5-2', { input_tokens: 1e6, output_tokens: 1e6 });
@@ -361,7 +361,7 @@ test('conversa guarda o uso ao terminar e devolve o custo no histórico; passos 
   const resp = j.mensagens.filter(x => x.papel === 'hermes').at(-1);
   assert.equal(resp.texto, 'Olá!');
   assert.equal(resp.pensamento, 'pensando');
-  assert.ok(resp.custo && resp.custo.usd > 0 && resp.custo.modelo === 'gpt-6.3-astra');
+  assert.ok(resp.custo && resp.custo.usd > 0 && resp.custo.modelo === 'claude-opus-5-6');
   assert.equal(j.custoTotal, resp.custo.usd);
   const st = await (await go('/api/hermes/execucoes/' + e.run_id)).json();
   assert.equal(st.custo.usd, resp.custo.usd);
@@ -412,7 +412,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'de novo' }) });
   run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;
   assert.equal(run.model, 'claude-sonnet-5-5');
-  assert.equal(run.provider, 'anthropic');
+  assert.equal(run.provider, 'claude-subscription-directsdk-experimental');
   assert.deepEqual(run.model_options, { reasoning: { effort: 'low' } });
   assert.doesNotMatch(run.instructions, /fluxo-multimodelo|Planejar:|Revisar:|Construir:|--model gemini/);
   assert.doesNotMatch(run.instructions, /modelo da conversa|planejar, executar e revisar/);
@@ -432,6 +432,17 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.deepEqual(run.model_options, { reasoning: { effort: 'xhigh' } });
   assert.doesNotMatch(run.instructions, /fluxo-multimodelo|Planejar:|Revisar:|Construir:|--model gemini/);
   assert.doesNotMatch(run.instructions, /modelo da conversa|planejar, executar e revisar/);
+});
+
+test('Claude vai sempre pela assinatura, nunca pela chave de API', () => {
+  const claudes = OPCOES.claude.modelos.filter(m => m.grupo === 'Claude');
+  assert.ok(claudes.some(m => m.id === 'claude-opus-5-6'));
+  for (const m of claudes) {
+    const { corpo } = aplicarPref(validarPref({ claude: { modelo: m.id } }));
+    assert.equal(corpo.model, m.id);
+    assert.equal(corpo.provider, 'claude-subscription-directsdk-experimental');
+    assert.ok(PRECOS[m.id], m.id);
+  }
 });
 
 test('preferências: valores fora da lista são recusados', async () => {
