@@ -5,7 +5,7 @@
 //   dono     {id, papel:'dono', texto, meio?, em}   meio = orientação mandada durante o trabalho
 //   hermes   {id, papel:'hermes', texto, pensamento?, ferramentas:[nome], chamadas:[chamada], em}
 //   sistema  {id, papel:'sistema', sub?:{id, resultados}, texto?, em}   aviso da máquina, nunca mensagem do dono
-//   chamada  {id, nome, previa, comando?, saida?, erro?, fim?, fundo?, tarefas?, sub?}
+//   chamada  {id, nome, previa, comando?, saida?, erro?, fim?, fundo?, tarefas?, sub?, trabalho?}
 //
 // Comandos e saídas vão cortados e sem segredos: o chat mostra o trabalho, não é um terminal completo.
 
@@ -82,11 +82,21 @@ function falhou(o, texto) {
   return /^\s*(error|erro|traceback|blocked)\b/i.test(texto) || /"exit_code":\s*-?[1-9]/.test(texto);
 }
 
+// O Hermes embrulha o que vem de fora: <untrusted_tool_result source="…">aviso, linha em branco, conteúdo</…>
+function semEmbrulho(t) {
+  const m = t.match(/^<untrusted_tool_result[^>]*>\n[^\n]*\n\n([^]*?)\n?<\/untrusted_tool_result>/);
+  return m ? m[1] : t;
+}
+
 function aplicarResultado(c, m) {
-  const texto = typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
-  const o = objeto(lerJson(texto));
+  const texto = semEmbrulho(typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? ''));
+  let o = objeto(lerJson(texto));
+  // ferramenta de MCP: o resultado de verdade é um texto JSON dentro de result ou error
+  const dentro = o && typeof (o.result ?? o.error) === 'string' ? objeto(lerJson(o.result ?? o.error)) : null;
+  if (dentro) o = { ...dentro, ...(dentro.erro ? { error: dentro.erro } : {}) };
   c.fim = m.timestamp ? Math.round(m.timestamp * 1000) : 0;
   if (falhou(o, texto)) c.erro = true;
+  if (c.nome.endsWith('passar_ao_hermes') && o?.trabalho) { c.trabalho = { id: str(o.trabalho, 80), titulo: str(o.titulo, 80) }; return; }
   if (c.nome === 'todo_list') { const t = tarefasDe(o); if (t) { c.tarefas = t; return; } }
   if (c.sub) {
     if (o?.delegation_id) c.sub.id = str(o.delegation_id, 80);

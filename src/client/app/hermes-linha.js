@@ -67,6 +67,28 @@ function subHTML(b, opts) {
   </section>`;
 }
 
+// Estado dos trabalhos passados ao Hermes, por id; quem busca é o hermes.js.
+export const trabalhos = new Map();
+const EST_TRAB = { fila: 'NA FILA', rodando: 'TRABALHANDO', pronto: 'PRONTO', falhou: 'FALHOU', parado: 'PARADO' };
+export function trabalhoHTML(b, opts) {
+  const t = trabalhos.get(b.trab) || { estado: '' };
+  const vivo = t.estado === 'rodando' || t.estado === 'fila';
+  const tempo = t.estado === 'rodando' && t.inicio ? ` <span data-hm-desde="${t.inicio}">${relogio(t.inicio)}</span>` : t.fim && t.inicio && duracaoCurta(t.fim - t.inicio) ? ' · ' + duracaoCurta(t.fim - t.inicio) : '';
+  const est = t.aprovar ? '[ESPERANDO VOCÊ]' : t.estado ? `[${EST_TRAB[t.estado]}${tempo}]` : '';
+  const et = t.etapa && t.estado === 'rodando' ? nomeDaEtapa(t.etapa) : null;
+  const passo = t.aprovar ? 'Precisa da sua aprovação para continuar.' : et ? [et.nome, et.detalhe].filter(Boolean).join(' ')
+    : t.estado === 'fila' ? 'Espera uma vaga: dois trabalhos rodam por vez.' : t.estado === 'rodando' ? 'Começando' : '';
+  const k = 'r:' + b.trab;
+  const cls = t.aprovar || t.estado === 'falhou' ? ' err' : vivo ? '' : ' off';
+  return `<section class="win hm-sub hm-trabalho" data-b="${esc(b.id)}" aria-label="Trabalho do Hermes: ${esc(b.titulo)}">
+    <div class="bar${cls}"><span>HERMES.JOB</span><span class="hm-sub-e">${est}</span></div>
+    <div class="hm-sub-bd"><p class="hm-sub-meta hm-trabalho-t">${esc(b.titulo)}</p>
+    ${passo ? `<p class="hm-trabalho-p">${esc(passo)}</p>` : ''}
+    ${t.resultado ? `<details${aberto(k) ? ' open' : ''}>${sumario(k, 'Resultado', 'hm-sub-ver')}<div class="hm-sub-res">${renderMarkdown(t.resultado, opts)}</div></details>` : ''}
+    <div class="hm-trabalho-b"><button type="button" class="btn${t.aprovar ? ' pri' : ''}" data-act="hmtrababrir" data-id="${esc(b.trab)}">${t.aprovar ? 'Ver pedido' : 'Ver execução'}</button>${vivo ? `<button type="button" class="btn" data-act="hmtrabparar" data-id="${esc(b.trab)}">Parar</button>` : ''}</div></div>
+  </section>`;
+}
+
 const DECISAO = { aprovado: '[APROVADO]', negado: '[NEGADO]', fechado: '[PEDIDO ENCERRADO]' };
 function aprovarHTML(b) {
   const at = ` data-b="${esc('ap-' + b.id)}"`;
@@ -94,6 +116,7 @@ function vistas(m, opts) {
     if (b.t === 'grupo') return { k: b.id, h: grupoHTML(b, !!m.live && i === v.length - 1) };
     if (b.t === 'tarefas') return { k: b.id, h: tarefasHTML(b) };
     if (b.t === 'sub') return { k: b.id, h: subHTML(b, opts) };
+    if (b.t === 'trabalho') return { k: b.id, h: trabalhoHTML(b, opts) };
     if (b.t === 'aprovar') return { k: 'ap-' + b.id, h: aprovarHTML(b) };
     const k = b.t + i;
     if (b.t === 'voce') return { k, h: `<div class="hm-voce" data-b="${k}"><span class="sr">Você, durante o trabalho: </span>${esc(b.texto)}</div>` };

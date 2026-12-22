@@ -225,6 +225,15 @@
 .k98 .hm-sub-res > :first-child { margin-top: 0; } .k98 .hm-sub-res > :last-child { margin-bottom: 0; }
 .k98 .hm-sub-res pre { overflow: auto; }
 
+.k98 .hm-trabalho-t { font-weight: 500; }
+.k98 .hm-trabalho-p { margin: 4px 0 0; color: #3A3A5C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k98 .hm-trabalho-b { display: flex; gap: 8px; margin-top: 8px; }
+.k98 .hm-trabalho-b .btn { min-height: 36px; }
+/* com a Rami, modelo e permissão saem da barra: valem só para o Hermes */
+.k98 .hm-com { padding: 0 10px; white-space: nowrap; }
+.k98 .hm-barra-acoes > .hm-com.on { background: #2B2DFF; color: #FFF; }
+.k98 .com-rami > :is(.hm-mchip, .hm-pchip) { display: none; }
+
 .k98 .hm-voce { color: #00F5FF; text-shadow: 0 0 6px rgba(0,245,255,.55); white-space: pre-wrap; overflow-wrap: anywhere; }
 .k98 .hm-voce::before { content: 'C:\\HUB> '; }
 .k98 .hm-nota, .k98 .hm-decisao { margin: 0; color: #B9B5FF; overflow-wrap: anywhere; }
@@ -262,7 +271,7 @@
   display: inline-flex; align-items: center; justify-content: center; position: relative;
 }
 /* alvo de toque maior que a etiqueta, sem mudar o desenho */
-.k98 .hm-etq::after { content: ''; position: absolute; inset: -10px -3px; }
+.k98 .hm-etq::after { content: ''; position: absolute; inset: -12px -3px; }
 .k98 .hm-etq:hover, .k98 .hm-etq.open, .k98 .hm-etq.on { background: #00F5FF; color: #07070B; }
 .k98 .hm-etq:active { background: #2B2DFF; border-color: #2B2DFF; color: #FFF; }
 .k98 .hm-etq:focus-visible { outline: 2px solid #FFD84A; outline-offset: 2px; }
@@ -486,7 +495,7 @@
 .k98 .hm-rec-cab { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; min-height: 0; margin: 0 0 2px; padding: 0; }
 .k98 .hm-rec-ttl-sec { margin: 0; font: inherit; font-weight: 400; color: #B9B5FF; text-shadow: none; text-transform: uppercase; }
 .k98 .hm-ver-todas { cursor: pointer; margin: 0; min-height: 0; height: auto; background: transparent; border-radius: 0; text-shadow: none; padding: 3px 6px; position: relative; }
-.k98 .hm-ver-todas::after { content: ''; position: absolute; inset: -10px -3px; }
+.k98 .hm-ver-todas::after { content: ''; position: absolute; inset: -12px -3px; }
 .k98 .hm-ver-todas:hover { background: #00F5FF; color: #07070B; }
 .k98 .hm-lista-limpa { list-style: none; margin: 0; padding: 0; }
 .k98 .hm-rec-li { margin: 0; padding: 0; border: 0; }
@@ -649,7 +658,7 @@
   .k98 .hm-scroll-btn { bottom: 10px; right: 10px; width: 44px; height: 44px; }
   .k98 .hm-fila-x { width: 44px; height: 40px; }
   .k98 .hm-vivo { font-size: 19px; gap: 8px; }
-  .k98 .hm-vivo-parar, .k98 .hm-quando .btn { min-height: 44px; }
+  .k98 .hm-vivo-parar, .k98 .hm-quando .btn, .k98 .hm-trabalho-b .btn { min-height: 44px; }
   .k98 .hm-grupo > summary, .k98 .hm-etapa summary, .k98 .hm-gr-btn, .k98 .hm-sub-ver { min-height: 44px; }
   .k98 .hm-et-corpo { padding-left: 0; }
   .k98 .hm-msg.bot .hm-linha > :not(.hm-mtxt, .hm-voce, .hm-nota, .hm-decisao) { margin-left: -6ch; }

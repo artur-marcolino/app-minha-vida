@@ -27,5 +27,8 @@ DEV_LOGIN=1
 HERMES_URL=http://127.0.0.1:8642
 # Mesmo valor de API_SERVER_KEY no .env do Hermes
 HERMES_KEY=
+# Rami (perfil enxuto do Hermes, atende primeiro). Sem a chave, tudo vai direto ao Hermes.
+RAMI_KEY=
+RAMI_DONO=
 # Token que o computador usa para mandar dados ao app (/api/agente/*). Mesmo valor de MINHA_VIDA_AGENT_TOKEN no .env do Hermes
 AGENT_TOKEN=

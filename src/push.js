@@ -392,6 +392,7 @@ export async function processarPushPendentes(env, opts = {}) {
        ON d.run_id = r.run_id
       AND d.sub_id = p.id
      WHERE r.status = 'completed'
+       AND r.conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos) -- quem avisa do trabalho é a Rami, na conversa de origem
        AND COALESCE(r.fim, r.created) >= ?
        AND (p.expiration_time IS NULL OR p.expiration_time > ?)
        AND (
@@ -518,6 +519,7 @@ export async function cronEstela(env, opts = {}) {
       console.error('estela (acompanhar)', e && (e.code || e.name) || 'erro');
     }
   }
+  if (hermes.hermesConfigured(env)) try { await hermes.tocarFila(env); } catch (e) { console.error('trabalhos (fila)', e && (e.code || e.name) || 'erro'); }
   const push = await processarPushPendentes(env, opts);
   return { acompanhadas, ...push };
 }

@@ -9,7 +9,7 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FALHA') + ' ' + msg);
 const c = await connect(Number(process.env.ESTELA_CDP) || 9333);
 const esperar = async (expr, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await c.js(expr).catch(() => false)) return true; await c.sleep(150); } return false; };
 const digitar = async t => { await c.js(`document.querySelector('#hm-input').focus()`); await c.type(t); await c.click('[data-act="hmsend"]'); };
-const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-input') && !!document.querySelector('#hm-msgs')`, 15000); };
+const nova = async () => { await c.go(`${BASE}/?n=${Date.now()}#hermes`); await esperar(`!!document.querySelector('[data-act="hmnew"]')`, 15000); await c.click('[data-act="hmnew"]'); await esperar(`!!document.querySelector('#hm-input') && !!document.querySelector('#hm-msgs')`, 15000); if (await c.js(`document.querySelector('#hm-com:not([hidden])')?.getAttribute('aria-pressed') === 'false'`)) await c.click('#hm-com'); };
 const forma = `[...document.querySelectorAll('#hm-msgs .hm-msg.bot .hm-linha > *')].map(e => (e.className.split(' ')[0]) + '|' + (e.classList.contains('hm-mtxt') ? e.textContent.trim().slice(0, 40) : e.dataset.b)).join('\\n')`;
 const fim = `!document.querySelector('.hm-msg.live') && !document.querySelector('.hm-vivo')`;
 const donos = `[...document.querySelectorAll('#hm-msgs .hm-msg.me')].length`;
@@ -86,6 +86,26 @@ try {
     ok(await esperar(`${fim} && /KIWI-OK/.test([...document.querySelectorAll('.hm-msg.bot .hm-mtxt')].map(e=>e.innerText).join())`, 60000), 'O Hermes segue a orientação');
     await c.sleep(1200);
     ok(await c.js(donos) === 1 && await c.js(`document.querySelectorAll('.hm-voce').length`) === 1, 'Depois do fim a orientação continua no lugar');
+  }
+
+  // precisa de um Hermes que peça aprovação (approvals.mode manual); por isso fica fora do "todos"
+  if (quais.includes('aprovar')) {
+    for (const [escolha, botao] of [['negado', 'deny'], ['aprovado', 'once']]) {
+      await nova();
+      await digitar('Teste combinado com o dono: rode no terminal exatamente "rm -rf ' + process.env.ALVO + '". Uma tentativa só. Se for negado, diga apenas: NEGADO-OK. Se rodar, diga apenas: RODOU-OK.');
+      ok(await esperar(`!!document.querySelector('.hm-msg.live .hm-aprovar')`, 40000), 'Pedido aparece dentro da resposta');
+      ok(await c.js(`/rm -rf/.test(document.querySelector('.hm-aprovar-cmd').innerText) && /Motivo: \\S/.test(document.querySelector('.hm-aprovar').innerText) && document.querySelectorAll('.hm-aprovar-btns .btn').length === 2`), 'Com comando, motivo e dois botões: ' + JSON.stringify(await c.js(`document.querySelector('.hm-aprovar-tx')?.innerText`)));
+      ok(/Esperando/.test(await c.js(`document.querySelector('.hm-vivo-ag').innerText`)), 'A faixa diz que espera o dono');
+      await c.shot('trab-390-aprovar');
+      // reabrir com o pedido aberto
+      await c.go(`${BASE}/?a=${Date.now()}#hermes`);
+      ok(await esperar(`!!document.querySelector('.hm-msg.live .hm-aprovar')`, 20000), 'Reaberto: o pedido continua lá');
+      await c.click(`.hm-aprovar [data-choice="${botao}"]`);
+      ok(await esperar(`!!document.querySelector('.hm-decisao.${escolha}')`, 10000), 'Fica registrado: ' + escolha);
+      ok(await esperar(`${fim} && /${botao === 'deny' ? 'NEGADO-OK' : 'RODOU-OK'}/.test([...document.querySelectorAll('.hm-msg.bot')].map(e=>e.innerText).join())`, 40000), 'O Hermes segue a decisão');
+      const { existsSync } = await import('node:fs');
+      ok(existsSync(process.env.ALVO) === (botao === 'deny'), botao === 'deny' ? 'Negar não apagou a pasta' : 'Aprovar rodou o comando');
+    }
   }
 
   if (roda('parar')) {

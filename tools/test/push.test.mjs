@@ -22,6 +22,7 @@ const sql04 = readFileSync(new URL('../../migrations/0004_hermes.sql', import.me
 const sql10 = readFileSync(new URL('../../migrations/0010_push.sql', import.meta.url), 'utf8');
 const sql11 = readFileSync(new URL('../../migrations/0011_permissoes.sql', import.meta.url), 'utf8');
 const sql12 = readFileSync(new URL('../../migrations/0012_escolha.sql', import.meta.url), 'utf8');
+const sql16 = readFileSync(new URL('../../migrations/0016_trabalhos.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -39,6 +40,7 @@ function makeD1() {
   db.exec(sql10);
   db.exec(sql11);
   db.exec(sql12);
+  db.exec(sql16);
 
   const prepare = sql => {
     let args = [];

@@ -16,6 +16,9 @@
 //   GET    /api/hermes/execucoes/:run                 situação de uma execução (+ custo quando termina)
 //   GET    /api/hermes/execucoes/:run/passos          o que o Hermes já gravou desta execução (resultados, tarefas, subagentes, raciocínio)
 //   POST   /api/hermes/execucoes/:run/orientar        orienta a execução em andamento {texto} (/steer)
+//   POST   /api/hermes/execucoes/:run/repassar        a Rami não respondeu a tempo: manda ao Hermes
+//   GET    /api/hermes/conversas/:id/trabalhos        trabalhos passados ao Hermes, com estado e etapa atual
+//   POST   /api/hermes/trabalhos/:id/parar            para um trabalho, sem mexer nos outros
 //   GET    /api/hermes/conversas/:id/subagentes       subagentes ainda trabalhando; quando todos entregam, continua a resposta
 //   GET    /api/hermes/execucoes/:run/eventos         eventos ao vivo (SSE; retoma com Last-Event-ID)
 //   POST   /api/hermes/execucoes/:run/parar           interrompe
@@ -30,6 +33,8 @@
 //   /api/agente/arquivos[...]                          o Hermes manda arquivos para a conversa e baixa os anexos (src/arquivos.js)
 import { montarCatalogo, lerModelo, idModelo, CATALOGO_RESERVA } from './modelos.js';
 import { HttpError } from './http.js';
+import { caminhoHermes, ehRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
+  trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso } from './rami.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
@@ -130,11 +135,15 @@ const HERMES_ORIGIN = 'http://127.0.0.1:8642';
 const TIMEOUT_STATUS = 4000;
 const TIMEOUT_API = 15000;
 const MAX_TEXTO = 100_000;
+const TIMEOUT_RAMI = 6000;
+// trabalho simples e a própria Rami: Sonnet, para poupar o plano
+const MODELO_SIMPLES = 'claude-sonnet-5-6[1m]';
+const PROVEDOR_SIMPLES = 'claude-subscription-directsdk-experimental';
 const LIMITE_MINUTO = 12;
 const LIMITE_DIA = 300;
 const MAX_CONVERSAS = 200;
 const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
-const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
+const ID_RUN = /^run_(rami_)?[A-Za-z0-9]{8,64}$/;
 const enc = new TextEncoder();
 
 const str = (v, max) => String(v ?? '').slice(0, max);
@@ -323,10 +332,11 @@ export function hermesConfigured(env) {
 }
 
 // Em produção vai pelo binding VPC. No computador (wrangler dev), HERMES_URL no .dev.vars aponta direto para o Hermes.
-async function hfetch(env, path, init = {}, timeout = TIMEOUT_API) {
+async function hfetch(env, caminho, init = {}, timeout = TIMEOUT_API, agente = '') {
   if (!hermesConfigured(env)) throw new HttpError(503, 'hermes_off', 'O Hermes ainda não foi configurado no servidor.');
+  const { path, chave } = caminhoHermes(env, caminho, agente);
   const headers = new Headers(init.headers || {});
-  headers.set('authorization', 'Bearer ' + env.HERMES_KEY);
+  headers.set('authorization', 'Bearer ' + chave);
   if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
   const opts = { ...init, headers };
   if (timeout) opts.signal = AbortSignal.timeout(timeout);
@@ -340,8 +350,8 @@ async function hfetch(env, path, init = {}, timeout = TIMEOUT_API) {
   return r;
 }
 
-async function hjson(env, path, init) {
-  const r = await hfetch(env, path, init);
+async function hjson(env, path, init, agente) {
+  const r = await hfetch(env, path, init, TIMEOUT_API, agente);
   const body = await r.json().catch(() => ({}));
   if (r.status === 404) throw new HttpError(404, 'not_found', 'Não encontrado no Hermes.');
   if (r.status === 429) throw new HttpError(429, 'hermes_busy', 'O Hermes está ocupado. Tente de novo em instantes.');
@@ -406,6 +416,22 @@ export async function agenteRoute(req, env, url, extras = {}) {
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_uso', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
       .bind(JSON.stringify(uso), Date.now()).run();
     return json({ ok: true });
+  }
+  // A Rami passa um trabalho ao Hermes (hub/rami_mcp.py): entra na fila e começa na hora se houver vaga.
+  if (url.pathname === '/api/agente/trabalhos' && req.method === 'POST') {
+    const b = await corpo(req, 64 * 1024);
+    const pai = await conversa(env, str(b.conversa, 80));
+    if (await env.DB.prepare('SELECT 1 AS n FROM hermes_trabalhos WHERE conv_id = ?').bind(pai.id).first()) throw new HttpError(400, 'bad_request', 'Um trabalho não cria outro.');
+    const t = pedidoDoTrabalho(b);
+    if (!t) throw new HttpError(400, 'bad_request', 'Faltam titulo e objetivo.');
+    await limiteOk(env);
+    const r = await hjson(env, '/api/sessions', { method: 'POST', body: '{}' });
+    const id = r?.session?.id;
+    if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou o trabalho.');
+    await guardarTrabalho(env, id, pai.id, t);
+    await tocarFila(env);
+    const eu = await env.DB.prepare('SELECT estado FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
+    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? 'na fila (já há dois rodando)' : 'em andamento' }, 201);
   }
   return agenteDados(req, env, url, extras);
 }
@@ -910,8 +936,14 @@ async function limiteOk(env) {
   if ((d && d.n) >= LIMITE_DIA) throw new HttpError(429, 'rate_limited', 'Limite de mensagens do dia atingido.');
 }
 
-async function ultimasLinhas(env, convId) {
-  const hr = await hfetch(env, '/api/sessions/' + convId + '/messages?order=latest&limit=300&tool_preview_chars=' + PREVIA_FERRAMENTA, {}, 8000);
+async function linhasDaRami(env, convId) {
+  if (!ramiLigada(env)) return [];
+  const h = await hfetch(env, '/api/sessions/' + convId + '/messages?include_compacted=true&order=latest&limit=500&tool_preview_chars=' + PREVIA_FERRAMENTA, {}, 8000, 'rami')
+    .then(r => (r.ok ? r.json() : null)).catch(() => null);
+  return Array.isArray(h?.data) ? h.data : [];
+}
+async function ultimasLinhas(env, convId, agente = '', limite = 300) {
+  const hr = await hfetch(env, '/api/sessions/' + convId + '/messages?order=latest&limit=' + limite + '&tool_preview_chars=' + PREVIA_FERRAMENTA, {}, 8000, agente);
   if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
   const h = await hr.json().catch(() => ({}));
   return Array.isArray(h && h.data) ? h.data : [];
@@ -943,19 +975,85 @@ export async function continuarDelegacao(env, convId) {
 }
 
 // Cria a execução no Hermes com o modelo escolhido pelo dono e guarda no banco.
-async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart', extra = '' }) {
-  const cat = await lerCatalogo(env);
-  const pref = aplicarPref(await lerPref(env, cat), cat);
-  const ta = await env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first().catch(() => null);
-  const titulo = !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : '';
-  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: convId, instructions: instrucoes(convId, anexos, [titulo, extra].filter(Boolean).join(' '), modo), ...pref.corpo }) });
-  const runId = run && run.run_id;
-  if (!runId || !ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
+async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '' }) {
+  let instructions, opcoes;
+  if (rami) {
+    const [trabalhos, contexto] = await Promise.all([trabalhosDaConversa(env, convId), contextoDaOutra(env, convId, 'Hermes')]);
+    instructions = instrucoesRami(convId, { trabalhos: trabalhos.slice(-8), contexto, dono: env.RAMI_DONO });
+    opcoes = {}; // modelo e esforço são os do perfil dela
+  } else {
+    const cat = await lerCatalogo(env);
+    opcoes = simples ? { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES } : aplicarPref(await lerPref(env, cat), cat).corpo;
+    const ta = await env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first().catch(() => null);
+    const titulo = !ta || ta.title_auto !== 0 ? INSTRUCAO_TITULO : '';
+    const contexto = ramiLigada(env) && !arquivosEm ? await contextoDaOutra(env, convId, 'Rami') : '';
+    instructions = instrucoes(arquivosEm || convId, anexos, [titulo, extra, contexto].filter(Boolean).join(' '), modo);
+  }
+  if (rami) { // a sessão dela tem o mesmo id da conversa; 409 = já existe
+    const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: convId }) }, TIMEOUT_RAMI, 'rami');
+    if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
+  }
+  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: convId, instructions, ...opcoes }) }, rami ? 'rami' : '');
+  const original = String(run && run.run_id || '');
+  const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
+  if (!ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
   const now = Date.now();
   // A retomada usa o texto da fila enquanto a mensagem não entrou no histórico.
   const resumo = input.length > 200 ? input : input.replace(/\s+/g, ' ');
-  await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, convId, now, resumo, str(run.status || 'started', 30), pref.corpo.model || null, modo).run();
+  await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, convId, now, resumo, str(run.status || 'started', 30), rami ? MODELO_SIMPLES : opcoes.model || null, modo).run();
   return { run_id: runId, status: run.status || 'started', now };
+}
+
+// Rami e Hermes têm históricos separados: quem vai responder recebe um resumo do que foi dito com a outra.
+async function contextoDaOutra(env, convId, outra) {
+  const teve = await env.DB.prepare(`SELECT run_id FROM hermes_runs WHERE conv_id = ? AND run_id ${outra === 'Rami' ? 'LIKE' : 'NOT LIKE'} 'run_rami_%' LIMIT 1`).bind(convId).first();
+  if (!teve) return '';
+  try { return resumoDaOutra(limparMensagens(await ultimasLinhas(env, convId, outra === 'Rami' ? 'rami' : '', 40)), outra); } catch { return ''; }
+}
+
+// Manda para a Rami; se ela estiver desligada ou recusar, manda para o Hermes.
+async function enviarParaRami(env, o) {
+  if (ramiLigada(env)) {
+    try { return await iniciarExecucao(env, { ...o, rami: true }); }
+    catch (e) { console.error('rami (envio)', e && (e.code || e.name)); }
+  }
+  return iniciarExecucao(env, o);
+}
+
+export const tocarFila = env => tocarTrabalhos(env, {
+  estado: async run => {
+    const r = await hfetch(env, '/v1/runs/' + run, {}, 8000);
+    if (r.status === 404) return { fim: true, status: 'expired', erro: 'O Hermes foi reiniciado no meio deste trabalho.' };
+    if (!r.ok) throw new HttpError(502, 'hermes_error', 'Estado indisponível.');
+    const s = await r.json();
+    const st = str(s.status, 30).toLowerCase();
+    if (!TERMINAIS.has(st)) return { fim: false, status: st };
+    await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), run).run();
+    await guardarUso(env, run, s);
+    return { fim: true, status: st, saida: typeof s.output === 'string' ? semMarcadorTitulo(s.output) : '', erro: typeof s.error === 'string' ? s.error : '' };
+  },
+  continuar: conv => continuarDelegacao(env, conv),
+  comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
+  avisar: async t => {
+    if (!ramiLigada(env)) return;
+    await iniciarExecucao(env, { convId: t.pai, input: textoDoAviso(t), rami: true });
+    await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(Date.now(), t.pai).run();
+  },
+});
+
+// Trabalhos de uma conversa para os cartões, com a etapa atual dos que estão rodando.
+async function lerTrabalhos(env, convId) {
+  await tocarFila(env);
+  const lista = await trabalhosDaConversa(env, convId);
+  return Promise.all(lista.map(async t => {
+    const o = { id: t.conv_id, titulo: t.titulo, estado: t.estado, criado: t.criado, inicio: t.inicio, fim: t.fim, resultado: t.resultado || '' };
+    if (t.estado !== 'rodando' || !t.run_id) return o;
+    const run = await env.DB.prepare('SELECT status FROM hermes_runs WHERE run_id = ?').bind(t.run_id).first();
+    o.aprovar = run?.status === 'waiting_for_approval';
+    const c = limparMensagens(await ultimasLinhas(env, t.conv_id, '', 8).catch(() => [])).flatMap(m => m.chamadas || []).at(-1);
+    if (c) o.etapa = { tool: c.nome, previa: c.previa, comando: c.comando, fim: c.fim || 0, erro: !!c.erro };
+    return o;
+  }));
 }
 
 export async function hermesRoute(req, env, url) {
@@ -967,7 +1065,7 @@ export async function hermesRoute(req, env, url) {
     const t0 = Date.now();
     let online = false;
     try { const r = await hfetch(env, '/health', {}, TIMEOUT_STATUS); online = r.ok; } catch { online = false; }
-    return json({ configurado: true, online, latencia: online ? Date.now() - t0 : null, uso });
+    return json({ configurado: true, online, latencia: online ? Date.now() - t0 : null, uso, rami: ramiLigada(env) });
   }
 
   if (p === '/api/hermes/orquestra' && m === 'GET') return json(await lerOrquestra(env));
@@ -995,14 +1093,14 @@ export async function hermesRoute(req, env, url) {
   }
 
   if (p === '/api/hermes/conversas' && m === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, title, created, updated FROM hermes_conv ORDER BY updated DESC LIMIT 100').all();
+    const { results } = await env.DB.prepare('SELECT id, title, created, updated, (SELECT pai FROM hermes_trabalhos t WHERE t.conv_id = hermes_conv.id) AS pai FROM hermes_conv ORDER BY updated DESC LIMIT 140').all();
     const abertas = await execucoesAbertas(env).catch(() => []);
     const por = {};
     for (const a of abertas) {
       const x = por[a.conversa] || (por[a.conversa] = { trabalhando: false, fila: 0 });
       if (a.status === 'queued') x.fila++; else x.trabalhando = true;
     }
-    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!(por[c.id] && por[c.id].trabalhando), fila: (por[c.id] && por[c.id].fila) || 0 })) });
+    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!(por[c.id] && por[c.id].trabalhando), fila: (por[c.id] && por[c.id].fila) || 0, ...(c.pai ? { pai: c.pai } : {}) })) });
   }
 
   if (p === '/api/hermes/conversas' && m === 'POST') {
@@ -1032,6 +1130,7 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'DELETE') {
     const c = await conversa(env, r[1]);
     await hfetch(env, '/api/sessions/' + c.id, { method: 'DELETE' }).catch(() => null);
+    if (ramiLigada(env)) await hfetch(env, '/api/sessions/' + c.id, { method: 'DELETE' }, TIMEOUT_RAMI, 'rami').catch(() => null);
     await env.DB.prepare('DELETE FROM hermes_runs WHERE conv_id = ?').bind(c.id).run();
     await apagarDaConversa(env, c.id);
     await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
@@ -1045,13 +1144,14 @@ export async function hermesRoute(req, env, url) {
     // Cada página já vem em ordem de exibição (os IDs podem mudar na compactação).
     const base = '/api/sessions/' + c.id + '/messages?include_compacted=true&order=latest&limit=500&tool_preview_chars=' + PREVIA_FERRAMENTA;
     const paginas = [], vistos = new Set();
-    let cursor = '', tituloNovo = null;
+    let cursor = '', tituloNovo = null, semHistorico = false;
     for (;;) {
       const hr = await hfetch(env, base + (cursor ? '&before_cursor=' + encodeURIComponent(cursor) : ''));
       if (!cursor && hr.status === 404) {
-        // a conversa foi apagada no próprio computador: tira da lista do app
-        await env.DB.prepare('DELETE FROM hermes_conv WHERE id = ?').bind(c.id).run();
-        throw new HttpError(404, 'conversa_sumiu', 'Esta conversa não existe mais no Hermes e saiu da lista.');
+        // O histórico fica no computador do Hermes; se ele mudou de máquina, a conversa continua na lista e dá para
+        // seguir nela. Quem apaga conversa é só o dono.
+        semHistorico = true;
+        break;
       }
       if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
       const h = await hr.json().catch(() => null);
@@ -1065,12 +1165,19 @@ export async function hermesRoute(req, env, url) {
       }
       vistos.add(cursor);
     }
-    const mensagens = limparMensagens(paginas.reverse().flat());
+    const linhas = paginas.reverse().flat();
+    const mensagens = limparMensagens(juntarHistoricos(linhas, await linhasDaRami(env, c.id)));
+    if (semHistorico) mensagens.unshift({ id: 'sem-historico', papel: 'sistema', texto: 'O histórico desta conversa não está neste computador. Você pode continuar daqui, mas o Hermes não lembra o que foi dito antes.', ferramentas: [], em: c.created });
     const arquivos = env.ARQUIVOS ? await listarArquivos(env, c.id) : [];
     const titulo = (tituloNovo && await aplicarTitulo(env, c.id, tituloNovo)) || c.title;
     await completarUso(env, c.id);
     const custoTotal = anexarCustos(mensagens, await custosDaConversa(env, c.id));
-    return json({ conversa: { id: c.id, titulo }, mensagens, arquivos, custoTotal });
+    const [trabalhos, pai, ultima] = await Promise.all([lerTrabalhos(env, c.id),
+      env.DB.prepare('SELECT pai FROM hermes_trabalhos WHERE conv_id = ?').bind(c.id).first(),
+      env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND texto NOT LIKE ? ORDER BY created DESC LIMIT 1').bind(c.id, MARCA_APP + '%').first()]);
+    // com quem o dono falou por último: é para quem vai a próxima mensagem
+    const com = !ramiLigada(env) || pai ? 'hermes' : ultima ? (ehRami(ultima.run_id) ? 'rami' : 'hermes') : mensagens.length ? 'hermes' : 'rami';
+    return json({ conversa: { id: c.id, titulo, com, ...(pai ? { pai: pai.pai } : {}) }, mensagens, arquivos, custoTotal, trabalhos });
   }
 
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/execucoes$/);
@@ -1091,12 +1198,14 @@ export async function hermesRoute(req, env, url) {
     await limiteOk(env);
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
-    const { run_id: runId, status, now } = await iniciarExecucao(env, { convId: c.id, input, anexos, modo });
+    // Anexos vão direto ao Hermes: a Rami não abre arquivos.
+    const envio = { convId: c.id, input, anexos, modo };
+    const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
     else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
     await env.DB.prepare('DELETE FROM hermes_runs WHERE created < ?').bind(now - 7 * 864e5).run();
-    return json({ run_id: runId, status, modo }, 202);
+    return json({ run_id: runId, status, modo, com: ehRami(runId) ? 'rami' : 'hermes' }, 202);
   }
 
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)$/);
@@ -1126,7 +1235,7 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'GET') {
     const e = await execucao(env, r[1]);
     const row = await env.DB.prepare('SELECT created, texto FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
-    return json({ mensagens: limparMensagens(linhasDaExecucao(await ultimasLinhas(env, e.conv_id), row)) });
+    return json({ mensagens: limparMensagens(linhasDaExecucao(await ultimasLinhas(env, e.conv_id, ehRami(e.run_id) ? 'rami' : ''), row)) });
   }
 
   // Orienta a execução em andamento, sem interromper (/steer do Hermes). 409: ela já terminou ou ainda não começou.
@@ -1148,6 +1257,38 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'GET') {
     const c = await conversa(env, r[1]);
     return json(await continuarDelegacao(env, c.id));
+  }
+
+  // A Rami não respondeu a tempo: para a execução dela e manda a mesma mensagem ao Hermes.
+  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/repassar$/);
+  if (r && m === 'POST') {
+    const e = await execucao(env, r[1]);
+    if (!ehRami(e.run_id)) throw new HttpError(400, 'bad_request', 'Essa resposta já é do Hermes.');
+    const row = await env.DB.prepare('SELECT texto FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
+    if (String(row?.texto || '').startsWith(MARCA_APP)) throw new HttpError(400, 'bad_request', 'Aviso não se repassa.');
+    // duas telas podem pedir ao mesmo tempo: só a primeira repassa
+    const vez = await env.DB.prepare("UPDATE hermes_runs SET status = 'cancelled', fim = ? WHERE run_id = ? AND (fim IS NULL OR status IN ('failed', 'expired')) AND status <> 'cancelled'").bind(Date.now(), e.run_id).run();
+    if (!vez.meta.changes) throw new HttpError(409, 'ja_respondida', 'Essa mensagem já foi respondida ou repassada.');
+    await hfetch(env, '/v1/runs/' + e.run_id + '/stop', { method: 'POST', body: '{}' }, TIMEOUT_RAMI).catch(() => null);
+    const novo = await iniciarExecucao(env, { convId: e.conv_id, input: row.texto });
+    return json({ run_id: novo.run_id, com: 'hermes' }, 202);
+  }
+
+  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/trabalhos$/);
+  if (r && m === 'GET') return json({ trabalhos: await lerTrabalhos(env, (await conversa(env, r[1])).id) });
+
+  r = p.match(/^\/api\/hermes\/trabalhos\/([^/]+)\/parar$/);
+  if (r && m === 'POST') {
+    const c = await conversa(env, r[1]);
+    const t = await env.DB.prepare('SELECT run_id FROM hermes_trabalhos WHERE conv_id = ?').bind(c.id).first();
+    if (!t) throw new HttpError(404, 'not_found', 'Trabalho não encontrado.');
+    await env.DB.prepare("UPDATE hermes_trabalhos SET estado = 'parado', fim = ? WHERE conv_id = ? AND estado IN ('fila', 'rodando')").bind(Date.now(), c.id).run();
+    if (t.run_id) {
+      await hjson(env, '/v1/runs/' + t.run_id + '/stop', { method: 'POST', body: '{}' }).catch(() => null);
+      await env.DB.prepare("UPDATE hermes_runs SET status = 'cancelled', fim = ? WHERE run_id = ? AND fim IS NULL").bind(Date.now(), t.run_id).run();
+    }
+    await tocarFila(env);
+    return json({ ok: true });
   }
 
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/eventos$/);

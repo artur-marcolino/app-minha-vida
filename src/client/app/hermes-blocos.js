@@ -6,6 +6,7 @@
 //   {t:'etapa', id, tool, previa, comando, saida, ini, fim, erro, fundo}
 //   {t:'tarefas', id, itens:[{texto, estado}]}            uma por resposta, atualizada no lugar
 //   {t:'sub', id, deleg, n, meta, ini, fim, ok, estado, texto}   um por subagente
+//   {t:'trabalho', id, trab, titulo, origem}               pedido passado ao Hermes; o estado vem à parte (hermes-linha.js)
 //   {t:'voce', texto}                                      orientação mandada durante o trabalho
 //   {t:'aprovar', id, run_id, comando, motivo, estado, busy, err}
 //   {t:'nota', texto}                                      aviso da máquina
@@ -41,6 +42,7 @@ export function blocosDeMensagem(blocos, m) {
   for (const c of m.chamadas || []) {
     if (c.tarefas) { porTarefas(blocos, c.tarefas, c.id); continue; }
     if (c.nome === 'todo_list' && !c.erro) continue; // ainda sem resultado: a lista entra quando ele chegar
+    if (c.trabalho) { blocos.push({ t: 'trabalho', id: 'tb-' + c.trabalho.id, trab: c.trabalho.id, titulo: c.trabalho.titulo, origem: c.id }); continue; }
     if (c.sub) { c.sub.metas.forEach((_, i) => blocos.push(cartao(c, i, m.em))); continue; }
     blocos.push({ t: 'etapa', id: c.id, tool: c.nome, previa: c.previa || '', comando: c.comando || '', saida: c.saida || '', ini: m.em || 0, fim: c.fim || 0, erro: !!c.erro, fundo: !!c.fundo });
   }
@@ -92,7 +94,7 @@ export function aplicarEvento(blocos, ev, d) {
   if (ev === 'tool.started') {
     const tool = String(d.tool || d.name || 'ferramenta');
     const id = String(d.tool_call_id || `sem-id-${d.seq ?? blocos.length}`);
-    if (blocos.some(b => b.id === id || String(b.id).startsWith(id + '#'))) return false;
+    if (blocos.some(b => b.id === id || b.origem === id || String(b.id).startsWith(id + '#'))) return false;
     // a lista de tarefas aparece como lista, não como etapa; o conteúdo vem do histórico logo em seguida
     if (tool === 'todo_list') return false;
     blocos.push({ t: 'etapa', id, tool, previa: compacta(d.preview).slice(0, 160), comando: '', saida: '', ini: ms(d.timestamp) || Date.now(), fim: 0, erro: false, fundo: false });
@@ -125,7 +127,7 @@ export function fundir(gravados, vivos) {
     if (v.t === 'pensou') return out.findIndex(h => h.t === 'pensou' && compacta(h.texto).startsWith(compacta(v.texto).slice(0, 80)));
     if (v.t === 'voce') return out.findIndex(h => h.t === 'voce' && compacta(h.texto) === compacta(v.texto));
     if (v.t === 'tarefas') return out.findIndex(h => h.t === 'tarefas');
-    return out.findIndex(h => h.id === v.id || String(h.id).startsWith(v.id + '#') || (h.t === 'tarefas' && h.id === 'lista-' + v.id));
+    return out.findIndex(h => h.id === v.id || h.origem === v.id || String(h.id).startsWith(v.id + '#') || (h.t === 'tarefas' && h.id === 'lista-' + v.id));
   };
   let pos = 0;
   for (const v of vivos) {
@@ -212,6 +214,10 @@ const COMANDOS = [
   [/\bgit (?:status|diff|log)\b/, 'Conferindo as mudanças', 'Conferiu as mudanças'],
   [/\bff(?:mpeg|probe)\b/, 'Analisando a mídia', 'Analisou a mídia'],
 ];
+const DO_APP = {
+  resumo_do_dia: ['Vendo o seu dia', 'Viu o seu dia'], consultar: ['Consultando o app', 'Consultou o app'], agenda: ['Consultando a agenda', 'Consultou a agenda'],
+  criar_evento: ['Criando o evento', 'Criou o evento'], criar_tarefa: ['Anotando a tarefa', 'Anotou a tarefa'], passar_ao_hermes: ['Passando ao Hermes', 'Passou ao Hermes'],
+};
 const MCP = { codegraph: ['Consultando o mapa do código', 'Consultou o mapa do código'], context_mode: ['Processando dados', 'Processou os dados'] };
 
 // {nome, detalhe} de uma etapa: "Lendo" + "hermes.js", "Rodando os testes" + "npm test"
@@ -223,6 +229,8 @@ export function nomeDaEtapa(b) {
     par = c ? [c[1], c[2]] : VERBOS.terminal;
     if (b.fundo) par = ['Deixando em segundo plano', 'Deixou em segundo plano'];
   }
+  const doApp = String(b.tool).match(/^mcp__app__(\w+)$/);
+  if (doApp && DO_APP[doApp[1]]) { par = DO_APP[doApp[1]]; detalhe = ''; }
   if (!par) {
     const mcp = Object.keys(MCP).find(k => String(b.tool).startsWith('mcp__' + k));
     par = mcp ? MCP[mcp] : ['Usando ' + String(b.tool).replace(/^mcp__/, '').replace(/_+/g, ' '), 'Usou ' + String(b.tool).replace(/^mcp__/, '').replace(/_+/g, ' ')];

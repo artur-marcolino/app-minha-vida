@@ -38,6 +38,8 @@ Nenhum segredo fica no código nem no git.
 | `TOKEN_ENC_KEY` | (opcional, recomendado) chave que cifra os tokens do Google no D1 (AES-256-GCM) | Gerada por você, aleatória (veja o comando abaixo da tabela). Se for trocada ou apagada, basta conectar a agenda de novo |
 | `OWNER_EMAIL` | (opcional) único e-mail que pode virar dono numa instalação nova | O seu e-mail Google. Só importa antes do primeiro login: depois a linha `owner` já existe |
 | `HERMES_KEY` | Chave do servidor de API do Hermes (o Worker usa para falar com ele) | `API_SERVER_KEY` no `.env` do Hermes (`%LOCALAPPDATA%\hermes\.env`) |
+| `RAMI_KEY` | Chave do perfil `rami` do Hermes, que atende primeiro. Sem ela, as mensagens vão direto ao Hermes | `API_SERVER_KEY` em `~/.hermes/profiles/rami/.env` |
+| `RAMI_DONO` | Resumo curto sobre o dono, mandado à Rami (fora do código porque o repositório é público) | texto livre, até 800 letras |
 | `AGENT_TOKEN` | Token com que o computador manda dados ao app (`/api/agente/*`) | `MINHA_VIDA_AGENT_TOKEN` no `.env` do Hermes |
 | `HERMES_URL` | `http://127.0.0.1:8642`: no computador, o Worker vai direto ao Hermes | **Só no `.dev.vars`.** Na nuvem o Worker usa o binding `HERMES` (Workers VPC) |
 
@@ -390,3 +392,11 @@ npx wrangler d1 migrations apply minha-vida --remote
 6. **Primeiro login:** abra o endereço e entre com o Google. Essa conta vira a dona.
 7. **Dados:** restaure um backup JSON pelo app ("Backup dos dados" → Restaurar). Se houver um `.sql` do `d1 export`, importe com `wrangler d1 execute minha-vida --remote --file backup.sql` num banco vazio.
 8. **Pluggy** (opcional): cadastre os 3 webhooks no dashboard apontando para `/hooks/pluggy/<HOOK_SECRET>`.
+
+## Rami e trabalhos (Linux, dez/2026)
+
+- A Rami é o perfil `rami` do Hermes (`~/.hermes/profiles/rami`): Sonnet, sem raciocínio, só as ferramentas de `~/.hermes/hub/rami_mcp.py`. O mesmo gateway atende os dois perfis; o dela fica em `/p/rami`.
+- A sessão da Rami tem o mesmo id da conversa. As execuções dela são guardadas como `run_rami_<id>` e `src/rami.js` (`caminhoHermes`) traduz o caminho.
+- Trabalho passado ao Hermes = uma conversa própria ligada à de origem em `hermes_trabalhos`. Dois por vez; a fila anda quando a tela pergunta e no cron de um minuto.
+- Desligar a Rami: `npx wrangler secret delete RAMI_KEY`. O chat volta a falar só com o Hermes.
+- Testes de tela com o Hermes de verdade: `tools/dev/teste-trabalho.mjs` e `tools/dev/teste-rami.mjs` (Chrome sem janela na 9333).

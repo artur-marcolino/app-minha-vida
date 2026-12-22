@@ -3,7 +3,7 @@ import '../styles/legado/chat-fixes.css';
 import { vozSuportada, gravando, iniciarGravacao, pararGravacao, gravacaoHTML, leituraSuportada, lendo, lerTexto, pararLeitura, lerAuto, setLerAuto } from './hermes-voz.js';
 import { juntarTurnos, fmtCusto, fmtTokens, resumoPassos } from './hermes-pensamento.js';
 import { aplicarEvento, blocosDeMensagem, fundir, fazendoAgora, subsAbertos, textoDosBlocos } from './hermes-blocos.js';
-import { linhaHTML, atualizarLinha, detalheClicado, mostrarTodas } from './hermes-linha.js';
+import { linhaHTML, atualizarLinha, detalheClicado, mostrarTodas, trabalhos, trabalhoHTML } from './hermes-linha.js';
 import { ajustarTeclado, enviarBolha, instalarTeclado } from './hermes-movimento.js';
 import { MV } from '../api.js';
 import { $, daysTo, esc, norm, pad, pl, reduce, SEM, today, ym } from './base.js';
@@ -192,6 +192,9 @@ const hm = {
   runs: {}, // { [convId]: { runId, es, desde, inicio, msg, stopping, lastId, tentativas, timer } }
   resuming: {}, // conversas com retomada em andamento (evita duas bolhas para a mesma resposta)
   fila: {}, // { [convId]: [{ run_id, texto, criado, cancelando }] } mensagens esperando o Hermes terminar a atual
+  com: {}, // { [convId ou '']: 'rami' | 'hermes' } quem responde a próxima mensagem
+  trabConvs: [], // conversas dos trabalhos: abrem pelo cartão, não aparecem na lista
+  vigiaTrab: {}, // { [convId]: temporizador }
   vigias: {}, // { [convId]: temporizador } subagentes que continuam depois da resposta
   vozEnviada: {}, // execuções iniciadas por voz (lê a resposta em voz alta ao terminar)
   custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
@@ -253,6 +256,7 @@ function readCachedUso() {
 
 function saveCachedUso(data) {
   hm.status = data;
+  patchBarraDOM();
   try { localStorage.setItem(USO_KEY, JSON.stringify(data)); } catch {}
 }
 
@@ -2002,7 +2006,7 @@ export function hmTodayCard() {
 
 /* ---------- conversas ---------- */
 function convById(id) {
-  return hm.convs.find(c => c.id === id) || null;
+  return hm.convs.find(c => c.id === id) || hm.trabConvs.find(c => c.id === id) || null;
 }
 
 function patchSideDOM() {
@@ -2287,7 +2291,9 @@ export async function hmLoadConvs(silent) {
   hm.convsPromise = (async () => {
     try {
       const r = await hmReq('GET', '/api/hermes/conversas');
-      hm.convs = Array.isArray(r.conversas) ? r.conversas : [];
+      const todas = Array.isArray(r.conversas) ? r.conversas : [];
+      hm.convs = todas.filter(c => !c.pai);
+      hm.trabConvs = todas.filter(c => c.pai);
       hm.convsLoaded = true;
       hm.convsErr = '';
       // aviso interno se uma conversa que estava trabalhando terminou fora da tela atual
@@ -2429,7 +2435,10 @@ function applyPopTela(targetSt = null) {
     patchSideDOM();
     patchChatDOM({ blur: hm.tela !== 'conversa', scroll: hm.tela === 'conversa' });
     if (hm.tela === 'historico') requestAnimationFrame(restoreHistScroll);
-    if (hm.tela === 'conversa' && hm.convId && !hm.msgsByConv[hm.convId]) hmLoadMessages(hm.convId);
+    if (hm.tela === 'conversa' && hm.convId) {
+      const cid = hm.convId;
+      hmLoadMessages(cid, { quiet: !!hm.msgsByConv[cid] }).then(() => hmCheckResume(cid));
+    }
   }
   // conta ao service worker qual conversa ficou na tela (o aviso dela chega sem som)
   informarTela();
@@ -2621,10 +2630,15 @@ export async function hmLoadMessages(id, opts = {}) {
     hm.msgsByConv[id] = list;
     hm.custoTotal[id] = typeof r.custoTotal === 'number' ? r.custoTotal : 0;
     setConvFiles(id, r.arquivos || []);
+    for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
+    if (r.conversa?.com && !hm.com[id]) hm.com[id] = r.conversa.com;
     if (r.conversa && r.conversa.titulo) {
       const c = convById(id);
       if (c) c.titulo = r.conversa.titulo;
-      else hm.convs = [{ id, titulo: r.conversa.titulo || 'Nova conversa', criada: Date.now(), atualizada: Date.now() }, ...hm.convs];
+      else {
+        const nova = { id, titulo: r.conversa.titulo || 'Nova conversa', criada: Date.now(), atualizada: Date.now() };
+        if (r.conversa.pai) hm.trabConvs.unshift({ ...nova, pai: r.conversa.pai }); else hm.convs = [nova, ...hm.convs];
+      }
     }
     hm.convErr = '';
   } catch (e) {
@@ -2646,7 +2660,77 @@ export async function hmLoadMessages(id, opts = {}) {
       patchChatDOM();
     }
     vigiarSubagentes(id);
+    vigiarTrabalhos(id);
   }
+}
+
+// Trabalhos passados ao Hermes: enquanto algum anda, atualiza os cartões; quando um termina, busca o aviso da Rami.
+const trabalhosVivos = cid => (hm.msgsByConv[cid] || []).flatMap(m => m.blocos || []).filter(b => b.t === 'trabalho' && ['', 'fila', 'rodando'].includes(trabalhos.get(b.trab)?.estado || ''));
+function vigiarTrabalhos(cid) {
+  if (hm.vigiaTrab[cid] || !trabalhosVivos(cid).length) return;
+  hm.vigiaTrab[cid] = setTimeout(async () => {
+    delete hm.vigiaTrab[cid];
+    if (document.hidden || hm.convId !== cid) return; // volta a olhar quando a conversa reabrir
+    const antes = trabalhosVivos(cid).length;
+    try {
+      const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/trabalhos');
+      for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
+      patchTrabalhosDOM(cid);
+      if (trabalhosVivos(cid).length < antes) await hmCheckResume(cid);
+    } catch { /* sem conexão: tenta de novo */ }
+    vigiarTrabalhos(cid);
+  }, 2500);
+}
+function patchTrabalhosDOM(cid) {
+  if (route() !== 'hermes' || hm.convId !== cid) return;
+  for (const b of (hm.msgsByConv[cid] || []).flatMap(m => m.blocos || [])) {
+    const el = b.t === 'trabalho' && document.querySelector(`#hm-msgs [data-b="${CSS.escape(b.id)}"]`);
+    if (!el) continue;
+    const novo = document.createElement('template');
+    novo.innerHTML = trabalhoHTML(b, mdOptsFor(cid)).trim();
+    const n = novo.content.firstElementChild;
+    if (el.desenhoTrab === n.outerHTML) continue;
+    n.desenhoTrab = n.outerHTML;
+    const foco = el.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    el.replaceWith(n);
+    if (foco) n.querySelector(`[data-act="${foco}"]`)?.focus({ preventScroll: true });
+  }
+}
+ACOES.hmtrababrir = b => {
+  const id = b.dataset.id;
+  // voltar tem de cair na conversa de onde o trabalho saiu
+  preserveCurrentDraft();
+  hm.telaPilha.push({ tela: 'conversa', convId: hm.convId, ctlSel: null });
+  pushTelaHist('conversa', { hmConv: id });
+  hmOpenConv(id, true);
+};
+ACOES.hmtrabparar = async b => {
+  b.disabled = true;
+  const cid = hm.convId;
+  try {
+    await hmReq('POST', '/api/hermes/trabalhos/' + encodeURIComponent(b.dataset.id) + '/parar');
+    const t = trabalhos.get(b.dataset.id);
+    if (t) Object.assign(t, { estado: 'parado', fim: Date.now(), aprovar: false });
+    patchTrabalhosDOM(cid);
+  } catch (e) { b.disabled = false; toast(e.message || 'Não consegui parar o trabalho.'); }
+};
+
+// Quem responde: a Rami (rápida) ou o Hermes direto. Trabalho aberto pelo cartão é sempre do Hermes.
+const temRami = () => !!(hm.status && hm.status.rami);
+const falaCom = cid => (!temRami() || hm.trabConvs.some(c => c.id === cid) ? 'hermes' : hm.com[cid || ''] || 'rami');
+ACOES.hmcom = () => {
+  const cid = hm.convId;
+  hm.com[cid || ''] = falaCom(cid) === 'rami' ? 'hermes' : 'rami';
+  patchBarraDOM();
+  toast(falaCom(cid) === 'rami' ? 'Agora você fala com a Rami.' : 'Agora você fala direto com o Hermes.');
+};
+function patchBarraDOM() {
+  const el = $('.hm-barra-acoes');
+  if (!el) return;
+  const direto = falaCom(hm.convId) === 'hermes';
+  el.classList.toggle('com-rami', !direto);
+  const b = $('#hm-com');
+  if (b) { b.setAttribute('aria-pressed', String(direto)); b.classList.toggle('on', direto); b.hidden = !temRami() || hm.trabConvs.some(c => c.id === hm.convId); }
 }
 
 // Subagentes continuam depois que a resposta termina, e o fluxo ao vivo já fechou: pergunta ao servidor até todos
@@ -2874,7 +2958,7 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio, interno = false) {
   const atual = hm.runs[cid];
   if (atual && atual.runId === runId && !atual.fechado) return; // já acompanhando esta resposta
   closeRun(cid, false);
-  const run = { runId, es: null, desde, inicio: inicio || '', interno, msg: botMsg, stopping: false, lastId: null, tentativas: 0, timer: null, fechado: false };
+  const run = { runId, com: runId.startsWith('run_rami_') ? 'rami' : 'hermes', es: null, desde, inicio: inicio || '', interno, msg: botMsg, stopping: false, lastId: null, tentativas: 0, timer: null, fechado: false };
   hm.runs[cid] = run;
   const vivo = () => hm.runs[cid] === run && !run.fechado;
   const marcarReconectando = on => {
@@ -2883,13 +2967,13 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio, interno = false) {
     patchLiveBubbleDOM(cid, botMsg);
   };
 
-  const handle = (rawEv, forcedName) => {
+  const handle = (rawEv, forcedName, deNovo) => {
     if (!vivo()) return;
     if (!rawEv || !rawEv.data) return;
     if (rawEv.lastEventId) {
       const n = Number(rawEv.lastEventId);
       if (Number.isFinite(n)) {
-        if (run.lastId != null && n <= run.lastId) return; // evento repetido numa reconexão
+        if (!deNovo && run.lastId != null && n <= run.lastId) return; // evento repetido numa reconexão
         run.lastId = n;
       }
     }
@@ -2938,6 +3022,12 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio, interno = false) {
       return;
     }
     if (ev === 'run.failed') {
+      // a Rami falhou antes de dizer algo: o Hermes assume
+      if (run.com === 'rami' && !interno && !textoDosBlocos(botMsg.blocos)) {
+        run.stopping = true;
+        repassar(cid, run).then(ok => { if (!ok && vivo()) { run.com = 'hermes'; run.stopping = false; handle(rawEv, forcedName, true); } });
+        return;
+      }
       finishRun(cid, botMsg, { erro: String(d.message || d.error || 'A execução falhou no Hermes.'), podeRepetir: true });
       return;
     }
@@ -3043,8 +3133,29 @@ function hmConnectRun(cid, runId, desde, botMsg, inicio, interno = false) {
     };
   };
   abrir();
+  if (run.com === 'rami' && !interno) repassarSeDemorar(cid, run);
   // reaberto no meio: o que já aconteceu vem do histórico, mesmo que o fluxo não repita desde o começo
   if (Date.now() - desde > 3000) detalhar(0);
+}
+
+// A Rami tem 15 segundos para dizer a primeira palavra; depois disso a mensagem vai ao Hermes.
+const PRAZO_RAMI = 15e3;
+function repassarSeDemorar(cid, run) {
+  setTimeout(() => { if (hm.runs[cid] === run && !run.fechado && !run.msg.blocos.length && !run.stopping) repassar(cid, run); }, Math.max(0, PRAZO_RAMI - (Date.now() - run.desde)));
+}
+async function repassar(cid, run) {
+  try {
+    const r = await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(run.runId) + '/repassar');
+    if (hm.runs[cid] !== run) return true;
+    const botMsg = novaBolhaAoVivo(r.run_id);
+    botMsg.desde = run.desde;
+    hm.msgsByConv[cid] = [...(hm.msgsByConv[cid] || []).filter(m => m !== run.msg), botMsg];
+    setStoredRun(cid, r.run_id, run.desde, run.inicio);
+    hmConnectRun(cid, r.run_id, Date.now(), botMsg, run.inicio);
+    if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
+    toast('A Rami não respondeu. Mandei para o Hermes.');
+    return true;
+  } catch { return false; } // já respondida, ou sem conexão: segue como estava
 }
 
 function novoPedido(cid, botMsg, runId, { id, comando, motivo }) {
@@ -3067,7 +3178,7 @@ async function hmCheckResume(cid) {
     const lista = Array.isArray(r.execucoes) ? r.execucoes : [];
     const ativa = lista.find(x => x.status !== 'queued');
     const locais = hm.fila[cid] || [];
-    hm.fila[cid] = lista.filter(x => x !== ativa && x.status === 'queued').map(x => {
+    hm.fila[cid] = lista.filter(x => x !== ativa && x.status === 'queued' && !x.interno).map(x => {
       const l = locais.find(y => y.run_id === x.run_id);
       return { run_id: x.run_id, texto: (l && l.texto) || x.texto, criado: x.criado, cancelando: !!(l && l.cancelando), modo: x.modo ?? l?.modo };
     });
@@ -3367,6 +3478,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
         return;
       }
       cid = created.id;
+      if (hm.com['']) { hm.com[cid] = hm.com['']; delete hm.com['']; }
     }
     const modoEnvio = prepararModoParaEnvio(cid);
     if (modoEnvio.modo === 'yolo') consumirYoloConversa(cid);
@@ -3374,7 +3486,8 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const ocupado = !!hm.runs[cid] || (hm.fila[cid] || []).length > 0;
     const desde = Date.now();
     const andando = hm.runs[cid];
-    if (andando && !andando.stopping && texto && !readyAtts.length && !extraIds.length && !opts.vozId && envioNoMeio() === 'agora') {
+    const para = readyAtts.length || extraIds.length ? 'hermes' : falaCom(cid);
+    if (andando && !andando.stopping && andando.com === para && texto && !readyAtts.length && !extraIds.length && !opts.vozId && envioNoMeio() === 'agora') {
       try {
         await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(andando.runId) + '/orientar', { texto });
         andando.msg.blocos.push({ t: 'voce', texto });
@@ -3410,7 +3523,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     if (route() === 'hermes' && hm.convId === cid) patchChatDOM({ scroll: true });
     if (!ocupado && hm.convId === cid) enviarBolha(userMsg.id, origemEnvio);
 
-    const payload = readyIds.length ? { texto, anexos: readyIds, ...modoEnvio } : { texto, ...modoEnvio };
+    const payload = readyIds.length ? { texto, anexos: readyIds, ...modoEnvio } : { texto, para, ...modoEnvio };
     let r;
     try {
       r = await hmReq('POST', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/enviar', payload);
@@ -3967,8 +4080,9 @@ function barraChatHTML(cid) {
         <label class="vt hm-prompt" for="hm-input" aria-hidden="true">C:\\HUB&gt;</label>
         <textarea id="hm-input" class="hm-input" rows="1" placeholder="Fale com a Rami" aria-label="Fale com a Rami" enterkeyhint="send">${esc(draft)}</textarea>
       </div>
-      <div class="status hm-barra-acoes">
+      <div class="status hm-barra-acoes${falaCom(cid) === 'rami' ? ' com-rami' : ''}">
         <button type="button" class="btn sq hm-abtn" data-act="hmattach" aria-label="Anexar arquivo" title="Anexar arquivo">${px('plus', 16)}</button>
+        <button type="button" id="hm-com" class="btn hm-com${falaCom(cid) === 'hermes' ? ' on' : ''}" data-act="hmcom" aria-pressed="${falaCom(cid) === 'hermes'}" aria-label="Falar direto com o Hermes" title="Falar direto com o Hermes, sem passar pela Rami"${temRami() && !hm.trabConvs.some(c => c.id === cid) ? '' : ' hidden'}><span class="so-pc">Hermes direto</span><span class="so-cel">Hermes</span></button>
         <button type="button" id="hm-model-chip" class="btn hm-mchip" data-act="hmmodelos" aria-haspopup="dialog" aria-label="${esc(`Modelo: ${chip.mod}${chip.esf ? `, esforço ${chip.esf}` : ''}`)}">${chipModeloBarraHTML(chip)}</button>
         <button type="button" id="hm-perm-chip" class="btn hm-pchip is-${chip.perm}" data-act="hmmodelos" data-foco="perm" aria-haspopup="dialog" aria-label="Permissão: ${esc(chip.permNome)}">${chipPermBarraHTML(chip)}</button>
         <span id="hm-att-hint" class="hm-att-hint"${uploading ? '' : ' hidden'}>Enviando…</span>

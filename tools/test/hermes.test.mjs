@@ -47,7 +47,7 @@ function fakeDb() {
           return null;
         },
         async all() {
-          if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv ORDER BY')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
+          if (s.startsWith('SELECT id, title, created, updated, (SELECT pai')) return { results: [...t.conv.values()].sort((x, y) => y.updated - x.updated) };
           if (s.includes('FROM hermes_runs r LEFT JOIN hermes_conv c')) {
             return {
               results: [...t.runs.values()]
