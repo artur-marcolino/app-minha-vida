@@ -5,6 +5,7 @@
 
 ## Regras do projeto
 
+- **Autoria:** o autor dos commits é o Artur. Quando a Rami participa, ela entra como coautora, na última linha da mensagem: `Co-authored-by: Rami <372470536+rami-dan10@users.noreply.github.com>`.
 - **Onde editar:** o navegador fica em `src/client/` (24 módulos em `app/`, `api.js`, `main.js`, `styles/app.css`, `index.html`), o código compartilhado em TypeScript estrito em `src/shared/` e o Worker em `src/` (`worker.js`, `bank.js`, `zzz.js`, `store.js`, `http.js`). A pasta `dist/` é gerada pelo Vite (`npm run build`) e nunca é editada à mão.
 - **Depois de mudar:** `npm run build`, depois `npm run check` (inclui `tsc --noEmit`) e `npm test`.
 - **Publicar:**
