@@ -500,8 +500,7 @@ test('fluxo natural de atualização V1 -> V2 instala novo shell, apaga cache an
       const u = keyOf(req);
       if (u === `${ORIGIN}/`) return htmlRes('<html>v1</html>');
       if (u.endsWith('/manifest.webmanifest')) return new Response('{"v":1}', { status: 200 });
-      if (u.endsWith('/icons/icon-192.png')) return new Response('i192', { status: 200 });
-      if (u.endsWith('/icons/icon-512.png')) return new Response('i512', { status: 200 });
+      if (u.includes('/icons/rami-')) return new Response('icone', { status: 200 });
       if (u.includes('/fonts/') && u.endsWith('.woff2')) return new Response('font', { status: 200, headers: { 'content-type': 'font/woff2' } });
       if (u.endsWith('/assets/index-v1.js')) return jsRes('// v1');
       if (u.endsWith('/assets/index-v1.css')) return cssRes('/* v1 */');
@@ -545,8 +544,7 @@ test('fluxo natural de atualização V1 -> V2 instala novo shell, apaga cache an
       const u = keyOf(req);
       if (u === `${ORIGIN}/`) return htmlRes('<html>v2</html>');
       if (u.endsWith('/manifest.webmanifest')) return new Response('{"v":2}', { status: 200 });
-      if (u.endsWith('/icons/icon-192.png')) return new Response('i192', { status: 200 });
-      if (u.endsWith('/icons/icon-512.png')) return new Response('i512', { status: 200 });
+      if (u.includes('/icons/rami-')) return new Response('icone', { status: 200 });
       if (u.includes('/fonts/') && u.endsWith('.woff2')) return new Response('font', { status: 200, headers: { 'content-type': 'font/woff2' } });
       if (u.endsWith('/assets/index-v2.js')) return jsRes('// v2');
       if (u.endsWith('/assets/index-v2.css')) return cssRes('/* v2 */');

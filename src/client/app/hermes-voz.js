@@ -1,6 +1,7 @@
 // Minha Vida · voz no chat do Hermes
 // Gravar mensagem de voz (MediaRecorder) e ouvir as respostas (speechSynthesis do próprio aparelho, em pt-BR).
-// A transcrição da voz acontece no computador do dono (faster-whisper), pelo Hermes; aqui só grava e envia.
+// A transcrição da voz acontece no computador do dono (faster-whisper), pelo Hermes; aqui só grava; o envio é do dono (hermes.js).
+import { px } from './k98-icones.js';
 import { toast } from './dialogos.js';
 import { semTitulo } from './markdown.js';
 import { higVibrarAtivo, registrarGravando } from './hig-retorno.js';
@@ -81,7 +82,7 @@ function limpar() {
   Object.assign(rec, { mr: null, stream: null, chunks: [], timer: null, ctx: null, raf: 0, barras: Array(REC_BARS).fill(5) });
 }
 
-// Começa a gravar. onFim(file) é chamado ao terminar (null se cancelado ou vazio). onEstado() redesenha a interface.
+// Começa a gravar. onFim(file, segundos) é chamado ao terminar (file null se cancelado ou vazio). onEstado() redesenha a interface.
 let solicitacao = null;
 export async function iniciarGravacao(onFim, onEstado) {
   if (rec.mr || solicitacao) return false;
@@ -125,7 +126,7 @@ export async function iniciarGravacao(onFim, onEstado) {
     const ext = base === 'audio/mp4' ? 'm4a' : base === 'audio/ogg' ? 'ogg' : 'webm';
     const d = new Date();
     const file = new File(chunks, `Áudio ${pad(d.getHours())}h${pad(d.getMinutes())}.${ext}`, { type: base === 'audio/mp4' ? 'audio/mp4' : base });
-    cb && cb(file);
+    cb && cb(file, dur);
   };
   try { rec.mr.start(1000); }
   catch { limpar(); toast('Não consegui começar a gravação.'); return false; }
@@ -155,7 +156,7 @@ export function gravacaoHTML(svg) {
     <span class="hm-rec-dot" aria-hidden="true"></span>
     <span id="hm-rec-t" class="hm-rec-t" aria-live="off">${tempo}</span>
     <span id="hm-rec-bars" class="hm-rec-meter hm-rec-bars idle" aria-hidden="true">${barras}</span>
-    <button type="button" class="btn pri hm-sbtn hm-rec-ok" data-act="hmgravenviar" aria-label="Enviar mensagem de voz" title="Enviar áudio"><span class="hm-send-circle" aria-hidden="true">${svg('arrowup')}</span></button>
+    <button type="button" class="btn pri hm-sbtn hm-rec-ok" data-act="hmgravenviar" aria-label="Concluir gravação" title="Concluir gravação"><span class="hm-send-circle" aria-hidden="true">${px('check', 16)}</span></button>
   </div>`;
 }
 

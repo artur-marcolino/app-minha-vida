@@ -1,10 +1,12 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v71';
+const V = 'mv-v72';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
 const FONTS = ['/fonts/InstrumentSans-normal-latin.woff2', '/fonts/Newsreader-normal-latin.woff2', '/fonts/Newsreader-italico-latin.woff2'];
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...FONTS, ...ASSETS];
+// Ícone novo = nome de arquivo novo: estes ficam guardados no aparelho e o Chrome só troca o ícone instalado se o endereço mudar.
+const AVISO = { selo: '/icons/rami-selo-96.png', pronta: '/icons/rami-pronta-192.png', falhou: '/icons/rami-falhou-192.png' };
+const SHELL = ['/', '/manifest.webmanifest', '/icons/rami-192.png', '/icons/rami-512.png', ...Object.values(AVISO), ...FONTS, ...ASSETS];
 // Imagens (retratos do ZZZ, ícones) não mudam de uma versão para outra: ficam num cache próprio, que sobrevive às publicações.
 const IMG = 'mv-img-1';
 // Parâmetros de fluxo de autenticação na raiz passam direto para a rede;
@@ -165,8 +167,8 @@ self.addEventListener('push', e => {
     const conversaNaTela = !!conversa && janelas.some(c => c.visibilityState === 'visible' && telaPorJanela.get(c.id) === conversa);
     await self.registration.showNotification(t ? `${falhou ? 'Trabalho falhou' : 'Trabalho pronto'}: ${titulo || 'sem nome'}` : titulo || 'Rami', {
       body: t ? (falhou ? 'Toque para ver o que aconteceu.' : 'Toque para ver o resultado.') : titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: falhou ? AVISO.falhou : AVISO.pronta,
+      badge: AVISO.selo, // o Android usa só a transparência: imagem sem fundo vazado vira um quadrado
       tag,
       renotify: !conversaNaTela,
       silent: conversaNaTela,

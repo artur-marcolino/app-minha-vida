@@ -14,6 +14,9 @@ import {
   provedorPermitido,
   processarPushPendentes,
   cronEstela,
+  rondaEstela,
+  PASSO_RONDA,
+  FIM_RONDA,
   tituloAviso,
 } from '../../src/push.js';
 
@@ -683,4 +686,45 @@ test('trabalho que termina ou falha avisa o celular na hora, uma vez só, sem es
   for (const s of saidas) assert.deepEqual([s.h.get('urgency'), s.h.get('ttl')], ['high', s.d.trabalho ? '86400' : '1800']);
   assert.ok(!JSON.stringify(saidas).includes('confidencial'));
   assert.equal((await processarPushPendentes(env, { now: agora + 61000, fetch: envio })).enviadas, 0);
+});
+
+test('ronda: resposta que termina no meio do minuto é avisada na rodada seguinte, uma vez só, e para antes do próximo cron', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  let agora = Date.UTC(2026, 11, 22, 21, 10, 6);
+  const t0 = agora;
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sess = await criarSessao(DB, 'sess-ronda', t0 + 864e5);
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/ronda-dev');
+  DB.raw.prepare('INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)')
+    .run(await sha256Hex(sub.json.endpoint), sess.hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0 - 1000, t0 - 1000);
+  inserirConversaERun(DB, { convId: 'conv_ronda', runId: 'run_ronda0000001', status: 'running', created: t0 - 500, fim: null });
+  const saidas = [];
+  let fim = 0;
+  const r = await rondaEstela(env, {
+    relogio: () => agora,
+    esperar: async ms => { agora += ms; },
+    get now() { return agora; },
+    acompanhar: async () => {
+      if (fim || agora - t0 < 10_000) return { verificados: fim ? 0 : 1, finalizados: 0, erros: 0 };
+      fim = agora;
+      DB.raw.prepare("UPDATE hermes_runs SET status = 'completed', fim = ? WHERE run_id = 'run_ronda0000001'").run(fim);
+      return { verificados: 1, finalizados: 1, erros: 0 };
+    },
+    fetch: async () => { saidas.push(agora); return new Response(null, { status: 201 }); },
+  });
+  assert.equal(saidas.length, 1);
+  assert.ok(saidas[0] - t0 <= 10_000 + PASSO_RONDA, 'saiu em ' + (saidas[0] - t0));
+  assert.equal(r.enviadas, 1);
+  assert.ok(r.rodadas > 3 && agora - t0 <= FIM_RONDA);
+});
+
+test('ronda: com o computador fora do ar para na segunda rodada, e muitas execuções abertas respeitam o teto de pedidos', async () => {
+  const DB = makeD1();
+  const vapid = await gerarVapid();
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  let agora = Date.UTC(2026, 11, 22, 21, 10, 6);
+  const base = { relogio: () => agora, esperar: async ms => { agora += ms; } };
+  assert.equal((await rondaEstela(env, { ...base, acompanhar: async () => ({ verificados: 0, finalizados: 0, erros: 2 }) })).rodadas, 2);
+  assert.equal((await rondaEstela(env, { ...base, acompanhar: async () => ({ verificados: 10, finalizados: 0, erros: 0 }) })).rodadas, 4);
 });

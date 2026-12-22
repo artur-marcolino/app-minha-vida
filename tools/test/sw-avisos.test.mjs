@@ -117,3 +117,18 @@ test('trabalho: diz se ficou pronto ou falhou, tem aviso próprio e abre a conve
   assert.equal(new Set(sw.mostradas.map(n => n.tag)).size, 3);
   assert.ok(sw.mostradas.every(n => n.tag.startsWith('estela-') && n.data.conversa === CONV && !n.silent));
 });
+
+test('aviso: o selo da barra do Android tem fundo transparente e é diferente do ícone colorido; os arquivos existem', async () => {
+  const sw = carregar();
+  await sw.disparar('push', push({ conversa: CONV, titulo: 'Papo' }));
+  await sw.disparar('push', push({ conversa: CONV, titulo: 'X', trabalho: { id: 'api_1797000000_trab02', estado: 'falhou' } }));
+  const [a, b] = sw.mostradas;
+  assert.notEqual(a.icon, b.icon);
+  for (const n of [a, b]) {
+    assert.notEqual(n.badge, n.icon);
+    const png = p => readFileSync(new URL('../../public' + p, import.meta.url));
+    assert.ok(png(n.icon).length > 200);
+    const selo = png(n.badge); // PNG: byte 25 = tipo de cor; 6 = RGBA, ou paleta/cinza com transparência em tRNS
+    assert.ok(selo[25] === 6 || selo[25] === 4 || selo.includes('tRNS'));
+  }
+});

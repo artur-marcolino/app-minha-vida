@@ -403,7 +403,7 @@ function showInstall() {
   const el = document.createElement('div');
   el.className = 'mv-inst glass';
   el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Instalar o app');
-  el.innerHTML = `<img src="/icons/icon-192.png" width="46" height="46" alt="">
+  el.innerHTML = `<img src="/icons/rami-192.png" width="46" height="46" alt="">
 <div class="tx"><b>Instale a Rami</b><span>${iosMode ? 'Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'Ganha um ícone na tela inicial e abre em tela cheia, até sem internet.'}</span></div>
 <div class="bt"><button type="button" class="btn sm" data-i="no">${iosMode ? 'Entendi' : 'Agora não'}</button>${iosMode ? '' : '<button type="button" class="btn pri sm" data-i="ok">Instalar</button>'}</div>`;
   el.addEventListener('click', async e => {

@@ -538,3 +538,35 @@ export async function cronEstela(env, opts = {}) {
   const push = await processarPushPendentes(env, opts);
   return { acompanhadas, ...push };
 }
+
+// O cron só dispara uma vez por minuto, e o aviso saía até 1 minuto depois da resposta. Cada disparo fica de ronda e
+// confere de novo a cada PASSO_RONDA, até pouco antes do próximo. Rodada sem novidade custa 2 consultas e 1 pedido por
+// execução aberta; o teto de pedidos mantém a ronda dentro do limite de subpedidos do Workers.
+export const PASSO_RONDA = 8000;
+export const FIM_RONDA = 50_000;
+const MAX_PEDIDOS_RONDA = 24;
+export async function rondaEstela(env, opts = {}) {
+  const relogio = opts.relogio || Date.now;
+  const esperar = opts.esperar || (ms => new Promise(r => setTimeout(r, ms)));
+  const acompanhar = opts.acompanhar || hermes.acompanharEstela;
+  const inicio = relogio();
+  const total = await cronEstela(env, opts);
+  let rodadas = 1, pedidos = 0;
+  if (!opts.acompanhar && !hermes.hermesConfigured(env)) return { ...total, rodadas }; // sem Hermes nada termina no meio do minuto
+  while (relogio() - inicio + PASSO_RONDA <= FIM_RONDA && pedidos < MAX_PEDIDOS_RONDA) {
+    await esperar(PASSO_RONDA);
+    rodadas++;
+    try {
+      const r = await acompanhar(env);
+      pedidos += (r && r.verificados || 0) + (r && r.erros || 0);
+      // terminou alguma: a rodada completa também fecha o trabalho e puxa o próximo da fila
+      const p = r && r.finalizados ? await cronEstela(env, { ...opts, acompanhar: null }) : await processarPushPendentes(env, opts);
+      for (const k of ['enviadas', 'falhas', 'removidas', 'puladas']) total[k] += p[k];
+      if (r && r.erros && !r.verificados) break; // computador fora do ar: fica para o próximo minuto
+    } catch (e) {
+      console.error('estela (ronda)', e && (e.code || e.name) || 'erro');
+      break;
+    }
+  }
+  return { ...total, rodadas };
+}

@@ -19,7 +19,7 @@ import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
 import { localRoute } from './local.js';
-import { pushRoute, cronEstela } from './push.js';
+import { pushRoute, rondaEstela } from './push.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
@@ -49,7 +49,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === ESTELA_CRON) {
-      ctx.waitUntil(cronEstela(env).then(r => console.log('estela (agendado)', JSON.stringify(r)), e => console.error('estela (agendado)', e && (e.code || e.name) || 'erro')));
+      ctx.waitUntil(rondaEstela(env).then(r => console.log('estela (agendado)', JSON.stringify(r)), e => console.error('estela (agendado)', e && (e.code || e.name) || 'erro')));
       return;
     }
     if (event.cron === ZZZ_CRON) {

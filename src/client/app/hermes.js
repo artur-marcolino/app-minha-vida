@@ -871,9 +871,54 @@ function clearPendingAtts() {
   hm.pendingAtts = [];
 }
 
+// Voz gravada e ainda não enviada: fica guardada por conversa, para não se perder ao trocar de tela ou fechar o app.
+const VOZES_KEY = 'mv.hermes.vozes';
+function lerVozesPendentes() { try { const o = JSON.parse(localStorage.getItem(VOZES_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } }
+function mudarVozes(cid, fn) {
+  const todas = lerVozesPendentes();
+  const lista = fn(Array.isArray(todas[cid]) ? todas[cid] : []);
+  if (lista.length) todas[cid] = lista; else delete todas[cid];
+  try { localStorage.setItem(VOZES_KEY, JSON.stringify(todas)); } catch { }
+}
+const guardarVozPendente = a => mudarVozes(a.convId, l => [...l.filter(v => v.id !== a.fileId), { id: a.fileId, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, dur: a.dur || 0, meta: a.meta }]);
+const esquecerVozPendente = (cid, id) => mudarVozes(cid, l => l.filter(v => v.id !== id));
+function restaurarVozes(cid) {
+  const lista = lerVozesPendentes()[cid];
+  if (!Array.isArray(lista)) return;
+  for (const v of lista) {
+    if (!v || !v.id || hm.pendingAtts.some(a => a.fileId === v.id)) continue;
+    if (v.dur) hm.audioDur[v.id] = v.dur;
+    hm.pendingAtts.push({ localId: 'att-' + v.id, convId: cid, nome: v.nome, tipo: v.tipo, tamanho: v.tamanho, previewUrl: '', status: 'ready', progress: 100, error: '', fileId: v.id, meta: v.meta || null, abort: null, voz: true, dur: v.dur || 0 });
+  }
+}
+
+// Voz esperando o envio: dá para ouvir, descartar ou escrever junto antes de mandar
+function vozPendenteHTML(a) {
+  const dur = esc(fmtAudioSec(a.dur));
+  const x = `<button type="button" class="hm-att-x" data-act="hmattdel" data-lid="${esc(a.localId)}" aria-label="Descartar áudio" title="Descartar áudio">${hmSvg('x')}</button>`;
+  if (a.status !== 'ready') {
+    return `<div class="hm-att hm-att-voz${a.status === 'err' ? ' err' : ' up'}" data-lid="${esc(a.localId)}">
+      <span class="hm-att-ic">${px('voice', 16)}</span>
+      <span class="hm-att-info"><span class="hm-att-nm">Áudio ${dur}</span><span class="hm-att-sub">${a.status === 'err' ? esc(a.error || 'Erro ao enviar') : a.status === 'prep' ? 'Preparando…' : `Enviando ${a.progress}%`}</span></span>
+      ${x}${a.status === 'err' ? '' : `<i class="hm-att-prog" style="width:${Math.max(4, a.progress || 0)}%"></i>`}
+    </div>`;
+  }
+  const fid = esc(a.fileId);
+  return `<div class="hm-att hm-att-voz" data-lid="${esc(a.localId)}">
+    <div class="hm-aud">
+      <audio class="hm-aud-el" preload="metadata" hidden src="${fileUrl(a.fileId)}" data-fid="${fid}"></audio>
+      <button type="button" class="hm-aud-btn" data-act="hmaudio" data-fid="${fid}" aria-label="Tocar áudio"><span class="hm-aud-circle" aria-hidden="true">${vozSvg('play')}</span></button>
+      <div class="hm-aud-wave" role="slider" tabindex="0" data-act="hmaudioseek" data-fid="${fid}" aria-label="Progresso do áudio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${audioWaveBars(a.fileId).map(h => `<i class="hm-aud-bar" style="height:${h}px"></i>`).join('')}</div>
+      <span class="hm-aud-t">${dur}</span>
+    </div>
+    ${x}
+  </div>`;
+}
+
 function pendingAttsHTML() {
   if (!hm.pendingAtts.length) return '';
   return hm.pendingAtts.map(a => {
+    if (a.voz) return vozPendenteHTML(a);
     const up = a.status === 'prep' || a.status === 'up';
     const err = a.status === 'err';
     const kind = fileIconKind(a.tipo, a.nome);
@@ -912,7 +957,7 @@ function updateSendBtnState() {
   const showVoice = !hasContent && vozSuportada();
   if (hint) {
     hint.hidden = !uploading;
-    hint.textContent = hm.pendingAtts.some(a => ['up','prep'].includes(a.status) && a.tipo?.startsWith('audio/')) ? 'Enviando seu áudio…' : 'Enviando…';
+    hint.textContent = hm.pendingAtts.some(a => ['up','prep'].includes(a.status) && a.tipo?.startsWith('audio/')) ? 'Preparando o áudio…' : 'Enviando…';
   }
   if (mic) {
     mic.hidden = !hasContent || !vozSuportada();
@@ -1051,6 +1096,10 @@ async function uploadChip(chip, rawFile) {
     chip.nome = meta.nome;
     chip.tipo = meta.tipo;
     chip.tamanho = meta.tamanho;
+    if (chip.voz) {
+      if (chip.dur) hm.audioDur[chip.fileId] = chip.dur;
+      guardarVozPendente(chip);
+    }
     addConvFile(chip.convId, meta);
     patchComposerAttsDOM();
     updateFilesBadgeDOM();
@@ -1064,7 +1113,7 @@ async function uploadChip(chip, rawFile) {
   }
 }
 
-export async function hmAddFiles(fileList) {
+export async function hmAddFiles(fileList, voz = null) {
   let files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
   let cid = hm.convId;
@@ -1111,6 +1160,7 @@ export async function hmAddFiles(fileList) {
       fileId: null,
       meta: null,
       abort: null,
+      ...(voz ? { voz: true, dur: voz.dur } : {}),
     };
     hm.pendingAtts.push(chip);
     added = true;
@@ -1131,6 +1181,7 @@ export function hmRemoveAtt(localId) {
   if (chip.abort) chip.abort();
   if (chip.previewUrl) try { URL.revokeObjectURL(chip.previewUrl); } catch {}
   if (chip.fileId) {
+    if (chip.voz) esquecerVozPendente(chip.convId, chip.fileId);
     if (hm.filesByConv[chip.convId]) delete hm.filesByConv[chip.convId][chip.fileId];
     hmReq('DELETE', '/api/hermes/arquivos/' + encodeURIComponent(chip.fileId)).catch(() => {});
     updateFilesBadgeDOM();
@@ -2881,6 +2932,7 @@ export async function hmDeleteConv(id) {
     hm.convs = hm.convs.filter(c => c.id !== id);
     delete hm.msgsByConv[id];
     salvarRascunho(id, '');
+    mudarVozes(id, () => []);
     delete hm.draftByConv[id];
     delete hm.filesByConv[id];
     delete hm.filesCheckedAt[id];
@@ -3436,7 +3488,7 @@ export async function hmGravar() {
     }
     const cid = hm.convId;
     if (route() !== 'hermes' || hm.tela !== 'conversa') return;
-    await iniciarGravacao(file => { if (file) hmEnviarVoz(cid, file); }, () => {
+    await iniciarGravacao((file, dur) => { if (file) hmGuardarVoz(cid, file, dur); }, () => {
       if (route() === 'hermes' && hm.convId === cid && hm.tela === 'conversa') patchChatDOM();
     });
   } finally {
@@ -3446,18 +3498,9 @@ export async function hmGravar() {
 export function hmGravEnviar() { pararGravacao(false); }
 export function hmGravCancelar() { cancelarVoz(); }
 
-// Sobe o áudio como anexo e manda a mensagem assim que o envio terminar
-async function hmEnviarVoz(cid, file) {
-  if (hm.convId !== cid) return;
-  const hint = $('#hm-att-hint');
-  if (hint) { hint.textContent = 'Enviando seu áudio…'; hint.hidden = false; }
-  await hmAddFiles([file]);
-  const chip = [...hm.pendingAtts].reverse().find(a => a.nome === file.name || a.tipo === file.type);
-  if (!chip) return;
-  const t0 = Date.now();
-  while ((chip.status === 'prep' || chip.status === 'up') && Date.now() - t0 < 120000) await new Promise(r => setTimeout(r, 200));
-  if (chip.status !== 'ready' || hm.convId !== cid) return;
-  hmSend(undefined, undefined, { vozId: chip.fileId });
+// O áudio fica na barra de escrita, como anexo: só vai quando o dono tocar em Enviar.
+async function hmGuardarVoz(cid, file, dur) {
+  if (hm.convId === cid) await hmAddFiles([file], { dur });
 }
 
 export function hmToggleLerAuto() {
@@ -3499,6 +3542,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
   }
   const readyAtts = overrideText == null ? hm.pendingAtts.filter(a => a.status === 'ready' && a.fileId) : [];
   const extraIds = Array.isArray(overrideAnexos) ? overrideAnexos : [];
+  const vozes = readyAtts.filter(a => a.voz);
   if (!texto && !readyAtts.length && !extraIds.length) return;
 
   if (getModoConversa(cid) === 'manual' && !(opts && opts.confirmadoManual)) {
@@ -3548,7 +3592,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const desde = Date.now();
     const andando = hm.runs[cid];
     const para = readyAtts.length || extraIds.length ? 'hermes' : falaCom(cid);
-    if (andando && !andando.stopping && andando.com === para && texto && !readyAtts.length && !extraIds.length && !opts.vozId && envioNoMeio() === 'agora') {
+    if (andando && !andando.stopping && andando.com === para && texto && !readyAtts.length && !extraIds.length && envioNoMeio() === 'agora') {
       try {
         await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(andando.runId) + '/orientar', { texto });
         andando.msg.blocos.push({ t: 'voce', texto });
@@ -3576,6 +3620,8 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const sentSet = new Set(readyAtts);
     const prevPending = hm.pendingAtts;
     hm.pendingAtts = hm.pendingAtts.filter(a => !sentSet.has(a));
+    pararAudioAtual();
+    for (const a of vozes) esquecerVozPendente(cid, a.fileId);
 
     const displayText = [texto, readyIds.map(id => `[[arquivo:${id}]]`).join('\n')].filter(Boolean).join('\n\n');
     const list = hm.msgsByConv[cid] = hm.msgsByConv[cid] || [];
@@ -3593,6 +3639,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
       // desfaz a mensagem otimista e devolve texto e anexos para não perder nada
       hm.msgsByConv[cid] = list.filter(m => m !== userMsg);
       if (!hm.draftByConv[cid] && texto) salvarRascunho(cid, raw);
+      for (const a of vozes) guardarVozPendente(a);
       if (hm.convId === cid) hm.pendingAtts = prevPending;
       if (route() === 'hermes' && hm.convId === cid) patchChatDOM();
       toast(e.message || 'Não consegui enviar a mensagem.');
@@ -3607,7 +3654,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const runId = r.run_id;
     if (!hm.draftByConv[cid]) salvarRascunho(cid, '');
     if (daEntrada && hmRascunhoEntrada() === raw) hmSetRascunhoEntrada('');
-    if (opts.vozId && readyIds.includes(opts.vozId)) hm.vozEnviada[runId] = true;
+    if (vozes.length) hm.vozEnviada[runId] = true;
     if (ocupado) {
       (hm.fila[cid] = hm.fila[cid] || []).push({ run_id: runId, texto: displayText, criado: desde, cancelando: false, modo: modoEnvio.modo });
       vigiarOutraVoz(cid, runId);
@@ -4088,6 +4135,7 @@ function msgBubbleHTML(m, cid, isLastBot = false) {
 }
 
 function barraChatHTML(cid) {
+  if (cid) restaurarVozes(cid);
   const run = cid ? hm.runs[cid] : null;
   const draft = lerRascunho(cid);
   const uploading = hm.pendingAtts.some(a => a.status === 'prep' || a.status === 'up');
