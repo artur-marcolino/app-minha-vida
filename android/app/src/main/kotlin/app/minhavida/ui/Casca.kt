@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -25,6 +26,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import app.minhavida.avisos.Avisos
 import app.minhavida.nucleo.Situacao
 import app.minhavida.ui.kobo.*
 import app.minhavida.ui.telas.*
@@ -60,7 +63,11 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
 val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
 
 @Composable fun Casca(nav: Navegador) {
-    val guarda = rememberSaveableStateHolder()
+    val guarda = rememberSaveableStateHolder(); val mv = LocalMv.current; val ctx = LocalContext.current
+    LifecycleStartEffect(nav.atual) {
+        mv.naTela = nav.atual.arg; nav.atual.arg.removePrefix("conversa:").takeIf { it != nav.atual.arg }?.let { Avisos.limpar(ctx, it) }
+        onStopOrDispose { mv.naTela = "" }
+    }
     BackHandler(nav.pilha.size > 1) { nav.voltar() }
     val teclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     CompositionLocalProvider(LocalNav provides nav) {

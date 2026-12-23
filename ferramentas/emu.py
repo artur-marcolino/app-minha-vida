@@ -69,7 +69,9 @@ def main():
             time.sleep(.5)
         sys.exit(f'não apareceu «{a[1]}»')
     elif o == 'erros':
-        s = adb('logcat', '-d', '-v', 'brief', '*:E'); l = [x for x in s.splitlines() if re.search(r'AndroidRuntime|minhavida|Armazem|StrictMode', x)]
+        s = adb('logcat', '-d', '-v', 'brief', '*:E'); pid = adb('shell', 'pidof', PACOTE, ok=False).strip() or 'nenhum'
+        # só o que é do app: quedas e o que ele mesmo registrou como erro
+        l = [x for x in s.splitlines() if re.match(r'E/(AndroidRuntime|Armazem|Avisos|Conversas?|CoilImage\w*)\s*\(', x)]; l = [x for x in l if 'AndroidRuntime' in x or f'({pid:>5})' in x]
         print('\n'.join(l[:60]) or 'sem erros'); sys.exit(1 if l else 0)
     elif o == 'rede': adb('shell', 'svc', 'wifi', 'enable' if a[1] == 'on' else 'disable'); adb('shell', 'svc', 'data', 'enable' if a[1] == 'on' else 'disable'); time.sleep(2)
     else: sys.exit(__doc__)

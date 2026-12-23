@@ -1,4 +1,5 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
+// (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
 // Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N}
 import http from 'node:http';
@@ -16,7 +17,7 @@ const porta = Number(process.argv[2] || 8790);
 const pasta = process.argv[3] || mkdtempSync(join(tmpdir(), 'mv-teste-'));
 
 /* ---------- Google Agenda simulado ---------- */
-let googleFora = false, eventos = [];
+let googleFora = false, eventos = [], avisosDeVerdade = false; // o aviso só sai para o emulador, e só em /teste/avisar
 const novoGoogle = () => { const t = today(); eventos = [
   { id: 'gaula', status: 'confirmed', summary: 'Aula de Inferência', location: 'IME, sala 5', start: { dateTime: `${t}T19:00:00-03:00` }, end: { dateTime: `${t}T21:00:00-03:00` }, organizer: { self: true } },
   { id: 'gferias', status: 'confirmed', summary: 'Viagem', start: { date: addDays(t, 3) }, end: { date: addDays(t, 6) }, organizer: { self: true } },
@@ -25,7 +26,7 @@ const novoGoogle = () => { const t = today(); eventos = [
 const real = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === 'string' || u instanceof URL ? u : u.url);
-  if (url.hostname === '127.0.0.1') return real(u, o);
+  if (url.hostname === '127.0.0.1' || (avisosDeVerdade && url.hostname === 'fcm.googleapis.com')) return real(u, o);
   if (url.hostname === 'www.googleapis.com' && url.pathname.includes('/calendar/')) {
     if (googleFora) return Response.json({ error: { message: 'fora' } }, { status: 503 });
     const id = decodeURIComponent(url.pathname.split('/events/')[1] || ''), m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : {};
@@ -41,7 +42,11 @@ globalThis.fetch = async (u, o = {}) => {
   return new Response('{}', { status: 503 }); // nenhum serviço de verdade é chamado
 };
 
-const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890' } });
+const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const VAPID_PUBLIC_KEY = Buffer.from(await crypto.subtle.exportKey('raw', par.publicKey)).toString('base64url'), VAPID_PRIVATE_KEY = (await crypto.subtle.exportKey('jwk', par.privateKey)).d;
+const { processarPushPendentes } = await import('../src/push.js');
+
+const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890' } });
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
@@ -61,7 +66,16 @@ semear();
 let cairAte = 0;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
-app.servidor.on('request', (q, r) => {
+app.servidor.on('request', async (q, r) => {
+  // POST /teste/avisar?conversa=ID&titulo=T[&trabalho=pronto|falhou]: uma resposta pronta vira notificação de verdade no aparelho registrado
+  if (q.method === 'POST' && q.url.startsWith('/teste/avisar')) {
+    const u = new URL(q.url, 'http://x').searchParams, id = u.get('conversa') || 'api_teste_aviso', agora = Date.now();
+    db.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title').run(id, u.get('titulo') || 'Teste', agora, agora);
+    db.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, status, fim) VALUES (?, ?, ?, 'completed', ?)").run('run_' + agora.toString(16).padStart(12, '0'), id, agora, agora);
+    avisosDeVerdade = true;
+    try { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ aparelhos: db.prepare('SELECT count(*) n FROM push_subs').get().n, ...await processarPushPendentes(app.env), entregas: db.prepare('SELECT status, last_status FROM push_deliveries').all() })); } finally { avisosDeVerdade = false; }
+    return;
+  }
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();

@@ -7,10 +7,12 @@ import androidx.core.content.edit
 import androidx.work.*
 import app.minhavida.App
 import app.minhavida.BuildConfig
+import app.minhavida.avisos.Avisos
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonObject
 import java.io.File
@@ -41,11 +43,19 @@ class Mv(private val app: App) {
     /** Recado curto do login (erro). */
     val recadoLogin = MutableStateFlow<String?>(null)
 
+    /** Tela de dentro aberta agora ("conversa:abc"), vazio quando o app não está à vista. Quem avisa é a casca. */
+    @Volatile var naTela: String = ""
+    private val _respostas = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 16)
+    /** Conversas que acabaram de ganhar resposta, para a tela aberta se atualizar. */
+    val respostas = _respostas.asSharedFlow()
+    fun chegouResposta(conversa: String) { _respostas.tryEmit(conversa); sincronizarLogo(0) }
+
     private var envio: Job? = null
     private var visivel = false
 
     init {
         sincronia.carregar()
+        Avisos.canais(app)
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { escopo.launch { sincronizarLogo(300) } }
         })
@@ -110,16 +120,17 @@ class Mv(private val app: App) {
     }
     private fun entrou(token: String) {
         if (token.isEmpty()) { recadoLogin.value = "O servidor não devolveu a sessão."; return }
-        sessao.token = token; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true) }
+        sessao.token = token; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true); Avisos.registrar(app) }
     }
     /** Sai e apaga os dados deste aparelho. Quem chama já confirmou, inclusive se há algo sem enviar. */
     suspend fun sair(todos: Boolean = false) {
+        Avisos.desligar(app)
         runCatching { http.api("POST", if (todos) "/auth/logout-all" else "/auth/logout") }
         envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _eu.value = null; _logado.value = false
     }
 
     /* ---------- vida do app ---------- */
-    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar() } }
+    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar(); Avisos.registrar(app) } }
     fun sumiu() {
         visivel = false
         armazem.descarregar()

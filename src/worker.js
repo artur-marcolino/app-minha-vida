@@ -331,6 +331,18 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     return json({ ok: true, at: res.at, rev: res.rev });
   }
 
+  // App Android: versão publicada e o arquivo de instalação (só existe no servidor do notebook)
+  if (p === '/api/app/versao' && m === 'GET') {
+    const v = await env.APLICATIVO?.versao();
+    if (!v) throw new HttpError(404, 'not_found', 'Nenhuma versão do app publicada.');
+    return json({ codigo: v.codigo, nome: v.nome, tamanho: v.tamanho, sha256: v.sha256 });
+  }
+  if (p === '/api/app/apk' && m === 'GET') {
+    const a = await env.APLICATIVO?.apk();
+    if (!a) throw new HttpError(404, 'not_found', 'Nenhuma versão do app publicada.');
+    return new Response(a.corpo, { headers: [['content-type', 'application/vnd.android.package-archive'], ['content-length', String(a.tamanho)], ['content-disposition', `attachment; filename="${a.nome}"`], ['cache-control', 'no-store'], ...SEC_HEADERS] });
+  }
+
   if (p === '/api/rates' && m === 'GET') return json(await rates(env));
 
   if (p === '/api/bank/sync' && m === 'POST') {

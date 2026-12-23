@@ -15,6 +15,7 @@ import { abrirBanco, migrar } from './banco.mjs';
 import { abrirArquivos } from './arquivos.mjs';
 import { abrirEstaticos } from './estaticos.mjs';
 import { agendar } from './agenda.mjs';
+import { abrirAplicativo } from './aplicativo.mjs';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const MAX_CORPO = 24 * 1024 * 1024; // o maior pedido válido é um anexo de 20 MB
@@ -42,7 +43,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   const banco = abrirBanco(join(dados, 'banco.sqlite'));
   const novas = migrar(banco, join(RAIZ, 'migrations'));
   if (novas.length) console.log('migrações aplicadas:', novas.join(', '));
-  const env = { ...segredos, DB: banco, ARQUIVOS: abrirArquivos(join(dados, 'arquivos')), ASSETS: abrirEstaticos(dist) };
+  const env = { ...segredos, DB: banco, ARQUIVOS: abrirArquivos(join(dados, 'arquivos')), ASSETS: abrirEstaticos(dist), APLICATIVO: abrirAplicativo(join(dados, 'aplicativo')) };
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles

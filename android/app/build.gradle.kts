@@ -49,6 +49,11 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
+// O connector traz a tink de servidor; no Android vale a versão própria.
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution { substitute(module("com.google.crypto.tink:tink")).using(module("com.google.crypto.tink:tink-android:1.20.0")) }
+}
+
 dependencies {
     implementation(project(":nucleo"))
     implementation(platform(libs.compose.bom))
@@ -65,6 +70,8 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.android)
+    implementation(libs.push)
+    implementation(libs.push.fcm)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.test.junit)
