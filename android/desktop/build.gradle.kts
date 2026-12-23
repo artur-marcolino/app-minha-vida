@@ -33,9 +33,15 @@ dependencies {
     implementation(libs.coroutines.swing)
     implementation(libs.jna)
     testImplementation(kotlin("test"))
+    testImplementation(libs.fotos.pc)
 }
+sourceSets["test"].kotlin.srcDir("../fotos") // a cena das fotos, a mesma do celular (docs/nativo/FOTOS.md)
 tasks.test {
     useJUnitPlatform()
+    val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
+    systemProperty("roborazzi.test.record", gravar); systemProperty("roborazzi.test.verify", !gravar); inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    setForkEvery(1) // cada classe no seu processo: o endereço do servidor é lido uma vez só
+    if (File.separatorChar == '/') { environment("MV_PASTA", temporaryDir.path); environment("PATH", "$projectDir/src/test/sem-animacao" + File.pathSeparator + System.getenv("PATH")); environment("SKIKO_RENDER_API", "SOFTWARE") } // as fotos só rodam no Linux
     testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
 }
 

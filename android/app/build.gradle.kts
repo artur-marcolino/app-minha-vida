@@ -56,12 +56,21 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
     androidResources { generateLocaleConfig = false; localeFilters += "pt" }
+    testOptions.unitTests { isIncludeAndroidResources = true; all { fotografar(it) } }
+    sourceSets.getByName("test").kotlin.directories.add("../fotos")
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
 // O connector traz a tink de servidor; no Android vale a versão própria.
 configurations.configureEach {
     resolutionStrategy.dependencySubstitution { substitute(module("com.google.crypto.tink:tink")).using(module("com.google.crypto.tink:tink-android:1.20.0")) }
+}
+
+// Fotos sem emulador (docs/nativo/FOTOS.md): o normal é comparar; -Pmv.fotos=gravar troca as de referência.
+fun fotografar(t: Test) {
+    val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
+    t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    t.maxHeapSize = "1g"
 }
 
 // Dados e arte do ZZZ: os mesmos do app web, copiados para dentro do APK.
@@ -91,4 +100,9 @@ dependencies {
     androidTestImplementation(libs.test.junit)
     androidTestImplementation(libs.test.runner)
     debugImplementation(libs.compose.ui.test.manifest)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.fotos)
+    testImplementation(libs.fotos.compose)
 }

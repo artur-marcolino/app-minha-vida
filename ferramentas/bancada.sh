@@ -3,7 +3,7 @@
 #   ferramentas/bancada.sh compilar              núcleo e computador (testes) + APK de teste desta pasta; mostra só erros
 #   ferramentas/bancada.sh compilar <tarefas>    outras tarefas do Gradle, na mesma fila (ex.: :desktop:createDistributable)
 #   ferramentas/bancada.sh usar <comando...>     com o emulador só para você: sobe o servidor de teste DESTA pasta na 8790 e roda o comando
-#   ferramentas/bancada.sh rapido [--de-novo]    a cada função: núcleo, computador e Android compilado, aproveitando o que o Gradle guardou; diz qual estação falhou
+#   ferramentas/bancada.sh rapido [--de-novo]    a cada função: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), aproveitando o que o Gradle guardou; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
 #   ferramentas/bancada.sh completo              antes de publicar: o rapido, o servidor, os roteiros do emulador com o APK encolhido e a prova no Linux
 # rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
@@ -26,12 +26,13 @@ PY
 }
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
 rapido() { # os argumentos extras vão para o Gradle
-  local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:assembleDebug)
-  [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:assembleDebug); }
+  local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:assembleDebug :app:testDebugUnitTest)
+  [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:assembleDebug :app:testDebugUnitTest --rerun); }
   t0=$(agora); exec 9>"$FILAS/compilar"; flock 9; t1=$(agora)
-  cd "$AQUI/android" || return 1
+  cd "$AQUI/android" || return 1; rm -rf app/build/fotos desktop/build/fotos
   saida=$(./gradlew --continue "${tarefas[@]}" "$@" 2>&1 9>&-); r=$?; exec 9>&-; t2=$(agora); cd "$AQUI"
   printf '%s\n' "$saida" | mostrar
+  for f in "$AQUI"/android/{app,desktop}/build/fotos/*_compare.png; do [ -e "$f" ] && echo "foto diferente (referência, diferença, agora): $f"; done
   # a estação que parou, pelo nome da tarefa do Gradle
   FALHOU=$(printf '%s\n' "$saida" | sed -nE 's/^> Task (:[^ ]+) FAILED.*/\1/p' | sort -u | tr '\n' ' '); FALHOU=${FALHOU% }
   [ $r = 0 ] || FALHOU=${FALHOU:-gradle}
