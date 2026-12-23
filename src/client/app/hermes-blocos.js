@@ -196,7 +196,14 @@ const VERBOS = {
   tool_describe: ['Preparando a ferramenta', 'Preparou a ferramenta'], text_to_speech: ['Gerando áudio', 'Gerou o áudio'], todo_list: ['Atualizando a lista', 'Atualizou a lista'],
 };
 const SEM_DETALHE = new Set(['memory', 'browser_click', 'browser_snapshot', 'browser_cdp', 'browser_vault', 'delegate_task', 'vision_analyze', 'computer_use', 'tool_describe', 'tool_search', 'process_manage', 'skills_list', 'todo_list']);
+// Conversa da Rami com os agentes dela: o comando cru não interessa a ninguém (toque na linha para vê-lo).
+const SO_NOME = /minha_vida\.py["']?\s+(?:agente|anotar)\b/;
 const COMANDOS = [
+  [/minha_vida\.py["']?\s+agente\s+criar\b/, 'Chamando um agente', 'Chamou um agente'],
+  [/minha_vida\.py["']?\s+agente\s+corrigir\b/, 'Corrigindo o agente', 'Corrigiu o agente'],
+  [/minha_vida\.py["']?\s+agente\s+parar\b/, 'Parando o agente', 'Parou o agente'],
+  [/minha_vida\.py["']?\s+agente\s+(?:ver|listar)\b/, 'Vendo os agentes', 'Viu os agentes'],
+  [/minha_vida\.py["']?\s+anotar\b/, 'Anotando sobre você', 'Anotou sobre você'],
   [/minha_vida\.py["']?\s+agenda-criar\b/i, 'Agendando o compromisso', 'Agendou o compromisso'],
   [/minha_vida\.py["']?\s+agenda\b/i, 'Consultando a agenda', 'Consultou a agenda'],
   [/arquivo transcrever\b/i, 'Transcrevendo o áudio', 'Transcreveu o áudio'],
@@ -227,6 +234,7 @@ export function nomeDaEtapa(b) {
   if (['terminal', 'bash', 'shell'].includes(b.tool)) {
     const c = COMANDOS.find(([re]) => re.test(b.comando || detalhe));
     par = c ? [c[1], c[2]] : VERBOS.terminal;
+    if (SO_NOME.test(b.comando || detalhe)) detalhe = '';
     if (b.fundo) par = ['Deixando em segundo plano', 'Deixou em segundo plano'];
   }
   const doApp = String(b.tool).match(/^mcp__app__(\w+)$/);

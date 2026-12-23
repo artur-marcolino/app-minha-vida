@@ -103,6 +103,7 @@ test('grupos recolhidos, nomes em português e estado atual', () => {
   assert.match(resumoGrupo(grupo.itens), /^5 etapas, 4 s, 1 falhou$/);
   assert.deepEqual(nomeDaEtapa({ tool: 'read_file', previa: 'hermes.js', fim: 0 }), { nome: 'Lendo', detalhe: 'hermes.js' });
   assert.equal(nomeDaEtapa({ tool: 'terminal', previa: 'npm test', fim: 9 }).nome, 'Rodou os testes');
+  assert.deepEqual(nomeDaEtapa({ tool: 'terminal', previa: 'x', comando: "python3 ~/.hermes/hub/minha_vida.py agente criar --objetivo 'rode npm test'", fim: 9 }), { nome: 'Chamou um agente', detalhe: '' });
   assert.equal(nomeDaEtapa({ tool: 'mcp__codegraph__codegraph_explore', previa: 'x', fim: 0 }).nome, 'Consultando o mapa do código');
   assert.equal(fazendoAgora([]), 'Pensando');
   assert.equal(textoDosBlocos([{ t: 'texto', texto: 'a ' }, { t: 'etapa' }, { t: 'texto', texto: 'b' }]), 'a\n\nb');

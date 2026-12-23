@@ -220,7 +220,13 @@ private val VERBOS: Map<String, Pair<String, String>> = mapOf(
     "tool_describe" to ("Preparando a ferramenta" to "Preparou a ferramenta"), "text_to_speech" to ("Gerando áudio" to "Gerou o áudio"), "todo_list" to ("Atualizando a lista" to "Atualizou a lista"),
 )
 private val SEM_DETALHE = setOf("memory", "browser_click", "browser_snapshot", "browser_cdp", "browser_vault", "delegate_task", "vision_analyze", "computer_use", "tool_describe", "tool_search", "process_manage", "skills_list", "todo_list")
+private val SO_NOME = Regex("minha_vida\\.py[\"']?\\s+(?:agente|anotar)\\b")
 private val COMANDOS: List<Pair<Regex, Pair<String, String>>> = listOf(
+    Regex("minha_vida\\.py[\"']?\\s+agente\\s+criar\\b") to ("Chamando um agente" to "Chamou um agente"),
+    Regex("minha_vida\\.py[\"']?\\s+agente\\s+corrigir\\b") to ("Corrigindo o agente" to "Corrigiu o agente"),
+    Regex("minha_vida\\.py[\"']?\\s+agente\\s+parar\\b") to ("Parando o agente" to "Parou o agente"),
+    Regex("minha_vida\\.py[\"']?\\s+agente\\s+(?:ver|listar)\\b") to ("Vendo os agentes" to "Viu os agentes"),
+    Regex("minha_vida\\.py[\"']?\\s+anotar\\b") to ("Anotando sobre você" to "Anotou sobre você"),
     Regex("minha_vida\\.py[\"']?\\s+agenda-criar\\b", RegexOption.IGNORE_CASE) to ("Agendando o compromisso" to "Agendou o compromisso"),
     Regex("minha_vida\\.py[\"']?\\s+agenda\\b", RegexOption.IGNORE_CASE) to ("Consultando a agenda" to "Consultou a agenda"),
     Regex("arquivo transcrever\\b", RegexOption.IGNORE_CASE) to ("Transcrevendo o áudio" to "Transcreveu o áudio"),
@@ -251,6 +257,7 @@ fun nomeDaEtapa(b: BlocoConversa.Etapa): Pair<String, String> {
     var par = VERBOS[b.tool]; var detalhe = b.previa
     if (b.tool == "terminal" || b.tool == "bash" || b.tool == "shell") {
         par = COMANDOS.firstOrNull { it.first.containsMatchIn(b.comando.ifEmpty { detalhe }) }?.second ?: VERBOS["terminal"]
+        if (SO_NOME.containsMatchIn(b.comando.ifEmpty { detalhe })) detalhe = ""
         if (b.fundo) par = "Deixando em segundo plano" to "Deixou em segundo plano"
     }
     FERRAMENTA_APP.find(b.tool)?.let { DO_APP[it.groupValues[1]] }?.let { par = it; detalhe = "" }

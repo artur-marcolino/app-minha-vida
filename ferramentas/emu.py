@@ -11,6 +11,7 @@
   emu.py esperar "texto" [seg]
   emu.py erros                    quedas e erros do app no logcat desde o último abrir
   emu.py rede on|off
+  MV_SERVIDOR=porta               usa outro servidor do computador em vez do de teste (8790)
 """
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = 'app.minhavida.teste'
@@ -38,7 +39,7 @@ def achar(txt, l=None):
 def main():
     a = sys.argv[1:]; o = a[0] if a else ''
     if o == 'abrir':
-        adb('reverse', 'tcp:8790', 'tcp:8790'); adb('install', '-r', '-t', APK)
+        adb('reverse', 'tcp:8790', 'tcp:' + os.environ.get('MV_SERVIDOR', '8790')); adb('install', '-r', '-t', APK)
         if '--limpo' in a: adb('shell', 'pm', 'clear', PACOTE)
         adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS', ok=False); adb('shell', 'pm', 'grant', PACOTE, 'android.permission.RECORD_AUDIO', ok=False)
         adb('logcat', '-c'); adb('shell', 'am', 'force-stop', PACOTE); print(adb('shell', 'am', 'start', '-W', '-n', PACOTE + '/app.minhavida.MainActivity').strip().splitlines()[-2])

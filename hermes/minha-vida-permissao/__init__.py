@@ -5,7 +5,7 @@ o agente herda o modo e a troca vale na ação seguinte, também para quem já e
   yolo    liga o /yolo da própria sessão, pelo contrato oficial (approval.gate), e nada é perguntado
   smart   o que apaga, publica ou mexe em dinheiro registrado pede o OK; o resto segue o modo inteligente do Hermes
   manual  tudo o que muda algo pede o OK
-Sessão que não é do app: não interfere. App fora do ar: nunca liga o YOLO, e o que apaga ou publica pede o OK.
+Sessão que não é do app: não interfere. App numa versão sem Rami única (404): não interfere, vale o modo do Hermes. App fora do ar: nunca liga o YOLO, e o que apaga ou publica pede o OK.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import os
 import re
 import tempfile
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -56,6 +57,11 @@ def modo_da(sessao: str):
         req = urllib.request.Request(f"{URL}/api/agente/permissao?" + urllib.parse.urlencode({"sessao": sessao}), headers={"authorization": "Bearer " + _token()})
         with urllib.request.urlopen(req, timeout=2) as r:
             return json.loads(r.read()).get("modo")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        logger.warning("permissão do app recusada: HTTP %s", e.code)
+        return "fora"
     except Exception as e:  # noqa: BLE001
         logger.warning("permissão do app indisponível: %s", type(e).__name__)
         return "fora"
@@ -114,6 +120,8 @@ def _antes(tool_name: str = "", args=None, session_id: str = "", **_):
     args = args if isinstance(args, dict) else {}
     chave = get_current_session_key(default="") or ""
     modo = modo_da(session_id) if session_id else None
+    if modo == "fora" and chave not in _donos and ":api_server:" not in chave:
+        modo = None  # terminal, agendamento e outros canais não dependem do app
     if modo is None and chave in _donos:  # subagente: vale a sessão do app que o criou
         modo = modo_da(_donos[chave])
     elif modo not in (None, "fora"):

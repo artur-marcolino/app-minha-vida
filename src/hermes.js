@@ -152,6 +152,8 @@ const MODELO_SIMPLES = 'claude-sonnet-5-6[1m]';
 const PROVEDOR_SIMPLES = 'claude-subscription-directsdk-experimental';
 const LIMITE_MINUTO = 12;
 const LIMITE_DIA = 300;
+// Com uma Rami só, agentes e notícias também contam. O freio fica só contra laço, não contra trabalho.
+const LIMITE_UNA = { minuto: 60, dia: 5000 };
 const MAX_CONVERSAS = 200;
 const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
 const ID_RUN = /^run_(rami_)?[A-Za-z0-9]{8,64}$/;
@@ -971,11 +973,11 @@ export async function acompanharEstela(env) {
 }
 
 async function limiteOk(env) {
-  const now = Date.now();
+  const now = Date.now(), una = umaRami(env), porMinuto = una ? LIMITE_UNA.minuto : LIMITE_MINUTO, porDia = una ? LIMITE_UNA.dia : LIMITE_DIA;
   const a = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_runs WHERE created > ?').bind(now - 60e3).first();
-  if ((a && a.n) >= LIMITE_MINUTO) throw new HttpError(429, 'rate_limited', 'Muitas mensagens em pouco tempo. Espere um minuto.');
+  if ((a && a.n) >= porMinuto) throw new HttpError(429, 'rate_limited', 'Muitas mensagens em pouco tempo. Espere um minuto.');
   const d = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_runs WHERE created > ?').bind(now - 864e5).first();
-  if ((d && d.n) >= LIMITE_DIA) throw new HttpError(429, 'rate_limited', 'Limite de mensagens do dia atingido.');
+  if ((d && d.n) >= porDia) throw new HttpError(429, 'rate_limited', 'Limite de mensagens do dia atingido.');
 }
 
 async function linhasDaRami(env, convId) {

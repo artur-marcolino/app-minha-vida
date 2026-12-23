@@ -41,6 +41,8 @@ class Regras(unittest.TestCase):
         self.assertEqual(go("conv")["message"], "Apagar\nrm a"); self.assertIsNone(go("conv", "ls"))
         chave[0] = "outra"; yolo.add("outra")
         self.assertIsNone(go("de fora")); self.assertIn("outra", yolo)   # sessão que não é do app: não mexe
+        modos["cron"] = "fora"; chave[0] = "agent:main:cron:x"; self.assertIsNone(go("cron"))
+        chave[0] = "agent:main:api_server:dm:x"; self.assertEqual(go("cron")["action"], "approve")
         modos["conv"] = "fora"; chave[0] = "rota1"
         self.assertEqual(go("conv")["action"], "approve"); self.assertNotIn("rota1", yolo)
 unittest.main(verbosity=0)

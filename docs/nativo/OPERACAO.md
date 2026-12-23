@@ -32,6 +32,15 @@ app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
 - Compilar e testar o app: `ferramentas/bancada.sh`.
 - Publicar a porta de entrada: `npx wrangler deploy -c porta/wrangler.jsonc`.
 
+## Uma Rami só (RAMI_UNA)
+
+- `servidor/rami.sh ligar`: Rami única com agentes. Põe o plugin `minha-vida-permissao` no Hermes, escreve `RAMI_UNA` e `MV_FICHA` no `ambiente.env` e reinicia o servidor do app (o Hermes não reinicia).
+- `servidor/rami.sh voltar`: Rami e Hermes separados, como antes. `servidor/rami.sh voltar bde2d4dffd` volta também a versão do servidor de antes da unificação. Conversas novas continuam lá.
+- `servidor/rami.sh estado`. Ensaio fora do ar pelas variáveis no topo do arquivo.
+- Cópia de tudo de antes: tag `antes-unificar-20261223` e `~/backups/antes-unificar-20261223`.
+
+Como funciona (`src/una.js`): a Rami é a sessão da conversa no perfil principal do Hermes. Cada agente é uma linha em `hermes_trabalhos` e uma sessão própria. A permissão mora em `hermes_conv.modo`; o plugin pergunta em `/api/agente/permissao` antes de cada ação, então a troca vale na ação seguinte, também para agentes rodando. O perfil `rami` fica parado, só com a ficha do dono e as falas antigas, que entram como contexto.
+
 ## App de computador
 
 - Instalar ou atualizar: `ferramentas/instalar-pc.sh` (vai para `~/.local/opt/minha-vida`, com atalho no menu). Tirar: `--remover`.
