@@ -18,6 +18,16 @@ tecla() { "$X/bin/xdotool" key --clearmodifiers "$@"; sleep .7; }
 escrever() { "$X/bin/xdotool" type --delay 25 "$1"; sleep .5; }
 sessao() { curl -s -o /dev/null -D - http://127.0.0.1:$P/auth/dev | grep -i '^set-cookie: mv_s=' | sed 's/^[^:]*: //;s/;.*//'; }
 docs() { curl -s -H "cookie: ${CK:=$(sessao)}" http://127.0.0.1:$P/api/docs; }
+fecharX() { python3 - "$W" <<'PY'
+import ctypes, os, sys
+# pede para fechar como o X da janela faz (WM_DELETE_WINDOW)
+x = ctypes.CDLL('libX11.so.6'); x.XOpenDisplay.restype = ctypes.c_void_p; x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]; x.XInternAtom.restype = ctypes.c_ulong
+d = x.XOpenDisplay(None)
+class E(ctypes.Structure): _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong), ('send', ctypes.c_int), ('dpy', ctypes.c_void_p), ('win', ctypes.c_ulong), ('mt', ctypes.c_ulong), ('fmt', ctypes.c_int), ('l', ctypes.c_long * 5), ('pad', ctypes.c_long * 16)]
+e = E(33, 0, 1, d, int(sys.argv[1]), x.XInternAtom(d, b'WM_PROTOCOLS', 0), 32); e.l[0] = x.XInternAtom(d, b'WM_DELETE_WINDOW', 0)
+x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]; x.XSendEvent(d, int(sys.argv[1]), 0, 0, ctypes.byref(e)); x.XFlush.argtypes = [ctypes.c_void_p]; x.XFlush(d)
+PY
+}
 fechar() { kill -TERM $app 2>/dev/null; wait $app 2>/dev/null; }
 source "$1"
 echo "== erros do app"; grep -vE "^\s*$|WARNING" "$T/app.log" | head -30

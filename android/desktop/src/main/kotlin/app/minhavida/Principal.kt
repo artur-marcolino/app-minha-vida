@@ -27,8 +27,9 @@ import java.io.RandomAccessFile
 import java.nio.file.*
 
 /** Abrir de novo só traz a janela que já existe: duas cópias gravariam os mesmos arquivos. */
+private var arquivoAberto: RandomAccessFile? = null // guardado de propósito: solto, o coletor de lixo o fecharia e a trava sumiria
 private fun unica(app: App): Boolean {
-    val trava = RandomAccessFile(app.filesDir.resolve("aberto"), "rw").channel.tryLock(); val sinal = app.filesDir.resolve("mostrar")
+    val trava = RandomAccessFile(app.filesDir.resolve("aberto"), "rw").also { arquivoAberto = it }.channel.tryLock(); val sinal = app.filesDir.resolve("mostrar")
     if (trava == null) { sinal.writeText("${System.nanoTime()}"); return false }
     Thread { val w = FileSystems.getDefault().newWatchService(); app.filesDir.toPath().register(w, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY)
         while (true) { val k = w.take(); if (k.pollEvents().any { "${it.context()}" == "mostrar" }) java.awt.EventQueue.invokeLater { trazerParaFrente?.invoke() }; k.reset() } }.apply { isDaemon = true }.start()
@@ -51,9 +52,9 @@ fun main() {
             // o que falta enviar tem alguns segundos; o resto já está no disco e sobe na próxima abertura
             mv.escopo.launch { mv.sumiu(); if (mv.sincronia.pendentes.value > 0) withTimeoutOrNull(6000) { withContext(Dispatchers.IO) { mv.rodarSincronia() } }; withContext(Dispatchers.IO) { SharedPreferences.descarregar() }; exitApplication() }
         }
-        val nav = remember { Navegador() }
+        val nav = remember { Navegador() }; var esc by remember { mutableStateOf(false) }
         Window(::sair, janela, title = "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
-            if (e.type != KeyEventType.KeyDown || !mv.logado.value) false
+            if (e.type != KeyEventType.KeyDown || !mv.logado.value || caixasAbertas > 0) false
             else if (e.isCtrlPressed && !e.isAltPressed) when (e.key) {
                 Key.K, Key.F -> { nav.ir(Area.BUSCA); true }
                 Key.N -> { novoAqui(nav); true }
@@ -61,7 +62,10 @@ fun main() {
                 Key.Comma -> { nav.ir(Area.AJUSTES); true }
                 else -> listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine).indexOf(e.key).takeIf { it in AREAS_PC.indices }?.let { nav.ir(AREAS_PC[it]); true } ?: false
             } else false
-        }, onKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && Voltar.voltar() }) {
+        }, onKeyEvent = { e ->
+            // segurar o Esc repete a tecla: vale só a primeira
+            if (e.key != Key.Escape) false else if (e.type == KeyEventType.KeyUp) { esc = false; true } else if (esc) true else { esc = true; Voltar.voltar() }
+        }) {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(760, 560)
                 trazerParaFrente = { janela.isMinimized = false; window.isVisible = true; window.toFront(); window.requestFocus() }

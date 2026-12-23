@@ -41,6 +41,11 @@ fun abrirLogin(c: Context, mv: Mv): Boolean = try { CustomTabsIntent.Builder().s
 /** Diálogo que ocupa a tela toda, por baixo das barras do sistema. */
 fun telaToda() = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
 
+/** Diálogo pequeno. */
+fun caixa() = DialogProperties()
+/** No Android o Voltar já fecha o diálogo. */
+@Composable fun FecharComEsc(fechar: () -> Unit) {}
+
 /** Dentro de um diálogo de tela toda: sem escurecer o fundo e com os ícones do sistema claros. */
 @Composable fun BarrasEscuras() {
     val v = LocalView.current; val janela = (v.parent as? DialogWindowProvider)?.window

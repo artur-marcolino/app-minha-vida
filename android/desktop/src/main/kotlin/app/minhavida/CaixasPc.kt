@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import app.minhavida.dados.caixa
 import app.minhavida.nucleo.*
 import app.minhavida.ui.kobo.*
 import java.time.LocalDate
@@ -26,7 +26,8 @@ import java.time.YearMonth
 }
 @Composable private fun Calendario(d: DatePickerDialog, fechar: () -> Unit) {
     val sel = LocalDate.of(d.ano, d.mes + 1, d.dia); var m by remember(d) { mutableStateOf(YearMonth.from(sel)) }; val hoje = LocalDate.now()
-    Dialog(fechar, DialogProperties()) {
+    Dialog(fechar, caixa()) {
+        app.minhavida.dados.FecharComEsc(fechar)
         Janela("CALENDARIO.EXE", Modifier.width(400.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BotaoIcone(Icone.left, "Mês anterior", { m = m.minusMonths(1) }); T("${MESES[m.monthValue - 1]} ${m.year}".replaceFirstChar { it.uppercase() }, Modifier.weight(1f), Letra.barra, alinhar = TextAlign.Center); BotaoIcone(Icone.left, "Próximo mês", { m = m.plusMonths(1) }, giro = Giro.DIREITA)
@@ -44,7 +45,8 @@ import java.time.YearMonth
     var s by remember(t) { mutableStateOf("%02d:%02d".format(t.hora, t.minuto)) }
     val lida = Regex("^\\s*(\\d{1,2})\\s*[:h]?\\s*(\\d{2})?\\s*$").find(s)?.let { r -> (r.groupValues[1].toInt() to (r.groupValues[2].toIntOrNull() ?: 0)).takeIf { it.first < 24 && it.second < 60 } }
     fun ok() { lida?.let { t.aoEscolher(null, it.first, it.second); fechar() } }
-    Dialog(fechar, DialogProperties()) {
+    Dialog(fechar, caixa()) {
+        app.minhavida.dados.FecharComEsc(fechar)
         Janela("RELOGIO.EXE", Modifier.width(340.dp)) {
             Campo(s, { s = it }, rotulo = "Hora", estilo = Letra.titulo, erro = if (lida == null) "Escreva como 14:30" else null, acoes = androidx.compose.foundation.text.KeyboardActions { ok() })
             for (l in listOf(8..13, 14..19)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) { for (h in l) Box(Modifier.weight(1f)) { Opcao("$h", lida?.first == h, { s = "%02d:%02d".format(h, lida?.second ?: 0) }) } }

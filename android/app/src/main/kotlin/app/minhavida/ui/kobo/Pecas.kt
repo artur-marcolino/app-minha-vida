@@ -97,10 +97,15 @@ enum class Tipo(val fundo: Color, val letra: Color) { NORMAL(Cor.janela, Cor.tex
 @Composable fun <V> Opcoes(lista: List<Pair<V, String>>, valor: V, modifier: Modifier = Modifier, aoMudar: (V) -> Unit) =
     FlowRow(modifier.selectableGroup(), Arrangement.spacedBy(6.dp)) { for ((v, n) in lista) Opcao(n, v == valor, { aoMudar(v) }) }
 
+/** No computador a folha já abre com o cursor no primeiro campo. No celular não: o teclado cobriria metade da tela. */
+class PrimeiroCampo { var usado = false }
+val LocalPrimeiroCampo = staticCompositionLocalOf<PrimeiroCampo?> { null }
+
 /** Campo de texto afundado. rotulo aparece em cima; linhas > 1 cresce até esse tanto. */
 @Composable fun Campo(valor: String, aoMudar: (String) -> Unit, modifier: Modifier = Modifier, rotulo: String? = null, dica: String = "", linhas: Int = 1, minLinhas: Int = 1, teclado: KeyboardOptions = KeyboardOptions.Default, acoes: KeyboardActions = KeyboardActions.Default, estilo: TextStyle = Letra.corpo, erro: String? = null, transformar: VisualTransformation = VisualTransformation.None) {
     Column(modifier, Arrangement.spacedBy(5.dp)) {
         val foco = remember { FocusRequester() }
+        val primeiro = LocalPrimeiroCampo.current; LaunchedEffect(foco) { if (primeiro != null && !primeiro.usado) { primeiro.usado = true; kotlinx.coroutines.delay(60); runCatching { foco.requestFocus() } } }
         if (rotulo != null) T(rotulo, Modifier.pointerInput(Unit) { detectTapGestures { runCatching { foco.requestFocus() } } }, Letra.miudo, Cor.apagado)
         BasicTextField(valor, aoMudar, Modifier.fillMaxWidth().focusRequester(foco).semantics { if (rotulo != null || dica.isNotEmpty()) contentDescription = rotulo ?: dica; if (erro != null) error(erro) },
             textStyle = estilo.copy(color = Cor.texto), singleLine = linhas == 1, minLines = minLinhas, maxLines = linhas, keyboardOptions = teclado, keyboardActions = acoes, cursorBrush = SolidColor(Cor.azul), visualTransformation = transformar) { dentro ->

@@ -6,7 +6,9 @@ import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
@@ -51,5 +53,9 @@ var trazerParaFrente: (() -> Unit)? = null
     val a = when (estado) { is ScrollState -> rememberScrollbarAdapter(estado); is LazyListState -> rememberScrollbarAdapter(estado); else -> return }
     VerticalScrollbar(a, modifier.fillMaxHeight().width(8.dp), style = ScrollbarStyle(40.dp, 8.dp, RectangleShape, 0, Cor.azul.copy(alpha = .55f), Cor.azulClaro))
 }
-fun telaToda() = DialogProperties(usePlatformDefaultWidth = false)
+fun telaToda() = DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false)
+fun caixa() = DialogProperties(dismissOnBackPress = false)
+/** O Esc é da caixa de cima. O do Compose não serve: a tecla chega também à janela de trás. */
+@Composable fun FecharComEsc(fechar: () -> Unit) { BackHandler(true, fechar); DisposableEffect(Unit) { caixasAbertas++; onDispose { caixasAbertas-- } } }
+var caixasAbertas = 0; private set
 @Composable fun BarrasEscuras() {}

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.edit
 import app.minhavida.dados.BarrasEscuras
+import app.minhavida.dados.FecharComEsc
 import app.minhavida.dados.Mv
 import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.*
@@ -64,6 +65,7 @@ private class Voz(private val ctx: Context, private val mv: Mv) {
 @Composable internal fun TelaSessaoEstudo(alvo: String, adiantar0: Int) {
     val nav = LocalNav.current
     Dialog({ nav.voltar() }, telaToda()) {
+        FecharComEsc { nav.voltar() }
         BarrasEscuras() // cobre a barra de abas e a faixa da Rami; o fundo não precisa escurecer
         Box(Modifier.fillMaxSize().pontilhado().navigationBarsPadding().imePadding()) { Sessao(alvo, adiantar0) }
     }

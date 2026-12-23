@@ -18,8 +18,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import app.minhavida.dados.FecharComEsc
 import app.minhavida.dados.NO_COMPUTADOR
+import app.minhavida.dados.caixa
 import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.curta
 import app.minhavida.nucleo.relativa
@@ -34,6 +35,7 @@ import java.time.LocalDate
     val fechar = { if (mudou) perguntar = true else aoFechar() }
     var y by remember { mutableFloatStateOf(0f) }
     Dialog(fechar, telaToda()) {
+        FecharComEsc(fechar)
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color(0x990B0B0F)).pointerInput(mudou) { detectTapGestures { fechar() } }.semantics { contentDescription = "Fechar"; onClick { fechar(); true } })
             Column(Modifier.align(if (NO_COMPUTADOR) Alignment.Center else Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
@@ -43,7 +45,8 @@ import java.time.LocalDate
                         BotaoIcone(Icone.x, "Fechar", fechar)
                     }
                 }
-                CompositionLocalProvider(LocalCor provides Cor.texto) {
+                val primeiro = remember { if (NO_COMPUTADOR) PrimeiroCampo() else null }
+                CompositionLocalProvider(LocalCor provides Cor.texto, LocalPrimeiroCampo provides primeiro) {
                     Column(Modifier.weight(1f, false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(12.dp), content = conteudo)
                     if (botoes != null) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically, botoes)
                 }
@@ -55,7 +58,8 @@ import java.time.LocalDate
 
 /** Pergunta com duas saídas. Use para apagar e para o que não tem volta. */
 @Composable fun Confirmar(titulo: String, texto: String, sim: String, aoSim: () -> Unit, aoNao: () -> Unit, nao: String = "Cancelar") =
-    Dialog(aoNao, DialogProperties()) {
+    Dialog(aoNao, caixa()) {
+        FecharComEsc(aoNao)
         Janela("AVISO.SYS", faixa = Faixa.AVISO) {
             T(titulo, estilo = Letra.barra); T(texto)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.End)) { Botao(nao, aoNao); Botao(sim, aoSim, tipo = Tipo.PRINCIPAL) }
