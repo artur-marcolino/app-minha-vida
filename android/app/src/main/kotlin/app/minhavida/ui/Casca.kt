@@ -57,11 +57,13 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
     var topo by mutableIntStateOf(0); private set
     fun ir(area: Area, arg: String = "") {
         val r = nova(area, arg)
-        if (r == atual) { if (arg.isEmpty() || arg.startsWith("conversa:")) topo++ else pilha[pilha.lastIndex] = r; return }
+        if (r == atual) { if (arg.isEmpty() || arg.startsWith("conversa:")) topo++ else repor(r); return }
         if (arg.isEmpty() && area in ABAS) { pilha.clear(); if (area != Area.HOJE) pilha.add(Rota(Area.HOJE)); pilha.add(r) } else { pilha.remove(r); pilha.add(r) }
     }
     /** Troca a tela atual sem empilhar (ex.: conversa nova que ganhou id). */
-    fun trocar(area: Area, arg: String) { pilha[pilha.lastIndex] = nova(area, arg) }
+    fun trocar(area: Area, arg: String) = repor(nova(area, arg))
+    // tira e põe: duas rotas iguais com vez diferente são "iguais" para a lista de estado, que ignoraria a troca
+    private fun repor(r: Rota) { pilha.removeAt(pilha.lastIndex); pilha.add(r) }
     private var vezes = inicio.maxOfOrNull { it.vez } ?: 0
     private fun nova(area: Area, arg: String) = Rota(area, arg).apply { if (arg.isNotEmpty()) vez = ++vezes }
     fun voltar() { if (pilha.size > 1) pilha.removeAt(pilha.lastIndex) }

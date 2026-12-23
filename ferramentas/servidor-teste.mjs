@@ -22,16 +22,20 @@ const novoGoogle = () => { const t = today(); eventos = [
   { id: 'gaula', status: 'confirmed', summary: 'Aula de Inferência', location: 'IME, sala 5', start: { dateTime: `${t}T19:00:00-03:00` }, end: { dateTime: `${t}T21:00:00-03:00` }, organizer: { self: true } },
   { id: 'gferias', status: 'confirmed', summary: 'Viagem', start: { date: addDays(t, 3) }, end: { date: addDays(t, 6) }, organizer: { self: true } },
   { id: 'greuniao', status: 'confirmed', summary: 'Reunião de planejamento', description: 'Pauta:<br>1. metas', hangoutLink: 'https://meet.google.com/abc', start: { dateTime: `${addDays(t, 1)}T10:00:00-03:00` }, end: { dateTime: `${addDays(t, 1)}T11:00:00-03:00` }, organizer: { self: false }, attendees: [{ self: true }, {}, {}] },
+  { id: 'gsem', status: 'confirmed', summary: 'Orientação semanal com o grupo de estatística aplicada do departamento', description: '<b>Levar</b> notas<br>e café', htmlLink: 'https://calendar.google.com/x', recurringEventId: 'gs', start: { dateTime: `${addDays(t, 4)}T21:00:00-03:00` }, end: { dateTime: `${addDays(t, 4)}T22:00:00-03:00` }, organizer: { self: true }, attendees: [{ self: true }, {}, {}] },
+  { id: 'glonge', status: 'confirmed', summary: 'Congresso longe', start: { date: addDays(t, 150) }, end: { date: addDays(t, 152) }, organizer: { self: true } },
 ]; };
+const pedidos = []; // o que o Google recebeu, para POST /teste/google
 const real = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === 'string' || u instanceof URL ? u : u.url);
   if (url.hostname === '127.0.0.1' || (avisosDeVerdade && url.hostname === 'fcm.googleapis.com')) return real(u, o);
   if (url.hostname === 'www.googleapis.com' && url.pathname.includes('/calendar/')) {
+    pedidos.push((o.method || 'GET') + ' ' + url.pathname.split('/events')[1] + ' ' + ['sendUpdates', 'timeMin', 'timeMax'].map(k => url.searchParams.get(k)).filter(Boolean).join(' ') + ' ' + (o.body || ''));
     if (googleFora) return Response.json({ error: { message: 'fora' } }, { status: 503 });
     const id = decodeURIComponent(url.pathname.split('/events/')[1] || ''), m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : {};
     const limpo = x => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null));
-    if (m === 'GET') return Response.json({ items: eventos });
+    if (m === 'GET') return Response.json({ items: eventos.filter(e => { const i = (e.start.dateTime || e.start.date).slice(0, 10), f = (e.end.dateTime || e.end.date).slice(0, 10); return f >= url.searchParams.get('timeMin').slice(0, 10) && i < url.searchParams.get('timeMax').slice(0, 10); }) });
     if (m === 'POST') { const e = { id: 'g' + Date.now().toString(36), status: 'confirmed', organizer: { self: true }, ...b }; if (e.start.dateTime) { e.start.dateTime += '-03:00'; e.end.dateTime += '-03:00'; } eventos.push(e); return Response.json(e); }
     const e = eventos.find(x => x.id === id); if (!e) return Response.json({ error: { message: 'Not Found' } }, { status: 404 });
     if (m === 'DELETE') { eventos = eventos.filter(x => x !== e); return new Response(null, { status: 204 }); }
@@ -82,6 +86,8 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-fora') googleFora = true;
     else if (u.pathname === '/teste/google-ok') googleFora = false;
     else if (u.pathname === '/teste/cair') cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000);
+    else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos, pedidos: pedidos.splice(0) })); }
+    else if (u.pathname === '/teste/agenda') db.exec('UPDATE owner SET calendar = ' + (u.searchParams.get('v') === '1' ? 1 : 0));
     else { r.writeHead(404); return r.end(); }
     r.writeHead(200); return r.end('ok');
   }
