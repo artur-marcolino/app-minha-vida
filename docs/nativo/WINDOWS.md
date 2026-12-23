@@ -17,9 +17,9 @@ Conferir o arquivo, se quiser: no PowerShell, `Get-FileHash .\MinhaVida-<versão
 
 | O quê | Onde |
 |---|---|
-| Programa | `%LOCALAPPDATA%\Programs\Minha Vida` |
-| Dados deste PC | `%LOCALAPPDATA%\Minha Vida\dados` |
-| Cópias de imagens e o registro de erros (`registro.txt`) | `%LOCALAPPDATA%\Minha Vida\cache` |
+| Programa | `%LOCALAPPDATA%\Minha Vida` |
+| Dados deste PC | `%LOCALAPPDATA%\Minha Vida Dados\dados` |
+| Cópias de imagens e o registro de erros (`registro.txt`) | `%LOCALAPPDATA%\Minha Vida Dados\cache` |
 | Arquivos abertos ou compartilhados da conversa | `Downloads\Minha Vida` |
 
 ## O que muda em relação ao Linux

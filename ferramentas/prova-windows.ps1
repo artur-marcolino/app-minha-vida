@@ -27,7 +27,7 @@ public static class Tela {
 [void][Tela]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
-$PROGRAMA = Join-Path $env:LOCALAPPDATA 'Programs\Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida-teste'
+$PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
 $script:falhas = 0; $script:n = 0
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }

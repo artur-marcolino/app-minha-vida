@@ -23,8 +23,8 @@ class SistemaTest {
         fun f(cache: Boolean, teste: Boolean, win: Boolean, casa: String, vararg e: Pair<String, String>) = Sistema.pasta(cache, teste, win, casa, e.toMap()::get).path.replace('\\', '/')
         assertEquals("/home/a/.local/share/minha-vida", f(false, false, false, "/home/a")); assertEquals("/home/a/.cache/minha-vida-teste", f(true, true, false, "/home/a"))
         assertEquals("/x/minha-vida", f(false, false, false, "/home/a", "XDG_DATA_HOME" to "/x")); assertEquals("/home/a/.cache/minha-vida", f(true, false, false, "/home/a", "XDG_CACHE_HOME" to "relativo"))
-        assertEquals("C:/Users/João/AppData/Local/Minha Vida/dados", f(false, false, true, "C:/Users/João", "LOCALAPPDATA" to "C:/Users/João/AppData/Local", "XDG_DATA_HOME" to "/x"))
-        assertEquals("C:/Users/a/AppData/Local/Minha Vida-teste/cache", f(true, true, true, "C:/Users/a")); assertEquals("/t/.cache", f(true, true, true, "C:/", "MV_PASTA" to "/t"))
+        assertEquals("C:/Users/João/AppData/Local/Minha Vida Dados/dados", f(false, false, true, "C:/Users/João", "LOCALAPPDATA" to "C:/Users/João/AppData/Local", "XDG_DATA_HOME" to "/x"))
+        assertEquals("C:/Users/a/AppData/Local/Minha Vida Dados-teste/cache", f(true, true, true, "C:/Users/a")); assertEquals("/t/.cache", f(true, true, true, "C:/", "MV_PASTA" to "/t"))
     }
     @Test fun `preferencias voltam depois de reabrir`() {
         val a = File(p, "prefs.properties")

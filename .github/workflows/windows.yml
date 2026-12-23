@@ -33,6 +33,9 @@ jobs:
           mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
           cd ../saida && for f in *.msi; do mv "$f" "MinhaVida-${f##*-}"; done
           sha256sum *.msi | tee SHA256.txt; ls -la
+      - name: Por que o instalador falhou
+        if: failure()
+        run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
       - name: O que vai dentro
         run: |
           find android/desktop/build/compose -name '*.jar' | while read -r j; do jar tf "$j"; done | sort -u > dentro.txt; wc -l dentro.txt
