@@ -15,7 +15,15 @@ compilar)
   printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40
   exit $r ;;
 usar)
-  shift; exec 8>"$FILAS/emulador"; flock 8
+  shift
+  # Senha por ordem de chegada: o flock sozinho sorteia quem passa. Senha de processo morto é descartada.
+  mkdir -p "$FILAS/senhas"; senha="$FILAS/senhas/$(date +%s%N)-$$"; : >"$senha"; trap 'rm -f "$senha"' EXIT
+  while :; do
+    frente=""
+    for f in "$FILAS"/senhas/*; do [ -e "$f" ] || continue; if kill -0 "${f##*-}" 2>/dev/null; then frente="$f"; break; else rm -f "$f"; fi; done
+    [ "$frente" = "$senha" ] && break; sleep 1
+  done
+  exec 8>"$FILAS/emulador"; flock 8
   ADB="$ANDROID_HOME/platform-tools/adb"
   if ! "$ADB" -s emulator-5580 shell true 2>/dev/null; then
     setsid "$ANDROID_HOME/emulator/emulator" -avd minhavida -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 >"$FILAS/emulador.log" 2>&1 8>&- &
@@ -23,7 +31,7 @@ usar)
   fi
   cd "$AQUI" || exit 1
   TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
-  trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null' EXIT
+  trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; rm -f "$senha"' EXIT
   for _ in $(seq 40); do curl -fs -o /dev/null http://127.0.0.1:8790/saude && break; sleep .25; done
   timeout 600 "$@" ;;
 *) sed -n '2,6p' "$0"; exit 2 ;;
