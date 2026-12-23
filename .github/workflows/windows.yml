@@ -26,11 +26,10 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - uses: gradle/actions/setup-gradle@v6
-      - name: Voz em português (se a máquina aceitar)
-        continue-on-error: true
-        timeout-minutes: 6
+      - name: Pedir a voz em português ao Windows (demora; segue ao fundo)
         shell: powershell
-        run: Add-WindowsCapability -Online -Name 'Language.TextToSpeech~~~pt-BR~0.0.1.0' | Out-String
+        run: |
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Add-WindowsCapability -Online -Name Language.TextToSpeech~~~pt-BR~0.0.1.0 *> '$env:RUNNER_TEMP\voz.txt'; 'fim' > '$env:RUNNER_TEMP\voz-fim.txt'"
       - name: Testes e instalador
         working-directory: android
         run: |
@@ -53,6 +52,14 @@ jobs:
       - name: Instalar, abrir, usar, atualizar e desinstalar
         shell: pwsh
         run: ./ferramentas/prova-windows.ps1 -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Fotos "$PWD\fotos"
+      - name: Voz em português, se a máquina a recebeu
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          for _ in $(seq 40); do [ -f "$RUNNER_TEMP/voz-fim.txt" ] && break; sleep 10; done
+          cat "$RUNNER_TEMP/voz.txt" || true
+          cd android && ./gradlew :desktop:test --tests '*voz em portugues*' --rerun
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

@@ -6,12 +6,14 @@ import android.content.SharedPreferences
 import android.net.Uri
 import app.minhavida.dados.Sessao
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Timeout
 import java.io.File
 import java.util.Base64
 import javax.sound.sampled.AudioSystem
 import kotlin.io.path.createTempDirectory
 import kotlin.test.*
 
+@Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD) // um programa do sistema que não responde não pode prender a máquina
 class SistemaTest {
     private val p = createTempDirectory("mv ação ").toFile()
     @AfterTest fun limpar() { SharedPreferences.descarregar(); p.deleteRecursively() }

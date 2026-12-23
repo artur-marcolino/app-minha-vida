@@ -33,10 +33,10 @@ object Windows {
 
     private val sistema32 get() = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32")
     fun roteiro(nome: String): String = Windows::class.java.classLoader.getResourceAsStream("windows/$nome.ps1")!!.use { it.readBytes().decodeToString() }
-    /** Roda um roteiro de resources/windows no PowerShell que vem com o Windows. Os valores vão pelo ambiente, nunca colados no texto; os roteiros não usam aspas duplas, que se perderiam na linha de comando. */
+    /** Roda um roteiro de resources/windows no PowerShell que vem com o Windows. Os valores vão pelo ambiente, nunca colados no texto; os roteiros não usam aspas duplas, que se perderiam na linha de comando. Sem "-InputFormat None" o PowerShell toma a entrada para si e só começa quando ela fecha. */
     fun powershell(nome: String, valores: Map<String, String> = emptyMap(), texto: String = roteiro(nome)): ProcessBuilder {
         require('"' !in texto) { nome }
-        return ProcessBuilder(File(sistema32, "WindowsPowerShell\\v1.0\\powershell.exe").path, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", texto).apply { environment().putAll(valores) }
+        return ProcessBuilder(File(sistema32, "WindowsPowerShell\\v1.0\\powershell.exe").path, "-NoLogo", "-NoProfile", "-NonInteractive", "-InputFormat", "None", "-Command", texto).apply { environment().putAll(valores) }
     }
 
     /**

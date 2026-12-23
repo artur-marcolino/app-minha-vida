@@ -36,7 +36,7 @@ dependencies {
 }
 tasks.test {
     useJUnitPlatform()
-    testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
+    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
 }
 
 // a arte do ZZZ é copiada para os assets pelo módulo do Android
