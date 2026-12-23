@@ -31,7 +31,7 @@ O que depende do sistema passa por `app/minhavida/pc/Sistema.kt`; o que só exis
 | Sessão | cifrada pelo Windows (DPAPI): copiada para outro PC ou usuário, não abre |
 | Login | navegador padrão, com volta por `127.0.0.1`. Portas de 65000 para cima são recusadas pelo servidor, e o app sorteia outra |
 | Certificados | os do Java mais os do Windows, para funcionar com antivírus e redes de empresa que examinam o HTTPS |
-| Avisos | área de notificações, com o app aberto ou minimizado. O ícone perto do relógio aparece no primeiro aviso |
+| Avisos | área de notificações, com o app aberto ou minimizado. O ícone perto do relógio aparece no primeiro aviso. O que não foi visto não fica guardado na central |
 | Som do celular e do navegador | decodificadores do Windows, pelo PowerShell que vem com ele |
 | Ler em voz alta | voz em português do Windows. Se faltar: Configurações, Hora e idioma, Fala, Adicionar vozes |
 | Microfone | Configurações, Privacidade, Microfone, "permitir que aplicativos da área de trabalho acessem" |
@@ -41,7 +41,11 @@ O que depende do sistema passa por `app/minhavida/pc/Sistema.kt`; o que só exis
 
 1. Suba `versao` e `codigo` em `android/desktop/build.gradle.kts` (a versão tem de crescer, ou o Windows não troca o programa).
 2. Envie o ramo. O fluxo `computador` (`.github/workflows/windows.yml`) testa, gera o `.msi`, instala, abre, entra num servidor de demonstração, usa, atualiza e desinstala (`ferramentas/prova-windows.ps1`). Veja as fotos do artefato `fotos`.
-3. Baixe: `gh run download <número> -n MinhaVida-<versão>.msi` e confira o sha256 com o do resumo da execução. O artefato some em 90 dias, e baixar pelo navegador pede login no GitHub (qualquer conta).
+3. Baixe: `gh api --allow-escape-sequences repos/artur-marcolino/app-minha-vida/actions/artifacts/<id>/zip > MinhaVida-<versão>.msi` (o `gh run download` só aceita zip; o id está em `gh api repos/artur-marcolino/app-minha-vida/actions/runs/<número>/artifacts`) e confira o sha256 com o do resumo da execução. O artefato some em 90 dias, e baixar pelo navegador pede login no GitHub (qualquer conta).
 4. Para o programa instalado se atualizar por Ajustes: `ferramentas/publicar-windows.sh <arquivo.msi> <codigo> <nome>`, com o servidor já numa versão que tenha `/api/app/instalador`. **Ainda não foi publicado nem instalado no servidor.** Até lá, atualizar é abrir o `.msi` novo por cima.
 
 O artefato é público, como o repositório: o fluxo falha se entrar chave, `.env` ou a arte da Eldreda. A arte do ZZZ vai junto, porque já está no repositório por decisão do dono.
+
+## Primeira versão (23/12/2026)
+
+`MinhaVida-1.3.0.msi`, 77.619.936 bytes, sha256 `8db33deddd2aba7d067863d77ac700bda14411260e92b31211824c17564162af`, do commit `3211ebb`, execução [51396137137](https://github.com/artur-marcolino/app-minha-vida/actions/runs/51396137137). Suposição: o outro PC do dono é Windows de 64 bits; ele aprovou o plano, mas não disse o sistema.
