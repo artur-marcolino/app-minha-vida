@@ -35,7 +35,7 @@ object MuralWindows : Mural {
         val a = segredos.remove(segredo) ?: return false // um toque só
         a.aoTocar(acao); return true
     }
-    private fun processo(acao: String, valores: Map<String, String>) = Windows.powershell("avisar", valores + mapOf("MV_ACAO" to acao, "MV_PROGRAMA" to programa, "MV_ESQUEMA" to ESQUEMA, "MV_ICONE" to iconeDoAviso.path)).redirectErrorStream(true)
+    private fun processo(acao: String, valores: Map<String, String>) = Windows.powershell("avisar", valores + mapOf("MV_ACAO" to acao, "MV_PROGRAMA" to programa, "MV_ESQUEMA" to ESQUEMA, "MV_ANTES" to (if (app.minhavida.BuildConfig.TESTE) "--teste=" + app.minhavida.BuildConfig.SERVIDOR else ""), "MV_ICONE" to iconeDoAviso.path)).redirectErrorStream(true)
     private fun rodar(acao: String, valores: Map<String, String>) { fila.execute { runCatching {
         val p = processo(acao, valores).start(); val saida = p.inputStream.bufferedReader().readText().trim()
         if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly()

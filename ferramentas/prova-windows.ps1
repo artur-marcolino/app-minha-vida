@@ -100,7 +100,6 @@ Confere 'servidor de demonstração no ar' ([bool](Espera { (Invoke-WebRequest "
 Remove-Item Env:TZ
 $script:cookie = [regex]::Match((curl.exe -s -o NUL -D - "$BASE/auth/dev" | Out-String), 'mv_s=[^;\s]+').Value
 $env:MV_TESTE = $BASE
-[Environment]::SetEnvironmentVariable('MV_TESTE', $BASE, 'User'); [Environment]::SetEnvironmentVariable('MV_TESTE', $BASE, 'Machine') # o botão do aviso é aberto pelo Windows, não por este roteiro
 
 Write-Host '== entrar pelo navegador'
 Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'

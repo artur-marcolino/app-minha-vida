@@ -9,7 +9,7 @@ object R { object font { const val dotgothic16 = 0; const val vt323 = 1; const v
 
 object BuildConfig {
     /** MV_TESTE=http://127.0.0.1:8790 usa o servidor de demonstração, com os dados em outra pasta. */
-    private val teste: String? = System.getenv("MV_TESTE")?.takeIf { Regex("^http://127\\.0\\.0\\.1:\\d+$").matches(it) }
+    private val teste: String? = (System.getProperty("mv.teste") ?: System.getenv("MV_TESTE"))?.takeIf { Regex("^http://127\\.0\\.0\\.1:\\d+$").matches(it) }
     val TESTE = teste != null
     val SERVIDOR: String = teste ?: "https://minha-vida.minha-vida-app.workers.dev"
     val VERSION_NAME: String = System.getProperty("mv.versao") ?: "1.0.0"

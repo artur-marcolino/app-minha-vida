@@ -16,7 +16,7 @@ if ($env:MV_PROGRAMA) {
   if (-not (Test-Path -LiteralPath ($e + '\shell\open\command'))) { [void](New-Item -Path ($e + '\shell\open\command') -Force) }
   Set-ItemProperty -LiteralPath $e -Name '(default)' -Value 'URL:Minha Vida'
   Set-ItemProperty -LiteralPath $e -Name 'URL Protocol' -Value ''
-  Set-ItemProperty -LiteralPath ($e + '\shell\open\command') -Name '(default)' -Value ([char]34 + $env:MV_PROGRAMA + [char]34 + ' ' + [char]34 + '%1' + [char]34)
+  Set-ItemProperty -LiteralPath ($e + '\shell\open\command') -Name '(default)' -Value ([char]34 + $env:MV_PROGRAMA + [char]34 + ' ' + $env:MV_ANTES + ' ' + [char]34 + '%1' + [char]34)
 }
 $x = New-Object Windows.Data.Xml.Dom.XmlDocument
 $x.LoadXml('<toast activationType=''protocol''><visual><binding template=''ToastGeneric''><text/><text/></binding></visual></toast>')

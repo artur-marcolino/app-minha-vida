@@ -40,7 +40,9 @@ private fun unica(app: App, aviso: String?): Boolean {
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
-    val aviso = args.firstOrNull()?.takeIf { Avisos.ehToque(it) } // clique numa notificação do Windows
+    // na prova, o Windows chama o programa sem o nosso ambiente. Só vale no primeiro lugar, que o registro do botão preenche: o endereço do clique vem depois
+    args.firstOrNull()?.takeIf { it.startsWith("--teste=") }?.let { System.setProperty("mv.teste", it.substringAfter("=")) }
+    val aviso = args.lastOrNull()?.takeIf { Avisos.ehToque(it) } // clique numa notificação do Windows
     // nome da janela para o GNOME ligar ao ícone do instalador
     runCatching { val t = java.awt.Toolkit.getDefaultToolkit(); t.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(t, "minha-vida-app-minhavida-PrincipalKt") }
     val app = App(); if (!unica(app, aviso)) return
