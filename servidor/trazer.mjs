@@ -1,7 +1,7 @@
 // Traz os dados da Cloudflare para o notebook. Só lê de lá.
 //   node servidor/trazer.mjs banco <exportacao.sql> <pasta dados nova>     monta banco.sqlite e confere linha a linha
 //   node servidor/trazer.mjs arquivos <pasta dados> <endereço do app>      baixa os anexos que faltam (AGENT_TOKEN no ambiente)
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -56,7 +56,7 @@ export async function trazerArquivos(pasta, endereco, token, avisar = () => {}) 
   return { total: lista.length, prontos, novos, bytes, falhas };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [, , o, a, b] = process.argv;
   if (o === 'banco' && a && b) console.log(JSON.stringify(trazerBanco(a, b)));
   else if (o === 'arquivos' && a && b) {

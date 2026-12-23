@@ -1,6 +1,6 @@
 // Cópia de segurança do app no notebook, com o servidor ligado: banco conferido + anexos novos.
 //   node servidor/copia.mjs <pasta de backups> [quantas manter]
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -34,7 +34,7 @@ export function copiar(dados, destino, manter = 14, agora = new Date()) {
   return { banco: nome, docs, anexos: anexos.length, novos, faltam, apagados: velhos.length };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const r = copiar(process.env.MV_DADOS || join(homedir(), 'servidor/minha-vida/dados'), process.argv[2], Number(process.argv[3]) || 14);
   console.log(JSON.stringify(r));
   if (r.faltam.length) process.exitCode = 1;

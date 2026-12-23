@@ -2,8 +2,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { montar, lerEnv } from '../../servidor/index.mjs';
@@ -205,4 +207,12 @@ test('cópia de segurança: com o servidor ligado, abre sozinha, leva anexos e g
   const b = abrirBanco(join(fim, 'app-banco-20260104-0000.sqlite'));
   assert.equal((await b.prepare('SELECT count(*) n FROM tx_items').first()).n, 1500);
   b.fechar();
+});
+
+test('cópia de segurança pela linha de comando, chamada pelo atalho "atual" como no backup diário', () => {
+  const atalho = join(raiz, 'atual'), fim = join(raiz, 'copias-atalho');
+  symlinkSync(fileURLToPath(new URL('../..', import.meta.url)), atalho);
+  const r = spawnSync(process.execPath, [join(atalho, 'servidor/copia.mjs'), fim], { env: { ...process.env, MV_DADOS: join(raiz, 'dados') }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(readdirSync(fim).includes(JSON.parse(r.stdout).banco)); // já saiu com 0 sem copiar nada
 });

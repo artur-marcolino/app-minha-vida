@@ -102,7 +102,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const dados = process.env.MV_DADOS || join(homedir(), 'servidor', 'minha-vida', 'dados');
   const arq = process.env.MV_AMBIENTE || join(homedir(), 'servidor', 'minha-vida', 'ambiente.env');
   const segredos = lerEnv(readFileSync(arq, 'utf8'));
