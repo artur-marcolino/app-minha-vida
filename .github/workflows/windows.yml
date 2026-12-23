@@ -29,7 +29,7 @@ jobs:
       - name: Pedir a voz em português ao Windows (demora; segue ao fundo)
         shell: powershell
         run: |
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Add-WindowsCapability -Online -Name Language.TextToSpeech~~~pt-BR~0.0.1.0 *> '$env:RUNNER_TEMP\voz.txt'; 'fim' > '$env:RUNNER_TEMP\voz-fim.txt'"
+          Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "foreach (`$n in 'Basic', 'TextToSpeech') { try { Add-WindowsCapability -Online -Name ('Language.' + `$n + '~~~pt-BR~0.0.1.0') -ErrorAction Stop | Out-String | Add-Content '$env:RUNNER_TEMP\voz.txt' } catch { `$_.ToString() | Add-Content '$env:RUNNER_TEMP\voz.txt' } }; 'fim' > '$env:RUNNER_TEMP\voz-fim.txt'"
       - name: Testes e instalador
         working-directory: android
         run: |
@@ -39,7 +39,7 @@ jobs:
           sha256sum *.msi | tee SHA256.txt; ls -la
       - name: O que vai dentro
         run: |
-          find android/desktop/build/compose -name '*.jar' | while read -r j; do unzip -Z1 "$j"; done | sort -u > dentro.txt; wc -l dentro.txt
+          find android/desktop/build/compose -name '*.jar' | while read -r j; do jar tf "$j"; done | sort -u > dentro.txt; wc -l dentro.txt
           if grep -iE 'estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura|dev\.vars|\.pem$|\.p12$' dentro.txt; then echo 'isto não pode ser publicado'; exit 1; fi
           grep -q 'zzz/dados.json' dentro.txt
       - name: Instalador mais novo, só para provar a atualização

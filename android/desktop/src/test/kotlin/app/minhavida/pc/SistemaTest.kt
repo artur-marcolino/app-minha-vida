@@ -61,7 +61,7 @@ class SistemaTest {
     /** A voz de verdade, mas gravada num arquivo: a máquina de teste não tem caixa de som. */
     @Test fun `voz em portugues`() {
         soWindows(); val f = File(p, "fala.wav")
-        val b = Windows.powershell("fala", mapOf("MV_RITMO" to "0", "MV_FALA" to f.path), Windows.roteiro("fala").replace("SetOutputToDefaultAudioDevice()", "SetOutputToWaveFile(\$env:MV_FALA)")).start()
+        val b = Windows.powershell("fala", mapOf("MV_RITMO" to "0", "MV_FALA" to f.path)).start()
         val r = b.inputReader(); val primeira = r.readLine()
         if (primeira == "sem-voz") { println("AVISO: esta máquina não tem voz em português; o roteiro respondeu certo, mas a fala não foi provada"); return }
         assertEquals("pronto", primeira, b.errorReader().readText())
