@@ -13,6 +13,7 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 - Fatias dos construtores: Agenda e Busca, Finanças, Hábitos e Notas, Estudos, ZZZ e Planos, Rami. Juntar, conferir cada relatório e rodar tudo de novo.
 - Prova final no emulador com o APK de verdade (R8) e com o app no celular do dono.
+- **Versão desktop** (pedido do dono, seção própria no `PLANO.md`): depois de juntar as fatias. A web continua servindo o PC até lá.
 - Cópia fora de casa (cifrada) e virada.
 
 ## Armadilhas
