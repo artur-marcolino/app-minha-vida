@@ -49,7 +49,7 @@ Paridade com o app atual: os testes geram casos rodando o JavaScript original e 
 O app precisa ter versão para computador. Não é o app do celular esticado: a composição de desktop é própria (menu lateral, mais de uma coluna, teclado e mouse), com a mesma identidade, os mesmos dados e a mesma conta.
 
 - **Até ela existir,** o PC usa a versão web, que continua no ar pelo mesmo servidor depois da virada. Ela não pode quebrar.
-- **Como:** Compose Multiplatform (alvo desktop estável; 1.13.0 consultada em 22/12), reaproveitando `:nucleo` (sem nada de Android) e as telas e peças que não usam Android. Primeiro instalador: `.deb`, para o Ubuntu do notebook. O de Windows só pode ser gerado num Windows.
+- **Como:** Compose Multiplatform (alvo desktop estável; 1.13.0 consultada em 22/12), reaproveitando `:nucleo` (sem nada de Android) e as telas e peças que não usam Android. Primeiro instalador: `.deb`, para o Ubuntu do notebook. O de Windows só pode ser gerado num Windows: quem faz é o GitHub (`docs/nativo/WINDOWS.md`).
 - **O que é preso ao Android e precisa de par no desktop:** sessão no Keystore, rede e sincronização em segundo plano, login (navegador do sistema e volta por endereço local), avisos, seletor de arquivos, data e hora, gravação de voz, leitura em voz alta, compartilhar, atualização.
 - **Quando:** depois de juntar as seis fatias e estabilizar o Android. Mover as telas para um módulo comum antes disso daria conflito com os seis ramos.
 - **Pronto quando:** instala pelo `.deb`, entra com o Google, todas as áreas funcionam em 1366 e 1920 px, atalhos de teclado (busca com Ctrl K, novo, voltar com Esc), fecha e reabre sem perder nada, sem rede também, e o que muda no PC aparece no celular e vice-versa.

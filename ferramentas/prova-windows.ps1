@@ -102,7 +102,9 @@ Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
 Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
-for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 6) { Foto "aviso-$k" } }
+for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 10 -and $k % 2 -eq 0) { Foto "aviso-$k" } }
+# esta máquina vem com "Não incomodar" ligado: o aviso não salta na tela, mas fica na central, que abre pelo sino ao lado do relógio
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [void][Tela]::SetCursorPos($b.Width - 27, $b.Height - 23); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 3; Foto 'central-de-avisos'; Tecla '{ESC}'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
 
 Write-Host '== uma cópia só'
