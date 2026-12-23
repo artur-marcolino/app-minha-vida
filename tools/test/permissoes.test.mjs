@@ -334,7 +334,7 @@ test('yolo autorizado autoaprova somente o próprio run (choice once com geraç�
   assert.equal(DB.raw.prepare('SELECT status FROM hermes_runs WHERE run_id = ?').get(sm.run_id).status, 'waiting_for_approval');
 });
 
-test('vencimento: YOLO com mais de 2 horas volta ao fluxo normal sem autoaprovar, mantendo aprovação manual', async () => {
+test('sem prazo: YOLO de três dias atrás continua aprovando sozinho', async () => {
   const { env, DB, HERMES, go, novaConv } = await setup();
   const cid = await novaConv();
 
@@ -343,9 +343,7 @@ test('vencimento: YOLO com mais de 2 horas volta ao fluxo normal sem autoaprovar
     body: JSON.stringify({ texto: 'Tarefa longa', modo: 'yolo', confirmarYolo: true }),
   })).json();
 
-  // Envelhece a criação para 2h + 1 min atrás (ainda dentro de JANELA_ABERTA de 12h, mas fora de 2h do YOLO)
-  DB.raw.prepare('UPDATE hermes_runs SET created = ? WHERE run_id = ?')
-    .run(Date.now() - (2 * 3600e3 + 60e3), y.run_id);
+  DB.raw.prepare('UPDATE hermes_runs SET created = ? WHERE run_id = ?').run(Date.now() - 3 * 864e5, y.run_id);
 
   Object.assign(HERMES.runs.get(y.run_id), {
     status: 'waiting_for_approval',
@@ -354,16 +352,8 @@ test('vencimento: YOLO com mais de 2 horas volta ao fluxo normal sem autoaprovar
   });
 
   const res = await acompanharEstela(env);
-  assert.equal(res.aprovados, 0);
-  assert.ok(!HERMES.calls.some(c => c.p.endsWith('/approval')));
-  assert.equal(DB.raw.prepare('SELECT status FROM hermes_runs WHERE run_id = ?').get(y.run_id).status, 'waiting_for_approval');
-
-  // Dono ainda consegue aprovar manualmente no fluxo normal
-  const manual = await go('/api/hermes/execucoes/' + y.run_id + '/aprovacao', {
-    method: 'POST',
-    body: JSON.stringify({ escolha: 'once', request_id: 'apr_vencido' }),
-  });
-  assert.equal(manual.status, 200);
+  assert.equal(res.aprovados, 1);
+  assert.equal(DB.raw.prepare('SELECT status FROM hermes_runs WHERE run_id = ?').get(y.run_id).status, 'running');
 });
 
 test('falha fechado: troca de run, conversa divergente, geração inválida, sem fallback antigo, outros kinds e meras mensagens', async () => {
@@ -1110,7 +1100,7 @@ test('parar desarma YOLO antes de enviar /stop, mantém desarmado se /stop falha
   assert.ok(row2.fim > 0);
 });
 
-test('execucoesAbertas devolve modo smart quando YOLO está expirado e yolo quando vigente', async () => {
+test('execucoesAbertas devolve yolo também na execução antiga: o modo não vence', async () => {
   const { env, DB, go, novaConv } = await setup();
   const cid = await novaConv();
 
@@ -1128,9 +1118,9 @@ test('execucoesAbertas devolve modo smart quando YOLO está expirado e yolo quan
 
   const abertas = await execucoesAbertas(env, cid);
   assert.equal(abertas.find(x => x.run_id === rVigente).modo, 'yolo');
-  assert.equal(abertas.find(x => x.run_id === rExpirado).modo, 'smart');
+  assert.equal(abertas.find(x => x.run_id === rExpirado).modo, 'yolo');
 
   const httpEx = (await (await go('/api/hermes/conversas/' + cid + '/execucoes')).json()).execucoes;
   assert.equal(httpEx.find(x => x.run_id === rVigente).modo, 'yolo');
-  assert.equal(httpEx.find(x => x.run_id === rExpirado).modo, 'smart');
+  assert.equal(httpEx.find(x => x.run_id === rExpirado).modo, 'yolo');
 });

@@ -44,6 +44,8 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   const novas = migrar(banco, join(RAIZ, 'migrations'));
   if (novas.length) console.log('migrações aplicadas:', novas.join(', '));
   const env = { ...segredos, DB: banco, ARQUIVOS: abrirArquivos(join(dados, 'arquivos')), ASSETS: abrirEstaticos(dist), APLICATIVO: abrirAplicativo(join(dados, 'aplicativo')) };
+  // A ficha do dono (hub/ficha_rami.py monta a partir das skills perfil-*): lida na hora, para valer sem reiniciar.
+  if (segredos.MV_FICHA) env.lerFicha = () => { try { return readFileSync(segredos.MV_FICHA, 'utf8'); } catch { return ''; } };
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles

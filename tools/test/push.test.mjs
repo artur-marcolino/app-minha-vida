@@ -27,6 +27,7 @@ const sql11 = readFileSync(new URL('../../migrations/0011_permissoes.sql', impor
 const sql12 = readFileSync(new URL('../../migrations/0012_escolha.sql', import.meta.url), 'utf8');
 const sql16 = readFileSync(new URL('../../migrations/0016_trabalhos.sql', import.meta.url), 'utf8');
 const sql17 = readFileSync(new URL('../../migrations/0017_trabalhos_aviso.sql', import.meta.url), 'utf8');
+const sql18 = readFileSync(new URL('../../migrations/0018_rami_una.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -46,6 +47,7 @@ function makeD1() {
   db.exec(sql12);
   db.exec(sql16);
   db.exec(sql17);
+  db.exec(sql18);
 
   const prepare = sql => {
     let args = [];
@@ -727,4 +729,21 @@ test('ronda: com o computador fora do ar para na segunda rodada, e muitas execu�
   const base = { relogio: () => agora, esperar: async ms => { agora += ms; } };
   assert.equal((await rondaEstela(env, { ...base, acompanhar: async () => ({ verificados: 0, finalizados: 0, erros: 2 }) })).rodadas, 2);
   assert.equal((await rondaEstela(env, { ...base, acompanhar: async () => ({ verificados: 10, finalizados: 0, erros: 0 }) })).rodadas, 4);
+});
+
+test('pedido de aprovação avisa o celular uma vez por pedido, na conversa de origem; em YOLO não avisa', async () => {
+  const DB = makeD1(), vapid = await gerarVapid(), sess = await criarSessao(DB, 'tok-pedido');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/celular-do-dono');
+  await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {});
+  const agora = Date.now();
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'Papo', 1, 1)");
+  DB.raw.exec("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, run_id, criado, inicio) VALUES ('trab_x', 'conversa1', 'Publicar', 'p', 'rodando', 'run_x', 1, 1)");
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, pedido, modo) VALUES ('run_x', 'trab_x', ?, 'x', 'waiting_for_approval', 'p1', 'smart'), ('run_y', 'conversa1', ?, 'x', 'waiting_for_approval', 'p2', 'yolo')").run(agora - 9e6, agora);
+  const saidas = [], fetch = async (_u, i) => { saidas.push(JSON.parse(await decifrarAes128Gcm(i.body, sub))); return new Response(null, { status: 201 }); };
+  await processarPushPendentes(env, { now: agora + 1000, fetch }); await processarPushPendentes(env, { now: agora + 9000, fetch });
+  assert.deepEqual(saidas, [{ conversa: 'conversa1', titulo: 'Publicar', trabalho: { id: 'run_x', estado: 'aprovar' } }]);
+  DB.raw.exec("UPDATE hermes_runs SET pedido = 'p3' WHERE run_id = 'run_x'");
+  await processarPushPendentes(env, { now: agora + 17000, fetch });
+  assert.equal(saidas.length, 2);
 });

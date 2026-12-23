@@ -1,0 +1,5 @@
+name: minha-vida-permissao
+version: "1.0.0"
+description: "Faz valer no Hermes a permissão escolhida na conversa do app Minha Vida, para a Rami e para os agentes dela. Em YOLO a sessão roda sem pedir nada, até o dono desligar. Fora dele, apagar, publicar e mexer em lançamentos ou contas pede o OK do dono."
+provides_hooks:
+  - pre_tool_call

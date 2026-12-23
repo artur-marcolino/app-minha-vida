@@ -390,8 +390,15 @@ export async function processarPushPendentes(env, opts = {}) {
        WHERE status = 'completed'
          AND conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos)
          AND NOT (run_id LIKE 'run_rami_%' AND COALESCE(texto, '') LIKE '[[app]]%') -- a Rami contando um trabalho: já avisado abaixo
+         AND COALESCE(texto, '') NOT LIKE '[[app]] O agente "%'
        UNION ALL
-       SELECT 'trab_' || conv_id, pai, criado, fim, conv_id, estado, titulo
+       -- pedido de aprovação aberto: um aviso por pedido, na conversa de origem
+       SELECT 'ok_' || r.pedido, COALESCE(t.pai, r.conv_id), r.created, (CAST(strftime('%s', 'now') AS INTEGER) + 1) * 1000, r.run_id, 'aprovar', t.titulo
+       FROM hermes_runs r LEFT JOIN hermes_trabalhos t ON t.conv_id = r.conv_id
+       WHERE r.pedido IS NOT NULL AND r.fim IS NULL AND r.modo <> 'yolo'
+       UNION ALL
+       SELECT 'trab_' || conv_id || '_' || fim, pai, -- com a hora do fim: agente que continuou e terminou de novo avisa de novo
+         criado, fim, conv_id, estado, titulo
        FROM hermes_trabalhos
        WHERE estado IN ('pronto', 'falhou') AND aviso IS NOT NULL
      ) r

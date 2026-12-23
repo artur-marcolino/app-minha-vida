@@ -97,6 +97,7 @@ function aplicarResultado(c, m) {
   c.fim = m.timestamp ? Math.round(m.timestamp * 1000) : 0;
   if (falhou(o, texto)) c.erro = true;
   if (c.nome.endsWith('passar_ao_hermes') && o?.trabalho) { c.trabalho = { id: str(o.trabalho, 80), titulo: str(o.titulo, 80) }; return; }
+  if (c.nome === 'terminal' && /minha_vida\.py\S*\s+agente\s+criar\b/.test(c.comando || '')) { const t = objeto(lerJson(String(o?.output || '').trim())); if (t?.trabalho) { c.trabalho = { id: str(t.trabalho, 80), titulo: str(t.titulo, 80) }; return; } }
   if (c.nome === 'todo_list') { const t = tarefasDe(o); if (t) { c.tarefas = t; return; } }
   if (c.sub) {
     if (o?.delegation_id) c.sub.id = str(o.delegation_id, 80);

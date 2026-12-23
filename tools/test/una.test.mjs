@@ -1,0 +1,166 @@
+// Uma Rami só (RAMI_UNA): modo por conversa herdado, registro e controle dos agentes, modelos separados (SQLite de verdade).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { hermesRoute, agenteRoute, acompanharEstela, tocarFila } from '../../src/hermes.js';
+import { pedidoLegivel, fichaLimpa } from '../../src/una.js';
+import { limparMensagens } from '../../src/historico.js';
+
+const pasta = new URL('../../migrations/', import.meta.url);
+function banco() {
+  const db = new DatabaseSync(':memory:');
+  for (const f of readdirSync(pasta).filter(f => f.endsWith('.sql')).sort()) db.exec(readFileSync(new URL(f, pasta), 'utf8'));
+  const prepare = sql => { let a = []; const s = {
+    bind(...x) { a = x; return s; }, async first() { return db.prepare(sql).get(...a) ?? null; }, async all() { return { results: db.prepare(sql).all(...a) }; },
+    async run() { return { meta: { changes: Number(db.prepare(sql).run(...a).changes) } }; } }; return s; };
+  return { raw: db, prepare, async batch(l) { const o = []; for (const s of l) o.push(await s.run()); return o; } };
+}
+
+function cena(extra = {}) {
+  const DB = banco(), runs = new Map(), linhas = new Map(), feitas = [];
+  let n = 0, s = 0;
+  const fetch = async (u, o = {}) => {
+    const url = new URL(u), p = url.pathname, m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : null;
+    feitas.push({ m, p, b });
+    if (p.startsWith('/p/rami/')) return new Response('{}', { status: 404 });
+    if (p === '/api/sessions') return Response.json({ session: { id: 'api_agente_' + (++s) } }, { status: 201 });
+    if (/\/messages$/.test(p)) return Response.json({ data: linhas.get(p.split('/')[3]) || [] });
+    if (p === '/v1/runs') { const id = 'run_teste' + String(++n).padStart(4, '0'); runs.set(id, { run_id: id, session_id: b.session_id, status: 'running', execution_generation: 1, pending_controls: [], corpo: b, meio: [] }); return Response.json({ run_id: id, status: 'started' }); }
+    const x = p.match(/^\/v1\/runs\/([^/]+)(?:\/(\w+))?$/), r = x && runs.get(x[1]);
+    if (!r) return new Response('{}', { status: 404 });
+    if (!x[2]) return Response.json(r);
+    if (x[2] === 'steer') { if (r.status !== 'running') return new Response('{}', { status: 409 }); r.meio.push(b.input); }
+    if (x[2] === 'stop') r.status = 'cancelled';
+    if (x[2] === 'approval') { r.pending_controls = r.pending_controls.filter(c => c.prompt_id !== b.request_id); r.escolhas = [...(r.escolhas || []), b.choice]; r.status = 'running'; }
+    return Response.json({ ok: true });
+  };
+  const env = { DB, HERMES: { fetch }, HERMES_KEY: 'h', RAMI_KEY: 'r', RAMI_UNA: '1', AGENT_TOKEN: 'segredo', ...extra };
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'Uma', 1, 1), ('conversa2', 'Outra', 1, 1)");
+  const pedir = (rota, auth) => async (metodo, caminho, corpo) => {
+    const req = new Request('https://x' + caminho, { method: metodo, headers: auth, body: corpo ? JSON.stringify(corpo) : undefined });
+    const r = await rota(req, env, new URL(req.url)); return r.json();
+  };
+  const dono = pedir(hermesRoute, {}), rami = pedir(agenteRoute, { authorization: 'Bearer segredo' });
+  const criar = (titulo, conversa = 'conversa1') => rami('POST', '/api/agente/trabalhos', { conversa, titulo, objetivo: 'faça ' + titulo });
+  const linha = id => DB.raw.prepare('SELECT * FROM hermes_trabalhos WHERE conv_id = ?').get(id);
+  const pedirOk = (run, id = 'p1') => Object.assign(runs.get(run), { status: 'waiting_for_approval', pending_controls: [{ kind: 'approval', prompt_id: id, run_id: run, command: '<terminal> (plugin approval rule)', description: 'Apagar arquivo\nrm x', choices: ['once', 'deny'] }] });
+  return { env, DB, runs, linhas, feitas, dono, rami, criar, linha, pedirOk };
+}
+
+test('mensagem vai sempre para a Rami, no perfil principal, com ficha, agentes e a permissão da conversa', async () => {
+  const c = cena({ lerFicha: () => 'abertura antiga\n§\n# Perfil\n- Mora sozinho' });
+  const r = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi', para: 'hermes' });
+  assert.equal(r.com, 'rami');
+  const { corpo } = c.runs.get(r.run_id);
+  assert.equal(corpo.session_id, 'conversa1');
+  assert.equal(corpo.model, 'claude-sonnet-5-6[1m]');
+  assert.deepEqual(corpo.model_options, { reasoning: { effort: 'none' } });
+  assert.match(corpo.instructions, /Você é a Rami/);
+  assert.match(corpo.instructions, /Mora sozinho/);
+  assert.doesNotMatch(corpo.instructions, /abertura antiga/);
+  assert.match(corpo.instructions, /Inteligente/);
+  assert.match(corpo.instructions, /--conversa conversa1/);
+});
+
+test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; trocar o modelo de um não mexe no outro', async () => {
+  const c = cena(), a = await c.criar('Gráfico');
+  const run = c.runs.get(c.linha(a.trabalho).run_id);
+  assert.equal(run.session_id, a.trabalho);
+  assert.match(run.corpo.model, /^claude-opus-5-6/);
+  assert.equal(run.corpo.model_options.reasoning.effort, 'high');
+  assert.deepEqual([c.linha(a.trabalho).modelo, c.linha(a.trabalho).esforco], ['claude-opus-5-6', 'high']);
+  await c.dono('PUT', '/api/hermes/preferencias', { claude: { modelo: 'claude-sonnet-5-6', esforco: 'low' } });
+  const b = await c.criar('Outro'), rb = c.runs.get(c.linha(b.trabalho).run_id);
+  assert.match(rb.corpo.model, /sonnet-5-6/); assert.equal(rb.corpo.model_options.reasoning.effort, 'low');
+  const m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' });
+  assert.deepEqual(c.runs.get(m.run_id).corpo.model_options, { reasoning: { effort: 'none' } });
+});
+
+test('modo é da conversa: agente herda, a troca vale na hora e não vaza para outra conversa', async () => {
+  const c = cena(), a = await c.criar('A'), b = await c.criar('B', 'conversa2');
+  const ver = async s => (await c.rami('GET', '/api/agente/permissao?sessao=' + s)).modo;
+  assert.deepEqual([await ver('conversa1'), await ver(a.trabalho), await ver(b.trabalho), await ver('sessao_de_fora')], ['smart', 'smart', 'smart', null]);
+  // o agente já esperava o OK quando o dono ligou o YOLO
+  const ra = c.linha(a.trabalho).run_id, rb = c.linha(b.trabalho).run_id;
+  c.pedirOk(ra); c.pedirOk(rb);
+  await assert.rejects(c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'yolo' }), /confirmação/);
+  await c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'yolo', confirmarYolo: true });
+  assert.deepEqual(c.runs.get(ra).escolhas, ['once']);
+  assert.equal(c.runs.get(rb).escolhas, undefined);
+  assert.deepEqual([await ver(a.trabalho), await ver(b.trabalho)], ['yolo', 'smart']);
+  // não vence: execução de três dias atrás continua em YOLO
+  c.DB.raw.prepare('UPDATE hermes_runs SET created = ? WHERE run_id = ?').run(Date.now() - 3 * 864e5, ra);
+  c.pedirOk(ra, 'p2'); await acompanharEstela(c.env);
+  assert.deepEqual(c.runs.get(ra).escolhas, ['once', 'once']);
+  // desligou: o próximo pedido espera por ele
+  await c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'smart' });
+  c.pedirOk(ra, 'p3'); await acompanharEstela(c.env);
+  assert.deepEqual(c.runs.get(ra).escolhas, ['once', 'once']);
+  assert.equal(await ver(a.trabalho), 'smart');
+  await assert.rejects(c.dono('PUT', `/api/hermes/conversas/${a.trabalho}/modo`, { modo: 'yolo', confirmarYolo: true }), /segue a permissão/);
+});
+
+test('pedido de um agente aparece na conversa de origem, legível, e o dono responde de lá', async () => {
+  const c = cena(), a = await c.criar('A'), run = c.linha(a.trabalho).run_id;
+  c.pedirOk(run); await acompanharEstela(c.env);
+  assert.equal(c.DB.raw.prepare('SELECT pedido FROM hermes_runs WHERE run_id = ?').get(run).pedido, 'p1');
+  const { trabalhos: [t] } = await c.dono('GET', '/api/hermes/conversas/conversa1/trabalhos');
+  assert.deepEqual([t.aprovar, t.run, t.pedidos], [true, run, [{ id: 'p1', comando: 'rm x', motivo: 'Apagar arquivo' }]]);
+  await c.dono('POST', `/api/hermes/execucoes/${run}/aprovacao`, { request_id: 'p1', escolha: 'deny' });
+  assert.deepEqual(c.runs.get(run).escolhas, ['deny']);
+  await acompanharEstela(c.env);
+  assert.equal(c.DB.raw.prepare('SELECT pedido FROM hermes_runs WHERE run_id = ?').get(run).pedido, null);
+});
+
+test('registro do agente fica no banco e a Rami consulta, corrige e para', async () => {
+  const c = cena(), a = await c.criar('A'), id = a.trabalho, run = c.linha(id).run_id;
+  c.linhas.set(id, [{ id: 1, role: 'user', content: 'faça A', timestamp: 10 }, { id: 2, role: 'assistant', content: 'Vou ler.', timestamp: 11, tool_calls: [{ id: 'x', function: { name: 'read_file', arguments: '{"path":"/a/b.txt"}' } }] }]);
+  await acompanharEstela(c.env); // nenhuma tela aberta
+  assert.equal(JSON.parse(c.linha(id).etapa).previa, 'b.txt');
+  const { agente } = await c.rami('GET', '/api/agente/trabalhos/' + id);
+  assert.deepEqual([agente.pedido, agente.conversa, agente.modelo, agente.modo, agente.etapa.tool, agente.fala], ['faça A', { id: 'conversa1', titulo: 'Uma' }, 'Claude Opus 5.6', 'smart', 'read_file', 'Vou ler.']);
+  await c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, { texto: 'use azul' });
+  assert.deepEqual(c.runs.get(run).meio, ['use azul']);
+  await c.rami('POST', `/api/agente/trabalhos/${id}/parar`, {});
+  assert.equal(c.linha(id).estado, 'parado'); assert.equal(c.runs.get(run).status, 'cancelled');
+  // parado continua com a correção, na mesma sessão
+  await c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, { texto: 'pode seguir' });
+  const novo = c.runs.get(c.linha(id).run_id);
+  assert.deepEqual([c.linha(id).estado, novo.session_id, novo.corpo.input], ['rodando', id, 'pode seguir']);
+});
+
+test('computador reiniciado: o agente vira falha com o registro inteiro, avisa e pode continuar', async () => {
+  const c = cena(), a = await c.criar('A'), id = a.trabalho;
+  await acompanharEstela(c.env); c.runs.clear();
+  await tocarFila(c.env);
+  assert.equal(c.linha(id).estado, 'falhou'); assert.match(c.linha(id).resultado, /reiniciou/);
+  const noticia = [...c.runs.values()].find(r => r.session_id === 'conversa1');
+  assert.match(noticia.corpo.input, /^\[\[app\]\] O agente "A" falhou/);
+  await c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, { texto: 'continue' });
+  assert.equal(c.linha(id).estado, 'rodando');
+});
+
+test('até quatro agentes ao mesmo tempo; correção em quem está na fila entra no pedido', async () => {
+  const c = cena(), l = [];
+  for (const t of ['A', 'B', 'C', 'D', 'E']) l.push((await c.criar(t)).trabalho);
+  assert.deepEqual(l.map(id => c.linha(id).estado), ['rodando', 'rodando', 'rodando', 'rodando', 'fila']);
+  await c.rami('POST', `/api/agente/trabalhos/${l[4]}/corrigir`, { texto: 'só o resumo' });
+  assert.match(c.linha(l[4]).pedido, /faça E\n\nCorreção: só o resumo/);
+});
+
+test('peças: pedido do plugin legível, ficha sem a abertura antiga e cartão a partir do terminal', () => {
+  assert.deepEqual(pedidoLegivel('rm -rf x', 'perigoso'), { comando: 'rm -rf x', motivo: 'perigoso' });
+  assert.deepEqual(pedidoLegivel('<terminal> (plugin approval rule)', 'Publicar\na\nb'), { comando: 'a\nb', motivo: 'Publicar' });
+  assert.equal(fichaLimpa('sozinha'), '');
+  const [m] = limparMensagens([{ id: 1, role: 'assistant', content: '', timestamp: 1, tool_calls: [{ id: 't', function: { name: 'terminal', arguments: JSON.stringify({ command: "python3 ~/.hermes/hub/minha_vida.py agente criar --conversa c --titulo 'A'" }) } }] },
+    { id: 2, role: 'tool', tool_call_id: 't', timestamp: 2, content: JSON.stringify({ output: '{\n "ok": true,\n "trabalho": "api_9",\n "titulo": "A"\n}', exit_code: 0 }) }]);
+  assert.deepEqual(m.chamadas[0].trabalho, { id: 'api_9', titulo: 'A' });
+});
+
+test('sem a chave RAMI_UNA nada muda: rotas novas não existem e o modo segue por envio', async () => {
+  const c = cena({ RAMI_UNA: '' });
+  await assert.rejects(c.dono('GET', '/api/hermes/agentes'), /Rota desconhecida/);
+  const r = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi', modo: 'manual' });
+  assert.deepEqual([r.com, r.modo], ['hermes', 'manual']);
+});

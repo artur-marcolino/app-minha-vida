@@ -553,7 +553,7 @@ test('fila: computador desligado mantém o último estado conhecido', async () =
   assert.equal(ex[0].offline, true);
 });
 
-test('fakeDb: aprovação serializa claim concorrente com 409, libera no finally e execucoesAbertas rebaixa yolo expirado', async () => {
+test('fakeDb: aprovação serializa claim concorrente com 409, libera no finally e execucoesAbertas mantém o yolo antigo', async () => {
   const { go, DB, HERMES } = setup();
   await hashSessao(DB);
   const c = await (await go('/api/hermes/conversas', { method: 'POST', body: '{}' })).json();
@@ -591,12 +591,12 @@ test('fakeDb: aprovação serializa claim concorrente com 409, libera no finally
   assert.equal(DB.t.runs.get(run_id).escolha_claim, null);
   assert.equal(DB.t.runs.get(run_id).escolha_ate, null);
 
-  // YOLO expirado (> 2h) aparece como smart em /execucoes
+  // YOLO não vence: a execução antiga continua em yolo em /execucoes
   DB.t.runs.get(run_id).modo = 'yolo';
   DB.t.runs.get(run_id).created = Date.now() - (2 * 3600e3 + 60e3);
   const ex = (await (await go('/api/hermes/conversas/' + c.id + '/execucoes')).json()).execucoes;
   assert.equal(ex.length, 1);
-  assert.equal(ex[0].modo, 'smart');
+  assert.equal(ex[0].modo, 'yolo');
 });
 
 test('orientar: manda para a execução em andamento e avisa quando ela não aceita mais', async () => {

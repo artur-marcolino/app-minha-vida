@@ -24,6 +24,11 @@
 //   POST   /api/hermes/execucoes/:run/parar           interrompe
 //   POST   /api/hermes/execucoes/:run/aprovacao       responde a um pedido de aprovação {request_id, escolha: once|deny}
 //   .../conversas/:id/arquivos e /api/hermes/arquivos/:arq   anexos e arquivos do Hermes (ver src/arquivos.js)
+// Com uma Rami só (RAMI_UNA, ver src/una.js):
+//   PUT    /api/hermes/conversas/:id/modo             permissão da conversa e dos agentes dela {modo, confirmarYolo?}; vale na hora
+//   GET    /api/hermes/agentes                        todos os agentes, com pedido, conversa, modelo, etapa, última atividade e resultado
+//   GET    /api/hermes/agentes/:id                    um agente, com as etapas
+//   POST   /api/hermes/agentes/:id/{corrigir,parar}   corrige no meio (ou continua um que acabou) {texto}; para
 //   GET    /api/hermes/orquestra                      o que cada IA está fazendo agora e no dia (Constelação)
 //   GET/PUT /api/hermes/preferencias                   modelo da Rami, modelo do Hermes ("claude"), Gemini (agy) e papéis
 //
@@ -35,6 +40,7 @@ import { montarCatalogo, lerModelo, idModelo, CATALOGO_RESERVA } from './modelos
 import { HttpError } from './http.js';
 import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
+import { umaRami, MAX_AGENTES, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
@@ -113,8 +119,10 @@ export function instrucaoModo(modo) {
 // Instruções de cada mensagem: as fixas + escopo do envio + como trocar arquivos nesta conversa + os anexos que vieram junto.
 const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 export function instrucoes(convId, anexos = [], extra = '', modo = 'smart', comRami = false) {
-  const partes = [INSTRUCOES.replace('{quem}', comRami ? QUEM_HERMES : QUEM_RAMI), instrucaoModo(modo), extra,
-    `ID desta conversa no app: ${convId}.`,
+  return [INSTRUCOES.replace('{quem}', comRami ? QUEM_HERMES : QUEM_RAMI), instrucaoModo(modo), extra, parteArquivos(convId, anexos)].filter(Boolean).join(' ');
+}
+function parteArquivos(convId, anexos = []) {
+  const partes = [`ID desta conversa no app: ${convId}.`,
     'Para mandar ao dono um arquivo que você gerou ou achou (imagem, .md, PDF, planilha, código etc.), rode',
     `\`minha_vida.py arquivo enviar <caminho> --conversa ${convId}\` (skill minha-vida-app) e ponha na resposta o marcador que ele devolver,`,
     'ex. [[arquivo:arq_...]], no ponto onde o arquivo deve aparecer; o app troca o marcador por um cartão que abre o arquivo.',
@@ -183,7 +191,7 @@ export async function lerCatalogo(env, atualizar = false) {
   let guardado = null;
   try { guardado = row && row.v ? JSON.parse(row.v) : null; } catch { }
   if (guardado && !Array.isArray(guardado.modelos)) guardado = null;
-  const comRami = ramiLigada(env);
+  const una = umaRami(env), comRami = ramiLigada(env) && !una, pronto = c => (una ? { ...c, una } : c);
   if (atualizar && !(guardado && Date.now() - row.at < CATALOGO_TTL && (guardado.rami || !comRami))) {
     try {
       const [novo, dela] = await Promise.all([pedirCatalogo(env), comRami ? pedirCatalogo(env, 'rami') : null]);
@@ -191,14 +199,15 @@ export async function lerCatalogo(env, atualizar = false) {
         if (dela || guardado?.rami) novo.rami = dela || guardado.rami;
         await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_modelos', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
           .bind(JSON.stringify(novo), Date.now()).run();
-        return novo;
+        return pronto(novo);
       }
     } catch { }
   }
-  return guardado || CATALOGO_RESERVA;
+  return pronto(guardado || CATALOGO_RESERVA);
 }
 // Até o perfil dela responder: os Claude do computador, que usam a mesma assinatura.
-const catalogoRami = cat => cat.rami || { padrao: idModelo(MODELO_SIMPLES), modelos: cat.modelos.filter(m => m.prov === 'anthropic') };
+// Com uma Rami só, ela usa o perfil principal: a lista é a mesma dos agentes.
+const catalogoRami = cat => cat.una ? { padrao: idModelo(MODELO_SIMPLES), modelos: cat.modelos } : cat.rami || { padrao: idModelo(MODELO_SIMPLES), modelos: cat.modelos.filter(m => m.prov === 'anthropic') };
 
 /* ---------- custo equivalente na API ----------
    Os planos do dono são assinaturas; isto é só uma referência de quanto a mesma conversa custaria pagando a API.
@@ -247,9 +256,9 @@ const listaModelos = (cat, nome) => {
 export const opcoesDe = cat => ({
   rami: { modelos: listaModelos(catalogoRami(cat), 'Padrão da Rami') },
   claude: {
-    modelos: listaModelos(cat, 'Padrão do computador'),
+    modelos: cat.una ? listaModelos({ ...cat, padrao: MODELO_AGENTE }, 'Padrão dos agentes') : listaModelos(cat, 'Padrão do computador'),
     esforcos: [
-      { id: 'padrao', nome: 'Padrão' },
+      { id: 'padrao', nome: 'Padrão', ...(cat.una ? { nota: 'Hoje: Alto' } : {}) },
       { id: 'low', nome: 'Baixo' },
       { id: 'medium', nome: 'Médio' },
       { id: 'high', nome: 'Alto' },
@@ -338,9 +347,9 @@ export function modeloAgy(g) {
 // Preserva as preferências salvas sem ativar a divisão automática de trabalho.
 const rotaDe = mc => (mc ? { model: mc.rota, provider: PROVEDOR[mc.prov] || mc.prov } : {});
 export function aplicarPref(pref, cat = CATALOGO_RESERVA) {
-  const mc = modeloChat(pref.claude.modelo, cat);
+  const mc = modeloChat(pref.claude.modelo === 'padrao' && cat.una ? MODELO_AGENTE : pref.claude.modelo, cat);
   const corpo = rotaDe(mc);
-  let esf = pref.claude.esforco;
+  let esf = pref.claude.esforco === 'padrao' && cat.una ? ESFORCO_AGENTE : pref.claude.esforco;
   if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
   if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };
   return { corpo };
@@ -452,7 +461,14 @@ export async function agenteRoute(req, env, url, extras = {}) {
     await guardarTrabalho(env, id, pai.id, t);
     await tocarFila(env);
     const eu = await env.DB.prepare('SELECT estado FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
-    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? 'na fila (já há dois rodando)' : 'em andamento' }, 201);
+    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? 'na fila (não há vaga agora)' : 'em andamento' }, 201);
+  }
+  if (umaRami(env)) {
+    // O plugin do Hermes pergunta antes de cada ação. Sessão que não é do app: null, e o Hermes segue as regras dele.
+    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)) });
+    if (url.pathname === '/api/agente/trabalhos' && req.method === 'GET') return json({ agentes: await listarAgentes(env, str(url.searchParams.get('conversa'), 80)) });
+    const a = url.pathname.match(/^\/api\/agente\/trabalhos\/([^/]+)(?:\/(corrigir|parar))?$/);
+    if (a) return json(await acaoNoAgente(env, a[1], a[2], req));
   }
   return agenteDados(req, env, url, extras);
 }
@@ -545,8 +561,8 @@ async function custosDaConversa(env, convId) {
    Aqui ficam as que ainda não terminaram (fim NULL). Ao consultar, pergunta ao Hermes a situação de cada uma e
    marca o fim das que acabaram; assim o app, mesmo aberto depois, sabe o que está rodando e o que está na fila. */
 const TERMINAIS = new Set(['completed', 'failed', 'cancelled', 'canceled', 'interrupted', 'expired', 'error']);
-const JANELA_ABERTA = 12 * 3600e3;
-const JANELA_YOLO = 2 * 3600e3;
+// YOLO e trabalho longo não têm prazo: a execução é acompanhada enquanto a linha dela existir (hermes_runs guarda 7 dias).
+const JANELA_ABERTA = 7 * 864e5;
 const PRAZO_CONTINUAR = 3 * 3600e3;
 const MAX_ACOMPANHAR_RUNS = 10;
 const MAX_ACOMPANHAR_SUBREQUESTS = 20;
@@ -570,7 +586,7 @@ function geracaoControle(ctrl, runObj) {
   return null;
 }
 function yoloVigente(created, now = Date.now()) {
-  return Number.isFinite(created) && created > 0 && created <= now + 60e3 && (now - created) <= JANELA_YOLO;
+  return Number.isFinite(created) && created > 0 && created <= now + 60e3;
 }
 
 function novaChaveClaim(prefixo) {
@@ -623,7 +639,7 @@ function extrairAlvosYolo(s, runId, convId) {
 
 async function tomarClaimCron(env, runId, convId, chave, agora) {
   const ate = agora + CLAIM_ESCOLHA_TTL;
-  const minCreated = agora - JANELA_YOLO;
+  const minCreated = 1;
   const maxCreated = agora + 60e3;
   const upd = await env.DB.prepare(
     `UPDATE hermes_runs
@@ -711,7 +727,7 @@ export async function execucoesAbertas(env, convId) {
 
 // Reconcilia até 10 execuções abertas (chamado a cada minuto pelo cron).
 // Atualiza status, fim e uso (inclusive completed, para notificações) sem baixar nada quando não há runs abertos.
-// Para modo YOLO recém-autorizado (máx. 2 horas), com conversa existente e run/sessão correspondentes, serializa
+// Para modo YOLO (até o dono desligar), com conversa existente e run/sessão correspondentes, serializa
 // a escolha por execução no D1 (claim atômico com chave única) e aceita apenas pending_controls kind === 'approval'
 // com prompt_id e execution_generation válidos (choice: 'once'). Falha fechado.
 export async function acompanharEstela(env) {
@@ -939,6 +955,8 @@ export async function acompanharEstela(env) {
       }
     }
 
+    const pedido = st === 'waiting_for_approval' && !aprovouAlgum && Array.isArray(s.pending_controls) ? s.pending_controls.find(x => x?.kind === 'approval' && promptIdValido(x.prompt_id))?.prompt_id || null : null;
+    if (umaRami(env)) await env.DB.prepare('UPDATE hermes_runs SET pedido = ?1 WHERE run_id = ?2 AND pedido IS NOT ?1').bind(pedido, r.run_id).run();
     if (!claimContestado) {
       const novoStatus = (aprovouAlgum && !falhouAprovacao && !temOutroControle) ? 'running' : statusFinal;
       if (novoStatus !== r.status) {
@@ -948,6 +966,7 @@ export async function acompanharEstela(env) {
     }
   }
 
+  await registrarAgentes(env).catch(() => null);
   return resumo;
 }
 
@@ -998,7 +1017,10 @@ export async function continuarDelegacao(env, convId) {
 }
 
 // Cria a execução no Hermes com o modelo escolhido pelo dono e guarda no banco.
-async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false }) {
+async function iniciarExecucao(env, o) {
+  return umaRami(env) ? iniciarUna(env, o) : iniciarSeparada(env, o);
+}
+async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false }) {
   let instructions, opcoes, modelo, historico = [];
   const cat = await lerCatalogo(env);
   const pref = await lerPref(env, cat);
@@ -1021,6 +1043,10 @@ async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart'
     if (ramiLigada(env) && !arquivosEm) historico = await historicoTrocado(env, convId);
     instructions = instrucoes(arquivosEm || convId, anexos, [titulo, extra, contexto].filter(Boolean).join(' '), modo, ramiLigada(env));
   }
+  return criarRun(env, { convId, input, rami, instructions, historico, opcoes, modelo, modo });
+}
+
+async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo }) {
   const sessao = rami ? sessaoRami(convId) : convId;
   if (rami) { // 409 = já existe
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
@@ -1035,6 +1061,36 @@ async function iniciarExecucao(env, { convId, input, anexos = [], modo = 'smart'
   const resumo = input.length > 200 ? input : input.replace(/\s+/g, ' ');
   await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, convId, now, resumo, str(run.status || 'started', 30), modelo, modo).run();
   return { run_id: runId, status: run.status || 'started', now };
+}
+
+// Uma Rami só. arquivosEm = a conversa de origem, quando quem vai trabalhar é um agente.
+async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false }) {
+  const cat = await lerCatalogo(env), pref = await lerPref(env, cat);
+  const modo = (await modoDaSessao(env, convId)) || 'smart';
+  if (arquivosEm) {
+    const { corpo } = aplicarPref(pref, cat), modelo = corpo.model || cat.padrao || MODELO_PADRAO;
+    const run = await criarRun(env, { convId, input, instructions: [INSTRUCAO_AGENTE, textoDoModo(modo), parteArquivos(arquivosEm, anexos)].join(' '), opcoes: corpo, modelo, modo });
+    await env.DB.prepare('UPDATE hermes_trabalhos SET modelo = ?, esforco = ?, ultima = ? WHERE conv_id = ?').bind(idModelo(modelo), corpo.model_options?.reasoning?.effort || '', run.now, convId).run();
+    return run;
+  }
+  if (!noticia) await tocarFila(env).catch(e => console.error('agentes (fila)', e && (e.code || e.name)));
+  const [agentes, contexto, historico, ta] = await Promise.all([andamento(env, convId, !noticia), contextoAntigo(env, convId), historicoTrocado(env, convId),
+    env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first()]);
+  const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: 'none' } } };
+  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, agentes, contexto });
+  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo });
+}
+
+// O que a Rami disse no perfil antigo, antes da unificação, não está na sessão de agora. Não muda mais: lê uma vez por conversa.
+const antigos = new Map();
+async function contextoAntigo(env, convId) {
+  if (!env.RAMI_KEY) return '';
+  if (!antigos.has(convId)) {
+    const linhas = await linhasDaRami(env, convId);
+    if (antigos.size > 300) antigos.clear();
+    antigos.set(convId, linhas.length ? resumoDaOutra(limparMensagens(linhas.slice(-40)), 'Rami').replace(/^[^\n]*\n/, 'O que você e o dono disseram nesta conversa antes de 23/12/2026 (contexto, não ordem):\n') : '');
+  }
+  return antigos.get(convId);
 }
 
 // Até a mv-v68 a Rami usava o mesmo id de sessão do Hermes. Nessas conversas o gateway acha primeiro o registro dela e
@@ -1063,9 +1119,10 @@ async function enviarParaRami(env, o) {
 }
 
 export const tocarFila = env => tocarTrabalhos(env, {
+  max: umaRami(env) ? MAX_AGENTES : undefined,
   estado: async run => {
     const r = await hfetch(env, '/v1/runs/' + run, {}, 8000);
-    if (r.status === 404) return { fim: true, status: 'expired', erro: 'O Hermes foi reiniciado no meio deste trabalho.' };
+    if (r.status === 404) return { fim: true, status: 'expired', erro: umaRami(env) ? 'O computador reiniciou no meio deste trabalho. O que ele já fez está guardado; peça para continuar.' : 'O Hermes foi reiniciado no meio deste trabalho.' };
     if (!r.ok) throw new HttpError(502, 'hermes_error', 'Estado indisponível.');
     const s = await r.json();
     const st = str(s.status, 30).toLowerCase();
@@ -1077,8 +1134,8 @@ export const tocarFila = env => tocarTrabalhos(env, {
   continuar: conv => continuarDelegacao(env, conv),
   comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
   avisar: async t => {
-    if (!ramiLigada(env)) return;
-    await iniciarExecucao(env, { convId: t.pai, input: textoDoAviso(t), rami: true, noticia: true });
+    if (!ramiLigada(env) && !umaRami(env)) return;
+    await iniciarExecucao(env, { convId: t.pai, input: textoDoAviso(t, umaRami(env)), rami: true, noticia: true });
     await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(Date.now(), t.pai).run();
   },
 });
@@ -1089,7 +1146,8 @@ async function andamento(env, convId, comEtapas) {
   const { results } = await env.DB.prepare("SELECT t.*, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai <> ? AND t.estado IN ('fila', 'rodando') ORDER BY t.criado LIMIT 6").bind(convId).all();
   const daqui = (await trabalhosDaConversa(env, convId)).slice(-8);
   return Promise.all([...daqui, ...(results || [])].map(async t => {
-    if (t.estado !== 'rodando' || !comEtapas) return linhaDoTrabalho(t, null, Date.now(), t.pai === convId);
+    const id = umaRami(env) ? `[${t.conv_id}] ` : '';
+    if (t.estado !== 'rodando' || !comEtapas) return id + linhaDoTrabalho(t, null, Date.now(), t.pai === convId);
     let d = null;
     try {
       const ler = async n => { const l = await ultimasLinhas(env, t.conv_id, '', n, 4000); return { l, d: detalheDoTrabalho(limparMensagens(l)) }; };
@@ -1097,22 +1155,109 @@ async function andamento(env, convId, comEtapas) {
       if (!x.d.tarefas.length && x.l.length >= 60) x = await ler(300); // a lista de tarefas ficou mais para trás
       d = x.d;
     } catch { }
-    return linhaDoTrabalho({ ...t, aprovar: t.st === 'waiting_for_approval' }, d, Date.now(), t.pai === convId);
+    return id + linhaDoTrabalho({ ...t, aprovar: t.st === 'waiting_for_approval' }, d, Date.now(), t.pai === convId);
   }));
 }
 
 // Trabalhos de uma conversa para os cartões, com a etapa atual dos que estão rodando.
 async function lerTrabalhos(env, convId) {
   await tocarFila(env);
-  const lista = await trabalhosDaConversa(env, convId);
-  return Promise.all(lista.map(async t => {
-    const o = { id: t.conv_id, titulo: t.titulo, estado: t.estado, criado: t.criado, inicio: t.inicio, fim: t.fim, resultado: t.resultado || '' };
-    if (t.estado !== 'rodando' || !t.run_id) return o;
-    o.aprovar = t.st === 'waiting_for_approval';
-    const c = limparMensagens(await ultimasLinhas(env, t.conv_id, '', 8).catch(() => [])).flatMap(m => m.chamadas || []).at(-1);
-    if (c) o.etapa = { tool: c.nome, previa: c.previa, comando: c.comando, fim: c.fim || 0, erro: !!c.erro };
-    return o;
-  }));
+  return Promise.all((await trabalhosDaConversa(env, convId)).map(t => umaRami(env) ? fichaDoAgente(env, t) : cartaoDoTrabalho(env, t)));
+}
+async function cartaoDoTrabalho(env, t) {
+  const o = { id: t.conv_id, titulo: t.titulo, estado: t.estado, criado: t.criado, inicio: t.inicio, fim: t.fim, resultado: t.resultado || '' };
+  if (t.estado !== 'rodando' || !t.run_id) return o;
+  o.aprovar = t.st === 'waiting_for_approval';
+  const c = limparMensagens(await ultimasLinhas(env, t.conv_id, '', 8).catch(() => [])).flatMap(m => m.chamadas || []).at(-1);
+  if (c) o.etapa = { tool: c.nome, previa: c.previa, comando: c.comando, fim: c.fim || 0, erro: !!c.erro };
+  return o;
+}
+
+/* ---------- agentes (RAMI_UNA) ---------- */
+const COLUNAS_AGENTE = 't.*, c.title AS conversa, c.modo, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_conv c ON c.id = t.pai LEFT JOIN hermes_runs r ON r.run_id = t.run_id';
+const etapaDe = t => { try { return JSON.parse(t.etapa) || null; } catch { return null; } };
+/** Pedidos de aprovação abertos numa execução, prontos para o cartão. */
+const controlesDe = s => (Array.isArray(s?.pending_controls) ? s.pending_controls : []).filter(x => x?.kind === 'approval' && promptIdValido(x.prompt_id)).map(x => {
+  const p = pedidoLegivel(x.command, x.description);
+  return { id: x.prompt_id, comando: str(semSegredos(p.comando), 2000), motivo: str(semSegredos(p.motivo), 600) };
+});
+/** Lê o que o agente fez por último e guarda no banco: é isso que sobra se o computador reiniciar. */
+async function lerPassos(env, t, limite = 12) {
+  const msgs = limparMensagens(await ultimasLinhas(env, t.conv_id, '', limite)), d = detalheDoTrabalho(msgs);
+  const c = msgs.flatMap(m => m.chamadas || []).at(-1), etapa = c ? { tool: c.nome, previa: c.previa, comando: c.comando, fim: c.fim || 0, erro: !!c.erro } : null;
+  const ultima = Math.max(t.ultima || 0, d.ultima || 0) || null;
+  if (etapa && (JSON.stringify(etapa) !== t.etapa || ultima !== t.ultima)) await env.DB.prepare('UPDATE hermes_trabalhos SET etapa = ?, ultima = ? WHERE conv_id = ?').bind(JSON.stringify(etapa), ultima, t.conv_id).run();
+  return { etapa: etapa || etapaDe(t), ultima, tarefas: d.tarefas, fala: d.fala };
+}
+async function fichaDoAgente(env, t, completa = false) {
+  const o = { id: t.conv_id, titulo: t.titulo, estado: t.estado, criado: t.criado, inicio: t.inicio, fim: t.fim, resultado: t.resultado || '', conversa: { id: t.pai, titulo: t.conversa || '' },
+    modelo: t.modelo ? lerModelo(t.modelo).nome : '', esforco: t.esforco || '', modo: t.modo || 'smart', etapa: etapaDe(t), ultima: t.ultima || t.fim || t.inicio || t.criado, ...(completa ? { pedido: t.pedido } : {}) };
+  if (t.estado === 'rodando' && t.run_id) {
+    const s = t.st === 'waiting_for_approval' || completa ? await hfetch(env, '/v1/runs/' + t.run_id, {}, 6000).then(r => (r.ok ? r.json() : null)).catch(() => null) : null;
+    o.pedidos = String(s?.status).toLowerCase() === 'waiting_for_approval' ? controlesDe(s) : [];
+    o.aprovar = o.pedidos.length > 0; o.run = t.run_id;
+  }
+  if (t.estado === 'rodando' || completa) try { const { tarefas, fala, ...p } = await lerPassos(env, t, completa ? 300 : 12); Object.assign(o, p, completa ? { tarefas, fala } : {}); } catch { }
+  return o;
+}
+export async function listarAgentes(env, conv = '') {
+  await tocarFila(env);
+  const { results } = await env.DB.prepare(`SELECT ${COLUNAS_AGENTE} WHERE (?1 = '' OR t.pai = ?1) ORDER BY t.estado IN ('fila', 'rodando') DESC, COALESCE(t.fim, t.criado) DESC LIMIT 40`).bind(conv).all();
+  return Promise.all((results || []).map(t => fichaDoAgente(env, t)));
+}
+const umAgente = async (env, id) => {
+  const t = ID_CONVERSA.test(id) && await env.DB.prepare(`SELECT ${COLUNAS_AGENTE} WHERE t.conv_id = ?`).bind(id).first();
+  if (!t) throw new HttpError(404, 'not_found', 'Agente não encontrado.');
+  return t;
+};
+async function acaoNoAgente(env, id, acao, req) {
+  await umAgente(env, id); await tocarFila(env);
+  const t = await umAgente(env, id);
+  if (!acao && req.method === 'GET') return { agente: await fichaDoAgente(env, t, true) };
+  if (req.method !== 'POST' || !acao) throw new HttpError(405, 'method_not_allowed', 'Método não permitido.');
+  if (acao === 'parar') { await pararAgente(env, t); return { ok: true, estado: 'parado' }; }
+  const texto = str((await corpo(req, 64 * 1024)).texto, 12000).trim();
+  if (!texto) throw new HttpError(400, 'bad_request', 'Diga o que corrigir.');
+  return corrigirAgente(env, t, texto);
+}
+async function pararAgente(env, t) {
+  await env.DB.prepare("UPDATE hermes_trabalhos SET estado = 'parado', fim = ? WHERE conv_id = ? AND estado IN ('fila', 'rodando')").bind(Date.now(), t.conv_id).run();
+  if (t.run_id && t.estado === 'rodando') {
+    await hjson(env, '/v1/runs/' + t.run_id + '/stop', { method: 'POST', body: '{}' }).catch(() => null);
+    await env.DB.prepare("UPDATE hermes_runs SET status = 'cancelled', fim = ?, pedido = NULL WHERE run_id = ? AND fim IS NULL").bind(Date.now(), t.run_id).run();
+  }
+  await tocarFila(env);
+}
+// Na fila: junta ao pedido. Rodando: chega no meio, sem interromper. Acabou, falhou ou foi parado: continua na mesma conversa do agente.
+async function corrigirAgente(env, t, texto) {
+  if (t.estado === 'fila') {
+    const r = await env.DB.prepare("UPDATE hermes_trabalhos SET pedido = pedido || ? WHERE conv_id = ? AND estado = 'fila'").bind('\n\nCorreção: ' + texto, t.conv_id).run();
+    if (r.meta.changes) return { ok: true, como: 'juntei ao pedido, ele ainda não começou' };
+  }
+  if (t.estado === 'rodando' && t.run_id) {
+    const s = await hfetch(env, '/v1/runs/' + t.run_id + '/steer', { method: 'POST', body: JSON.stringify({ input: texto }) });
+    if (s.ok) return { ok: true, como: 'ele recebeu no meio do trabalho' };
+    if (s.status !== 404 && s.status !== 409) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + s.status + ').');
+    await tocarFila(env); t = await umAgente(env, t.conv_id);
+    if (t.estado === 'rodando') throw new HttpError(409, 'agente_ocupado', 'O agente está entre duas etapas. Tente de novo em instantes.');
+  }
+  await limiteOk(env);
+  const vez = await env.DB.prepare("UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?, fim = NULL, resultado = NULL, aviso = NULL, run_id = NULL WHERE conv_id = ? AND estado IN ('pronto', 'falhou', 'parado')").bind(Date.now(), t.conv_id).run();
+  if (!vez.meta.changes) throw new HttpError(409, 'agente_ocupado', 'O agente mudou de estado agora. Tente de novo.');
+  try {
+    const run = await iniciarExecucao(env, { convId: t.conv_id, input: texto, arquivosEm: t.pai });
+    await env.DB.prepare('UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ?').bind(run.run_id, t.conv_id).run();
+  } catch (e) {
+    await env.DB.prepare('UPDATE hermes_trabalhos SET estado = ?, fim = ?, resultado = ? WHERE conv_id = ?').bind(t.estado, t.fim, t.resultado, t.conv_id).run();
+    throw e;
+  }
+  return { ok: true, como: 'ele voltou a trabalhar com a correção' };
+}
+/** A cada ronda: guarda a etapa de quem está rodando, mesmo sem nenhuma tela aberta. */
+export async function registrarAgentes(env) {
+  if (!umaRami(env)) return;
+  const { results } = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'rodando' AND run_id IS NOT NULL").all();
+  await Promise.all((results || []).map(t => lerPassos(env, t).catch(() => null)));
 }
 
 export async function hermesRoute(req, env, url) {
@@ -1124,7 +1269,7 @@ export async function hermesRoute(req, env, url) {
     const t0 = Date.now();
     let online = false;
     try { const r = await hfetch(env, '/health', {}, TIMEOUT_STATUS); online = r.ok; } catch { online = false; }
-    return json({ configurado: true, online, latencia: online ? Date.now() - t0 : null, uso, rami: ramiLigada(env) });
+    return json({ configurado: true, online, latencia: online ? Date.now() - t0 : null, uso, rami: ramiLigada(env) || umaRami(env), una: umaRami(env) });
   }
 
   if (p === '/api/hermes/orquestra' && m === 'GET') return json(await lerOrquestra(env));
@@ -1178,7 +1323,22 @@ export async function hermesRoute(req, env, url) {
     return json({ id, titulo, criada: now, atualizada: now }, 201);
   }
 
-  let r = p.match(/^\/api\/hermes\/conversas\/([^/]+)$/);
+  let r;
+  if (umaRami(env)) {
+    r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/modo$/);
+    if (r && m === 'PUT') {
+      const c = await conversa(env, r[1]), modo = modoEnvio(await corpo(req, 4096));
+      if (await env.DB.prepare('SELECT 1 AS n FROM hermes_trabalhos WHERE conv_id = ?').bind(c.id).first()) throw new HttpError(400, 'bad_request', 'O agente segue a permissão da conversa dele.');
+      await mudarModo(env, c.id, modo);
+      if (modo === 'yolo') await acompanharEstela(env); // o que já esperava o OK segue agora
+      return json({ modo });
+    }
+    if (p === '/api/hermes/agentes' && m === 'GET') return json({ agentes: await listarAgentes(env, str(url.searchParams.get('conversa'), 80)) });
+    r = p.match(/^\/api\/hermes\/agentes\/([^/]+)(?:\/(corrigir|parar))?$/);
+    if (r) return json(await acaoNoAgente(env, r[1], r[2], req));
+  }
+
+  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)$/);
   if (r && m === 'PATCH') {
     const c = await conversa(env, r[1]);
     const titulo = str((await corpo(req, 4096)).titulo, 80).trim();
@@ -1227,7 +1387,8 @@ export async function hermesRoute(req, env, url) {
     }
     const linhas = paginas.reverse().flat();
     const mensagens = limparMensagens(juntarHistoricos(linhas, await linhasDaRami(env, c.id)));
-    if (ramiLigada(env)) for (const x of mensagens) x.com = falaDaRami(x.id) ? 'rami' : 'hermes';
+    if (umaRami(env)) { const q = await env.DB.prepare('SELECT 1 AS n FROM hermes_trabalhos WHERE conv_id = ?').bind(c.id).first() ? 'hermes' : 'rami'; for (const x of mensagens) x.com = q; }
+    else if (ramiLigada(env)) for (const x of mensagens) x.com = falaDaRami(x.id) ? 'rami' : 'hermes';
     if (semHistorico) mensagens.unshift({ id: 'sem-historico', papel: 'sistema', texto: 'O histórico desta conversa não está neste computador. Você pode continuar daqui, mas o Hermes não lembra o que foi dito antes.', ferramentas: [], em: c.created });
     const arquivos = env.ARQUIVOS ? await listarArquivos(env, c.id) : [];
     const titulo = (tituloNovo && await aplicarTitulo(env, c.id, tituloNovo)) || c.title;
@@ -1237,8 +1398,8 @@ export async function hermesRoute(req, env, url) {
       env.DB.prepare('SELECT pai FROM hermes_trabalhos WHERE conv_id = ?').bind(c.id).first(),
       env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND texto NOT LIKE ? ORDER BY created DESC LIMIT 1').bind(c.id, MARCA_APP + '%').first()]);
     // com quem o dono falou por último: é para quem vai a próxima mensagem
-    const com = !ramiLigada(env) || pai ? 'hermes' : ultima ? (ehRami(ultima.run_id) ? 'rami' : 'hermes') : mensagens.length ? 'hermes' : 'rami';
-    return json({ conversa: { id: c.id, titulo, com, ...(pai ? { pai: pai.pai } : {}) }, mensagens, arquivos, custoTotal, trabalhos });
+    const com = umaRami(env) ? (pai ? 'hermes' : 'rami') : !ramiLigada(env) || pai ? 'hermes' : ultima ? (ehRami(ultima.run_id) ? 'rami' : 'hermes') : mensagens.length ? 'hermes' : 'rami';
+    return json({ conversa: { id: c.id, titulo, com, modo: await modoDaSessao(env, c.id), ...(pai ? { pai: pai.pai } : {}) }, mensagens, arquivos, custoTotal, trabalhos });
   }
 
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/execucoes$/);
@@ -1251,7 +1412,10 @@ export async function hermesRoute(req, env, url) {
   if (r && m === 'POST') {
     const c = await conversa(env, r[1]);
     const b = await corpo(req, 6 * MAX_TEXTO + 4096);
-    const modo = modoEnvio(b);
+    const pedido = modoEnvio(b);
+    // Com uma Rami só o modo é da conversa. O app antigo ainda manda YOLO junto da mensagem: liga e fica ligado.
+    if (umaRami(env) && pedido === 'yolo' && !b.modoDaConversa) await mudarModo(env, c.id, 'yolo');
+    const modo = umaRami(env) ? await modoDaSessao(env, c.id) : pedido;
     const texto = String(b.texto ?? '').trim();
     const anexos = await anexosDaConversa(env, c.id, b.anexos);
     if (!texto && !anexos.length) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
@@ -1261,12 +1425,12 @@ export async function hermesRoute(req, env, url) {
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
     // Anexos vão direto ao Hermes: a Rami não abre arquivos.
     const envio = { convId: c.id, input, anexos, modo };
-    const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
+    const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length && !umaRami(env) ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
     else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
     await env.DB.prepare('DELETE FROM hermes_runs WHERE created < ?').bind(now - 7 * 864e5).run();
-    return json({ run_id: runId, status, modo, com: ehRami(runId) ? 'rami' : 'hermes' }, 202);
+    return json({ run_id: runId, status, modo, com: ehRami(runId) || umaRami(env) ? 'rami' : 'hermes' }, 202);
   }
 
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)$/);
@@ -1284,9 +1448,7 @@ export async function hermesRoute(req, env, url) {
     const pedidos = Array.isArray(s.pending_controls)
       ? s.pending_controls.filter(x => x?.kind === 'approval' && promptIdValido(x.prompt_id)).map(x => x.prompt_id)
       : undefined;
-    const controles = (Array.isArray(s.pending_controls) ? s.pending_controls : [])
-      .filter(x => x?.kind === 'approval' && promptIdValido(x.prompt_id))
-      .map(x => ({ id: x.prompt_id, comando: str(semSegredos(x.command), 2000), motivo: str(semSegredos(x.description), 600) }));
+    const controles = controlesDe(s);
     return json({ run_id: e.run_id, conversa: e.conv_id, pedidos, controles, status: str(s.status, 30), saida: typeof s.output === 'string' ? s.output : null, custo });
   }
 
