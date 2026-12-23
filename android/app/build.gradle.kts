@@ -49,6 +49,10 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
+// Dados e arte do ZZZ: os mesmos do app web, copiados para dentro do APK.
+val copiarZzz = tasks.register<Sync>("copiarZzz") { from(rootProject.file("../public/zzz")); into(layout.projectDirectory.dir("src/main/assets/zzz")) }
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copiarZzz) }
+
 dependencies {
     implementation(project(":nucleo"))
     implementation(platform(libs.compose.bom))
