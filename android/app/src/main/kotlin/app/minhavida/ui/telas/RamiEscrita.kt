@@ -84,11 +84,15 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     Spacer(Modifier.weight(1f))
                     Botao("Concluir", { cs.gravador.parar() }, tipo = Tipo.RAMI, icone = Icone.check)
                 } else {
-                    Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    Botao(null, { anexar = true }, icone = Icone.plus, descricao = "Anexar arquivo")
-                    val quem = if (c.voz == RAMI) "Rami" else if (cs.una) "Agente" else "Hermes"; val m = nomeCurto(cs, c.voz)
-                    Botao(if (cs.una && c.pai == null) m.ifEmpty { quem } else quem + if (m.isEmpty()) "" else " · $m", { modelo = true; }, Modifier.weight(1f, false), descricao = "Quem responde: $quem. Modelo: ${m.ifEmpty { "padrão" }}")
-                    Botao(null, { permissao = true }, icone = if (c.permissao == Permissao.YOLO || run?.yolo == true) Icone.bolt else Icone.lock, tipo = if (c.permissao == Permissao.YOLO || run?.yolo == true) Tipo.PERIGO else if (c.permissao == Permissao.PERGUNTAR) Tipo.PRINCIPAL else Tipo.NORMAL, descricao = "Permissão: ${if (run?.yolo == true) "YOLO em uso" else c.permissao.nome}")
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val porExtenso = cs.una && maxWidth >= 270.dp // num celular estreito, com texto escrito, sobra o cadeado
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Botao(null, { anexar = true }, icone = Icone.plus, descricao = "Anexar arquivo")
+                            val quem = if (c.voz == RAMI) "Rami" else if (cs.una) "Agente" else "Hermes"; val m = nomeCurto(cs, c.voz)
+                            Botao(if (cs.una && c.pai == null) m.ifEmpty { quem }.uppercase(PT) else quem + if (m.isEmpty()) "" else " · $m", { modelo = true }, Modifier.weight(1f, false), descricao = "Quem responde: $quem. Modelo: ${m.ifEmpty { "padrão" }}")
+                            val yolo = c.permissao == Permissao.YOLO || run?.yolo == true
+                            Botao(if (porExtenso) c.permissao.nome.uppercase(PT) else null, { permissao = true }, icone = if (porExtenso) null else if (yolo) Icone.bolt else Icone.lock, tipo = if (yolo) Tipo.PERIGO else if (c.permissao == Permissao.PERGUNTAR) Tipo.PRINCIPAL else Tipo.NORMAL, descricao = "Permissão: ${if (run?.yolo == true) "YOLO em uso" else c.permissao.nome}")
+                        }
                     }
                     if (temAlgo) {
                         if (c.anexos.none { it.voz }) Botao(null, gravar, icone = Icone.voice, descricao = "Gravar áudio", ligado = !c.enviando)
@@ -120,7 +124,7 @@ private fun nomeCurto(cs: Conversas, voz: String): String {
 }
 
 /** Teclado de verdade: Enter envia, Shift+Enter pula linha. */
-private fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e ->
+internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e ->
     if ((e.key != Key.Enter && e.key != Key.NumPadEnter) || e.isShiftPressed) false else { if (e.type == KeyEventType.KeyDown) enviar(); true }
 }
 

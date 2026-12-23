@@ -27,6 +27,7 @@ import app.minhavida.dados.*
 import app.minhavida.nucleo.*
 import app.minhavida.ui.kobo.*
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
 
 /**
  * A conversa virada itens da lista. A chave é a posição (turno e parte), não o id: a resposta ao vivo e a mesma resposta lida do
@@ -165,6 +166,12 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
     LaunchedEffect(desde) { while (true) { delay(1000 - (System.currentTimeMillis() - desde).mod(1000L)); t = relogio(System.currentTimeMillis() - desde) } }
     return t
 }
+/** "[x] Ler o projeto" */
+@Composable internal fun ItemDeTarefa(t: ItemDaConversa) =
+    Row(Modifier.semantics(mergeDescendants = true) { stateDescription = when (t.estado) { "completed" -> "feita"; "in_progress" -> "fazendo agora"; "cancelled" -> "cancelada"; else -> "a fazer" } }, Arrangement.spacedBy(8.dp)) {
+        val (m, cm, ct) = when (t.estado) { "completed" -> Triple("[x]", Cor.ciano, Cor.lilas); "in_progress" -> Triple("[>]", Cor.ambar, Color.White); "cancelled" -> Triple("[-]", Cor.lilas, Cor.lilas); else -> Triple("[ ]", Cor.janela, Cor.janela) }
+        T(m, Modifier.clearAndSetSemantics {}, Vt, cm); T(t.texto, estilo = Vt, cor = ct, riscado = t.estado == "cancelled")
+    }
 @Composable private fun PecaDaResposta(b: BlocoConversa, a: Acoes) {
     val c = a.c
     when (b) {
@@ -172,10 +179,7 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
         is BlocoConversa.Nota -> T(b.texto, estilo = Vt, cor = Cor.lilas)
         is BlocoConversa.Lista -> Column(Modifier.fillMaxWidth().drawBehind { val e = 2.dp.toPx(); drawRect(Cor.apagado, Offset(e / 2, e / 2), androidx.compose.ui.geometry.Size(size.width - e, size.height - e), style = androidx.compose.ui.graphics.drawscope.Stroke(e, pathEffect = PathEffect.dashPathEffect(floatArrayOf(e * 2, e * 2)))) }.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.SpaceBetween) { T("TAREFAS.LST", estilo = Letra.rotulo, cor = Cor.lilas); T("${b.itens.count { it.estado == "completed" }} de ${b.itens.size}", estilo = Letra.rotulo, cor = Cor.lilas) }
-            for (t in b.itens) Row(Modifier.semantics(mergeDescendants = true) { stateDescription = when (t.estado) { "completed" -> "feita"; "in_progress" -> "fazendo agora"; "cancelled" -> "cancelada"; else -> "a fazer" } }, Arrangement.spacedBy(8.dp)) {
-                val (m, cm, ct) = when (t.estado) { "completed" -> Triple("[x]", Cor.ciano, Cor.lilas); "in_progress" -> Triple("[>]", Cor.ambar, Color.White); "cancelled" -> Triple("[-]", Cor.lilas, Cor.lilas); else -> Triple("[ ]", Cor.janela, Cor.janela) }
-                T(m, Modifier.clearAndSetSemantics {}, Vt, cm); T(t.texto, estilo = Vt, cor = ct, riscado = t.estado == "cancelled")
-            }
+            for (t in b.itens) ItemDeTarefa(t)
         }
         is BlocoConversa.Sub -> {
             val perdido = b.fim == 0L && System.currentTimeMillis() - b.ini > 3 * 3600_000
@@ -186,7 +190,7 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
         is BlocoConversa.Trabalho -> CartaoTrabalho(b, a)
         is BlocoConversa.Aprovar -> if (b.estado != BlocoConversa.PENDENTE) T((when (b.estado) { BlocoConversa.APROVADO -> "[APROVADO] "; BlocoConversa.NEGADO -> "[NEGADO] "; else -> "[PEDIDO ENCERRADO] " }) + b.comando.ifEmpty { b.motivo }, estilo = Vt, cor = when (b.estado) { BlocoConversa.APROVADO -> Cor.ciano; BlocoConversa.NEGADO -> Cor.ambar; else -> Cor.lilas })
         else Janela("APROVAR.DLG", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Faixa.AVISO, 12.dp) {
-            T("A Rami quer rodar este comando:")
+            T(if (a.c.pai != null) "Este agente quer rodar este comando:" else "A Rami quer rodar este comando:")
             if (b.comando.isNotEmpty()) Box(Modifier.fillMaxWidth().background(Cor.tela).heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(10.dp)) { T(b.comando, estilo = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp), cor = Cor.ciano) }
             if (b.motivo.isNotEmpty()) T("Motivo: ${b.motivo}")
             if (b.erro.isNotEmpty()) T(b.erro, Modifier.fillMaxWidth().background(Cor.ambar).padding(6.dp), Letra.miudo)
@@ -202,25 +206,28 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
 }
 private val ESTADOS = mapOf("fila" to "NA FILA", "rodando" to "TRABALHANDO", "pronto" to "PRONTO", "falhou" to "FALHOU", "parado" to "PARADO")
 @Composable private fun CartaoTrabalho(b: BlocoConversa.Trabalho, a: Acoes) {
-    val t = a.c.trabalhos[b.trab] ?: objeto(); val e = t.txt("estado"); val aprovar = t.sim("aprovar"); val vivo = e == "rodando" || e == "fila"; val ini = t.longo("inicio")
-    val pedidos = t["pedidos"].lista().orEmpty().mapNotNull { it.obj() }; val una = LocalUna.current
+    val t = a.c.trabalhos[b.trab] ?: objeto(); val e = t.txt("estado"); val aprovar = if (LocalUna.current) pedidoDoTrabalho(a.cs, t) != null else t.sim("aprovar"); val vivo = e == "rodando" || e == "fila"; val ini = t.longo("inicio")
+    val una = LocalUna.current
     Janela(if (una) "AGENTE.EXE" else "HERMES.JOB", faixa = if (aprovar || e == "falhou") Faixa.AVISO else if (vivo || e.isEmpty()) Faixa.AZUL else Faixa.INATIVA, recheio = 10.dp, espaco = 4.dp, acoes = {
-        val fim = if (t.longo("fim") > 0 && ini > 0) duracaoCurta(t.longo("fim") - ini) else ""
-        T(if (aprovar) "ESPERANDO VOCÊ" else (ESTADOS[e] ?: "") + if (e == "rodando" && ini > 0) " " + tempoDesde(ini) else if (fim.isNotEmpty()) " · $fim" else "", Modifier.padding(end = 6.dp), Letra.rotulo)
+        if (una) EstadoNaBarra(e, ini, t.longo("fim"), aprovar) else {
+            val fim = if (t.longo("fim") > 0 && ini > 0) duracaoCurta(t.longo("fim") - ini) else ""
+            T(if (aprovar) "ESPERANDO VOCÊ" else (ESTADOS[e] ?: "") + if (e == "rodando" && ini > 0) " " + tempoDesde(ini) else if (fim.isNotEmpty()) " · $fim" else "", Modifier.padding(end = 6.dp), Letra.rotulo)
+        }
     }) {
         T(b.titulo.ifEmpty { t.txt("titulo") }, estilo = Letra.corpo.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
-        val et = t["etapa"].obj()?.takeIf { e == "rodando" }?.let { BlocoConversa.Etapa("", it.txt("tool"), it.txt("previa"), it.txt("comando"), fim = it.longo("fim"), erro = it.sim("erro")) }
-        val passo = when { aprovar -> if (pedidos.isEmpty()) "Precisa da sua aprovação para continuar." else ""; et != null -> frase(et); e == "fila" -> "Espera uma vaga."; e == "rodando" -> "Começando"; else -> "" }
+        val et = if (e == "rodando") etapaDoAgente(t["etapa"].obj()) else null
+        val passo = when { aprovar -> if (una) "Espera o seu OK para continuar" else "Precisa da sua aprovação para continuar."; et != null -> frase(et); e == "fila" -> "Espera uma vaga"; e == "rodando" -> "Começando"; else -> "" }
         if (passo.isNotEmpty()) T(passo, estilo = Letra.miudo, cor = Cor.apagado, linhas = 1)
         if (t.txt("resultado").isNotEmpty()) Resultado("r:" + b.trab, t.txt("resultado"), a.c)
-        for (p in pedidos) {
-            T(p.txt("motivo").ifEmpty { "Quer rodar este comando" } + ". Pode?", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (p.txt("comando").isNotEmpty()) Box(Modifier.fillMaxWidth().background(Cor.tela).heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(10.dp)) { T(p.txt("comando"), estilo = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp), cor = Cor.ciano) }
-            val livre = a.c.abertos["ok:" + p.id] != true
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao("Aprovar", { a.cs.responderAgente(a.c, b.trab, t.txt("run"), p.id, true) }, Modifier.weight(1f), Tipo.PRINCIPAL, ligado = livre); Botao("Negar", { a.cs.responderAgente(a.c, b.trab, t.txt("run"), p.id, false) }, Modifier.weight(1f), ligado = livre) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao(if (una) "Abrir" else if (aprovar) "Ver pedido" else "Ver execução", { a.abrirTrabalho(b.trab) }, tipo = if (aprovar && pedidos.isEmpty()) Tipo.PRINCIPAL else Tipo.NORMAL); if (vivo) Botao("Parar", { a.cs.pararTrabalho(a.c, b.trab) }) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao(if (una) "Abrir" else if (aprovar) "Ver pedido" else "Ver execução", { a.abrirTrabalho(b.trab) }, tipo = if (aprovar && !una) Tipo.PRINCIPAL else Tipo.NORMAL, altura = 44.dp); if (vivo) Botao("Parar", { a.cs.pararTrabalho(a.c, b.trab) }, altura = 44.dp) }
     }
+}
+
+/** O pedido aberto de um agente desta conversa, se ainda não foi respondido daqui. */
+internal fun pedidoDoTrabalho(cs: Conversas, t: JsonObject): PedidoDeOk? = if (t.txt("estado") != "rodando") null else pedidosDeOk(t).firstOrNull { it.id !in cs.agentes.respondidos }
+/** O que os agentes desta conversa pedem, no fim dela: o cartão do agente pode estar longe, lá em cima. */
+@Composable internal fun PedidosDosAgentes(cs: Conversas, c: ConversaAberta) {
+    for (t in c.trabalhos.values) pedidoDoTrabalho(cs, t)?.let { p -> key(p.id) { CartaoDoPedido(t.txt("titulo"), p, !cs.agentes.respondendo, Modifier.padding(top = 8.dp)) { cs.responderAgente(c, t.id, t.txt("run"), p.id, it) } } }
 }
 
 /* ---------- fim da resposta ---------- */

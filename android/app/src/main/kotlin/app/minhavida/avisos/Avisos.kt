@@ -75,6 +75,8 @@ object Avisos {
     }
     /** A conversa foi aberta: o aviso dela sai da barra. */
     fun limpar(c: Context, conversa: String) = c.getSystemService(NotificationManager::class.java).cancel("conv-$conversa", 1)
+    /** O agente foi visto, respondido ou parado: o aviso dele também sai. */
+    fun limparAgente(c: Context, agente: String) = c.getSystemService(NotificationManager::class.java).cancel("trab-$agente", 1)
 }
 
 class Recebedor : PushService() {

@@ -10,15 +10,18 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - **App de computador:** `android/desktop`, as mesmas telas em layout próprio (ícones à esquerda, colunas, conversa fixa à direita, barra de tarefas), atalhos de teclado, voz, login pelo navegador. Instala com `ferramentas/instalar-pc.sh`, sem sudo. Testes numa tela virtual com `ferramentas/tela-pc.sh`.
 
 - **Uma Rami só, com agentes** (`RAMI_UNA`, ver OPERACAO.md): registro, consulta, correção e parada de agentes; permissão por conversa, sem prazo; modelos da Rami e dos agentes separados. Provado no emulador contra o Hermes de verdade, num perfil de bancada.
+- **Tela de agentes** (versão 1.2.0, código 3): pelo raio no topo da Rami; no computador, a coluna ao lado da conversa. Grupos "precisa de você", "trabalhando" e "terminados"; a tela de cada um mostra pedido, etapa, última atividade, tarefas, resultado e detalhes, com corrigir, continuar e parar. O pedido de aprovação aparece também no fim da conversa de origem. Regras em `nucleo/Agentes.kt`, estado em `dados/Agentes.kt`, telas em `RamiAgentes.kt`; o servidor não mudou. Provado com dados de demonstração, conferindo no servidor: no emulador com o APK encolhido (31 checagens) e no computador pela tela virtual: aprovar, negar, corrigir, parar, abrir um terminado, voltar e lista vazia.
 
 ## Falta
 
-- Tela de acompanhar agentes: maquete com o dono, espera o OK dele. A rota já existe (`GET /api/hermes/agentes`).
+- Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
 - Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
 
 ## Armadilhas
 
+- O Hermes de mentira imita a Rami única por padrão (`MV_UNA=0` volta às duas vozes). `POST /teste/agentes` monta a cena da maquete. Um pedido de aprovação leva até 8 s para aparecer na lista, como na produção: quem o descobre é a ronda do servidor.
+- `return@key` dentro de `key { }` compila, mas o D8 recusa o nome gerado e o APK não sai. Use `?.let { }`.
 - `/saude` de outra pessoa na mesma porta parece sucesso: confira a versão. O servidor de teste usa 8790; o serviço, 8795.
 - O serviço roda com `TZ=UTC`, como a Cloudflare. O servidor de teste usa São Paulo só porque os dados de exemplo são criados no próprio processo.
 - `pm clear` seguido de abrir às vezes fecha o app no emulador: o `emu.py` tenta de novo.

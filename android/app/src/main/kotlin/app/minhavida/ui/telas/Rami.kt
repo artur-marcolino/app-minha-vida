@@ -42,10 +42,10 @@ import java.time.LocalTime
 internal val Vt = Letra.terminal.copy(fontSize = 19.sp, lineHeight = 24.sp)
 internal val CorHermes = Color(0xFFDADBFF); internal val CorHermesNome = Color(0xFF8F91FF)
 
-/** arg: "" entrada, "lista" conversas, "nova" (envia o texto de rami.enviar), "voz" (já gravando) ou "conversa:id". */
+/** arg: "" entrada, "lista" conversas, "agentes" lista de agentes, "agente:id" um deles, "nova" (envia o texto de rami.enviar), "voz" (já gravando) ou "conversa:id". */
 @Composable fun TelaRami(arg: String) {
     val cs = Conversas.de(LocalContext.current)
-    if (arg == "lista") TelaConversas(cs) else TelaConversa(cs, arg)
+    when { arg == "lista" -> TelaConversas(cs); arg == "agentes" -> TelaAgentes(cs); arg.startsWith("agente:") -> TelaAgente(cs, arg.substringAfter(':')); else -> TelaConversa(cs, arg) }
 }
 
 /** O que as peças da conversa precisam para agir. */
@@ -82,20 +82,24 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
         // a pergunta desta resposta volta para o campo, sem enviar e sem apagar o que já foi escrito
         val p = perguntaDe(c, t); val atual = c.texto.trim()
         if (atual.isNotEmpty() && atual != p) c.recado = Recado("Já existe texto no campo. Envie ou limpe antes de carregar outra pergunta.") else { c.escrever(p); c.recado = Recado("Pergunta no campo. Revise antes de enviar.", false) }
-    }, { nav.ir(Area.RAMI, "conversa:$it") }) }
+    }, { nav.ir(Area.RAMI, (if (cs.una) "agente:" else "conversa:") + it) }) }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        BarraTela("RAMI.SYS · " + if (id.isEmpty()) "conversa" else c.titulo, id.isNotEmpty() || arg.isNotEmpty(), Faixa.RAMI) {
-            BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
-            if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
-        }
-        CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
-            Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
-                LinhaDoSistema(cs)
-                if (arg.isEmpty()) Entrada(cs)
+    ComAgentes(cs, null) { aoLado ->
+        Column(Modifier.fillMaxSize().imePadding()) {
+            // no celular o nome da conversa fica com o espaço todo: a barra tem três botões
+            BarraTela(if (id.isEmpty()) "RAMI.SYS" + if (cs.una) "" else " · conversa" else if (cs.una && !aoLado) c.titulo else "RAMI.SYS · ${c.titulo}", id.isNotEmpty() || arg.isNotEmpty(), Faixa.RAMI) {
+                if (cs.una && !aoLado) BotaoIcone(Icone.bolt, "Agentes", { nav.ir(Area.RAMI, "agentes") }, tamanho = 20.dp)
+                BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
+                if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
             }
+            CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
+                Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
+                    LinhaDoSistema(cs)
+                    if (arg.isEmpty()) Entrada(cs)
+                }
+            }
+            Escrita(cs, c, microfone, aoCriar)
         }
-        Escrita(cs, c, microfone, aoCriar)
     }
     vendo?.let { VerArquivo(cs, it) { vendo = null } }
     menuDe?.let { m -> val t = c.turnos.find { it.id == m }; if (t != null) MenuDaResposta(acoes, t) { menuDe = null } else SideEffect { menuDe = null } }
@@ -173,6 +177,7 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
                         !c.carregada -> Carregando("Carregando mensagens", Cor.lilas)
                         else -> T("Comece a conversar com a Rami.", Modifier.padding(top = 8.dp), Vt, Cor.lilas)
                     }
+                    if (cs.una) PedidosDosAgentes(cs, c)
                 }
             }
         }

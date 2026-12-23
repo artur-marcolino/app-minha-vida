@@ -1,7 +1,7 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
 // (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
-// Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N}
+// Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N|agentes|hermes}
 import http from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -66,6 +66,9 @@ function semear() {
   novoGoogle(); googleFora = false; hermesFalso?.zerar?.(app);
 }
 semear();
+// a mesma ronda da produção: é ela que descobre pedidos de aprovação
+const { acompanharEstela } = await import('../src/hermes.js');
+setInterval(() => acompanharEstela(app.env).catch(e => console.error('ronda', e.message)), 8000).unref();
 
 let cairAte = 0;
 const atender = app.servidor.listeners('request')[0];
@@ -87,6 +90,8 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-ok') googleFora = false;
     else if (u.pathname === '/teste/cair') cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000);
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos, pedidos: pedidos.splice(0) })); }
+    else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
+    else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
     else if (u.pathname === '/teste/agenda') db.exec('UPDATE owner SET calendar = ' + (u.searchParams.get('v') === '1' ? 1 : 0));
     else { r.writeHead(404); return r.end(); }
     r.writeHead(200); return r.end('ok');

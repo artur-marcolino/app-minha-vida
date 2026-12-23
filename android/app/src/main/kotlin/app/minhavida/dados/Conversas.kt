@@ -99,6 +99,7 @@ class Conversas private constructor(internal val app: App) {
     val gravador = Gravador(this)
     val tocador = Tocador(this)
     val leitor = Leitor(this)
+    val agentes = Agentes(this)
     /** A conversa que está na tela agora. */
     var naTela: ConversaAberta? = null
     private val abertas = LinkedHashMap<String, ConversaAberta>()
@@ -115,7 +116,7 @@ class Conversas private constructor(internal val app: App) {
     private fun esquecer() {
         gravador.parar(); leitor.parar(); tocador.parar()
         if (!prefs.contains("eu")) anexador.limpar() // saiu da conta; sessão vencida guarda o que esperava na barra
-        for (c in abertas.values) fechar(c); abertas.clear(); lista = null; status = null; naTela = null; pref = null; opcoes = null
+        for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; naTela = null; pref = null; opcoes = null
     }
 
     fun aberta(id: String): ConversaAberta = abertas.getOrPut(id) {
@@ -419,15 +420,7 @@ class Conversas private constructor(internal val app: App) {
         }
     }
     /** Responde daqui ao pedido de aprovação de um agente. */
-    fun responderAgente(c: ConversaAberta, id: String, run: String, pedido: String, sim: Boolean) {
-        val chave = "ok:$pedido"; if (c.abertos[chave] == true) return
-        c.abertos[chave] = true
-        escopo.launch {
-            try { http.api("POST", "/api/hermes/execucoes/$run/aprovacao", objeto("request_id" to pedido, "escolha" to if (sim) "once" else "deny")); c.trabalhos[id]?.let { c.trabalhos = c.trabalhos + (id to it.com("aprovar" to false, "pedidos" to emptyList<Any>())) } }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { c.abertos.remove(chave); c.recado = Recado(e.message ?: "Não consegui enviar sua resposta.") }
-            runCatching { olharTrabalhos(c) }
-        }
-    }
+    fun responderAgente(c: ConversaAberta, id: String, run: String, pedido: String, sim: Boolean) = agentes.responder(id, run, pedido, sim) { c.recado = Recado(it) }
 
     /* ---------- aprovação ---------- */
     private fun mudarPedido(c: ConversaAberta, id: String, f: (BlocoConversa.Aprovar) -> BlocoConversa.Aprovar) {

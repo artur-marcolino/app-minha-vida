@@ -7,6 +7,9 @@
 //   subagentes .. dois subagentes que entregam depois da resposta                   trabalho .... a Rami passa um trabalho ao Hermes
 //   arquivo ..... manda imagem, .md e .csv                                          mudo ........ a Rami não responde
 //   crie uma tarefa: X ... cria no app                                              markdown .... títulos, lista, tabela e código
+// Por padrão imita a Rami única (RAMI_UNA=1), como na produção: "trabalho" vira um agente. MV_UNA=0 volta às duas vozes.
+// O que o pedido do agente diz escolhe o roteiro dele: aprovar (pede o OK), falhar, demorado (fica horas numa etapa, com lista de tarefas).
+// POST /teste/agentes no servidor de teste monta a cena da maquete: um pedindo OK, três trabalhando, um na fila e três terminados.
 // Mensagem com áudio: transcreve e responde. Qualquer outra: resposta curta.
 // Para conferir nos testes: GET /teste/recebidos na porta deste servidor (o endereço sai no log).
 import http from 'node:http';
@@ -15,6 +18,7 @@ import { deflateSync } from 'node:zlib';
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 const agora = () => Date.now() / 1000;
 const semAcento = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const UNA = process.env.MV_UNA !== '0';
 const TOKEN = 'agente-de-teste-1234567890'; // o mesmo do servidor-teste.mjs
 class Parado extends Error {}
 class Falha extends Error {}
@@ -81,20 +85,32 @@ export async function ligar() {
     const t = semAcento(run.input), quem = run.perfil, conv = conversaDe(run);
     const audios = [...run.instrucoes.matchAll(/Os áudios \(([^)]*)\)/g)].flatMap(m => m[1].split(', '));
     if (run.input.startsWith('[[app]]')) {
-      const titulo = (run.input.match(/O trabalho "([^"]+)" (\w+)/) || []);
+      const titulo = (run.input.match(/O (?:trabalho|agente) "([^"]+)" (\w+)/) || []);
       return passo(run, { fala: titulo[1] ? `O trabalho “${titulo[1]}” ${titulo[2]}.` : 'Os dois subagentes terminaram: a soma deu **4** e a capital é **Paris**.' });
     }
     if (audios.length) {
       await passo(run, { usa: audios.map(id => ({ nome: 'terminal', args: { command: `minha_vida.py arquivo transcrever ${id}` }, ms: 1500, saida: async () => { await doApp(`/api/agente/arquivos/${id}/transcricao`, { texto: 'Me lembra de comprar café amanhã cedo.' }); return { output: 'Me lembra de comprar café amanhã cedo.', exit_code: 0 }; } })) });
       return passo(run, { fala: 'Ouvi: você quer comprar café amanhã cedo. Quer que eu crie a tarefa?' });
     }
-    if (/Este pedido foi escrito pela Rami/.test(run.instrucoes)) {
+    const agente = /Este pedido foi escrito pela Rami|Você é um agente em segundo plano/.test(run.instrucoes), rami = quem === 'rami' || (UNA && !agente);
+    if (agente && /falhar/.test(t)) { await passo(run, { fala: 'Abrindo o site do banco.', usa: [{ nome: 'browser_navigate', args: { url: 'https://banco.exemplo/extrato' }, ms: 600 }] }); throw new Falha('O site pediu login'); }
+    if (agente && /demorado/.test(t)) {
+      const passos = ['Ler como Finanças soma os gastos', 'Montar o gráfico', 'Testar no celular', 'Juntar ao app'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' })), todo = i => ({ nome: 'todo_list', args: { todos: lista(i) }, ms: 40, saida: { todos: lista(i) } });
+      await passo(run, { fala: 'Vou ler o projeto antes.', usa: [todo(0), { nome: 'read_file', args: { path: '/projeto/Financas.kt' }, ms: 200 }] });
+      for (let i = 0; ; i++) await passo(run, { usa: [todo(2), { nome: 'web_extract', args: { urls: [`https://exemplo.com/pagina-${i + 1}`] }, ms: 20_000 }] }); // só para quando mandarem, ou com a orientação
+    }
+    if (agente) {
       const passos = ['Juntar os dados', 'Escrever o relatório', 'Conferir'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' }));
-      if (/aprov/.test(t) && !await aprovar(run, 'rm -rf ~/relatorio-antigo', 'Apagar a versão antiga')) return passo(run, { fala: 'Parei porque você negou.' });
+      if (/aprov/.test(t) && !(UNA ? await aprovar(run, '<terminal> (plugin approval rule)', 'Publicar\nservidor/instalar.sh') : await aprovar(run, 'rm -rf ~/relatorio-antigo', 'Apagar a versão antiga'))) return passo(run, { fala: 'Parei porque você negou.' });
       for (let i = 0; i < passos.length; i++) await passo(run, { fala: i ? '' : 'Vou juntar os dados e escrever.', usa: [{ nome: 'todo_list', args: { todos: lista(i) }, ms: 60, saida: { todos: lista(i) } }, { nome: 'terminal', args: { command: `python3 passo${i + 1}.py` }, ms: 3000 }] });
       return passo(run, { fala: 'Relatório pronto em `~/relatorio.md`.\n\n- 3 seções\n- conferido' });
     }
     if (quem === 'rami' && /mudo/.test(t)) return espera(run, 600_000);
+    if (UNA && rami && /trabalho/.test(t)) {
+      const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
+      await passo(run, { usa: [{ nome: 'terminal', args: { command: `python3 ~/.hermes/hub/minha_vida.py agente criar --conversa ${conv} --titulo '${titulo}' --objetivo 'x'` }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input }); return { output: JSON.stringify({ ok: true, trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }), exit_code: 0 }; } }] });
+      return passo(run, { fala: 'Pus um agente nisso. Aviso quando ficar pronto.' });
+    }
     if (quem === 'rami' && /trabalho/.test(t)) {
       const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
       await passo(run, { usa: [{ nome: 'mcp__app__passar_ao_hermes', args: { titulo, objetivo: run.input }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input, nivel: 'simples' }); return { trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }; } }] });
@@ -134,7 +150,7 @@ export async function ligar() {
       await passo(run, { usa: [todo(3)] });
       return passo(run, { fala: 'Tudo certo: os **42 testes** passaram.' });
     }
-    return passo(run, { fala: quem === 'rami' ? `Oi! Recebi “${run.input.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
+    return passo(run, { fala: rami ? `Oi! Recebi “${run.input.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
   }
 
   async function rodar(run) {
@@ -237,7 +253,33 @@ export async function ligar() {
     conversa('api_demo_longa', 'Plano de estudos', 4 * 86400, Array.from({ length: 40 }, (_, i) => [['user', `Pergunta ${i + 1}: o que estudar?`], ['assistant', `Resposta ${i + 1}. Revise o capítulo ${i + 1} e faça os exercícios.\n\n- lista ${i + 1}\n- resumo`]]).flat());
     db.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('hermes_uso', ?, ?)").run(JSON.stringify({ coletado: new Date().toISOString(), planos: [{ id: 'claude', nome: 'Claude Max', janelas: [{ id: '5h', nome: 'Sessão de 5 horas', usado: 40, renova: null }, { id: 'semana', nome: 'Semana', usado: 22, renova: null }] }] }), Date.now());
   }
-  return { env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami }, zerar, fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  /** A cena da maquete. Os agentes vivos passam pela rota de verdade; os terminados entram direto no banco, com data de ontem. */
+  async function agentes(app) {
+    const db = app.env.DB.cru, t = Date.now(), pai = 'api_demo_ideias', min = 60_000, novos = {};
+    const nova = (id, titulo, linhas) => { sessoes.hermes.set(id, linhas.map(([role, content, extra = {}], i) => ({ id: ++ultimo, role, timestamp: t / 1000 - 900 + i * 5, content, ...extra }))); db.prepare('INSERT OR REPLACE INTO hermes_conv (id, title, created, updated, title_auto) VALUES (?, ?, ?, ?, 0)').run(id, titulo, t - 15 * min, t); };
+    nova(pai, 'Ideias para Finanças', []); nova('api_demo_agenda', 'Correção da Agenda', [['user', 'Arruma a Agenda e publica'], ['assistant', 'Pus um agente nisso.']]);
+    const criar = async (conversa, titulo, objetivo, atras) => { const { trabalho } = await doApp('/api/agente/trabalhos', { conversa, titulo, objetivo }); novos[titulo] = trabalho; if (atras) db.prepare('UPDATE hermes_trabalhos SET criado = ?1, inicio = ?1 WHERE conv_id = ?2').run(t - atras * min, trabalho); return trabalho; };
+    const grafico = await criar(pai, 'Gráfico de gastos por categoria', 'Criar na aba Finanças um gráfico de gastos por categoria, com o mês atual e o anterior. (demorado)', 12);
+    await criar('api_demo_agenda', 'Publicar a correção da Agenda', 'Publicar a correção da Agenda no servidor. (aprovar)', 6);
+    await criar(pai, 'Pesquisar fretado mais barato', 'Pesquisar fretado de Santos a São Paulo. (demorado)', 3);
+    await criar(pai, 'Conferir os backups', 'Conferir os backups da semana. (demorado)', 1);
+    await criar(pai, 'Organizar notas da faculdade', 'Organizar as notas da faculdade por matéria.', 0);
+    const fim = (id, titulo, estado, resultado, quando, passos) => {
+      nova(id, titulo, [['user', 'Pedido: ' + titulo], ['assistant', '', { tool_calls: [{ id: 'tl' + id, type: 'function', function: { name: 'todo_list', arguments: '{}' } }] }], ['tool', JSON.stringify({ todos: passos.map((content, i) => ({ id: String(i), content, status: estado === 'pronto' || i === 0 ? 'completed' : 'pending' })) }), { tool_call_id: 'tl' + id }], ['assistant', resultado]]);
+      db.prepare("INSERT OR REPLACE INTO hermes_trabalhos (conv_id, pai, titulo, pedido, nivel, estado, criado, inicio, fim, resultado, modelo, esforco, ultima) VALUES (?, ?, ?, ?, 'dificil', ?, ?, ?, ?, ?, 'claude-opus-5-6', 'high', ?)").run(id, pai, titulo, 'Fazer: ' + titulo, estado, quando - 9 * min, quando - 9 * min, quando, resultado, quando);
+    };
+    fim('api_demo_planilha', 'Planilha do aluguel', 'pronto', 'A planilha está em `~/aluguel.xlsx`.\n\n- 12 meses lançados\n- reajuste de março conferido', t - 5 * min, ['Juntar os recibos', 'Montar a planilha']);
+    fim('api_demo_extrato', 'Baixar extrato de novembro', 'falhou', 'O site pediu login', t - 26 * 60 * min, ['Abrir o banco', 'Baixar o extrato']);
+    fim('api_demo_fotos', 'Separar as fotos da viagem', 'parado', '', t - 3 * 24 * 60 * min, ['Listar as fotos', 'Separar por dia']);
+    const l = sessoes.hermes.get(pai);
+    linha(l, 'user', { content: 'faz um gráfico dos meus gastos por categoria' });
+    linha(l, 'assistant', { content: '', tool_calls: [{ id: 'tb1', type: 'function', function: { name: 'terminal', arguments: JSON.stringify({ command: `python3 ~/.hermes/hub/minha_vida.py agente criar --conversa ${pai} --titulo 'Gráfico'` }) } }] });
+    linha(l, 'tool', { tool_call_id: 'tb1', content: JSON.stringify({ output: JSON.stringify({ ok: true, trabalho: grafico, titulo: 'Gráfico de gastos por categoria' }), exit_code: 0 }) });
+    linha(l, 'user', { content: 'e aí, como tá?' });
+    linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
+    return novos;
+  }
+  return { env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */

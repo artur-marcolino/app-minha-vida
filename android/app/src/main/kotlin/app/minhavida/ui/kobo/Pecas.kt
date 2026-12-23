@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Texto padrão: herda a cor da janela ou da barra onde está. */
-@Composable fun T(s: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.corpo, cor: Color = LocalCor.current, linhas: Int = Int.MAX_VALUE, riscado: Boolean = false, alinhar: TextAlign? = null) =
-    BasicText(s, modifier, estilo.copy(color = cor, textDecoration = if (riscado) TextDecoration.LineThrough else null, textAlign = alinhar ?: TextAlign.Unspecified), maxLines = linhas, overflow = TextOverflow.Ellipsis)
+@Composable fun T(s: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.corpo, cor: Color = LocalCor.current, linhas: Int = Int.MAX_VALUE, riscado: Boolean = false, alinhar: TextAlign? = null, sublinhado: Boolean = false) =
+    BasicText(s, modifier, estilo.copy(color = cor, textDecoration = if (riscado) TextDecoration.LineThrough else if (sublinhado) TextDecoration.Underline else null, textAlign = alinhar ?: TextAlign.Unspecified), maxLines = linhas, overflow = TextOverflow.Ellipsis)
 
 enum class Faixa(val fundo: Color, val letra: Color) { AZUL(Cor.azul, Color.White), RAMI(Cor.rosa, Cor.fundo), AVISO(Cor.ambar, Cor.fundo), INATIVA(Cor.apagado, Cor.janela) }
 
@@ -62,15 +62,15 @@ enum class Faixa(val fundo: Color, val letra: Color) { AZUL(Cor.azul, Color.Whit
 
 enum class Tipo(val fundo: Color, val letra: Color) { NORMAL(Cor.janela, Cor.texto), PRINCIPAL(Cor.azul, Color.White), RAMI(Cor.rosa, Cor.fundo), PERIGO(Cor.ambar, Cor.fundo) }
 
-/** Área de toque mínima de 48 dp, mesmo quando o desenho é menor. */
-@Composable fun Botao(texto: String?, onClick: () -> Unit, modifier: Modifier = Modifier, tipo: Tipo = Tipo.NORMAL, icone: Icone? = null, giro: Giro = Giro.NENHUM, descricao: String? = null, ligado: Boolean = true, apertado: Boolean = false, altura: Dp = 40.dp) {
+/** Área de toque mínima de 48 dp, mesmo quando o desenho é menor. cheio = o desenho ocupa toda a largura que recebeu. */
+@Composable fun Botao(texto: String?, onClick: () -> Unit, modifier: Modifier = Modifier, tipo: Tipo = Tipo.NORMAL, icone: Icone? = null, giro: Giro = Giro.NENHUM, descricao: String? = null, ligado: Boolean = true, apertado: Boolean = false, altura: Dp = 40.dp, cheio: Boolean = false) {
     val i = remember { MutableInteractionSource() }
     val p by i.collectIsPressedAsState(); val fundo = apertado || p
     Box(modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
         .clickable(i, null, enabled = ligado, role = Role.Button, onClick = onClick)
         .semantics { if (descricao != null) contentDescription = descricao; if (apertado) selected = true }, Alignment.Center) {
         val d = if (fundo) 1.dp else 0.dp
-        Row(Modifier.offset(d, d).then(if (fundo || !ligado) Modifier else Modifier.sombraDura(2.dp)).background(if (!ligado) Cor.lilasClaro else if (p && tipo == Tipo.PRINCIPAL) Cor.azulFundo else tipo.fundo).relevo(fundo).heightIn(min = altura).widthIn(min = altura).padding(horizontal = if (texto == null) 8.dp else 14.dp),
+        Row((if (cheio) Modifier.fillMaxWidth() else Modifier).offset(d, d).then(if (fundo || !ligado) Modifier else Modifier.sombraDura(2.dp)).background(if (!ligado) Cor.lilasClaro else if (p && tipo == Tipo.PRINCIPAL) Cor.azulFundo else tipo.fundo).relevo(fundo).heightIn(min = altura).widthIn(min = altura).padding(horizontal = if (texto == null) 8.dp else 14.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             val c = if (ligado) tipo.letra else Cor.apagado
             if (icone != null) Pixel(icone, 16.dp, c, giro)
