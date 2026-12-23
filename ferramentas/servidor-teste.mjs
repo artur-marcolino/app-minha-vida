@@ -43,6 +43,9 @@ globalThis.fetch = async (u, o = {}) => {
     for (const k of ['start', 'end']) if (e[k].dateTime && !/-03:00$/.test(e[k].dateTime)) e[k].dateTime += '-03:00';
     return Response.json(e);
   }
+  // a conta que "entrou" pelo Google de mentira (ver /auth/login embaixo)
+  if (url.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'x', refresh_token: 'x', expires_in: 3600, scope: 'openid https://www.googleapis.com/auth/calendar.events',
+    id_token: 'x.' + Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'x', exp: Date.now() / 1000 + 600, email: 'teste@local', email_verified: true, name: 'Artur Teste' })).toString('base64url') + '.x' });
   return new Response('{}', { status: 503 }); // nenhum serviço de verdade é chamado
 };
 
@@ -98,6 +101,8 @@ app.servidor.on('request', async (q, r) => {
     r.writeHead(200); return r.end('ok');
   }
   if (Date.now() < cairAte) return q.socket.destroy(); // rede caída
+  // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
+  if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);
 });
 app.servidor.listen(porta, '127.0.0.1', () => console.log(`teste em http://127.0.0.1:${porta}, dados em ${pasta}`));

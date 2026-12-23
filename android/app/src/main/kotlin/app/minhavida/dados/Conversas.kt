@@ -559,6 +559,7 @@ class Conversas private constructor(internal val app: App) {
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.otimista = null; marcar(c)
+        if (completa || erro.isNotEmpty()) avisarFora(app, c.titulo, if (erro.isEmpty()) "Resposta pronta." else "A resposta falhou.", "RAMI|conversa:${c.id}")
         if ((completa || erro.isNotEmpty()) && naTela !== c) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
         escopo.launch {
             if (!completa && !recarregar) { assentar(c); delay(800); conferir(c); return@launch }

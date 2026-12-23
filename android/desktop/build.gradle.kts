@@ -6,7 +6,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.desktop)
 }
-val versao = "1.3.0"
+// -Pmv.versao e -Pmv.codigo existem para o teste de atualização do GitHub gerar um instalador "mais novo"
+val versao = providers.gradleProperty("mv.versao").getOrElse("1.3.0")
+val codigo = providers.gradleProperty("mv.codigo").getOrElse("4") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) }
@@ -28,6 +31,12 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.swing)
+    implementation(libs.jna)
+    testImplementation(kotlin("test"))
+}
+tasks.test {
+    useJUnitPlatform()
+    testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
 }
 
 // a arte do ZZZ é copiada para os assets pelo módulo do Android
@@ -35,14 +44,21 @@ tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao")
+    jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo")
     nativeDistributions {
-        targetFormats(TargetFormat.Deb)
-        packageName = "minha-vida"
+        targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
+        packageName = if (noWindows) "Minha Vida" else "minha-vida"
         packageVersion = versao
         description = "Minha Vida"
         vendor = "Artur"
         modules("java.net.http", "jdk.httpserver", "jdk.unsupported")
+        if (noWindows) modules("jdk.crypto.mscapi") // os certificados do Windows
+        windows {
+            iconFile.set(file("icone.ico")); menu = true; menuGroup = "Minha Vida"; shortcut = true
+            installationPath = "Programs\\Minha Vida" // dentro de %LOCALAPPDATA%; os dados ficam em ...\Minha Vida
+            perUserInstall = true // sem pedir senha de administrador
+            upgradeUuid = "6f0c0f5e-3b0a-4f0e-9c0b-6d5d1c7a2e41" // nunca mude: é por ele que a versão nova substitui a antiga
+        }
         linux {
             iconFile.set(file("icone.png")); menuGroup = "Office"; appCategory = "utils"; shortcut = true
         }

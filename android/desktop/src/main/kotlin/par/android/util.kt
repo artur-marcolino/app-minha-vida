@@ -1,8 +1,7 @@
 package android.util
 
+import app.minhavida.nucleo.trocarArquivo
 import java.io.*
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 object Log {
     fun w(t: String, m: String, e: Throwable? = null): Int { System.err.println("W/$t: $m" + (e?.let { " ($it)" } ?: "")); return 0 }
@@ -13,6 +12,6 @@ class AtomicFile(val baseFile: File) {
     private val novo = File(baseFile.path + ".novo")
     fun readFully(): ByteArray = baseFile.readBytes()
     fun startWrite() = FileOutputStream(novo)
-    fun finishWrite(s: FileOutputStream) { s.flush(); s.fd.sync(); s.close(); Files.move(novo.toPath(), baseFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }
+    fun finishWrite(s: FileOutputStream) { s.flush(); s.fd.sync(); s.close(); trocarArquivo(novo, baseFile) }
     fun failWrite(s: FileOutputStream) { runCatching { s.close() }; novo.delete() }
 }

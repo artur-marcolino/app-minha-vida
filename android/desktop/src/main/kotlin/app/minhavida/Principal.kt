@@ -20,6 +20,7 @@ import app.minhavida.dados.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
 import app.minhavida.ui.telas.TelaEntrar
+import app.minhavida.pc.*
 import kotlinx.coroutines.*
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
@@ -30,7 +31,7 @@ import java.nio.file.*
 private var arquivoAberto: RandomAccessFile? = null // guardado de propósito: solto, o coletor de lixo o fecharia e a trava sumiria
 private fun unica(app: App): Boolean {
     val trava = RandomAccessFile(app.filesDir.resolve("aberto"), "rw").also { arquivoAberto = it }.channel.tryLock(); val sinal = app.filesDir.resolve("mostrar")
-    if (trava == null) { sinal.writeText("${System.nanoTime()}"); return false }
+    if (trava == null) { if (Sistema.WINDOWS) Windows.cederAFrente(); sinal.writeText("${System.nanoTime()}"); return false }
     Thread { val w = FileSystems.getDefault().newWatchService(); app.filesDir.toPath().register(w, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY)
         while (true) { val k = w.take(); if (k.pollEvents().any { "${it.context()}" == "mostrar" }) java.awt.EventQueue.invokeLater { trazerParaFrente?.invoke() }; k.reset() } }.apply { isDaemon = true }.start()
     return true
@@ -41,6 +42,11 @@ fun main() {
     // nome da janela para o GNOME ligar ao ícone do instalador
     runCatching { val t = java.awt.Toolkit.getDefaultToolkit(); t.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(t, "minha-vida-app-minhavida-PrincipalKt") }
     val app = App(); if (!unica(app)) return
+    if (Sistema.WINDOWS) {
+        // programa de janela não tem onde mostrar erros: ficam num arquivo, refeito a cada abertura
+        runCatching { System.setErr(java.io.PrintStream(app.cacheDir.resolve("registro.txt").outputStream(), true, "UTF-8")) }
+        Windows.certificados(app.cacheDir)
+    }
     ligarImagens(); val mv = app.mv; val p = mv.prefs
     application {
         val janela = rememberWindowState(if (p.getBoolean("pc.max", false)) WindowPlacement.Maximized else WindowPlacement.Floating, size = DpSize(p.getInt("pc.l", 1366).dp, p.getInt("pc.a", 820).dp), position = WindowPosition.PlatformDefault)
@@ -70,10 +76,11 @@ fun main() {
         }) {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(760, 560)
-                trazerParaFrente = { janela.isMinimized = false; window.isVisible = true; window.toFront(); window.requestFocus() }
+                trazerParaFrente = { janela.isMinimized = false; window.isVisible = true; if (Sistema.WINDOWS) { window.isAlwaysOnTop = true; window.toFront(); window.isAlwaysOnTop = false } else window.toFront(); window.requestFocus() }
+                fecharPrograma = ::sair
                 Context.aoIr = { d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } }
                 Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
-                window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) {} })
+                window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
                 mv.apareceu()
             }
             CompositionLocalProvider(LocalContext provides app) {

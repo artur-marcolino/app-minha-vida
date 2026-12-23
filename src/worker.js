@@ -334,11 +334,17 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     return json({ ok: true, at: res.at, rev: res.rev });
   }
 
-  // App Android: versão publicada e o arquivo de instalação (só existe no servidor do notebook)
+  // Apps: versão publicada e o arquivo de instalação, do Android ou do Windows (só existe no servidor do notebook)
   if (p === '/api/app/versao' && m === 'GET') {
-    const v = await env.APLICATIVO?.versao();
+    const windows = url.searchParams.get('para') === 'windows';
+    const v = await (windows ? env.APLICATIVO?.versaoWindows() : env.APLICATIVO?.versao());
     if (!v) throw new HttpError(404, 'not_found', 'Nenhuma versão do app publicada.');
-    return json({ codigo: v.codigo, nome: v.nome, tamanho: v.tamanho, sha256: v.sha256 });
+    return json({ codigo: v.codigo, nome: v.nome, tamanho: v.tamanho, sha256: v.sha256, ...(windows ? { para: 'windows' } : {}) });
+  }
+  if (p === '/api/app/instalador' && m === 'GET') {
+    const a = await env.APLICATIVO?.instalador();
+    if (!a) throw new HttpError(404, 'not_found', 'Nenhum instalador para Windows publicado.');
+    return new Response(a.corpo, { headers: [['content-type', 'application/x-msi'], ['content-length', String(a.tamanho)], ['content-disposition', `attachment; filename="${a.nome}"`], ['cache-control', 'no-store'], ...SEC_HEADERS] });
   }
   if (p === '/api/app/apk' && m === 'GET') {
     const a = await env.APLICATIVO?.apk();

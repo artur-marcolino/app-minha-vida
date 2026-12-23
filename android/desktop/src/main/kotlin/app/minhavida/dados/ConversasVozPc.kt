@@ -4,6 +4,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
 import app.minhavida.nucleo.PT
+import app.minhavida.pc.Sistema
 import app.minhavida.nucleo.horaAgora
 import app.minhavida.nucleo.novoId
 import app.minhavida.nucleo.pedacosDeFala
@@ -30,7 +31,7 @@ class Gravador(private val cs: Conversas) {
         cs.leitor.parar(); cs.tocador.parar()
         val f = cs.anexador.novoArquivo("wav")
         val l = try { (AudioSystem.getLine(DataLine.Info(TargetDataLine::class.java, FORMATO)) as TargetDataLine).apply { open(FORMATO); start() } }
-        catch (e: Exception) { f.delete(); c.recado = Recado("Não encontrei um microfone neste computador."); return }
+        catch (e: Exception) { f.delete(); c.recado = Recado("Não encontrei um microfone neste computador." + if (Sistema.WINDOWS) " Se ele existe, libere em Configurações, Privacidade, Microfone." else ""); return }
         linha = l; arquivo = f; inicio = agora(); tempo = 0; volume = List(BARRAS) { 0f }; gravandoEm = c; pico = 0
         trabalho = cs.mv.escopo.launch(Dispatchers.IO) {
             RandomAccessFile(f, "rw").use { r ->
@@ -59,7 +60,7 @@ class Gravador(private val cs: Conversas) {
     }
 }
 
-/** Toca um áudio por vez. O GStreamer do Ubuntu abre os formatos (m4a do celular, webm do navegador); o Java toca. */
+/** Toca um áudio por vez. O sistema abre os formatos (m4a do celular, webm do navegador); o Java toca. */
 class Tocador(private val cs: Conversas) {
     var tocando by mutableStateOf<String?>(null); private set
     var parte by mutableFloatStateOf(0f); private set
@@ -82,11 +83,7 @@ class Tocador(private val cs: Conversas) {
     private fun carregar(f: File): Clip {
         val s = if (f.extension == "wav") f.readBytes() else {
             val t = File.createTempFile("som", ".wav", cs.app.cacheDir)
-            try {
-                val p = ProcessBuilder("gst-launch-1.0", "-q", "filesrc", "location=${f.path}", "!", "decodebin", "!", "audioconvert", "!", "audioresample", "!", "audio/x-raw,format=S16LE,channels=1,rate=44100", "!", "wavenc", "!", "filesink", "location=${t.path}").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-                if (!p.waitFor(40, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); error("demorou") }
-                t.readBytes()
-            } finally { t.delete() }
+            try { Sistema.paraWav(f, t); t.readBytes() } finally { t.delete() }
         }
         return AudioSystem.getClip().apply { open(AudioSystem.getAudioInputStream(ByteArrayInputStream(s))) }
     }
@@ -108,7 +105,7 @@ class Leitor(private val cs: Conversas) {
     }
     private fun iniciou(ok: Boolean) {
         val t = tts
-        if (!ok || t == null) { tts = null; if (lendo != null) cs.naTela?.recado = Recado("Este computador não lê textos em voz alta."); lendo = null; return }
+        if (!ok || t == null) { tts = null; if (lendo != null) cs.naTela?.recado = Recado(if (Sistema.WINDOWS) "Falta a voz em português do Windows: Configurações, Hora e idioma, Fala, Adicionar vozes." else "Este computador não lê textos em voz alta."); lendo = null; return }
         t.setLanguage(PT); t.setSpeechRate(1.05f)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(u: String) {}

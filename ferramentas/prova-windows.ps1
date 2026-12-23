@@ -1,0 +1,120 @@
+# Prova do app de computador num Windows de verdade (a máquina do GitHub): instala, abre, entra, usa, atualiza e desinstala, com fotos.
+#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> -Fotos <pasta>
+# Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
+# NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
+param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Novo, [Parameter(Mandatory)][string]$Fotos)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Tela {
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int l, int a, bool d);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+}
+'@
+[void][Tela]::SetProcessDPIAware()
+New-Item -ItemType Directory -Force $Fotos | Out-Null
+$RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
+$PROGRAMA = Join-Path $env:LOCALAPPDATA 'Programs\Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida-teste'
+$script:falhas = 0; $script:n = 0
+
+function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
+function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
+function Foto($nome) {
+  $script:n++; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Dispose()
+  $i.Save((Join-Path $Fotos ('{0:d2}-{1}.png' -f $script:n, $nome))); $i.Dispose()
+}
+function Janela { (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'Minha Vida' } | Select-Object -First 1) }
+function Arrumar {
+  $h = (Janela).MainWindowHandle; $w = New-Object Tela+R; $c = New-Object Tela+R
+  [void][Tela]::GetWindowRect($h, [ref]$w); [void][Tela]::GetClientRect($h, [ref]$c)
+  [void][Tela]::MoveWindow($h, 0, 0, 1366 + ($w.r - $w.l) - $c.r, 820 + ($w.b - $w.t) - $c.b, $true); [void][Tela]::SetForegroundWindow($h); Start-Sleep 2
+}
+function Clicar($x, $y) { $p = New-Object Tela+P; $p.x = $x; $p.y = $y; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y); Start-Sleep -Milliseconds 200; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 900 }
+function Tecla($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
+function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j) { Foto 'nao-abriu'; Registro; throw 'a janela não apareceu' }; Start-Sleep 5; Arrumar }
+function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
+function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Directory | ForEach-Object { $r = Join-Path $_.FullName 'cache\registro.txt'; if (Test-Path $r) { Write-Host "--- $r"; Get-Content $r -TotalCount 60 } } }
+function Instalado { Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object DisplayName -eq 'Minha Vida' }
+function Docs { Invoke-RestMethod "$BASE/api/docs" -WebSession $script:web }
+
+# tela maior que a janela, e o navegador sem as telas de boas-vindas
+powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2
+foreach ($n in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$n"; New-Item $k -Force | Out-Null; if ($n -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
+
+Write-Host '== instalar'
+$i = Start-Process msiexec -ArgumentList '/i', "`"$Msi`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar.log`"" -Wait -PassThru
+Confere 'instalador termina sem erro e sem senha de administrador' ($i.ExitCode -eq 0) "código $($i.ExitCode)"
+Confere 'programa no lugar' (Test-Path $PROGRAMA)
+$menu = Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Minha Vida*.lnk'; Confere 'atalho no menu Iniciar' ([bool]$menu)
+$mesa = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter 'Minha Vida*.lnk'; Confere 'atalho na área de trabalho' ([bool]$mesa)
+$v1 = (Instalado).DisplayVersion; Confere 'aparece em Aplicativos instalados' ([bool]$v1); Write-Host "       versão $v1"
+Confere 'ícone próprio no programa' ([System.Drawing.Icon]::ExtractAssociatedIcon($PROGRAMA).ToBitmap().GetPixel(16, 14).R -gt 150)
+
+Write-Host '== abrir como o dono abre (atalho, servidor de verdade, sem entrar)'
+Start-Process $menu[0].FullName; [void](Espera { Janela } 60); Start-Sleep 6; if (Janela) { Arrumar }
+Foto 'aberto-pelo-atalho'; Confere 'abre pelo atalho do menu' ([bool](Janela)); Registro; Fechar
+
+Write-Host '== servidor de demonstração'
+$env:TZ = 'America/Sao_Paulo'
+$sv = Start-Process node -ArgumentList 'ferramentas/servidor-teste.mjs', $PORTA, "$env:RUNNER_TEMP\mv-servidor" -WorkingDirectory $RAIZ -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Fotos\servidor.log" -RedirectStandardError "$Fotos\servidor-erros.log"
+Confere 'servidor de demonstração no ar' ([bool](Espera { (Invoke-WebRequest "$BASE/saude").StatusCode -eq 200 } 30))
+Remove-Item Env:TZ
+Invoke-WebRequest "$BASE/auth/dev" -SessionVariable web | Out-Null; $script:web = $web
+$env:MV_TESTE = $BASE
+
+Write-Host '== entrar pelo navegador'
+Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'
+$ok = Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=' $sessao) } 45
+Start-Sleep 3; Foto 'depois-do-navegador'; Confere 'login: navegador abre, volta pelo endereço local e o app entra' ([bool]$ok)
+Confere 'sessão guardada cifrada pelo Windows' ((Get-Content $sessao -Raw -ErrorAction SilentlyContinue) -match '(?m)^t=dpapi')
+Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+if (-not $ok) { Arrumar; Clicar 683 688; Start-Sleep 4 }
+Arrumar; Tecla '^1'; Start-Sleep 2; Foto 'hoje'
+
+Write-Host '== usar'
+Tecla '^4'; Clicar 444 142; Tecla 'Prova no Windows'; Tecla '{ENTER}'
+Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Prova no Windows' } 20)); Foto 'tarefas'
+Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
+Tecla '^2'; Start-Sleep 1; Tecla 'etapas, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
+$nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
+$antes = Get-Date; Start-Sleep 1; for ($k = 0; $k -lt 12; $k++) { Start-Sleep 2; if ($k % 2 -eq 1) { Foto "aviso-$k" } }
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
+
+Write-Host '== uma cópia só'
+[void][Tela]::ShowWindow((Janela).MainWindowHandle, 6); Start-Sleep 1; $eu = (Janela).Id
+Start-Process $PROGRAMA; Start-Sleep 6
+Confere 'abrir de novo não cria outra janela' (@(Get-Process 'Minha Vida' | Where-Object { $_.MainWindowHandle -ne 0 }).Count -eq 1 -and (Janela).Id -eq $eu)
+Confere 'abrir de novo traz a janela minimizada' (-not [Tela]::IsIconic((Janela).MainWindowHandle)); Confere 'e ela fica na frente' ([Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle); Foto 'segunda-abertura'
+Registro; Fechar
+
+Write-Host '== reabrir e atualizar pelo próprio app'
+$apl = "$env:RUNNER_TEMP\mv-servidor\aplicativo"; New-Item -ItemType Directory -Force $apl | Out-Null; Copy-Item $Novo "$apl\novo.msi"
+$v2 = [regex]::Match((Split-Path $Novo -Leaf), '\d+\.\d+\.\d+').Value
+@{ codigo = 99; nome = $v2; arquivo = 'novo.msi'; tamanho = (Get-Item $Novo).Length; sha256 = (Get-FileHash $Novo).Hash.ToLower() } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$apl\versao-windows.json"
+Abrir; Foto 'reaberto'; Confere 'reabre com a sessão' (Select-String -Quiet '^t=dpapi' $sessao)
+Tecla '^,'; Start-Sleep 3; Foto 'ajustes'; Clicar 640 510; Start-Sleep 2; Foto 'atualizando'
+Confere "atualiza para $v2 sozinho" ([bool](Espera { (Instalado).DisplayVersion -eq $v2 } 120)) "ficou $((Instalado).DisplayVersion)"
+Confere 'só uma instalação registrada' (@(Instalado).Count -eq 1)
+Confere 'abre de novo depois de atualizar' ([bool](Espera { Janela } 60)); Start-Sleep 5; if (Janela) { Arrumar }; Foto 'atualizado'
+Confere 'continua com a sessão depois de atualizar' (Select-String -Quiet '^t=dpapi' $sessao); Registro; Fechar
+
+Write-Host '== desinstalar'
+$id = (Instalado).PSChildName; $u = Start-Process msiexec -ArgumentList '/x', $id, '/qn', '/norestart' -Wait -PassThru
+Confere 'desinstala sem erro' ($u.ExitCode -eq 0) "código $($u.ExitCode)"; Confere 'não sobra programa nem atalho' (-not (Test-Path $PROGRAMA) -and -not (Test-Path $menu[0].FullName) -and -not ($mesa -and (Test-Path $mesa[0].FullName)))
+Confere 'os dados ficam' (Test-Path $sessao)
+Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue
+Write-Host "== $($script:falhas) falha(s)"; exit [int]($script:falhas -gt 0)

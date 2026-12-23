@@ -3,7 +3,7 @@ package app.minhavida
 import android.content.Context
 import android.content.Privado
 import app.minhavida.dados.Mv
-import java.io.File
+import app.minhavida.pc.Sistema
 
 object R { object font { const val dotgothic16 = 0; const val vt323 = 1; const val plexmono = 2; const val plexmono_medio = 3; internal val arquivos = listOf("dotgothic16.ttf", "vt323.ttf", "plexmono.ttf", "plexmono_medio.ttf") } }
 
@@ -13,10 +13,10 @@ object BuildConfig {
     val TESTE = teste != null
     val SERVIDOR: String = teste ?: "https://minha-vida.minha-vida-app.workers.dev"
     val VERSION_NAME: String = System.getProperty("mv.versao") ?: "1.0.0"
-    const val VERSION_CODE = 1
+    val VERSION_CODE: Int = System.getProperty("mv.codigo")?.toIntOrNull() ?: 1
 }
 
-private fun pasta(xdg: String, padrao: String) = Privado.pasta(File(System.getenv("MV_PASTA")?.let { "$it/$padrao" } ?: ((System.getenv(xdg)?.takeIf { it.startsWith("/") } ?: (System.getProperty("user.home") + "/" + padrao)) + "/minha-vida" + if (BuildConfig.TESTE) "-teste" else "")))
+private fun pasta(cache: Boolean) = Privado.pasta(Sistema.pasta(cache, BuildConfig.TESTE))
 
-class App : Context(pasta("XDG_DATA_HOME", ".local/share"), pasta("XDG_CACHE_HOME", ".cache")) { val mv: Mv by lazy { Mv(this) } }
+class App : Context(pasta(false), pasta(true)) { val mv: Mv by lazy { Mv(this) } }
 class MainActivity

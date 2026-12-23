@@ -125,7 +125,7 @@ class Anexador(private val cs: Conversas) {
         try {
             cs.mv.http.cliente.newCall(Request.Builder().url(endereco(a.id)).build()).esperar().use { r ->
                 if (!r.isSuccessful) throw ErroServidor(r.code, "http_${r.code}", if (r.code == 404) "Este arquivo não existe mais." else "Não consegui abrir o arquivo (${r.code}).")
-                val t = File(baixados, f.name + ".parte"); t.outputStream().use { r.body.byteStream().copyTo(it) }; t.renameTo(f)
+                val t = File(baixados, f.name + ".parte"); t.outputStream().use { r.body.byteStream().copyTo(it) }; trocarArquivo(t, f)
             }
         } catch (e: IOException) { throw SemRede(e) }
         f
