@@ -148,3 +148,6 @@ class Mv(private val app: App) {
 }
 
 class Aviso(val texto: String, val acao: String?, val aoTocar: (() -> Unit)?)
+
+/** O que o servidor manda em ?erro= quando o login não termina. */
+fun mensagemLogin(erro: String) = when (erro) { "cancelado" -> "Login cancelado."; "acesso" -> "Esta conta não é a dona do app."; "conta" -> "O Google não confirmou o e-mail desta conta."; else -> "O login não terminou. Tente de novo." }

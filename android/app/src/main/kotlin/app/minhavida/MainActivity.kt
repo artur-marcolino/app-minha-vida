@@ -1,16 +1,16 @@
 package app.minhavida
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import app.minhavida.dados.abrirLogin
+import app.minhavida.dados.mensagemLogin
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.Kobo
 import app.minhavida.ui.kobo.LocalMv
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Kobo {
                 val logado by LocalMv.current.logado.collectAsState()
-                if (!logado) TelaEntrar(aoEntrar = { abrir(mv.enderecoLogin()) }) else {
+                if (!logado) TelaEntrar(aoEntrar = { if (!abrirLogin(this, mv)) mv.recadoLogin.value = "Este aparelho não tem navegador para fazer o login." }) else {
                     val nav = rememberSaveable(saver = Navegador.Guarda) { Navegador() }
                     val d by destino.collectAsState()
                     LaunchedEffect(d) { d?.let { x -> runCatching { nav.ir(Area.valueOf(x.substringBefore('|')), x.substringAfter('|', "")) }; destino.value = null } }
@@ -51,10 +51,6 @@ class MainActivity : ComponentActivity() {
         val u = i.data ?: return
         if (u.scheme != "app.minhavida" || u.path != "/entrar") return
         u.getQueryParameter("codigo")?.takeIf { it.length in 20..200 }?.let { c -> mv.escopo.launch { mv.entrarComCodigo(c) } }
-        u.getQueryParameter("erro")?.let { mv.recadoLogin.value = when (it) { "cancelado" -> "Login cancelado."; "acesso" -> "Esta conta não é a dona do app."; "conta" -> "O Google não confirmou o e-mail desta conta."; else -> "O login não terminou. Tente de novo." } }
-    }
-    private fun abrir(url: String) {
-        try { CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(this, Uri.parse(url)) }
-        catch (e: android.content.ActivityNotFoundException) { mv.recadoLogin.value = "Este aparelho não tem navegador para fazer o login." }
+        u.getQueryParameter("erro")?.let { mv.recadoLogin.value = mensagemLogin(it) }
     }
 }

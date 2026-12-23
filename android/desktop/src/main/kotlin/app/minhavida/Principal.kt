@@ -1,19 +1,83 @@
 package app.minhavida
 
-import androidx.compose.foundation.layout.fillMaxSize
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.activity.compose.Voltar
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import app.minhavida.dados.*
 import app.minhavida.ui.*
-import app.minhavida.ui.kobo.Kobo
+import app.minhavida.ui.kobo.*
+import app.minhavida.ui.telas.TelaEntrar
+import kotlinx.coroutines.*
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+import java.io.RandomAccessFile
+import java.nio.file.*
 
-fun main() = application {
-    val app = remember { App() }
-    Window(::exitApplication, rememberWindowState(size = DpSize(1366.dp, 860.dp)), title = "Minha Vida") {
-        CompositionLocalProvider(LocalContext provides app) { Kobo { Box(Modifier.fillMaxSize()) { Casca(remember { Navegador() }) } } }
+/** Abrir de novo só traz a janela que já existe: duas cópias gravariam os mesmos arquivos. */
+private fun unica(app: App): Boolean {
+    val trava = RandomAccessFile(app.filesDir.resolve("aberto"), "rw").channel.tryLock(); val sinal = app.filesDir.resolve("mostrar")
+    if (trava == null) { sinal.writeText("${System.nanoTime()}"); return false }
+    Thread { val w = FileSystems.getDefault().newWatchService(); app.filesDir.toPath().register(w, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY)
+        while (true) { val k = w.take(); if (k.pollEvents().any { "${it.context()}" == "mostrar" }) java.awt.EventQueue.invokeLater { trazerParaFrente?.invoke() }; k.reset() } }.apply { isDaemon = true }.start()
+    return true
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+fun main() {
+    // nome da janela para o GNOME ligar ao ícone do instalador
+    runCatching { val t = java.awt.Toolkit.getDefaultToolkit(); t.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(t, "minha-vida-app-minhavida-PrincipalKt") }
+    val app = App(); if (!unica(app)) return
+    ligarImagens(); val mv = app.mv; val p = mv.prefs
+    application {
+        val janela = rememberWindowState(if (p.getBoolean("pc.max", false)) WindowPlacement.Maximized else WindowPlacement.Floating, size = DpSize(p.getInt("pc.l", 1366).dp, p.getInt("pc.a", 820).dp), position = WindowPosition.PlatformDefault)
+        var saindo by remember { mutableStateOf(false) }
+        fun sair() {
+            if (saindo) return; saindo = true
+            p.edit().putBoolean("pc.max", janela.placement == WindowPlacement.Maximized).apply()
+            if (janela.placement == WindowPlacement.Floating) p.edit().putInt("pc.l", janela.size.width.value.toInt()).putInt("pc.a", janela.size.height.value.toInt()).apply()
+            // o que falta enviar tem alguns segundos; o resto já está no disco e sobe na próxima abertura
+            mv.escopo.launch { mv.sumiu(); if (mv.sincronia.pendentes.value > 0) withTimeoutOrNull(6000) { withContext(Dispatchers.IO) { mv.rodarSincronia() } }; withContext(Dispatchers.IO) { SharedPreferences.descarregar() }; exitApplication() }
+        }
+        val nav = remember { Navegador() }
+        Window(::sair, janela, title = "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
+            if (e.type != KeyEventType.KeyDown || !mv.logado.value) false
+            else if (e.isCtrlPressed && !e.isAltPressed) when (e.key) {
+                Key.K, Key.F -> { nav.ir(Area.BUSCA); true }
+                Key.N -> { novoAqui(nav); true }
+                Key.R -> { mv.sincronizarLogo(0); mv.escopo.launch { mv.google.atualizar(true) }; mv.avisar("Sincronizando"); true }
+                Key.Comma -> { nav.ir(Area.AJUSTES); true }
+                else -> listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine).indexOf(e.key).takeIf { it in AREAS_PC.indices }?.let { nav.ir(AREAS_PC[it]); true } ?: false
+            } else false
+        }, onKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && Voltar.voltar() }) {
+            LaunchedEffect(Unit) {
+                window.minimumSize = java.awt.Dimension(760, 560)
+                trazerParaFrente = { janela.isMinimized = false; window.isVisible = true; window.toFront(); window.requestFocus() }
+                Context.aoIr = { d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } }
+                Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
+                window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) {} })
+                mv.apareceu()
+            }
+            CompositionLocalProvider(LocalContext provides app) {
+                Kobo {
+                    val logado by mv.logado.collectAsState()
+                    Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { if (it.button == PointerButton.Back) Voltar.voltar() }) {
+                        if (logado) CascaPc(nav) else TelaEntrar(aoEntrar = { if (!abrirLogin(app, mv)) mv.recadoLogin.value = "Não consegui abrir o navegador." })
+                    }
+                }
+            }
+        }
     }
 }

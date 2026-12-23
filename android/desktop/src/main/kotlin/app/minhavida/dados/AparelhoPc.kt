@@ -2,10 +2,21 @@ package app.minhavida.dados
 
 import android.content.Context
 import android.util.Log
+import android.net.Uri
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.minhavida.App
+import app.minhavida.ui.kobo.Cor
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.*
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 
 const val NO_COMPUTADOR = true
@@ -17,5 +28,28 @@ fun aoVoltarARede(ctx: Context, f: () -> Unit) {
 }
 /** No computador, fechar a janela já espera o envio (Principal.kt); minimizada, o programa segue ligado e envia sozinho. */
 fun enviarDepois(app: App) {}
+/** Login do Google no navegador; a volta chega por um endereço que só existe nesta máquina, por 5 minutos (RFC 8252). */
+private var espera: HttpServer? = null
+fun abrirLogin(c: Context, mv: Mv): Boolean {
+    espera?.stop(0)
+    val s = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0); espera = s
+    val fim = mv.escopo.launch { delay(300_000); s.stop(0) }
+    s.createContext("/entrar") { x ->
+        val q = x.requestURI.rawQuery.orEmpty().split('&').associate { java.net.URLDecoder.decode(it.substringBefore('='), "UTF-8") to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        val codigo = q["codigo"]?.takeIf { it.length in 20..200 }; val erro = q["erro"]
+        val b = ("<!doctype html><html lang=pt-BR><meta charset=utf-8><title>Minha Vida</title><body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0B0F;color:#E7E7FF;font:18px monospace'><p>" + (if (codigo != null) "Pronto. Pode fechar esta aba e voltar ao Minha Vida." else "O login não terminou. Volte ao Minha Vida e tente de novo.")).toByteArray()
+        x.responseHeaders.add("content-type", "text/html; charset=utf-8"); x.responseHeaders.add("cache-control", "no-store"); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) }
+        if (codigo == null && erro == null) return@createContext
+        mv.escopo.launch { fim.cancel(); launch(Dispatchers.IO) { s.stop(1) }; if (codigo != null) mv.entrarComCodigo(codigo) else mv.recadoLogin.value = mensagemLogin(erro!!); trazerParaFrente?.invoke() }
+    }
+    s.start()
+    return runCatching { Context.abrirFora(Uri.parse(mv.enderecoLogin() + "&porta=" + s.address.port)) }.onFailure { s.stop(0) }.isSuccess
+}
+var trazerParaFrente: (() -> Unit)? = null
+
+@Composable fun BarraRolagem(estado: Any, modifier: Modifier) {
+    val a = when (estado) { is ScrollState -> rememberScrollbarAdapter(estado); is LazyListState -> rememberScrollbarAdapter(estado); else -> return }
+    VerticalScrollbar(a, modifier.fillMaxHeight().width(12.dp), style = ScrollbarStyle(40.dp, 12.dp, RectangleShape, 0, Cor.azul.copy(alpha = .55f), Cor.azulClaro))
+}
 fun telaToda() = DialogProperties(usePlatformDefaultWidth = false)
 @Composable fun BarrasEscuras() {}

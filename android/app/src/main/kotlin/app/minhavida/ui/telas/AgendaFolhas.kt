@@ -3,7 +3,6 @@ package app.minhavida.ui.telas
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +22,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.minhavida.dados.ErroServidor
 import app.minhavida.dados.EstadoGoogle
 import app.minhavida.dados.Mv
+import app.minhavida.dados.abrirLogin
 import app.minhavida.nucleo.*
 import app.minhavida.ui.kobo.*
 import kotlinx.coroutines.CancellationException
@@ -32,7 +32,7 @@ import java.time.LocalDate
 /** Abre o login do Google no navegador do sistema; na volta a agenda é buscada de novo. */
 @Composable internal fun agendaConectar(): () -> Unit {
     val c = LocalContext.current; val mv = LocalMv.current
-    return { try { CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(c, Uri.parse(mv.enderecoLogin())) } catch (e: ActivityNotFoundException) { mv.avisar("Este aparelho não tem navegador para conectar.") } }
+    return { if (!abrirLogin(c, mv)) mv.avisar("Este aparelho não tem navegador para conectar.") }
 }
 
 /** O que dizer quando o Google não respondeu bem. Sem confirmação, o dono confere antes de repetir. */

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.minhavida.avisos.Avisos
+import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.nucleo.Situacao
 import app.minhavida.ui.kobo.*
 import app.minhavida.ui.telas.*
@@ -68,39 +69,44 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
 }
 val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
 
+/** A tela da rota atual, com o estado de cada uma guardado enquanto estiver na pilha. */
+@Composable fun Conteudo(nav: Navegador) {
+    val guarda = rememberSaveableStateHolder(); val r = nav.atual
+    // tela de dentro que saiu da pilha não volta: o estado dela é descartado
+    val vivas = nav.pilha.filter { it.arg.isNotEmpty() }.map { it.chave }; val antes = remember { mutableSetOf<String>() }
+    LaunchedEffect(vivas) { (antes - vivas.toSet()).forEach(guarda::removeState); antes.clear(); antes += vivas }
+    guarda.SaveableStateProvider(r.chave) {
+        when (r.area) {
+            Area.HOJE -> TelaHoje()
+            Area.RAMI -> TelaRami(r.arg)
+            Area.AGENDA -> TelaAgenda(r.arg)
+            Area.TAREFAS -> TelaTarefas(r.arg)
+            Area.MAIS -> TelaMais()
+            Area.FINANCAS -> TelaFinancas(r.arg)
+            Area.HABITOS -> TelaHabitos(r.arg)
+            Area.NOTAS -> TelaNotas(r.arg)
+            Area.ESTUDOS -> TelaEstudos(r.arg)
+            Area.ZZZ -> TelaZzz(r.arg)
+            Area.PLANOS -> TelaPlanos()
+            Area.AJUSTES -> TelaAjustes(r.arg)
+            Area.BUSCA -> TelaBusca(r.arg)
+        }
+    }
+}
+
 @Composable fun Casca(nav: Navegador) {
-    val guarda = rememberSaveableStateHolder(); val mv = LocalMv.current; val ctx = LocalContext.current
+    val mv = LocalMv.current; val ctx = LocalContext.current
     LifecycleStartEffect(nav.atual) {
         mv.naTela = nav.atual.arg; nav.atual.arg.removePrefix("conversa:").takeIf { it != nav.atual.arg }?.let { Avisos.limpar(ctx, it) }
         onStopOrDispose { mv.naTela = "" }
     }
-    // tela de dentro que saiu da pilha não volta: o estado dela é descartado
-    val vivas = nav.pilha.filter { it.arg.isNotEmpty() }.map { it.chave }; val antes = remember { mutableSetOf<String>() }
-    LaunchedEffect(vivas) { (antes - vivas.toSet()).forEach(guarda::removeState); antes.clear(); antes += vivas }
     LaunchedEffect(Unit) { GuardaEstudos.de(mv, ctx) } // completa uma resposta de estudo cortada no meio
     BackHandler(nav.pilha.size > 1) { nav.voltar() }
     val teclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     CompositionLocalProvider(LocalNav provides nav) {
         Column(Modifier.fillMaxSize().pontilhado()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val r = nav.atual
-                guarda.SaveableStateProvider(r.chave) {
-                    when (r.area) {
-                        Area.HOJE -> TelaHoje()
-                        Area.RAMI -> TelaRami(r.arg)
-                        Area.AGENDA -> TelaAgenda(r.arg)
-                        Area.TAREFAS -> TelaTarefas(r.arg)
-                        Area.MAIS -> TelaMais()
-                        Area.FINANCAS -> TelaFinancas(r.arg)
-                        Area.HABITOS -> TelaHabitos(r.arg)
-                        Area.NOTAS -> TelaNotas(r.arg)
-                        Area.ESTUDOS -> TelaEstudos(r.arg)
-                        Area.ZZZ -> TelaZzz(r.arg)
-                        Area.PLANOS -> TelaPlanos()
-                        Area.AJUSTES -> TelaAjustes(r.arg)
-                        Area.BUSCA -> TelaBusca(r.arg)
-                    }
-                }
+                Conteudo(nav)
                 FaixaAviso(Modifier.align(Alignment.BottomCenter))
             }
             if (!teclado) {
@@ -132,7 +138,7 @@ val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
         Pixel(Icone.left, 16.dp, Cor.rosa, Giro.DIREITA)
     }
 
-@Composable private fun FaixaAviso(modifier: Modifier) {
+@Composable fun FaixaAviso(modifier: Modifier) {
     val mv = LocalMv.current; val a by mv.aviso.collectAsState()
     val v = a ?: return
     LaunchedEffect(v) { delay(if (v.acao != null) 6500 else 3800); mv.fecharAviso(v) }
@@ -152,9 +158,9 @@ val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
     var visto by rememberSaveable { mutableIntStateOf(nav.topo) }
     LaunchedEffect(nav.topo) { if (nav.topo != visto) { visto = nav.topo; lista.animateScrollToItem(0) } }
     Column(Modifier.fillMaxSize()) {
-        BarraTela(titulo, voltar, faixa) { acoes(); if (buscar) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) }
+        BarraTela(titulo, voltar, faixa) { acoes(); if (buscar && !NO_COMPUTADOR) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) }
         Box(Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize().imePadding(), lista, PaddingValues(start = 12.dp, top = 14.dp, end = 12.dp, bottom = if (aoCriar != null) 84.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = itens)
+            if (NO_COMPUTADOR) JanelasPc(lista, itens) else LazyColumn(Modifier.fillMaxSize().imePadding(), lista, PaddingValues(start = 12.dp, top = 14.dp, end = 12.dp, bottom = if (aoCriar != null) 84.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = itens)
             if (aoCriar != null) Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp).size(54.dp).sombraDura(4.dp).background(Cor.azul).relevo(claro = Cor.azulClaro, escuro = Color.Black).clickable(role = Role.Button, onClick = aoCriar).semantics { contentDescription = criarDescricao }, Alignment.Center) { Pixel(Icone.plus, 24.dp, Color.White) }
         }
     }

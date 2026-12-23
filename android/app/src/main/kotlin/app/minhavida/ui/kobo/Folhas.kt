@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.curta
 import app.minhavida.nucleo.relativa
@@ -35,7 +36,7 @@ import java.time.LocalDate
     Dialog(fechar, telaToda()) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color(0x990B0B0F)).pointerInput(mudou) { detectTapGestures { fechar() } }.semantics { contentDescription = "Fechar"; onClick { fechar(); true } })
-            Column(Modifier.align(Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
+            Column(Modifier.align(if (NO_COMPUTADOR) Alignment.Center else Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
                 CompositionLocalProvider(LocalCor provides faixa.letra) {
                     Row(Modifier.fillMaxWidth().background(faixa.fundo).draggable(rememberDraggableState { y = (y + it).coerceAtLeast(0f) }, Orientation.Vertical, onDragStopped = { v -> if (y > 220 || v > 1800) fechar(); y = 0f }).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(titulo, Modifier.weight(1f).semantics { heading() }, Letra.barra, linhas = 1)

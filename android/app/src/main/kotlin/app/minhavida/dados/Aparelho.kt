@@ -1,10 +1,14 @@
 package app.minhavida.dados
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -27,6 +31,12 @@ fun enviarDepois(app: App) {
 class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
 }
+
+/** Abre o login do Google no navegador; a volta chega por MainActivity (app.minhavida:/entrar). false = não há navegador. */
+fun abrirLogin(c: Context, mv: Mv): Boolean = try { CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(c, Uri.parse(mv.enderecoLogin())); true } catch (e: ActivityNotFoundException) { false }
+
+/** Barra de rolagem só existe com mouse. */
+@Composable fun BarraRolagem(estado: Any, modifier: Modifier) {}
 
 /** Diálogo que ocupa a tela toda, por baixo das barras do sistema. */
 fun telaToda() = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
