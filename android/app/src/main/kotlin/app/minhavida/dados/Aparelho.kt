@@ -1,5 +1,11 @@
 package app.minhavida.dados
 
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import coil3.ImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.OkHttpClient
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.ConnectivityManager
@@ -51,3 +57,20 @@ fun caixa() = DialogProperties()
     val v = LocalView.current; val janela = (v.parent as? DialogWindowProvider)?.window
     SideEffect { janela?.let { it.setDimAmount(0f); it.setWindowAnimations(0); WindowCompat.getInsetsController(it, v).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } } }
 }
+
+/** O app saiu da tela ou voltou para ela. Quem chama já está com o app aberto. */
+fun aoEntrarESair(app: App, entrou: () -> Unit, saiu: () -> Unit) {
+    var telas = 1
+    app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(a: Activity) { if (++telas == 1) entrou() }
+        override fun onActivityStopped(a: Activity) { if (--telas == 0) saiu() }
+        override fun onActivityCreated(a: Activity, b: Bundle?) {}
+        override fun onActivityResumed(a: Activity) {}
+        override fun onActivityPaused(a: Activity) {}
+        override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+        override fun onActivityDestroyed(a: Activity) {}
+    })
+}
+
+/** Imagens das conversas, com a sessão do app e cópia em disco. */
+fun leitorDeImagens(app: App, cliente: () -> OkHttpClient): ImageLoader = ImageLoader.Builder(app).components { add(OkHttpNetworkFetcherFactory(callFactory = cliente)) }.build()

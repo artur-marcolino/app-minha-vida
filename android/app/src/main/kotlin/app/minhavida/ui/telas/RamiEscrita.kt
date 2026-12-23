@@ -1,0 +1,243 @@
+package app.minhavida.ui.telas
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.*
+import app.minhavida.dados.*
+import app.minhavida.nucleo.*
+import app.minhavida.ui.kobo.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+
+private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que vence?" to "O que vence esta semana?", "Criar tarefa" to "Crie uma tarefa: ")
+
+/** O pé da conversa: o que está acontecendo, a fila, os anexos, o campo e os botões. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, gravar: () -> Unit, aoCriar: (String) -> Unit) {
+    val foco = remember { FocusRequester() }
+    var anexar by rememberSaveable { mutableStateOf(false) }; var modelo by rememberSaveable { mutableStateOf(false) }; var permissao by rememberSaveable { mutableStateOf(false) }; var confirmar by rememberSaveable { mutableStateOf(false) }
+    val run = c.execucao; val gravando = cs.gravador.gravandoEm === c
+    val orienta = run != null && !run.parando && run.com == c.voz && c.anexos.isEmpty() && c.texto.isNotBlank()
+    val temAlgo = c.texto.isNotBlank() || c.anexos.isNotEmpty()
+    fun mandar() { if (c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
+
+    Column(Modifier.fillMaxWidth().background(Cor.janela)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
+            CompositionLocalProvider(LocalCor provides Cor.ciano) {
+                AoVivo(cs, c)
+                for (x in c.fila) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    T(if (cs.outraVozLivre(c, x.run)) (if (cs.vozDe(x.run) == RAMI) "[RAMI]" else "[HERMES]") else "[FILA]", estilo = Vt, cor = Cor.ambar)
+                    T(semMarcadores(x.texto).ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
+                    if (x.saindo) T("tirando", estilo = Vt, cor = Cor.lilas) else BotaoIcone(Icone.x, "Tirar da fila", { cs.tirarDaFila(c, x) })
+                }
+                c.recado?.let { r ->
+                    LaunchedEffect(r) { if (!r.erro) { delay(3500); if (c.recado === r) c.recado = null } }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+                        T((if (r.erro) "[ERRO] " else "[OK] ") + r.texto, Modifier.weight(1f), Vt, if (r.erro) Cor.ambar else Cor.lilas)
+                        if (r.erro) BotaoIcone(Icone.x, "Fechar aviso", { c.recado = null }, cor = Cor.ambar)
+                    }
+                }
+                if (gravando) Gravando(cs) else {
+                    if (!temAlgo && run == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for ((n, t) in SUGESTOES) Etiquetinha(n) { c.escrever(t); runCatching { foco.requestFocus() } } }
+                    if (orienta) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for ((v, n) in listOf("agora" to "orientar agora", "depois" to "mandar depois")) {
+                            val on = cs.noMeio == v
+                            Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.RadioButton) { cs.mudarNoMeio(v) }.semantics { selected = on }, Alignment.Center) { T(n.uppercase(), Modifier.background(if (on) Cor.ciano else Color.Transparent).border(1.dp, Cor.ciano).padding(horizontal = 6.dp, vertical = 3.dp), Letra.rotulo, if (on) Cor.fundo else Cor.ciano, 1) }
+                        }
+                    }
+                    for (a in c.anexos) AnexoDaBarra(cs, c, a)
+                    CampoDaConversa(c, foco) { if (temAlgo && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO }) mandar() }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp).background(Cor.apagado))
+        CompositionLocalProvider(LocalCor provides Cor.texto) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                if (gravando) {
+                    Botao("Cancelar", { cs.gravador.parar(true) }, icone = Icone.x)
+                    Spacer(Modifier.weight(1f))
+                    Botao("Concluir", { cs.gravador.parar() }, tipo = Tipo.RAMI, icone = Icone.check)
+                } else {
+                    Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Botao(null, { anexar = true }, icone = Icone.plus, descricao = "Anexar arquivo")
+                    val quem = if (c.voz == RAMI) "Rami" else "Hermes"; val m = nomeCurto(cs, c.voz)
+                    Botao(quem + if (m.isEmpty()) "" else " · $m", { modelo = true; }, Modifier.weight(1f, false), descricao = "Quem responde: $quem. Modelo: ${m.ifEmpty { "padrão" }}")
+                    Botao(null, { permissao = true }, icone = if (c.permissao == Permissao.YOLO || run?.yolo == true) Icone.bolt else Icone.lock, tipo = if (c.permissao == Permissao.YOLO || run?.yolo == true) Tipo.PERIGO else if (c.permissao == Permissao.PERGUNTAR) Tipo.PRINCIPAL else Tipo.NORMAL, descricao = "Permissão: ${if (run?.yolo == true) "YOLO em uso" else c.permissao.nome}")
+                    }
+                    if (temAlgo) {
+                        if (c.anexos.none { it.voz }) Botao(null, gravar, icone = Icone.voice, descricao = "Gravar áudio", ligado = !c.enviando)
+                        Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
+                    } else Botao(null, gravar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Gravar áudio", ligado = !c.enviando)
+                }
+            }
+        }
+    }
+    // os seletores ficam aqui, fora da folha: ela já fechou quando a resposta do Android chega
+    val abrir = seletores(cs, c)
+    if (anexar) Folha("ANEXAR.MNU", { anexar = false }) {
+        Column {
+            ItemMenu("Fotos e vídeos", Icone.eye, { anexar = false; abrir.fotos() })
+            if (!NO_COMPUTADOR) ItemMenu("Tirar foto", Icone.plus, { anexar = false; abrir.camera() })
+            ItemMenu("Arquivos", Icone.disk, { anexar = false; abrir.arquivos() })
+        }
+    }
+    if (modelo) FolhaModelo(cs, c) { modelo = false }
+    if (permissao) FolhaPermissao(c) { permissao = false }
+    if (confirmar) Confirmar("Enviar esta mensagem?", semMarcadores(c.texto).take(300).ifEmpty { "Com ${c.anexos.size} ${plural(c.anexos.size, "anexo")}." }, "Enviar", { confirmar = false; cs.enviar(c, aoCriar = aoCriar) }, { confirmar = false })
+}
+
+/** "Sonnet 5.6"; vazio = padrão. */
+private fun nomeCurto(cs: Conversas, voz: String): String {
+    val k = if (voz == RAMI) "rami" else "claude"; val id = cs.pref?.get(k).obj()?.txt("modelo").orEmpty()
+    if (id.isEmpty() || id == "padrao") return ""
+    return cs.opcoes?.get(k).obj()?.get("modelos").lista()?.mapNotNull { it.obj() }?.find { it.id == id }?.txt("nome").orEmpty().ifEmpty { id }.removePrefix("Claude ")
+}
+
+/** Teclado de verdade: Enter envia, Shift+Enter pula linha. */
+private fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e ->
+    if ((e.key != Key.Enter && e.key != Key.NumPadEnter) || e.isShiftPressed) false else { if (e.type == KeyEventType.KeyDown) enviar(); true }
+}
+
+@Composable private fun CampoDaConversa(c: ConversaAberta, foco: FocusRequester, enviar: () -> Unit) {
+    // o cursor vai para o fim quando o texto muda por fora (sugestão, rascunho devolvido)
+    var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
+    val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.texto.length))
+    val convite = if (c.voz == RAMI) "Fale com a Rami" else "Fale com o Hermes"
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        T("C:\\HUB>", Modifier.padding(end = 8.dp), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
+        BasicTextField(campo, { v = it; c.escrever(it.text) }, Modifier.weight(1f).focusRequester(foco).then(if (NO_COMPUTADOR) Modifier.enviarComEnter(enviar) else Modifier).semantics { contentDescription = convite }, textStyle = Vt.copy(color = Cor.ciano), minLines = 1, maxLines = 6,
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), cursorBrush = SolidColor(Cor.ciano)) { dentro ->
+            Box { if (campo.text.isEmpty()) T(convite, estilo = Vt, cor = Color(0xFF3F8F9A), linhas = 1); dentro() }
+        }
+    }
+}
+
+/** O que a resposta faz agora, há quanto tempo, e o botão de parar. */
+@Composable private fun AoVivo(cs: Conversas, c: ConversaAberta) {
+    val run = c.execucao
+    if (run == null) {
+        val n = c.subsVivos().size
+        if (n > 0) Row(Modifier.heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Rami(Humor.pensando, 32.dp, Modifier.clearAndSetSemantics {}); T(if (n == 1) "Um agente trabalhando" else "$n agentes trabalhando", estilo = Vt, cor = Cor.lilas) }
+        return
+    }
+    val b = c.viva?.blocos.orEmpty(); val espera = b.any { it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Rami(if (espera) Humor.confusa else Humor.pensando, 32.dp, Modifier.clearAndSetSemantics {})
+        T(when { run.parando -> "Parando"; run.reconectando -> "Sem conexão. Continuo quando voltar"; espera -> "Esperando sua aprovação"; else -> fazendoAgora(b) }, Modifier.weight(1f), Vt, if (run.reconectando || espera) Cor.ambar else Cor.lilas, 1)
+        T(tempoDesde(run.desde), Modifier.clearAndSetSemantics {}, Vt, Cor.lilas)
+        if (!run.parando) Etiquetinha("parar", "Parar resposta") { cs.parar(c) }
+    }
+}
+
+@Composable private fun Gravando(cs: Conversas) {
+    val g = cs.gravador
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { contentDescription = "Gravando áudio" }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).background(Cor.rosa)); T(relogio(g.tempo), estilo = Vt.copy(shadow = brilho(Cor.rosa)), cor = Cor.rosa)
+        Box(Modifier.weight(1f).height(32.dp).drawBehind { val p = size.width / Gravador.BARRAS; g.volume.forEachIndexed { i, v -> val h = maxOf(3.dp.toPx(), v * size.height); drawRect(Cor.rosa, Offset(i * p, (size.height - h) / 2), Size(p * .55f, h)) } })
+    }
+}
+
+@Composable private fun AnexoDaBarra(cs: Conversas, c: ConversaAberta, a: Anexo) {
+    val erro = a.estado == Anexo.Estado.ERRO; val som = a.tipo.startsWith("audio/")
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        val k = "barra:" + a.local
+        if (som) BotaoTocar(cs, k, { a.arquivo.takeIf { it.exists() } ?: cs.anexador.baixar(a.meta!!) }) { c.recado = Recado(it) } else Pixel(if (a.tipo.startsWith("image/")) Icone.eye else Icone.disk, 16.dp)
+        Column(Modifier.weight(1f)) {
+            T(if (a.voz) "Mensagem de voz" else a.nome, estilo = Vt, linhas = 1)
+            if (cs.tocador.aberto == k) Barrinha(cs.tocador.parte) { cs.tocador.irPara(k, it) }
+            else T(when (a.estado) { Anexo.Estado.ENVIANDO -> "Enviando ${(a.progresso * 100).toInt()}%"; Anexo.Estado.ERRO -> a.erro; else -> if (a.dur > 0) relogio(a.dur) else tamanho(a.tamanho) }, estilo = Letra.miudo, cor = if (erro) Cor.ambar else Cor.lilas, linhas = 2)
+        }
+        if (erro) Etiquetinha("de novo", "Tentar enviar de novo") { cs.anexador.tentar(c, a) }
+        BotaoIcone(Icone.x, "Remover ${if (a.voz) "mensagem de voz" else a.nome}", { if (cs.tocador.aberto == k) cs.tocador.parar(); cs.anexador.tirar(c, a) })
+    }
+}
+
+/* ---------- escolher arquivos ---------- */
+private class Seletores(val fotos: () -> Unit, val camera: () -> Unit, val arquivos: () -> Unit)
+@Composable private fun seletores(cs: Conversas, c: ConversaAberta): Seletores {
+    val e = cs.mv.escopo; var foto by rememberSaveable { mutableStateOf<String?>(null) }
+    val fotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_ANEXOS)) { l -> if (l.isNotEmpty()) e.launch { cs.anexador.juntar(c, l) } }
+    val arquivos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> if (l.isNotEmpty()) e.launch { cs.anexador.juntar(c, l) } }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> foto?.let(Uri::parse)?.let { u -> foto = null; e.launch { cs.anexador.fotoTirada(c, u, ok) } } }
+    fun tentar(f: () -> Unit) = try { f() } catch (_: android.content.ActivityNotFoundException) { c.recado = Recado("Este aparelho não tem um app para isso.") }
+    return Seletores({ tentar { fotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) } },
+        { val u = cs.anexador.lugarDaFoto(); if (u == null) c.recado = Recado("Não consegui abrir a câmera.") else { foto = u.toString(); try { camera.launch(u) } catch (_: android.content.ActivityNotFoundException) { foto = null; e.launch { cs.anexador.fotoTirada(c, u, false) }; c.recado = Recado("Este aparelho não tem câmera.") } } },
+        { tentar { arquivos.launch(arrayOf("*/*")) } })
+}
+
+/* ---------- quem responde, modelo, esforço ---------- */
+@Composable private fun FolhaModelo(cs: Conversas, c: ConversaAberta, fechar: () -> Unit) {
+    val e = rememberCoroutineScope(); var erro by remember { mutableStateOf("") }; var gemini by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { cs.lerPref() }
+    fun escolher(k: String, campo: String, v: String) { e.launch { erro = cs.escolher(k, campo to v).orEmpty() } }
+    val op = cs.opcoes
+    Folha("MODELO.CFG", fechar, faixa = Faixa.RAMI) {
+        if (erro.isNotEmpty()) T(erro, Modifier.fillMaxWidth().background(Cor.ambar).padding(6.dp), Letra.miudo)
+        if (cs.temRami && c.pai == null) { Secao("Quem responde"); Opcoes(listOf(RAMI to "Rami", HERMES to "Hermes"), c.voz) { c.falarCom(it) } }
+        if (op == null) Carregando() else {
+            val k = if (c.voz == RAMI) "rami" else "claude"; val meu = op[k].obj(); val pref = cs.pref?.get(k).obj(); val m = pref?.txt("modelo").orEmpty().ifEmpty { "padrao" }
+            Secao(if (k == "rami") "Modelo da Rami" else "Modelo do Hermes"); ListaDeModelos(meu, m) { escolher(k, "modelo", it) }
+            val esf = opcoesDe(meu, "esforcos").filter { x -> x.txt("so").isEmpty() || m == "padrao" || x.txt("so") == opcoesDe(meu, "modelos").find { it.id == m }?.txt("prov") }
+            if (esf.isNotEmpty()) { Secao("Esforço"); Opcoes(esf.map { it.id to it.txt("nome") }, pref?.txt("esforco").orEmpty().ifEmpty { "padrao" }) { escolher(k, "esforco", it) } }
+            if (k == "claude") {
+                Secao("Gemini e papéis", acao = if (gemini) "Fechar" else "Abrir") { gemini = !gemini }
+                if (gemini) {
+                    val g = op["gemini"].obj(); val pg = cs.pref?.get("gemini").obj(); val papeis = op["papeis"].obj(); val pp = cs.pref?.get("papeis").obj()
+                    T("Modelo do Gemini", estilo = Letra.miudo, cor = Cor.apagado); ListaDeModelos(g, pg?.txt("modelo").orEmpty()) { escolher("gemini", "modelo", it) }
+                    T("Esforço do Gemini", estilo = Letra.miudo, cor = Cor.apagado); Opcoes(opcoesDe(g, "esforcos").map { it.id to it.txt("nome") }, pg?.txt("esforco").orEmpty()) { escolher("gemini", "esforco", it) }
+                    for (f in opcoesDe(papeis, "funcoes")) { T(f.txt("nome"), estilo = Letra.miudo, cor = Cor.apagado); Opcoes(opcoesDe(papeis, "modelos").map { it.id to it.txt("nome").removePrefix("Claude ") }, pp?.txt(f.id).orEmpty().ifEmpty { "auto" }) { escolher("papeis", f.id, it) } }
+                }
+            }
+        }
+        Interruptor("Ler a resposta em voz alta", cs.lerAuto, { cs.mudarLerAuto(it) }, detalhe = "Quando você manda uma mensagem de voz.")
+    }
+}
+private fun opcoesDe(o: JsonObject?, k: String) = o?.get(k).lista().orEmpty().mapNotNull { it.obj() }
+@Composable private fun ListaDeModelos(o: JsonObject?, valor: String, aoMudar: (String) -> Unit) {
+    val l = opcoesDe(o, "modelos"); var mais by rememberSaveable { mutableStateOf(false) }
+    val outros = l.filter { it["principal"] != null && !it.sim("principal") && it.id != valor }
+    Column {
+        for (x in if (mais) l else l - outros.toSet()) Linha(Modifier.semantics { selected = x.id == valor }, { aoMudar(x.id) }) {
+            Box(Modifier.size(18.dp).background(Cor.campo).relevo(true).drawBehind { if (x.id == valor) drawRect(Cor.azul, Offset(5.dp.toPx(), 5.dp.toPx()), Size(size.width - 10.dp.toPx(), size.height - 10.dp.toPx())) })
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) { T(x.txt("nome")); if (x.txt("nota").isNotEmpty()) T(x.txt("nota"), estilo = Letra.miudo, cor = Cor.apagado) }
+        }
+        if (outros.isNotEmpty() && !mais) Linha(onClick = { mais = true }, ultima = true) { T("Mais modelos", cor = Cor.azul) }
+    }
+}
+
+/* ---------- permissão ---------- */
+@Composable private fun FolhaPermissao(c: ConversaAberta, fechar: () -> Unit) {
+    var yolo by rememberSaveable { mutableStateOf(false) }
+    Folha("PERMISSAO.CFG", fechar) {
+        Column {
+            for (p in Permissao.entries) Linha(Modifier.semantics { selected = p == c.permissao }, { if (p == Permissao.YOLO && c.permissao != p) yolo = true else { c.permissao = p; fechar() } }) {
+                Box(Modifier.size(18.dp).background(Cor.campo).relevo(true).drawBehind { if (p == c.permissao) drawRect(Cor.azul, Offset(5.dp.toPx(), 5.dp.toPx()), Size(size.width - 10.dp.toPx(), size.height - 10.dp.toPx())) })
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) { T(p.nome); T(p.texto, estilo = Letra.miudo, cor = Cor.apagado) }
+            }
+        }
+    }
+    if (yolo) Confirmar("Usar YOLO na próxima resposta?", Permissao.YOLO.texto, "Usar YOLO", { yolo = false; c.permissao = Permissao.YOLO; fechar() }, { yolo = false })
+}
