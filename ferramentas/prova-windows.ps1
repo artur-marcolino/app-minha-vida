@@ -48,7 +48,7 @@ function Tecla($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep 
 function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j) { Foto 'nao-abriu'; Registro; throw 'a janela não apareceu' }; Start-Sleep 5; Arrumar }
 function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
 function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Directory | ForEach-Object { $r = Join-Path $_.FullName 'cache\registro.txt'; if (Test-Path $r) { Write-Host "--- $r"; Get-Content $r -TotalCount 60 } } }
-function Instalado { Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object DisplayName -eq 'Minha Vida' }
+function Instalado { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Minha Vida' } } }
 function Docs { Invoke-RestMethod "$BASE/api/docs" -WebSession $script:web }
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
@@ -61,7 +61,8 @@ Confere 'instalador termina sem erro e sem senha de administrador' ($i.ExitCode 
 Confere 'programa no lugar' (Test-Path $PROGRAMA)
 $menu = Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Minha Vida*.lnk'; Confere 'atalho no menu Iniciar' ([bool]$menu)
 $mesa = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter 'Minha Vida*.lnk'; Confere 'atalho na área de trabalho' ([bool]$mesa)
-$v1 = (Instalado).DisplayVersion; Confere 'aparece em Aplicativos instalados' ([bool]$v1); Write-Host "       versão $v1"
+$v1 = (Instalado).DisplayVersion; Confere 'aparece em Aplicativos instalados' ([bool]$v1); Write-Host "       versão $v1, em $((Instalado).PSParentPath)"
+if (-not (Test-Path $PROGRAMA)) { Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Minha Vida.exe' -ErrorAction SilentlyContinue | ForEach-Object FullName; throw 'sem programa' }
 Confere 'ícone próprio no programa' ([System.Drawing.Icon]::ExtractAssociatedIcon($PROGRAMA).ToBitmap().GetPixel(16, 14).R -gt 150)
 
 Write-Host '== abrir como o dono abre (atalho, servidor de verdade, sem entrar)'

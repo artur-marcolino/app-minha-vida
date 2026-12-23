@@ -1,13 +1,13 @@
 # Voz do Windows em portugues. Fica aberto: recebe uma frase por linha (base64 de UTF-8) e responde ok ao terminar de falar cada uma.
 # Ha dois lugares com vozes: o antigo (SAPI) e o novo, onde caem as que o dono adiciona em Configuracoes. Vale o que tiver portugues.
-# MV_FALA, so nos testes: grava a fala num arquivo em vez de tocar.
+# So nos testes: MV_FALA grava a fala num arquivo em vez de tocar, MV_LINGUA troca a lingua e MV_NOVAS pula as vozes antigas.
 $ErrorActionPreference = 'Stop'
-function Escolher($vozes, $lingua) { $vozes | Where-Object { (& $lingua $_) -like 'pt*' } | Sort-Object { (& $lingua $_) -ne 'pt-BR' } | Select-Object -First 1 }
+function Escolher($vozes, $lingua) { $vozes | Where-Object { (& $lingua $_) -like $pre } | Sort-Object { (& $lingua $_) -ne 'pt-BR' } | Select-Object -First 1 }
 try {
-  $ritmo = [int]$env:MV_RITMO
+  $ritmo = [int]$env:MV_RITMO; $pre = if ($env:MV_LINGUA) { $env:MV_LINGUA + '*' } else { 'pt*' }
   Add-Type -AssemblyName System.Speech
   $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-  $v = Escolher ($s.GetInstalledVoices() | Where-Object { $_.Enabled }) { param($x) $x.VoiceInfo.Culture.Name }
+  $v = Escolher ($s.GetInstalledVoices() | Where-Object { $_.Enabled -and -not $env:MV_NOVAS }) { param($x) $x.VoiceInfo.Culture.Name }
   if ($v) {
     $s.SelectVoice($v.VoiceInfo.Name); $s.Rate = $ritmo
     if ($env:MV_FALA) { $s.SetOutputToWaveFile($env:MV_FALA) } else { $s.SetOutputToDefaultAudioDevice() }

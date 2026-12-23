@@ -55,7 +55,7 @@ compose.desktop.application {
         if (noWindows) modules("jdk.crypto.mscapi") // os certificados do Windows
         windows {
             iconFile.set(file("icone.ico")); menu = true; menuGroup = "Minha Vida"; shortcut = true
-            installationPath = "Programs\\Minha Vida" // dentro de %LOCALAPPDATA%; os dados ficam em ...\Minha Vida
+            installationPath = "Programs/Minha Vida" // com barra normal: a invertida se perde no caminho até o instalador. Dentro de %LOCALAPPDATA%; os dados ficam em ...\Minha Vida
             perUserInstall = true // sem pedir senha de administrador
             upgradeUuid = "6f0c0f5e-3b0a-4f0e-9c0b-6d5d1c7a2e41" // nunca mude: é por ele que a versão nova substitui a antiga
         }

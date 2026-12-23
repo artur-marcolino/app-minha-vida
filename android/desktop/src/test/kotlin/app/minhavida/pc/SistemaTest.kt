@@ -58,15 +58,18 @@ class SistemaTest {
             AudioSystem.getAudioInputStream(t).use { val s = it.frameLength / it.format.frameRate; assertTrue(s in .8f..1.3f, "$n: $s s, ${it.format}"); assertTrue(it.readAllBytes().any { b -> b.toInt() !in -1..1 }, "$n: mudo") } }
         val t = File(p, "x.wav").apply { createNewFile() }; assertFails { Sistema.paraWav(File(p, "lixo.m4a").apply { writeText("nada") }, t) }
     }
-    /** A voz de verdade, mas gravada num arquivo: a máquina de teste não tem caixa de som. */
-    @Test fun `voz em portugues`() {
-        soWindows(); val f = File(p, "fala.wav")
-        val b = Windows.powershell("fala", mapOf("MV_RITMO" to "0", "MV_FALA" to f.path)).start()
-        val r = b.inputReader(); val primeira = r.readLine()
-        if (primeira == "sem-voz") { println("AVISO: esta máquina não tem voz em português; o roteiro respondeu certo, mas a fala não foi provada"); return }
-        assertEquals("pronto", primeira, b.errorReader().readText())
-        b.outputStream.use { it.write((Base64.getEncoder().encodeToString("Olá, Artur. Está tudo pronto.".toByteArray()) + "\n").toByteArray()); it.flush(); assertEquals("ok", r.readLine()) }
-        b.waitFor(); assertTrue(f.length() > 20_000, "fala de ${f.length()} bytes"); println("voz provada: ${f.length()} bytes")
+    /** A fala de verdade, mas gravada num arquivo: a máquina de teste não tem caixa de som, nem voz em português. Prova os dois tipos de voz do Windows com a que houver. */
+    @Test fun `voz do Windows`() {
+        soWindows(); var provadas = 0
+        for (novas in listOf("", "1")) for (lingua in listOf("pt", "en")) {
+            val f = File(p, "fala$novas$lingua.wav"); val b = Windows.powershell("fala", mapOf("MV_RITMO" to "0", "MV_FALA" to f.path, "MV_LINGUA" to lingua, "MV_NOVAS" to novas)).start()
+            val r = b.inputReader(); val primeira = r.readLine()
+            if (primeira == "sem-voz") { println("voz $lingua ${if (novas.isEmpty()) "antiga" else "nova"}: não há nesta máquina"); continue }
+            assertEquals("pronto", primeira, b.errorReader().readText())
+            b.outputStream.use { it.write((Base64.getEncoder().encodeToString("Olá, Artur. Está tudo pronto.".toByteArray()) + "\n").toByteArray()); it.flush(); assertEquals("ok", r.readLine()) }
+            b.waitFor(); assertTrue(f.length() > 20_000, "fala de ${f.length()} bytes"); println("voz $lingua ${if (novas.isEmpty()) "antiga" else "nova"}: falou, ${f.length()} bytes"); provadas++
+        }
+        assertTrue(provadas > 0, "nenhuma voz para provar")
     }
     @Test fun `certificados do Windows somados aos do Java`() {
         soWindows(); val antes = System.getProperty("javax.net.ssl.trustStore")
