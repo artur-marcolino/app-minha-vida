@@ -22,3 +22,5 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - O serviço roda com `TZ=UTC`, como a Cloudflare. O servidor de teste usa São Paulo só porque os dados de exemplo são criados no próprio processo.
 - `pm clear` seguido de abrir às vezes fecha o app no emulador: o `emu.py` tenta de novo.
 - O D1 mostra linhas de `hermes_arq` de conversas apagadas? Não confie na contagem: `trazer.mjs` confere tamanho por tamanho.
+- Animação contínua (`rememberInfiniteTransition`) redesenha a tela a cada quadro mesmo quando nada muda. A Rami fazia isso: parada no Hoje eram 267 quadros em 10 s e o emulador a 930% de CPU; acordando só na troca de pose, 15 quadros e 83%. Animação em degraus usa `delay` até a próxima troca. Meça com `dumpsys gfxinfo`.
+- Gradle e Kotlin ficavam com quase 7 GB parados. O limite está em `~/.gradle/gradle.properties` (vale para todas as oficinas).
