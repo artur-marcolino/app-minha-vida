@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: Defeito plantado, só dentro desta máquina
-        env: { DEFEITO: '${{ matrix.d == 'd1' && secrets.DEFEITO_1 || matrix.d == 'd2' && secrets.DEFEITO_2 || secrets.DEFEITO_3 }}' }
+        env: { DEFEITO: "${{ matrix.d == 'd1' && secrets.DEFEITO_1 || matrix.d == 'd2' && secrets.DEFEITO_2 || secrets.DEFEITO_3 }}" }
         run: echo "$DEFEITO" | base64 -d > "$RUNNER_TEMP/d.patch" && git apply --ignore-whitespace "$RUNNER_TEMP/d.patch" && git diff --stat | tail -1
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
