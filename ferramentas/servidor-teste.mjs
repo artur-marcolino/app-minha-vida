@@ -1,7 +1,7 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
 // (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
-// Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
+// Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|zerar|google-fora|google-ok|cair?ms=N|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +56,7 @@ let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 
 function semear() {
-  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'agente_log']) db.exec(`DELETE FROM ${t}`);
+  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 1)");
   const s = samples();
   for (const [mod, items] of Object.entries(s)) {
@@ -66,9 +66,9 @@ function semear() {
   novoGoogle(); googleFora = false; hermesFalso?.zerar?.(app);
 }
 semear();
-// a mesma ronda da produção: é ela que descobre pedidos de aprovação
-const { acompanharEstela } = await import('../src/hermes.js');
-setInterval(() => acompanharEstela(app.env).catch(e => console.error('ronda', e.message)), 8000).unref();
+// a mesma ronda da produção: descobre pedidos de aprovação, fecha agentes, faz a Rami contar e notifica
+const { cronEstela } = await import('../src/push.js');
+setInterval(() => cronEstela(app.env).catch(e => console.error('ronda', e.message)), 8000).unref();
 
 let cairAte = 0;
 const atender = app.servidor.listeners('request')[0];
@@ -86,6 +86,8 @@ app.servidor.on('request', async (q, r) => {
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
+    else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
+    else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;
     else if (u.pathname === '/teste/google-ok') googleFora = false;
     else if (u.pathname === '/teste/cair') cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000);

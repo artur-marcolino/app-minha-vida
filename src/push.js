@@ -9,7 +9,8 @@
 //   1. Chama acompanharEstela(env) de ./hermes.js (quando disponível) para atualizar execuções em andamento.
 //   2. Processa hermes_runs com status = 'completed' (inclusive finalizadas pelo cliente),
 //      ignorando histórico anterior à inscrição e sessões expiradas/deslogadas (JOIN em sessions).
-//      Trabalho passado ao Hermes que termina ou falha avisa por ele mesmo (hermes_trabalhos), sem esperar a Rami escrever.
+//      Agente não avisa por conta própria: o que notifica é a mensagem da Rami contando o fim dele (src/rami.js, darNoticias).
+//      Se ela não conseguir escrever, vale a mensagem de reserva do servidor (hermes_recados).
 //   3. Controla entregas por (run_id, sub_id) em push_deliveries com claim atômico, retentativa limitada,
 //      remoção automática de inscrições inválidas (404/410) e teto de subrequests por execução.
 //
@@ -24,7 +25,7 @@ import * as hermes from './hermes.js';
 
 export const VAPID_SUBJECT = 'https://minha-vida.minha-vida-app.workers.dev';
 export const PUSH_TTL = 1800; // 30 minutos em segundos
-export const PUSH_TTL_TRABALHO = 86400; // celular desligado ou sem rede: a notícia do trabalho ainda chega em até um dia
+export const PUSH_TTL_NOTICIA = 86400; // celular desligado ou sem rede: a notícia de um agente ainda chega em até um dia
 export const MAX_SUBS = 20;
 export const MAX_PUSHES_POR_CRON = 20;
 export const MAX_ATTEMPTS = 3;
@@ -378,6 +379,7 @@ export async function processarPushPendentes(env, opts = {}) {
        r.conv_id,
        r.trabalho,
        r.estado,
+       r.noticia,
        COALESCE(r.titulo, c.title) AS conv_title,
        p.id AS sub_id,
        p.endpoint,
@@ -385,22 +387,22 @@ export async function processarPushPendentes(env, opts = {}) {
        p.auth,
        p.expiration_time
      FROM (
-       SELECT run_id, conv_id, created, fim, NULL AS trabalho, NULL AS estado, NULL AS titulo
+       SELECT run_id, conv_id, created, fim, NULL AS trabalho, NULL AS estado, NULL AS titulo, (texto LIKE '[[app]] O agente "%' OR texto LIKE '[[app]] O trabalho "%') AS noticia
        FROM hermes_runs
        WHERE status = 'completed'
          AND conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos)
-         AND NOT (run_id LIKE 'run_rami_%' AND COALESCE(texto, '') LIKE '[[app]]%') -- a Rami contando um trabalho: já avisado abaixo
-         AND COALESCE(texto, '') NOT LIKE '[[app]] O agente "%'
+         -- a notícia de um agente só notifica depois de conferido que saiu texto (rami.js, darNoticias)
+         AND ((COALESCE(texto, '') NOT LIKE '[[app]] O agente "%' AND COALESCE(texto, '') NOT LIKE '[[app]] O trabalho "%')
+           OR run_id IN (SELECT aviso_run FROM hermes_trabalhos WHERE aviso IS NOT 'escrevendo' AND aviso_run IS NOT NULL))
        UNION ALL
        -- pedido de aprovação aberto: um aviso por pedido, na conversa de origem
-       SELECT 'ok_' || r.pedido, COALESCE(t.pai, r.conv_id), r.created, (CAST(strftime('%s', 'now') AS INTEGER) + 1) * 1000, r.run_id, 'aprovar', t.titulo
+       SELECT 'ok_' || r.pedido, COALESCE(t.pai, r.conv_id), r.created, (CAST(strftime('%s', 'now') AS INTEGER) + 1) * 1000, r.run_id, 'aprovar', t.titulo, 1
        FROM hermes_runs r LEFT JOIN hermes_trabalhos t ON t.conv_id = r.conv_id
        WHERE r.pedido IS NOT NULL AND r.fim IS NULL AND r.modo <> 'yolo'
        UNION ALL
-       SELECT 'trab_' || conv_id || '_' || fim, pai, -- com a hora do fim: agente que continuou e terminou de novo avisa de novo
-         criado, fim, conv_id, estado, titulo
-       FROM hermes_trabalhos
-       WHERE estado IN ('pronto', 'falhou') AND aviso IS NOT NULL
+       SELECT 'rec_' || id, conv_id, em, em, NULL, NULL, NULL, 1
+       FROM hermes_recados
+       WHERE tipo = 'fim' -- o pedido de aprovação já tem o aviso dele, acima
      ) r
      LEFT JOIN hermes_conv c
        ON c.id = r.conv_id
@@ -468,7 +470,7 @@ export async function processarPushPendentes(env, opts = {}) {
             ? { conversa: item.conv_id, titulo: tituloAviso(item.conv_title), trabalho: { id: item.trabalho, estado: item.estado } }
             : { conversa: item.conv_id, run: item.run_id, titulo: tituloAviso(item.conv_title) },
           // urgência alta: com a normal, o Android em repouso segura o aviso até a próxima janela de manutenção
-          options: { ttl: item.trabalho ? PUSH_TTL_TRABALHO : PUSH_TTL, urgency: 'high' },
+          options: { ttl: item.noticia ? PUSH_TTL_NOTICIA : PUSH_TTL, urgency: 'high' },
         },
         {
           endpoint: epSeguro,
@@ -566,8 +568,8 @@ export async function rondaEstela(env, opts = {}) {
     try {
       const r = await acompanhar(env);
       pedidos += (r && r.verificados || 0) + (r && r.erros || 0);
-      // terminou alguma: a rodada completa também fecha o trabalho e puxa o próximo da fila
-      const p = r && r.finalizados ? await cronEstela(env, { ...opts, acompanhar: null }) : await processarPushPendentes(env, opts);
+      // terminou alguma, ou a notícia de um agente ainda não saiu: a rodada completa também fecha o trabalho e puxa o próximo da fila
+      const p = r && (r.finalizados || (!opts.acompanhar && await hermes.noticiasAbertas(env))) ? await cronEstela(env, { ...opts, acompanhar: null }) : await processarPushPendentes(env, opts);
       for (const k of ['enviadas', 'falhas', 'removidas', 'puladas']) total[k] += p[k];
       if (r && r.erros && !r.verificados) break; // computador fora do ar: fica para o próximo minuto
     } catch (e) {

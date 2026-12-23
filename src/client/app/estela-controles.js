@@ -1138,6 +1138,7 @@ export function initEstelaControles(callbacks) {
       const d = e && e.data;
       if (d && d.type === 'estela:aviso-mostrado') {
         if (d.conversa ? conversaNaTela(d.conversa) : (!document.hidden && route() === 'hermes')) limparAvisosConversa(d.conversa || null);
+        if (d.conversa && conversaNaTela(d.conversa)) host.chegou?.(d.conversa);
         return;
       }
       if (!d || d.type !== 'estela:abrir-conversa') return;

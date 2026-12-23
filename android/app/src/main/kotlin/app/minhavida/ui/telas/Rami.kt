@@ -108,7 +108,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
     if (opcoes) MenuDaConversa(cs, c, { opcoes = false }, { vendo = it }) { opcoes = false; nav.voltar() }
 }
 
-internal fun perguntaDe(c: ConversaAberta, t: Turno): String { val i = c.turnos.indexOfFirst { it.id == t.id }; return if (i <= 0) "" else c.turnos.take(i).lastOrNull { it.dono }?.let { semMarcadores(it.texto) } ?: "" }
+internal fun perguntaDe(c: ConversaAberta, t: Turno): String { if (t.noticia) return ""; val i = c.turnos.indexOfFirst { it.id == t.id }; return if (i <= 0) "" else c.turnos.take(i).lastOrNull { it.dono }?.let { semMarcadores(it.texto) } ?: "" }
 internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("conversa", t))
 
 /** Pede o microfone só na hora de gravar. depois roda com ou sem permissão. */

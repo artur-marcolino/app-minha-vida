@@ -29,6 +29,8 @@ const sql16 = readFileSync(new URL('../../migrations/0016_trabalhos.sql', import
 const sql17 = readFileSync(new URL('../../migrations/0017_trabalhos_aviso.sql', import.meta.url), 'utf8');
 const sql18 = readFileSync(new URL('../../migrations/0018_rami_una.sql', import.meta.url), 'utf8');
 
+const sql19 = readFileSync(new URL('../../migrations/0019_noticias.sql', import.meta.url), 'utf8');
+
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
 
@@ -48,6 +50,7 @@ function makeD1() {
   db.exec(sql16);
   db.exec(sql17);
   db.exec(sql18);
+  db.exec(sql19);
 
   const prepare = sql => {
     let args = [];
@@ -655,7 +658,7 @@ test('tituloAviso: uma linha, sem controles, até 60 caracteres', () => {
   assert.ok(t.endsWith('…'));
 });
 
-test('trabalho que termina ou falha avisa o celular na hora, uma vez só, sem esperar a Rami e com prioridade alta', async () => {
+test('agente que termina ou falha não notifica por conta própria: sai a mensagem da Rami, ou a de reserva, uma vez só', async () => {
   const DB = makeD1();
   const vapid = await gerarVapid();
   const sess = await criarSessao(DB, 'tok-trabalho');
@@ -664,28 +667,28 @@ test('trabalho que termina ou falha avisa o celular na hora, uma vez só, sem es
   await worker.fetch(reqPush('PUT', { token: sess.token, body: sub.json }), env, {});
   const agora = Date.now() + 5000;
   DB.raw.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, 1, 1)').run('conversa1', 'Papo com a Rami');
-  const novo = (id, estado, aviso) => {
-    DB.raw.prepare('INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, run_id, criado, inicio, fim, resultado, aviso) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)')
-      .run(id, 'conversa1', 'Título ' + id, 'pedido confidencial', estado, 'run_' + id.replace(/_/g, '0'), agora, 'resultado confidencial', aviso);
-    DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES (?, ?, 1, 'x', 'completed', ?)").run('run_' + id.replace(/_/g, '0'), id, agora);
+  const run = (id, conv, texto) => DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES (?, ?, 1, ?, 'completed', ?)").run(id, conv, texto, agora);
+  const novo = (id, estado, aviso, aviso_run = null) => {
+    DB.raw.prepare('INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, run_id, criado, inicio, fim, resultado, aviso, aviso_run) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?)')
+      .run(id, 'conversa1', 'Título ' + id, 'pedido confidencial', estado, 'run_' + id.replace(/_/g, '0'), agora, 'resultado confidencial', aviso, aviso_run);
+    run('run_' + id.replace(/_/g, '0'), id, 'x');
+    if (aviso_run) run(aviso_run, 'conversa1', `[[app]] O agente "Título ${id}" terminou.`);
   };
-  novo('trab_bom', 'pronto', 'pendente'); // a Rami ainda nem escreveu
-  novo('trab_mau', 'falhou', 'dado');
-  novo('trab_velho', 'pronto', null); // terminou antes desta versão: não avisa de novo na publicação
+  novo('trab_bom', 'pronto', 'dado', 'run_noticia01');
+  novo('trab_mau', 'falhou', 'escrevendo', 'run_noticia02'); // ainda não se sabe se saiu texto
+  novo('trab_velho', 'pronto', null);
   novo('trab_parado', 'parado', null);
-  // a Rami contando o trabalho não vira um segundo aviso; a resposta comum dela, sim
-  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES ('run_rami_noticia01', 'conversa1', 1, '[[app]] O trabalho terminou', 'completed', ?)").run(agora);
-  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim) VALUES ('run_rami_resposta1', 'conversa1', 1, 'oi', 'completed', ?)").run(agora);
+  run('run_noticia_velha', 'conversa1', '[[app]] O agente "Antigo" terminou.'); // de antes desta versão: não toca na publicação
+  run('run_rami_resposta1', 'conversa1', 'oi');
+  DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('fim_x', 'conversa1', 'fim', 'O agente parou.', ?1), ('ok_p1', 'conversa1', 'ok', 'Precisa do OK.', ?1)").run(agora);
   const saidas = [];
   const envio = async (_u, init) => { saidas.push({ h: new Headers(init.headers), d: JSON.parse(await decifrarAes128Gcm(init.body, sub)) }); return new Response(null, { status: 201 }); };
-  const r = await processarPushPendentes(env, { now: agora + 1000, fetch: envio });
-  assert.equal(r.enviadas, 3);
-  assert.deepEqual(saidas.filter(s => s.d.trabalho).map(s => s.d).sort((a, b) => a.titulo.localeCompare(b.titulo)), [
-    { conversa: 'conversa1', titulo: 'Título trab_bom', trabalho: { id: 'trab_bom', estado: 'pronto' } },
-    { conversa: 'conversa1', titulo: 'Título trab_mau', trabalho: { id: 'trab_mau', estado: 'falhou' } },
-  ]);
-  assert.deepEqual(saidas.filter(s => !s.d.trabalho).map(s => s.d.run), ['run_rami_resposta1']);
-  for (const s of saidas) assert.deepEqual([s.h.get('urgency'), s.h.get('ttl')], ['high', s.d.trabalho ? '86400' : '1800']);
+  await processarPushPendentes(env, { now: agora + 1000, fetch: envio });
+  assert.deepEqual(saidas.map(s => s.d.run).sort(), ['rec_fim_x', 'run_noticia01', 'run_rami_resposta1']);
+  for (const s of saidas) {
+    assert.deepEqual([s.d.conversa, s.d.titulo, s.d.trabalho], ['conversa1', 'Papo com a Rami', undefined]);
+    assert.deepEqual([s.h.get('urgency'), s.h.get('ttl')], ['high', s.d.run === 'run_rami_resposta1' ? '1800' : '86400']);
+  }
   assert.ok(!JSON.stringify(saidas).includes('confidencial'));
   assert.equal((await processarPushPendentes(env, { now: agora + 61000, fetch: envio })).enviadas, 0);
 });

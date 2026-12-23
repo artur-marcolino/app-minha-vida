@@ -26,7 +26,9 @@ data class ItemDaConversa(val texto: String, val estado: String)
 data class ResultadoSub(val n: Int, val meta: String, val ok: Boolean, val estado: String, val ms: Long, val texto: String)
 data class Delegacao(val id: String, val metas: List<String>, val resultados: List<ResultadoSub>?)
 data class Chamada(val id: String, val nome: String, val previa: String, val comando: String, val saida: String, val erro: Boolean, val fim: Long, val fundo: Boolean, val lista: List<ItemDaConversa>?, val sub: Delegacao?, val trabId: String?, val trabTitulo: String)
-data class Mensagem(val id: String, val papel: String, val texto: String = "", val com: String? = null, val ferramentas: List<String> = emptyList(), val chamadas: List<Chamada> = emptyList(), val pensamento: String = "", val em: Long? = null, val meio: Boolean = false, val sub: Delegacao? = null, val custo: JsonObject? = null)
+data class Mensagem(val id: String, val papel: String, val texto: String = "", val com: String? = null, val ferramentas: List<String> = emptyList(), val chamadas: List<Chamada> = emptyList(), val pensamento: String = "", val em: Long? = null, val meio: Boolean = false, val sub: Delegacao? = null, val custo: JsonObject? = null,
+    /** a Rami contando o fim de um agente: é uma mensagem nova, não a continuação da resposta anterior */
+    val noticia: Boolean = false)
 
 private fun listaDe(e: JsonElement?): List<ItemDaConversa>? = e.lista()?.mapNotNull { it.obj() }?.map { ItemDaConversa(it.txt("texto"), it.txt("estado")) }
 private fun delegacaoDe(o: JsonObject?): Delegacao? = o?.let { d ->
@@ -41,7 +43,7 @@ fun mensagemDe(o: JsonObject, i: Int = 0): Mensagem {
     val papel = o.txt("papel").let { if (it == "dono" || it == "sistema") it else "hermes" }
     val em = o.num("em")?.toLong()
     return Mensagem(o.txt("id").ifEmpty { "m-$i-${em ?: 0}" }, papel, o.txt("texto"), o.txt("com").ifEmpty { null }, o["ferramentas"].lista()?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty(),
-        o["chamadas"].lista()?.mapNotNull { it.obj() }?.map(::chamadaDe).orEmpty(), o.txt("pensamento"), em, o.sim("meio"), delegacaoDe(o["sub"].obj()), o["custo"].obj()?.takeIf { it.num("usd") != null })
+        o["chamadas"].lista()?.mapNotNull { it.obj() }?.map(::chamadaDe).orEmpty(), o.txt("pensamento"), em, o.sim("meio"), delegacaoDe(o["sub"].obj()), o["custo"].obj()?.takeIf { it.num("usd") != null }, o.sim("noticia"))
 }
 
 /* ---------- blocos ---------- */

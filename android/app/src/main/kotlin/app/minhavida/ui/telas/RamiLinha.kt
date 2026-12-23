@@ -242,12 +242,13 @@ internal fun pedidoDoTrabalho(cs: Conversas, t: JsonObject): PedidoDeOk? = if (t
         }
         for (m in t.mudancas) T("[OK] $m", estilo = Vt, cor = Cor.ciano)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy((-10).dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (t.noticia && t.em != null) T("[${horaDe(t.em!!)}]", estilo = Vt, cor = Cor.lilas)
             if (t.passos || (t.duracao ?: 0) > 0) T("[${resumoPassos(t).replace(" por ", " ").uppercase(PT)}]", estilo = Vt, cor = Cor.lilas)
             if (ultima && texto.isNotEmpty()) {
                 val lendo = cs.leitor.lendo == t.id
                 Etiquetinha(if (lendo) "parar" else "ouvir", if (lendo) "Parar leitura" else "Ouvir resposta") { cs.leitor.ler(t.id, t.texto) }
                 Etiquetinha("copiar", "Copiar resposta") { copiar(ctx, texto); a.c.recado = Recado("Copiado", false) }
-                Etiquetinha("refazer", "Carregar a pergunta para tentar de novo") { a.refazer(t) }
+                if (!t.noticia) Etiquetinha("refazer", "Carregar a pergunta para tentar de novo") { a.refazer(t) }
             }
             Etiquetinha("mais", "Mais opções da resposta") { a.menu(t) }
         }

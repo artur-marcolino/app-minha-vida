@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesRoute, agenteRoute, acompanharEstela, tocarFila } from '../../src/hermes.js';
+import { hermesRoute, agenteRoute, acompanharEstela, tocarFila, anexarCustos } from '../../src/hermes.js';
 import { pedidoLegivel, fichaLimpa } from '../../src/una.js';
-import { limparMensagens } from '../../src/historico.js';
+import { limparMensagens, juntarRecados } from '../../src/historico.js';
 import { montarCatalogo, raciocinioDe, ajustarRaciocinio } from '../../src/modelos.js';
 
 const pasta = new URL('../../migrations/', import.meta.url);
@@ -172,10 +172,74 @@ test('computador reiniciado: o agente vira falha com o registro inteiro, avisa e
   await acompanharEstela(c.env); c.runs.clear();
   await tocarFila(c.env);
   assert.equal(c.linha(id).estado, 'falhou'); assert.match(c.linha(id).resultado, /reiniciou/);
-  const noticia = [...c.runs.values()].find(r => r.session_id === 'conversa1');
+  const noticia = [...c.runs.values()].find(r => r.session_id === 'conversa1' );
   assert.match(noticia.corpo.input, /^\[\[app\]\] O agente "A" falhou/);
   await c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, { texto: 'continue' });
   assert.equal(c.linha(id).estado, 'rodando');
+});
+
+/** Deixa o agente acabar e devolve a execução em que a Rami conta. */
+async function acabar(c, id, como, saida) {
+  Object.assign(c.runs.get(c.linha(id).run_id), como === 'completed' ? { status: como, output: saida } : { status: como, error: saida });
+  await tocarFila(c.env);
+  return c.runs.get(c.linha(id).aviso_run);
+}
+const conversaTem = async c => (await c.dono('GET', '/api/hermes/conversas/conversa1/mensagens'));
+const seg = n => Math.floor(Date.now() / 1000) + n;
+
+test('agente que termina ou falha: uma mensagem nova da Rami, na conversa dele, separada da resposta anterior', async () => {
+  for (const [como, frase] of [['completed', 'terminou'], ['failed', 'falhou']]) {
+    const c = cena(), a = await c.criar('Gráfico'), noticia = await acabar(c, a.trabalho, como, 'resultado');
+    assert.equal(noticia.session_id, 'conversa1'); assert.match(noticia.corpo.input, new RegExp(`O agente "Gráfico" ${frase}`)); assert.equal(c.linha(a.trabalho).aviso, 'escrevendo');
+    // com a conversa aberta no aparelho: a execução aparece como notícia, sem virar fila
+    assert.deepEqual((await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes')).execucoes.map(x => [x.run_id, x.interno, x.noticia]), [[noticia.run_id, true, true]]);
+    const antes = (await conversaTem(c)).conversa.novidade;
+    Object.assign(noticia, { status: 'completed', output: 'Seu gráfico: ' + frase });
+    c.linhas.set('conversa1', [{ id: 1, role: 'user', content: 'e aí?', timestamp: seg(-2000) }, { id: 2, role: 'assistant', content: 'Falta testar.', timestamp: seg(-1990) },
+      { id: 3, role: 'user', content: noticia.corpo.input, display_kind: 'internal_notification', timestamp: seg(-5) }, { id: 4, role: 'assistant', content: 'Seu gráfico: ' + frase, timestamp: seg(-1) }]);
+    await tocarFila(c.env); await tocarFila(c.env);
+    assert.equal(c.linha(a.trabalho).aviso, 'dado');
+    const { mensagens, conversa } = await conversaTem(c);
+    assert.deepEqual(mensagens.map(m => [m.papel, m.texto, !!m.noticia]), [['dono', 'e aí?', false], ['hermes', 'Falta testar.', false], ['hermes', 'Seu gráfico: ' + frase, true]]);
+    assert.ok(conversa.novidade > antes); assert.equal((await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes')).novidade, conversa.novidade);
+    assert.equal((await c.dono('GET', '/api/hermes/conversas/conversa2/execucoes')).novidade, 0);
+  }
+});
+
+test('aviso que falha na primeira tentativa sai na segunda, e a Rami que não consegue é substituída pela reserva', async () => {
+  const c = cena(), a = await c.criar('Gráfico'), id = a.trabalho, passou = () => c.DB.raw.prepare('UPDATE hermes_trabalhos SET aviso_em = 0 WHERE conv_id = ?').run(id);
+  const um = await acabar(c, id, 'completed', 'Relatório em ~/r.md'); um.status = 'failed'; await tocarFila(c.env);
+  assert.equal(c.linha(id).aviso, 'pendente'); passou(); await tocarFila(c.env);
+  const dois = c.runs.get(c.linha(id).aviso_run); assert.notEqual(dois.run_id, um.run_id); dois.status = 'failed'; await tocarFila(c.env); passou(); await tocarFila(c.env);
+  c.runs.get(c.linha(id).aviso_run).status = 'failed'; await tocarFila(c.env);
+  assert.equal(c.linha(id).aviso, 'reserva');
+  const { mensagens } = await conversaTem(c);
+  assert.deepEqual(mensagens.map(m => [m.com, m.noticia, m.texto]), [['rami', true, 'O agente "Gráfico" terminou.\n\nRelatório em ~/r.md']]);
+  // a Rami fica sabendo do que o app disse por ela
+  const r = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'que relatório?' });
+  assert.match(c.runs.get(r.run_id).corpo.instructions, /em seu nome[^]*- O agente "Gráfico" terminou\. Relatório em ~\/r\.md/);
+  await c.dono('DELETE', '/api/hermes/conversas/conversa1'); assert.equal(c.DB.raw.prepare('SELECT COUNT(*) n FROM hermes_recados').get().n, 0);
+});
+
+test('agente que espera aprovação: mensagem da Rami na conversa, uma por pedido; em YOLO nenhuma', async () => {
+  const c = cena(), a = await c.criar('A'), run = c.linha(a.trabalho).run_id;
+  c.pedirOk(run); await acompanharEstela(c.env); await acompanharEstela(c.env);
+  const { mensagens } = await conversaTem(c);
+  assert.deepEqual(mensagens.map(m => m.texto), ['O agente "A" parou e precisa do seu OK para continuar: Apagar arquivo. O pedido está no fim desta conversa.']);
+  await c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'yolo', confirmarYolo: true });
+  c.pedirOk(run, 'p2'); await acompanharEstela(c.env);
+  assert.equal((await conversaTem(c)).mensagens.length, 1);
+});
+
+test('peças: a mensagem do servidor não parte uma resposta ao meio, e a notícia não muda o custo da pergunta anterior', () => {
+  const m = (id, papel, em, mais = {}) => ({ id, papel, texto: String(id), em, ...mais });
+  const l = juntarRecados([m(1, 'dono', 10), m(2, 'hermes', 11), m(3, 'hermes', 30), m(4, 'dono', 40)], [{ id: 'b', texto: 'B', em: 50 }, { id: 'a', texto: 'A', em: 20 }]);
+  assert.deepEqual(l.map(x => x.id), [1, 2, 3, 'rec-a', 4, 'rec-b']);
+  const c = [m(1, 'dono', 1, { texto: 'oi' }), m(2, 'hermes', 2), m(3, 'hermes', 3, { noticia: true })];
+  anexarCustos(c, [{ texto: 'oi', custo: { usd: 1 } }]); assert.deepEqual(c.map(x => !!x.custo), [false, true, false]);
+  // subagentes que terminam: continuação da mesma resposta, não mensagem nova
+  const h = (id, role, content) => ({ id, role, content, timestamp: id });
+  assert.deepEqual(limparMensagens([h(1, 'user', 'x'), h(2, 'assistant', 'a'), h(3, 'user', '[[app]] Os subagentes terminaram'), h(4, 'assistant', 'b'), h(5, 'user', '[[app]] O agente "X" terminou.'), h(6, 'assistant', 'c'), h(7, 'assistant', 'd')]).map(x => !!x.noticia), [false, false, false, true, false]);
 });
 
 test('até quatro agentes ao mesmo tempo; correção em quem está na fila entra no pedido', async () => {
