@@ -7,7 +7,8 @@ import vm from 'node:vm';
 const RAW_SW = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://minha-vida.minha-vida-app.workers.dev';
 
-function carregar({ janelas = [] } = {}) {
+function carregar({ janelas = [], resposta = null } = {}) {
+  const pedidos = [], fechadas = [];
   const listeners = new Map();
   const mostradas = [];
   const abertas = [];
@@ -15,10 +16,11 @@ function carregar({ janelas = [] } = {}) {
     URL, Headers, Response, setTimeout, clearTimeout,
     location: { origin: ORIGIN, href: ORIGIN + '/sw.js' },
     caches: { open: async () => ({}), keys: async () => [], delete: async () => true },
-    fetch: async () => { throw new Error('sem rede'); },
+    fetch: async (u, i) => { if (!resposta || !i || i.method !== 'POST') throw new Error('sem rede'); pedidos.push([u, JSON.parse(i.body)]); return resposta(); },
+    AbortSignal,
     addEventListener(type, fn) { (listeners.get(type) || listeners.set(type, []).get(type)).push(fn); },
     skipWaiting: async () => {},
-    registration: { showNotification: async (titulo, opts) => { mostradas.push({ titulo, ...opts }); } },
+    registration: { showNotification: async (titulo, opts) => { mostradas.push({ titulo, ...opts }); }, getNotifications: async ({ tag }) => [{ close: () => fechadas.push(tag) }] },
     clients: {
       claim: async () => {},
       matchAll: async () => janelas,
@@ -33,7 +35,7 @@ function carregar({ janelas = [] } = {}) {
     for (const fn of listeners.get(type) || []) fn(ev);
     await Promise.all(esperas);
   }
-  return { disparar, mostradas, abertas };
+  return { disparar, mostradas, abertas, pedidos, fechadas };
 }
 
 const janela = (over = {}) => {
@@ -67,7 +69,7 @@ test('push: sem título ou com dados inválidos cai no aviso genérico; título 
   assert.equal(sw.mostradas[1].tag, 'estela-aviso');
   assert.equal(sw.mostradas[1].data.conversa, null);
   assert.ok(!sw.mostradas[2].titulo.includes('\n'));
-  assert.equal([...sw.mostradas[2].titulo].length, 60);
+  assert.equal([...sw.mostradas[2].titulo].length, 40);
 });
 
 test('push: só fica sem som quando essa conversa está na tela (nunca silent+renotify) e o app é avisado para fechar', async () => {
@@ -108,22 +110,38 @@ test('toque: app aberto recebe foco e a ordem de abrir a conversa; app fechado a
   assert.deepEqual(vazio.abertas, ['/?conversa=' + CONV + '#hermes']);
 });
 
-test('trabalho: diz se ficou pronto ou falhou, tem aviso próprio e abre a conversa de onde saiu', async () => {
+test('mensagem: a notificação mostra o texto da Rami', async () => {
   const sw = carregar();
-  await sw.disparar('push', push({ conversa: CONV, titulo: 'Arrumar o chat', trabalho: { id: 'api_1797000000_trab01', estado: 'pronto' } }));
-  await sw.disparar('push', push({ conversa: CONV, titulo: 'Pesquisa', trabalho: { id: 'api_1797000000_trab02', estado: 'falhou' } }));
-  await sw.disparar('push', push({ conversa: CONV, run: 'run_aaaaaaaa01', titulo: 'Papo' }));
-  assert.deepEqual(sw.mostradas.map(n => n.titulo), ['Trabalho pronto: Arrumar o chat', 'Trabalho falhou: Pesquisa', 'Papo']);
-  assert.equal(new Set(sw.mostradas.map(n => n.tag)).size, 3);
-  assert.ok(sw.mostradas.every(n => n.tag.startsWith('estela-') && n.data.conversa === CONV && !n.silent));
+  await sw.disparar('push', push({ conversa: CONV, run: 'run_aaaaaaaa01', titulo: 'Avisos', texto: 'Ficou pronto.\nVeja aqui.' }));
+  assert.deepEqual([sw.mostradas[0].titulo, sw.mostradas[0].body, sw.mostradas[0].actions], ['Avisos', 'Ficou pronto.\nVeja aqui.', undefined]);
+});
+
+test('pedido: botões valem para ele; vencido avisa e perde os botões; sem rede diz que não foi e os mantém', async () => {
+  const P = { conversa: CONV, titulo: 'Avisos', pedido: { id: 'p1', run: 'run_aaaaaaaa01', quem: 'Publicar', motivo: 'Apagar arquivo', comando: 'rm a.txt' } };
+  const jr = (status, o) => () => ({ ok: status === 200, status, json: async () => o });
+  for (const [resposta, sim, depois] of [[jr(200, { ok: true }), true, null], [jr(200, { ok: true }), false, null], [jr(409, { error: { message: 'Esse pedido já expirou ou já foi respondido.' } }), true, [/já foi respondido/, 0]], [() => { throw new Error('x'); }, true, [/Não consegui confirmar/, 2]]]) {
+    const sw = carregar({ resposta });
+    await sw.disparar('push', push(P)); const n = sw.mostradas[0];
+    assert.deepEqual([n.titulo, n.body, n.tag, ...n.actions.map(a => a.title)], ['Precisa do seu OK: Publicar', 'Apagar arquivo\nrm a.txt', 'estela-ok-p1', 'Aprovar', 'Recusar']);
+    const toque = () => sw.disparar('notificationclick', { action: sim ? 'sim' : 'nao', notification: { data: n.data, close() {} } });
+    await Promise.all([toque(), toque()]); // toque duplo
+    assert.deepEqual(sw.pedidos, [['/api/hermes/execucoes/run_aaaaaaaa01/aprovacao', { request_id: 'p1', escolha: sim ? 'once' : 'deny' }]]);
+    assert.equal(sw.mostradas.length, depois ? 2 : 1);
+    if (depois) { assert.match(sw.mostradas[1].body, depois[0]); assert.equal((sw.mostradas[1].actions || []).length, depois[1]); }
+  }
+});
+
+test('pedido respondido em outro aparelho: o aviso é trocado em silêncio e fechado', async () => {
+  const sw = carregar(); await sw.disparar('push', push({ fora: 'p1' }));
+  assert.deepEqual([sw.mostradas[0].tag, sw.mostradas[0].silent], ['estela-ok-p1', true]);
+  await new Promise(r => setTimeout(r, 1600)); assert.deepEqual(sw.fechadas, ['estela-ok-p1']);
 });
 
 test('aviso: o selo da barra do Android tem fundo transparente e é diferente do ícone colorido; os arquivos existem', async () => {
   const sw = carregar();
   await sw.disparar('push', push({ conversa: CONV, titulo: 'Papo' }));
-  await sw.disparar('push', push({ conversa: CONV, titulo: 'X', trabalho: { id: 'api_1797000000_trab02', estado: 'falhou' } }));
+  await sw.disparar('push', push({ conversa: CONV, titulo: 'X', pedido: { id: 'p1', run: 'run_aaaaaaaa01' } }));
   const [a, b] = sw.mostradas;
-  assert.notEqual(a.icon, b.icon);
   for (const n of [a, b]) {
     assert.notEqual(n.badge, n.icon);
     const png = p => readFileSync(new URL('../../public' + p, import.meta.url));

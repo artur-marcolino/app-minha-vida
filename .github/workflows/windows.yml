@@ -3,11 +3,12 @@
 name: computador
 on:
   push:
-    branches: [nativo, nativo-windows]
+    branches: [nativo, nativo-windows, nativo-avisos]
     paths: ['android/**', 'public/zzz/**', 'servidor/**', 'src/**', 'ferramentas/*windows*', 'ferramentas/*-teste.mjs', 'ferramentas/hermes-falso.mjs', '.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read # baixar o instalador publicado de uma execução anterior
 concurrency:
   group: computador-${{ github.ref }}
   cancel-in-progress: true
@@ -48,9 +49,15 @@ jobs:
           mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
+      - name: O instalador que o dono tem hoje (1.3.0), para provar a atualização a partir dele
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p antigo && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17688928392/zip" > antigo/baixado
+          if [ "$(head -c2 antigo/baixado)" = PK ]; then unzip -p antigo/baixado '*.msi' > antigo/MinhaVida-1.3.0.msi; else mv antigo/baixado antigo/MinhaVida-1.3.0.msi; fi
+          echo '8db33deddd2aba7d067863d77ac700bda14411260e92b31211824c17564162af  antigo/MinhaVida-1.3.0.msi' | sha256sum -c
       - name: Instalar, abrir, usar, atualizar e desinstalar
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Antigo (Get-Item antigo/MinhaVida-1.3.0.msi).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

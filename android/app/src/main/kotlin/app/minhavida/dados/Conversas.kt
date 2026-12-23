@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.core.content.edit
 import app.minhavida.App
 import app.minhavida.MainActivity
+import app.minhavida.avisos.Avisos
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -439,7 +440,7 @@ class Conversas private constructor(internal val app: App) {
         mudarPedido(c, p.id) { it.copy(ocupado = true, erro = "") }
         escopo.launch {
             try {
-                http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny"))
+                http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny")); Avisos.limparPedido(app, p.id)
                 mudarPedido(c, p.id) { it.copy(ocupado = false, estado = if (sim) BlocoConversa.APROVADO else BlocoConversa.NEGADO) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { mudarPedido(c, p.id) { it.copy(ocupado = false, estado = if ((e as? ErroServidor)?.codigo == "approval_not_pending") BlocoConversa.FECHADO else it.estado, erro = e.message ?: "Não consegui enviar sua resposta.") } }
@@ -569,7 +570,7 @@ class Conversas private constructor(internal val app: App) {
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.otimista = null; marcar(c)
-        if (completa || erro.isNotEmpty()) avisarFora(app, c.titulo, if (erro.isEmpty()) "Resposta pronta." else "A resposta falhou.", "RAMI|conversa:${c.id}")
+        if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)
         if ((completa || erro.isNotEmpty()) && naTela !== c) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
         escopo.launch {
             if (!completa && !recarregar) { assentar(c); delay(800); conferir(c); return@launch }

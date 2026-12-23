@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -29,19 +30,20 @@ import java.nio.file.*
 
 /** Abrir de novo só traz a janela que já existe: duas cópias gravariam os mesmos arquivos. */
 private var arquivoAberto: RandomAccessFile? = null // guardado de propósito: solto, o coletor de lixo o fecharia e a trava sumiria
-private fun unica(app: App): Boolean {
+private fun unica(app: App, aviso: String?): Boolean {
     val trava = RandomAccessFile(app.filesDir.resolve("aberto"), "rw").also { arquivoAberto = it }.channel.tryLock(); val sinal = app.filesDir.resolve("mostrar")
-    if (trava == null) { if (Sistema.WINDOWS) Windows.cederAFrente(); sinal.writeText("${System.nanoTime()}"); return false }
+    if (trava == null) { if (Sistema.WINDOWS) Windows.cederAFrente(); sinal.writeText(aviso ?: "${System.nanoTime()}"); return false }
     Thread { val w = FileSystems.getDefault().newWatchService(); app.filesDir.toPath().register(w, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY)
-        while (true) { val k = w.take(); if (k.pollEvents().any { "${it.context()}" == "mostrar" }) java.awt.EventQueue.invokeLater { trazerParaFrente?.invoke() }; k.reset() } }.apply { isDaemon = true }.start()
+        while (true) { val k = w.take(); if (k.pollEvents().any { "${it.context()}" == "mostrar" }) { Thread.sleep(60); val t = runCatching { sinal.readText() }.getOrDefault(""); java.awt.EventQueue.invokeLater { if (Avisos.ehToque(t)) Avisos.tocado(app, t) else trazerParaFrente?.invoke() } }; k.reset() } }.apply { isDaemon = true }.start()
     return true
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-fun main() {
+fun main(args: Array<String>) {
+    val aviso = args.firstOrNull()?.takeIf { Avisos.ehToque(it) } // clique numa notificação do Windows
     // nome da janela para o GNOME ligar ao ícone do instalador
     runCatching { val t = java.awt.Toolkit.getDefaultToolkit(); t.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(t, "minha-vida-app-minhavida-PrincipalKt") }
-    val app = App(); if (!unica(app)) return
+    val app = App(); if (!unica(app, aviso)) return
     if (Sistema.WINDOWS) {
         // programa de janela não tem onde mostrar erros: ficam num arquivo, refeito a cada abertura
         runCatching { System.setErr(java.io.PrintStream(app.cacheDir.resolve("registro.txt").outputStream(), true, "UTF-8")) }
@@ -81,7 +83,7 @@ fun main() {
                 Context.aoIr = { d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } }
                 Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
                 window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
-                mv.apareceu()
+                mv.apareceu(); aviso?.let { Avisos.tocado(app, it) }
             }
             CompositionLocalProvider(LocalContext provides app) {
                 Kobo {

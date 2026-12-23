@@ -40,6 +40,7 @@ function makeD1() {
   db.exec(sql0011);
   db.exec(sql0012);
   db.exec(sql0019);
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN saida TEXT; ALTER TABLE hermes_runs ADD COLUMN pedido_dados TEXT; ALTER TABLE hermes_runs ADD COLUMN pedido TEXT');
 
   return {
     raw: db,

@@ -17,8 +17,8 @@ import {
   rondaEstela,
   PASSO_RONDA,
   FIM_RONDA,
-  tituloAviso,
 } from '../../src/push.js';
+import { textoDoAviso, tituloDoAviso, lerAvisos, dadosDoPedido } from '../../src/avisos.js';
 
 const sql01 = readFileSync(new URL('../../migrations/0001_init.sql', import.meta.url), 'utf8');
 const sql04 = readFileSync(new URL('../../migrations/0004_hermes.sql', import.meta.url), 'utf8');
@@ -30,6 +30,8 @@ const sql17 = readFileSync(new URL('../../migrations/0017_trabalhos_aviso.sql', 
 const sql18 = readFileSync(new URL('../../migrations/0018_rami_una.sql', import.meta.url), 'utf8');
 
 const sql19 = readFileSync(new URL('../../migrations/0019_noticias.sql', import.meta.url), 'utf8');
+
+const sql20 = readFileSync(new URL('../../migrations/0020_avisos.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -51,6 +53,9 @@ function makeD1() {
   db.exec(sql17);
   db.exec(sql18);
   db.exec(sql19);
+  db.exec(sql20);
+  // nos testes a resposta já veio: sem isto o aviso esperaria PRAZO_SAIDA
+  db.exec("CREATE TRIGGER saida_padrao AFTER INSERT ON hermes_runs WHEN NEW.saida IS NULL BEGIN UPDATE hermes_runs SET saida = 'Resposta **pronta**.' WHERE run_id = NEW.run_id; END");
 
   const prepare = sql => {
     let args = [];
@@ -335,7 +340,7 @@ test('envio usa só opções que o fetch do Workers aceita e trata redirecioname
 });
 
 /* ---------- 3. WebPush real criptografado, privacidade e redirect: 'manual' ---------- */
-test('WebPush criptografado real: payload {conversa,run,titulo}, TTL 30min, subject correto, redirect:manual e sem texto das mensagens', async () => {
+test('WebPush criptografado real: payload {conversa,run,titulo,texto}, TTL 30min, subject correto, redirect:manual, e o texto só vai cifrado', async () => {
   const DB = makeD1();
   const vapid = await gerarVapid();
   const sess = await criarSessao(DB, 'tok-privacidade');
@@ -404,9 +409,10 @@ test('WebPush criptografado real: payload {conversa,run,titulo}, TTL 30min, subj
   assert.ok(!bruto.includes(tituloSecreto));
   assert.ok(!bruto.includes('run_priv00000001'));
 
-  // Decifra RFC 8291: o aparelho recebe só { conversa, run, titulo } (nome da conversa, nunca o texto)
+  // Decifra RFC 8291: o aparelho recebe a resposta da Rami já limpa, nunca o que o dono escreveu
+  assert.ok(!bruto.includes('pronta'));
   const decifrado = JSON.parse(await decifrarAes128Gcm(init.body, sub));
-  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto });
+  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto, texto: 'Resposta pronta.' });
   assert.ok(!JSON.stringify(decifrado).includes(segredoDono));
 
   // Logs não vazam conteúdo do dono, endpoint nem chaves
@@ -649,13 +655,31 @@ test('Cron * * * * *: executa acompanharEstela antes do push, tolera falha dele 
   }
 });
 
-test('tituloAviso: uma linha, sem controles, até 60 caracteres', () => {
-  assert.equal(tituloAviso('  Plano\nde   estudos\u0007 '), 'Plano de estudos');
-  assert.equal(tituloAviso(null), '');
-  const longo = 'á'.repeat(80);
-  const t = tituloAviso(longo);
-  assert.equal([...t].length, 60);
-  assert.ok(t.endsWith('…'));
+test('texto do aviso: sem markdown nem marcadores, cortado em palavra inteira, sem segredos', () => {
+  assert.equal(tituloDoAviso('  Plano\nde   estudos\u0007 '), 'Plano de estudos');
+  assert.equal(tituloDoAviso(null), '');
+  const t = tituloDoAviso('á'.repeat(80)); assert.deepEqual([[...t].length, t.endsWith('…')], [40, true]);
+  assert.equal(textoDoAviso('## Pronto\n\nO **app** saiu, veja `~/a_b_c.md` e [o site](https://x.com/a_b).\n\n- [x] um\n* dois *mesmo*\n\n[[arquivo:arq_abc123]]\n[[titulo: Avisos do app]]'),
+    'Pronto\nO app saiu, veja ~/a_b_c.md e o site.\n• um\n• dois mesmo');
+  assert.equal(textoDoAviso('| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nx = 2*3*4;\n```'), 'a · b\n1 · 2\nx = 2*3*4;');
+  assert.equal(textoDoAviso('[[arquivo:arq_a1]]\n[[arquivo:arq_b2]]\n[[titulo: X]]'), 'Mandei 2 arquivos.');
+  const l = textoDoAviso('palavra '.repeat(300)); assert.ok([...l].length <= 600 && l.endsWith('palavra…'));
+  assert.ok(!textoDoAviso('a chave é sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789').includes('ABCDEFGHIJKLMNOP'));
+  assert.ok(!dadosDoPedido({ motivo: 'x', comando: 'y'.repeat(900) }).includes('y'.repeat(501)));
+});
+
+test('aviso de texto grande cabe no limite do serviço de push; resposta sem texto ainda espera, e depois sai sem ele', async () => {
+  const DB = makeD1(), vapid = await gerarVapid(), sess = await criarSessao(DB, 'tok-grande');
+  DB.raw.exec('DROP TRIGGER saida_padrao');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const sub = await gerarInscricao('https://fcm.googleapis.com/fcm/send/celular-do-dono');
+  await worker.fetch(reqPush('PUT', { token: sess.token, body: { ...sub.json, versao: 2 } }), env, {});
+  const t = Date.now() + 5000, saidas = [], fetch = async (_u, i) => { assert.ok(i.body.byteLength <= 4096, String(i.body.byteLength)); saidas.push(JSON.parse(await decifrarAes128Gcm(i.body, sub))); return new Response(null, { status: 201 }); };
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'Papo', 1, 1)");
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim, saida) VALUES ('run_grande01', 'conversa1', 1, 'x', 'completed', ?1, ?2), ('run_tardia01', 'conversa1', 1, 'x', 'completed', ?1, NULL)").run(t, '😀"\\'.repeat(700));
+  await processarPushPendentes(env, { now: t + 1000, fetch }); assert.deepEqual(saidas.map(s => s.run), ['run_grande01']);
+  await processarPushPendentes(env, { now: t + 59000, fetch }); assert.equal(saidas.length, 1);
+  await processarPushPendentes(env, { now: t + 61000, fetch }); assert.deepEqual([saidas[1].run, saidas[1].texto], ['run_tardia01', '']);
 });
 
 test('agente que termina ou falha não notifica por conta própria: sai a mensagem da Rami, ou a de reserva, uma vez só', async () => {
@@ -745,8 +769,38 @@ test('pedido de aprovação avisa o celular uma vez por pedido, na conversa de o
   DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, pedido, modo) VALUES ('run_x', 'trab_x', ?, 'x', 'waiting_for_approval', 'p1', 'smart'), ('run_y', 'conversa1', ?, 'x', 'waiting_for_approval', 'p2', 'yolo')").run(agora - 9e6, agora);
   const saidas = [], fetch = async (_u, i) => { saidas.push(JSON.parse(await decifrarAes128Gcm(i.body, sub))); return new Response(null, { status: 201 }); };
   await processarPushPendentes(env, { now: agora + 1000, fetch }); await processarPushPendentes(env, { now: agora + 9000, fetch });
-  assert.deepEqual(saidas, [{ conversa: 'conversa1', titulo: 'Publicar', trabalho: { id: 'run_x', estado: 'aprovar' } }]);
+  assert.deepEqual(saidas, [{ conversa: 'conversa1', titulo: 'Publicar', pedido: { id: 'p1', run: 'run_x', quem: 'Publicar', motivo: '', comando: '' }, trabalho: { id: 'run_x', estado: 'aprovar' } }]);
   DB.raw.exec("UPDATE hermes_runs SET pedido = 'p3' WHERE run_id = 'run_x'");
   await processarPushPendentes(env, { now: agora + 17000, fetch });
+  assert.equal(saidas.length, 2); // aparelho da versão antiga não recebe a retirada
+});
+
+test('pedido com botões: diz o que será feito; respondido, vencido ou parado em qualquer lugar, o aviso sai dos aparelhos uma vez só', async () => {
+  const DB = makeD1(), vapid = await gerarVapid(), sess = await criarSessao(DB, 'tok-pedido');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const subs = await Promise.all(['celular', 'computador'].map(n => gerarInscricao('https://fcm.googleapis.com/fcm/send/' + n)));
+  for (const s of subs) await worker.fetch(reqPush('PUT', { token: sess.token, body: { ...s.json, versao: 2 } }), env, {});
+  const agora = Date.now(), saidas = [];
+  const fetch = async (u, i) => { const h = new Headers(i.headers); saidas.push({ d: JSON.parse(await decifrarAes128Gcm(i.body, subs.find(s => s.json.endpoint === u))), t: h.get('topic'), u: h.get('urgency') }); return new Response(null, { status: 201 }); };
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'Papo', 1, 1)");
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, pedido, pedido_dados, modo) VALUES ('run_x', 'conversa1', ?, 'x', 'waiting_for_approval', 'p1', ?, 'smart')").run(agora, dadosDoPedido({ motivo: 'Apagar arquivo', comando: 'rm a.txt' }));
+  assert.deepEqual((await lerAvisos(env, agora, agora)).pedidos, [{ id: 'p1', run: 'run_x', quem: '', motivo: 'Apagar arquivo', comando: 'rm a.txt', conversa: 'conversa1', titulo: 'Papo' }]);
+  await processarPushPendentes(env, { now: agora + 1000, fetch }); await processarPushPendentes(env, { now: agora + 9000, fetch });
   assert.equal(saidas.length, 2);
+  for (const s of saidas) assert.deepEqual([s.d, s.u], [{ conversa: 'conversa1', titulo: 'Papo', pedido: { id: 'p1', run: 'run_x', quem: '', motivo: 'Apagar arquivo', comando: 'rm a.txt' } }, 'high']);
+  DB.raw.exec("UPDATE hermes_runs SET pedido = NULL");
+  await processarPushPendentes(env, { now: agora + 17000, fetch }); await processarPushPendentes(env, { now: agora + 25000, fetch });
+  assert.deepEqual(saidas.slice(2).map(s => s.d), [{ fora: 'p1' }, { fora: 'p1' }]);
+  assert.equal(new Set(saidas.map(s => s.t)).size, 1); // mesmo assunto: a retirada substitui o pedido ainda não entregue
+  assert.deepEqual((await lerAvisos(env, agora, agora)).pedidos, []);
+});
+
+test('avisos para o computador: só depois de "desde", com sessão, e a notícia só depois de conferida', async () => {
+  const DB = makeD1(), sess = await criarSessao(DB, 'tok-pc'), agora = Date.now();
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'Papo', 1, 1)");
+  DB.raw.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim, saida) VALUES ('run_a', 'conversa1', 1, 'x', 'completed', ?1, 'velha'), ('run_b', 'conversa1', 1, 'x', 'completed', ?2, '**nova**'), ('run_c', 'conversa1', 1, '[[app]] O agente \"G\" terminou.', 'completed', ?2, 'ainda não')").run(agora - 9000, agora - 1000);
+  const pedir = cookie => worker.fetch(new Request(ORIGIN + '/api/hermes/avisos?desde=' + (agora - 5000), { headers: cookie ? { cookie } : {} }), { DB, HERMES_URL: 'http://h', HERMES_KEY: 'k' }, {});
+  assert.equal((await pedir('')).status, 401);
+  const r = await (await pedir('mv_s=' + sess.token)).json();
+  assert.deepEqual(r.mensagens, [{ id: 'run_b', conversa: 'conversa1', titulo: 'Papo', texto: 'nova', em: agora - 1000 }]);
 });

@@ -61,11 +61,13 @@ var trazerParaFrente: (() -> Unit)? = null
 var fecharPrograma: (() -> Unit)? = null
 /** A janela está na frente, com o dono olhando. */
 @Volatile var janelaNaFrente = true
+/** Conversa aberta no painel do lado ("conversa:abc"), ou vazio. */
+@Volatile var noPainel = ""
 
 /** Aviso do sistema quando o dono está em outro programa. Com a janela na frente, a faixa do app já avisa. */
 fun avisarFora(app: App, titulo: String, texto: String, destino: String) {
     if (janelaNaFrente || !app.mv.prefs.getBoolean("avisos", true)) return
-    app.mv.escopo.launch { Avisos.mostrar(titulo.replace(Regex("\\p{Cntrl}+"), " ").trim().take(60).ifEmpty { "Rami" }, texto) { trazerParaFrente?.invoke(); Context.aoIr?.invoke(destino) } }
+    app.mv.escopo.launch { Avisos.mostrar("erro", titulo.replace(Regex("\\p{Cntrl}+"), " ").trim().take(60).ifEmpty { "Rami" }, texto) { trazerParaFrente?.invoke(); Context.aoIr?.invoke(destino) } }
 }
 
 @Composable fun BarraRolagem(estado: Any, modifier: Modifier) {

@@ -144,7 +144,7 @@ private val Medio = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp)
 /* ---------- um agente ---------- */
 @Composable internal fun TelaAgente(cs: Conversas, id: String) {
     val ag = cs.agentes; val a = ag.agente(id); val nav = LocalNav.current; val ctx = LocalContext.current
-    Olhar(id) { Avisos.limparAgente(ctx, id); ag.vigiar(id) }
+    Olhar(id) { ag.vigiar(id) }
     ComAgentes(cs, id) { aoLado ->
         Column(Modifier.fillMaxSize().then(if (aoLado) Modifier.pontilhado() else Modifier).imePadding()) {
             BarraTela(a?.titulo ?: "Agente", true, Faixa.RAMI)

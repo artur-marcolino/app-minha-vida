@@ -33,7 +33,8 @@ fun novoAqui(nav: Navegador) = when (nav.atual.area) {
     var painel by remember { mutableStateOf(mv.prefs.getBoolean("pc.painel", true)) }
     CompositionLocalProvider(LocalNav provides nav) {
         BoxWithConstraints(Modifier.fillMaxSize().pontilhado()) {
-            val cabe = maxWidth >= 1120.dp; val largura = if (maxWidth >= 1700.dp) 460.dp else 380.dp
+            val cabe = maxWidth >= 1120.dp; val lado = if (cabe && painel && nav.atual.area != Area.RAMI) daRami.atual.arg else ""; SideEffect { noPainel = lado }
+            val largura = if (maxWidth >= 1700.dp) 460.dp else 380.dp
             Column {
                 Row(Modifier.weight(1f)) {
                     Icones(nav)

@@ -104,6 +104,8 @@ class Mv(private val app: App) {
         nova = escopo.launch { delay(espera); nova = null; if (visivel) sincronizarLogo(0) }
     }
 
+    val logadoAgora get() = _logado.value
+
     /* ---------- avisos (faixa no pé da tela) ---------- */
     fun avisar(texto: String, acao: String? = null, aoTocar: (() -> Unit)? = null) { _avisos.value = Aviso(texto, acao, aoTocar) }
     fun fecharAviso(a: Aviso) { if (_avisos.value === a) _avisos.value = null }

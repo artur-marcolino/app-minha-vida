@@ -26,7 +26,7 @@ class Falha extends Error {}
 export async function ligar() {
   const APP = `http://127.0.0.1:${Number(process.argv[2] || 8790)}`;
   const CHAVES = { hermes: 'chave-falsa-hermes', rami: 'chave-falsa-rami' };
-  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0;
+  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0; const decisoes = [];
   const retomadas = [];
   const limpar = () => { for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
   limpar();
@@ -227,7 +227,7 @@ export async function ligar() {
     if (x[2] === 'approval') {
       if (Object.keys(b).sort().join() !== 'choice,execution_generation,request_id') return json({ error: { code: 'invalid_params' } }, 400);
       if (!run.pendente || run.pendente.prompt_id !== b.request_id || b.execution_generation !== 3) return json({ error: { code: 'not_pending' } }, 409);
-      run.escolha = b.choice; return json({ ok: true });
+      run.escolha = b.choice; decisoes.push(b.choice); return json({ ok: true });
     }
     json({ error: { code: 'not_found' } }, 404);
   });
@@ -289,7 +289,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { noticias: n => { falharNoticias = n; }, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */

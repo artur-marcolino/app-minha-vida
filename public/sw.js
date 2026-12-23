@@ -1,11 +1,11 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v75';
+const V = 'mv-v76';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
 const FONTS = ['/fonts/InstrumentSans-normal-latin.woff2', '/fonts/Newsreader-normal-latin.woff2', '/fonts/Newsreader-italico-latin.woff2'];
 // Ícone novo = nome de arquivo novo: estes ficam guardados no aparelho e o Chrome só troca o ícone instalado se o endereço mudar.
-const AVISO = { selo: '/icons/rami-selo-96.png', pronta: '/icons/rami-pronta-192.png', falhou: '/icons/rami-falhou-192.png' };
+const AVISO = { selo: '/icons/rami-selo-96.png', pronta: '/icons/rami-pronta-192.png' };
 const SHELL = ['/', '/manifest.webmanifest', '/icons/rami-192.png', '/icons/rami-512.png', ...Object.values(AVISO), ...FONTS, ...ASSETS];
 // Imagens (retratos do ZZZ, ícones) não mudam de uma versão para outra: ficam num cache próprio, que sobrevive às publicações.
 const IMG = 'mv-img-1';
@@ -119,12 +119,13 @@ self.addEventListener('fetch', e => {
 const ID_CONVERSA = /^[A-Za-z0-9_-]{6,80}$/;
 const ID_RUN = /^run_[A-Za-z0-9]{8,64}$/;
 const validConv = v => typeof v === 'string' && ID_CONVERSA.test(v);
+const validPedido = v => typeof v === 'string' && v.length > 0 && v.length <= 200 && !/[\u0000-\u001f]/.test(v);
 const validRun = v => typeof v === 'string' && ID_RUN.test(v);
 const tituloAviso = v => {
   if (typeof v !== 'string') return '';
   const s = v.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim();
   const cps = [...s];
-  return cps.length > 60 ? cps.slice(0, 59).join('').trimEnd() + '…' : s;
+  return cps.length > 40 ? cps.slice(0, 39).join('').trimEnd() + '…' : s;
 };
 const janelasDoApp = async () => {
   const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -137,6 +138,31 @@ const janelasDoApp = async () => {
     }
   });
 };
+
+const fecharAviso = async tag => { try { for (const n of await self.registration.getNotifications({ tag })) n.close(); } catch {} };
+const linha = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, max) : '');
+/** O pedido de aprovação, com o que será feito. `recado` = o que houve com a resposta anterior; sem `botoes`, já não há o que responder. */
+function mostrarPedido(d, { recado = '', botoes = true } = {}) {
+  const { pedido: p } = d;
+  return self.registration.showNotification('Precisa do seu OK: ' + (p.quem || d.titulo || 'Rami'), {
+    body: [recado, p.motivo, p.comando].filter(Boolean).join('\n'), icon: AVISO.pronta, badge: AVISO.selo, tag: 'estela-ok-' + p.id, renotify: true, requireInteraction: botoes, data: d,
+    ...(botoes ? { actions: [{ action: 'sim', title: 'Aprovar' }, { action: 'nao', title: 'Recusar' }] } : {}),
+  });
+}
+const respondendo = new Set();
+async function responderPedido(d, sim) {
+  const { pedido: p } = d;
+  if (respondendo.has(p.id)) return;
+  respondendo.add(p.id);
+  try {
+    const r = await fetch('/api/hermes/execucoes/' + p.run + '/aprovacao', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request_id: p.id, escolha: sim ? 'once' : 'deny' }), signal: AbortSignal.timeout(20000) });
+    if (r.ok) return;
+    const j = await r.json().catch(() => null), msg = (j && j.error && j.error.message) || 'O servidor não confirmou.';
+    await mostrarPedido(d, r.status === 409 ? { recado: msg, botoes: false } : { recado: 'Não foi enviado: ' + msg });
+  } catch {
+    await mostrarPedido(d, { recado: 'Não consegui confirmar o envio: sem conexão. Tente de novo.' });
+  } finally { respondendo.delete(p.id); }
+}
 
 // O app informa qual conversa está na tela (estela-controles.js → informarTela). Se o SW reiniciar, perde a
 // informação e o aviso volta a tocar normalmente, que é o lado seguro.
@@ -153,21 +179,30 @@ self.addEventListener('push', e => {
   if (e.data) {
     try { payload = e.data.json(); } catch { payload = null; }
   }
+  // pedido respondido em outro aparelho, ou vencido. O Chrome exige mostrar algo a cada push: troca o aviso por este e o tira em seguida
+  if (payload && validPedido(payload.fora)) {
+    const tag = 'estela-ok-' + payload.fora;
+    e.waitUntil(self.registration.showNotification('Pedido já respondido', { tag, silent: true, icon: AVISO.pronta, badge: AVISO.selo, data: {} }).then(() => { setTimeout(() => fecharAviso(tag), 1500); }));
+    return;
+  }
   const conversa = payload && validConv(payload.conversa) ? payload.conversa : null;
   const run = payload && validRun(payload.run) ? payload.run : null;
   const titulo = payload ? tituloAviso(payload.titulo) : '';
-  // trabalho do Hermes que terminou ou falhou: aviso próprio, que uma resposta nova da conversa não substitui
-  const t = payload && payload.trabalho && validConv(payload.trabalho.id) ? payload.trabalho : null;
-  const falhou = !!t && t.estado === 'falhou';
-  const tag = t ? 'estela-trab-' + t.id : conversa ? 'estela-conv-' + conversa : 'estela-aviso';
+  const texto = payload ? linha(payload.texto, 700) : '';
+  const p = payload && payload.pedido;
+  if (conversa && p && validPedido(p.id) && validRun(p.run)) {
+    e.waitUntil(mostrarPedido({ conversa, titulo, pedido: { id: p.id, run: p.run, quem: tituloAviso(p.quem), motivo: linha(p.motivo, 200), comando: linha(p.comando, 600) } }));
+    return;
+  }
+  const tag = conversa ? 'estela-conv-' + conversa : 'estela-aviso';
   e.waitUntil((async () => {
     let janelas = [];
     try { janelas = await janelasDoApp(); } catch {}
     // com essa conversa aberta na tela o aviso chega sem som e o app o fecha em seguida
     const conversaNaTela = !!conversa && janelas.some(c => c.visibilityState === 'visible' && telaPorJanela.get(c.id) === conversa);
-    await self.registration.showNotification(t ? `${falhou ? 'Trabalho falhou' : 'Trabalho pronto'}: ${titulo || 'sem nome'}` : titulo || 'Rami', {
-      body: t ? (falhou ? 'Toque para ver o que aconteceu.' : 'Toque para ver o resultado.') : titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.',
-      icon: falhou ? AVISO.falhou : AVISO.pronta,
+    await self.registration.showNotification(titulo || 'Rami', {
+      body: texto || (titulo ? 'Resposta pronta. Toque para abrir.' : 'Uma resposta ficou pronta.'),
+      icon: AVISO.pronta,
       badge: AVISO.selo, // o Android usa só a transparência: imagem sem fundo vazado vira um quadrado
       tag,
       renotify: !conversaNaTela,
@@ -186,6 +221,7 @@ self.addEventListener('notificationclick', e => {
   const d = e.notification && e.notification.data && typeof e.notification.data === 'object' ? e.notification.data : {};
   const conversa = validConv(d.conversa) ? d.conversa : null;
   const run = validRun(d.run) ? d.run : null;
+  if ((e.action === 'sim' || e.action === 'nao') && d.pedido) { e.waitUntil(responderPedido(d, e.action === 'sim')); return; }
   const destino = conversa ? '/?conversa=' + encodeURIComponent(conversa) + '#hermes' : '/#hermes';
 
   e.waitUntil((async () => {

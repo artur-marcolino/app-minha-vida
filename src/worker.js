@@ -19,7 +19,7 @@ import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
 import { localRoute } from './local.js';
-import { pushRoute, rondaEstela } from './push.js';
+import { pushRoute, rondaEstela, processarPushPendentes } from './push.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
@@ -306,7 +306,12 @@ async function apiRoute(req, env, url, sessHash, ctx) {
   }
 
   if (p === '/api/hermes/push') return await pushRoute(req, env, url, sessHash);
-  if (p.startsWith('/api/hermes/')) return await hermesRoute(req, env, url);
+  if (p.startsWith('/api/hermes/')) {
+    const r = await hermesRoute(req, env, url);
+    // pedido respondido num aparelho: o aviso dele some dos outros na hora
+    if (m === 'POST' && p.endsWith('/aprovacao')) ctx?.waitUntil?.(processarPushPendentes(env).catch(e => console.error('push (aprovação)', e && (e.code || e.name) || 'erro')));
+    return r;
+  }
   if (p.startsWith('/api/local/')) return await localRoute(req, env, url, ctx);
 
   if (p === '/api/docs' && m === 'GET') {

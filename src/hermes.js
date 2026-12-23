@@ -23,6 +23,7 @@
 //   GET    /api/hermes/execucoes/:run/eventos         eventos ao vivo (SSE; retoma com Last-Event-ID)
 //   POST   /api/hermes/execucoes/:run/parar           interrompe
 //   POST   /api/hermes/execucoes/:run/aprovacao       responde a um pedido de aprovação {request_id, escolha: once|deny}
+//   GET    /api/hermes/avisos?desde=ms                mensagens novas e pedidos abertos, para as notificações do computador (src/avisos.js)
 //   .../conversas/:id/arquivos e /api/hermes/arquivos/:arq   anexos e arquivos do Hermes (ver src/arquivos.js)
 // Com uma Rami só (RAMI_UNA, ver src/una.js):
 //   PUT    /api/hermes/conversas/:id/modo             permissão da conversa e dos agentes dela {modo, confirmarYolo?}; vale na hora
@@ -44,6 +45,7 @@ export { noticiasAbertas };
 import { umaRami, MAX_AGENTES, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
+import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
 import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apagarOrfaos, listarArquivos } from './arquivos.js';
 
@@ -68,8 +70,19 @@ const QUEM_HERMES = 'No app, você é o Hermes (a Rami é a outra assistente, qu
 // Título automático: enquanto o dono não renomeia a conversa, cada resposta termina com [[titulo: ...]]
 // resumindo a conversa inteira. O servidor guarda como nome da conversa e tira o marcador do texto.
 const INSTRUCAO_TITULO = 'Esta conversa ainda usa título automático: na última linha da resposta, sozinho, escreva [[titulo: ...]] '
-  + 'com 2 a 6 palavras em português que resumam a conversa inteira até agora (o assunto principal, não só a última mensagem; '
-  + 'sem aspas, sem ponto final, sem emoji). O app usa isso como nome da conversa e esconde o marcador.';
+  + 'com 1 a 3 palavras em português, 24 letras no máximo, que digam o assunto principal da conversa inteira até agora (não só a última mensagem; '
+  + 'como o nome de uma pasta: "Avisos do app", "Viagem Ásia"; sem aspas, sem ponto final, sem emoji). O app usa isso como nome da conversa e esconde o marcador.';
+export const MAX_TITULO_CONVERSA = 24; // cabe inteiro na notificação e na lista
+/** Corta em palavra inteira, sem deixar um "de" pendurado no fim. */
+export function tituloCurto(t) {
+  let s = String(t || '').replace(/\s+/g, ' ').trim();
+  if ([...s].length > MAX_TITULO_CONVERSA) {
+    const c = [...s].slice(0, MAX_TITULO_CONVERSA + 1).join('');
+    s = c.includes(' ') ? c.slice(0, c.lastIndexOf(' ')) : [...s].slice(0, MAX_TITULO_CONVERSA).join('');
+    while (/\s(?:a|o|e|de|da|do|das|dos|em|no|na|nos|nas|para|pra|por|com|que|um|uma|os|as|ao|à)$/i.test(s)) s = s.replace(/\s\S+$/, '');
+  }
+  return s.replace(/[.;:,!\s-]+$/, '');
+}
 const TITULO_RE = /\[\[\s*t[íi]tulo\s*:\s*([^\]\n]{1,160})\]\]/gi;
 export function tituloDoTexto(texto) {
   let ultimo = null;
@@ -77,7 +90,7 @@ export function tituloDoTexto(texto) {
   if (!ultimo) return null;
   const t = ultimo.replace(/[*_`#"“”'‘’]/g, '').replace(/\s+/g, ' ').trim().replace(/[.;:,!]+$/, '').trim();
   if (t.length < 2) return null;
-  return t.length > 60 ? t.slice(0, 59).replace(/\s+\S*$/, '') + '…' : t;
+  return tituloCurto(t);
 }
 export function semMarcadorTitulo(texto) {
   return String(texto || '').replace(/[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi, '').replace(/\s+$/, '');
@@ -537,6 +550,8 @@ async function guardarUso(env, runId, s) {
   const u = s && s.usage && typeof s.usage === 'object' ? s.usage : null;
   const uso = u ? JSON.stringify({ input_tokens: inteiro(u.input_tokens), output_tokens: inteiro(u.output_tokens), cache_read_tokens: inteiro(u.cache_read_tokens), cache_write_tokens: inteiro(u.cache_write_tokens) }) : '{}';
   await env.DB.prepare('UPDATE hermes_runs SET uso = ? WHERE run_id = ? AND uso IS NULL').bind(uso, runId).run();
+  // o começo da resposta fica guardado para a notificação dela
+  await env.DB.prepare('UPDATE hermes_runs SET saida = ? WHERE run_id = ? AND saida IS NULL').bind(textoParaAviso(s && s.output), runId).run();
   // a resposta final traz o título automático da conversa
   if (s && typeof s.output === 'string' && s.session_id) await aplicarTitulo(env, s.session_id, s.output);
 }
@@ -970,8 +985,10 @@ export async function acompanharEstela(env) {
     const pedido = st === 'waiting_for_approval' && !aprovouAlgum && Array.isArray(s.pending_controls) ? s.pending_controls.find(x => x?.kind === 'approval' && promptIdValido(x.prompt_id))?.prompt_id || null : null;
     if (umaRami(env)) {
       await env.DB.prepare('UPDATE hermes_runs SET pedido = ?1 WHERE run_id = ?2 AND pedido IS NOT ?1').bind(pedido, r.run_id).run();
+      const dados = pedido && controlesDe(s).find(x => x.id === pedido);
+      if (dados) await env.DB.prepare('UPDATE hermes_runs SET pedido_dados = ? WHERE run_id = ?').bind(dadosDoPedido(dados), r.run_id).run();
       const t = pedido && r.modo !== 'yolo' ? await env.DB.prepare('SELECT pai, titulo FROM hermes_trabalhos WHERE conv_id = ?').bind(r.conv_id).first() : null;
-      if (t) await guardarRecado(env, { id: 'ok_' + pedido, conv: t.pai, tipo: 'ok', texto: textoDoPedido(t.titulo, controlesDe(s).find(x => x.id === pedido)?.motivo) });
+      if (t) await guardarRecado(env, { id: 'ok_' + pedido, conv: t.pai, tipo: 'ok', texto: textoDoPedido(t.titulo, dados?.motivo) });
     }
     if (!claimContestado) {
       const novoStatus = (aprovouAlgum && !falhouAprovacao && !temOutroControle) ? 'running' : statusFinal;
@@ -1299,6 +1316,7 @@ export async function hermesRoute(req, env, url) {
 
   if (p === '/api/hermes/orquestra' && m === 'GET') return json(await lerOrquestra(env));
 
+  if (p === '/api/hermes/avisos' && m === 'GET') return json(await lerAvisos(env, Number(url.searchParams.get('desde')) || 0));
   if (p === '/api/hermes/alteracoes' && m === 'GET') {
     return json({ mudancas: await ultimasMudancas(env, Number(url.searchParams.get('desde')) || 0, 30) });
   }
@@ -1455,7 +1473,7 @@ export async function hermesRoute(req, env, url) {
     const envio = { convId: c.id, input, anexos, modo };
     const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length && !umaRami(env) ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
     // primeira mensagem dá nome à conversa
-    if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome)).replace(/\s+/g, ' '), 60), now, c.id).run();
+    if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str(tituloCurto((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome))), 60) || 'Conversa', now, c.id).run();
     else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
     await env.DB.prepare('DELETE FROM hermes_runs WHERE created < ?').bind(now - 7 * 864e5).run();
     return json({ run_id: runId, status, modo, com: ehRami(runId) || umaRami(env) ? 'rami' : 'hermes' }, 202);
@@ -1635,6 +1653,8 @@ export async function hermesRoute(req, env, url) {
         const cod = det && det.error && det.error.code ? ' ' + str(det.error.code, 40) : '';
         throw new HttpError(502, 'hermes_error', 'O Hermes recusou a aprovação (' + ra.status + cod + ').');
       }
+      // respondido: sai das notificações dos outros aparelhos sem esperar a ronda (worker.js chama o push em seguida)
+      if (body.request_id) await env.DB.prepare('UPDATE hermes_runs SET pedido = NULL WHERE run_id = ? AND pedido = ?').bind(e.run_id, body.request_id).run();
       return json({ ok: true });
     } finally {
       await liberarClaimEscolha(env, e.run_id, chaveClaim);

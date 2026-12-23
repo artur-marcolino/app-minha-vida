@@ -1,11 +1,11 @@
 # Prova do app de computador num Windows de verdade (a máquina do GitHub): instala, abre, entra, usa, atualiza e desinstala, com fotos.
-#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> -Fotos <pasta>
+#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Novo, [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Novo, [string]$Antigo, [Parameter(Mandatory)][string]$Fotos)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Tela {
@@ -52,6 +52,17 @@ function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Direc
 function Instalado { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Minha Vida' } } }
 function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:cookie } }
 
+# avisos: conversa e pedido pela API do servidor de demonstração, botão clicado pela acessibilidade do Windows, no próprio aviso
+function Api($m, $u, $b) { $h = @{ Cookie = $script:cookie; Origin = $BASE }; if ($b) { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h -ContentType 'application/json' -Body ($b | ConvertTo-Json) } else { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h } }
+function Decisoes { (Invoke-WebRequest "$BASE/teste/decisoes" -Method Post).Content | ForEach-Object { if ($_ -is [byte[]]) { [Text.Encoding]::UTF8.GetString($_) } else { $_ } } }
+function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api POST "/api/hermes/conversas/$($c.id)/enviar" @{ texto = $t; modoDaConversa = $true }); $c.id }
+function NoAviso($nome) {
+  $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ClassNameProperty), 'Windows.UI.Core.CoreWindow'
+  foreach ($j in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)) { $e = $j.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $nome)); if ($e) { return $e } }
+}
+function Apertar($nome) { $e = Espera { NoAviso $nome } 12; if (-not $e) { return $false }; $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $true }
+function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.minhavida.pc') | ForEach-Object { `$_.Content.GetXml() }") }
+
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2
 foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$nav"; New-Item $k -Force | Out-Null; if ($nav -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
@@ -91,6 +102,7 @@ Confere 'servidor de demonstração no ar' ([bool](Espera { (Invoke-WebRequest "
 Remove-Item Env:TZ
 $script:cookie = [regex]::Match((curl.exe -s -o NUL -D - "$BASE/auth/dev" | Out-String), 'mv_s=[^;\s]+').Value
 $env:MV_TESTE = $BASE
+[Environment]::SetEnvironmentVariable('MV_TESTE', $BASE, 'User'); [Environment]::SetEnvironmentVariable('MV_TESTE', $BASE, 'Machine') # o botão do aviso é aberto pelo Windows, não por este roteiro
 
 Write-Host '== entrar pelo navegador'
 Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'
@@ -108,7 +120,20 @@ Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
 Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
-for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 7) { Foto "aviso-$k" } }
+Confere 'a resposta da Rami vira aviso do Windows, com o texto dela' ([bool](Espera { (Historico) -match 'Linha 1 de 60' } 60)); Foto 'aviso-mensagem'
+
+Write-Host '== aprovar e recusar pelo aviso do Windows'
+[void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece com os botões' ([bool](Espera { NoAviso 'Aprovar' } 60)); Foto 'aviso-pedido'
+(Historico) | Select-Object -Last 2 | ForEach-Object { Write-Host "       $_" }
+Confere 'botão Aprovar' (Apertar 'Aprovar'); Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once' } 20)) (Decisoes); Start-Sleep 2; Foto 'aviso-aprovado'
+Confere 'aprovar pelo aviso não rouba a frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
+Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 15))
+[void](PedirAgente 'trabalho aprovar dois'); Confere 'botão Recusar' ([bool](Espera { NoAviso 'Recusar' } 60) -and (Apertar 'Recusar')); Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
+function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }
+[void](PedirAgente 'trabalho aprovar tres'); [void](Espera { NoAviso 'Aprovar' } 60); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
+[void](PedirAgente 'trabalho aprovar quatro'); [void](Espera { NoAviso 'Aprovar' } 60); Responder 'deny'; $antes = Decisoes; [void](Apertar 'Aprovar')
+Confere 'vencido: diz que não vale' ([bool](Espera { (Historico) -match 'já foi respondido|j. expirou' } 12)); Foto 'aviso-vencido'; Confere 'e não aprova nada' ((Decisoes) -eq $antes) (Decisoes)
+Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Start-Sleep 5; Confere 'endereço inventado por outra página não aprova nada' ((Decisoes) -eq $antes); Foto 'endereco-inventado'
 ClicarNaTela 27 23; Start-Sleep 2; Foto 'central-de-avisos'; Tecla '{ESC}'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
 
@@ -134,5 +159,26 @@ Write-Host '== desinstalar'
 $id = (Instalado).PSChildName; $u = Start-Process msiexec -ArgumentList '/x', $id, '/qn', '/norestart' -Wait -PassThru
 Confere 'desinstala sem erro' ($u.ExitCode -eq 0) "código $($u.ExitCode)"; Confere 'não sobra programa nem atalho' (-not (Test-Path $PROGRAMA) -and -not (Test-Path $menu[0].FullName) -and -not ($mesa -and (Test-Path $mesa[0].FullName)))
 Confere 'os dados ficam' (Test-Path $sessao)
+
+if ($Antigo) {
+  Write-Host '== partindo do instalador que o dono já tem'
+  Remove-Item -Recurse -Force $DADOS; Remove-Item -Force "$apl\*"
+  $i = Start-Process msiexec -ArgumentList '/i', "`"$Antigo`"", '/qn', '/norestart' -Wait -PassThru; $v0 = (Instalado).DisplayVersion
+  Confere "instalada a $v0" ($i.ExitCode -eq 0 -and $v0 -eq '1.3.0')
+  Abrir; Clicar 683 688; Confere 'entrou' ([bool](Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=dpapi' $sessao) } 20)); Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Arrumar
+  Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Criada na versao antiga'; Tecla '{ENTER}'; Confere 'tarefa criada na versão antiga' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Criada na versao antiga' } 20)); Foto 'antiga'; Fechar
+  $t0 = (Select-String '^t=' $sessao).Line; $marca = Join-Path $DADOS 'dados\marca-da-prova.txt'; Set-Content $marca 'fica'
+  # publica com a mesma ferramenta e os mesmos campos do servidor do dono: o instalador novo de verdade
+  $gradle = Get-Content "$RAIZ\android\desktop\build.gradle.kts" -Raw; $cod = [int][regex]::Match($gradle, 'mv\.codigo"\)\.getOrElse\("(\d+)"').Groups[1].Value; $nome = [regex]::Match($gradle, 'mv\.versao"\)\.getOrElse\("([\d.]+)"').Groups[1].Value
+  Copy-Item $Msi "$apl\minha-vida-$cod.msi"; @{ codigo = $cod; nome = $nome; arquivo = "minha-vida-$cod.msi"; tamanho = (Get-Item $Msi).Length; sha256 = (Get-FileHash $Msi).Hash.ToLower() } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$apl\versao-windows.json"
+  Abrir; Tecla '^,'; Start-Sleep 3; Foto 'antiga-ajustes'; Clicar 640 510; Start-Sleep 2; Foto 'antiga-atualizando'
+  Confere "a $v0 se atualiza para $nome pelo botão de Ajustes" ([bool](Espera { (Instalado).DisplayVersion -eq $nome } 150)) "ficou $((Instalado).DisplayVersion)"
+  Confere 'uma instalação só' (@(Instalado).Count -eq 1); Confere 'abre sozinho depois' ([bool](Espera { Janela } 60)); Start-Sleep 6; if (Janela) { Arrumar }
+  Confere 'o login é o mesmo, sem entrar de novo' ((Select-String '^t=' $sessao).Line -eq $t0); Confere 'os dados do aparelho ficaram' ((Get-Content $marca) -eq 'fica')
+  Tecla '^4'; Start-Sleep 2; Foto 'nova-com-a-tarefa-antiga'; Tecla '^,'; Start-Sleep 2; Foto 'nova-ajustes'
+  Confere 'e a tarefa antiga está na conta' ((Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Criada na versao antiga')
+  [void](PedirAgente 'trabalho aprovar cinco'); $nota = Start-Process notepad -PassThru; $antes = Decisoes; Confere 'e já aprova pelo aviso' ([bool](Espera { NoAviso 'Aprovar' } 60) -and (Apertar 'Aprovar') -and [bool](Espera { (Decisoes) -eq "$antes once".Trim() } 20)) (Decisoes)
+  Stop-Process -Id $nota.Id -Force -ErrorAction SilentlyContinue; Registro; Fechar; Start-Process msiexec -ArgumentList '/x', (Instalado).PSChildName, '/qn', '/norestart' -Wait
+}
 Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue
 Write-Host "== $($script:falhas) falha(s)"; exit [int]($script:falhas -gt 0)
