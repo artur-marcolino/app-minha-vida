@@ -65,7 +65,7 @@ class SistemaTest {
             val f = File(p, "fala$novas$lingua.wav"); val b = Windows.powershell("fala", mapOf("MV_RITMO" to "0", "MV_FALA" to f.path, "MV_LINGUA" to lingua, "MV_NOVAS" to novas)).start()
             val r = b.inputReader(); val primeira = r.readLine()
             if (primeira == "sem-voz") { println("voz $lingua ${if (novas.isEmpty()) "antiga" else "nova"}: não há nesta máquina"); continue }
-            assertEquals("pronto", primeira, b.errorReader().readText())
+            if (primeira != "pronto") fail(b.errorReader().readText())
             b.outputStream.use { it.write((Base64.getEncoder().encodeToString("Olá, Artur. Está tudo pronto.".toByteArray()) + "\n").toByteArray()); it.flush(); assertEquals("ok", r.readLine()) }
             b.waitFor(); assertTrue(f.length() > 20_000, "fala de ${f.length()} bytes"); println("voz $lingua ${if (novas.isEmpty()) "antiga" else "nova"}: falou, ${f.length()} bytes"); provadas++
         }
