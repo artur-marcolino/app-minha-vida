@@ -30,6 +30,8 @@ const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.ev
 const TZ = 'America/Sao_Paulo';
 const MODS = SERVER_MODS;
 const SESSION_DAYS = 180;
+const APP_ENTRAR = 'app.minhavida:/entrar'; // endereço que abre o app Android depois do login
+const DESAFIO = /^[A-Za-z0-9_-]{43}$/;     // SHA-256 em base64url
 const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
 const DAY = 864e5;
 
@@ -155,35 +157,29 @@ async function auth(req, env, url) {
       access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
       code_challenge: challenge, code_challenge_method: 'S256',
     });
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth')]);
+    // Login pedido pelo app Android: guarda o desafio dele até a volta do Google (sem ele, apaga um desafio velho).
+    const desafio = url.searchParams.get('desafio');
+    if (desafio != null && !DESAFIO.test(desafio)) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio || '', desafio ? 600 : 0, '/auth')]);
+  }
+
+  // O app troca o código de uso único pela sessão. Só quem criou o desafio tem o verificador (PKCE).
+  if (p === '/auth/app/trocar' && req.method === 'POST') {
+    if (Number(req.headers.get('content-length')) > 2048) throw new HttpError(413, 'too_large', 'Pedido grande demais.');
+    const b = await req.json().catch(() => ({})) || {};
+    const codigo = str(b.codigo, 200), verificador = str(b.verificador, 200);
+    const guardado = codigo ? await env.DB.prepare('DELETE FROM kv WHERE k = ? RETURNING v, at').bind('app_login:' + await sha(codigo)).first() : null;
+    const desafio = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(verificador))));
+    if (!guardado || guardado.at < Date.now() || guardado.v !== desafio) throw new HttpError(401, 'unauthorized', 'O login venceu. Tente entrar de novo.');
+    const s = await criarSessao(env, req);
+    return json({ sessao: s, dias: SESSION_DAYS });
   }
 
   if (p === '/auth/callback') {
     const clear = cookie('mv_oa', '', 0, '/auth');
-    if (url.searchParams.get('error')) return redirect('/?erro=cancelado', [clear]);
-    const [state, verifier] = (cookies(req).mv_oa || '').split('.');
-    if (!state || state !== url.searchParams.get('state')) return redirect('/?erro=sessao', [clear]);
-    const tok = await googleToken(env, { grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: redirectUri, code_verifier: verifier });
-    // O id_token veio direto do Google por HTTPS em troca do código (com o nosso segredo), então não precisa
-    // conferir a assinatura; mas confere se foi emitido para este app, por quem, se não venceu e se o e-mail é verificado.
-    const id = jwtPayload(tok.id_token);
-    const issOk = id.iss === 'https://accounts.google.com' || id.iss === 'accounts.google.com';
-    const audOk = Array.isArray(id.aud) ? id.aud.includes(env.GOOGLE_CLIENT_ID) : id.aud === env.GOOGLE_CLIENT_ID;
-    if (!issOk || !audOk || !(Number(id.exp) > Date.now() / 1000 - 60)) return redirect('/?erro=sessao', [clear]);
-    if (!id.email || id.email_verified !== true) return redirect('/?erro=conta', [clear]);
-    const email = String(id.email).toLowerCase();
-    let owner = await env.DB.prepare('SELECT email FROM owner WHERE id = 1').first();
-    if (!owner) {
-      // instalação nova: com OWNER_EMAIL definido, ninguém além desse e-mail vira dono (evita alguém chegar antes)
-      if (env.OWNER_EMAIL && String(env.OWNER_EMAIL).trim().toLowerCase() !== email) return redirect('/?erro=acesso', [clear]);
-      await env.DB.prepare('INSERT INTO owner (id, email, name, created) VALUES (1, ?, ?, ?)').bind(email, str(id.name, 120), Date.now()).run();
-      owner = { email };
-    }
-    if (owner.email !== email) return redirect('/?erro=acesso', [clear]);
-    const cal = String(tok.scope || '').includes('calendar.events') ? 1 : 0;
-    await env.DB.prepare('UPDATE owner SET name = ?, access_token = ?, access_exp = ?, refresh_token = COALESCE(?, refresh_token), calendar = ? WHERE id = 1')
-      .bind(str(id.name, 120), await sealToken(env, tok.access_token || null), Date.now() + ((tok.expires_in || 3600) - 120) * 1000, await sealToken(env, tok.refresh_token || null), cal).run();
-    return redirect('/', [clear, await newSession(env, req)]);
+    const desafio = cookies(req).mv_app || '';
+    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear);
+    return await concluirGoogle(req, env, url, redirectUri);
   }
 
   if (p === '/auth/logout' || p === '/auth/logout-all') {
@@ -212,12 +208,56 @@ async function auth(req, env, url) {
   throw new HttpError(404, 'not_found', 'Página não encontrada.');
 }
 
-async function newSession(env, req) {
+// Volta do Google: confere tudo e abre a sessão. Devolve sempre um redirecionamento (com ?erro= quando falha).
+async function concluirGoogle(req, env, url, redirectUri) {
+  const clear = cookie('mv_oa', '', 0, '/auth');
+  if (url.searchParams.get('error')) return redirect('/?erro=cancelado', [clear]);
+  const [state, verifier] = (cookies(req).mv_oa || '').split('.');
+  if (!state || state !== url.searchParams.get('state')) return redirect('/?erro=sessao', [clear]);
+  const tok = await googleToken(env, { grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: redirectUri, code_verifier: verifier });
+  // O id_token veio direto do Google por HTTPS em troca do código (com o nosso segredo), então não precisa
+  // conferir a assinatura; mas confere se foi emitido para este app, por quem, se não venceu e se o e-mail é verificado.
+  const id = jwtPayload(tok.id_token);
+  const issOk = id.iss === 'https://accounts.google.com' || id.iss === 'accounts.google.com';
+  const audOk = Array.isArray(id.aud) ? id.aud.includes(env.GOOGLE_CLIENT_ID) : id.aud === env.GOOGLE_CLIENT_ID;
+  if (!issOk || !audOk || !(Number(id.exp) > Date.now() / 1000 - 60)) return redirect('/?erro=sessao', [clear]);
+  if (!id.email || id.email_verified !== true) return redirect('/?erro=conta', [clear]);
+  const email = String(id.email).toLowerCase();
+  let owner = await env.DB.prepare('SELECT email FROM owner WHERE id = 1').first();
+  if (!owner) {
+    // instalação nova: com OWNER_EMAIL definido, ninguém além desse e-mail vira dono (evita alguém chegar antes)
+    if (env.OWNER_EMAIL && String(env.OWNER_EMAIL).trim().toLowerCase() !== email) return redirect('/?erro=acesso', [clear]);
+    await env.DB.prepare('INSERT INTO owner (id, email, name, created) VALUES (1, ?, ?, ?)').bind(email, str(id.name, 120), Date.now()).run();
+    owner = { email };
+  }
+  if (owner.email !== email) return redirect('/?erro=acesso', [clear]);
+  const cal = String(tok.scope || '').includes('calendar.events') ? 1 : 0;
+  await env.DB.prepare('UPDATE owner SET name = ?, access_token = ?, access_exp = ?, refresh_token = COALESCE(?, refresh_token), calendar = ? WHERE id = 1')
+    .bind(str(id.name, 120), await sealToken(env, tok.access_token || null), Date.now() + ((tok.expires_in || 3600) - 120) * 1000, await sealToken(env, tok.refresh_token || null), cal).run();
+  return redirect('/', [clear, await newSession(env, req)]);
+}
+
+// Login que começou no app Android: em vez da sessão, o navegador leva ao app um código que vale uma vez, por 2 minutos.
+async function voltarAoApp(r, env, desafio, clear) {
+  const fim = new URL(r.headers.get('Location'), 'https://x'), limpa = [clear, cookie('mv_app', '', 0, '/auth')];
+  const erro = fim.searchParams.get('erro');
+  if (erro) return redirect(APP_ENTRAR + '?erro=' + encodeURIComponent(erro), limpa);
+  const codigo = rand(32), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM kv WHERE k LIKE 'app_login:%' AND at < ?").bind(now),
+    env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?)').bind('app_login:' + await sha(codigo), desafio, now + 120e3),
+  ]);
+  return redirect(APP_ENTRAR + '?codigo=' + codigo, limpa);
+}
+
+async function newSession(env, req) { return cookie('mv_s', await criarSessao(env, req), SESSION_DAYS * 86400); }
+
+async function criarSessao(env, req) {
   const s = rand(32), now = Date.now();
   await env.DB.prepare('INSERT INTO sessions (hash, created, expires, ua) VALUES (?, ?, ?, ?)')
     .bind(await sha(s), now, now + SESSION_DAYS * DAY, str(req.headers.get('user-agent'), 200)).run();
   await env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now).run();
-  return cookie('mv_s', s, SESSION_DAYS * 86400);
+  return s;
 }
 
 async function session(req, env) {
