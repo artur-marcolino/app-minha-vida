@@ -34,11 +34,17 @@ jobs:
         run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
       - name: O que vai dentro
         run: ferramentas/confere-instalador.sh
+      - name: Instalador mais novo, se o roteiro da função é atualizar
+        working-directory: android
+        run: |
+          grep -qE '^atualizar\s*$' ../ferramentas/roteiros/ATUAL || exit 0
+          ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
+          mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

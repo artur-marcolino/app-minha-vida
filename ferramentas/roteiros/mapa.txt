@@ -1,0 +1,18 @@
+# Que roteiro prova cada parte do código. "bancada.sh curta" e "enviar.sh rapido" leem isto: a passada curta não depende de alguém lembrar.
+# <expressão sobre o caminho do arquivo>  <roteiros>. Valem TODAS as linhas que casam. Arquivo de código sem linha nenhuma: essencial.
+# .py emulador, .pc.sh Linux, .gnome.sh avisos no Linux, .ps1 Windows (só aceito o que existe na pasta)
+app/src/main/AndroidManifest|app/src/main/res/|app/build.gradle|libs.versions             sistema.py essencial.py
+app/src/.*/(MainActivity|App)\.kt|dados/(Aparelho|Atualizacao|Sessao|Http|Mv)\.kt         sistema.py essencial.py essencial.pc.sh
+avisos/                                                                                   avisos.py avisos.gnome.sh avisos.ps1
+ui/(Casca|Navega).*\.kt|ui/kobo/                                                          essencial.py essencial.pc.sh
+dados/ConversasAnexos|telas/(Ajustes|RamiArquivos|RamiEscrita|Notas)|dados/ConversasVoz   sistema.py
+telas/(Rami|RamiLinha|RamiEscrita|RamiArquivos|RamiLista)\.kt|dados/Conversas.*\.kt|nucleo/Conversa  essencial.py essencial.pc.sh
+(RamiAgentes|dados/Agentes|nucleo/Agentes)\.kt                                            agentes.py essencial.pc.sh
+RamiPlano|telas/Planos|PlanosIa|nucleo/.*Plano                                            plano.py
+telas/Agenda|dados/Google|nucleo/Agenda                                                   agenda.py
+telas/Habitos|nucleo/Habitos                                                              habitos.py
+nucleo/(Sincronia|Merge3)|dados/Armazem                                                   essencial.py
+desktop/src/main/                                                                         essencial.pc.sh
+desktop/src/main/.*(Atualizacao|atualizar)|desktop/build.gradle                           atualizar.ps1
+desktop/src/main/.*(Windows|windows/)|desktop/.*Principal\.kt                             avisos.ps1 janela.ps1
+desktop/src/main/.*(Sessao|pc/Sistema|pc/Windows)                                         janela.ps1

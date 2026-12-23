@@ -45,6 +45,8 @@ rapido|completo)
   [ -z "$(git status --porcelain)" ] || { echo 'há mudanças fora do commit'; exit 1; }
   case "$RAMO" in HEAD|main|nativo|hermes) echo "não envio daqui: ramo $RAMO"; exit 1 ;; esac
   passou || { echo "rode ferramentas/bancada.sh rapido neste commit antes de enviar"; exit 1; }
+  if [ "$1" = rapido ]; then base=$(git rev-parse -q --verify "origin/rapido/$RAMO" || git merge-base HEAD nativo-avisos)
+    for r in $(python3 -I ferramentas/roteiros/quais.py "$base" --sufixo .ps1); do grep -qx "${r%.ps1}" ferramentas/roteiros/ATUAL || { echo "o que mudou pede ${r%.ps1} em ferramentas/roteiros/ATUAL (mapa.txt)"; exit 1; }; done; fi
   revisar || exit 1
   git update-ref "refs/heads/$1/$RAMO" "$COMMIT" && enviar-github "$AQUI" "$1/$RAMO" ;;
 revisar) revisar ;;

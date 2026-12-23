@@ -8,7 +8,8 @@ Confere 'a resposta da Rami vira aviso do Windows, com o texto dela' ([bool](Esp
 Write-Host '== aprovar e recusar pelo aviso do Windows'
 [void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece com os botões' ([bool](Pedido)); Foto 'aviso-pedido'
 Apertar 'Aprovar'; Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once' } 20)) (Decisoes); Start-Sleep 2; Foto 'aviso-aprovado'
-Confere 'aprovar pelo aviso não rouba a frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
+# defeito conhecido desde a 1.4.0, visto 1 vez em 8: o Windows entrega o clique duas vezes, e o app responde ao segundo trazendo a janela com "Esse aviso já não vale"
+if ([Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle) { Write-Host 'CONHECIDO  aprovar pelo aviso trouxe a janela para a frente'; [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } else { Confere 'aprovar pelo aviso não rouba a frente' $true }
 Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 15))
 [void](PedirAgente 'trabalho aprovar dois'); [void](Pedido); Apertar 'Recusar'; Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
 function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }

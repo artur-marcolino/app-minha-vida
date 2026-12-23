@@ -5,6 +5,7 @@
 #   ferramentas/bancada.sh usar <comando...>     com o emulador só para você: sobe o servidor de teste DESTA pasta na 8790 e roda o comando
 #   ferramentas/bancada.sh rapido [--de-novo]    a cada função: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), aproveitando o que o Gradle guardou; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
+#   ferramentas/bancada.sh curta [base]          a passada curta: os roteiros que ferramentas/roteiros/mapa.txt pede para o que mudou desde a base (padrão: o último commit)
 #   ferramentas/bancada.sh completo              antes de publicar: o rapido, o servidor, os roteiros do emulador com o APK encolhido e a prova no Linux
 # rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
 # O Windows não roda aqui: ferramentas/enviar.sh (docs/nativo/WINDOWS.md).
@@ -40,14 +41,23 @@ rapido() { # os argumentos extras vão para o Gradle
   echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em $FALHOU"), $(printf %.0f "$(echo "$t2 - $t1" | bc)") s"; return $r
 }
 RESUMO=(); RUIM=0
+MODO=completo
 estacao() { # nome comando...
-  local n="$1" t0 t1 r; shift; echo "== $n"; t0=$(agora); "$@"; r=$?; t1=$(agora); anotar completo "$n" "$t0" "$t1" 0 $r
+  local n="$1" t0 t1 r; shift; echo "== $n"; t0=$(agora); "$@"; r=$?; t1=$(agora); anotar "$MODO" "$n" "$t0" "$t1" 0 $r
   RESUMO+=("$([ $r = 0 ] && echo 'passou ' || echo 'FALHOU ') $(printf '%4.0f s' "$(echo "$t1 - $t0" | bc)")  $n"); [ $r = 0 ] || RUIM=1; return $r
 }
 servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs && TZ=UTC npm test 2>&1 | grep -E '^not ok|^✖|^ℹ (pass|fail)' ; return "${PIPESTATUS[0]}"; }
 emulador_novo() { local a="$ANDROID_HOME/platform-tools/adb"; ( flock 8; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2 ) 8>"$FILAS/emulador"; } # depois de horas ligado ele cai no meio
 case "${1:-}" in
 rapido) shift; rapido "$@"; exit $? ;;
+curta)
+  cd "$AQUI" || exit 1; T0=$(agora); MODO=curta; export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/curta}"; mkdir -p "$MV_FOTOS"
+  l=$(python3 -I ferramentas/roteiros/quais.py "${2:-HEAD}") || exit 1; echo "roteiros para esta mudança: $(echo $l)"; [ -n "$l" ] || { echo 'curta: nada a rodar nos aparelhos daqui'; exit 0; }
+  "$0" compilar :app:assembleDebug :desktop:createDistributable || exit 1
+  for r in $l; do case "$r" in
+    *.pc.sh) estacao "Linux: $r" timeout 400 ferramentas/tela-pc.sh "ferramentas/roteiros/$r" ;; *.gnome.sh) estacao "Linux: $r" timeout 500 "ferramentas/roteiros/$r" ;;
+    *.py) estacao "emulador: $r" "$0" usar python3 "ferramentas/roteiros/$r" ;; *.ps1) RESUMO+=("no GitHub       $r (ponha em ferramentas/roteiros/ATUAL e use enviar.sh rapido)") ;; esac; done
+  anotar curta TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "curta: $([ $RUIM = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s"; exit $RUIM ;;
 completo)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
   MODO=completo; echo '== rapido'; if rapido --de-novo; then RESUMO+=("passou          rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; fi
@@ -82,10 +92,11 @@ usar)
     setsid "$ANDROID_HOME/emulator/emulator" -avd minhavida -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 >"$FILAS/emulador.log" 2>&1 8>&- &
     for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
   fi
-  cd "$AQUI" || exit 1
-  TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
+  cd "$AQUI" || exit 1; export MV_DADOS_TESTE="$FILAS/servidor-dados"; rm -rf "$MV_DADOS_TESTE"; mkdir -p "$MV_DADOS_TESTE"
+  TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs 8790 "$MV_DADOS_TESTE" >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
   trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; rm -f "$senha"' EXIT
   for _ in $(seq 40); do curl -fs -o /dev/null http://127.0.0.1:8790/saude && break; sleep .25; done
+  curl -fs -o /dev/null http://127.0.0.1:8790/saude || { echo "o servidor de teste não subiu: nada foi testado"; tail -5 "$FILAS/servidor.log"; exit 3; } # pasta nova: rode npm ci
   timeout 600 "$@" ;;
-*) sed -n '2,14p' "$0"; exit 2 ;;
+*) sed -n '2,15p' "$0"; exit 2 ;;
 esac

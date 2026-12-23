@@ -12,6 +12,7 @@ export SKIKO_RENDER_API=SOFTWARE # sem placa de vídeo, o desenho por OpenGL da 
 unset WAYLAND_DISPLAY; mkdir -p "$MV_PASTA"
 trap 'kill ${app:-} $sv $xv 2>/dev/null; wait 2>/dev/null' EXIT
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:$P/saude && break; sleep .25; done
+curl -fs -o /dev/null http://127.0.0.1:$P/saude || { echo "o servidor de teste não subiu: nada foi testado (pasta nova? npm ci)"; exit 3; }
 abrir() { ( cd "$AQUI/android/desktop" && exec "${MV_BIN:-$AQUI/android/desktop/build/compose/binaries/main/app/minha-vida/bin/minha-vida}" >>"$T/app.log" 2>&1 ) & app=$!; for _ in $(seq 60); do W=$("$X/bin/xdotool" search --name "^Minha Vida$" 2>/dev/null | tail -1); [ -n "$W" ] && break; sleep .5; done; sleep 4; "$X/bin/xdotool" windowmove "$W" 0 0 windowsize "$W" ${TAM/x/ } windowfocus "$W" 2>/dev/null; sleep 1.5; }
 foto() { "$(ls -d "$HOME"/.hermes/tools/ffmpeg-*/bin | tail -1)/ffmpeg" -loglevel error -y -f x11grab -video_size "$TAM" -i :77 -frames:v 1 "$1" && echo "$1"; }
 clicar() { "$X/bin/xdotool" mousemove "$1" "$2"; sleep .15; "$X/bin/xdotool" click "${3:-1}"; sleep "${4:-.8}"; }

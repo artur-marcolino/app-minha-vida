@@ -6,7 +6,7 @@
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
 param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [Parameter(Mandatory)][string]$Fotos)
 $ErrorActionPreference = 'Stop'
-if (-not $Rapido -and -not $Novo) { throw 'A prova completa precisa de -Novo.' }
+if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
 $PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
 $script:falhas = 0; $script:n = 0
-$ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName) }
+$ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ } | Sort-Object { $_ -eq 'atualizar' }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName | Where-Object { $_ -ne 'atualizar' }) } # atualizar é o último: muda a versão instalada
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
 function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
@@ -122,19 +122,10 @@ Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Jso
 Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 
 foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1") }
-Registro; Fechar
+Registro; if (Janela) { Fechar }
 if ($Rapido) { Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue; Write-Host "== $($script:falhas) falha(s), modo rápido"; exit [int]($script:falhas -gt 0) }
 
-Write-Host '== reabrir e atualizar pelo próprio app'
-$apl = "$env:RUNNER_TEMP\mv-servidor\aplicativo"; New-Item -ItemType Directory -Force $apl | Out-Null; Copy-Item $Novo "$apl\novo.msi"
-$v2 = [regex]::Match((Split-Path $Novo -Leaf), '\d+\.\d+\.\d+').Value
-@{ codigo = 99; nome = $v2; arquivo = 'novo.msi'; tamanho = (Get-Item $Novo).Length; sha256 = (Get-FileHash $Novo).Hash.ToLower() } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$apl\versao-windows.json"
-Abrir; Foto 'reaberto'; Confere 'reabre com a sessão' (Select-String -Quiet '^t=dpapi' $sessao)
-Tecla '^,'; Start-Sleep 3; Foto 'ajustes'; Clicar 640 510; Start-Sleep 2; Foto 'atualizando'
-Confere "atualiza para $v2 sozinho" ([bool](Espera { (Instalado).DisplayVersion -eq $v2 } 120)) "ficou $((Instalado).DisplayVersion)"
-Confere 'só uma instalação registrada' (@(Instalado).Count -eq 1)
-Confere 'abre de novo depois de atualizar' ([bool](Espera { Janela } 60)); Start-Sleep 5; if (Janela) { Arrumar }; Foto 'atualizado'
-Confere 'continua com a sessão depois de atualizar' (Select-String -Quiet '^t=dpapi' $sessao); Registro; Fechar
+. (Join-Path $ROTEIROS 'atualizar.ps1')
 
 Write-Host '== desinstalar'
 $id = (Instalado).PSChildName; $u = Start-Process msiexec -ArgumentList '/x', $id, '/qn', '/norestart' -Wait -PassThru

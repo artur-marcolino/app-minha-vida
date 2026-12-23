@@ -1,0 +1,33 @@
+arquivos androidx.core.content.FileProvider aberto=false em app.minhavida.teste.arquivos empresta=true
+arquivos androidx.startup.InitializationProvider aberto=false em app.minhavida.teste.androidx-startup empresta=false
+cópia de segurança do Android=false
+permissão android.permission.ACCESS_NETWORK_STATE
+permissão android.permission.FOREGROUND_SERVICE
+permissão android.permission.INTERNET
+permissão android.permission.POST_NOTIFICATIONS
+permissão android.permission.RECEIVE_BOOT_COMPLETED
+permissão android.permission.RECORD_AUDIO
+permissão android.permission.REQUEST_INSTALL_PACKAGES
+permissão android.permission.VIBRATE
+permissão android.permission.WAKE_LOCK
+permissão app.minhavida.teste.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+push chega em [app.minhavida.avisos.Recebedor]
+receptor androidx.profileinstaller.ProfileInstallReceiver aberto=true
+receptor androidx.work.impl.background.systemalarm.RescheduleReceiver aberto=false
+receptor androidx.work.impl.diagnostics.DiagnosticsReceiver aberto=true
+receptor androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver aberto=false
+receptor app.minhavida.Digitar aberto=true
+receptor app.minhavida.avisos.Resposta aberto=false
+receptor org.unifiedpush.android.connector.internal.MessagingReceiverImpl aberto=true
+receptor org.unifiedpush.android.embedded_fcm_distributor.impl.FirebaseReceiver aberto=true
+receptor org.unifiedpush.android.embedded_fcm_distributor.impl.UnifiedPushReceiver aberto=false
+serviço androidx.room.MultiInstanceInvalidationService aberto=false
+serviço androidx.work.impl.background.systemjob.SystemJobService aberto=true
+serviço androidx.work.impl.foreground.SystemForegroundService aberto=false
+serviço app.minhavida.avisos.Recebedor aberto=false
+serviço org.unifiedpush.android.connector.internal.RaiseToForegroundService aberto=true
+tela androidx.activity.ComponentActivity aberto=true modo=0 teclado=0 gira=3
+tela app.minhavida.MainActivity aberto=true modo=2 teclado=16 gira=4003
+tela org.unifiedpush.android.connector.internal.LinkActivity aberto=false modo=0 teclado=0 gira=3
+volta do login abre [app.minhavida.MainActivity]
+ícone abre [app.minhavida.MainActivity]

@@ -108,12 +108,12 @@ export async function ligar() {
     }
     if (quem === 'rami' && /mudo/.test(t)) return espera(run, 600_000);
     if (UNA && rami && /trabalho/.test(t)) {
-      const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
+      const titulo = t.match(/chamado (\p{L}+)/u)?.[1].replace(/^./, x => x.toUpperCase()) || (/aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos');
       await passo(run, { usa: [{ nome: 'terminal', args: { command: `python3 ~/.hermes/hub/minha_vida.py agente criar --conversa ${conv} --titulo '${titulo}' --objetivo 'x'` }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input }); return { output: JSON.stringify({ ok: true, trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }), exit_code: 0 }; } }] });
       return passo(run, { fala: 'Pus um agente nisso. Aviso quando ficar pronto.' });
     }
     if (quem === 'rami' && /trabalho/.test(t)) {
-      const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
+      const titulo = t.match(/chamado (\p{L}+)/u)?.[1].replace(/^./, x => x.toUpperCase()) || (/aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos');
       await passo(run, { usa: [{ nome: 'mcp__app__passar_ao_hermes', args: { titulo, objetivo: run.input }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input, nivel: 'simples' }); return { trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }; } }] });
       return passo(run, { fala: 'Passei para o Hermes. Aviso quando ficar pronto.' });
     }
