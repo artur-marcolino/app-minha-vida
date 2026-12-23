@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
             T("Entre com a sua conta do Google. O navegador abre, você escolhe a conta e volta para cá.")
             recado?.let { T(it, Modifier.fillMaxWidth().background(Cor.ambar).padding(8.dp)) }
             Botao("Entrar com o Google", aoEntrar, Modifier.fillMaxWidth(), Tipo.PRINCIPAL)
-            if (BuildConfig.DEBUG) Botao("Entrar no servidor de teste", { mv.escopo.launch { mv.entrarNoTeste() } }, Modifier.fillMaxWidth())
+            if (BuildConfig.TESTE) Botao("Entrar no servidor de teste", { mv.escopo.launch { mv.entrarNoTeste() } }, Modifier.fillMaxWidth())
         }
         T("Só a conta dona do app consegue entrar.", estilo = Letra.miudo, cor = Cor.lilas, alinhar = TextAlign.Center)
     }

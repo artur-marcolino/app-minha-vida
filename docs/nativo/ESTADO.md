@@ -4,17 +4,15 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 ## Feito e provado
 
-- **Servidor no notebook:** testes próprios e os antigos passam (240); ensaio com cópia real (253 anexos, todas as rotas de leitura); serviço `minha-vida-app` ligado em modo sombra (`MV_AGENDA=0`).
-- **Porta de entrada:** `minha-vida-porta.minha-vida-app.workers.dev` alcança o notebook (cerca de 0,18 s); com o serviço parado responde 503 em português.
-- **Núcleo:** merge e leitura rápida iguais ao JavaScript (2.400 e 270 casos); sincronização com rede caindo, conflito, recusa, resposta perdida.
-- **App:** login por código (falta provar com o Google de verdade), Hoje, Tarefas, Mais, Ajustes, avisos (provados no emulador pelo Google), backup, atualização pelo servidor.
+- **Virada feita em 23/12/2026, 0h19.** Quem responde em `minha-vida.minha-vida-app.workers.dev` é o notebook (`/saude` diz a versão). Conferido depois: 13 módulos e revisões iguais ao D1, 253 anexos com o tamanho certo, Google Agenda, banco, ZZZ, avisos e Hermes respondendo com os segredos de produção sobre uma cópia do banco.
+- **Cópias:** `~/backups` todo dia às 4h e, no mesmo passo, o banco do dia e os anexos novos num depósito KV só disso (`servidor/fora.sh`). A volta foi provada: baixado e idêntico.
+- **App Android:** as seis fatias juntas (Agenda e Busca, Finanças, Hábitos e Notas, Estudos, ZZZ e Planos, Rami), mais Hoje, Tarefas, Ajustes, avisos e atualização pelo servidor.
+- **App de computador:** `android/desktop`, as mesmas telas em layout próprio (ícones à esquerda, colunas, conversa fixa à direita, barra de tarefas), atalhos de teclado, voz, login pelo navegador. Instala com `ferramentas/instalar-pc.sh`, sem sudo. Testes numa tela virtual com `ferramentas/tela-pc.sh`.
 
 ## Falta
 
-- Fatias dos construtores: Agenda e Busca, Finanças, Hábitos e Notas, Estudos, ZZZ e Planos, Rami. Juntar, conferir cada relatório e rodar tudo de novo.
-- Prova final no emulador com o APK de verdade (R8) e com o app no celular do dono.
-- **Versão desktop** (pedido do dono, seção própria no `PLANO.md`): depois de juntar as fatias. A web continua servindo o PC até lá.
-- Cópia fora de casa (cifrada) e virada.
+- Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
+- Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
 
 ## Armadilhas
 
@@ -24,3 +22,7 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - O D1 mostra linhas de `hermes_arq` de conversas apagadas? Não confie na contagem: `trazer.mjs` confere tamanho por tamanho.
 - Animação contínua (`rememberInfiniteTransition`) redesenha a tela a cada quadro mesmo quando nada muda. A Rami fazia isso: parada no Hoje eram 267 quadros em 10 s e o emulador a 930% de CPU; acordando só na troca de pose, 15 quadros e 83%. Animação em degraus usa `delay` até a próxima troca. Meça com `dumpsys gfxinfo`.
 - Gradle e Kotlin ficavam com quase 7 GB parados. O limite está em `~/.gradle/gradle.properties` (vale para todas as oficinas).
+- Lista de estado do Compose ignora trocar um item por outro "igual": duas `Rota` com `vez` diferente são iguais, e a folha não reabria. Por isso `Navegador.repor` tira e põe.
+- No desktop, a trava de "uma cópia só" precisa ficar numa variável do programa; solta, o coletor de lixo fecha o arquivo e a trava some.
+- No desktop, o Esc e a letra de um atalho chegam também à janela de trás e ao campo com foco: ver `FecharComEsc` e o `onPreviewKeyEvent` de `Principal.kt`.
+- Num script que já segura `~/Android/filas/compilar` (fd 9), não chame `bancada.sh compilar`: ele espera a fila de quem o chamou.

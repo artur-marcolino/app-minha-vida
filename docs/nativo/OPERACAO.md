@@ -2,7 +2,7 @@
 
 ```
 celular (app Android) ─┐
-navegador (PC) ────────┴─ https://minha-vida.minha-vida-app.workers.dev
+app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
                             porta/porta.js (Worker, não guarda nada)
                               └ Workers VPC "minha-vida-casa" → túnel minha-vida-tunel
                                   └ 127.0.0.1:8795  minha-vida-app.service  (servidor/index.mjs → src/worker.js)
@@ -21,7 +21,7 @@ navegador (PC) ────────┴─ https://minha-vida.minha-vida-app.
 | Cópias diárias (4h) | `~/backups/app-banco-*.sqlite` e `~/backups/app-arquivos/` |
 | Android SDK e JDK | `~/Android` |
 
-`MV_AGENDA=1` liga os horários automáticos (banco, ZZZ, avisos). Só um servidor pode estar com ela ligada: antes da virada é a Cloudflare.
+`MV_AGENDA=1` liga os horários automáticos (banco, ZZZ, avisos). Só um servidor pode estar com ela ligada: desde a virada é o notebook.
 
 ## Comandos
 
@@ -32,13 +32,19 @@ navegador (PC) ────────┴─ https://minha-vida.minha-vida-app.
 - Compilar e testar o app: `ferramentas/bancada.sh`.
 - Publicar a porta de entrada: `npx wrangler deploy -c porta/wrangler.jsonc`.
 
-## Virada (uma vez)
+## App de computador
 
-1. Segredos que só existem na Cloudflare entram no `ambiente.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS`, `HOOK_SECRET`, `HOYOLAB_LTUID`, `HOYOLAB_LTOKEN`, `ZZZ_UID`.
-2. Publique a porta com o nome `minha-vida` só depois do passo 5; até lá o app antigo segue gravando no D1.
-3. Pare o serviço e guarde a pasta `dados` de ensaio com outro nome.
-4. Exporte o D1 e monte o banco: `node servidor/trazer.mjs banco <sql> ~/servidor/minha-vida/dados`; depois `trazer.mjs arquivos`.
-5. Ligue `MV_AGENDA="1"`, inicie o serviço, publique a porta. Confira se o D1 não mudou entre a exportação e a troca (`SELECT mod, rev FROM docs`); se mudou, repita a exportação.
-6. Aponte `MINHA_VIDA_URL` dos scripts do Hermes para `http://127.0.0.1:8795`.
+- Instalar ou atualizar: `ferramentas/instalar-pc.sh` (vai para `~/.local/opt/minha-vida`, com atalho no menu). Tirar: `--remover`.
+- Dados locais em `~/.local/share/minha-vida`. O `.deb` para outra máquina Linux: `./gradlew :desktop:packageDeb`.
 
-**Voltar atrás:** `npx wrangler rollback --name minha-vida` põe o Worker antigo no ar, com o D1 e o KV como estavam na hora da virada. O que foi gravado depois só existe no notebook.
+## Cópia fora de casa
+
+`servidor/fora.sh` roda dentro do backup das 4h. Guarda 60 dias do banco no KV `minha-vida-cofre` (id em `~/servidor/minha-vida/cofre.id`), sem cifra, na mesma conta onde o D1 já ficava. Os anexos de antes da virada seguem no KV `minha-vida-arquivos`.
+
+Trazer de volta: `servidor/fora.sh --trazer <destino.sqlite> [AAAA-MM-DD]`.
+
+## Virada (feita em 23/12/2026, 0h19)
+
+`servidor/virada.sh` fez tudo num passo só: adiantou os anexos, publicou a porta no endereço de sempre, esperou o D1 parar de mudar, montou o banco final e ligou o notebook. Registro em `~/servidor/minha-vida/virada.log`; retrato final do D1 em `~/backups/d1-na-virada-20261223-0017.sql`.
+
+**Voltar atrás:** em `app-minha-vida`, `npx wrangler versions deploy a487bca1-7e99-4a99-9608-eb14242b47b7@100% --name minha-vida -y` e `npx wrangler triggers deploy` põem o Worker antigo no ar, com o D1 e o KV como estavam na virada. Antes, pare o serviço (`systemctl --user stop minha-vida-app`). O que foi gravado depois só existe no notebook e nas cópias.

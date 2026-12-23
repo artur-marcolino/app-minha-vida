@@ -20,6 +20,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         manifestPlaceholders["servidorLocal"] = "false"
+        buildConfigField("boolean", "TESTE", "false")
     }
     signingConfigs {
         if (!assinatura.isEmpty) create("dono") {
@@ -35,6 +36,14 @@ android {
             // servidor do notebook pelo cabo: adb reverse tcp:8790 tcp:8790
             buildConfigField("String", "SERVIDOR", "\"http://127.0.0.1:8790\"")
             manifestPlaceholders["servidorLocal"] = "true"
+            buildConfigField("boolean", "TESTE", "true")
+        }
+        // a versão de teste passada pelo mesmo encolhedor da final (R8): é nela que se prova o que vai para o celular
+        create("prova") {
+            initWith(getByName("debug"))
+            isDebuggable = false; isMinifyEnabled = true; isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            matchingFallbacks += "release"
         }
         release {
             isMinifyEnabled = true
@@ -43,6 +52,7 @@ android {
             signingConfig = signingConfigs.findByName("dono")
         }
     }
+    sourceSets.getByName("prova").setRoot("src/debug")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
     androidResources { generateLocaleConfig = false; localeFilters += "pt" }

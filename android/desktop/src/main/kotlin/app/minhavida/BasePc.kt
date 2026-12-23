@@ -10,13 +10,13 @@ object R { object font { const val dotgothic16 = 0; const val vt323 = 1; const v
 object BuildConfig {
     /** MV_TESTE=http://127.0.0.1:8790 usa o servidor de demonstração, com os dados em outra pasta. */
     private val teste: String? = System.getenv("MV_TESTE")?.takeIf { Regex("^http://127\\.0\\.0\\.1:\\d+$").matches(it) }
-    val DEBUG = teste != null
+    val TESTE = teste != null
     val SERVIDOR: String = teste ?: "https://minha-vida.minha-vida-app.workers.dev"
     val VERSION_NAME: String = System.getProperty("mv.versao") ?: "1.0.0"
     const val VERSION_CODE = 1
 }
 
-private fun pasta(xdg: String, padrao: String) = Privado.pasta(File(System.getenv("MV_PASTA")?.let { "$it/$padrao" } ?: ((System.getenv(xdg)?.takeIf { it.startsWith("/") } ?: (System.getProperty("user.home") + "/" + padrao)) + "/minha-vida" + if (BuildConfig.DEBUG) "-teste" else "")))
+private fun pasta(xdg: String, padrao: String) = Privado.pasta(File(System.getenv("MV_PASTA")?.let { "$it/$padrao" } ?: ((System.getenv(xdg)?.takeIf { it.startsWith("/") } ?: (System.getProperty("user.home") + "/" + padrao)) + "/minha-vida" + if (BuildConfig.TESTE) "-teste" else "")))
 
 class App : Context(pasta("XDG_DATA_HOME", ".local/share"), pasta("XDG_CACHE_HOME", ".cache")) { val mv: Mv by lazy { Mv(this) } }
 class MainActivity

@@ -14,7 +14,7 @@
 """
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = 'app.minhavida.teste'
-APK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../android/app/build/outputs/apk/debug/app-debug.apk')
+APK = os.environ.get('MV_APK') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../android/app/build/outputs/apk/debug/app-debug.apk')
 def adb(*a, ok=True, bruto=False):
     r = subprocess.run([ADB, '-s', SERIE, *a], capture_output=True, timeout=120)
     if ok and r.returncode: sys.exit('adb ' + ' '.join(a[:3]) + ': ' + (r.stderr or r.stdout).decode(errors='replace')[:400])
