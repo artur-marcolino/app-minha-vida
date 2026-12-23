@@ -88,7 +88,7 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
                 Interruptor("Avisar quando a Rami responder", avisos, { on ->
                     if (!on) { mv.prefs.edit { putBoolean("avisos", false) }; avisos = false; fazer { Avisos.desligar(app) } }
                     else if (Avisos.permitido(c)) ligarAvisos() else if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }, detalhe = "Respostas e trabalhos prontos, mesmo com o app fechado")
+                }, detalhe = if (NO_COMPUTADOR) "Respostas prontas com esta janela aberta ou minimizada" else "Respostas e trabalhos prontos, mesmo com o app fechado")
             }
         }
         item {
@@ -103,7 +103,7 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
                 val v = nova; val b = baixado
                 if (b != null) Barra(b, descricao = "Baixando")
                 else if (v != null) Botao("Atualizar para ${v.nome}", { fazer { baixado = 0f; try { Atualizacao.baixarEInstalar(c, mv, v) { baixado = it } } finally { baixado = null } } }, tipo = Tipo.PRINCIPAL, icone = Icone.import, ligado = !ocupado)
-                else Botao("Procurar versão nova", { fazer { nova = Atualizacao.procurar(mv); if (nova == null) mv.avisar("Você já tem a versão mais nova.") } }, icone = Icone.sync, ligado = !ocupado)
+                else if (!NO_COMPUTADOR) Botao("Procurar versão nova", { fazer { nova = Atualizacao.procurar(mv); if (nova == null) mv.avisar("Você já tem a versão mais nova.") } }, icone = Icone.sync, ligado = !ocupado)
             }
         }
     }

@@ -39,7 +39,7 @@ fun novoAqui(nav: Navegador) = when (nav.atual.area) {
                     Icones(nav)
                     Box(Modifier.weight(1f).fillMaxHeight()) { Conteudo(nav); FaixaAviso(Modifier.align(Alignment.BottomCenter)) }
                     // aberta em tela cheia, a conversa não aparece duas vezes
-                    if (cabe && painel && nav.atual.area != Area.RAMI) Box(Modifier.width(largura).fillMaxHeight().padding(start = 2.dp).background(Color.Black).padding(start = 2.dp)) { CompositionLocalProvider(LocalNav provides daRami) { Conteudo(daRami) } }
+                    if (cabe && painel && nav.atual.area != Area.RAMI) Box(Modifier.width(largura).fillMaxHeight().background(Color.Black).padding(start = 4.dp).pontilhado()) { CompositionLocalProvider(LocalNav provides daRami) { Conteudo(daRami) } }
                 }
                 BarraTarefas(nav, cabe && nav.atual.area != Area.RAMI, painel) { painel = !painel; mv.prefs.edit().putBoolean("pc.painel", painel).apply() }
             }

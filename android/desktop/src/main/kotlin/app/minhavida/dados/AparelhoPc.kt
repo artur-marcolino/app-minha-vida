@@ -49,7 +49,7 @@ var trazerParaFrente: (() -> Unit)? = null
 
 @Composable fun BarraRolagem(estado: Any, modifier: Modifier) {
     val a = when (estado) { is ScrollState -> rememberScrollbarAdapter(estado); is LazyListState -> rememberScrollbarAdapter(estado); else -> return }
-    VerticalScrollbar(a, modifier.fillMaxHeight().width(12.dp), style = ScrollbarStyle(40.dp, 12.dp, RectangleShape, 0, Cor.azul.copy(alpha = .55f), Cor.azulClaro))
+    VerticalScrollbar(a, modifier.fillMaxHeight().width(8.dp), style = ScrollbarStyle(40.dp, 8.dp, RectangleShape, 0, Cor.azul.copy(alpha = .55f), Cor.azulClaro))
 }
 fun telaToda() = DialogProperties(usePlatformDefaultWidth = false)
 @Composable fun BarrasEscuras() {}

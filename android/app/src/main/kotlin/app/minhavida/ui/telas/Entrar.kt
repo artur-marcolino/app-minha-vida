@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
     Column(Modifier.fillMaxSize().pontilhado().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Rami(Humor.feliz, 128.dp)
         T("MINHA VIDA", estilo = Letra.numero.copy(shadow = androidx.compose.ui.graphics.Shadow(Cor.rosa, androidx.compose.ui.geometry.Offset(8f, 8f), 0f)), cor = Cor.janela)
-        Janela("ENTRAR.EXE") {
+        Janela("ENTRAR.EXE", Modifier.widthIn(max = 460.dp)) {
             T("Entre com a sua conta do Google. O navegador abre, você escolhe a conta e volta para cá.")
             recado?.let { T(it, Modifier.fillMaxWidth().background(Cor.ambar).padding(8.dp)) }
             Botao("Entrar com o Google", aoEntrar, Modifier.fillMaxWidth(), Tipo.PRINCIPAL)

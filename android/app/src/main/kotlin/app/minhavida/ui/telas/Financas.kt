@@ -47,7 +47,7 @@ import java.time.YearMonth
     val comBanco = temBanco || banco.objetos("items").isNotEmpty() || banco.objetos("inv").isNotEmpty()
 
     Tela(Area.FINANCAS, aoCriar = { folha = "novo" }, criarDescricao = "Novo lançamento", acoes = { Olho() }, lista = lista) {
-        item {
+        item(contentType = FAIXA_TODA) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AbasFinancas(false)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {

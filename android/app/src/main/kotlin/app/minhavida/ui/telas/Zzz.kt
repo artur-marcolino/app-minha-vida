@@ -67,7 +67,7 @@ val ZZZ_ABAS = listOf("" to "Início", "agentes" to "Agentes", "motores" to "Mot
                 BotaoIcone(Icone.sync, if (ZzzHoyo.completa) "Sincronizando com a HoYoLAB" else "Sincronizar HoYoLAB", { ZzzHoyo.sincronizar(mv) }, giro = zzzGirando(ZzzHoyo.completa), tamanho = 20.dp)
                 BotaoIcone(Icone.dots, "Mais opções do ZZZ", { folha = "menu" }, tamanho = 20.dp)
             }) {
-                item(key = "abas") { ZzzAbas(id, nav) }
+                item(key = "abas", contentType = FAIXA_TODA) { ZzzAbas(id, nav) }
                 when (id) {
                     "agentes" -> zzzAgentes(cena, filtroAg) { filtroAg = it }
                     "motores" -> zzzMotores(cena, filtroAg) { filtroAg = it }

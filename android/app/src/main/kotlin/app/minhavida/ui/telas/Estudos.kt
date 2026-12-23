@@ -60,7 +60,7 @@ private fun resumir(d: DadosEstudo): ResumoEstudos {
     Tela(Area.ESTUDOS, aoCriar = { folha = if (semBaralho) "opcoes" else "card" }, criarDescricao = if (semBaralho) "Novo baralho" else "Novo card") {
         val x = r
         if (x == null) { item { Carregando(cor = Cor.azulClaro) }; return@Tela }
-        item { AbasEstudos("") { folha = "menu" } }
+        item(contentType = FAIXA_TODA) { AbasEstudos("") { folha = "menu" } }
         if (semBaralho) {
             item {
                 Janela("ESTUDOS.FSRS") {

@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
     val so = baralho.takeIf { b -> decks.any { it.id == b } } ?: ""
     val r by produceState<NumerosEstudo?>(null, dDecks, dCards, dRev, dHist, periodo, so, dia) { value = withContext(Dispatchers.Default) { guarda.dados().let { numerosDeEstudo(it.decks, it.cards, it.revlog, it.hist, periodo, so, System.currentTimeMillis()) } } }
     Tela(Area.ESTUDOS) {
-        item { AbasEstudos("estatisticas") { folha = "menu" } }
+        item(contentType = FAIXA_TODA) { AbasEstudos("estatisticas") { folha = "menu" } }
         val x = r
         if (x == null) { item { Carregando(cor = Cor.azulClaro) }; return@Tela }
         item {

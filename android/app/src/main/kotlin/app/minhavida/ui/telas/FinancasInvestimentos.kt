@@ -50,7 +50,7 @@ private class LeituraTaxas(val taxas: Taxas?, val falha: String?, val deNovo: ()
     val pts = remember(l, lt.taxas, periodo, h, mercado) { lt.taxas?.let { Previsao(it, mercado, h).evolucao(l, periodo) } }
     val avisos = avisosBanco(banco, pedido.falha); val total = l.sumOf { it.valor }
     Tela(Area.FINANCAS, acoes = { Olho() }) {
-        item { AbasFinancas(true) }
+        item(contentType = FAIXA_TODA) { AbasFinancas(true) }
         if (avisos.isNotEmpty()) item { AvisosBanco(avisos) }
         if (l.isEmpty()) item {
             JanelaFin("PATRIMONIO.DAT", Icone.bars) { Vazio("Nenhum investimento", "As posições aparecem aqui quando o banco ou a corretora está conectado.", if (temBanco) (if (pedido.rodando) "Buscando" else "Sincronizar") else null, Icone.sync) { PedidoBanco.pedir(mv) } }

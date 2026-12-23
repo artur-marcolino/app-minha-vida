@@ -161,7 +161,7 @@ val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
         BarraTela(titulo, voltar, faixa) { acoes(); if (buscar && !NO_COMPUTADOR) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) }
         Box(Modifier.weight(1f)) {
             if (NO_COMPUTADOR) JanelasPc(lista, itens) else LazyColumn(Modifier.fillMaxSize().imePadding(), lista, PaddingValues(start = 12.dp, top = 14.dp, end = 12.dp, bottom = if (aoCriar != null) 84.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = itens)
-            if (aoCriar != null) Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp).size(54.dp).sombraDura(4.dp).background(Cor.azul).relevo(claro = Cor.azulClaro, escuro = Color.Black).clickable(role = Role.Button, onClick = aoCriar).semantics { contentDescription = criarDescricao }, Alignment.Center) { Pixel(Icone.plus, 24.dp, Color.White) }
+            if (aoCriar != null && !NO_COMPUTADOR) Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp).size(54.dp).sombraDura(4.dp).background(Cor.azul).relevo(claro = Cor.azulClaro, escuro = Color.Black).clickable(role = Role.Button, onClick = aoCriar).semantics { contentDescription = criarDescricao }, Alignment.Center) { Pixel(Icone.plus, 24.dp, Color.White) }
         }
     }
 }

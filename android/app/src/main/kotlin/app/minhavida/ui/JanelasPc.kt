@@ -13,12 +13,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.minhavida.dados.BarraRolagem
 
+/** contentType de um item que atravessa todas as colunas no computador (abas, busca). */
+const val FAIXA_TODA = "faixa"
+private class JanelaPc(val chave: Any?, val toda: Boolean, val conteudo: @Composable LazyItemScope.() -> Unit)
+
 /** Junta as janelas que a tela pediu para a lista, para distribuir em colunas. */
 private class Juntador : LazyListScope {
-    val l = ArrayList<Pair<Any?, @Composable LazyItemScope.() -> Unit>>()
-    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) { l += key to content }
-    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable LazyItemScope.(index: Int) -> Unit) { repeat(count) { i -> l += key?.invoke(i) to { itemContent(i) } } }
-    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) { l += key to { content(0) } }
+    val l = ArrayList<JanelaPc>()
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) { l += JanelaPc(key, contentType == FAIXA_TODA, content) }
+    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable LazyItemScope.(index: Int) -> Unit) { repeat(count) { i -> l += JanelaPc(key?.invoke(i), false) { itemContent(i) } } }
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) { l += JanelaPc(key, true) { content(0) } }
 }
 
 /** No computador as janelas de uma área ficam lado a lado, cada uma na coluna mais curta. Lista longa continua lista. */
@@ -30,17 +34,23 @@ private class Juntador : LazyListScope {
     LaunchedEffect(nav.topo) { if (nav.topo != visto) { visto = nav.topo; rola.animateScrollTo(0) } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().verticalScroll(rola).padding(start = 16.dp, top = 16.dp, end = 20.dp, bottom = 90.dp), Alignment.TopCenter) {
-            Colunas(if (j.size == 1) 1 else 3, 400.dp, 620.dp, 16.dp) { j.forEachIndexed { i, (k, c) -> key(k ?: i) { Box { EscopoPc.c() } } } }
+            Colunas(j.map { it.toda }, 390.dp, 620.dp, 16.dp) { j.forEachIndexed { i, x -> key(x.chave ?: i) { Box { x.conteudo(EscopoPc) } } } }
         }
         BarraRolagem(rola, Modifier.align(Alignment.CenterEnd))
     }
 }
 
-@Composable private fun Colunas(maximo: Int, larguraMin: Dp, larguraMax: Dp, vao: Dp, conteudo: @Composable () -> Unit) = Layout(conteudo) { ms, c ->
-    val v = vao.roundToPx(); val n = ((c.maxWidth + v) / (larguraMin.roundToPx() + v)).coerceIn(1, maximo).coerceAtMost(maxOf(1, ms.size))
-    val l = minOf((c.maxWidth - v * (n - 1)) / n, if (n == 1) 860.dp.roundToPx() else larguraMax.roundToPx())
-    val ps = ms.map { it.measure(Constraints(minWidth = l, maxWidth = l)) }; val alt = IntArray(n); val onde = ps.map { p -> val k = alt.indices.minBy { alt[it] }; (k to alt[k]).also { if (p.height > 0) alt[k] += p.height + v } }
-    layout(l * n + v * (n - 1), maxOf(0, alt.max() - v)) { ps.forEachIndexed { i, p -> p.place(onde[i].first * (l + v), onde[i].second) } }
+@Composable private fun Colunas(todas: List<Boolean>, larguraMin: Dp, larguraMax: Dp, vao: Dp, conteudo: @Composable () -> Unit) = Layout(conteudo) { ms, c ->
+    val v = vao.roundToPx(); val soltas = todas.count { !it }
+    val n = ((c.maxWidth + v) / (larguraMin.roundToPx() + v)).coerceIn(1, 3).coerceAtMost(maxOf(1, soltas))
+    val l = minOf((c.maxWidth - v * (n - 1)) / n, if (n == 1) 860.dp.roundToPx() else larguraMax.roundToPx()); val total = l * n + v * (n - 1)
+    val alt = IntArray(n); val onde = ArrayList<IntArray>()
+    val ps = ms.mapIndexed { i, m ->
+        val toda = todas.getOrElse(i) { false }; val lg = if (toda) total else l; val p = m.measure(Constraints(minWidth = lg, maxWidth = lg))
+        if (toda) { val y = alt.max(); onde += intArrayOf(0, y); if (p.height > 0) alt.fill(y + p.height + v) } else { val k = alt.indices.minBy { alt[it] }; onde += intArrayOf(k * (l + v), alt[k]); if (p.height > 0) alt[k] += p.height + v }
+        p
+    }
+    layout(total, maxOf(0, alt.max() - v)) { ps.forEachIndexed { i, p -> p.place(onde[i][0], onde[i][1]) } }
 }
 
 private object EscopoPc : LazyItemScope {

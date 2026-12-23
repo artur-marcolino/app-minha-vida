@@ -55,7 +55,7 @@ private fun ordemRank(r: String) = "SAB".indexOf(r)
 /* ---------- agentes, motores, Bangboos ---------- */
 @Composable fun ZzzCartaoAgente(z: ZzzCena, a: ZzzAgente, m: Modifier) { val r = z.conta.agente(a.id); ZzzCartao(a.icone, a.nome, a.rank, if (r.tem) "Nv. ${r.lv}" else null, r.tem, m, zzzCorElemento(a.el)) { z.agente(a.id) } }
 fun LazyListScope.zzzAgentes(z: ZzzCena, f: ZzzFiltro, mudar: (ZzzFiltro) -> Unit) {
-    item(key = "busca") { ZzzBusca(z, f, "Buscar agente ou facção", true, mudar) }
+    item(key = "busca", contentType = FAIXA_TODA) { ZzzBusca(z, f, "Buscar agente ou facção", true, mudar) }
     val q = norm(f.q.trim())
     val l = z.c.agentes.filter { a -> val r = z.conta.agente(a.id)
         (when (f.tem) { "sim" -> r.tem; "nao" -> !r.tem; "abaixo" -> r.tem && r.lv < z.teto.nivelMax; else -> true }) && (f.rank.isEmpty() || a.rank == f.rank) && (f.el == 0 || a.el == f.el) && (f.esp == 0 || a.esp == f.esp) && (q.isEmpty() || q in norm("${a.nome} ${a.en} ${z.c.faccoes[a.fac] ?: ""}"))
@@ -64,7 +64,7 @@ fun LazyListScope.zzzAgentes(z: ZzzCena, f: ZzzFiltro, mudar: (ZzzFiltro) -> Uni
     zzzGaleria(l, { it.id }) { a, m -> ZzzCartaoAgente(z, a, m) }
 }
 fun LazyListScope.zzzMotores(z: ZzzCena, f: ZzzFiltro, mudar: (ZzzFiltro) -> Unit) {
-    item(key = "busca") { ZzzBusca(z, f, "Buscar motor ou como obter", false, mudar) }
+    item(key = "busca", contentType = FAIXA_TODA) { ZzzBusca(z, f, "Buscar motor ou como obter", false, mudar) }
     val q = norm(f.q.trim())
     val l = z.c.motores.filter { w -> val tem = z.conta.temMotor(w.id); val o = z.c.obtencao[w.id]
         (when (f.tem) { "sim" -> tem; "nao" -> !tem; else -> true }) && (f.rank.isEmpty() || w.rank == f.rank) && (f.esp == 0 || w.esp == f.esp) && (f.cat.isEmpty() || o?.cat == f.cat) && (q.isEmpty() || q in norm("${w.nome} ${w.en} ${o?.texto ?: ""}"))
@@ -79,7 +79,7 @@ fun LazyListScope.zzzBangboos(z: ZzzCena) = zzzGaleria(z.c.bangboos.sortedWith(c
 
 /* ---------- equipes ---------- */
 fun LazyListScope.zzzEquipes(z: ZzzCena) {
-    item(key = "nova") { Botao("Nova equipe", { z.abrir("equipe:nova") }, tipo = Tipo.PRINCIPAL, icone = Icone.plus) }
+    item(key = "nova", contentType = FAIXA_TODA) { Botao("Nova equipe", { z.abrir("equipe:nova") }, tipo = Tipo.PRINCIPAL, icone = Icone.plus) }
     if (z.equipes.isEmpty()) item(key = "vazio") { Janela("EQUIPES.DAT") { T("Junte até três agentes e veja o que falta farmar.") } }
     items(z.equipes, key = { it.id }) { t ->
         val ags = t.agentes.mapNotNull { z.c.agente[it] }
