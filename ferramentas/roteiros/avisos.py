@@ -6,10 +6,16 @@ def pedir(t):
     """Pede com o app fora da frente; espera a notificação e abre a cortina sem as outras em cima."""
     velhos = {a[0] for a in aviso('ok-')}; reabrir(); mandar('trabalho aprovar ' + t); casa(); v = ate(lambda: {a[0] for a in aviso('ok-')} - velhos, 45); cortina(); return ok(f'{t}: o pedido chega como notificação', v)
 def botao(nome):
-    """O texto exato: títulos também têm a palavra."""
-    l = ate(lambda: [x for x in ver().splitlines() if re.search(r'\)\s+' + nome + '$', x)], 8)
+    """O texto exato: títulos também têm a palavra. Aviso recolhido não mostra os botões: abre pela seta dele."""
+    def procura():
+        t = ver().splitlines(); pos = lambda x: list(map(int, re.findall(r'-?\d+', x)[:4])); l = [x for x in t if re.search(r'\)\s+' + nome + '$', x)]
+        if l: return pos(l[0])
+        p = [pos(x) for x in t if 'Precisa do seu OK' in x]; setas = [pos(x) for x in t if '{Expand}' in x or '{Expandir}' in x]
+        for s in setas:
+            if p and s[1] <= p[0][1] <= s[3]: adb('shell', 'input', 'tap', str((s[0] + s[2]) // 2), str((s[1] + s[3]) // 2)); time.sleep(1); break
+    l = ate(procura, 12)
     if not l: return ok(f'botão {nome} à vista', False)
-    x1, y1, x2, y2 = map(int, re.findall(r'\d+', l[0])[:4]); return (x1 + x2) // 2, (y1 + y2) // 2
+    return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
 def apertar(nome, vezes=1):
     p = botao(nome)
     if isinstance(p, tuple): adb('shell', '; '.join([f'input tap {p[0]} {p[1]}'] * vezes)); time.sleep(.5)
@@ -36,11 +42,12 @@ def respondido_em_outro_aparelho():
     pedir('tres'); outro_aparelho(True); ok('o aviso some sozinho', ate(lambda: not aviso('ok-'), 30)); cortina(False)
 @bloco
 def vencido():
-    pedir('quatro'); teste('avisos?v=0'); outro_aparelho(False); n = decisoes(); apertar('Aprovar'); ok('diz que já não vale', ate(lambda: aviso('já expirou ou já foi respondido'), 12), avisos()); ok('e não aprova nada', decisoes() == n); foto('03-vencido'); teste('avisos?v=1'); tocar('Precisa do seu OK'); cortina(False)
+    pedir('quatro'); teste('avisos?v=0'); outro_aparelho(False); n = decisoes(); apertar('Aprovar'); ok('diz que já não vale', ate(lambda: aviso('já expirou ou já foi respondido'), 12), avisos()); ok('e não aprova nada', decisoes() == n); foto('03-vencido'); teste('avisos?v=1'); emu('tocar', 'Clear all', quieto=True); cortina(False)
 @bloco
 def sem_rede():
-    pedir('cinco'); n = decisoes(); emu('rede', 'off'); adb('reverse', '--remove-all')
-    try: apertar('Aprovar'); ok('diz que não foi enviado', ate(lambda: aviso('Não foi enviado') or aviso('Não consegui confirmar') or aviso('não confirmou'), 15), avisos()); ok('e nada foi aprovado', decisoes() == n)
-    finally: emu('rede', 'on'); adb('reverse', 'tcp:8790', 'tcp:8790')
-    time.sleep(4); cortina(); apertar('Aprovar'); ok('com a rede de volta, o mesmo botão funciona', ate(lambda: decisoes()[len(n):] == ['once'], 15), decisoes()); cortina(False)
+    pedir('cinco'); n = decisoes(); p = botao('Aprovar'); t = time.time(); teste('cair?ms=20000') # tirar o "adb reverse" não basta: a conexão já aberta continua valendo
+    if isinstance(p, tuple): adb('shell', 'input', 'tap', str(p[0]), str(p[1]))
+    ok('diz que não foi enviado', ate(lambda: aviso('Não foi enviado') or aviso('Não consegui confirmar') or aviso('não confirmou'), 15), avisos())
+    time.sleep(max(0, 21 - (time.time() - t))); ok('e nada foi aprovado', decisoes() == n)
+    cortina(); apertar('Aprovar'); ok('com a rede de volta, o mesmo botão funciona', ate(lambda: decisoes()[len(n):] == ['once'], 15), decisoes()); cortina(False)
 fim()
