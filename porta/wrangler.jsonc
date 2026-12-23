@@ -1,0 +1,10 @@
+{
+  // Porta de entrada. Na virada, o nome passa a ser "minha-vida" (veja docs/nativo/OPERACAO.md).
+  "name": "minha-vida-porta",
+  "main": "porta.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vpc_services": [{ "binding": "CASA", "service_id": "SERVICO", "remote": true }],
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

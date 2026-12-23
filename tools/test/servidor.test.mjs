@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { montar, lerEnv } from '../../servidor/index.mjs';
 import { quais } from '../../servidor/agenda.mjs';
 import { abrirBanco, migrar } from '../../servidor/banco.mjs';
+import { copiar } from '../../servidor/copia.mjs';
 
 const ORIGEM = 'https://exemplo.test';
 let raiz, app, base, hermes, soltarEvento, cortado = false;
@@ -179,4 +180,29 @@ test('agenda e ambiente', () => {
   assert.deepEqual(quais(new Date('2026-12-23T08:47:00Z')), ['* * * * *', '47 */4 * * *']);
   assert.deepEqual(quais(new Date('2026-12-23T05:17:00Z')), ['* * * * *']);
   assert.deepEqual(lerEnv('# c\nA=1\nB="x \\"y\\""\nC=a=b\n\nd=não'), { A: '1', B: 'x "y"', C: 'a=b' });
+});
+
+test('app publicado: só com sessão, e a versão bate com o arquivo', async () => {
+  const c = await entrar(), pasta = join(raiz, 'dados/aplicativo'), apk = randomBytes(5000);
+  assert.equal((await fetchReal(base + '/api/app/versao', { headers: { cookie: c } })).status, 404);
+  mkdirSync(pasta, { recursive: true });
+  writeFileSync(join(pasta, 'a-1.apk'), apk);
+  writeFileSync(join(pasta, 'versao.json'), JSON.stringify({ codigo: 2, nome: '1.0.1', tamanho: 5000, sha256: createHash('sha256').update(apk).digest('hex'), arquivo: 'a-1.apk' }));
+  assert.equal((await fetchReal(base + '/api/app/apk')).status, 401);
+  const v = await (await fetchReal(base + '/api/app/versao', { headers: { cookie: c } })).json();
+  assert.equal(v.codigo, 2); assert.equal(v.arquivo, undefined);
+  const r = await fetchReal(base + '/api/app/apk', { headers: { cookie: c } });
+  assert.equal(createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'), v.sha256);
+});
+
+test('cópia de segurança: com o servidor ligado, abre sozinha, leva anexos e guarda só as mais novas', async () => {
+  const c = await entrar(), fim = join(raiz, 'copias');
+  const r = await fetchReal(base + '/api/hermes/conversas/api_teste_1/arquivos', { method: 'POST', headers: muda(c, { 'content-type': 'text/plain', 'x-nome': 'a.txt' }), body: 'anexo' });
+  const a = await r.json();
+  for (let d = 1; d <= 4; d++) copiar(join(raiz, 'dados'), fim, 2, new Date(2026, 0, d));
+  assert.deepEqual(readdirSync(fim).sort(), ['app-arquivos', 'app-banco-20260103-0000.sqlite', 'app-banco-20260104-0000.sqlite']);
+  assert.deepEqual(readdirSync(join(fim, 'app-arquivos')), [a.id]);
+  const b = abrirBanco(join(fim, 'app-banco-20260104-0000.sqlite'));
+  assert.equal((await b.prepare('SELECT count(*) n FROM tx_items').first()).n, 1500);
+  b.fechar();
 });

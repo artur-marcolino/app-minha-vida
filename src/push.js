@@ -314,9 +314,9 @@ async function limparAntigos(db, now) {
 async function claimEntrega(db, runId, subId, now) {
   const ins = await db.prepare(
     `INSERT INTO push_deliveries (run_id, sub_id, status, attempts, claimed_at, next_try, updated)
-     VALUES (?, ?, 'claiming', 1, ?, 0, ?)
+     SELECT ?, ?, 'claiming', 1, ?, 0, ? WHERE EXISTS (SELECT 1 FROM push_subs WHERE id = ?)
      ON CONFLICT(run_id, sub_id) DO NOTHING`
-  ).bind(runId, subId, now, now).run();
+  ).bind(runId, subId, now, now, subId).run(); // o aparelho pode ter saído da lista desde que ela foi lida
   if (ins.meta && ins.meta.changes > 0) return { claimed: true, attempt: 1 };
 
   const upd = await db.prepare(
