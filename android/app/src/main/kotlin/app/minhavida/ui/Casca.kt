@@ -42,7 +42,11 @@ enum class Area(val arquivo: String, val nome: String, val icone: Icone) {
 private val ABAS = listOf(Area.HOJE, Area.RAMI, Area.AGENDA, Area.TAREFAS, Area.MAIS)
 
 /** Onde o app está. arg é da própria área: "" é a página inicial dela; "nota:abc" ou "sessao:xyz" são telas de dentro. */
-data class Rota(val area: Area, val arg: String = "")
+data class Rota(val area: Area, val arg: String = "") {
+    /** Cada chegada a uma tela de dentro é nova: sem isto, abrir o mesmo item pela segunda vez traria a folha já fechada. Fora da comparação de propósito. */
+    var vez: Int = 0; internal set
+    val chave get() = "$area|$arg|$vez"
+}
 
 /** A pilha do Voltar do Android. Tocar numa aba recomeça nela; tela de dentro empilha. */
 class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
@@ -51,14 +55,16 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
     /** Toque na aba já aberta: volta ao começo dela e rola para o topo. */
     var topo by mutableIntStateOf(0); private set
     fun ir(area: Area, arg: String = "") {
-        val r = Rota(area, arg)
-        if (r == atual) { topo++; return }
+        val r = nova(area, arg)
+        if (r == atual) { if (arg.isEmpty() || arg.startsWith("conversa:")) topo++ else pilha[pilha.lastIndex] = r; return }
         if (arg.isEmpty() && area in ABAS) { pilha.clear(); if (area != Area.HOJE) pilha.add(Rota(Area.HOJE)); pilha.add(r) } else { pilha.remove(r); pilha.add(r) }
     }
     /** Troca a tela atual sem empilhar (ex.: conversa nova que ganhou id). */
-    fun trocar(area: Area, arg: String) { pilha[pilha.lastIndex] = Rota(area, arg) }
+    fun trocar(area: Area, arg: String) { pilha[pilha.lastIndex] = nova(area, arg) }
+    private var vezes = inicio.maxOfOrNull { it.vez } ?: 0
+    private fun nova(area: Area, arg: String) = Rota(area, arg).apply { if (arg.isNotEmpty()) vez = ++vezes }
     fun voltar() { if (pilha.size > 1) pilha.removeAt(pilha.lastIndex) }
-    companion object { val Guarda = listSaver<Navegador, String>({ n -> n.pilha.map { "${it.area.name}|${it.arg}" } }, { l -> Navegador(l.map { Rota(Area.valueOf(it.substringBefore('|')), it.substringAfter('|')) }) }) }
+    companion object { val Guarda = listSaver<Navegador, String>({ n -> n.pilha.map { "${it.area.name}|${it.vez}|${it.arg}" } }, { l -> Navegador(l.map { val (a, v, x) = it.split('|', limit = 3); Rota(Area.valueOf(a), x).apply { vez = v.toInt() } }) }) }
 }
 val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
 
@@ -68,13 +74,17 @@ val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
         mv.naTela = nav.atual.arg; nav.atual.arg.removePrefix("conversa:").takeIf { it != nav.atual.arg }?.let { Avisos.limpar(ctx, it) }
         onStopOrDispose { mv.naTela = "" }
     }
+    // tela de dentro que saiu da pilha não volta: o estado dela é descartado
+    val vivas = nav.pilha.filter { it.arg.isNotEmpty() }.map { it.chave }; val antes = remember { mutableSetOf<String>() }
+    LaunchedEffect(vivas) { (antes - vivas.toSet()).forEach(guarda::removeState); antes.clear(); antes += vivas }
+    LaunchedEffect(Unit) { GuardaEstudos.de(mv, ctx) } // completa uma resposta de estudo cortada no meio
     BackHandler(nav.pilha.size > 1) { nav.voltar() }
     val teclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     CompositionLocalProvider(LocalNav provides nav) {
         Column(Modifier.fillMaxSize().pontilhado()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val r = nav.atual
-                guarda.SaveableStateProvider("${r.area}|${r.arg}") {
+                guarda.SaveableStateProvider(r.chave) {
                     when (r.area) {
                         Area.HOJE -> TelaHoje()
                         Area.RAMI -> TelaRami(r.arg)
@@ -126,7 +136,7 @@ val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
     val mv = LocalMv.current; val a by mv.aviso.collectAsState()
     val v = a ?: return
     LaunchedEffect(v) { delay(if (v.acao != null) 6500 else 3800); mv.fecharAviso(v) }
-    Row(modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().sombraDura(4.dp).background(Cor.tela).border(2.dp, Cor.ciano).padding(start = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.imePadding().padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().sombraDura(4.dp).background(Cor.tela).border(2.dp, Cor.ciano).padding(start = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
         T(v.texto, Modifier.weight(1f).padding(vertical = 10.dp), Letra.terminal, Cor.ciano, 3)
         if (v.acao != null) Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { mv.fecharAviso(v); v.aoTocar?.invoke() }.padding(horizontal = 14.dp), Alignment.Center) { T(v.acao, estilo = Letra.barra, cor = Cor.ambar) }
         else Spacer(Modifier.width(14.dp))
