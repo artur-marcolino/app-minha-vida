@@ -5,6 +5,6 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "vpc_services": [{ "binding": "CASA", "service_id": "SERVICO", "remote": true }],
+  "vpc_services": [{ "binding": "CASA", "service_id": "01a2a07a-32b0-7951-adc2-904af6042d31", "remote": true }],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
