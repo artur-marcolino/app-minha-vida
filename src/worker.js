@@ -32,6 +32,7 @@ const MODS = SERVER_MODS;
 const SESSION_DAYS = 180;
 const APP_ENTRAR = 'app.minhavida:/entrar'; // endereço que abre o app Android depois do login
 const DESAFIO = /^[A-Za-z0-9_-]{43}$/;     // SHA-256 em base64url
+const PORTA_APP = /^(?:10[2-9]\d|1[1-9]\d\d|[2-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3})$/; // app de computador: a volta é em 127.0.0.1:<porta> (RFC 8252)
 const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
 const DAY = 864e5;
 
@@ -157,10 +158,12 @@ async function auth(req, env, url) {
       access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
       code_challenge: challenge, code_challenge_method: 'S256',
     });
-    // Login pedido pelo app Android: guarda o desafio dele até a volta do Google (sem ele, apaga um desafio velho).
+    // Login pedido pelo app instalado: guarda o desafio dele até a volta do Google (sem ele, apaga um desafio velho).
     const desafio = url.searchParams.get('desafio');
     if (desafio != null && !DESAFIO.test(desafio)) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio || '', desafio ? 600 : 0, '/auth')]);
+    const porta = url.searchParams.get('porta');
+    if (porta != null && (!desafio || !PORTA_APP.test(porta))) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio ? desafio + (porta ? '.' + porta : '') : '', desafio ? 600 : 0, '/auth')]);
   }
 
   // O app troca o código de uso único pela sessão. Só quem criou o desafio tem o verificador (PKCE).
@@ -177,8 +180,8 @@ async function auth(req, env, url) {
 
   if (p === '/auth/callback') {
     const clear = cookie('mv_oa', '', 0, '/auth');
-    const desafio = cookies(req).mv_app || '';
-    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear);
+    const [desafio, porta] = (cookies(req).mv_app || '').split('.');
+    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear, PORTA_APP.test(porta || '') ? `http://127.0.0.1:${porta}/entrar` : APP_ENTRAR);
     return await concluirGoogle(req, env, url, redirectUri);
   }
 
@@ -237,17 +240,17 @@ async function concluirGoogle(req, env, url, redirectUri) {
   return redirect('/', [clear, await newSession(env, req)]);
 }
 
-// Login que começou no app Android: em vez da sessão, o navegador leva ao app um código que vale uma vez, por 2 minutos.
-async function voltarAoApp(r, env, desafio, clear) {
+// Login que começou no app instalado: em vez da sessão, o navegador leva ao app um código que vale uma vez, por 2 minutos.
+async function voltarAoApp(r, env, desafio, clear, destino) {
   const fim = new URL(r.headers.get('Location'), 'https://x'), limpa = [clear, cookie('mv_app', '', 0, '/auth')];
   const erro = fim.searchParams.get('erro');
-  if (erro) return redirect(APP_ENTRAR + '?erro=' + encodeURIComponent(erro), limpa);
+  if (erro) return redirect(destino + '?erro=' + encodeURIComponent(erro), limpa);
   const codigo = rand(32), now = Date.now();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM kv WHERE k LIKE 'app_login:%' AND at < ?").bind(now),
     env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?)').bind('app_login:' + await sha(codigo), desafio, now + 120e3),
   ]);
-  return redirect(APP_ENTRAR + '?codigo=' + codigo, limpa);
+  return redirect(destino + '?codigo=' + codigo, limpa);
 }
 
 async function newSession(env, req) { return cookie('mv_s', await criarSessao(env, req), SESSION_DAYS * 86400); }

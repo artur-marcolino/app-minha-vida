@@ -1,10 +1,7 @@
 package app.minhavida.dados
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
 import androidx.core.content.edit
-import androidx.work.*
 import app.minhavida.App
 import app.minhavida.BuildConfig
 import app.minhavida.avisos.Avisos
@@ -56,9 +53,7 @@ class Mv(private val app: App) {
     init {
         sincronia.carregar()
         Avisos.canais(app)
-        app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { escopo.launch { sincronizarLogo(300) } }
-        })
+        aoVoltarARede(app) { escopo.launch { sincronizarLogo(300) } }
         escopo.launch {
             while (true) {
                 delay(20_000)
@@ -134,14 +129,8 @@ class Mv(private val app: App) {
     fun sumiu() {
         visivel = false
         armazem.descarregar()
-        if (sincronia.pendentes.value > 0) WorkManager.getInstance(app).enqueueUniqueWork("enviar", ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
+        if (sincronia.pendentes.value > 0) enviarDepois(app)
     }
 }
 
 class Aviso(val texto: String, val acao: String?, val aoTocar: (() -> Unit)?)
-
-/** Envia o que ficou esperando mesmo com o app fechado, quando houver internet. */
-class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
-}

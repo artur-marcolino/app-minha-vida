@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.minhavida.dados.ErroServidor
 import app.minhavida.dados.EstadoGoogle
 import app.minhavida.dados.Mv
@@ -173,7 +174,7 @@ private const val FIM_ANTES = "O fim precisa ser depois do início."
         }
         Erro(p.erro)
     }
-    if (apagando) Dialog({ apagando = false }) {
+    if (apagando) Dialog({ apagando = false }, DialogProperties()) {
         Janela("AVISO.SYS", faixa = Faixa.AVISO) {
             T("Apagar do Google Agenda?", estilo = Letra.barra)
             T(when { e.repetido -> "Sai só este dia. As outras repetições ficam."; e.diaFim > e.diaInicio && e.diaTodo -> "O evento sai de todos os dias dele. Não dá para desfazer."; else -> "“${e.titulo}” sai da agenda. Não dá para desfazer." })

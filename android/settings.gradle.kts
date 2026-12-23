@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "minha-vida"
-include(":nucleo", ":app")
+include(":nucleo", ":app", ":desktop")

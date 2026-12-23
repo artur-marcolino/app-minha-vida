@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.curta
 import app.minhavida.nucleo.relativa
 import java.time.LocalDate
@@ -31,7 +32,7 @@ import java.time.LocalDate
     var perguntar by remember { mutableStateOf(false) }
     val fechar = { if (mudou) perguntar = true else aoFechar() }
     var y by remember { mutableFloatStateOf(0f) }
-    Dialog(fechar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(fechar, telaToda()) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color(0x990B0B0F)).pointerInput(mudou) { detectTapGestures { fechar() } }.semantics { contentDescription = "Fechar"; onClick { fechar(); true } })
             Column(Modifier.align(Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
@@ -53,7 +54,7 @@ import java.time.LocalDate
 
 /** Pergunta com duas saídas. Use para apagar e para o que não tem volta. */
 @Composable fun Confirmar(titulo: String, texto: String, sim: String, aoSim: () -> Unit, aoNao: () -> Unit, nao: String = "Cancelar") =
-    Dialog(aoNao) {
+    Dialog(aoNao, DialogProperties()) {
         Janela("AVISO.SYS", faixa = Faixa.AVISO) {
             T(titulo, estilo = Letra.barra); T(texto)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.End)) { Botao(nao, aoNao); Botao(sim, aoSim, tipo = Tipo.PRINCIPAL) }

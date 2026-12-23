@@ -137,13 +137,13 @@ test('login do app: código vale uma vez, só com o verificador certo, e vence',
     id_token: 'x.' + Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'cli', exp: Date.now() / 1000 + 600, email: 'teste@local', email_verified: true })).toString('base64url') + '.x',
   }) : fetchReal(u, o);
   const verificador = randomBytes(32).toString('base64url');
-  const pegarCodigo = async () => {
-    const l = await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador), { headers: porta, redirect: 'manual' });
+  const pegarCodigo = async (extra = '', volta = /^app\.minhavida:\/entrar\?codigo=/) => {
+    const l = await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + extra, { headers: porta, redirect: 'manual' });
     const biscoitos = l.headers.getSetCookie().map(x => x.split(';')[0]).join('; ');
     const state = new URL(l.headers.get('location')).searchParams.get('state');
     const v = await fetchReal(`${base}/auth/callback?code=c&state=${state}`, { headers: { ...porta, cookie: biscoitos }, redirect: 'manual' });
     const alvo = v.headers.get('location');
-    assert.match(alvo, /^app\.minhavida:\/entrar\?codigo=/);
+    assert.match(alvo, volta);
     assert.ok(!v.headers.getSetCookie().some(x => x.startsWith('mv_s=')), 'o navegador não ganha sessão');
     return alvo.split('codigo=')[1];
   };
@@ -161,6 +161,10 @@ test('login do app: código vale uma vez, só com o verificador certo, e vence',
   app.env.DB.cru.prepare('UPDATE kv SET at = ? WHERE k = ?').run(Date.now() - 1, 'app_login:' + sha(c3));
   assert.equal((await trocar(c3)).status, 401, 'vencido');
   assert.equal((await fetchReal(base + '/auth/login?desafio=curto', { headers: porta, redirect: 'manual' })).status, 400);
+  // app de computador: volta só para esta máquina, na porta que ele abriu
+  assert.equal((await trocar(await pegarCodigo('&porta=41234', /^http:\/\/127\.0\.0\.1:41234\/entrar\?codigo=/))).status, 200);
+  for (const p of ['80', '99999', '41234.x.com', '1@x.com', '']) assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&porta=' + encodeURIComponent(p), { headers: porta, redirect: 'manual' })).status, 400, p);
+  assert.equal((await fetchReal(base + '/auth/login?porta=41234', { headers: porta, redirect: 'manual' })).status, 400);
   globalThis.fetch = fetchReal;
 });
 

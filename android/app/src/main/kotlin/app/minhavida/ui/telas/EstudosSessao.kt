@@ -27,11 +27,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.edit
-import androidx.core.view.WindowCompat
+import app.minhavida.dados.BarrasEscuras
 import app.minhavida.dados.Mv
+import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -64,10 +63,8 @@ private class Voz(private val ctx: Context, private val mv: Mv) {
  */
 @Composable internal fun TelaSessaoEstudo(alvo: String, adiantar0: Int) {
     val nav = LocalNav.current
-    Dialog({ nav.voltar() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // cobre a barra de abas e a faixa da Rami; o fundo não precisa escurecer
-        val janela = (LocalView.current.parent as? DialogWindowProvider)?.window; val v = LocalView.current
-        SideEffect { janela?.let { it.setDimAmount(0f); it.setWindowAnimations(0); WindowCompat.getInsetsController(it, v).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } } }
+    Dialog({ nav.voltar() }, telaToda()) {
+        BarrasEscuras() // cobre a barra de abas e a faixa da Rami; o fundo não precisa escurecer
         Box(Modifier.fillMaxSize().pontilhado().navigationBarsPadding().imePadding()) { Sessao(alvo, adiantar0) }
     }
 }
