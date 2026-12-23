@@ -56,6 +56,8 @@ powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 90
 foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$nav"; New-Item $k -Force | Out-Null; if ($nav -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
 
 Write-Host '== instalar como usuário comum, sem administrador'
+# o Windows Server proíbe isto por padrão; 0 é o padrão do Windows 10 e 11
+New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -Force | New-ItemProperty -Name DisableMSI -Value 0 -PropertyType DWord -Force | Out-Null
 $publica = 'C:\Users\Public\prova.msi'; Copy-Item $Msi $publica; $senha = 'Pr0va!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 New-LocalUser comum -Password (ConvertTo-SecureString $senha -AsPlainText -Force) | Out-Null; Add-LocalGroupMember -SID 'S-1-5-32-545' -Member comum -ErrorAction SilentlyContinue
 $cred = New-Object pscredential 'comum', (ConvertTo-SecureString $senha -AsPlainText -Force)
@@ -94,12 +96,13 @@ if (-not $ok) { Arrumar; Clicar 683 688; Start-Sleep 4 }
 Arrumar; Tecla '^1'; Start-Sleep 2; Foto 'hoje'
 
 Write-Host '== usar'
-Tecla '^4'; Clicar 444 142; Tecla 'Prova no Windows'; Tecla '{ENTER}'
+Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Prova no Windows'; Tecla '{ENTER}'
 Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Prova no Windows' } 20)); Foto 'tarefas'
 Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
-Tecla '^2'; Start-Sleep 1; Tecla 'etapas, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
+Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
-$antes = Get-Date; Start-Sleep 1; for ($k = 0; $k -lt 12; $k++) { Start-Sleep 2; if ($k % 2 -eq 1) { Foto "aviso-$k" } }
+Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
+for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 6) { Foto "aviso-$k" } }
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
 
 Write-Host '== uma cópia só'
