@@ -1,0 +1,64 @@
+package app.minhavida.dados
+
+import app.minhavida.nucleo.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** O servidor respondeu com erro; a mensagem já vem em português, pronta para mostrar. */
+class ErroServidor(val status: Int, val codigo: String, mensagem: String) : Exception(mensagem)
+
+class Http(val base: String, private val sessao: Sessao) : Rede {
+    /** Põe a sessão em todo pedido ao nosso servidor, e só nele. */
+    val cliente: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor { c ->
+            val r = c.request(); val t = sessao.token
+            c.proceed(if (t != null && (r.url.toString() + "/").startsWith("$base/")) r.newBuilder().header("Cookie", "mv_s=$t").header("Origin", base).build() else r)
+        }.build()
+    /** Para respostas que ficam abertas (eventos ao vivo da conversa). */
+    val aoVivo: OkHttpClient = cliente.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
+
+    fun url(caminho: String) = base + caminho
+
+    override suspend fun pedir(metodo: String, caminho: String, corpo: String?, cabecalhos: Map<String, String>): Resposta =
+        mandar(metodo, caminho, corpo?.toRequestBody(JSON) ?: if (metodo == "GET") null else ByteArray(0).toRequestBody(), cabecalhos)
+
+    suspend fun mandar(metodo: String, caminho: String, corpo: RequestBody?, cabecalhos: Map<String, String> = emptyMap()): Resposta = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url(caminho)).method(metodo, corpo).apply { cabecalhos.forEach { (k, v) -> header(k, v) } }.build()
+        val r = try { cliente.newCall(req).esperar() } catch (e: IOException) { throw SemRede(e) }
+        r.use {
+            val txt = try { it.body.string() } catch (e: IOException) { throw SemRede(e) }
+            Resposta(it.code, runCatching { lerJson(txt) }.getOrNull().obj())
+        }
+    }
+
+    /** Pedido comum das telas: devolve o JSON ou lança SemRede, SemSessao ou ErroServidor. */
+    suspend fun api(metodo: String, caminho: String, corpo: JsonElement? = null): JsonObject {
+        val r = pedir(metodo, caminho, corpo?.toString())
+        if (r.status == 401) throw SemSessao()
+        if (r.status !in 200..299) {
+            val e = r.corpo?.get("error").obj()
+            throw ErroServidor(r.status, e?.txt("code") ?: "http_${r.status}", e?.txt("message")?.ifEmpty { null } ?: "O servidor respondeu com erro ${r.status}.")
+        }
+        return r.corpo ?: JsonObject(emptyMap())
+    }
+    private companion object { val JSON = "application/json; charset=utf-8".toMediaType() }
+}
+
+suspend fun Call.esperar(): Response = suspendCancellableCoroutine { c ->
+    c.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resumeWithException(e) }
+        override fun onResponse(call: Call, response: Response) { c.resume(response) { _, r, _ -> r.close() } }
+    })
+}

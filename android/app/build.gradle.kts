@@ -1,0 +1,73 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.app)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// Chave de assinatura fora do git (veja docs/nativo/OPERACAO.md). Sem ela, só a versão de teste é gerada.
+val assinatura = Properties().apply { rootProject.file("assinatura.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+
+android {
+    namespace = "app.minhavida"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    defaultConfig {
+        applicationId = "app.minhavida"
+        minSdk = 29
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
+        manifestPlaceholders["servidorLocal"] = "false"
+    }
+    signingConfigs {
+        if (!assinatura.isEmpty) create("dono") {
+            storeFile = file(assinatura.getProperty("arquivo"))
+            storePassword = assinatura.getProperty("senha")
+            keyAlias = assinatura.getProperty("nome")
+            keyPassword = assinatura.getProperty("senha")
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".teste"
+            // servidor do notebook pelo cabo: adb reverse tcp:8790 tcp:8790
+            buildConfigField("String", "SERVIDOR", "\"http://127.0.0.1:8790\"")
+            manifestPlaceholders["servidorLocal"] = "true"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("dono")
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    buildFeatures { compose = true; buildConfig = true }
+    androidResources { generateLocaleConfig = false; localeFilters += "pt" }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+dependencies {
+    implementation(project(":nucleo"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.core)
+    implementation(libs.splash)
+    implementation(libs.lifecycle)
+    implementation(libs.work)
+    implementation(libs.browser)
+    implementation(libs.okhttp)
+    implementation(libs.coil)
+    implementation(libs.coil.okhttp)
+    implementation(libs.coroutines.android)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.test.junit)
+    androidTestImplementation(libs.test.runner)
+    debugImplementation(libs.compose.ui.test.manifest)
+}

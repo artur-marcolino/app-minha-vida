@@ -1,0 +1,128 @@
+package app.minhavida.nucleo
+
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import kotlin.test.*
+
+/** Servidor de mentira com a mesma regra de versões do verdadeiro (src/store.js). */
+class ServidorFalso : Rede {
+    val docs = HashMap<String, Pair<Long, JsonObject>>()
+    var fora = false; var perdeResposta = 0; var recusar: Int? = null; var antesDoPut: (() -> Unit)? = null; var pedidos = 0
+    override suspend fun pedir(metodo: String, caminho: String, corpo: String?, cabecalhos: Map<String, String>): Resposta {
+        if (fora) throw SemRede()
+        pedidos++
+        if (metodo == "GET") {
+            val have = lerJson(cabecalhos["x-have"] ?: "{}").jsonObject
+            val vao = docs.filter { have.num(it.key)?.toLong() != it.value.first }
+            return Resposta(200, objeto("docs" to vao.mapValues { it.value.second }, "revs" to docs.mapValues { it.value.first }))
+        }
+        antesDoPut?.also { antesDoPut = null }?.invoke()
+        recusar?.let { return Resposta(it, objeto("error" to objeto("message" to "não"))) }
+        val mod = caminho.substringAfterLast('/')
+        val rev = docs[mod]?.first ?: 0
+        if (cabecalhos["x-base-rev"]!!.toLong() != rev) return Resposta(409, objeto("error" to objeto("code" to "conflict"), "doc" to docs[mod]?.second, "rev" to rev))
+        docs[mod] = rev + 1 to lerJson(corpo!!).jsonObject
+        if (perdeResposta > 0) { perdeResposta--; throw SemRede() }
+        return Resposta(200, objeto("ok" to true, "rev" to rev + 1))
+    }
+}
+class Memoria : Armazem {
+    val m = HashMap<String, String>()
+    override fun ler(mod: String) = m[mod]
+    override fun gravar(mod: String, texto: String) { m[mod] = texto }
+    override fun limpar() = m.clear()
+}
+
+class SincroniaTest {
+    private val sv = ServidorFalso(); private val disco = Memoria()
+    private var relogio = 0L
+    private fun novo(d: Armazem = disco) = Sincronia(sv, d) { ++relogio }.also { it.carregar() }
+    private fun Sincronia.itens(mod: String = "tasks") = docs.value[mod]?.get("items")?.jsonArray.orEmpty().map { it.jsonObject }
+    private fun t(id: String, titulo: String = id) = objeto("id" to id, "title" to titulo)
+    private fun noServidor(mod: String = "tasks") = sv.docs[mod]!!.second["items"]!!.jsonArray.map { it.jsonObject }
+
+    @Test fun `cria, envia e outro aparelho recebe`() = runTest {
+        val a = novo(); a.mudarItens("tasks") { it + t("1") }
+        assertEquals(1, a.pendentes.value)
+        assertTrue(a.sincronizar()); assertEquals(0, a.pendentes.value)
+        val b = novo(Memoria()); b.sincronizar()
+        assertEquals(listOf("1"), b.itens().map { it.id })
+    }
+    @Test fun `sem rede guarda, sobrevive ao app fechado e envia depois`() = runTest {
+        sv.fora = true
+        val a = novo(); a.mudarItens("tasks") { it + t("1") }
+        assertFalse(a.sincronizar()); assertEquals(Situacao.SEM_REDE, a.situacao.value)
+        sv.fora = false
+        val b = novo(); assertEquals(1, b.pendentes.value)
+        assertTrue(b.sincronizar()); assertEquals(1, noServidor().size)
+    }
+    @Test fun `aparelho novo nunca apaga o que já está na conta`() = runTest {
+        sv.docs["tasks"] = 7L to objeto("items" to listOf(t("velha")), "at" to 1)
+        val a = novo(); a.mudarItens("tasks") { it + t("nova") }
+        a.sincronizar()
+        assertEquals(setOf("velha", "nova"), noServidor().map { it.id }.toSet()); assertEquals(setOf("velha", "nova"), a.itens().map { it.id }.toSet())
+    }
+    @Test fun `conflito junta campo a campo e respeita o apagado`() = runTest {
+        sv.docs["tasks"] = 1L to objeto("items" to listOf(objeto("id" to "1", "title" to "a", "done" to false), t("2"), t("3")), "at" to 1)
+        val a = novo(); a.sincronizar()
+        sv.docs["tasks"] = 2L to objeto("items" to listOf(objeto("id" to "1", "title" to "a", "done" to true), t("2"), t("3"), t("4")), "at" to 2)
+        a.mudarItens("tasks") { l -> l.filter { it.id != "3" }.map { if (it.id == "1") it.com("title" to "b") else it } }
+        assertTrue(a.sincronizar())
+        assertEquals(listOf("1", "2", "4"), noServidor().map { it.id })
+        assertEquals("b", noServidor()[0].txt("title")); assertTrue(noServidor()[0].sim("done"))
+    }
+    @Test fun `mudança feita durante o envio não se perde`() = runTest {
+        val a = novo(); a.mudarItens("tasks") { it + t("1") }
+        sv.antesDoPut = { a.mudarItens("tasks") { it + t("2") } }
+        assertTrue(a.sincronizar())
+        assertEquals(listOf("1", "2"), noServidor().map { it.id }); assertEquals(0, a.pendentes.value)
+    }
+    @Test fun `resposta perdida não duplica nem soma contador duas vezes`() = runTest {
+        sv.docs["revlog"] = 1L to objeto("items" to listOf(objeto("id" to "d", "n" to 10)), "at" to 1)
+        val a = novo(); a.sincronizar()
+        fun mais() = a.mudarItens("revlog") { l -> l.map { it.com("n" to it.int("n") + 1) } }
+        mais(); sv.perdeResposta = 1
+        assertFalse(a.sincronizar())
+        assertEquals(11, noServidor("revlog")[0].int("n"))
+        mais() // continua estudando antes de a rede voltar
+        val b = novo(); assertTrue(b.sincronizar())
+        assertEquals(12, noServidor("revlog")[0].int("n")); assertEquals(12, b.itens("revlog")[0].int("n"))
+    }
+    @Test fun `dois aparelhos estudando somam`() = runTest {
+        sv.docs["revlog"] = 1L to objeto("items" to listOf(objeto("id" to "d", "n" to 10)), "at" to 1)
+        val a = novo(); val b = novo(Memoria()); a.sincronizar(); b.sincronizar()
+        a.mudarItens("revlog") { l -> l.map { it.com("n" to 13) } }; b.mudarItens("revlog") { l -> l.map { it.com("n" to 14) } }
+        a.sincronizar(); b.sincronizar(); a.sincronizar()
+        assertEquals(17, a.itens("revlog")[0].int("n"))
+    }
+    @Test fun `recusa fica guardada, não é trocada pela leitura e sai na próxima mudança`() = runTest {
+        sv.docs["tasks"] = 1L to objeto("items" to listOf(t("1")), "at" to 1)
+        val a = novo(); a.sincronizar(); a.mudarItens("tasks") { it + t("2") }
+        sv.recusar = 413; assertTrue(a.sincronizar())
+        assertEquals("não", a.recusas()["tasks"]); assertEquals(2, a.itens().size)
+        sv.recusar = null; sv.docs["tasks"] = 2L to objeto("items" to listOf(t("1"), t("x")), "at" to 1)
+        a.sincronizar(); assertEquals(2, a.itens().size)
+        a.mudarItens("tasks") { it + t("3") }; a.sincronizar()
+        assertEquals(setOf("1", "x", "2", "3"), noServidor().map { it.id }.toSet()); assertTrue(a.recusas().isEmpty())
+    }
+    @Test fun `sessão vencida e erro do servidor não mexem nos dados`() = runTest {
+        val a = novo(); a.mudarItens("tasks") { it + t("1") }
+        for ((st, s) in listOf(401 to Situacao.SEM_SESSAO, 500 to Situacao.SEM_REDE, 429 to Situacao.SEM_REDE)) {
+            sv.recusar = st; assertFalse(a.sincronizar()); assertEquals(s, a.situacao.value); assertEquals(1, a.pendentes.value)
+        }
+    }
+    @Test fun `campo desconhecido volta intacto e nada muda quando nada mudou`() = runTest {
+        sv.docs["notes"] = 1L to lerJson("""{"items":[{"id":"1","title":"a","futuro":{"x":[1,2.5,null]}}],"groups":[{"id":"g"}],"at":1}""").jsonObject
+        val a = novo(); a.sincronizar()
+        a.mudarItens("notes") { it }
+        assertEquals(0, a.pendentes.value)
+        a.mudarItens("notes") { l -> l.map { it.com("title" to "b") } }; a.sincronizar()
+        assertEquals("""{"id":"1","title":"b","futuro":{"x":[1,2.5,null]}}""", noServidor("notes")[0].toString())
+        assertNotNull(sv.docs["notes"]!!.second["groups"])
+    }
+    @Test fun `disco estragado não derruba o app`() = runTest {
+        sv.docs["tasks"] = 1L to objeto("items" to listOf(t("1")), "at" to 1)
+        disco.m["tasks"] = "{\"rev\":1,\"ba"
+        val a = novo(); assertTrue(a.sincronizar()); assertEquals(1, a.itens().size)
+    }
+}

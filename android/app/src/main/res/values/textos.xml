@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_nome">Minha Vida</string>
+    <color name="preto">#0B0B0F</color>
+    <color name="rosa">#FF2E88</color>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/preto</item>
+        <item name="android:colorBackground">@color/preto</item>
+    </style>
+    <style name="Tema.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/preto</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_rami</item>
+        <item name="postSplashScreenTheme">@style/Tema</item>
+    </style>
+</resources>

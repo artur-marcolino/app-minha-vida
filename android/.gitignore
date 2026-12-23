@@ -1,0 +1,7 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+*.jks
+assinatura.properties
+app/src/main/assets/zzz/

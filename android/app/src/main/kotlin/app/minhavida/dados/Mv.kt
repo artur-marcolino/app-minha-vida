@@ -1,0 +1,136 @@
+package app.minhavida.dados
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import androidx.core.content.edit
+import androidx.work.*
+import app.minhavida.App
+import app.minhavida.BuildConfig
+import app.minhavida.nucleo.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonObject
+import java.io.File
+import java.time.LocalDate
+
+/** Tudo o que as telas usam: dados, rede, sessão e preferências deste aparelho. Uma instância só, em App.mv. */
+class Mv(private val app: App) {
+    val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val sessao = Sessao(app)
+    val http = Http(BuildConfig.SERVIDOR, sessao)
+    val prefs = app.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+    private val armazem = ArmazemArquivos(File(app.filesDir, "docs"))
+    val sincronia = Sincronia(http, armazem)
+    val google by lazy { AgendaGoogle(http, File(app.filesDir, "google.json")) { hoje.value } }
+
+    private val _logado = MutableStateFlow(sessao.token != null)
+    val logado: StateFlow<Boolean> = _logado.asStateFlow()
+    /** Muda à meia-noite e quando o app volta: as telas que dependem de "hoje" usam isto, nunca LocalDate.now() guardado. */
+    private val _hoje = MutableStateFlow(LocalDate.now())
+    val hoje: StateFlow<LocalDate> = _hoje.asStateFlow()
+    private val _avisos = MutableStateFlow<Aviso?>(null)
+    val aviso: StateFlow<Aviso?> = _avisos.asStateFlow()
+    /** Resposta de /api/me: name, email, calendar, bank, zzz, hermes. Fica guardada para abrir sem internet. */
+    private val _eu = MutableStateFlow(prefs.getString("eu", null)?.let { runCatching { lerJson(it).obj() }.getOrNull() })
+    val eu: StateFlow<JsonObject?> = _eu.asStateFlow()
+    private suspend fun lerEu() { runCatching { http.api("GET", "/api/me") }.onSuccess { _eu.value = it; prefs.edit { putString("eu", it.toString()) } } }
+
+    /** Recado curto do login (erro). */
+    val recadoLogin = MutableStateFlow<String?>(null)
+
+    private var envio: Job? = null
+    private var visivel = false
+
+    init {
+        sincronia.carregar()
+        app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { escopo.launch { sincronizarLogo(300) } }
+        })
+        escopo.launch {
+            while (true) {
+                delay(20_000)
+                if (LocalDate.now() != _hoje.value) _hoje.value = LocalDate.now()
+            }
+        }
+        escopo.launch { while (true) { delay(90_000); if (visivel) { sincronizarLogo(0); if (_logado.value) google.atualizar() } } }
+    }
+
+    /* ---------- dados ---------- */
+    /** Muda a lista de um módulo. Aparece na tela na hora, fica no aparelho e sobe sozinho. */
+    fun mudarItens(mod: String, f: (List<JsonObject>) -> List<JsonObject>) { sincronia.mudarItens(mod, f); sincronizarLogo() }
+    fun mudarDoc(mod: String, f: (JsonObject) -> JsonObject) { sincronia.mudar(mod, f); sincronizarLogo() }
+    fun criar(mod: String, item: JsonObject) = mudarItens(mod) { it + item }
+    /** Troca só este item, com a versão dele no momento da gravação (não a que a tela tinha). */
+    fun editar(mod: String, id: String, f: (JsonObject) -> JsonObject) = mudarItens(mod) { l -> l.map { if (it.id == id) f(it) else it } }
+    /** Apaga e oferece Desfazer, que devolve o item no mesmo lugar sem mexer no resto. */
+    fun apagar(mod: String, id: String, texto: String) {
+        var antes: JsonObject? = null; var onde = 0
+        mudarItens(mod) { l -> onde = l.indexOfFirst { it.id == id }; antes = l.getOrNull(onde); l.filter { it.id != id } }
+        val item = antes ?: return
+        avisar(texto, "Desfazer") { mudarItens(mod) { l -> if (l.any { it.id == id }) l else l.toMutableList().apply { add(onde.coerceIn(0, size), item) } } }
+    }
+    fun sincronizarLogo(espera: Long = 700) {
+        if (!_logado.value) return
+        envio?.cancel()
+        // O pedido em si não é cancelado por outra mudança: só a espera.
+        envio = escopo.launch { delay(espera); escopo.launch(Dispatchers.IO) { rodarSincronia() } }
+    }
+    suspend fun rodarSincronia(): Boolean {
+        if (sessao.token == null) return true
+        val ok = sincronia.sincronizar()
+        if (sincronia.situacao.value == Situacao.SEM_SESSAO) withContext(Dispatchers.Main) { _logado.value = false; recadoLogin.value = "Sua sessão terminou. O que você mudou está guardado aqui e sobe depois que entrar." }
+        return ok
+    }
+
+    /* ---------- avisos (faixa no pé da tela) ---------- */
+    fun avisar(texto: String, acao: String? = null, aoTocar: (() -> Unit)? = null) { _avisos.value = Aviso(texto, acao, aoTocar) }
+    fun fecharAviso(a: Aviso) { if (_avisos.value === a) _avisos.value = null }
+
+    /* ---------- conta ---------- */
+    fun enderecoLogin() = http.url("/auth/login?desafio=" + sessao.novoDesafio())
+    suspend fun entrarComCodigo(codigo: String) {
+        val v = sessao.usarVerificador() ?: run { recadoLogin.value = "O login não começou neste app. Tente de novo."; return }
+        recadoLogin.value = null
+        try { entrou(http.api("POST", "/auth/app/trocar", objeto("codigo" to codigo, "verificador" to v)).txt("sessao")) }
+        catch (e: CancellationException) { throw e }
+        catch (e: SemSessao) { recadoLogin.value = "O login venceu. Tente entrar de novo." }
+        catch (e: Exception) { recadoLogin.value = e.message }
+    }
+    /** Só na versão de teste, com o servidor local (DEV_LOGIN=1). */
+    suspend fun entrarNoTeste() = withContext(Dispatchers.IO) {
+        try {
+            http.cliente.newBuilder().followRedirects(false).build().newCall(okhttp3.Request.Builder().url(http.url("/auth/dev")).build()).esperar().use { r ->
+                val t = r.headers("set-cookie").firstOrNull { it.startsWith("mv_s=") }?.substringAfter("mv_s=")?.substringBefore(';')
+                withContext(Dispatchers.Main) { if (t != null) entrou(t) else recadoLogin.value = "O servidor de teste não aceitou (${r.code})." }
+            }
+        } catch (e: java.io.IOException) { recadoLogin.value = "O servidor de teste não respondeu." }
+    }
+    private fun entrou(token: String) {
+        if (token.isEmpty()) { recadoLogin.value = "O servidor não devolveu a sessão."; return }
+        sessao.token = token; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true) }
+    }
+    /** Sai e apaga os dados deste aparelho. Quem chama já confirmou, inclusive se há algo sem enviar. */
+    suspend fun sair(todos: Boolean = false) {
+        runCatching { http.api("POST", if (todos) "/auth/logout-all" else "/auth/logout") }
+        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _eu.value = null; _logado.value = false
+    }
+
+    /* ---------- vida do app ---------- */
+    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar() } }
+    fun sumiu() {
+        visivel = false
+        armazem.descarregar()
+        if (sincronia.pendentes.value > 0) WorkManager.getInstance(app).enqueueUniqueWork("enviar", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
+    }
+}
+
+class Aviso(val texto: String, val acao: String?, val aoTocar: (() -> Unit)?)
+
+/** Envia o que ficou esperando mesmo com o app fechado, quando houver internet. */
+class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
+}
