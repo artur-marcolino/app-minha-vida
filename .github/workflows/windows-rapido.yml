@@ -11,6 +11,7 @@ concurrency:
 jobs:
   rapido:
     runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { d: [d1, d2, d3] } }
     timeout-minutes: 30
     defaults:
       run:
@@ -18,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
+      - name: Defeito plantado, só dentro desta máquina
+        env: { DEFEITO: '${{ matrix.d == 'd1' && secrets.DEFEITO_1 || matrix.d == 'd2' && secrets.DEFEITO_2 || secrets.DEFEITO_3 }}' }
+        run: echo "$DEFEITO" | base64 -d > "$RUNNER_TEMP/d.patch" && git apply --ignore-whitespace "$RUNNER_TEMP/d.patch" && git diff --stat | tail -1
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: actions/setup-node@v7
@@ -41,7 +45,7 @@ jobs:
         run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: fotos, path: fotos, retention-days: 7 }
+        with: { name: 'fotos-${{ matrix.d }}', path: fotos, retention-days: 7 }
       - uses: actions/upload-artifact@v7
         if: failure()
-        with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }
+        with: { name: 'relatorios-${{ matrix.d }}', path: 'android/*/build/reports/tests', retention-days: 3 }
