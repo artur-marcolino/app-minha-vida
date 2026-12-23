@@ -89,7 +89,7 @@ app.servidor.on('request', async (q, r) => {
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
-    else if (u.pathname === '/teste/decisoes') { r.writeHead(200); return r.end(hermesFalso.decisoes.join(' ')); } // aprovações que chegaram ao Hermes de mentira, na ordem
+    else if (u.pathname === '/teste/decisoes') { r.writeHead(200, { 'content-type': 'text/plain' }); return r.end(hermesFalso.decisoes.join(' ')); } // aprovações que chegaram ao Hermes de mentira, na ordem
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;

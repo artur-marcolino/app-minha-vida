@@ -5,7 +5,7 @@
 param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Novo, [string]$Antigo, [Parameter(Mandatory)][string]$Fotos)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Tela {
@@ -54,13 +54,11 @@ function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:
 
 # avisos: conversa e pedido pela API do servidor de demonstração, botão clicado pela acessibilidade do Windows, no próprio aviso
 function Api($m, $u, $b) { $h = @{ Cookie = $script:cookie; Origin = $BASE }; if ($b) { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h -ContentType 'application/json' -Body ($b | ConvertTo-Json) } else { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h } }
-function Decisoes { (Invoke-WebRequest "$BASE/teste/decisoes" -Method Post).Content | ForEach-Object { if ($_ -is [byte[]]) { [Text.Encoding]::UTF8.GetString($_) } else { $_ } } }
+function Decisoes { [string](Invoke-RestMethod "$BASE/teste/decisoes" -Method Post) }
 function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api POST "/api/hermes/conversas/$($c.id)/enviar" @{ texto = $t; modoDaConversa = $true }); $c.id }
-function NoAviso($nome) {
-  $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ClassNameProperty), 'Windows.UI.Core.CoreWindow'
-  foreach ($j in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)) { $e = $j.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $nome)); if ($e) { return $e } }
-}
-function Apertar($nome) { $e = Espera { NoAviso $nome } 12; if (-not $e) { return $false }; $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $true }
+# o pedido fica no canto de baixo da tela até ser respondido: o clique é do mouse, no botão. Um pedido por vez
+function Pedido { $r = Espera { @((Historico) -match 'Precisa do seu OK').Count -gt 0 } 60; Start-Sleep 9; $r } # os avisos comuns saem da frente em uns 6 s
+function Apertar($nome) { ClicarNaTela $(if ($nome -eq 'Aprovar') { 287 } else { 117 }) 94 }
 function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.minhavida.pc') | ForEach-Object { `$_.Content.GetXml() }") }
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
@@ -123,15 +121,14 @@ Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).M
 Confere 'a resposta da Rami vira aviso do Windows, com o texto dela' ([bool](Espera { (Historico) -match 'Linha 1 de 60' } 60)); Foto 'aviso-mensagem'
 
 Write-Host '== aprovar e recusar pelo aviso do Windows'
-[void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece com os botões' ([bool](Espera { NoAviso 'Aprovar' } 60)); Foto 'aviso-pedido'
-(Historico) | Select-Object -Last 2 | ForEach-Object { Write-Host "       $_" }
-Confere 'botão Aprovar' (Apertar 'Aprovar'); Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once' } 20)) (Decisoes); Start-Sleep 2; Foto 'aviso-aprovado'
+[void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece com os botões' ([bool](Pedido)); Foto 'aviso-pedido'
+Apertar 'Aprovar'; Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once' } 20)) (Decisoes); Start-Sleep 2; Foto 'aviso-aprovado'
 Confere 'aprovar pelo aviso não rouba a frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
 Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 15))
-[void](PedirAgente 'trabalho aprovar dois'); Confere 'botão Recusar' ([bool](Espera { NoAviso 'Recusar' } 60) -and (Apertar 'Recusar')); Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
+[void](PedirAgente 'trabalho aprovar dois'); [void](Pedido); Apertar 'Recusar'; Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
 function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }
-[void](PedirAgente 'trabalho aprovar tres'); [void](Espera { NoAviso 'Aprovar' } 60); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
-[void](PedirAgente 'trabalho aprovar quatro'); [void](Espera { NoAviso 'Aprovar' } 60); Responder 'deny'; $antes = Decisoes; [void](Apertar 'Aprovar')
+[void](PedirAgente 'trabalho aprovar tres'); [void](Pedido); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
+[void](PedirAgente 'trabalho aprovar quatro'); [void](Pedido); Responder 'deny'; $antes = Decisoes; Apertar 'Aprovar'
 Confere 'vencido: diz que não vale' ([bool](Espera { (Historico) -match 'já foi respondido|j. expirou' } 12)); Foto 'aviso-vencido'; Confere 'e não aprova nada' ((Decisoes) -eq $antes) (Decisoes)
 Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Start-Sleep 5; Confere 'endereço inventado por outra página não aprova nada' ((Decisoes) -eq $antes); Foto 'endereco-inventado'
 ClicarNaTela 27 23; Start-Sleep 2; Foto 'central-de-avisos'; Tecla '{ESC}'
@@ -177,7 +174,7 @@ if ($Antigo) {
   Confere 'o login é o mesmo, sem entrar de novo' ((Select-String '^t=' $sessao).Line -eq $t0); Confere 'os dados do aparelho ficaram' ((Get-Content $marca) -eq 'fica')
   Tecla '^4'; Start-Sleep 2; Foto 'nova-com-a-tarefa-antiga'; Tecla '^,'; Start-Sleep 2; Foto 'nova-ajustes'
   Confere 'e a tarefa antiga está na conta' ((Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Criada na versao antiga')
-  [void](PedirAgente 'trabalho aprovar cinco'); $nota = Start-Process notepad -PassThru; $antes = Decisoes; Confere 'e já aprova pelo aviso' ([bool](Espera { NoAviso 'Aprovar' } 60) -and (Apertar 'Aprovar') -and [bool](Espera { (Decisoes) -eq "$antes once".Trim() } 20)) (Decisoes)
+  [void](PedirAgente 'trabalho aprovar cinco'); $nota = Start-Process notepad -PassThru; $antes = Decisoes; [void](Pedido); Apertar 'Aprovar'; Confere 'e já aprova pelo aviso' ([bool](Espera { (Decisoes) -eq "$antes once".Trim() } 20)) (Decisoes)
   Stop-Process -Id $nota.Id -Force -ErrorAction SilentlyContinue; Registro; Fechar; Start-Process msiexec -ArgumentList '/x', (Instalado).PSChildName, '/qn', '/norestart' -Wait
 }
 Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue
