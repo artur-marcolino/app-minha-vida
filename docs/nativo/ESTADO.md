@@ -14,6 +14,7 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 ## Falta
 
+- Publicar a 1.2.0 (tela de agentes): em 23/12/2026 o pedido de OK expirou sem resposta. Com o OK do dono, na raiz deste ramo: `ferramentas/publicar-app.sh` e depois `ferramentas/instalar-pc.sh`. O servidor não muda.
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
 - Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
