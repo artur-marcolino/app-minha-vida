@@ -49,15 +49,22 @@ function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j
 function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
 function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Directory | ForEach-Object { $r = Join-Path $_.FullName 'cache\registro.txt'; if (Test-Path $r) { Write-Host "--- $r"; Get-Content $r -TotalCount 60 } } }
 function Instalado { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Minha Vida' } } }
-function Docs { Invoke-RestMethod "$BASE/api/docs" -WebSession $script:web }
+function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:cookie } }
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2
-foreach ($n in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$n"; New-Item $k -Force | Out-Null; if ($n -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
+foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$nav"; New-Item $k -Force | Out-Null; if ($nav -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
+
+Write-Host '== instalar como usuário comum, sem administrador'
+$publica = 'C:\Users\Public\prova.msi'; Copy-Item $Msi $publica; $senha = 'Pr0va!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+New-LocalUser comum -Password (ConvertTo-SecureString $senha -AsPlainText -Force) | Out-Null; Add-LocalGroupMember -SID 'S-1-5-32-545' -Member comum -ErrorAction SilentlyContinue
+$cred = New-Object pscredential 'comum', (ConvertTo-SecureString $senha -AsPlainText -Force)
+$i = Start-Process msiexec -ArgumentList '/i', $publica, '/qn', '/norestart' -Credential $cred -LoadUserProfile -WorkingDirectory 'C:\Users\Public' -Wait -PassThru
+Confere 'usuário comum instala sem permissão de administrador' ($i.ExitCode -eq 0 -and (Test-Path 'C:\Users\comum\AppData\Local\Minha Vida\Minha Vida.exe')) "código $($i.ExitCode)"
 
 Write-Host '== instalar'
 $i = Start-Process msiexec -ArgumentList '/i', "`"$Msi`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar.log`"" -Wait -PassThru
-Confere 'instalador termina sem erro e sem senha de administrador' ($i.ExitCode -eq 0) "código $($i.ExitCode)"
+Confere 'instalador termina sem erro' ($i.ExitCode -eq 0) "código $($i.ExitCode)"
 Confere 'programa no lugar' (Test-Path $PROGRAMA)
 $menu = Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Minha Vida*.lnk'; Confere 'atalho no menu Iniciar' ([bool]$menu)
 $mesa = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter 'Minha Vida*.lnk'; Confere 'atalho na área de trabalho' ([bool]$mesa)
@@ -74,7 +81,7 @@ $env:TZ = 'America/Sao_Paulo'
 $sv = Start-Process node -ArgumentList 'ferramentas/servidor-teste.mjs', $PORTA, "$env:RUNNER_TEMP\mv-servidor" -WorkingDirectory $RAIZ -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Fotos\servidor.log" -RedirectStandardError "$Fotos\servidor-erros.log"
 Confere 'servidor de demonstração no ar' ([bool](Espera { (Invoke-WebRequest "$BASE/saude").StatusCode -eq 200 } 30))
 Remove-Item Env:TZ
-Invoke-WebRequest "$BASE/auth/dev" -SessionVariable web | Out-Null; $script:web = $web
+$script:cookie = [regex]::Match((curl.exe -s -o NUL -D - "$BASE/auth/dev" | Out-String), 'mv_s=[^;\s]+').Value
 $env:MV_TESTE = $BASE
 
 Write-Host '== entrar pelo navegador'
