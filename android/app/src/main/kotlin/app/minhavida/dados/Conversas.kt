@@ -35,6 +35,13 @@ enum class Permissao(val id: String, val nome: String, val texto: String) {
     YOLO("yolo", "YOLO", "Aprova automaticamente pedidos de ferramentas desta resposta, mesmo com o app fechado, por até 2 h. Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças."),
 }
 
+/** Com uma Rami só, a permissão é da conversa e vale também para os agentes dela. */
+fun Permissao.naConversa() = when (this) {
+    Permissao.INTELIGENTE -> "Apagar, publicar ou mexer em lançamento já registrado pede o seu OK."
+    Permissao.PERGUNTAR -> "Qualquer mudança pede o seu OK."
+    Permissao.YOLO -> "Ninguém pede nada, nem os agentes, até você desligar."
+}
+
 /** Tudo o que a tela de uma conversa mostra. id vazio = conversa que ainda não existe no servidor. */
 class ConversaAberta(val id: String, private val cs: Conversas) {
     var titulo by mutableStateOf("Nova conversa")
@@ -53,20 +60,21 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     /** Sobe a cada envio: enviando pode ligar e desligar dentro do mesmo quadro, sem a tela perceber. */
     var envios by mutableIntStateOf(0)
     var recado by mutableStateOf<Recado?>(null)
-    /** Vale até fechar o app; YOLO só para o próximo envio. */
+    /** Com uma Rami só, é a da conversa, guardada no servidor. Antes: valia até fechar o app, e YOLO só para o próximo envio. */
     var permissao by mutableStateOf(Permissao.INTELIGENTE)
     var com by mutableStateOf(cs.mv.prefs.getString("conversa.com.$id", null)); private set
     /** Detalhes que o dono abriu ou fechou, por bloco: sobrevivem aos redesenhos. */
     val abertos = mutableStateMapOf<String, Boolean>()
     internal val mudancas = HashMap<String, List<String>>()
     internal var otimista: Turno? = null; internal var incerto: Pair<String, Long>? = null
+    internal var mudandoModo = false
     internal var subsVisto = ""; internal var arquivosEm = 0L; internal var conferindo = false; internal var pedidos = 0; internal var aplicado = 0
 
     fun escrever(t: String) { if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$id") else putString("rascunho.conversa.$id", t) } }
     fun falarCom(v: String, guardar: Boolean = true) { com = v; if (guardar) cs.mv.prefs.edit { putString("conversa.com.$id", v) } }
     fun esquecerVoz() { com = null; cs.mv.prefs.edit { remove("conversa.com.$id") } }
     /** Quem responde a próxima mensagem. Trabalho aberto pelo cartão é sempre do Hermes. */
-    val voz get() = if (!cs.temRami || pai != null) HERMES else com ?: RAMI
+    val voz get() = if (!cs.temRami || pai != null) HERMES else if (cs.una) RAMI else com ?: RAMI
     val todos: List<Turno> get() = viva?.let { turnos + it } ?: turnos
     fun trabalhosVivos() = turnos.flatMap { it.blocos }.plus(viva?.blocos.orEmpty()).filterIsInstance<BlocoConversa.Trabalho>().map { it.trab }.filter { trabalhos[it]?.txt("estado").orEmpty() in ANDANDO }
     fun subsVivos() = todos.flatMap { subsAbertos(it.blocos) }.filter { System.currentTimeMillis() - it.ini < 3 * 3600_000 }
@@ -84,6 +92,8 @@ class Conversas private constructor(internal val app: App) {
     var erroLista by mutableStateOf(""); private set
     var status by mutableStateOf(prefs.getString("conversa.status", null)?.let { runCatching { lerJson(it).obj() }.getOrNull() }); private set
     val temRami get() = status?.sim("rami") == true
+    /** Uma Rami só, com agentes: não há mais outra voz para escolher. */
+    val una get() = status?.sim("una") == true
     val plano get() = maiorUso5h(status?.get("uso").obj())
     val anexador = Anexador(this)
     val gravador = Gravador(this)
@@ -100,7 +110,7 @@ class Conversas private constructor(internal val app: App) {
         aoVoltarARede(app) { escopo.launch { if (visivel) for (c in abertas.values) c.execucao?.takeIf { it.reconectando }?.let { acompanhar(c, it, true) } } }
         escopo.launch { mv.logado.collect { if (!it) esquecer() } }
     }
-    private fun voltou() { visivel = true; for (c in abertas.values) c.execucao?.let { acompanhar(c, it, true); if (it.com == RAMI && !it.interno && it.blocos.isEmpty()) prazoDaRami(c, it, 5000) } }
+    private fun voltou() { visivel = true; for (c in abertas.values) c.execucao?.let { acompanhar(c, it, true); if (it.com == RAMI && !una && !it.interno && it.blocos.isEmpty()) prazoDaRami(c, it, 5000) } }
     private fun saiu() { visivel = false; gravador.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
     private fun esquecer() {
         gravador.parar(); leitor.parar(); tocador.parar()
@@ -187,7 +197,7 @@ class Conversas private constructor(internal val app: App) {
             c.custoTotal = r.num("custoTotal") ?: 0.0
             c.arquivos = r["arquivos"].lista().orEmpty().mapNotNull { it.obj() }.map(::arquivoDe).associateBy { it.id }
             c.trabalhos = c.trabalhos + r["trabalhos"].lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id }
-            r["conversa"].obj()?.let { v -> titular(c, v.txt("titulo")); c.pai = v.txt("pai").ifEmpty { null }; if (c.com == null && v.txt("com").isNotEmpty()) c.falarCom(v.txt("com"), false) }
+            r["conversa"].obj()?.let { v -> if (una && !c.mudandoModo) Permissao.entries.find { it.id == v.txt("modo") }?.let { c.permissao = it }; titular(c, v.txt("titulo")); c.pai = v.txt("pai").ifEmpty { null }; if (c.com == null && v.txt("com").isNotEmpty()) c.falarCom(v.txt("com"), false) }
             c.carregada = true; c.erro = ""
         } catch (e: CancellationException) { throw e }
         catch (e: ErroServidor) { if (e.status == 404) { lista = lista?.filter { it.id != c.id }; c.erro = "Esta conversa não existe mais." } else if (!quieto) c.erro = e.message!! }
@@ -225,7 +235,7 @@ class Conversas private constructor(internal val app: App) {
         val r = http.api("GET", "/api/hermes/conversas/${c.id}/trabalhos")
         c.trabalhos = c.trabalhos + r["trabalhos"].lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id }
         val fim = antes.mapNotNull { c.trabalhos[it] }.filter { it.txt("estado") == "pronto" || it.txt("estado") == "falhou" }
-        (fim.find { it.txt("estado") == "falhou" } ?: fim.firstOrNull())?.let { c.recado = Recado((if (it.txt("estado") == "falhou") "Trabalho falhou: " else "Trabalho pronto: ") + it.txt("titulo"), it.txt("estado") == "falhou") }
+        (fim.find { it.txt("estado") == "falhou" } ?: fim.firstOrNull())?.let { c.recado = Recado((if (it.txt("estado") == "falhou") "Agente falhou: " else "Agente terminou: ") + it.txt("titulo"), it.txt("estado") == "falhou") }
         if (c.trabalhosVivos().size < antes.size) { conferir(c); if (c.execucao == null) carregar(c, true) }
     }
     /** Subagentes continuam depois que a resposta termina; quando todos entregam, o servidor continua a resposta sozinho. */
@@ -239,7 +249,7 @@ class Conversas private constructor(internal val app: App) {
         if (subs.map { it.deleg }.distinct().size > r["abertas"].lista().orEmpty().size) carregar(c, true) else if (subs.isEmpty()) c.subsVisto = ult!!.id
     }
     /** Mensagem para a voz que está livre enquanto a outra trabalha: fica na faixa até terminar e então entra na conversa. */
-    fun outraVozLivre(c: ConversaAberta, run: String) = c.execucao != null && vozDe(run) != c.execucao!!.com
+    fun outraVozLivre(c: ConversaAberta, run: String) = c.execucao != null && vozDe(c, run) != c.execucao!!.com
     private suspend fun olharOutraVoz(c: ConversaAberta) {
         for (x in c.fila.filter { outraVozLivre(c, it.run) }) {
             val s = http.api("GET", "/api/hermes/execucoes/${x.run}").txt("status").lowercase()
@@ -248,7 +258,7 @@ class Conversas private constructor(internal val app: App) {
             if (s == "failed") c.recado = Recado("A resposta falhou. Mande de novo.")
         }
     }
-    fun vozDe(run: String) = if (run.startsWith("run_rami_")) RAMI else HERMES
+    fun vozDe(c: ConversaAberta, run: String) = if (una) (if (c.pai != null) HERMES else RAMI) else if (run.startsWith("run_rami_")) RAMI else HERMES
 
     /** O que está rodando e o que está na fila nesta conversa, segundo o servidor. É o que faz a resposta voltar depois de fechar o app. */
     suspend fun conferir(c: ConversaAberta) {
@@ -259,15 +269,15 @@ class Conversas private constructor(internal val app: App) {
             confirmarIncerto(c, l)
             val andando = l.filter { it.txt("status") != "queued" }
             val ativa = andando.find { it.txt("run_id") == c.execucao?.id } ?: andando.firstOrNull()
-            fun paralela(x: JsonObject) = x.txt("status") != "queued" && vozDe(x.txt("run_id")) != vozDe(ativa!!.txt("run_id"))
+            fun paralela(x: JsonObject) = x.txt("status") != "queued" && vozDe(c, x.txt("run_id")) != vozDe(c, ativa!!.txt("run_id"))
             val locais = c.fila
             c.fila = l.filter { x -> x !== ativa && (x.txt("status") == "queued" || paralela(x)) && !x.sim("interno") }.map { x ->
                 val q = locais.find { it.run == x.txt("run_id") }; NaFila(x.txt("run_id"), q?.texto ?: x.txt("texto"), q?.saindo == true)
             }
             if (ativa != null && c.execucao?.id != ativa.txt("run_id")) {
                 val id = ativa.txt("run_id"); val texto = locais.find { it.run == id }?.texto ?: ativa.txt("texto"); val criado = ativa.longo("criado").takeIf { it > 0 } ?: System.currentTimeMillis()
-                c.otimista = if (ativa.sim("interno") || texto.isEmpty()) null else Turno("u-$id", "dono", vozDe(id), texto, em = criado)
-                val run = Execucao(id, vozDe(id), criado, texto, ativa.sim("interno"), ativa.txt("modo") == "yolo", false)
+                c.otimista = if (ativa.sim("interno") || texto.isEmpty()) null else Turno("u-$id", "dono", vozDe(c, id), texto, em = criado)
+                val run = Execucao(id, vozDe(c, id), criado, texto, ativa.sim("interno"), ativa.txt("modo") == "yolo", false)
                 carregar(c, true, run); comecar(c, run)
             }
             if (ativa?.txt("status") == "waiting_for_approval") c.execucao?.let { atualizarPedidos(c, it) }
@@ -292,11 +302,25 @@ class Conversas private constructor(internal val app: App) {
         val c = aberta(r.txt("id"))
         c.titulo = r.txt("titulo").ifEmpty { "Nova conversa" }; c.carregada = true
         c.escrever(velha.texto); velha.escrever(""); c.permissao = velha.permissao; velha.permissao = Permissao.INTELIGENTE
+        if (una && c.permissao != Permissao.INTELIGENTE) gravarModo(c.id, c.permissao)
         velha.com?.let { c.falarCom(it) }; velha.esquecerVoz() // a próxima conversa nova volta à Rami
         c.anexos = velha.anexos; velha.anexos = emptyList(); anexador.guardar(velha); anexador.guardar(c)
         lista = listOf(Conversa(c.id, c.titulo, System.currentTimeMillis())) + lista.orEmpty()
         return c
     }
+
+    /** Muda a permissão da conversa e dos agentes dela, na hora. Conversa que ainda não existe: vale quando for criada. */
+    fun mudarPermissao(c: ConversaAberta, p: Permissao) {
+        val antes = c.permissao; if (p == antes) return
+        c.permissao = p; if (!una || c.id.isEmpty()) return
+        c.mudandoModo = true
+        escopo.launch {
+            try { gravarModo(c.id, p); c.recado = Recado(if (p == Permissao.YOLO) "YOLO ligado nesta conversa, até você desligar." else "Permissão: ${p.nome}. Já vale para os agentes.", false); if (c.trabalhosVivos().isNotEmpty()) olharTrabalhos(c) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { c.permissao = antes; c.recado = Recado(e.message ?: "Não consegui mudar a permissão.") }
+            finally { c.mudandoModo = false }
+        }
+    }
+    private suspend fun gravarModo(id: String, p: Permissao) { http.api("PUT", "/api/hermes/conversas/$id/modo", objeto("modo" to p.id, "confirmarYolo" to if (p == Permissao.YOLO) true else null)) }
 
     /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho. */
     fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, aoCriar: (String) -> Unit = {}) {
@@ -329,7 +353,7 @@ class Conversas private constructor(internal val app: App) {
     }
     private suspend fun mandar(c: ConversaAberta, bruto: String, prontos: List<Anexo>, extras: List<String>, repetida: Boolean) {
         val texto = bruto.trim(); val ids = extras + prontos.map { it.id!! }; val desde = System.currentTimeMillis()
-        val para = if (ids.isNotEmpty()) HERMES else c.voz // a Rami não abre arquivos
+        val para = if (ids.isNotEmpty() && !una) HERMES else c.voz // no jeito antigo a Rami não abre arquivos
         val run = c.execucao; val permissao = c.permissao
         fun limparRascunho() { if (!repetida || c.texto == bruto) c.escrever("") }
         if (run != null && !run.parando && run.com == para && texto.isNotEmpty() && ids.isEmpty() && noMeio == "agora") {
@@ -338,7 +362,7 @@ class Conversas private constructor(internal val app: App) {
                 run.blocos = run.blocos + BlocoConversa.Voce(texto); publicar(c, run); limparRascunho(); return
             } catch (e: ErroServidor) { if (e.codigo != "nao_orientavel") throw e } // terminou nesse instante: vai para a fila
         }
-        if (permissao == Permissao.YOLO) c.permissao = Permissao.INTELIGENTE
+        if (permissao == Permissao.YOLO && !una) c.permissao = Permissao.INTELIGENTE
         val ocupado = run != null || c.fila.isNotEmpty()
         val completo = listOf(texto, ids.joinToString("\n") { "[[arquivo:$it]]" }).filter { it.isNotEmpty() }.joinToString("\n\n")
         val antes = c.turnos
@@ -350,7 +374,7 @@ class Conversas private constructor(internal val app: App) {
             c.otimista = Turno("u-$desde", "dono", if (temRami) para else null, completo, em = desde); c.turnos = c.turnos + c.otimista!!
         }
         val r = try {
-            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) })
+            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) })
         } catch (e: Exception) {
             // devolve texto e anexos para não perder nada
             if (!ocupado) { c.turnos = antes; c.otimista = null }
@@ -365,7 +389,7 @@ class Conversas private constructor(internal val app: App) {
         if (ocupado) { conferir(c); return }
         if (c.titulo == "Nova conversa") titular(c, compacta(texto.ifEmpty { if (prontos.all { it.tipo.startsWith("audio/") }) "Mensagem de voz" else prontos.first().nome }).take(60))
         lista = lista?.let { l -> l.find { it.id == c.id }?.let { x -> listOf(x.copy(quando = desde, titulo = c.titulo)) + (l - x) } ?: l }
-        comecar(c, Execucao(id, vozDe(id), desde, completo, false, permissao == Permissao.YOLO, prontos.any { it.voz })); marcar(c)
+        comecar(c, Execucao(id, vozDe(c, id), desde, completo, false, permissao == Permissao.YOLO, prontos.any { it.voz })); marcar(c)
     }
     /** A resposta que já parou de chegar vira parte da conversa. */
     private fun assentar(c: ConversaAberta) { if (c.execucao == null) c.viva?.let { c.turnos = c.turnos + it.copy(viva = false); c.viva = null } }
@@ -394,6 +418,16 @@ class Conversas private constructor(internal val app: App) {
             catch (e: CancellationException) { throw e } catch (e: Exception) { c.recado = Recado(e.message ?: "Não consegui parar o trabalho.") }
         }
     }
+    /** Responde daqui ao pedido de aprovação de um agente. */
+    fun responderAgente(c: ConversaAberta, id: String, run: String, pedido: String, sim: Boolean) {
+        val chave = "ok:$pedido"; if (c.abertos[chave] == true) return
+        c.abertos[chave] = true
+        escopo.launch {
+            try { http.api("POST", "/api/hermes/execucoes/$run/aprovacao", objeto("request_id" to pedido, "escolha" to if (sim) "once" else "deny")); c.trabalhos[id]?.let { c.trabalhos = c.trabalhos + (id to it.com("aprovar" to false, "pedidos" to emptyList<Any>())) } }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { c.abertos.remove(chave); c.recado = Recado(e.message ?: "Não consegui enviar sua resposta.") }
+            runCatching { olharTrabalhos(c) }
+        }
+    }
 
     /* ---------- aprovação ---------- */
     private fun mudarPedido(c: ConversaAberta, id: String, f: (BlocoConversa.Aprovar) -> BlocoConversa.Aprovar) {
@@ -411,7 +445,8 @@ class Conversas private constructor(internal val app: App) {
             catch (e: Exception) { mudarPedido(c, p.id) { it.copy(ocupado = false, estado = if ((e as? ErroServidor)?.codigo == "approval_not_pending") BlocoConversa.FECHADO else it.estado, erro = e.message ?: "Não consegui enviar sua resposta.") } }
         }
     }
-    private fun pedir(c: ConversaAberta, run: Execucao, id: String, comando: String, motivo: String) {
+    private fun pedir(c: ConversaAberta, run: Execucao, id: String, bruto: String, porque: String) {
+        val (comando, motivo) = pedidoLegivel(bruto, porque)
         if (run.blocos.any { it is BlocoConversa.Aprovar && it.id == id }) return
         run.blocos = run.blocos + BlocoConversa.Aprovar(id, run.id, comando, motivo); publicar(c, run)
     }
@@ -429,7 +464,7 @@ class Conversas private constructor(internal val app: App) {
     private fun comecar(c: ConversaAberta, run: Execucao) {
         c.execucao?.let { fecharRun(it) }
         c.execucao = run; publicar(c, run); acompanhar(c, run, false)
-        if (run.com == RAMI && !run.interno) prazoDaRami(c, run)
+        if (run.com == RAMI && !una && !run.interno) prazoDaRami(c, run)
         if (System.currentTimeMillis() - run.desde > 3000) detalhar(c, run, 0) // reaberto no meio: o que já aconteceu vem do histórico
     }
     private fun publicar(c: ConversaAberta, run: Execucao) {
@@ -489,12 +524,12 @@ class Conversas private constructor(internal val app: App) {
             "approval.resolved", "approval.expired", "approval.responded" -> mudarPedido(c, idPedido(d)) { if (it.estado != BlocoConversa.PENDENTE) it else it.copy(estado = when (d.txt("choice")) { "" -> BlocoConversa.FECHADO; "deny" -> BlocoConversa.NEGADO; else -> BlocoConversa.APROVADO }) }
             "run.completed" -> terminar(c, run, saida = d.txt("output"), completa = true)
             "run.failed" -> {
-                val msg = d.txt("message").ifEmpty { (d["error"] as? JsonPrimitive)?.content ?: "" }.ifEmpty { "A execução falhou no Hermes." }
+                val msg = d.txt("message").ifEmpty { (d["error"] as? JsonPrimitive)?.content ?: "" }.ifEmpty { "A resposta falhou no meio." }
                 // a Rami falhou antes de dizer algo: o Hermes assume
-                if (run.com == RAMI && !run.interno && textoDosBlocos(run.blocos).isEmpty()) escopo.launch { if (!repassar(c, run)) terminar(c, run, erro = msg) } else terminar(c, run, erro = msg)
+                if (run.com == RAMI && !una && !run.interno && textoDosBlocos(run.blocos).isEmpty()) escopo.launch { if (!repassar(c, run)) terminar(c, run, erro = msg) } else terminar(c, run, erro = msg)
             }
             "run.cancelled" -> terminar(c, run, aviso = "Resposta interrompida.")
-            "run.interrupted" -> terminar(c, run, erro = d.txt("message").ifEmpty { "O Hermes foi reiniciado no meio da resposta." })
+            "run.interrupted" -> terminar(c, run, erro = d.txt("message").ifEmpty { "O computador reiniciou no meio da resposta." })
         }
     }
     private fun idPedido(d: JsonObject) = d.txt("request_id").ifEmpty { d.txt("prompt_id") }.ifEmpty { d.txt("id") }
@@ -505,9 +540,9 @@ class Conversas private constructor(internal val app: App) {
         if (run.fechada) return true
         when (s.txt("status").lowercase()) {
             "completed", "done", "succeeded" -> terminar(c, run, saida = s.txt("saida"), completa = true)
-            "failed", "error" -> terminar(c, run, erro = "A execução falhou no Hermes.")
+            "failed", "error" -> terminar(c, run, erro = "A resposta falhou no meio.")
             "cancelled", "canceled" -> terminar(c, run, aviso = "Resposta interrompida.")
-            "interrupted", "expired" -> terminar(c, run, erro = "O Hermes foi reiniciado no meio da resposta.")
+            "interrupted", "expired" -> terminar(c, run, erro = "O computador reiniciou no meio da resposta.")
             else -> return false
         }
         return true

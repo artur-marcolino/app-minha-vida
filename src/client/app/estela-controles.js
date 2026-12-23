@@ -38,7 +38,7 @@ const MODOS = {
     nome: 'YOLO',
     curto: 'YOLO',
     tag: 'Só próxima resposta',
-    desc: 'Aprova automaticamente pedidos de ferramentas desta resposta, mesmo com o app fechado, por até 2 h.',
+    desc: 'Aprova automaticamente pedidos de ferramentas desta resposta, mesmo com o app fechado.',
     nota: 'Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças.',
   },
 };
@@ -66,7 +66,29 @@ let host = {
   preserveDraft: () => {},
   getConvTitle: () => '',
   patchModelChip: () => {},
+  una: () => false,
+  pedir: async () => {},
 };
+// Uma Rami só: o modo mora no servidor, vale para a conversa e os agentes dela, e fica até mudar.
+const UNA_DESC = {
+  smart: { desc: 'Apagar, publicar ou mexer em lançamento já registrado pede o seu OK.', nota: '', tag: 'Padrão' },
+  manual: { desc: 'Qualquer mudança pede o seu OK.', nota: '', tag: '' },
+  yolo: { desc: 'Ninguém pede nada, nem os agentes, até você desligar.', nota: '', tag: 'Até desligar' },
+};
+const modoInfo = id => (host.una() ? { ...MODOS[id], ...UNA_DESC[id] } : MODOS[id]);
+export function sincronizarModo(cid, modo) {
+  if (!cid || !host.una() || !MODOS[modo] || getModoConversa(cid) === modo) return;
+  yoloConfirmadoPorConv.delete(cid);
+  if (modo === 'smart') modoPorConv.delete(cid); else modoPorConv.set(cid, modo);
+  if (modo === 'yolo') yoloConfirmadoPorConv.add(cid);
+  patchControlesComposerDOM();
+  patchPermSheetDOM();
+}
+async function gravarModo(cid, modo, antes) {
+  if (!host.una() || cid === DRAFT_CID) return; // conversa nova: vai junto da primeira mensagem
+  try { await host.pedir('PUT', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/modo', { modo, ...(modo === 'yolo' ? { confirmarYolo: true } : {}) }); }
+  catch (e) { sincronizarModo(cid, antes); toast((e && e.message) || 'Não consegui mudar a permissão.'); }
+}
 const activeCid = () => host.getConvId() || DRAFT_CID;
 
 let yoloPendenteConfirmacao = false;
@@ -266,7 +288,7 @@ export function prepararModoParaEnvio(cid) {
 }
 
 export function consumirYoloConversa(cid) {
-  if (!cid) return;
+  if (!cid || host.una()) return;
   const eraYolo = modoPorConv.get(cid) === 'yolo' || yoloConfirmadoPorConv.has(cid);
   if (modoPorConv.get(cid) === 'yolo') modoPorConv.delete(cid);
   yoloConfirmadoPorConv.delete(cid);
@@ -312,7 +334,7 @@ export function permissaoBotaoHTML(cid, activeRun) {
   const estadoTxt = liveYolo
     ? 'YOLO em uso nesta resposta'
     : modo === 'yolo'
-      ? 'YOLO armado só para a próxima resposta'
+      ? host.una() ? 'YOLO ligado nesta conversa' : 'YOLO armado só para a próxima resposta'
       : modo === 'manual'
         ? 'Perguntar antes de alterar e antes de enviar'
         : 'Inteligente (padrão)';
@@ -330,13 +352,13 @@ export function modoFaixaHTML(cid, activeRun) {
   const liveYolo = cid ? runEmYolo(cid, activeRun) : false;
   if (modo === 'yolo') {
     return `<div class="hm-yolo-faixa" role="status" aria-live="polite">
-      <span class="ln wa grow">[YOLO] no próximo envio. Depois, volta para Inteligente.</span>
+      <span class="ln wa grow">${host.una() ? '[YOLO] ligado nesta conversa e nos agentes dela.' : '[YOLO] no próximo envio. Depois, volta para Inteligente.'}</span>
       <button type="button" class="tag am hm-yolo-off" data-act="hmyoloff" aria-label="Desativar modo YOLO">desativar</button>
     </div>`;
   }
   if (liveYolo) {
     return `<div class="hm-yolo-faixa is-live" role="status" aria-live="polite">
-      <span class="ln wa grow">[YOLO] em uso nesta resposta. Aprovações automáticas por até 2 h.</span>
+      <span class="ln wa grow">[YOLO] em uso nesta resposta. Aprovações automáticas.</span>
     </div>`;
   }
   return '';
@@ -394,12 +416,12 @@ function permSheetBodyHTML() {
   const modoAtualTxt = liveYolo
     ? 'Em uso: YOLO'
     : modo === 'yolo'
-      ? 'Próxima resposta: YOLO'
+      ? host.una() ? 'YOLO ligado' : 'Próxima resposta: YOLO'
       : `Modo atual: ${(MODOS[modo] || MODOS.smart).nome}`;
   const stateCls = (liveYolo || modo === 'yolo') ? ' is-yolo' : modo === 'manual' ? ' is-manual' : '';
 
   const opcoes = ['smart', 'manual', 'yolo'].map(id => {
-    const m = MODOS[id];
+    const m = modoInfo(id);
     const on = modo === id;
     const pend = id === 'yolo' && yoloPendenteConfirmacao && !on;
     return `<button type="button" class="ec-mode${id === 'yolo' ? ' is-yolo-opt' : ''}${pend ? ' is-pending' : ''}" role="radio" aria-checked="${on ? 'true' : 'false'}" data-act="hmsetmodo" data-val="${id}">
@@ -423,7 +445,7 @@ function permSheetBodyHTML() {
 
     <section class="ec-sec" aria-labelledby="ec-sec-modo">
       <h3 id="ec-sec-modo" class="ec-sec-h">Modo desta conversa</h3>
-      <p class="ec-sec-sub">A escolha vale nesta conversa até recarregar o app.</p>
+      <p class="ec-sec-sub">${host.una() ? 'Vale na hora, também para os agentes desta conversa, até você mudar.' : 'A escolha vale nesta conversa até recarregar o app.'}</p>
       ${liveYolo ? `<div class="ec-yolo-live-box" role="status">
         <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
         <span>A resposta em andamento está rodando em <b>YOLO</b>. Você pode interrompê-la a qualquer momento pelo botão Parar ou negar pedidos que aparecerem.</span>
@@ -434,10 +456,10 @@ function permSheetBodyHTML() {
       ${yoloPendenteConfirmacao && modo !== 'yolo' ? `<div id="ec-yolo-box" class="ec-yolo-confirm" role="region" aria-labelledby="ec-yolo-h">
         <p id="ec-yolo-h" class="ec-yolo-confirm-h">${ecSvg('warn')}<span>Confirmar risco do modo YOLO?</span></p>
         <ul class="ec-yolo-list">
-          <li>Vale <b>somente para a próxima resposta</b> desta conversa e volta para Inteligente assim que enviar.</li>
+          ${host.una() ? '<li>A Rami e os agentes desta conversa vão apagar, publicar e mudar o que for preciso <b>sem perguntar</b>, até você desligar.</li>' : '<li>Vale <b>somente para a próxima resposta</b> desta conversa e volta para Inteligente assim que enviar.</li>'}
           <li>Após o envio, fechar o app não interrompe as aprovações.</li>
-          <li>Pode executar comandos e alterar arquivos sem perguntar. A verificação ocorre a cada minuto, por até 2 h.</li>
-          <li>Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças.</li>
+          <li>Pode executar comandos e alterar arquivos sem perguntar. </li>
+          ${host.una() ? '' : '<li>Não retira bloqueios do servidor nem confirmações obrigatórias para exclusões e finanças.</li>'}
           <li>Você pode parar a execução. Ações já autorizadas não são desfeitas.</li>
         </ul>
         <div class="ec-yolo-acts">
@@ -447,7 +469,7 @@ function permSheetBodyHTML() {
       </div>` : ''}
       ${modo === 'yolo' ? `<div class="ec-yolo-live-box" role="status">
         <span class="ec-yolo-bar-ic" aria-hidden="true">${ecSvg('yolo')}</span>
-        <span>YOLO confirmado para a próxima mensagem desta conversa. <button type="button" class="btn sm mt-2" data-act="hmyoloff">Voltar para Inteligente</button></span>
+        <span>${host.una() ? 'YOLO ligado nesta conversa.' : 'YOLO confirmado para a próxima mensagem desta conversa.'} <button type="button" class="btn sm mt-2" data-act="hmyoloff">Voltar para Inteligente</button></span>
       </div>` : ''}
     </section>
 
@@ -597,8 +619,9 @@ export function hmOpenPermSheet() {
 }
 
 export function hmSetModo(val) {
-  const cid = activeCid();
+  const cid = activeCid(), antes = getModoConversa(cid);
   if (val === 'smart' || val === 'manual') {
+    if (antes !== val) gravarModo(cid, val, antes);
     yoloPendenteConfirmacao = false;
     yoloConfirmadoPorConv.delete(cid);
     if (val === 'smart') modoPorConv.delete(cid);
@@ -626,6 +649,7 @@ export function hmConfirmarYolo() {
   const cid = activeCid();
   if (!yoloPendenteConfirmacao) return;
   yoloPendenteConfirmacao = false;
+  gravarModo(cid, 'yolo', getModoConversa(cid));
   modoPorConv.set(cid, 'yolo');
   yoloConfirmadoPorConv.add(cid);
   buzz(8);
@@ -641,7 +665,7 @@ export function hmCancelarYolo() {
 export function hmDesativarYolo() {
   const cid = activeCid();
   yoloPendenteConfirmacao = false;
-  consumirYoloConversa(cid);
+  if (host.una()) { sincronizarModo(cid, 'smart'); gravarModo(cid, 'smart', 'yolo'); } else consumirYoloConversa(cid);
   buzz(5);
 }
 

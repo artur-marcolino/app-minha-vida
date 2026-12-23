@@ -1413,8 +1413,8 @@ export async function hermesRoute(req, env, url) {
     const c = await conversa(env, r[1]);
     const b = await corpo(req, 6 * MAX_TEXTO + 4096);
     const pedido = modoEnvio(b);
-    // Com uma Rami só o modo é da conversa. O app antigo ainda manda YOLO junto da mensagem: liga e fica ligado.
-    if (umaRami(env) && pedido === 'yolo' && !b.modoDaConversa) await mudarModo(env, c.id, 'yolo');
+    // Com uma Rami só o modo é da conversa. Um app antigo ainda manda o modo junto da mensagem: o que ele mostra na tela é o que vale.
+    if (umaRami(env) && b.modo && !b.modoDaConversa) await mudarModo(env, c.id, pedido);
     const modo = umaRami(env) ? await modoDaSessao(env, c.id) : pedido;
     const texto = String(b.texto ?? '').trim();
     const anexos = await anexosDaConversa(env, c.id, b.anexos);

@@ -19,6 +19,14 @@ class Regras(unittest.TestCase):
             self.assertFalse(T(c), c)
         self.assertTrue(P.motivo("execute_code", {"code": "import os; os.remove('a')"}, "smart"))
         self.assertFalse(P.motivo("write_file", {"path": "a"}, "smart"))
+    def test_texto_nao_e_acao(self):
+        M = "python3 ~/.hermes/hub/minha_vida.py "
+        for c in (M + "agente criar --conversa c --titulo 'Apagar' --objetivo 'apague a.txt com rm a.txt; depois git push'", M + "agente corrigir a --texto 'não use rm -rf x'", M + "agente criar --objetivo 'dona d'\\''água: rm x'",
+                  M + 'criar notes \'{"texto":"rm -rf x && git push"}\''):
+            self.assertFalse(T(c), c)
+        for c in (M + "agente listar; rm b", M + "agente criar --objetivo 'a' && rm b", M + 'agente criar --objetivo "$(rm b)"', M + "agente criar --objetivo 'a'\nrm b", M + "agente criar --objetivo `rm b`", M + "apagar tasks 1", M + "agente criar --objetivo 'a' | xargs rm b"):
+            self.assertTrue(T(c), c)
+        self.assertTrue(P.motivo("terminal", {"command": M + "criar tasks '{}'"}, "manual")); self.assertFalse(P.motivo("terminal", {"command": M + "agente parar x"}, "manual"))
     def test_manual(self):
         self.assertTrue(P.motivo("write_file", {"path": "a"}, "manual")); self.assertTrue(P.motivo("terminal", {"command": "touch a"}, "manual")); self.assertTrue(P.motivo("terminal", {"command": "cat a > b"}, "manual"))
         for c in ("ls -la", "git status --short", "python3 ~/.hermes/hub/minha_vida.py resumo"): self.assertFalse(P.motivo("terminal", {"command": c}, "manual"), c)

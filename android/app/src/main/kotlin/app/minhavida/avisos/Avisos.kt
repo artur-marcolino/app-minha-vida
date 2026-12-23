@@ -35,7 +35,7 @@ object Avisos {
 
     fun canais(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
         NotificationChannel(CANAL_RAMI, "Respostas da Rami", NotificationManager.IMPORTANCE_HIGH),
-        NotificationChannel(CANAL_TRABALHOS, "Trabalhos prontos", NotificationManager.IMPORTANCE_HIGH)))
+        NotificationChannel(CANAL_TRABALHOS, "Agentes", NotificationManager.IMPORTANCE_HIGH)))
 
     /** Chamado ao abrir o app: refaz o registro (o endereço pode mudar) se os avisos estão ligados. */
     suspend fun registrar(app: App): String? {
@@ -64,12 +64,12 @@ object Avisos {
         app.mv.chegouResposta(conversa)
         if (trab == null && app.mv.naTela == "conversa:$conversa") return // já está vendo
         if (!permitido(app)) return
-        val falhou = trab?.txt("estado") == "falhou"
+        val falhou = trab?.txt("estado") == "falhou"; val pede = trab?.txt("estado") == "aprovar"
         val marca = if (trab != null) "trab-${trab.txt("id")}" else "conv-$conversa"
         val abrir = PendingIntent.getActivity(app, marca.hashCode(), Intent(app, MainActivity::class.java).setAction(marca).putExtra("destino", "RAMI|conversa:$conversa").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(app, if (trab != null) CANAL_TRABALHOS else CANAL_RAMI).setSmallIcon(R.drawable.ic_selo).setColor(app.getColor(R.color.rosa)).setContentIntent(abrir).setAutoCancel(true)
-            .setContentTitle(if (trab != null) (if (falhou) "Trabalho falhou: " else "Trabalho pronto: ") + titulo.ifEmpty { "sem nome" } else titulo.ifEmpty { "Rami" })
-            .setContentText(if (trab != null) (if (falhou) "Toque para ver o que aconteceu." else "Toque para ver o resultado.") else "Resposta pronta. Toque para abrir.")
+            .setContentTitle(if (trab != null) (if (pede) "Precisa do seu OK: " else if (falhou) "Agente falhou: " else "Agente terminou: ") + titulo.ifEmpty { "sem nome" } else titulo.ifEmpty { "Rami" })
+            .setContentText(if (trab != null) (if (pede) "Toque para aprovar ou negar." else if (falhou) "Toque para ver o que aconteceu." else "Toque para ver o resultado.") else "Resposta pronta. Toque para abrir.")
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).build()
         app.getSystemService(NotificationManager::class.java).notify(marca, 1, n)
     }

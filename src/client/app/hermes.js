@@ -29,7 +29,7 @@ import {
   abrirConfirmacaoEnvioManual, avisosSecaoHTML, consumirYoloConversa, ecSvg, getModoConversa,
   informarTela, initEstelaControles, isValidConvId, limparAvisosDaTela, limparConversaControles, limparModoEntrada, limparRunModo,
   marcarRunModo, modoFaixaHTML, notificarConversaConcluida, permissaoSecaoHTML, prepararModoParaEnvio,
-  prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada,
+  prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada, sincronizarModo,
 } from './estela-controles.js';
 import { janela5h, maiorUso5h, telaPlanosHTML } from './planos.js';
 import { ACOES } from './acoes.js';
@@ -1476,12 +1476,12 @@ const VOZES = [
   { v: 'rami', nome: 'Rami', com: 'a Rami', de: 'da Rami', pref: 'rami', id: 'hm-model-rami' },
   { v: 'hermes', nome: 'Hermes', com: 'o Hermes', de: 'do Hermes', pref: 'claude', id: 'hm-model-chip' },
 ];
-const podeTrocarVoz = cid => temRami() && !hm.trabConvs.some(c => c.id === cid);
-const convite = cid => 'Fale com ' + (temRami() && falaCom(cid) === 'hermes' ? 'o Hermes' : 'a Rami');
+const podeTrocarVoz = cid => temRami() && !umaRami() && !hm.trabConvs.some(c => c.id === cid);
+const convite = cid => 'Fale com ' + (temRami() && falaCom(cid) === 'hermes' ? umaRami() ? 'o agente' : 'o Hermes' : 'a Rami');
 function quemHTML(cid) {
   const troca = podeTrocarVoz(cid), com = falaCom(cid);
   return `<div id="hm-quem" class="hm-quem${troca ? '' : ' so-modelo'}" role="group" aria-label="Quem responde e com qual modelo">
-    ${VOZES.filter(x => troca || x.v === 'hermes').map(x => {
+    ${VOZES.filter(x => troca || x.v === (umaRami() ? com : 'hermes')).map(x => {
       const p = modelChipParts(x.pref), on = com === x.v;
       return `<div class="hm-quem-ag is-${x.v}${on ? ' on' : ''}">
         ${troca ? `<button type="button" class="hm-quem-nm" data-act="hmcom" data-v="${x.v}" aria-pressed="${on}" aria-label="Falar com ${x.com}">${x.nome}</button>` : ''}
@@ -1748,9 +1748,9 @@ function modelsBodyHTML() {
 
   return `
     ${temRami() ? `<div class="hm-abas" role="group" aria-label="De quem é o modelo">
-      ${VOZES.map(x => `<button type="button" class="chip hm-aba is-${x.v}${quem === x.pref ? ' on' : ''}" data-act="hmmodelosde" data-quem="${x.pref}" aria-pressed="${quem === x.pref}"><span>${x.nome}</span><span class="hm-aba-md">${esc(modelChipParts(x.pref).mod)}</span></button>`).join('')}
+      ${VOZES.map(x => `<button type="button" class="chip hm-aba is-${x.v}${quem === x.pref ? ' on' : ''}" data-act="hmmodelosde" data-quem="${x.pref}" aria-pressed="${quem === x.pref}"><span>${umaRami() && x.v === 'hermes' ? 'Agentes' : x.nome}</span><span class="hm-aba-md">${esc(modelChipParts(x.pref).mod)}</span></button>`).join('')}
     </div>` : ''}
-    <h3 class="sec" id="hm-ms-claude">Modelo ${quem === 'rami' ? 'da Rami' : 'do Hermes'}</h3>
+    <h3 class="sec" id="hm-ms-claude">Modelo ${quem === 'rami' ? 'da Rami' : umaRami() ? 'dos agentes' : 'do Hermes'}</h3>
     <div class="col hm-modelos" role="radiogroup" aria-labelledby="hm-ms-claude">
       ${grupos.map(g => `<span class="dg mut hm-grp" aria-hidden="true">${esc(g.nome)}</span>
       ${g.itens.map(m => modelRadioRowHTML(m, cl.modelo === m.id, quem)).join('')}`).join('')}
@@ -2679,6 +2679,7 @@ export async function hmLoadMessages(id, opts = {}) {
     hm.custoTotal[id] = typeof r.custoTotal === 'number' ? r.custoTotal : 0;
     setConvFiles(id, r.arquivos || []);
     for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
+    if (r.conversa?.modo) sincronizarModo(id, r.conversa.modo);
     if (r.conversa?.com && !hm.com[id]) hm.com[id] = r.conversa.com;
     if (r.conversa && r.conversa.titulo) {
       const c = convById(id);
@@ -2771,8 +2772,9 @@ ACOES.hmtrabparar = async b => {
 };
 
 // Quem responde: a Rami (rápida) ou o Hermes direto. Trabalho aberto pelo cartão é sempre do Hermes.
+const umaRami = () => !!(hm.status && hm.status.una);
 const temRami = () => !!(hm.status && hm.status.rami);
-const falaCom = cid => (!temRami() || hm.trabConvs.some(c => c.id === cid) ? 'hermes' : hm.com[cid || ''] || 'rami');
+const falaCom = cid => (!temRami() || hm.trabConvs.some(c => c.id === cid) ? 'hermes' : umaRami() ? 'rami' : hm.com[cid || ''] || 'rami');
 // A escolha fica guardada no aparelho por conversa: sem ela, o servidor diz com quem foi a última mensagem (e um anexo,
 // que sempre vai ao Hermes, trocaria a voz sozinho ao reabrir o app).
 function guardarVoz(cid, v) {
@@ -3591,7 +3593,7 @@ export async function hmSend(overrideText, overrideAnexos, opts = {}) {
     const ocupado = !!hm.runs[cid] || (hm.fila[cid] || []).length > 0;
     const desde = Date.now();
     const andando = hm.runs[cid];
-    const para = readyAtts.length || extraIds.length ? 'hermes' : falaCom(cid);
+    const para = (readyAtts.length || extraIds.length) && !umaRami() ? 'hermes' : falaCom(cid);
     if (andando && !andando.stopping && andando.com === para && texto && !readyAtts.length && !extraIds.length && envioNoMeio() === 'agora') {
       try {
         await hmReq('POST', '/api/hermes/execucoes/' + encodeURIComponent(andando.runId) + '/orientar', { texto });
@@ -4292,6 +4294,8 @@ export function __init_hermes() {
     preserveDraft: preserveCurrentDraft,
     getConvTitle: cid => (convById(cid) || {}).titulo || '',
     patchModelChip: patchModelChipDOM,
+    una: umaRami,
+    pedir: hmReq,
     openConv: async cid => {
       if (!isValidConvId(cid)) return;
       hm.openingTargetConv = cid;

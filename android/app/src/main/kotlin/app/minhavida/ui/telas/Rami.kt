@@ -89,7 +89,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
             BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
             if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
         }
-        CompositionLocalProvider(LocalCor provides Cor.ciano) {
+        CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
             Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
                 LinhaDoSistema(cs)
                 if (arg.isEmpty()) Entrada(cs)

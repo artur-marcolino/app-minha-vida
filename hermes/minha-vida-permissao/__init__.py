@@ -75,9 +75,22 @@ def _so_temporario(cmd: str) -> bool:
     return achou and not APAGA.search(resto)
 
 
+_CITADO = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\`$])*\"""", re.S)
+_CONVERSA = re.compile(r"^\s*python3?\s+\S*minha_vida\.py\s+(?:agente|anotar|criar|listar|resumo|agenda|agenda-criar)\b[^;|&`$<>\n]*$")
+
+
+def _so_texto(cmd: str) -> bool:
+    """Um comando só do app, sem emenda: 'rm' dentro do pedido a um agente ou de uma nota é texto, não ação."""
+    return bool(_CONVERSA.match(_CITADO.sub("", cmd).strip()))
+
+
 def motivo(nome: str, args: dict, modo: str):
     """Frase curta do que precisa do OK, ou None."""
     cmd = str(args.get("command") or "") if nome == "terminal" else str(args.get("code") or "") if nome == "execute_code" else ""
+    if nome == "terminal" and _so_texto(cmd):
+        if modo == "manual" and re.search(r"minha_vida\.py\s+(?:criar|agenda-criar)\b", cmd):
+            return "Fazer uma mudança"
+        return None
     if cmd:
         if APP_DINHEIRO.search(cmd):
             return "Mudar um lançamento ou uma conta já registrados"

@@ -45,14 +45,14 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
     val run = c.execucao; val gravando = cs.gravador.gravandoEm === c
     val orienta = run != null && !run.parando && run.com == c.voz && c.anexos.isEmpty() && c.texto.isNotBlank()
     val temAlgo = c.texto.isNotBlank() || c.anexos.isNotEmpty()
-    fun mandar() { if (c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
+    fun mandar() { if (!cs.una && c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
 
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
             CompositionLocalProvider(LocalCor provides Cor.ciano) {
                 AoVivo(cs, c)
                 for (x in c.fila) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    T(if (cs.outraVozLivre(c, x.run)) (if (cs.vozDe(x.run) == RAMI) "[RAMI]" else "[HERMES]") else "[FILA]", estilo = Vt, cor = Cor.ambar)
+                    T(if (cs.outraVozLivre(c, x.run)) (if (cs.vozDe(c, x.run) == RAMI) "[RAMI]" else "[HERMES]") else "[FILA]", estilo = Vt, cor = Cor.ambar)
                     T(semMarcadores(x.texto).ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
                     if (x.saindo) T("tirando", estilo = Vt, cor = Cor.lilas) else BotaoIcone(Icone.x, "Tirar da fila", { cs.tirarDaFila(c, x) })
                 }
@@ -72,7 +72,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                         }
                     }
                     for (a in c.anexos) AnexoDaBarra(cs, c, a)
-                    CampoDaConversa(c, foco) { if (temAlgo && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO }) mandar() }
+                    CampoDaConversa(cs.una, c, foco) { if (temAlgo && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO }) mandar() }
                 }
             }
         }
@@ -86,8 +86,8 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                 } else {
                     Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Botao(null, { anexar = true }, icone = Icone.plus, descricao = "Anexar arquivo")
-                    val quem = if (c.voz == RAMI) "Rami" else "Hermes"; val m = nomeCurto(cs, c.voz)
-                    Botao(quem + if (m.isEmpty()) "" else " · $m", { modelo = true; }, Modifier.weight(1f, false), descricao = "Quem responde: $quem. Modelo: ${m.ifEmpty { "padrão" }}")
+                    val quem = if (c.voz == RAMI) "Rami" else if (cs.una) "Agente" else "Hermes"; val m = nomeCurto(cs, c.voz)
+                    Botao(if (cs.una && c.pai == null) m.ifEmpty { quem } else quem + if (m.isEmpty()) "" else " · $m", { modelo = true; }, Modifier.weight(1f, false), descricao = "Quem responde: $quem. Modelo: ${m.ifEmpty { "padrão" }}")
                     Botao(null, { permissao = true }, icone = if (c.permissao == Permissao.YOLO || run?.yolo == true) Icone.bolt else Icone.lock, tipo = if (c.permissao == Permissao.YOLO || run?.yolo == true) Tipo.PERIGO else if (c.permissao == Permissao.PERGUNTAR) Tipo.PRINCIPAL else Tipo.NORMAL, descricao = "Permissão: ${if (run?.yolo == true) "YOLO em uso" else c.permissao.nome}")
                     }
                     if (temAlgo) {
@@ -108,14 +108,14 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
         }
     }
     if (modelo) FolhaModelo(cs, c) { modelo = false }
-    if (permissao) FolhaPermissao(c) { permissao = false }
+    if (permissao) FolhaPermissao(cs, c) { permissao = false }
     if (confirmar) Confirmar("Enviar esta mensagem?", semMarcadores(c.texto).take(300).ifEmpty { "Com ${c.anexos.size} ${plural(c.anexos.size, "anexo")}." }, "Enviar", { confirmar = false; cs.enviar(c, aoCriar = aoCriar) }, { confirmar = false })
 }
 
 /** "Sonnet 5.6"; vazio = padrão. */
 private fun nomeCurto(cs: Conversas, voz: String): String {
     val k = if (voz == RAMI) "rami" else "claude"; val id = cs.pref?.get(k).obj()?.txt("modelo").orEmpty()
-    if (id.isEmpty() || id == "padrao") return ""
+    if (id.isEmpty() || id == "padrao") return if (!cs.una) "" else cs.opcoes?.get(k).obj()?.get("modelos").lista()?.firstOrNull().obj()?.txt("atual").orEmpty().removePrefix("Claude ")
     return cs.opcoes?.get(k).obj()?.get("modelos").lista()?.mapNotNull { it.obj() }?.find { it.id == id }?.txt("nome").orEmpty().ifEmpty { id }.removePrefix("Claude ")
 }
 
@@ -124,11 +124,11 @@ private fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e 
     if ((e.key != Key.Enter && e.key != Key.NumPadEnter) || e.isShiftPressed) false else { if (e.type == KeyEventType.KeyDown) enviar(); true }
 }
 
-@Composable private fun CampoDaConversa(c: ConversaAberta, foco: FocusRequester, enviar: () -> Unit) {
+@Composable private fun CampoDaConversa(una: Boolean, c: ConversaAberta, foco: FocusRequester, enviar: () -> Unit) {
     // o cursor vai para o fim quando o texto muda por fora (sugestão, rascunho devolvido)
     var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
     val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.texto.length))
-    val convite = if (c.voz == RAMI) "Fale com a Rami" else "Fale com o Hermes"
+    val convite = if (c.voz == RAMI) "Fale com a Rami" else if (una) "Corrigir este agente" else "Fale com o Hermes"
     val cheia = LocalConversaCheia.current
     if (NO_COMPUTADOR) LaunchedEffect(c) { if (cheia) { delay(80); runCatching { foco.requestFocus() } } }
     Row(Modifier.fillMaxWidth().then(if (NO_COMPUTADOR) Modifier.pointerInput(foco) { detectTapGestures { runCatching { foco.requestFocus() } } } else Modifier).padding(vertical = 10.dp)) {
@@ -201,8 +201,15 @@ private class Seletores(val fotos: () -> Unit, val camera: () -> Unit, val arqui
     val op = cs.opcoes
     Folha("MODELO.CFG", fechar, faixa = Faixa.RAMI) {
         if (erro.isNotEmpty()) T(erro, Modifier.fillMaxWidth().background(Cor.ambar).padding(6.dp), Letra.miudo)
-        if (cs.temRami && c.pai == null) { Secao("Quem responde"); Opcoes(listOf(RAMI to "Rami", HERMES to "Hermes"), c.voz) { c.falarCom(it) } }
-        if (op == null) Carregando() else {
+        if (cs.temRami && !cs.una && c.pai == null) { Secao("Quem responde"); Opcoes(listOf(RAMI to "Rami", HERMES to "Hermes"), c.voz) { c.falarCom(it) } }
+        if (op == null) Carregando() else if (cs.una) {
+            for ((k, nome) in listOf("rami" to "Modelo da Rami", "claude" to "Modelo dos agentes")) {
+                val meu = op[k].obj(); val pref = cs.pref?.get(k).obj(); val m = pref?.txt("modelo").orEmpty().ifEmpty { "padrao" }
+                Secao(nome); ListaDeModelos(meu, m) { escolher(k, "modelo", it) }
+                val esf = opcoesDe(meu, "esforcos").filter { x -> x.txt("so").isEmpty() || m == "padrao" || x.txt("so") == opcoesDe(meu, "modelos").find { it.id == m }?.txt("prov") }
+                if (esf.isNotEmpty()) { Secao("Raciocínio dos agentes"); Opcoes(esf.map { it.id to it.txt("nome") }, pref?.txt("esforco").orEmpty().ifEmpty { "padrao" }) { escolher(k, "esforco", it) } }
+            }
+        } else {
             val k = if (c.voz == RAMI) "rami" else "claude"; val meu = op[k].obj(); val pref = cs.pref?.get(k).obj(); val m = pref?.txt("modelo").orEmpty().ifEmpty { "padrao" }
             Secao(if (k == "rami") "Modelo da Rami" else "Modelo do Hermes"); ListaDeModelos(meu, m) { escolher(k, "modelo", it) }
             val esf = opcoesDe(meu, "esforcos").filter { x -> x.txt("so").isEmpty() || m == "padrao" || x.txt("so") == opcoesDe(meu, "modelos").find { it.id == m }?.txt("prov") }
@@ -234,15 +241,15 @@ private fun opcoesDe(o: JsonObject?, k: String) = o?.get(k).lista().orEmpty().ma
 }
 
 /* ---------- permissão ---------- */
-@Composable private fun FolhaPermissao(c: ConversaAberta, fechar: () -> Unit) {
+@Composable private fun FolhaPermissao(cs: Conversas, c: ConversaAberta, fechar: () -> Unit) {
     var yolo by rememberSaveable { mutableStateOf(false) }
     Folha("PERMISSAO.CFG", fechar) {
         Column {
-            for (p in Permissao.entries) Linha(Modifier.semantics { selected = p == c.permissao }, { if (p == Permissao.YOLO && c.permissao != p) yolo = true else { c.permissao = p; fechar() } }) {
+            for (p in Permissao.entries) Linha(Modifier.semantics { selected = p == c.permissao }, { if (p == Permissao.YOLO && c.permissao != p) yolo = true else { cs.mudarPermissao(c, p); fechar() } }) {
                 Box(Modifier.size(18.dp).background(Cor.campo).relevo(true).drawBehind { if (p == c.permissao) drawRect(Cor.azul, Offset(5.dp.toPx(), 5.dp.toPx()), Size(size.width - 10.dp.toPx(), size.height - 10.dp.toPx())) })
-                Column(Modifier.weight(1f).padding(vertical = 8.dp)) { T(p.nome); T(p.texto, estilo = Letra.miudo, cor = Cor.apagado) }
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) { T(p.nome); T(if (cs.una) p.naConversa() else p.texto, estilo = Letra.miudo, cor = Cor.apagado) }
             }
         }
     }
-    if (yolo) Confirmar("Usar YOLO na próxima resposta?", Permissao.YOLO.texto, "Usar YOLO", { yolo = false; c.permissao = Permissao.YOLO; fechar() }, { yolo = false })
+    if (yolo) Confirmar(if (cs.una) "Ligar YOLO nesta conversa?" else "Usar YOLO na próxima resposta?", if (cs.una) "A Rami e os agentes desta conversa vão apagar, publicar e mudar o que for preciso sem perguntar, mesmo com o app fechado. Vale até você desligar." else Permissao.YOLO.texto, if (cs.una) "Ligar YOLO" else "Usar YOLO", { yolo = false; cs.mudarPermissao(c, Permissao.YOLO); fechar() }, { yolo = false })
 }

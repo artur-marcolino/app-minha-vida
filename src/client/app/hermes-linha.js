@@ -77,11 +77,11 @@ export function trabalhoHTML(b, opts) {
   const est = t.aprovar ? '[ESPERANDO VOCÊ]' : t.estado ? `[${EST_TRAB[t.estado]}${tempo}]` : '';
   const et = t.etapa && t.estado === 'rodando' ? nomeDaEtapa(t.etapa) : null;
   const passo = t.aprovar ? 'Precisa da sua aprovação para continuar.' : et ? [et.nome, et.detalhe].filter(Boolean).join(' ')
-    : t.estado === 'fila' ? 'Espera uma vaga: dois trabalhos rodam por vez.' : t.estado === 'rodando' ? 'Começando' : '';
+    : t.estado === 'fila' ? 'Espera uma vaga.' : t.estado === 'rodando' ? 'Começando' : '';
   const k = 'r:' + b.trab;
   const cls = t.aprovar || t.estado === 'falhou' ? ' err' : vivo ? '' : ' off';
-  return `<section class="win hm-sub hm-trabalho" data-b="${esc(b.id)}" aria-label="Trabalho do Hermes: ${esc(b.titulo)}">
-    <div class="bar${cls}"><span>HERMES.JOB</span><span class="hm-sub-e">${est}</span></div>
+  return `<section class="win hm-sub hm-trabalho" data-b="${esc(b.id)}" aria-label="Agente: ${esc(b.titulo)}">
+    <div class="bar${cls}"><span>AGENTE.EXE</span><span class="hm-sub-e">${est}</span></div>
     <div class="hm-sub-bd"><p class="hm-sub-meta hm-trabalho-t">${esc(b.titulo)}</p>
     ${passo ? `<p class="hm-trabalho-p">${esc(passo)}</p>` : ''}
     ${t.resultado ? `<details${aberto(k) ? ' open' : ''}>${sumario(k, 'Resultado', 'hm-sub-ver')}<div class="hm-sub-res">${renderMarkdown(t.resultado, opts)}</div></details>` : ''}

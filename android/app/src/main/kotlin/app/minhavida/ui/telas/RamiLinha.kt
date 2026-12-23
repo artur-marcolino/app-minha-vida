@@ -61,9 +61,11 @@ internal fun itensDoTurno(t: Turno, i: Int, ultima: Boolean): List<ItemDaVez> {
     return out
 }
 
+/** Uma Rami só: quem não é ela nem o dono é um agente. */
+internal val LocalUna = staticCompositionLocalOf { false }
 /** "RAMI>", "HERMES>" ou "C:\HUB>", com a largura que recua o texto. */
 @Composable internal fun Nome(quem: String, modifier: Modifier = Modifier) {
-    val (s, cor) = when (quem) { RAMI -> "RAMI>" to Cor.rosa; HERMES -> "HERMES>" to CorHermesNome; else -> "C:\\HUB>" to Cor.ciano }
+    val (s, cor) = when (quem) { RAMI -> "RAMI>" to Cor.rosa; HERMES -> (if (LocalUna.current) "AGENTE>" else "HERMES>") to CorHermesNome; else -> "C:\\HUB>" to Cor.ciano }
     T(s, modifier.width(recuo(quem)), Vt.copy(shadow = brilho(cor)), cor, 1)
 }
 @Composable internal fun recuo(quem: String) = with(LocalDensity.current) { ((if (quem == RAMI) 6 else 8) * 7.8f).sp.toDp() }
@@ -201,16 +203,23 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
 private val ESTADOS = mapOf("fila" to "NA FILA", "rodando" to "TRABALHANDO", "pronto" to "PRONTO", "falhou" to "FALHOU", "parado" to "PARADO")
 @Composable private fun CartaoTrabalho(b: BlocoConversa.Trabalho, a: Acoes) {
     val t = a.c.trabalhos[b.trab] ?: objeto(); val e = t.txt("estado"); val aprovar = t.sim("aprovar"); val vivo = e == "rodando" || e == "fila"; val ini = t.longo("inicio")
-    Janela("HERMES.JOB", faixa = if (aprovar || e == "falhou") Faixa.AVISO else if (vivo || e.isEmpty()) Faixa.AZUL else Faixa.INATIVA, recheio = 10.dp, espaco = 4.dp, acoes = {
+    val pedidos = t["pedidos"].lista().orEmpty().mapNotNull { it.obj() }; val una = LocalUna.current
+    Janela(if (una) "AGENTE.EXE" else "HERMES.JOB", faixa = if (aprovar || e == "falhou") Faixa.AVISO else if (vivo || e.isEmpty()) Faixa.AZUL else Faixa.INATIVA, recheio = 10.dp, espaco = 4.dp, acoes = {
         val fim = if (t.longo("fim") > 0 && ini > 0) duracaoCurta(t.longo("fim") - ini) else ""
         T(if (aprovar) "ESPERANDO VOCÊ" else (ESTADOS[e] ?: "") + if (e == "rodando" && ini > 0) " " + tempoDesde(ini) else if (fim.isNotEmpty()) " · $fim" else "", Modifier.padding(end = 6.dp), Letra.rotulo)
     }) {
         T(b.titulo.ifEmpty { t.txt("titulo") }, estilo = Letra.corpo.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
         val et = t["etapa"].obj()?.takeIf { e == "rodando" }?.let { BlocoConversa.Etapa("", it.txt("tool"), it.txt("previa"), it.txt("comando"), fim = it.longo("fim"), erro = it.sim("erro")) }
-        val passo = when { aprovar -> "Precisa da sua aprovação para continuar."; et != null -> frase(et); e == "fila" -> "Espera uma vaga: dois trabalhos rodam por vez."; e == "rodando" -> "Começando"; else -> "" }
+        val passo = when { aprovar -> if (pedidos.isEmpty()) "Precisa da sua aprovação para continuar." else ""; et != null -> frase(et); e == "fila" -> "Espera uma vaga."; e == "rodando" -> "Começando"; else -> "" }
         if (passo.isNotEmpty()) T(passo, estilo = Letra.miudo, cor = Cor.apagado, linhas = 1)
         if (t.txt("resultado").isNotEmpty()) Resultado("r:" + b.trab, t.txt("resultado"), a.c)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao(if (aprovar) "Ver pedido" else "Ver execução", { a.abrirTrabalho(b.trab) }, tipo = if (aprovar) Tipo.PRINCIPAL else Tipo.NORMAL); if (vivo) Botao("Parar", { a.cs.pararTrabalho(a.c, b.trab) }) }
+        for (p in pedidos) {
+            T(p.txt("motivo").ifEmpty { "Quer rodar este comando" } + ". Pode?", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (p.txt("comando").isNotEmpty()) Box(Modifier.fillMaxWidth().background(Cor.tela).heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(10.dp)) { T(p.txt("comando"), estilo = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp), cor = Cor.ciano) }
+            val livre = a.c.abertos["ok:" + p.id] != true
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao("Aprovar", { a.cs.responderAgente(a.c, b.trab, t.txt("run"), p.id, true) }, Modifier.weight(1f), Tipo.PRINCIPAL, ligado = livre); Botao("Negar", { a.cs.responderAgente(a.c, b.trab, t.txt("run"), p.id, false) }, Modifier.weight(1f), ligado = livre) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Botao(if (una) "Abrir" else if (aprovar) "Ver pedido" else "Ver execução", { a.abrirTrabalho(b.trab) }, tipo = if (aprovar && pedidos.isEmpty()) Tipo.PRINCIPAL else Tipo.NORMAL); if (vivo) Botao("Parar", { a.cs.pararTrabalho(a.c, b.trab) }) }
     }
 }
 
