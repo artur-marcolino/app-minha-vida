@@ -3,12 +3,62 @@
 #   ferramentas/bancada.sh compilar              núcleo e computador (testes) + APK de teste desta pasta; mostra só erros
 #   ferramentas/bancada.sh compilar <tarefas>    outras tarefas do Gradle, na mesma fila (ex.: :desktop:createDistributable)
 #   ferramentas/bancada.sh usar <comando...>     com o emulador só para você: sobe o servidor de teste DESTA pasta na 8790 e roda o comando
+#   ferramentas/bancada.sh rapido [--de-novo]    a cada função: núcleo, computador e Android compilado, aproveitando o que o Gradle guardou; diz qual estação falhou
+#                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
+#   ferramentas/bancada.sh completo              antes de publicar: o rapido, o servidor, os roteiros do emulador com o APK encolhido e a prova no Linux
+# rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
+# O Windows não roda aqui: ferramentas/enviar.sh (docs/nativo/WINDOWS.md).
 # Dentro de "usar", trabalhe em um script só (abrir, tocar, ver, foto) e termine: os outros estão esperando. Limite: 10 min.
-set -uo pipefail
+set -uo pipefail; export LC_NUMERIC=C
 AQUI="$(cd "$(dirname "$0")/.." && pwd)"
 export JAVA_HOME="$HOME/Android/jdk" ANDROID_HOME="$HOME/Android/Sdk"
 FILAS="$HOME/Android/filas"; mkdir -p "$FILAS"
+MEDIDAS="$FILAS/medidas.jsonl"; agora() { date +%s.%N; }
+anotar() { # modo estação começo fim fila saída
+  python3 -I - "$MEDIDAS" "$AQUI" "${MV_NOTA:-}" "$@" <<'PY'
+import datetime, json, subprocess, sys
+arq, pasta, nota, modo, estacao, a, b, fila, saida = sys.argv[1:]; a, b = float(a), float(b)
+git = lambda *x: subprocess.run(['git', '-C', pasta, *x], capture_output=True, text=True).stdout.strip()
+hora = lambda t: datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
+d = dict(modo=modo, estacao=estacao, inicio=hora(a), fim=hora(b), s=round(b - a, 1), fila=round(float(fila), 1), resultado='passou' if saida == '0' else 'falhou', saida=int(saida), commit=git('rev-parse', '--short=10', 'HEAD'), sujo=bool(git('status', '--porcelain')), ramo=git('rev-parse', '--abbrev-ref', 'HEAD'), pasta=pasta, nota=nota)
+open(arq, 'a').write(json.dumps(d, ensure_ascii=False) + '\n')
+PY
+}
+mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
+rapido() { # os argumentos extras vão para o Gradle
+  local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:assembleDebug)
+  [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:assembleDebug); }
+  t0=$(agora); exec 9>"$FILAS/compilar"; flock 9; t1=$(agora)
+  cd "$AQUI/android" || return 1
+  saida=$(./gradlew --continue "${tarefas[@]}" "$@" 2>&1 9>&-); r=$?; exec 9>&-; t2=$(agora); cd "$AQUI"
+  printf '%s\n' "$saida" | mostrar
+  # a estação que parou, pelo nome da tarefa do Gradle
+  FALHOU=$(printf '%s\n' "$saida" | sed -nE 's/^> Task (:[^ ]+) FAILED.*/\1/p' | sort -u | tr '\n' ' '); FALHOU=${FALHOU% }
+  [ $r = 0 ] || FALHOU=${FALHOU:-gradle}
+  anotar "${MODO:-rapido}" "${FALHOU:-rapido}" "$t1" "$t2" "$(echo "$t1 - $t0" | bc)" $r
+  echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em $FALHOU"), $(printf %.0f "$(echo "$t2 - $t1" | bc)") s"; return $r
+}
+RESUMO=(); RUIM=0
+estacao() { # nome comando...
+  local n="$1" t0 t1 r; shift; echo "== $n"; t0=$(agora); "$@"; r=$?; t1=$(agora); anotar completo "$n" "$t0" "$t1" 0 $r
+  RESUMO+=("$([ $r = 0 ] && echo 'passou ' || echo 'FALHOU ') $(printf '%4.0f s' "$(echo "$t1 - $t0" | bc)")  $n"); [ $r = 0 ] || RUIM=1; return $r
+}
+servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs && TZ=UTC npm test 2>&1 | grep -E '^not ok|^✖|^ℹ (pass|fail)' ; return "${PIPESTATUS[0]}"; }
+emulador_novo() { local a="$ANDROID_HOME/platform-tools/adb"; ( flock 8; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2 ) 8>"$FILAS/emulador"; } # depois de horas ligado ele cai no meio
 case "${1:-}" in
+rapido) shift; rapido "$@"; exit $? ;;
+completo)
+  cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
+  MODO=completo; echo '== rapido'; if rapido --de-novo; then RESUMO+=("passou          rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; fi
+  estacao servidor servidor
+  if estacao 'APK encolhido e programa do Linux' "$0" compilar :app:assembleProva :desktop:createDistributable; then
+    export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"; emulador_novo
+    for r in "$AQUI"/ferramentas/roteiros/*.py; do n=$(basename "$r" .py); [ "$n" = comum ] || estacao "emulador: $n" "$0" usar python3 "$r"; done
+    for r in "$AQUI"/ferramentas/roteiros/*.pc.sh; do estacao "Linux: $(basename "$r" .pc.sh)" timeout 400 "$AQUI/ferramentas/tela-pc.sh" "$r"; done
+    estacao 'Linux: avisos no GNOME' timeout 500 "$AQUI/ferramentas/roteiros/avisos.gnome.sh"
+  fi
+  anotar completo TOTAL "$T0" "$(agora)" 0 $RUIM
+  echo; printf '%s\n' "${RESUMO[@]}"; echo "completo: $([ $RUIM = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo ' COM MUDANÇAS FORA DO COMMIT')"; exit $RUIM ;;
 compilar)
   exec 9>"$FILAS/compilar"; flock 9
   shift; [ $# -gt 0 ] || set -- :nucleo:test :desktop:test :app:assembleDebug
@@ -36,5 +86,5 @@ usar)
   trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; rm -f "$senha"' EXIT
   for _ in $(seq 40); do curl -fs -o /dev/null http://127.0.0.1:8790/saude && break; sleep .25; done
   timeout 600 "$@" ;;
-*) sed -n '2,7p' "$0"; exit 2 ;;
+*) sed -n '2,14p' "$0"; exit 2 ;;
 esac

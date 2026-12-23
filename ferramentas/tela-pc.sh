@@ -8,6 +8,7 @@ T="$(mktemp -d "$HOME/.hermes/cache/scratch/tela-pc-XXXX")"; TAM="${2:-1366x860}
 "$X/bin/Xvfb" :77 -screen 0 "${TAM}x24" -nolisten tcp >"$T/xvfb.log" 2>&1 & xv=$!
 (cd "$AQUI" && TZ=America/Sao_Paulo exec node ferramentas/servidor-teste.mjs $P >"$T/servidor.log" 2>&1) & sv=$!
 export DISPLAY=:77 MV_TESTE=http://127.0.0.1:$P MV_PASTA="$T/casa" DBUS_SESSION_BUS_ADDRESS=unix:path=/nada
+export SKIKO_RENDER_API=SOFTWARE # sem placa de vídeo, o desenho por OpenGL da Mesa às vezes prende o programa ao fechar
 unset WAYLAND_DISPLAY; mkdir -p "$MV_PASTA"
 trap 'kill ${app:-} $sv $xv 2>/dev/null; wait 2>/dev/null' EXIT
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:$P/saude && break; sleep .25; done
@@ -30,4 +31,4 @@ PY
 }
 fechar() { kill -TERM $app 2>/dev/null; wait $app 2>/dev/null; }
 source "$1"
-echo "== erros do app"; grep -vE "^\s*$|WARNING" "$T/app.log" | head -30
+echo "== erros do app"; grep -vE "^\s*$|WARNING" "$T/app.log" | head -30; exit "${resultado:-0}"

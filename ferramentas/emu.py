@@ -13,16 +13,31 @@
   emu.py rede on|off
   MV_SERVIDOR=porta               usa outro servidor do computador em vez do de teste (8790)
 """
-import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+import hashlib, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = 'app.minhavida.teste'
 APK = os.environ.get('MV_APK') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../android/app/build/outputs/apk/debug/app-debug.apk')
 def adb(*a, ok=True, bruto=False):
     r = subprocess.run([ADB, '-s', SERIE, *a], capture_output=True, timeout=120)
     if ok and r.returncode: sys.exit('adb ' + ' '.join(a[:3]) + ': ' + (r.stderr or r.stdout).decode(errors='replace')[:400])
     return r.stdout if bruto else r.stdout.decode(errors='replace')
+LEITOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'leitor/Leitor.java')
+def leitor():
+    """Compila uma vez e deixa no aparelho; o nome leva o resumo do código."""
+    n = f"leitor-{hashlib.sha256(open(LEITOR, 'rb').read()).hexdigest()[:12]}.jar"; aqui = os.path.expanduser('~/Android/filas/' + n); la = '/data/local/tmp/' + n
+    if not os.path.exists(aqui):
+        import glob, tempfile
+        sdk = os.path.expanduser('~/Android/Sdk'); jdk = os.path.expanduser('~/Android/jdk'); base = sorted(glob.glob(sdk + '/platforms/android-37*/android.jar'))[-1]; amb = {**os.environ, 'JAVA_HOME': jdk, 'PATH': jdk + '/bin:' + os.environ['PATH']}
+        with tempfile.TemporaryDirectory() as t:
+            subprocess.run([jdk + '/bin/javac', '-nowarn', '--release', '17', '-cp', base, '-d', t, LEITOR], check=True, capture_output=True); subprocess.run([sorted(glob.glob(sdk + '/build-tools/*/d8'))[-1], '--release', '--min-api', '29', '--lib', base, '--output', t + '/l.jar', *glob.glob(t + '/*.class')], check=True, env=amb); os.replace(t + '/l.jar', aqui) if os.stat(t).st_dev == os.stat(os.path.dirname(aqui)).st_dev else __import__('shutil').copy(t + '/l.jar', aqui)
+    return aqui, la
+def ler():
+    global TAMANHO
+    aqui, la = leitor(); TAMANHO = globals().get('TAMANHO') or re.findall(r'\d+', adb('shell', 'wm', 'size'))[-2:]; c = lambda: adb('exec-out', f'CLASSPATH={la} app_process / Leitor {" ".join(TAMANHO)} 2>&1', ok=False); s = c()
+    if 'ClassNotFound' in s or 'NoClassDef' in s or 'Aborted' in s and '<?xml' not in s: adb('push', aqui, la); s = c()
+    return s
 def tela():
     for _ in range(6):
-        s = adb('exec-out', 'uiautomator', 'dump', '/dev/tty', ok=False); i = s.find('<?xml'); f = s.rfind('</hierarchy>')
+        s = ler(); i = s.find('<?xml'); f = s.rfind('</hierarchy>')
         if i >= 0 and f > 0:
             out = []
             for n in ET.fromstring(s[i:f + 12]).iter('node'):

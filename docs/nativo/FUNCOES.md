@@ -11,6 +11,7 @@ Um pedido com mais de uma função vira uma lista destas, em `docs/nativo/funcoe
 - **"Pronto quando" é conferível:** o que se faz e o que se vê ou fica gravado no servidor. "Funciona bem" não serve.
 - **Cada sistema tem o seu estado.** `não muda` quando a função não toca nele, com o motivo se não for óbvio. Tela comum toca nos três.
 - **O roteiro nasce com a função:** `ferramentas/roteiros/<função>.py` (emulador), `.pc.sh` (Linux) e `.ps1` (Windows). O nome dele vai na linha da função.
+- Peças prontas dos roteiros: `ferramentas/roteiros/comum.py`. Os que já existem (essencial, avisos, agentes, plano, agenda, habitos) entram sozinhos no `completo`.
 - A lista é atualizada no mesmo commit que muda o estado. Decisão que alguém precisaria saber para continuar vai em "Notas".
 
 ## O que cada mudança exige
