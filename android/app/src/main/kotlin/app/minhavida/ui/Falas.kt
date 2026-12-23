@@ -1,6 +1,7 @@
 package app.minhavida.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import app.minhavida.nucleo.*
 
 /** Uma frase curta da Rami com os dados reais da área (as mesmas do app web, k98-casca.js). */
@@ -27,8 +28,8 @@ import app.minhavida.nucleo.*
             val m = h.mes
             val saldo = itens("tx").filter { it.txt("date").startsWith(m) && it.txt("cat") != "Transferências" }.sumOf { (it.num("amount") ?: 0.0) * if (it.txt("type") == "in") 1 else -1 }
             val prox = itens("bills").filter { it["paid"].obj()?.sim(m) != true }.minByOrNull { it.int("day") }
-            val oculto = LocalMvPrefs().getBoolean("ocultar", false)
-            (if (oculto) "Valores ocultos." else "Saldo do mês ${reais(saldo)}.") + (prox?.let { " ${it.txt("name")} vence dia ${it.int("day")}." } ?: "")
+            val oculto = app.minhavida.ui.kobo.LocalMv.current.oculto.collectAsState().value
+            (if (oculto) "Valores ocultos." else "Saldo do mês ${dinheiro(saldo)}.") + (prox?.let { " ${it.txt("name")} vence dia ${it.int("day")}." } ?: "")
         }
         Area.HABITOS -> itens("habits").count { !it.sim("arch") }.let { if (it == 0) "Nenhum hábito ainda. O + cria o primeiro." else "$it ${plural(it, "hábito")}. Marque o que já fez." }
         Area.ESTUDOS -> if (itens("decks").isEmpty()) "Nenhum baralho ainda." else "Um pouco por dia vence a prova."
@@ -36,4 +37,3 @@ import app.minhavida.nucleo.*
         else -> "Estou aqui. Toque para conversar."
     }
 }
-@Composable fun LocalMvPrefs() = app.minhavida.ui.kobo.LocalMv.current.prefs

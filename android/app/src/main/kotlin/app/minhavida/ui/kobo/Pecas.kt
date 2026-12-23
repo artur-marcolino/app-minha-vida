@@ -1,5 +1,9 @@
 package app.minhavida.ui.kobo
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -96,8 +100,9 @@ enum class Tipo(val fundo: Color, val letra: Color) { NORMAL(Cor.janela, Cor.tex
 /** Campo de texto afundado. rotulo aparece em cima; linhas > 1 cresce até esse tanto. */
 @Composable fun Campo(valor: String, aoMudar: (String) -> Unit, modifier: Modifier = Modifier, rotulo: String? = null, dica: String = "", linhas: Int = 1, minLinhas: Int = 1, teclado: KeyboardOptions = KeyboardOptions.Default, acoes: KeyboardActions = KeyboardActions.Default, estilo: TextStyle = Letra.corpo, erro: String? = null, transformar: VisualTransformation = VisualTransformation.None) {
     Column(modifier, Arrangement.spacedBy(5.dp)) {
-        if (rotulo != null) T(rotulo, estilo = Letra.miudo, cor = Cor.apagado)
-        BasicTextField(valor, aoMudar, Modifier.fillMaxWidth().semantics { if (rotulo != null || dica.isNotEmpty()) contentDescription = rotulo ?: dica; if (erro != null) error(erro) },
+        val foco = remember { FocusRequester() }
+        if (rotulo != null) T(rotulo, Modifier.pointerInput(Unit) { detectTapGestures { runCatching { foco.requestFocus() } } }, Letra.miudo, Cor.apagado)
+        BasicTextField(valor, aoMudar, Modifier.fillMaxWidth().focusRequester(foco).semantics { if (rotulo != null || dica.isNotEmpty()) contentDescription = rotulo ?: dica; if (erro != null) error(erro) },
             textStyle = estilo.copy(color = Cor.texto), singleLine = linhas == 1, minLines = minLinhas, maxLines = linhas, keyboardOptions = teclado, keyboardActions = acoes, cursorBrush = SolidColor(Cor.azul), visualTransformation = transformar) { dentro ->
             Box(Modifier.background(Cor.campo).relevo(true).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 12.dp), if (linhas == 1) Alignment.CenterStart else Alignment.TopStart) {
                 if (valor.isEmpty() && dica.isNotEmpty()) T(dica, estilo = estilo, cor = Cor.apagado, linhas = if (linhas == 1) 1 else 3)

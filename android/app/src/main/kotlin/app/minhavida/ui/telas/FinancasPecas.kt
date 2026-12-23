@@ -12,7 +12,6 @@ import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
-import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,24 +34,13 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Olho fechado: nenhum valor na tela nem para o leitor de tela. */
 internal val LocalOculto = compositionLocalOf { false }
 
-@Composable internal fun lerOculto(): Boolean {
-    val p = LocalMv.current.prefs
-    var v by remember { mutableStateOf(p.getBoolean("ocultar", false)) }
-    DisposableEffect(p) {
-        val o = SharedPreferences.OnSharedPreferenceChangeListener { s, k -> if (k == null || k == "ocultar") v = s.getBoolean("ocultar", false) }
-        p.registerOnSharedPreferenceChangeListener(o); onDispose { p.unregisterOnSharedPreferenceChangeListener(o) }
-    }
-    return v
-}
+@Composable internal fun lerOculto(): Boolean = LocalMv.current.oculto.collectAsState().value
 
 @Composable internal fun Olho() {
-    val mv = LocalMv.current; val nav = LocalNav.current; val oculto = LocalOculto.current; val cor = LocalCor.current; val fundo = Cor.azul
+    val mv = LocalMv.current; val oculto = LocalOculto.current; val cor = LocalCor.current; val fundo = Cor.azul
     Box {
         BotaoIcone(Icone.eye, if (oculto) "Mostrar valores" else "Ocultar valores", {
-            mv.prefs.edit().putBoolean("ocultar", !oculto).apply()
-            // A fala da Rami no pé da tela lê a preferência sem acompanhar as mudanças: mexer na pilha (que volta igual) faz ela reler
-            // já, senão o saldo continuaria à mostra.
-            nav.pilha.add(nav.atual); nav.pilha.removeAt(nav.pilha.lastIndex)
+            mv.ocultar(!oculto)
         }, tamanho = 20.dp)
         if (oculto) Canvas(Modifier.size(48.dp)) {
             val a = androidx.compose.ui.geometry.Offset(size.width * .32f, size.height * .68f); val b = androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .32f)

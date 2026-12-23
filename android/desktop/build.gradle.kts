@@ -30,6 +30,9 @@ dependencies {
     implementation(libs.coroutines.swing)
 }
 
+// a arte do ZZZ é copiada para os assets pelo módulo do Android
+tasks.named("processResources") { dependsOn(":app:copiarZzz") }
+
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
     jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao")

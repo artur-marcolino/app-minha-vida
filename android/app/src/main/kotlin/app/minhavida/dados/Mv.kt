@@ -37,6 +37,11 @@ class Mv(private val app: App) {
     val eu: StateFlow<JsonObject?> = _eu.asStateFlow()
     private suspend fun lerEu() { runCatching { http.api("GET", "/api/me") }.onSuccess { _eu.value = it; prefs.edit { putString("eu", it.toString()) } } }
 
+    /** Olho de Finanças: esconde os valores no app inteiro. */
+    private val _oculto = MutableStateFlow(prefs.getBoolean("ocultar", false))
+    val oculto: StateFlow<Boolean> = _oculto.asStateFlow()
+    fun ocultar(v: Boolean) { _oculto.value = v; prefs.edit { putBoolean("ocultar", v) } }
+
     /** Recado curto do login (erro). */
     val recadoLogin = MutableStateFlow<String?>(null)
 
@@ -86,8 +91,17 @@ class Mv(private val app: App) {
     suspend fun rodarSincronia(): Boolean {
         if (sessao.token == null) return true
         val ok = sincronia.sincronizar()
+        withContext(Dispatchers.Main) { if (ok) falhas = 0 else tentarDeNovo() }
         if (sincronia.situacao.value == Situacao.SEM_SESSAO) withContext(Dispatchers.Main) { _logado.value = false; recadoLogin.value = "Sua sessão terminou. O que você mudou está guardado aqui e sobe depois que entrar." }
         return ok
+    }
+
+    /** Servidor fora ou rede ruim com o app aberto: tenta em 5, 15, 30 e depois a cada 60 s enquanto houver algo por enviar. */
+    private var falhas = 0; private var nova: Job? = null
+    private fun tentarDeNovo() {
+        if (nova?.isActive == true || sincronia.pendentes.value == 0 || sincronia.situacao.value == Situacao.SEM_SESSAO) return
+        val espera = listOf(5L, 15L, 30L).getOrElse(falhas++) { 60L } * 1000
+        nova = escopo.launch { delay(espera); nova = null; if (visivel) sincronizarLogo(0) }
     }
 
     /* ---------- avisos (faixa no pé da tela) ---------- */
@@ -121,7 +135,7 @@ class Mv(private val app: App) {
     suspend fun sair(todos: Boolean = false) {
         Avisos.desligar(app)
         runCatching { http.api("POST", if (todos) "/auth/logout-all" else "/auth/logout") }
-        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _eu.value = null; _logado.value = false
+        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _oculto.value = false; _eu.value = null; _logado.value = false
     }
 
     /* ---------- vida do app ---------- */

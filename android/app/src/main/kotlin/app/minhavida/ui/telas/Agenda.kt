@@ -203,11 +203,11 @@ import java.time.YearMonth
         } } }
     }
     if (cs.isNotEmpty()) Column {
-        Secao("Contas"); val oculto = mv.prefs.getBoolean("ocultar", false)
+        Secao("Contas"); val oculto by mv.oculto.collectAsState()
         cs.forEachIndexed { i, c -> key(c.id) { Linha(onClick = { nav.ir(Area.FINANCAS, "conta:" + c.id) }, ultima = i == cs.lastIndex) {
             val paga = AgendaRegras.paga(c, m)
             Titulo(c.txt("name"), if (paga) Cor.apagado else Cor.texto)
-            if (paga) T("paga", estilo = Letra.miudo, cor = Cor.apagado) else if (!oculto) T(reais(c.num("amount") ?: 0.0), estilo = HORA)
+            if (paga) T("paga", estilo = Letra.miudo, cor = Cor.apagado) else if (!oculto) T(dinheiro(c.num("amount")), estilo = HORA)
         } } }
     }
 }

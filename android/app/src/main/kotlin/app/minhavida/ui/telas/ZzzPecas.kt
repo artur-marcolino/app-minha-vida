@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -113,7 +113,7 @@ fun <X> LazyListScope.zzzGaleria(l: List<X>, chave: (X) -> Any, cartao: @Composa
 }
 
 /** Folha alta para listas longas (a Folha comum desenha tudo de uma vez). */
-@Composable fun ZzzFolhaAlta(titulo: String, fechar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) = Dialog(fechar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+@Composable fun ZzzFolhaAlta(titulo: String, fechar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) = Dialog(fechar, telaToda()) {
     Column(Modifier.fillMaxSize().background(Color(0x990B0B0F)).statusBarsPadding().padding(top = 24.dp).background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
         CompositionLocalProvider(LocalCor provides Color.White) { Row(Modifier.fillMaxWidth().background(Cor.azul).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { T(titulo, Modifier.weight(1f).semantics { heading() }, Letra.barra, linhas = 1); BotaoIcone(Icone.x, "Fechar", fechar) } }
         CompositionLocalProvider(LocalCor provides Cor.texto) { conteudo() }

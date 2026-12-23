@@ -47,7 +47,7 @@ private const val CHAVE = "busca.recentes"
 
     val fontes = BuscaRegras.Fontes(itens("tasks"), eventos(), itens("notes"), doc("notes")?.get("groups").lista().orEmpty().mapNotNull { it.obj() }, itens("tx"), itens("bills"), itens("habits"), itens("decks"), itens("cards"))
     val indice by produceState<List<BuscaRegras.Achado>?>(null, fontes.tarefas, fontes.eventos, fontes.notas, fontes.lancamentos, fontes.contas, fontes.habitos, fontes.baralhos, fontes.cards, h) {
-        value = withContext(Dispatchers.Default) { BuscaRegras.indice(fontes, h, mv.prefs.getBoolean("ocultar", false)) }
+        value = withContext(Dispatchers.Default) { BuscaRegras.indice(fontes, h, mv.oculto.value) }
     }
     val achados by produceState(emptyMap<Grupo, List<BuscaRegras.Achado>>(), indice, texto) { val i = indice ?: return@produceState; value = withContext(Dispatchers.Default) { BuscaRegras.achar(i, texto) } }
 

@@ -22,7 +22,6 @@ class ZzzFaixa(val exato: Int?, val min: Int?, val max: Int?, val fonte: String)
 data class ZzzBanner(val id: String, val versao: String, val fase: String, val titulo: String, val inicio: String, val fim: String, val agentesS: List<Int>, val agentesA: List<Int>, val motoresS: List<Int>, val motoresA: List<Int>, val nota: String)
 class ZzzEvento(val id: Int, val nome: String, val ini: Long, val fim: Long, val mono: Int, val got: Int) { val falta get() = maxOf(0, mono - got) }
 
-private fun JsonObject?.objetos(k: String) = this?.get(k).lista().orEmpty().filterIsInstance<JsonObject>()
 private fun JsonObject.inteiros(k: String): List<Int> = this[k].lista().orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() }
 private fun custos(e: JsonElement?): List<ZzzCusto> = e.lista().orEmpty().map { c -> c.obj().orEmpty().mapNotNull { (k, v) -> k.toIntOrNull()?.let { id -> (v as? JsonPrimitive)?.doubleOrNull?.let { id to it } } }.toMap() }
 /** Data ISO com fuso ("...-05:00" ou "...Z") em milissegundos; null se não der para ler. */
