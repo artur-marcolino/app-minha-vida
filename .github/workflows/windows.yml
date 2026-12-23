@@ -32,7 +32,7 @@ jobs:
           ./gradlew :nucleo:test :desktop:test :desktop:packageMsi
           mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
           cd ../saida && for f in *.msi; do mv "$f" "MinhaVida-${f##*-}"; done
-          sha256sum *.msi | tee SHA256.txt; ls -la
+          sha256sum *.msi | tee -a "$GITHUB_STEP_SUMMARY"; ls -la
       - name: Por que o instalador falhou
         if: failure()
         run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
@@ -55,7 +55,7 @@ jobs:
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }
       - uses: actions/upload-artifact@v7
-        with: { name: minha-vida-windows, path: saida, retention-days: 7, compression-level: 0, if-no-files-found: error }
+        with: { path: saida/*.msi, archive: false, retention-days: 90, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }

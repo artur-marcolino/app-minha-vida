@@ -44,6 +44,7 @@ function Arrumar {
   [void][Tela]::MoveWindow($h, 0, 0, 1366 + ($w.r - $w.l) - $c.r, 820 + ($w.b - $w.t) - $c.b, $true); [void][Tela]::SetForegroundWindow($h); Start-Sleep 2
 }
 function Clicar($x, $y) { $p = New-Object Tela+P; $p.x = $x; $p.y = $y; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y); Start-Sleep -Milliseconds 200; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 900 }
+function ClicarNaTela($daDireita, $deBaixo) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [void][Tela]::SetCursorPos($b.Width - $daDireita, $b.Height - $deBaixo); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
 function Tecla($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
 function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j) { Foto 'nao-abriu'; Registro; throw 'a janela não apareceu' }; Start-Sleep 5; Arrumar }
 function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
@@ -55,6 +56,9 @@ function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2
 foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Policies\$nav"; New-Item $k -Force | Out-Null; if ($nav -like '*Edge') { New-ItemProperty $k HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null }; New-ItemProperty $k DefaultBrowserSettingEnabled -Value 0 -PropertyType DWord -Force | Out-Null }
 
+# esta máquina vem com "Não incomodar" ligado: desliga na central de avisos, que abre pelo relógio, para os avisos aparecerem na tela
+ClicarNaTela 27 23; Start-Sleep 3; ClicarNaTela 41 379; Start-Sleep 1; Foto 'nao-incomodar-desligado'; Tecla '{ESC}'
+
 Write-Host '== instalar como usuário comum, sem administrador'
 # o Windows Server proíbe isto por padrão; 0 é o padrão do Windows 10 e 11
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -Force | New-ItemProperty -Name DisableMSI -Value 0 -PropertyType DWord -Force | Out-Null
@@ -63,6 +67,8 @@ New-LocalUser comum -Password (ConvertTo-SecureString $senha -AsPlainText -Force
 $cred = New-Object pscredential 'comum', (ConvertTo-SecureString $senha -AsPlainText -Force)
 $i = Start-Process msiexec -ArgumentList '/i', $publica, '/qn', '/norestart' -Credential $cred -LoadUserProfile -WorkingDirectory 'C:\Users\Public' -Wait -PassThru
 Confere 'usuário comum instala sem permissão de administrador' ($i.ExitCode -eq 0 -and (Test-Path 'C:\Users\comum\AppData\Local\Minha Vida\Minha Vida.exe')) "código $($i.ExitCode)"
+$i = Start-Process msiexec -ArgumentList '/x', $publica, '/qn', '/norestart' -Credential $cred -LoadUserProfile -WorkingDirectory 'C:\Users\Public' -Wait -PassThru
+Confere 'e desinstala também' ($i.ExitCode -eq 0 -and -not (Test-Path 'C:\Users\comum\AppData\Local\Minha Vida\Minha Vida.exe')) "código $($i.ExitCode)"
 
 Write-Host '== instalar'
 $i = Start-Process msiexec -ArgumentList '/i', "`"$Msi`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar.log`"" -Wait -PassThru
@@ -102,9 +108,8 @@ Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
 Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
-for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 10 -and $k % 2 -eq 0) { Foto "aviso-$k" } }
-# esta máquina vem com "Não incomodar" ligado: o aviso não salta na tela, mas fica na central, que abre pelo sino ao lado do relógio
-$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [void][Tela]::SetCursorPos($b.Width - 27, $b.Height - 23); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 3; Foto 'central-de-avisos'; Tecla '{ESC}'
+for ($k = 1; $k -le 16; $k++) { Start-Sleep 2; if ($k -ge 7) { Foto "aviso-$k" } }
+ClicarNaTela 27 23; Start-Sleep 2; Foto 'central-de-avisos'; Tecla '{ESC}'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
 
 Write-Host '== uma cópia só'

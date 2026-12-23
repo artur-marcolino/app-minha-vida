@@ -25,6 +25,6 @@ object Avisos {
     private var icone: TrayIcon? = null; private var tocar: () -> Unit = {}
     private fun noWindows(titulo: String, texto: String, aoTocar: () -> Unit) {
         val i = icone ?: TrayIcon(javax.imageio.ImageIO.read(Avisos::class.java.classLoader.getResource("icone.png")), "Minha Vida").apply { isImageAutoSize = true; addActionListener { tocar() }; SystemTray.getSystemTray().add(this); icone = this }
-        tocar = aoTocar; i.displayMessage(titulo, texto, TrayIcon.MessageType.NONE)
+        tocar = aoTocar; i.displayMessage(titulo, texto, TrayIcon.MessageType.NONE); System.err.println("I/Avisos: aviso entregue ao Windows")
     }
 }

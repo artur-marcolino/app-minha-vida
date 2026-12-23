@@ -41,7 +41,7 @@ O que depende do sistema passa por `app/minhavida/pc/Sistema.kt`; o que só exis
 
 1. Suba `versao` e `codigo` em `android/desktop/build.gradle.kts` (a versão tem de crescer, ou o Windows não troca o programa).
 2. Envie o ramo. O fluxo `computador` (`.github/workflows/windows.yml`) testa, gera o `.msi`, instala, abre, entra num servidor de demonstração, usa, atualiza e desinstala (`ferramentas/prova-windows.ps1`). Veja as fotos do artefato `fotos`.
-3. Baixe: `gh run download <número> -n minha-vida-windows` e confira com `sha256sum -c SHA256.txt`. O artefato some em 7 dias.
+3. Baixe: `gh run download <número> -n MinhaVida-<versão>.msi` e confira o sha256 com o do resumo da execução. O artefato some em 90 dias, e baixar pelo navegador pede login no GitHub (qualquer conta).
 4. Para o programa instalado se atualizar por Ajustes: `ferramentas/publicar-windows.sh <arquivo.msi> <codigo> <nome>`, com o servidor já numa versão que tenha `/api/app/instalador`. **Ainda não foi publicado nem instalado no servidor.** Até lá, atualizar é abrir o `.msi` novo por cima.
 
 O artefato é público, como o repositório: o fluxo falha se entrar chave, `.env` ou a arte da Eldreda. A arte do ZZZ vai junto, porque já está no repositório por decisão do dono.
