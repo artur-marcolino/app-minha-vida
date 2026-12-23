@@ -1,0 +1,47 @@
+# Windows a cada função: testes, um instalador, instalar, abrir, entrar e o roteiro da função (ferramentas/roteiros/ATUAL). A prova completa é windows.yml.
+# Cada envio tem a sua rodada: uma função nunca cancela a outra.
+name: windows rápido
+on:
+  push:
+    branches: ['rapido/**']
+permissions:
+  contents: read
+concurrency:
+  group: rapido-${{ github.run_id }}
+jobs:
+  rapido:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { cache-read-only: false } # o padrão só guarda no ramo principal: aqui o segundo envio do ramo aproveita o primeiro
+      - name: Testes e instalador
+        working-directory: android
+        run: |
+          ./gradlew :nucleo:test :desktop:test :desktop:packageMsi
+          mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
+      - name: Por que o instalador falhou
+        if: failure()
+        run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
+      - name: O que vai dentro
+        run: ferramentas/confere-instalador.sh
+      - name: Dependências do servidor de demonstração
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Instalar, abrir e o roteiro da função
+        shell: pwsh
+        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Fotos "$PWD\fotos"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: fotos, path: fotos, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }

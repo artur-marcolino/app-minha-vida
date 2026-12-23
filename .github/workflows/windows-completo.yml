@@ -1,0 +1,11 @@
+# A prova completa num ramo completo/<nome>, sem depender de quais arquivos mudaram. O conteúdo é o de windows.yml, e um envio novo no mesmo ramo cancela o anterior.
+name: windows completo
+on:
+  push:
+    branches: ['completo/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prova:
+    uses: ./.github/workflows/windows.yml

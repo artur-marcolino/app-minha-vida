@@ -1,9 +1,12 @@
 # Prova do app de computador num Windows de verdade (a máquina do GitHub): instala, abre, entra, usa, atualiza e desinstala, com fotos.
-#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>
+#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>      completa
+#   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma tarefa e roda só os roteiros de ferramentas/roteiros/ATUAL
+# O roteiro de uma função é ferramentas/roteiros/<função>.ps1: usa as peças daqui (Confere, Espera, Foto, Clicar, Tecla, Api, ...), com o app aberto e dentro da conta. A completa roda todos.
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Novo, [string]$Antigo, [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [Parameter(Mandatory)][string]$Fotos)
 $ErrorActionPreference = 'Stop'
+if (-not $Rapido -and -not $Novo) { throw 'A prova completa precisa de -Novo.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -29,6 +32,7 @@ New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
 $PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
 $script:falhas = 0; $script:n = 0
+$ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName) }
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
 function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
@@ -68,6 +72,7 @@ foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Polic
 # esta máquina vem com "Não incomodar" ligado: desliga na central de avisos, que abre pelo relógio, para os avisos aparecerem na tela
 ClicarNaTela 27 23; Start-Sleep 3; ClicarNaTela 41 379; Start-Sleep 1; Foto 'nao-incomodar-desligado'; Tecla '{ESC}'
 
+if (-not $Rapido) {
 Write-Host '== instalar como usuário comum, sem administrador'
 # o Windows Server proíbe isto por padrão; 0 é o padrão do Windows 10 e 11
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -Force | New-ItemProperty -Name DisableMSI -Value 0 -PropertyType DWord -Force | Out-Null
@@ -78,6 +83,7 @@ $i = Start-Process msiexec -ArgumentList '/i', $publica, '/qn', '/norestart' -Cr
 Confere 'usuário comum instala sem permissão de administrador' ($i.ExitCode -eq 0 -and (Test-Path 'C:\Users\comum\AppData\Local\Minha Vida\Minha Vida.exe')) "código $($i.ExitCode)"
 $i = Start-Process msiexec -ArgumentList '/x', $publica, '/qn', '/norestart' -Credential $cred -LoadUserProfile -WorkingDirectory 'C:\Users\Public' -Wait -PassThru
 Confere 'e desinstala também' ($i.ExitCode -eq 0 -and -not (Test-Path 'C:\Users\comum\AppData\Local\Minha Vida\Minha Vida.exe')) "código $($i.ExitCode)"
+}
 
 Write-Host '== instalar'
 $i = Start-Process msiexec -ArgumentList '/i', "`"$Msi`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar.log`"" -Wait -PassThru
@@ -114,31 +120,10 @@ Write-Host '== usar'
 Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Prova no Windows'; Tecla '{ENTER}'
 Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Prova no Windows' } 20)); Foto 'tarefas'
 Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
-Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
-$nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
-Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
-Confere 'a resposta da Rami vira aviso do Windows, com o texto dela' ([bool](Espera { (Historico) -match 'Linha 1 de 60' } 60)); Foto 'aviso-mensagem'
 
-Write-Host '== aprovar e recusar pelo aviso do Windows'
-[void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece com os botões' ([bool](Pedido)); Foto 'aviso-pedido'
-Apertar 'Aprovar'; Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once' } 20)) (Decisoes); Start-Sleep 2; Foto 'aviso-aprovado'
-Confere 'aprovar pelo aviso não rouba a frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
-Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 15))
-[void](PedirAgente 'trabalho aprovar dois'); [void](Pedido); Apertar 'Recusar'; Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
-function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }
-[void](PedirAgente 'trabalho aprovar tres'); [void](Pedido); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
-[void](PedirAgente 'trabalho aprovar quatro'); [void](Pedido); Responder 'deny'; $antes = Decisoes; Apertar 'Aprovar'
-Confere 'vencido: diz que não vale' ([bool](Espera { (Historico) -match 'já foi respondido|j. expirou' } 12)); Foto 'aviso-vencido'; Confere 'e não aprova nada' ((Decisoes) -eq $antes) (Decisoes)
-Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Start-Sleep 5; Confere 'endereço inventado por outra página não aprova nada' ((Decisoes) -eq $antes); Foto 'endereco-inventado'
-ClicarNaTela 27 23; Start-Sleep 2; Foto 'central-de-avisos'; Tecla '{ESC}'
-Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
-
-Write-Host '== uma cópia só'
-[void][Tela]::ShowWindow((Janela).MainWindowHandle, 6); Start-Sleep 1; $eu = (Janela).Id
-Start-Process $PROGRAMA; Start-Sleep 6
-Confere 'abrir de novo não cria outra janela' (@(Get-Process 'Minha Vida' | Where-Object { $_.MainWindowHandle -ne 0 }).Count -eq 1 -and (Janela).Id -eq $eu)
-Confere 'abrir de novo traz a janela minimizada' (-not [Tela]::IsIconic((Janela).MainWindowHandle)); Confere 'e ela fica na frente' ([Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle); Foto 'segunda-abertura'
+foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1") }
 Registro; Fechar
+if ($Rapido) { Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue; Write-Host "== $($script:falhas) falha(s), modo rápido"; exit [int]($script:falhas -gt 0) }
 
 Write-Host '== reabrir e atualizar pelo próprio app'
 $apl = "$env:RUNNER_TEMP\mv-servidor\aplicativo"; New-Item -ItemType Directory -Force $apl | Out-Null; Copy-Item $Novo "$apl\novo.msi"

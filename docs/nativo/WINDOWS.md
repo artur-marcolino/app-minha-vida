@@ -46,6 +46,20 @@ O que depende do sistema passa por `app/minhavida/pc/Sistema.kt`; o que só exis
 
 O artefato é público, como o repositório: o fluxo falha se entrar chave, `.env` ou a arte da Eldreda. A arte do ZZZ vai junto, porque já está no repositório por decisão do dono.
 
+## Dois modos de prova
+
+`ferramentas/enviar.sh rapido` a cada função e `ferramentas/enviar.sh completo` antes de publicar; `ferramentas/enviar.sh esperar` traz o resultado e o passo que falhou. Nenhum dos dois publica nada.
+
+| | Rápido (`windows-rapido.yml`) | Completo (`windows.yml`) |
+|---|---|---|
+| Ramo no GitHub | `rapido/<ramo>` | `completo/<ramo>`, `nativo`, `nativo-windows`, `nativo-avisos` |
+| Faz | testes, um instalador, instalar, abrir, entrar, gravar uma tarefa e os roteiros de `ferramentas/roteiros/ATUAL` | tudo: usuário comum, todos os roteiros, atualizar a partir do 1.3.0, desinstalar, Linux e Android |
+| Envio novo | não cancela o anterior | cancela o anterior do mesmo ramo |
+| Segredo e arte proibida | `ferramentas/confere-instalador.sh` | o mesmo |
+
+- `enviar.sh` só envia com o `bancada.sh rapido` verde naquele commit, sem mudança fora dele, e mostra e revisa antes o que vai para o repositório público.
+- Roteiro da função: `ferramentas/roteiros/<função>.ps1`, com o nome em `ATUAL`. Ele roda com o app aberto e dentro da conta, e usa as peças de `prova-windows.ps1`. O completo roda todos.
+
 ## Primeira versão (23/12/2026)
 
 `MinhaVida-1.3.0.msi`, 77.619.936 bytes, sha256 `8db33deddd2aba7d067863d77ac700bda14411260e92b31211824c17564162af`, do commit `3211ebb`, execução [51396137137](https://github.com/artur-marcolino/app-minha-vida/actions/runs/51396137137). Suposição: o outro PC do dono é Windows de 64 bits; ele aprovou o plano, mas não disse o sistema.

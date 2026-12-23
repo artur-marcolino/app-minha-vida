@@ -1,11 +1,13 @@
 # App de computador: gera o instalador do Windows numa máquina Windows, instala, abre e fotografa; e confere que Linux e Android continuam compilando.
+# É a prova COMPLETA, a de antes de publicar. A de cada função é windows-rapido.yml; quem escolhe é ferramentas/enviar.sh.
 # O repositório é público e os arquivos daqui também: nada de segredo entra, e o instalador não é assinado. Como instalar: docs/nativo/WINDOWS.md
 name: computador
 on:
   push:
     branches: [nativo, nativo-windows, nativo-avisos]
-    paths: ['android/**', 'public/zzz/**', 'servidor/**', 'src/**', 'ferramentas/*windows*', 'ferramentas/*-teste.mjs', 'ferramentas/hermes-falso.mjs', '.github/workflows/windows.yml']
+    paths: ['android/**', 'public/zzz/**', 'servidor/**', 'src/**', 'ferramentas/*windows*', 'ferramentas/roteiros/*.ps1', 'ferramentas/*-teste.mjs', 'ferramentas/hermes-falso.mjs', '.github/workflows/windows.yml']
   workflow_dispatch:
+  workflow_call: # windows-completo.yml
 permissions:
   contents: read
   actions: read # baixar o instalador publicado de uma execução anterior
@@ -38,10 +40,7 @@ jobs:
         if: failure()
         run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
       - name: O que vai dentro
-        run: |
-          find android/desktop/build/compose -name '*.jar' | while read -r j; do jar tf "$j"; done | sort -u > dentro.txt; wc -l dentro.txt
-          if grep -iE 'estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura|dev\.vars|\.pem$|\.p12$' dentro.txt; then echo 'isto não pode ser publicado'; exit 1; fi
-          grep -q 'zzz/dados.json' dentro.txt
+        run: ferramentas/confere-instalador.sh
       - name: Instalador mais novo, só para provar a atualização
         working-directory: android
         run: |
