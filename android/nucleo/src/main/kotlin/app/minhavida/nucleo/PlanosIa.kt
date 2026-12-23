@@ -82,3 +82,20 @@ fun planosHa(t: Long?, agora: Long): String {
     t ?: return ""; val min = maxOf(0, (agora - t) / 60_000)
     return when { min < 1 -> "agora"; min < 60 -> "há $min min"; min < 1440 -> "há ${min / 60} h" + (if (min % 60 > 0) " ${min % 60} min" else ""); else -> "há ${min / 1440} d" }
 }
+
+/** Uma janela do plano na linha da conversa. pct nulo = a janela já renovou depois da leitura: o número antigo não vale mais. */
+data class MarcaDoPlano(val nome: String, val curto: String, val longo: String, val pct: Int?, val renova: String, val ate: String) { val alto get() = pct != null && pct >= 90 }
+/** O uso do plano do Claude, o que a Rami usa, numa linha. idade só vem quando a leitura é velha. Sem marcas = sem leitura que sirva. */
+class MostradorDoPlano(val marcas: List<MarcaDoPlano>, val idade: String) {
+    val descricao = if (marcas.isEmpty()) "Uso do plano Claude: sem leitura" else "Uso do plano Claude: " + marcas.joinToString("; ") { m -> m.longo + (if (m.pct != null) " em ${m.pct}%" else " sem leitura nova") + (if (m.renova.isEmpty()) "" else ", ${m.renova}") } + if (idade.isEmpty()) "" else ". Lido $idade"
+}
+fun mostradorDoPlano(uso: JsonObject?, agora: Long, fuso: ZoneId = ZoneId.systemDefault()): MostradorDoPlano {
+    val u = PlanosUso(uso); val p = u.planos.find { it.nome == "Claude" && it.erro == null }
+    val marcas = p?.visiveis.orEmpty().filter { it.temUso }.map { j ->
+        val passou = j.renova != null && j.renova <= agora; val quando = j.quandoRenova(agora, fuso).takeIf { it.startsWith("renova ") }.orEmpty()
+        // "renova hoje 20:00" → "até 20:00"; "renova seg. 04:00" → "até seg."; a de 5 horas sempre com a hora
+        val q = quando.removePrefix("renova ").removePrefix("hoje ")
+        MarcaDoPlano(if (j.semanal) "semana" else j.curto, j.curto, j.longo, j.pct.takeIf { !passou }, if (passou) quando.replaceFirst("renova", "renovou").replace("hoje ", "") else quando, if (passou || q.isEmpty()) "" else "até " + if (j.cincoHoras) q else q.substringBefore(' '))
+    }
+    return if (marcas.none { it.pct != null }) MostradorDoPlano(emptyList(), "") else MostradorDoPlano(marcas, if (u.velha(agora)) planosHa(u.coletado, agora) else "")
+}

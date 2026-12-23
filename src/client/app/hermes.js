@@ -31,7 +31,7 @@ import {
   marcarRunModo, modoFaixaHTML, notificarConversaConcluida, permissaoSecaoHTML, prepararModoParaEnvio,
   prepararPushParaFolha, resetYoloPendente, runEmYolo, temAlvoPendente, transferirModoEntrada, sincronizarModo,
 } from './estela-controles.js';
-import { janela5h, maiorUso5h, telaPlanosHTML } from './planos.js';
+import { idadeDoUso, janela5h, maiorUso5h, telaPlanosHTML } from './planos.js';
 import { ACOES } from './acoes.js';
 
 export {
@@ -51,7 +51,7 @@ const POLL_MS = 60000;
 const DESKTOP_MQ = () => matchMedia('(min-width: 761px)');
 
 const DEFAULT_PREF = {
-  rami: { modelo: 'padrao' },
+  rami: { modelo: 'padrao', esforco: 'none' },
   claude: { modelo: 'padrao', esforco: 'padrao' },
   gemini: { modelo: 'auto', esforco: 'high' },
   papeis: { planejar: 'auto', revisar: 'auto' },
@@ -267,7 +267,10 @@ function readUsoOpen() {
 function normalizePref(p) {
   const src = p && typeof p === 'object' ? p : {};
   return {
-    rami: { modelo: (src.rami && src.rami.modelo) || DEFAULT_PREF.rami.modelo },
+    rami: {
+      modelo: (src.rami && src.rami.modelo) || DEFAULT_PREF.rami.modelo,
+      esforco: (src.rami && src.rami.esforco) || DEFAULT_PREF.rami.esforco,
+    },
     claude: {
       modelo: (src.claude && src.claude.modelo) || DEFAULT_PREF.claude.modelo,
       esforco: (src.claude && src.claude.esforco) || DEFAULT_PREF.claude.esforco,
@@ -1432,15 +1435,17 @@ function shortChatModelName(id, fullName) {
 
 // Cada voz tem o seu modelo: 'rami' ou 'claude' (nome antigo da preferência do Hermes).
 const modelosDe = quem => ((hm.opcoes && hm.opcoes[quem]) || DEFAULT_OPCOES[quem]).modelos;
+// O raciocínio que o modelo escolhido para a Rami aceita, do mais rápido ao mais lento. Vazio com as duas vozes: ali é o do perfil dela.
+const raciocinioDaRami = modelo => modelosDe('rami').find(m => m.id === modelo)?.raciocinio || [];
 const prefDeQuemResponde = () => (falaCom(route() === 'hoje' ? null : hm.convId) === 'rami' ? 'rami' : 'claude');
 
 function modelChipParts(quem = prefDeQuemResponde()) {
   const c = { esforco: 'padrao', ...((hm.pref && hm.pref[quem]) || DEFAULT_PREF[quem]) };
   const modelos = modelosDe(quem);
-  const esforcos = (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
   const mObj = modelos.find(x => x.id === c.modelo);
+  const esforcos = quem === 'rami' ? raciocinioDaRami(c.modelo) : (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
   const eObj = esforcos.find(x => x.id === c.esforco);
-  const eDef = c.esforco === 'padrao';
+  const eDef = c.esforco === 'padrao' || c.esforco === 'none';
   const mod = c.modelo === 'padrao' && mObj?.atual ? shortChatModelName('', mObj.atual) : shortChatModelName(c.modelo, mObj && mObj.nome);
   const esf = eDef ? '' : ((eObj && eObj.nome) || c.esforco);
   const cid = route() === 'hoje' ? null : hm.convId;
@@ -1502,7 +1507,8 @@ function usoPlanoPct() {
 }
 function chipPlanoBarraHTML() {
   const pct = usoPlanoPct();
-  return `<span>${pct == null ? 'Planos' : `${pct}% do plano`}</span>${setaDir()}`;
+  const idade = pct == null ? '' : idadeDoUso(hm.status && hm.status.uso);
+  return `<span>${pct == null ? 'Planos' : `${pct}% do plano${idade ? ` (${idade})` : ''}`}</span>${setaDir()}`;
 }
 function fmtDataSistema(d = new Date()) {
   return `${DIAS_SEM[d.getDay()].replace('.', '')} ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -1722,7 +1728,7 @@ function modelRadioRowHTML(m, on, quem) {
   </button>`;
 }
 
-// MODELO.CFG: uma aba para a Rami (só o modelo) e outra para o Hermes (modelo, esforço e permissão), mais o atalho para o
+// MODELO.CFG: uma aba para a Rami (modelo e raciocínio) e outra para o Hermes (modelo, esforço e permissão), mais o atalho para o
 // uso dos planos. O rodapé (Salvo + Concluir) fica na folha.
 function modelsBodyHTML() {
   const op = opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES;
@@ -1764,7 +1770,7 @@ function modelsBodyHTML() {
       </button>
     </div>
 
-    ${quem === 'rami' ? '' : `<h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
+    ${quem === 'rami' ? raciocinioRamiHTML(cl) : `<h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
     <div class="hm-esf-chips" data-n="${validEsfs.length}" role="radiogroup" aria-labelledby="hm-ms-esf">
       ${validEsfs.map(e => {
         const on = cl.esforco === e.id;
@@ -1777,6 +1783,17 @@ function modelsBodyHTML() {
     </section>`}
 
     <div class="hm-planos-nav">${planosNavItemHTML()}</div>`;
+}
+
+function raciocinioRamiHTML(pref) {
+  const op = raciocinioDaRami(pref.modelo);
+  if (!op.length) return '';
+  const nota = (op.find(e => e.id === pref.esforco) || op[0]).nota;
+  return `<h3 class="sec" id="hm-ms-rac">Raciocínio</h3>
+    <div class="hm-esf-chips" data-n="${op.length}" role="radiogroup" aria-labelledby="hm-ms-rac">
+      ${op.map(e => `<button type="button" class="chip hm-esf-chip${pref.esforco === e.id ? ' on' : ''}" role="radio" aria-checked="${pref.esforco === e.id}" data-act="hmsetpref" data-prov="rami" data-field="esforco" data-val="${esc(e.id)}">${esc(e.nome)}</button>`).join('')}
+    </div>
+    ${nota ? `<p class="mut hm-row-nota fica">${esc(nota)}</p>` : ''}`;
 }
 
 function patchModelsSheetDOM() {
@@ -1894,7 +1911,7 @@ export async function hmSetPref(prov, field, val) {
   if (!val) return;
   if (prov === 'papeis') {
     if (field !== 'planejar' && field !== 'revisar') return;
-  } else if (!(field === 'modelo' && ['rami', 'claude', 'gemini'].includes(prov)) && !(field === 'esforco' && ['claude', 'gemini'].includes(prov))) return;
+  } else if (!(field === 'modelo' && ['rami', 'claude', 'gemini'].includes(prov)) && !(field === 'esforco' && ['rami', 'claude', 'gemini'].includes(prov))) return;
   if (prov === 'claude') {
     const mods = (opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES).claude.modelos;
     const id = field === 'modelo' ? val : hm.pref.claude.modelo;
@@ -2804,7 +2821,8 @@ function patchBarraDOM() {
   if (!el) return;
   const com = falaCom(hm.convId), quem = $('#hm-quem');
   el.classList.toggle('com-rami', com === 'rami');
-  if (quem && quem.classList.contains('so-modelo') === podeTrocarVoz(hm.convId)) quem.outerHTML = quemHTML(hm.convId);
+  // também na primeira abertura: o status chega depois do desenho e diz que quem responde é a Rami
+  if (quem && (quem.classList.contains('so-modelo') === podeTrocarVoz(hm.convId) || !quem.querySelector('.is-' + com))) quem.outerHTML = quemHTML(hm.convId);
   else for (const b of document.querySelectorAll('#hm-quem .hm-quem-nm')) {
     const on = b.dataset.v === com;
     b.setAttribute('aria-pressed', String(on));

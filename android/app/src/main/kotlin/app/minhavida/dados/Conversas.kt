@@ -94,7 +94,6 @@ class Conversas private constructor(internal val app: App) {
     val temRami get() = status?.sim("rami") == true
     /** Uma Rami só, com agentes: não há mais outra voz para escolher. */
     val una get() = status?.sim("una") == true
-    val plano get() = maiorUso5h(status?.get("uso").obj())
     val anexador = Anexador(this)
     val gravador = Gravador(this)
     val tocador = Tocador(this)

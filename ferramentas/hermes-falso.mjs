@@ -188,7 +188,7 @@ export async function ligar() {
     if (q.headers.authorization !== 'Bearer ' + CHAVES[perfil]) return json({ error: { code: 'unauthorized' } }, 401);
     const S = sessoes[perfil], b = m === 'POST' ? await ler(q) : {};
     if (p === '/api/model/options') return json({ model: perfil === 'rami' ? 'claude-sonnet-5-6' : 'claude-opus-5-6', providers: [
-      { slug: 'claude-subscription-directsdk-experimental', authenticated: true, models: ['claude-fable-5-2', 'claude-opus-5-6[1m]', 'claude-sonnet-5-6[1m]', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5'] },
+      { slug: 'claude-subscription-directsdk-experimental', authenticated: true, models: ['claude-fable-5-2', 'claude-opus-5-6[1m]', 'claude-sonnet-5-6[1m]', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5'] },
       ...(perfil === 'hermes' ? [{ slug: 'openai-codex', authenticated: true, models: ['gpt-6.3-astra', 'gpt-6.2-sol'] }] : [])] });
     if (p === '/api/sessions' && m === 'POST') { const id = b.id || novo('api_'); if (S.has(id)) return json({ error: { code: 'exists' } }, 409); S.set(id, []); return json({ session: { id } }, 201); }
     let x = p.match(/^\/api\/sessions\/([^/]+)(\/messages)?$/);
@@ -200,7 +200,7 @@ export async function ligar() {
     }
     if (p === '/v1/runs' && m === 'POST') {
       if (!S.has(b.session_id)) S.set(b.session_id, []);
-      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], saida: '' };
+      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
@@ -251,7 +251,16 @@ export async function ligar() {
     db.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, fim, uso, modelo) VALUES ('run_demodentista1', 'api_demo_dentista', ?, 'O que cabe antes do dentista?', 'completed', ?, '{\"input_tokens\":41771,\"output_tokens\":900,\"cache_read_tokens\":20000,\"cache_write_tokens\":0}', 'claude-opus-5-6')").run(Math.round(d[0].timestamp * 1000), Math.round(d[1].timestamp * 1000));
     conversa('api_demo_mercado', 'Lista do mercado', 90_000, [['user', 'Monte a lista do mercado'], ['assistant', 'Anotei arroz, feijão e café. Falta algo?']], 'rami');
     conversa('api_demo_longa', 'Plano de estudos', 4 * 86400, Array.from({ length: 40 }, (_, i) => [['user', `Pergunta ${i + 1}: o que estudar?`], ['assistant', `Resposta ${i + 1}. Revise o capítulo ${i + 1} e faça os exercícios.\n\n- lista ${i + 1}\n- resumo`]]).flat());
-    db.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('hermes_uso', ?, ?)").run(JSON.stringify({ coletado: new Date().toISOString(), planos: [{ id: 'claude', nome: 'Claude Max', janelas: [{ id: '5h', nome: 'Sessão de 5 horas', usado: 40, renova: null }, { id: 'semana', nome: 'Semana', usado: 22, renova: null }] }] }), Date.now());
+    uso(app);
+  }
+  /** Uso do plano: bom | cheio | renovou (a janela de 5 horas acabou e o computador não leu de novo) | vazio | erro. */
+  function uso(app, cena = 'bom') {
+    const db = app.env.DB.cru, em = h => new Date(Date.now() + h * 3600e3).toISOString();
+    if (cena === 'vazio') return db.exec("DELETE FROM kv WHERE k = 'hermes_uso'");
+    const [cinco, semana, lido] = { cheio: [[96, em(1.2)], [91, em(100)], 0], renovou: [[40, em(-1)], [22, em(100)], -2.2] }[cena] || [[40, em(2.6)], [22, em(100)], 0];
+    const plano = { id: 'claude', nome: 'Claude Max', janelas: [{ id: '5h', nome: 'Sessão de 5 horas', usado: cinco[0], renova: cinco[1] }, { id: 'semana', nome: 'Semana', usado: semana[0], renova: semana[1] }] };
+    if (cena === 'erro') Object.assign(plano, { erro: 'Não consegui ler o uso: timeout', janelas: [] });
+    db.prepare("INSERT OR REPLACE INTO kv (k, v, at) VALUES ('hermes_uso', ?, ?)").run(JSON.stringify({ coletado: em(lido), planos: [plano] }), Date.now());
   }
   /** A cena da maquete. Os agentes vivos passam pela rota de verdade; os terminados entram direto no banco, com data de ontem. */
   async function agentes(app) {
@@ -279,7 +288,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */

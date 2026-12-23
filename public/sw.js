@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v73';
+const V = 'mv-v74';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema

@@ -180,7 +180,8 @@ function duasVozes() {
 test('cada voz usa o modelo que o dono escolheu para ela, e uma escolha não mexe na outra', async () => {
   const c = duasVozes();
   const { opcoes, preferencias } = await c.api('GET', 'preferencias');
-  assert.deepEqual(preferencias.rami, { modelo: 'padrao' });
+  assert.deepEqual(preferencias.rami, { modelo: 'padrao', esforco: 'none' });
+  assert.equal(opcoes.rami.modelos[0].raciocinio, undefined); // com duas vozes o esforço da Rami é o do perfil
   assert.equal(opcoes.rami.modelos[0].atual, 'Claude Sonnet 5.6');
   assert.equal(opcoes.claude.modelos[0].atual, 'Claude Opus 5.6');
   // sem escolha: cada perfil usa o seu padrão

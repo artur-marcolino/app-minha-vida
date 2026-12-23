@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { hermesRoute, agenteRoute, acompanharEstela, tocarFila } from '../../src/hermes.js';
 import { pedidoLegivel, fichaLimpa } from '../../src/una.js';
 import { limparMensagens } from '../../src/historico.js';
+import { montarCatalogo, raciocinioDe, ajustarRaciocinio } from '../../src/modelos.js';
 
 const pasta = new URL('../../migrations/', import.meta.url);
 function banco() {
@@ -75,6 +76,42 @@ test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; troca
   assert.match(rb.corpo.model, /sonnet-5-6/); assert.equal(rb.corpo.model_options.reasoning.effort, 'low');
   const m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' });
   assert.deepEqual(c.runs.get(m.run_id).corpo.model_options, { reasoning: { effort: 'none' } });
+});
+
+test('raciocínio da Rami: escolhido à parte, vale na execução seguinte e não mexe no dos agentes', async () => {
+  const c = cena(), enviar = async () => c.runs.get((await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' })).run_id).corpo;
+  const { preferencias, opcoes } = await c.dono('GET', '/api/hermes/preferencias');
+  assert.equal(preferencias.rami.esforco, 'none');
+  assert.deepEqual(opcoes.rami.modelos[0].raciocinio.map(x => x.id), ['none', 'medium', 'high', 'xhigh', 'max']);
+  assert.match(opcoes.rami.modelos[0].raciocinio[0].nota, /mais lenta/);
+  const r = await c.dono('PUT', '/api/hermes/preferencias', { rami: { esforco: 'high' } });
+  assert.deepEqual([r.preferencias.rami, r.preferencias.claude], [{ modelo: 'padrao', esforco: 'high' }, { modelo: 'padrao', esforco: 'padrao' }]);
+  assert.deepEqual((await enviar()).model_options, { reasoning: { effort: 'high' } });
+  await c.dono('PUT', '/api/hermes/preferencias', { claude: { esforco: 'low' } });
+  assert.deepEqual((await enviar()).model_options, { reasoning: { effort: 'high' } });
+  const a = await c.criar('Outro'); assert.equal(c.runs.get(c.linha(a.trabalho).run_id).corpo.model_options.reasoning.effort, 'low');
+  // trocar só o modelo mantém o nível; voltar ao padrão volta a responder na hora
+  await c.dono('PUT', '/api/hermes/preferencias', { rami: { modelo: 'claude-opus-5-6' } });
+  const o = await enviar(); assert.match(o.model, /^claude-opus-5-6/); assert.equal(o.model_options.reasoning.effort, 'high');
+  await c.dono('PUT', '/api/hermes/preferencias', { rami: { modelo: 'padrao', esforco: 'none' } });
+  assert.deepEqual((await enviar()).model_options, { reasoning: { effort: 'none' } });
+  await assert.rejects(c.dono('PUT', '/api/hermes/preferencias', { rami: { esforco: 'turbo' } }), /inválido/);
+});
+
+test('cada modelo só oferece o raciocínio que aceita; nível que ele não tem cai no mais próximo abaixo', () => {
+  const ids = (id, prov = 'anthropic', mais = {}) => raciocinioDe({ id, prov, ...mais }).map(x => x.id).join(' ');
+  for (const id of ['claude-sonnet-5-6', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5', 'claude-novo-7']) assert.equal(ids(id), 'none medium high xhigh max', id);
+  assert.equal(raciocinioDe({ id: 'claude-sonnet-5-6', prov: 'anthropic' })[0].nome, 'Mínimo');
+  for (const id of ['claude-sonnet-5', 'claude-opus-4-8']) assert.equal(ids(id), 'none low medium high xhigh max', id);
+  assert.equal(raciocinioDe({ id: 'claude-sonnet-5', prov: 'anthropic' })[0].nome, 'Sem raciocínio');
+  assert.equal(ids('claude-opus-4-6'), 'none low medium high max');
+  assert.equal(ids('claude-haiku-4-5-20251001'), 'none');
+  assert.equal(ids('gpt-6-sol', 'openai-codex'), 'none low medium high xhigh');
+  assert.equal(ids('claude-sonnet-5-6', 'anthropic', { raciocina: false }), 'none');
+  const cair = (id, n, prov = 'anthropic') => ajustarRaciocinio({ id, prov }, n);
+  assert.deepEqual([cair('claude-sonnet-5-6', 'low'), cair('claude-opus-4-6', 'xhigh'), cair('claude-haiku-4-5-20251001', 'max'), cair('gpt-6-sol', 'max', 'openai-codex'), cair('claude-opus-5-6', 'xhigh')], ['none', 'high', 'none', 'xhigh', 'xhigh']);
+  const cat = montarCatalogo({ model: 'claude-x-1', providers: [{ slug: 'claude-subscription-directsdk-experimental', authenticated: true, models: ['claude-x-1', 'claude-y-1'], capabilities: { 'claude-x-1': { reasoning: false }, 'claude-y-1': { reasoning: true } } }] });
+  assert.deepEqual(cat.modelos.map(m => [m.id, m.raciocina]), [['claude-x-1', false], ['claude-y-1', undefined]]);
 });
 
 test('modo é da conversa: agente herda, a troca vale na hora e não vaza para outra conversa', async () => {

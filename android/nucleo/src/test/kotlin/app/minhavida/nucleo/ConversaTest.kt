@@ -98,7 +98,6 @@ class ConversaTest {
         assertEquals("Criou tarefa: Pagar luz", fraseMudanca(objeto("acao" to "criar", "modulo" to "tasks", "tipo" to "tarefa", "titulo" to "Pagar luz")))
         assertEquals("Apagou evento na agenda (desfeita)", fraseMudanca(objeto("acao" to "apagar", "modulo" to "gcal", "desfeita" to true)))
         assertEquals("Oi", semMarcadores("Oi\n\n[[arquivo:arq_abcdefghij0123456789]]\n[[titulo: a]]"))
-        assertEquals(62, maiorUso5h(lerJson("""{"planos":[{"id":"c","janelas":[{"id":"5h","nome":"Sessão","usado":41.6}]},{"id":"g","janelas":[{"id":"sem","nome":"Semana","usado":90},{"id":"x","nome":"5 horas","usado":62.2}]}]}""").obj()))
         assertEquals("0:05", relogio(5000)); assertEquals("1 h 02", relogio(3_720_000))
         assertEquals("PDF", nomeDoTipo("application/pdf", "a.pdf")); assertEquals("DWG", nomeDoTipo("application/octet-stream", "a.dwg"))
     }

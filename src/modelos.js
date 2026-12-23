@@ -36,6 +36,26 @@ export function lerModelo(id) {
   return { familia: id, versao: [], nome: id };
 }
 
+// O raciocínio que cada modelo aceita, do mais rápido ao mais lento, como o Hermes manda adiante para o plano (plugin do plano Claude
+// e agent/reasoning_effort.py). "none" é o padrão da Rami. Do Claude 5.5 em diante, e em toda a família Fable, o raciocínio não desliga:
+// "none" sai como o nível mais baixo, igual a "low", que por isso não aparece. Modelo novo segue os mais novos da família.
+export function raciocinioDe({ id, prov, raciocina }) {
+  const { familia, versao } = lerModelo(idModelo(id)), v = (versao[0] || 99) * 100 + (versao[1] || 0), claude = prov === 'anthropic';
+  const sempre = claude && (v >= 505 || familia === 'fable' || familia === 'mythos');
+  const lenta = 'Mais raciocínio deixa a resposta mais lenta.';
+  const primeiro = sempre ? { id: 'none', nome: 'Mínimo', nota: 'O mais rápido; este modelo sempre pensa um pouco. ' + lenta } : { id: 'none', nome: 'Sem raciocínio', nota: 'O mais rápido. ' + lenta };
+  if (raciocina === false || (familia === 'haiku' && v < 500)) return [{ ...primeiro, nota: 'Este modelo não tem níveis de raciocínio.' }];
+  const niveis = [['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto'], ['xhigh', 'Muito alto'], ['max', 'Máximo']]
+    .filter(([n]) => !(n === 'low' && sempre) && !(n === 'xhigh' && claude && v <= 406) && !(n === 'max' && !claude));
+  return [primeiro, ...niveis.map(([n, nome]) => ({ id: n, nome, nota: lenta }))];
+}
+export const NIVEIS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+// O nível pedido ou, se o modelo não o tem, o mais próximo abaixo dele.
+export function ajustarRaciocinio(modelo, nivel) {
+  const tem = raciocinioDe(modelo).map(x => x.id);
+  return tem.findLast(n => NIVEIS.indexOf(n) <= NIVEIS.indexOf(nivel)) || 'none';
+}
+
 function maisNovo(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const d = (b[i] || 0) - (a[i] || 0);
@@ -64,7 +84,7 @@ export function montarCatalogo(o) {
     for (const { id, rota, nome, familia } of lista) {
       const principal = !familias.has(familia);
       familias.add(familia);
-      (principal ? novos : antigos).push({ id, rota, nome, nota: principal ? FAMILIAS[familia] || '' : 'Versão anterior', prov: plano.prov, grupo: plano.grupo, principal });
+      (principal ? novos : antigos).push({ id, rota, nome, nota: principal ? FAMILIAS[familia] || '' : 'Versão anterior', prov: plano.prov, grupo: plano.grupo, principal, ...(p.capabilities?.[rota]?.reasoning === false ? { raciocina: false } : {}) });
     }
     modelos.push(...novos, ...antigos);
   }

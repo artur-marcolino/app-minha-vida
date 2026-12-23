@@ -61,6 +61,24 @@ class ZzzTest {
         val u = PlanosUso(objeto("coletado" to "2026-12-22T12:00:00Z", "planos" to emptyList<Any>())); val t = u.coletado!!
         assertFalse(u.velha(t + 30 * 60_000)); assertTrue(u.velha(t + 31 * 60_000))
     }
+    /** A linha do plano na conversa: nunca mostra número de janela que já renovou. */
+    @Test fun mostradorDaConversa() {
+        fun uso(erro: String = "", vararg j: JsonObject) = objeto("coletado" to "2026-12-23T14:00:00Z", "planos" to listOf(objeto("id" to "gpt", "nome" to "ChatGPT", "janelas" to listOf(objeto("id" to "5h", "usado" to 99))), objeto("id" to "claude", "nome" to "Claude (Hermes)", "erro" to erro, "janelas" to j.toList())))
+        val j5 = objeto("id" to "5h", "nome" to "Sessão (5 h)", "usado" to 12.6, "renova" to "2026-12-23T15:20:00Z"); val sem = objeto("id" to "semana", "nome" to "Semana", "usado" to 91, "renova" to "2026-12-28T07:00:00Z"); val fable = objeto("id" to "semana-fable", "nome" to "Semana (Fable)", "usado" to 32, "renova" to "2026-12-28T07:00:00Z")
+        val t = zzzInstante("2026-12-23T14:05:00Z")!!; val h = 3_600_000L
+        val m = mostradorDoPlano(uso("", j5, sem, fable), t, sp)
+        assertEquals(listOf(MarcaDoPlano("5h", "5h", "5 horas", 13, "renova 12:20", "até 12:20"), MarcaDoPlano("semana", "sem.", "semana", 91, "renova seg. 04:00", "até seg.")), m.marcas)
+        assertEquals("", m.idade); assertEquals(listOf(false, true), m.marcas.map { it.alto })
+        assertEquals("Uso do plano Claude: 5 horas em 13%, renova 12:20; semana em 91%, renova seg. 04:00", m.descricao)
+        // computador desligado: a janela de 5 horas já renovou, a da semana ainda vale, com a idade à vista
+        val v = mostradorDoPlano(uso("", j5, sem), t + 3 * h, sp)
+        assertEquals(listOf(null, 91), v.marcas.map { it.pct }); assertEquals(listOf("renovou 12:20", "renova seg. 04:00"), v.marcas.map { it.renova }); assertEquals("", v.marcas[0].ate); assertEquals("há 3 h 5 min", v.idade)
+        // nada que sirva: tudo renovado, leitura com erro, plano ausente, sem uso nenhum
+        for (x in listOf(mostradorDoPlano(uso("", j5, sem), t + 9 * 24 * h, sp), mostradorDoPlano(uso("fora", j5), t, sp), mostradorDoPlano(uso(""), t, sp), mostradorDoPlano(null, t, sp), mostradorDoPlano(objeto("planos" to emptyList<Any>()), t, sp))) { assertTrue(x.marcas.isEmpty()); assertEquals("Uso do plano Claude: sem leitura", x.descricao) }
+        // na renovação do dia, a hora basta; sem horário, só o número
+        assertEquals("até 04:00", mostradorDoPlano(uso("", sem), zzzInstante("2026-12-28T05:00:00Z")!!, sp).marcas[0].ate)
+        assertEquals(listOf(40, ""), mostradorDoPlano(uso("", objeto("id" to "5h", "usado" to 40)), t, sp).marcas[0].let { listOf(it.pct, it.renova + it.ate) })
+    }
 
     private val agora = 1_800_000_000_000L
     private val ficha = ZzzFormAgente(true, 45, 4, 2, 3, listOf(8, 3, 4, 9, 7), 14140, 50, 1, 31000, 31300, 33600, 0, false)

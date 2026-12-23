@@ -35,6 +35,7 @@ import app.minhavida.dados.*
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
@@ -68,7 +69,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
     }
     LaunchedEffect(c, vida) {
         vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            launch { cs.lerStatus() }; launch { if (cs.opcoes == null) cs.lerPref() }
+            launch { while (true) { cs.lerStatus(); delay(60_000) } }; launch { if (cs.opcoes == null) cs.lerPref() } // o uso do plano muda enquanto a conversa está aberta
             if (id.isNotEmpty()) cs.vigiar(c) else { cs.carregarLista(); if (arg.isEmpty()) cs.aRetomar()?.let { if (nav.atual == Rota(Area.RAMI)) nav.ir(Area.RAMI, "conversa:$it") } }
         }
     }
@@ -92,9 +93,10 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
                 BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
                 if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
             }
+            LinhaDoPlano(cs) { nav.ir(Area.PLANOS) }
             CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
                 Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
-                    LinhaDoSistema(cs)
+                    LinhaDoSistema()
                     if (arg.isEmpty()) Entrada(cs)
                 }
             }
@@ -116,9 +118,9 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
     return { if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { gravar(); depois() } else pedir.launch(Manifest.permission.RECORD_AUDIO) }
 }
 
-@Composable private fun LinhaDoSistema(cs: Conversas) {
-    val h = hojeAgora(); val m = minutoAgora(); val p = cs.plano
-    T("RAMI.SYS v1.0 · ${SEMANA[h.dow].take(3)} %02d/%02d ".format(h.dayOfMonth, h.monthValue) + m + if (p != null) " · plano $p%" else "", estilo = Vt, cor = Cor.lilas)
+@Composable private fun LinhaDoSistema() {
+    val h = hojeAgora(); val m = minutoAgora()
+    T("RAMI.SYS v1.0 · ${SEMANA[h.dow].take(3)} %02d/%02d ".format(h.dayOfMonth, h.monthValue) + m, estilo = Vt, cor = Cor.lilas)
 }
 
 /** Sem conversa aberta: a saudação e as três últimas. */

@@ -112,13 +112,22 @@ function subtituloPlano(nome) {
   return [resto, origem].filter(Boolean).join(' · ');
 }
 
-export function maiorUso5h(uso) {
+// Leitura com mais de 30 min (o computador pode estar desligado): "há 2 h 10 min"; recente ou sem data: ''.
+export function idadeDoUso(uso, agoraMs = Date.now()) {
+  const t = parseTs(uso && uso.coletado);
+  return t && agoraMs - t > 30 * 60000 ? fmtAtualizadoHa(t, agoraMs).replace(/^Atualizado\s+/, '') : '';
+}
+
+// Janela que já renovou depois da leitura não conta: o número dela não vale mais.
+export function maiorUso5h(uso, agoraMs = Date.now()) {
   const planos = getPlanos(uso);
   let max = null;
   for (const p of planos) {
     if (p.erro) continue;
     const j5 = janela5h(p.janelas);
     if (!j5 || !Number.isFinite(Number(j5.usado))) continue;
+    const renova = parseTs(j5.renova);
+    if (renova && renova <= agoraMs) continue;
     const u = clamp(Number(j5.usado), 0, 100);
     if (max === null || u > max) max = u;
   }

@@ -36,7 +36,7 @@
 //   POST   /api/agente/uso                            o computador manda o % de uso dos planos a cada poucos minutos
 //   POST   /api/agente/orquestra                      o computador manda o que as IAs fazem fora do chat (src/orquestra.js)
 //   /api/agente/arquivos[...]                          o Hermes manda arquivos para a conversa e baixa os anexos (src/arquivos.js)
-import { montarCatalogo, lerModelo, idModelo, CATALOGO_RESERVA } from './modelos.js';
+import { montarCatalogo, lerModelo, idModelo, raciocinioDe, ajustarRaciocinio, NIVEIS, CATALOGO_RESERVA } from './modelos.js';
 import { HttpError } from './http.js';
 import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
@@ -170,7 +170,8 @@ function json(obj, status = 200) {
 /* ---------- modelos, esforço e papéis ----------
    "claude" (nome antigo, mantido por compatibilidade): o modelo com que o Hermes responde no chat,
    Claude ou GPT (vai em cada execução: model/provider/model_options).
-   "rami": o modelo da Rami, escolhido à parte. O esforço dela é sempre o do perfil (sem raciocínio, para responder na hora).
+   "rami": o modelo e o raciocínio da Rami, escolhidos à parte. O padrão é 'none', para responder na hora; cada modelo da lista
+   diz em "raciocinio" o que aceita (src/modelos.js). Sem RAMI_UNA o esforço dela é o do perfil e não se escolhe.
    Gemini: sempre o construtor, via Antigravity (agy); vai nas instruções.
    Papéis: quem planeja e quem revisa trabalhos grandes; vai nas instruções. */
 // A lista de modelos vem do computador (src/modelos.js) e fica guardada em kv.hermes_modelos.
@@ -255,8 +256,10 @@ const listaModelos = (cat, nome) => {
   const atual = cat.padrao ? lerModelo(cat.padrao).nome : '';
   return [{ id: 'padrao', nome, nota: atual ? 'Hoje: ' + atual : '', atual }, ...cat.modelos.map(({ rota, ...m }) => m)];
 };
+// o modelo que responde quando a escolha é "Padrão da Rami" (ou saiu da conta)
+const modeloRami = (id, cat) => modeloChat(id, catalogoRami(cat)) || modeloChat(idModelo(MODELO_SIMPLES), cat) || { id: idModelo(MODELO_SIMPLES), prov: 'anthropic' };
 export const opcoesDe = cat => ({
-  rami: { modelos: listaModelos(catalogoRami(cat), 'Padrão da Rami') },
+  rami: { modelos: listaModelos(catalogoRami(cat), 'Padrão da Rami').map(m => (cat.una ? { ...m, raciocinio: raciocinioDe(modeloRami(m.id, cat)) } : m)) },
   claude: {
     modelos: cat.una ? listaModelos({ ...cat, padrao: MODELO_AGENTE }, 'Padrão dos agentes') : listaModelos(cat, 'Padrão do computador'),
     esforcos: [
@@ -291,7 +294,7 @@ export const opcoesDe = cat => ({
   },
 });
 export const PREF_PADRAO = {
-  rami: { modelo: 'padrao' },
+  rami: { modelo: 'padrao', esforco: 'none' },
   claude: { modelo: 'padrao', esforco: 'padrao' },
   gemini: { modelo: 'auto', esforco: 'high' },
   papeis: { planejar: 'auto', revisar: 'auto' },
@@ -314,6 +317,12 @@ export function validarPref(o, cat = CATALOGO_RESERVA) {
       out[k].esforco = v.esforco;
     }
   }
+  if (b.rami?.esforco != null) {
+    if (!NIVEIS.includes(b.rami.esforco)) throw new HttpError(400, 'bad_request', 'Raciocínio inválido.');
+    out.rami.esforco = b.rami.esforco;
+  }
+  // trocou para um modelo que não tem o nível escolhido: fica o mais próximo abaixo
+  out.rami.esforco = ajustarRaciocinio(modeloRami(out.rami.modelo, cat), out.rami.esforco);
   // GPT não tem "Máximo": vira "Muito alto"
   const mc = modeloChat(out.claude.modelo, cat);
   if (mc && mc.prov !== 'anthropic' && out.claude.esforco === 'max') out.claude.esforco = 'xhigh';
@@ -1078,7 +1087,7 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   if (!noticia) await tocarFila(env).catch(e => console.error('agentes (fila)', e && (e.code || e.name)));
   const [agentes, contexto, historico, ta] = await Promise.all([andamento(env, convId, !noticia), contextoAntigo(env, convId), historicoTrocado(env, convId),
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first()]);
-  const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: 'none' } } };
+  const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
   const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, agentes, contexto });
   return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo });
 }

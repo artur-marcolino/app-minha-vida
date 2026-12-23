@@ -1,7 +1,7 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
 // (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
-// Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N|agentes|hermes}
+// Controles para os testes: POST /teste/{zerar|google-fora|google-ok|cair?ms=N|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -92,6 +92,7 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos, pedidos: pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
+    else if (u.pathname === '/teste/uso') hermesFalso.uso(app, u.searchParams.get('cena') || 'bom');
     else if (u.pathname === '/teste/agenda') db.exec('UPDATE owner SET calendar = ' + (u.searchParams.get('v') === '1' ? 1 : 0));
     else { r.writeHead(404); return r.end(); }
     r.writeHead(200); return r.end('ok');

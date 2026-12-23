@@ -230,12 +230,6 @@ fun lerTabela(texto: String, tsv: Boolean, max: Int = 1001): List<List<String>> 
     return linhas
 }
 
-/** O maior uso da janela de 5 horas entre os planos, de 0 a 100. */
-private val CINCO_H = Regex("5\\s*h|5\\s*hora|sess[aã]o|session")
-fun maiorUso5h(uso: JsonObject?): Int? = uso?.get("planos").lista()?.mapNotNull { it.obj() }?.filter { it.txt("erro").isEmpty() }?.mapNotNull { p ->
-    p["janelas"].lista()?.mapNotNull { it.obj() }?.firstOrNull { CINCO_H.containsMatchIn("${it.txt("id")} ${it.txt("nome")}".lowercase()) }?.num("usado")
-}?.maxOrNull()?.let { Math.round(it.coerceIn(0.0, 100.0)).toInt() }
-
 /* ---------- eventos ao vivo ---------- */
 data class EventoVivo(val id: Long?, val nome: String, val dados: String)
 /** Lê text/event-stream linha a linha. Devolve o evento quando a linha em branco o fecha. */

@@ -412,7 +412,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   const { go, DB, HERMES } = setup();
   await hashSessao(DB);
   let j = await (await go('/api/hermes/preferencias')).json();
-  assert.deepEqual(j.preferencias, { rami: { modelo: 'padrao' }, claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' }, papeis: { planejar: 'auto', revisar: 'auto' } });
+  assert.deepEqual(j.preferencias, { rami: { modelo: 'padrao', esforco: 'none' }, claude: { modelo: 'padrao', esforco: 'padrao' }, gemini: { modelo: 'auto', esforco: 'high' }, papeis: { planejar: 'auto', revisar: 'auto' } });
   assert.ok(j.opcoes.claude.modelos.some(m => m.prov === 'openai-codex') && j.opcoes.papeis.funcoes.length === 2);
   assert.ok(j.opcoes.claude.modelos.length >= 3 && j.opcoes.gemini.modelos.length >= 3);
   // padrão: nada de modelo na execução
@@ -426,7 +426,7 @@ test('preferências: padrão, salvar e valer na próxima mensagem', async () => 
   assert.equal(r.status, 200);
   r = await go('/api/hermes/preferencias', { method: 'PUT', body: JSON.stringify({ gemini: { modelo: 'hydrogen', esforco: 'xhigh' } }) });
   j = await r.json();
-  assert.deepEqual(j.preferencias, { rami: { modelo: 'padrao' }, claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' }, gemini: { modelo: 'hydrogen', esforco: 'xhigh' }, papeis: { planejar: 'auto', revisar: 'auto' } });
+  assert.deepEqual(j.preferencias, { rami: { modelo: 'padrao', esforco: 'none' }, claude: { modelo: 'claude-sonnet-5-5', esforco: 'low' }, gemini: { modelo: 'hydrogen', esforco: 'xhigh' }, papeis: { planejar: 'auto', revisar: 'auto' } });
   DB.t.runs.clear();
   await go('/api/hermes/conversas/' + c.id + '/enviar', { method: 'POST', body: JSON.stringify({ texto: 'de novo' }) });
   run = HERMES.calls.filter(x => x.p === '/v1/runs').at(-1).body;

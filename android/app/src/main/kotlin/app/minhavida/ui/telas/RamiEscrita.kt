@@ -210,6 +210,12 @@ private class Seletores(val fotos: () -> Unit, val camera: () -> Unit, val arqui
             for ((k, nome) in listOf("rami" to "Modelo da Rami", "claude" to "Modelo dos agentes")) {
                 val meu = op[k].obj(); val pref = cs.pref?.get(k).obj(); val m = pref?.txt("modelo").orEmpty().ifEmpty { "padrao" }
                 Secao(nome); ListaDeModelos(meu, m) { escolher(k, "modelo", it) }
+                // o da Rami vem com cada modelo: só o que ele aceita, do mais rápido ao mais lento
+                val dela = opcoesDe(opcoesDe(meu, "modelos").find { it.id == m }, "raciocinio")
+                if (dela.isNotEmpty()) {
+                    val v = pref?.txt("esforco").orEmpty().ifEmpty { "none" }; Secao("Raciocínio da Rami"); Opcoes(dela.map { it.id to it.txt("nome") }, v) { escolher(k, "esforco", it) }
+                    dela.find { it.id == v }?.txt("nota")?.takeIf { it.isNotEmpty() }?.let { T(it, estilo = Letra.miudo, cor = Cor.apagado) }
+                }
                 val esf = opcoesDe(meu, "esforcos").filter { x -> x.txt("so").isEmpty() || m == "padrao" || x.txt("so") == opcoesDe(meu, "modelos").find { it.id == m }?.txt("prov") }
                 if (esf.isNotEmpty()) { Secao("Raciocínio dos agentes"); Opcoes(esf.map { it.id to it.txt("nome") }, pref?.txt("esforco").orEmpty().ifEmpty { "padrao" }) { escolher(k, "esforco", it) } }
             }
