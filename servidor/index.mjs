@@ -5,9 +5,9 @@
 // Só escuta em 127.0.0.1. Os dados ficam em DADOS (banco.sqlite e arquivos/), os segredos em ambiente.env.
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -38,7 +38,7 @@ export function lerEnv(texto) {
 }
 
 // Monta o servidor sem ligar a porta (os testes usam isto).
-export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, origem = '' }) {
+export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, origem = '', versao = '' }) {
   mkdirSync(dados, { recursive: true, mode: 0o700 });
   const banco = abrirBanco(join(dados, 'banco.sqlite'));
   const novas = migrar(banco, join(RAIZ, 'migrations'));
@@ -59,7 +59,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
       if (req.url === '/saude') {
         banco.cru.prepare('SELECT 1').get();
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        return res.end('{"ok":true}');
+        return res.end(JSON.stringify({ ok: true, versao }));
       }
       if (Number(req.headers['content-length']) > MAX_CORPO) { res.writeHead(413, { connection: 'close' }); return res.end(); }
       // Pela porta de entrada o endereço de verdade é o público; direto na máquina, é o próprio Host.
@@ -107,8 +107,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const arq = process.env.MV_AMBIENTE || join(homedir(), 'servidor', 'minha-vida', 'ambiente.env');
   const segredos = lerEnv(readFileSync(arq, 'utf8'));
   const { MV_ORIGEM: origem = '', MV_PORTA, MV_AGENDA, ...resto } = segredos;
-  const porta = Number(process.env.MV_PORTA || MV_PORTA || 8790);
-  const app = await montar({ dados, segredos: resto, origem, ...(process.env.MV_DIST ? { dist: process.env.MV_DIST } : {}) });
+  const porta = Number(process.env.MV_PORTA || MV_PORTA || 8795);
+  const app = await montar({ dados, segredos: resto, origem, versao: basename(realpathSync(RAIZ)), ...(process.env.MV_DIST ? { dist: process.env.MV_DIST } : {}) });
   app.servidor.listen(porta, '127.0.0.1', () => console.log(`Minha Vida em http://127.0.0.1:${porta}`));
   // Antes da virada a agenda fica desligada: dois servidores não podem sincronizar o banco e mandar avisos ao mesmo tempo.
   const parar = (process.env.MV_AGENDA ?? MV_AGENDA) === '1' ? agendar(app.rodarAgendado) : () => {};

@@ -23,7 +23,8 @@ anterior=$(readlink "$CASA/atual" 2>/dev/null || true)
 ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
-  if curl -fsS -m 3 -o /dev/null http://127.0.0.1:8790/saude 2>/dev/null; then echo "no ar: $c"; exit 0; fi
+  # tem de ser ESTA versão respondendo, não outro programa na mesma porta
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"
