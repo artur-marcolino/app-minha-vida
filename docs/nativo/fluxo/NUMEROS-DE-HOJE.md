@@ -48,3 +48,7 @@ Treze rodadas: 2 passaram, 9 falharam, 2 canceladas. Na última, que passou: tes
 4. No fim, `npm test`, o APK encolhido e a última rodada verde do Windows.
 
 Os três comandos continuam como estavam. Para rodar o fluxo A depois desta mudança, envie sempre para um ramo `completo/<nome>` (ou `nativo`), que faz exatamente o de antes, inclusive cancelar.
+
+## Depois das etapas 2 a 4
+
+Na mesma máquina: `bancada.sh rapido` leva cerca de 8 s quando só as fotos mudam e 1 s sem mudança.
