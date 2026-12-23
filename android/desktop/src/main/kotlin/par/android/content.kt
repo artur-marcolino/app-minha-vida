@@ -2,12 +2,14 @@
 package android.content
 
 import android.net.Uri
+import app.minhavida.nucleo.nomeGravavel
+import app.minhavida.nucleo.trocarArquivo
+import app.minhavida.pc.Sistema
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.*
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.Properties
 import java.util.concurrent.Executors
 
@@ -37,10 +39,15 @@ open class Context(val filesDir: File, val cacheDir: File) {
         fun abrirFora(u: Uri) {
             val s = u.toString()
             if (!Regex("^(https?|mailto|file):.*").matches(s)) throw ActivityNotFoundException(s)
+            if (Sistema.WINDOWS) return abrirNoWindows(u, s)
             // xdg-open primeiro: o Desktop do Java não funciona em todo ambiente Linux
             if (runCatching { ProcessBuilder("xdg-open", s).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }.isSuccess) return
             runCatching { Desktop.getDesktop().browse(java.net.URI(s)) }.onFailure { throw ActivityNotFoundException(s) }
         }
+        private fun abrirNoWindows(u: Uri, s: String) = runCatching {
+            val d = Desktop.getDesktop(); val f = u.arquivo
+            when { f != null -> d.open(if (Sistema.executa(f)) f.parentFile else f); s.startsWith("mailto:") -> d.mail(java.net.URI(s)); s.startsWith("file:") -> error(s); else -> d.browse(java.net.URI(s)) }
+        }.getOrElse { throw ActivityNotFoundException(s) }
         private fun abrirPasta(u: Uri) { val f = u.arquivo ?: return; abrirFora(Uri.fromFile(f.parentFile)) }
     }
 }
@@ -87,7 +94,7 @@ class SharedPreferences(private val arq: File) {
     private fun gravar() {
         val p = Properties(); synchronized(m) { m.forEach { (k, v) -> p.setProperty(k, v) } }
         val t = File(arq.path + ".novo"); t.outputStream().use { o -> p.store(o.writer(), null); o.fd.sync() }; Privado.arquivo(t)
-        Files.move(t.toPath(), arq.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        trocarArquivo(t, arq)
     }
     companion object { private val fila = Executors.newSingleThreadExecutor { Thread(it, "preferencias") }; fun descarregar() { runCatching { fila.submit {}.get(3, java.util.concurrent.TimeUnit.SECONDS) } } }
 }
@@ -104,12 +111,12 @@ class ContentResolver {
     fun openInputStream(u: Uri): InputStream? = f(u).inputStream()
     fun openOutputStream(u: Uri, modo: String = "w"): OutputStream? = f(u).outputStream()
     fun openFileDescriptor(u: Uri, modo: String): Closeable? = f(u).inputStream()
-    fun getType(u: Uri): String? = u.arquivo?.let { runCatching { Files.probeContentType(it.toPath()) }.getOrNull() }
+    fun getType(u: Uri): String? = u.arquivo?.let(Sistema::tipoDe)
     fun delete(u: Uri, a: String?, b: Array<String>?): Int = if (u.arquivo?.delete() == true) 1 else 0
     fun update(u: Uri, v: ContentValues, a: String?, b: Array<String>?): Int = 1
     /** Novo arquivo em Downloads/Minha Vida, sem escrever por cima de outro. */
     fun insert(base: Uri, v: ContentValues): Uri? {
-        val p = File(baixados(), "Minha Vida").apply { mkdirs() }; val n = File(v.m["nome"] as? String ?: "arquivo").name
+        val p = File(Sistema.baixados(), "Minha Vida").apply { mkdirs() }; val n = nomeGravavel(v.m["nome"] as? String ?: "arquivo")
         var a = File(p, n); var i = 2
         while (a.exists()) a = File(p, n.substringBeforeLast('.') + " (${i++})" + (if ('.' in n) "." + n.substringAfterLast('.') else ""))
         return Uri.fromFile(a)
@@ -121,5 +128,4 @@ class ContentResolver {
         fun getLong(i: Int) = f.length()
         override fun close() {}
     }
-    private fun baixados(): File = runCatching { ProcessBuilder("xdg-user-dir", "DOWNLOAD").start().inputStream.bufferedReader().readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let(::File)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
 }

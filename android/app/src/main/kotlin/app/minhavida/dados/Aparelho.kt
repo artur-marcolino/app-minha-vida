@@ -38,6 +38,9 @@ class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
 }
 
+/** Aviso do sistema com o app fora da frente. No Android quem avisa é o push do servidor (avisos/Avisos.kt), que chega até com o app fechado. */
+fun avisarFora(app: App, titulo: String, texto: String, destino: String) {}
+
 /** Abre o login do Google no navegador; a volta chega por MainActivity (app.minhavida:/entrar). false = não há navegador. */
 fun abrirLogin(c: Context, mv: Mv): Boolean = try { CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(c, Uri.parse(mv.enderecoLogin())); true } catch (e: ActivityNotFoundException) { false }
 

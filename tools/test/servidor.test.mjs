@@ -199,6 +199,17 @@ test('app publicado: só com sessão, e a versão bate com o arquivo', async () 
   assert.equal(v.codigo, 2); assert.equal(v.arquivo, undefined);
   const r = await fetchReal(base + '/api/app/apk', { headers: { cookie: c } });
   assert.equal(createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'), v.sha256);
+  // o do Windows é outra publicação: sem ela, 404, e nunca o APK
+  const w = '/api/app/versao?para=windows', pede = x => fetchReal(base + x, { headers: { cookie: c } });
+  assert.equal((await pede(w)).status, 404); assert.equal((await pede('/api/app/instalador')).status, 404);
+  const msi = randomBytes(6000);
+  writeFileSync(join(pasta, 'w-7.msi'), msi);
+  writeFileSync(join(pasta, 'versao-windows.json'), JSON.stringify({ codigo: 7, nome: '1.4.0', tamanho: 6000, sha256: createHash('sha256').update(msi).digest('hex'), arquivo: 'w-7.msi' }));
+  assert.equal((await fetchReal(base + '/api/app/instalador')).status, 401);
+  const vw = await (await pede(w)).json(); assert.equal(vw.para, 'windows'); assert.equal(vw.codigo, 7); assert.equal(v.para, undefined);
+  assert.equal(createHash('sha256').update(Buffer.from(await (await pede('/api/app/instalador')).arrayBuffer())).digest('hex'), vw.sha256);
+  writeFileSync(join(pasta, 'versao-windows.json'), JSON.stringify({ codigo: 8, nome: 'x', tamanho: 1, sha256: '', arquivo: 'a-1.apk' }));
+  assert.equal((await pede('/api/app/instalador')).status, 404);
 });
 
 test('cópia de segurança: com o servidor ligado, abre sozinha, leva anexos e guarda só as mais novas', async () => {

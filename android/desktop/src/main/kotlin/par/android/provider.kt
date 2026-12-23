@@ -7,9 +7,7 @@ object Settings {
     const val ACTION_APP_NOTIFICATION_SETTINGS = "avisos"; const val EXTRA_APP_PACKAGE = "app"
     object Global {
         const val ANIMATOR_DURATION_SCALE = "animacao"
-        /** Respeita "Reduzir animações" do GNOME. */
-        private val animacao by lazy { runCatching { ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").start().inputStream.bufferedReader().readText().trim() != "false" }.getOrDefault(true) }
-        fun getFloat(r: ContentResolver, k: String, d: Float) = if (k == ANIMATOR_DURATION_SCALE && !animacao) 0f else d
+        fun getFloat(r: ContentResolver, k: String, d: Float) = if (k == ANIMATOR_DURATION_SCALE && !app.minhavida.pc.Sistema.animacao) 0f else d
     }
 }
 object OpenableColumns { const val DISPLAY_NAME = "nome"; const val SIZE = "tamanho" }

@@ -1,0 +1,73 @@
+# App de computador: gera o instalador do Windows numa máquina Windows, instala, abre e fotografa; e confere que Linux e Android continuam compilando.
+# O repositório é público e os arquivos daqui também: nada de segredo entra, e o instalador não é assinado. Como instalar: docs/nativo/WINDOWS.md
+name: computador
+on:
+  push:
+    branches: [nativo, nativo-windows]
+    paths: ['android/**', 'public/zzz/**', 'servidor/**', 'src/**', 'ferramentas/*windows*', 'ferramentas/*-teste.mjs', 'ferramentas/hermes-falso.mjs', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: computador-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Testes e instalador
+        working-directory: android
+        run: |
+          ./gradlew :nucleo:test :desktop:test :desktop:packageMsi
+          mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
+          cd ../saida && for f in *.msi; do mv "$f" "MinhaVida-${f##*-}"; done
+          sha256sum *.msi | tee -a "$GITHUB_STEP_SUMMARY"; ls -la
+      - name: Por que o instalador falhou
+        if: failure()
+        run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
+      - name: O que vai dentro
+        run: |
+          find android/desktop/build/compose -name '*.jar' | while read -r j; do jar tf "$j"; done | sort -u > dentro.txt; wc -l dentro.txt
+          if grep -iE 'estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura|dev\.vars|\.pem$|\.p12$' dentro.txt; then echo 'isto não pode ser publicado'; exit 1; fi
+          grep -q 'zzz/dados.json' dentro.txt
+      - name: Instalador mais novo, só para provar a atualização
+        working-directory: android
+        run: |
+          ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
+          mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
+      - name: Dependências do servidor de demonstração
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Instalar, abrir, usar, atualizar e desinstalar
+        shell: pwsh
+        run: ./ferramentas/prova-windows.ps1 -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Fotos "$PWD\fotos"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: fotos, path: fotos, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        with: { path: saida/*.msi, archive: false, retention-days: 90, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }
+  outros:
+    name: Linux e Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :nucleo:test :desktop:test :app:assembleDebug :desktop:packageDeb
+        working-directory: android

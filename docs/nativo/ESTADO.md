@@ -9,6 +9,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - **App Android:** as seis fatias juntas (Agenda e Busca, Finanças, Hábitos e Notas, Estudos, ZZZ e Planos, Rami), mais Hoje, Tarefas, Ajustes, avisos e atualização pelo servidor.
 - **App de computador:** `android/desktop`, as mesmas telas em layout próprio (ícones à esquerda, colunas, conversa fixa à direita, barra de tarefas), atalhos de teclado, voz, login pelo navegador. Instala com `ferramentas/instalar-pc.sh`, sem sudo. Testes numa tela virtual com `ferramentas/tela-pc.sh`.
 
+- **App de computador no Windows** (ramo `nativo-windows`, 23/12/2026): o mesmo programa num `.msi` que o GitHub gera, instala, abre, usa, atualiza e desinstala numa máquina Windows Server 2025, com fotos (`.github/workflows/windows.yml`, `ferramentas/prova-windows.ps1`, `docs/nativo/WINDOWS.md`). O login foi provado com o Google de mentira do servidor de teste. No mesmo ramo: os avisos do sistema passam a existir também no Linux (a função existia e ninguém chamava), e o servidor ganha `/api/app/versao?para=windows` e `/api/app/instalador`, ainda não instalados na produção.
+
 - **Uma Rami só, com agentes** (`RAMI_UNA`, ver OPERACAO.md): registro, consulta, correção e parada de agentes; permissão por conversa, sem prazo; modelos da Rami e dos agentes separados. Provado no emulador contra o Hermes de verdade, num perfil de bancada.
 - **Raciocínio da Rami e uso do plano na conversa** (versão 1.3.0, código 4, publicada em 23/12/2026: servidor, web, APK e computador):
   - `pref.rami.esforco`, separado do dos agentes; padrão `none`. Cada modelo da lista traz em `raciocinio` o que aceita (`raciocinioDe`, em `src/modelos.js`). Do Claude 5.5 em diante e no Fable o raciocínio não desliga: `none` sai do Hermes como `--effort low`, igual a `low`. Por isso a primeira opção se chama "Mínimo" e "Baixo" não aparece. Trocar para um modelo sem o nível escolhido leva ao mais próximo abaixo.
@@ -19,6 +21,7 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 ## Falta
 
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
+- Windows, sem prova ainda: login com o Google de verdade, microfone, som na caixa, voz em português (a máquina do GitHub não tem; a fala foi provada em inglês, gravada em arquivo), caixas de abrir e salvar arquivo, a tela do SmartScreen, Windows 10 e telas com escala de 125% ou 150%.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
 - Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
 
@@ -38,4 +41,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - Plugin de permissão: `rm` escrito dentro do pedido a um agente é texto, não ação. Regra nova em `motivo()` precisa de um caso em `tools/test/permissao_plugin_test.py`.
 - No desktop, a trava de "uma cópia só" precisa ficar numa variável do programa; solta, o coletor de lixo fecha o arquivo e a trava some.
 - No desktop, o Esc e a letra de um atalho chegam também à janela de trás e ao campo com foco: ver `FecharComEsc` e o `onPreviewKeyEvent` de `Principal.kt`.
+- `File.renameTo` no Windows não troca por cima de um arquivo que existe e só devolve `false`. Use `trocarArquivo` (núcleo).
+- O PowerShell chamado pelo app precisa de `-InputFormat None`, ou toma a entrada para si e o programa espera para sempre. Aspas duplas se perdem no caminho: os roteiros de `resources/windows` não usam.
+- O jpackage recusa subpasta em instalação de um usuário só, e o Compose perde a barra invertida de `installationPath`.
+- O Windows Server proíbe instalar sem ser administrador (`DisableMSI`) e liga "Não incomodar": a prova desfaz o primeiro e procura os avisos na central.
 - Num script que já segura `~/Android/filas/compilar` (fd 9), não chame `bancada.sh compilar`: ele espera a fila de quem o chamou.

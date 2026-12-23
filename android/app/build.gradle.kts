@@ -15,8 +15,8 @@ android {
         applicationId = "app.minhavida"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         manifestPlaceholders["servidorLocal"] = "false"

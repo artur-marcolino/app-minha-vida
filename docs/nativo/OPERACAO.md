@@ -44,7 +44,8 @@ Como funciona (`src/una.js`): a Rami é a sessão da conversa no perfil principa
 ## App de computador
 
 - Instalar ou atualizar: `ferramentas/instalar-pc.sh` (vai para `~/.local/opt/minha-vida`, com atalho no menu). Tirar: `--remover`.
-- Dados locais em `~/.local/share/minha-vida`. O `.deb` para outra máquina Linux: `./gradlew :desktop:packageDeb`.
+- Dados locais em `~/.local/share/minha-vida`. O `.deb` para outra máquina Linux: `ferramentas/bancada.sh compilar :desktop:packageDeb`.
+- Windows: `docs/nativo/WINDOWS.md` (instalar, pastas, gerar o `.msi` pelo GitHub e publicar a atualização).
 
 ## Cópia fora de casa
 
