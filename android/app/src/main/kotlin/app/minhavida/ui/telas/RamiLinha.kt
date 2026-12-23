@@ -75,7 +75,7 @@ internal fun itensDoTurno(t: Turno, i: Int, ultima: Boolean): List<ItemDaVez> {
         is ItemDaVez.Texto -> Row(Modifier.fillMaxWidth().padding(top = if (it.nome) 6.dp else 4.dp, bottom = 4.dp)) {
             val q = if (it.hermes) HERMES else RAMI
             if (it.nome) Nome(q) else Spacer(Modifier.width(recuo(q)))
-            Markdown(it.texto, Modifier.weight(1f), if (it.hermes) CorHermes else Cor.rosa)
+            (if (it.hermes) CorHermes else Cor.rosa).let { cor -> Markdown(it.texto, Modifier.weight(1f), cor, Vt.copy(shadow = brilho(cor))) }
         }
         is ItemDaVez.Arquivo -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { CartaoArquivo(it.id, a) }
         is ItemDaVez.Grupo -> GrupoDeEtapas(it.g, it.vivo, a.c)

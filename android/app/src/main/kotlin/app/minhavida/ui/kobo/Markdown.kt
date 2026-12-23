@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.delay
 
+/** Letra de base do texto. Na conversa é a do terminal, e então títulos, listas, tabelas e código seguem a mesma letra. */
+private val LocalLetraMd = staticCompositionLocalOf<TextStyle?> { null }
+
 /** As cores saem da cor do texto: letra clara é fundo escuro (conversa), letra escura é janela. */
 private class Tinta(val cor: Color) {
     val escuro = cor.luminance() > .5f
@@ -47,7 +50,7 @@ private class Tinta(val cor: Color) {
  * aoMarcar liga as caixas de marcar: recebe a ordem da caixa no texto; use marcarCaixa(texto, indice, marcado) para gravar.
  * aoTocarLink troca o que acontece ao tocar num link; sem ele, abre no Android.
  */
-@Composable fun Markdown(texto: String, modifier: Modifier = Modifier, cor: Color = LocalCor.current, aoMarcar: ((indice: Int, marcado: Boolean) -> Unit)? = null, aoTocarLink: ((String) -> Unit)? = null) {
+@Composable fun Markdown(texto: String, modifier: Modifier = Modifier, cor: Color = LocalCor.current, letra: TextStyle? = null, aoMarcar: ((indice: Int, marcado: Boolean) -> Unit)? = null, aoTocarLink: ((String) -> Unit)? = null) {
     val blocos = remember(texto) { lerMarkdown(texto) }
     val c = LocalContext.current; val mv = LocalMv.current
     val tocar by rememberUpdatedState(aoTocarLink); val marcar by rememberUpdatedState(aoMarcar)
@@ -57,14 +60,15 @@ private class Tinta(val cor: Color) {
         catch (e: android.content.ActivityNotFoundException) { mv.avisar("Nenhum app deste aparelho abre esse link.") }
     } }
     val t = remember(cor) { Tinta(cor) }
-    SelectionContainer(modifier) { CompositionLocalProvider(LocalCor provides cor) { Blocos(blocos, t, abrir, if (aoMarcar == null) null else { i, m -> marcar?.invoke(i, m) }) } }
+    SelectionContainer(modifier) { CompositionLocalProvider(LocalCor provides cor, LocalLetraMd provides letra) { Blocos(blocos, t, abrir, if (aoMarcar == null) null else { i, m -> marcar?.invoke(i, m) }) } }
 }
 
 @Composable private fun Blocos(l: List<Bloco>, t: Tinta, abrir: (String) -> Unit, marcar: ((Int, Boolean) -> Unit)?) {
+    val base = LocalLetraMd.current
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         for (b in l) when (b) {
             is Paragrafo -> Rico(b.texto, t, abrir)
-            is Titulo -> Rico(b.texto, t, abrir, Modifier.semantics { heading() }, when (b.nivel) { 1 -> Letra.titulo.copy(fontSize = 22.sp, lineHeight = 28.sp); 2 -> Letra.titulo.copy(fontSize = 19.sp, lineHeight = 25.sp); 3 -> Letra.barra.copy(fontSize = 17.sp, lineHeight = 22.sp); else -> Letra.barra.copy(lineHeight = 20.sp) })
+            is Titulo -> Rico(b.texto, t, abrir, Modifier.semantics { heading() }, if (base != null) base.copy(fontWeight = FontWeight.Bold, fontSize = base.fontSize * (if (b.nivel == 1) 1.25f else if (b.nivel == 2) 1.12f else 1f), lineHeight = base.lineHeight * (if (b.nivel == 1) 1.2f else if (b.nivel == 2) 1.1f else 1f)) else when (b.nivel) { 1 -> Letra.titulo.copy(fontSize = 22.sp, lineHeight = 28.sp); 2 -> Letra.titulo.copy(fontSize = 19.sp, lineHeight = 25.sp); 3 -> Letra.barra.copy(fontSize = 17.sp, lineHeight = 22.sp); else -> Letra.barra.copy(lineHeight = 20.sp) })
             is Codigo -> BlocoCodigo(b, t)
             is Divisoria -> Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(2.dp).background(t.linha))
             is Citacao -> Box(Modifier.fillMaxWidth().drawBehind { drawRect(t.link, Offset.Zero, Size(3.dp.toPx(), size.height)) }.padding(start = 13.dp)) { Blocos(b.blocos, t, abrir, marcar) }
@@ -74,12 +78,13 @@ private class Tinta(val cor: Color) {
     }
 }
 
-@Composable private fun Rico(l: List<Trecho>, t: Tinta, abrir: (String) -> Unit, modifier: Modifier = Modifier, estilo: TextStyle = Letra.leitura, alinhar: TextAlign = TextAlign.Unspecified) {
-    val a = remember(l, t) {
+@Composable private fun Rico(l: List<Trecho>, t: Tinta, abrir: (String) -> Unit, modifier: Modifier = Modifier, estilo: TextStyle = LocalLetraMd.current ?: Letra.leitura, alinhar: TextAlign = TextAlign.Unspecified) {
+    val terminal = LocalLetraMd.current != null
+    val a = remember(l, t, terminal) {
         buildAnnotatedString {
             for (x in l) {
                 val s = SpanStyle(fontWeight = if (x.negrito) FontWeight.Bold else null, fontStyle = if (x.italico) FontStyle.Italic else null, textDecoration = if (x.riscado) TextDecoration.LineThrough else null,
-                    fontFamily = if (x.codigo) Letra.plex else null, background = if (x.codigo) t.caixa else Color.Unspecified)
+                    fontFamily = if (x.codigo && !terminal) Letra.plex else null, background = if (x.codigo) t.caixa else Color.Unspecified)
                 val u = x.link
                 if (u == null) withStyle(s) { append(x.texto) }
                 else withLink(LinkAnnotation.Clickable(u, TextLinkStyles(SpanStyle(t.link, textDecoration = TextDecoration.Underline), pressedStyle = SpanStyle(background = Cor.azulClaro))) { abrir(u) }) { withStyle(s) { append(x.texto) } }
@@ -103,7 +108,7 @@ private class Tinta(val cor: Color) {
                         Rico(if (c) i.texto.map { it.copy(riscado = true) } else i.texto, if (c) remember(t) { Tinta(t.fraco) }.let { x -> if (x.escuro == t.escuro) x else t } else t, abrir, Modifier.weight(1f))
                     }
                 } else {
-                    BasicText(if (l.numerada) "${l.inicio + n}." else "•", Modifier.widthIn(min = 20.dp).padding(end = 6.dp), Letra.leitura.copy(color = t.link))
+                    BasicText(if (l.numerada) "${l.inicio + n}." else "•", Modifier.widthIn(min = 20.dp).padding(end = 6.dp), (LocalLetraMd.current ?: Letra.leitura).copy(color = t.link))
                     Rico(i.texto, t, abrir, Modifier.weight(1f))
                 }
             }
@@ -122,7 +127,7 @@ private class Tinta(val cor: Color) {
                 Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Copiar código") { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("código", b.texto)); copiado = true }.padding(horizontal = 14.dp), Alignment.Center) { T(if (copiado) "Copiado" else "Copiar", estilo = Letra.rotulo, cor = Color.White) }
             }
         }
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp)) { BasicText(b.texto.ifEmpty { " " }, style = Letra.corpo.copy(color = Cor.janela), softWrap = false) }
+        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp)) { BasicText(b.texto.ifEmpty { " " }, style = (LocalLetraMd.current ?: Letra.corpo).copy(color = Cor.janela, shadow = null), softWrap = false) }
     }
 }
 
@@ -133,7 +138,7 @@ private class Tinta(val cor: Color) {
         Layout({
             filas.forEachIndexed { y, f -> f.forEachIndexed { x, cel ->
                 Box(Modifier.border(.5.dp, t.linha).background(if (y == 0) (if (t.escuro) Cor.azulFundo else Cor.lilasClaro) else if (t.escuro) Color.Transparent else Cor.campo).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Rico(if (y == 0) cel.map { it.copy(negrito = true) } else cel, t, abrir, Modifier.fillMaxWidth(), Letra.corpo, when (b.alinhar[x]) { Alinhar.CENTRO -> TextAlign.Center; Alinhar.DIREITA -> TextAlign.End; else -> TextAlign.Unspecified })
+                    Rico(if (y == 0) cel.map { it.copy(negrito = true) } else cel, t, abrir, Modifier.fillMaxWidth(), LocalLetraMd.current ?: Letra.corpo, when (b.alinhar[x]) { Alinhar.CENTRO -> TextAlign.Center; Alinhar.DIREITA -> TextAlign.End; else -> TextAlign.Unspecified })
                 }
             } }
         }) { m, _ ->

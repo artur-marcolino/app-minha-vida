@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -35,7 +36,7 @@ import kotlinx.serialization.json.JsonObject
                 Box(Modifier.fillMaxWidth().background(Cor.azul).padding(horizontal = 10.dp, vertical = 8.dp)) { T("HOJE.EXE", estilo = Letra.barra, cor = androidx.compose.ui.graphics.Color.White) }
                 CompositionLocalProvider(LocalCor provides Cor.janela) {
                     Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Conversar com a Rami") { nav.ir(Area.RAMI) }, Alignment.Center) { Rami(if (tarefa == null) Humor.feliz else Humor.neutra, 160.dp) }
+                        Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Conversar com a Rami") { nav.ir(Area.RAMI) }, Alignment.Center) { RetratoRami(if (NO_COMPUTADOR) 420.dp else 300.dp, detalhado = NO_COMPUTADOR) }
                         T("${SEMANA[h.dow].take(3)} · ${h.dayOfMonth} ${MESES[h.monthValue - 1].take(3)} ${h.year}".uppercase(), estilo = Letra.secao, cor = Cor.ciano)
                         T(if (nome.isEmpty()) "$saudacao." else "$saudacao, $nome.", estilo = Letra.numero)
                         T("A SEGUIR", Modifier.padding(top = 6.dp), Letra.secao, Cor.ciano)
