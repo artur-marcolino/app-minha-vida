@@ -71,6 +71,9 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
 }
 val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
 
+/** false no painel lateral do computador: ali a conversa não puxa o cursor para si. */
+val LocalConversaCheia = staticCompositionLocalOf { true }
+
 /** A tela da rota atual, com o estado de cada uma guardado enquanto estiver na pilha. */
 @Composable fun Conteudo(nav: Navegador) {
     val guarda = rememberSaveableStateHolder(); val r = nav.atual

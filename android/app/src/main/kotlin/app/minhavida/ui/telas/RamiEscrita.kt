@@ -1,5 +1,8 @@
 package app.minhavida.ui.telas
 
+import app.minhavida.ui.LocalConversaCheia
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -126,7 +129,9 @@ private fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e 
     var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
     val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.texto.length))
     val convite = if (c.voz == RAMI) "Fale com a Rami" else "Fale com o Hermes"
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    val cheia = LocalConversaCheia.current
+    if (NO_COMPUTADOR) LaunchedEffect(c) { if (cheia) { delay(80); runCatching { foco.requestFocus() } } }
+    Row(Modifier.fillMaxWidth().then(if (NO_COMPUTADOR) Modifier.pointerInput(foco) { detectTapGestures { runCatching { foco.requestFocus() } } } else Modifier).padding(vertical = 10.dp)) {
         T("C:\\HUB>", Modifier.padding(end = 8.dp), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
         BasicTextField(campo, { v = it; c.escrever(it.text) }, Modifier.weight(1f).focusRequester(foco).then(if (NO_COMPUTADOR) Modifier.enviarComEnter(enviar) else Modifier).semantics { contentDescription = convite }, textStyle = Vt.copy(color = Cor.ciano), minLines = 1, maxLines = 6,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), cursorBrush = SolidColor(Cor.ciano)) { dentro ->

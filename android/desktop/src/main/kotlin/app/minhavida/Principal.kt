@@ -54,7 +54,9 @@ fun main() {
         }
         val nav = remember { Navegador() }; var esc by remember { mutableStateOf(false) }
         Window(::sair, janela, title = "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
-            if (e.type != KeyEventType.KeyDown || !mv.logado.value || caixasAbertas > 0) false
+            // o Java manda também a letra do atalho (Ctrl+4 escreveria "4" no campo aberto)
+            if (e.type == KeyEventType.Unknown && e.isCtrlPressed && !e.isAltPressed) true
+            else if (e.type != KeyEventType.KeyDown || !mv.logado.value || caixasAbertas > 0) false
             else if (e.isCtrlPressed && !e.isAltPressed) when (e.key) {
                 Key.K, Key.F -> { nav.ir(Area.BUSCA); true }
                 Key.N -> { novoAqui(nav); true }
