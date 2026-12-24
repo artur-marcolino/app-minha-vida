@@ -2,7 +2,8 @@
 $PREFS = Join-Path $DADOS 'dados\prefs.properties'
 function Marca($k) { $m = Select-String "^silencio\.$k=(\d+)" $PREFS -ErrorAction SilentlyContinue; if ($m) { [long]$m.Matches[0].Groups[1].Value } else { [long]0 } }
 function AgoraMs { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
-function Ajustes { [void][Tela]::ShowWindow((Janela).MainWindowHandle, 9); [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Tecla '^,'; Start-Sleep 2 }
+# pelo ícone: logo depois de a janela voltar de minimizada, o atalho Ctrl+vírgula não chega ao programa
+function Ajustes { [void][Tela]::ShowWindow((Janela).MainWindowHandle, 9); [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Clicar 45 700; Start-Sleep 2 }
 function Minimizar { [void][Tela]::ShowWindow((Janela).MainWindowHandle, 6); Start-Sleep 1 }
 # A mensagem existe no servidor e o programa já perguntou três vezes (de 8 em 8 s): só então "não avisou" quer dizer alguma coisa
 function Saiu($nome) { [bool](Espera { (Api GET '/api/hermes/avisos?desde=1').mensagens | Where-Object { $_.texto -match "Terminou o .$nome" } } 60) }
