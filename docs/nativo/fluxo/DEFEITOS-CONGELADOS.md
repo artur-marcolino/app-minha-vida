@@ -59,3 +59,5 @@ d013d46b8c3b7b87c41da501f95ddaaee37ba5cbe16f7d42e92c8d64f2b372b3  w1.patch
 2385a287189e877ff3816393fc3f05e4587ab6231a428b0b4d3a76440f04e0d6  w2.patch
 92918ea84030e6e9360539d7919f72ef8911a6696e7b62185aa135dd926f02a0  w3.patch
 ```
+
+Resultado: também não cumpriu o critério. Regra 3 de 3, visual 3 de 3, nenhum alarme falso em 10 rodadas; Android 1 de 3 e Windows 1 de 3 até a passada curta; 8 de 12 na bateria completa. Escaparam: permissão de avisos nunca pedida (a bancada a concede no preparo), dados que não se atualizam na volta ao app, "Abrir em outro app" no Windows e o botão de atualizar que não some. Os testes não foram mudados depois. Não há quarta rodada, e a comparação dos dois fluxos não foi feita.
