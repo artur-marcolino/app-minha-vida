@@ -1,8 +1,9 @@
 """Peças dos roteiros do emulador. Rode sempre pela bancada: ferramentas/bancada.sh usar python3 ferramentas/roteiros/<nome>.py
 MV_APK escolhe o APK (o completo usa o encolhido); MV_FOTOS, a pasta das fotos."""
-import datetime, json, os, re, subprocess, sys, time, traceback, urllib.error, urllib.request
+import contextlib, datetime, io, json, os, re, subprocess, sys, time, traceback, types, urllib.error, urllib.request
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, RAIZ + '/ferramentas'); import emu as _emu
 NOME = os.path.splitext(os.path.basename(sys.argv[0]))[0]
 FOTOS = os.path.join(os.environ.get('MV_FOTOS') or os.path.expanduser('~/Android/filas/fotos'), NOME); os.makedirs(FOTOS, exist_ok=True)
 B = 'http://127.0.0.1:8790'; PACOTE = 'app.minhavida.teste'; ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb')
@@ -25,6 +26,9 @@ def http(m, caminho, corpo=None, cab={}):
     try: return json.loads(t)
     except ValueError: return t
 def teste(caminho): return http('POST', '/teste/' + caminho)
+def cair(): teste('cair?ms=900000') # o servidor sai do ar até voltar(): sem contar segundos
+def levantar(): teste('cair?ms=0')
+def tentou(s=8): return ate(lambda: teste('recusados') > 0, s) # o app bateu na porta e ninguém atendeu
 def docs(): return http('GET', '/api/docs', cab={'x-have': '{}'})
 def itens(mod): return (docs()['docs'].get(mod) or {'items': []})['items']
 def mudar(mod, f):
@@ -36,11 +40,17 @@ def hermes(): return teste('hermes')
 # ---------- emulador ----------
 def adb(*a): return subprocess.run([ADB, '-s', 'emulator-5580', *a], capture_output=True, text=True, timeout=120).stdout
 def emu(*a, quieto=False):
-    r = subprocess.run([sys.executable, RAIZ + '/ferramentas/emu.py', *a], capture_output=True, text=True, timeout=180)
-    if r.returncode and not quieto: print('      emu', a, (r.stdout + r.stderr).strip()[:200], flush=True)
-    return r
+    """O emu.py aqui dentro: abrir um Python novo a cada passo, com o leitor junto, passava de 1 s."""
+    s = io.StringIO(); rc = 0
+    try:
+        with contextlib.redirect_stdout(s): _emu.main(list(a))
+    except SystemExit as e: rc = e.code if isinstance(e.code, int) else 1 if e.code else 0; s.write(e.code if isinstance(e.code, str) else '')
+    if rc and not quieto: print('      emu', a, s.getvalue().strip()[:200], flush=True)
+    return types.SimpleNamespace(returncode=rc, stdout=s.getvalue(), stderr='')
 def ver(): return emu('ver').stdout
 def tem(t): return t in ver()
+emu_teclas = _emu.teclas
+def quieta(ms=300, prazo=3): return bool(_emu.tela(ms, int(prazo * 1000))) # a tela parou de mudar
 def ate(f, s=15):
     fim_ = time.time() + s
     while True:
@@ -49,7 +59,7 @@ def ate(f, s=15):
             if r: return r
         except (KeyError, IndexError, StopIteration, ValueError, urllib.error.URLError, ConnectionError): pass
         if time.time() > fim_: return False
-        time.sleep(.5)
+        time.sleep(.15)
 def espera(t, s=12): return ate(lambda: tem(t), s)
 def tocar(t, s=6):
     """Espera o elemento aparecer, em vez de dormir um tempo fixo."""
@@ -61,10 +71,19 @@ def voltar(): emu('tecla', 'voltar')
 def casa(): emu('tecla', 'casa')
 def teclado(): return 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method')
 def fechar_teclado():
-    if teclado(): voltar(); time.sleep(.8)
-def ir(destino): adb('shell', f"am start -n {PACOTE}/app.minhavida.MainActivity --es destino '{destino}'"); time.sleep(1.8)
+    quieta() # depois de enviar, o próprio app fecha o teclado: um Voltar atrasado sairia da conversa
+    if teclado(): voltar(); ate(lambda: not teclado(), 3); quieta()
+def ir(destino): adb('shell', f"am start -n {PACOTE}/app.minhavida.MainActivity --es destino '{destino}'"); time.sleep(.3); quieta()
 def abrir(limpo=False): r = emu('abrir', *(['--limpo'] if limpo else [])); return r.returncode == 0
-def reabrir(): adb('shell', 'am', 'start', '-n', PACOTE + '/app.minhavida.MainActivity'); time.sleep(3)
+def aberto(): return PACOTE + '/' in foco() and bool(ver().strip()) # na frente e já desenhado
+def reabrir(): adb('shell', 'am', 'start', '-n', PACOTE + '/app.minhavida.MainActivity'); ate(aberto, 8); quieta(400)
+def sair_da_memoria():
+    """O Android só tira quem já está quieto no fundo: pede até conseguir."""
+    return ate(lambda: adb('shell', f'am kill {PACOTE}; sleep .2; pidof {PACOTE}').strip() == '', 12)
+def escolher(arquivo):
+    """No seletor de arquivos do Android, que ignora o toque enquanto ainda arruma a lista."""
+    ate(lambda: 'documentsui' in foco(), 12); espera(arquivo, 8) or (tocar('Show roots'), tocar('Downloads'))
+    return ate(lambda: tocar(arquivo) and ate(aberto, 3), 20) and quieta(500)
 def matar(): adb('shell', 'am', 'force-stop', PACOTE)
 def foto(n): emu('foto', f'{FOTOS}/{n}.png')
 
@@ -78,7 +97,7 @@ def avisos():
         l.append((p(r'tag=([^ )]+)'), p(r'android\.title=\w+ \((.*)\)'), p(r'android\.text=\w+ \((.*)\)')))
     return l
 def aviso(t): return [a for a in avisos() if any(t in x for x in a)]
-def cortina(aberta=True): adb('shell', 'cmd', 'statusbar', 'expand-notifications' if aberta else 'collapse'); time.sleep(1.5)
+def cortina(aberta=True): adb('shell', 'cmd', 'statusbar', 'expand-notifications' if aberta else 'collapse'); ate(lambda: ('NotificationShade' in foco()) == aberta, 3); quieta()
 
 def limpar(): cortina(); emu('tocar', 'Clear all', quieto=True); cortina(False)
 def guardado(arquivo='prefs'):
@@ -87,10 +106,13 @@ def guardado(arquivo='prefs'):
 def registrado(s=20): return ate(lambda: 'avisos.endereco' in guardado(), s)
 
 # ---------- conversa e pedidos ----------
-def mandar(t): tocar('Fale com a Rami'); escrever(t); tocar('Enviar mensagem'); time.sleep(1.5)
+def mandar(t): tocar('Fale com a Rami'); escrever(t); n = len(hermes()); tocar('Enviar mensagem'); ate(lambda: len(hermes()) > n, 5)
 def sossegado():
     """Um pedido feito com a Rami ainda respondendo vira orientação, e não um trabalho novo."""
-    ate(lambda: not [a for a in agentes().values() if a['estado'] in ('rodando', 'fila')], 30); time.sleep(2)
+    return ate(lambda: teste('sossego')['livre'], 45)
+def avisados(margem=4):
+    """Nada mais por avisar: o que tinha de virar notificação já saiu do servidor, e o Google teve tempo de entregar. Para poder dizer "não avisou"."""
+    sossegado(); teste('ronda'); time.sleep(margem)
 def pedir(t):
     """Um agente chamado t pede aprovação com o app fora da frente; a cortina fica aberta. O nome separa este aviso dos que sobraram."""
     sossegado(); reabrir(); mandar('trabalho aprovar chamado ' + t); casa(); v = ate(lambda: aviso('OK: ' + t.title()), 45); cortina(); return ok(f'{t}: o pedido chega como notificação', v, avisos())
@@ -104,13 +126,13 @@ def botao(nome, de=''):
         l = [p for p, x in t if re.search(r'\)\s+' + nome + '$', x) and topo[0] < p[1] < fim_]
         if l: return l[0]
         setas = [p for p, x in t if re.search(r'\{(Expand|Expandir)\}', x) and p[1] <= topo[0]] # a do próprio aviso ou a do grupo em que o Android o guardou
-        if setas: p = max(setas, key=lambda p: p[1]); adb('shell', 'input', 'tap', str((p[0] + p[2]) // 2), str((p[1] + p[3]) // 2)); time.sleep(1)
+        if setas: p = max(setas, key=lambda p: p[1]); adb('shell', 'input', 'tap', str((p[0] + p[2]) // 2), str((p[1] + p[3]) // 2)); time.sleep(.2)
     l = ate(procura, 16)
     if not l: return ok(f'botão {nome} à vista', False)
     return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
 def apertar(nome, vezes=1, de=''):
     p = botao(nome, de)
-    if isinstance(p, tuple): adb('shell', '; '.join([f'input tap {p[0]} {p[1]}'] * vezes)); time.sleep(.5)
+    if isinstance(p, tuple): _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
 vistos = set()
 def outro_aparelho(sim):
     p = ate(lambda: [x for x in http('GET', '/api/hermes/avisos?desde=1')['pedidos'] if x['id'] not in vistos], 20)[-1]; vistos.add(p['id']); http('POST', f"/api/hermes/execucoes/{p['run']}/aprovacao", {'request_id': p['id'], 'escolha': 'once' if sim else 'deny'})
@@ -120,12 +142,12 @@ foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus=')[-1].spl
 PIN = '1234'
 def trancado(): return 'isKeyguardShowing=true' in adb('shell', 'dumpsys', 'window')
 def por_pin(): adb('shell', 'locksettings', 'set-pin', PIN)
-def trancar(): adb('shell', 'input keyevent 223; sleep 1.5; input keyevent 224; sleep 1.5')
-def digitar_pin(): adb('shell', f'input text {PIN}; input keyevent 66'); time.sleep(2)
+def trancar(): adb('shell', 'input keyevent 223; sleep 1; input keyevent 224'); ate(trancado, 5); quieta()
+def digitar_pin(): adb('shell', f'input text {PIN}; input keyevent 66'); ate(lambda: not trancado(), 5); quieta()
 def tirar_pin():
-    adb('shell', 'input keyevent 224; input keyevent 82'); time.sleep(1)
+    adb('shell', 'input keyevent 224; input keyevent 82'); time.sleep(.5)
     if trancado(): digitar_pin()
-    adb('shell', f'locksettings clear --old {PIN}; wm dismiss-keyguard'); time.sleep(1)
+    adb('shell', f'locksettings clear --old {PIN}; wm dismiss-keyguard'); ate(lambda: not trancado(), 5)
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
     adb('shell', f"svc wifi {'enable' if wifi else 'disable'}; svc data {'enable' if dados else 'disable'}")

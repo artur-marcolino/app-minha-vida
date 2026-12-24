@@ -12,14 +12,14 @@ def tarefa():
     tocar('Desfazer'); ok('desfazer volta', ate(lambda: [t for t in itens('tasks') if t['title'] == 'Prova essencial' and not t['done']]))
 @bloco
 def sem_rede():
-    teste('cair?ms=14000'); t = time.time(); tocar('Pagar boleto sexta'); escrever('Criada sem rede'); fechar_teclado(); tocar('Adicionar tarefa'); ok('aparece na hora', espera('Criada sem rede', 4)); matar()
-    time.sleep(max(0, 14.5 - (time.time() - t))); ok('ainda não subiu', not [t for t in itens('tasks') if t['title'] == 'Criada sem rede'])
-    reabrir(); ok('reabre sem pedir login', not tem('Entrar com o Google')); ok('sobe uma vez quando a rede volta', ate(lambda: len([t for t in itens('tasks') if t['title'] == 'Criada sem rede']) == 1, 25))
+    cair(); tocar('Pagar boleto sexta'); escrever('Criada sem rede'); fechar_teclado(); tocar('Adicionar tarefa'); ok('aparece na hora', espera('Criada sem rede', 4)); ok('tentou enviar', tentou()); matar(); levantar()
+    time.sleep(1); ok('ainda não subiu', not [t for t in itens('tasks') if t['title'] == 'Criada sem rede'])
+    reabrir(); ok('reabre sem pedir login', espera('Tarefas') and not tem('Entrar com o Google')); ok('sobe uma vez quando a rede volta', ate(lambda: len([t for t in itens('tasks') if t['title'] == 'Criada sem rede']) == 1, 25))
 @bloco
 def conversa():
     tocar('Rami'); espera('RAMI.SYS'); tocar('Fale com a Rami'); ok('teclado abre', ate(teclado, 6))
     # o campo fica acima do teclado: o alto do teclado vem do próprio Android
-    time.sleep(1); q = re.search(r'type=ime frame=\[\d+,(\d+)\]', adb('shell', 'dumpsys', 'window')); l = [x for x in ver().splitlines() if '[campo]' in x]; pe = int(re.findall(r'\d+', l[0])[3]) if l else 9999
+    quieta(400); q = re.search(r'type=ime frame=\[\d+,(\d+)\]', adb('shell', 'dumpsys', 'window')); l = [x for x in ver().splitlines() if '[campo]' in x]; pe = int(re.findall(r'\d+', l[0])[3]) if l else 9999
     ok('campo da conversa acima do teclado', q and pe <= int(q[1]), f'pé {pe}, teclado {q and q[1]}'); foto('03-teclado')
     escrever('oi'); tocar('Enviar mensagem'); ok('a mensagem chega ao Hermes', ate(lambda: any('oi' in r['input'] for r in hermes()))); fechar_teclado()
     ok('a resposta aparece', espera('Mais opções da resposta', 15)); foto('04-resposta')

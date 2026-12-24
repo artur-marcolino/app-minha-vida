@@ -15,25 +15,26 @@ def atualizar():
     voltar(); os.remove(d + '/versao.json')
 @bloco
 def compartilhar():
-    n = itens('notes')[0]; ir('NOTAS|'); espera('Notas'); emu('tocar', n['title'], '--segurar'); time.sleep(1); tocar('Compartilhar'); ok('abre a escolha do Android com a nota', ate(lambda: re.search('intentresolver|ResolverActivity|ChooserActivity', foco()), 12), foco()); foto('04-compartilhar'); voltar(); voltar()
+    n = itens('notes')[0]; ir('NOTAS|'); espera('Notas'); emu('tocar', n['title'], '--segurar'); tocar('Compartilhar'); ok('abre a escolha do Android com a nota', ate(lambda: re.search('intentresolver|ResolverActivity|ChooserActivity', foco()), 12), foco()); foto('04-compartilhar'); voltar(); voltar()
 @bloco
 def copia_num_arquivo():
-    adb('shell', 'rm -f /sdcard/Download/minha-vida-*'); ir('AJUSTES|'); emu('rolar', 'baixo'); tocar('Salvar uma cópia'); ok('abre o lugar para salvar', ate(lambda: 'documentsui' in foco(), 12), foco()); time.sleep(1.5); emu('tocar', 'SAVE') if tem('SAVE') else tocar('Save')
+    adb('shell', 'rm -f /sdcard/Download/minha-vida-*'); ir('AJUSTES|'); emu('rolar', 'baixo'); tocar('Salvar uma cópia'); ok('abre o lugar para salvar', ate(lambda: 'documentsui' in foco(), 12), foco()); ate(lambda: re.search('(?i)\\bsave\\b', ver()), 6); quieta(); emu('tocar', 'SAVE') if tem('SAVE') else tocar('Save')
     a = ate(lambda: adb('shell', 'cat /sdcard/Download/minha-vida-*.json 2>/dev/null').strip(), 12); ok('o arquivo tem os dados', a and len(json.loads(a)['tasks']['items'] if isinstance(json.loads(a)['tasks'], dict) else json.loads(a)['tasks']) == len(itens('tasks'))); adb('shell', 'rm -f /sdcard/Download/minha-vida-*')
 @bloco
 def anexar():
-    adb('shell', "echo 'linha do arquivo' > /sdcard/Download/prova-anexo.txt"); ir('RAMI|'); tocar('Anexar'); foto('05-mais'); tocar('Arquivo'); ok('abre os arquivos do Android', ate(lambda: 'documentsui' in foco(), 12), foco()); espera('prova-anexo.txt', 8) or (tocar('Show roots'), tocar('Downloads')); tocar('prova-anexo.txt'); ok('o anexo entra na barra', espera('prova-anexo', 10)); foto('06-anexo')
+    adb('shell', "echo 'linha do arquivo' > /sdcard/Download/prova-anexo.txt"); ir('RAMI|'); tocar('Anexar'); foto('05-mais'); tocar('Arquivo'); ok('abre os arquivos do Android', ate(lambda: 'documentsui' in foco(), 12), foco()); escolher('prova-anexo.txt'); ok('o anexo entra na barra', espera('prova-anexo', 10)); foto('06-anexo')
     tocar('Fale com a Rami'); escrever('veja o anexo'); tocar('Enviar mensagem'); ok('o Hermes recebe com o anexo', ate(lambda: any('veja o anexo' in str(r['input']).lower() and '[[arquivo:' in r['input'] for r in hermes()), 12), hermes()[-1:]); fechar_teclado(); adb('shell', 'rm /sdcard/Download/prova-anexo.txt')
 @bloco
 def microfone():
-    adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); time.sleep(1); reabrir(); ir('RAMI|'); tocar('Gravar áudio'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); foto('07-permissao'); tocar('While using the app'); time.sleep(1.5)
+    adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|'); tocar('Gravar áudio'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); foto('07-permissao'); tocar('While using the app'); ate(aberto, 5); quieta(500)
     tem('Gravar áudio') and tocar('Gravar áudio'); ok('grava', espera('Cancelar', 8)); foto('08-gravando'); tocar('Cancelar'); ok('cancelar volta ao campo', espera('Gravar áudio', 8))
+def deitado(): return re.search(r'mCurrentRotation=(ROTATION_90|1)|mRotation=1\b|mDisplayRotation=ROTATION_90', adb('shell', 'dumpsys', 'window', 'displays'))
 @bloco
 def girar_e_sair_da_memoria():
-    ir('HABITOS|'); adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); time.sleep(2.5); ok('deitado continua em Hábitos', tem('Hábitos')); foto('09-deitado'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '0'); time.sleep(2); ok('em pé de novo', tem('Hábitos'))
-    casa(); time.sleep(1); adb('shell', 'am', 'kill', PACOTE); ok('saiu da memória', ate(lambda: not adb('shell', 'pidof', PACOTE).strip(), 10)); reabrir(); ok('volta onde estava', espera('Hábitos', 10) and tem('Marcar') or tem('Desmarcar')); foto('10-de-volta')
+    ir('HABITOS|'); adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); ok('girou', ate(deitado, 5)); quieta(500); ok('deitado continua em Hábitos', espera('Hábitos', 4)); foto('09-deitado'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '0'); ate(lambda: not deitado(), 5); quieta(500); ok('em pé de novo', espera('Hábitos', 4))
+    casa(); ok('saiu da memória', sair_da_memoria()); reabrir(); ok('volta onde estava', espera('Hábitos', 10) and tem('Marcar') or tem('Desmarcar')); foto('10-de-volta')
 @bloco
 def enviar_com_o_app_fechado():
-    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); teste('cair?ms=9000'); t = time.time(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); casa(); time.sleep(1.5); adb('shell', 'am', 'kill', PACOTE); time.sleep(max(0, 10 - (time.time() - t)))
+    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); cair(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); casa(); tentou(); ok('saiu da memória', sair_da_memoria()); levantar()
     ok('sobe sozinha, sem abrir o app', ate(lambda: any(x['title'] == 'Enviada com o app fechado' for x in itens('tasks')), 160))
 fim()

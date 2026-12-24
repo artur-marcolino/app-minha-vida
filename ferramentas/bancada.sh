@@ -6,7 +6,8 @@
 #   ferramentas/bancada.sh rapido [--de-novo]    a cada função: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), aproveitando o que o Gradle guardou; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
 #   ferramentas/bancada.sh curta [base]          a passada curta: os roteiros que ferramentas/roteiros/mapa.txt pede para o que mudou desde a base (padrão: o último commit)
-#   ferramentas/bancada.sh completo              antes de publicar: o rapido, o servidor, os roteiros do emulador com o APK encolhido e a prova no Linux
+#   ferramentas/bancada.sh completo [--do-zero]  uma vez por entrega: o rapido, o servidor, os roteiros do emulador com o APK encolhido e, ao mesmo tempo, o Linux
+#                                                estação que já passou com exatamente os mesmos arquivos (código, roteiro e peças) não roda de novo; --do-zero roda tudo
 # rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
 # O Windows não roda aqui: ferramentas/enviar.sh (docs/nativo/WINDOWS.md).
 # Dentro de "usar", trabalhe em um script só (abrir, tocar, ver, foto) e termine: os outros estão esperando. Limite: 10 min.
@@ -43,10 +44,20 @@ rapido() { # os argumentos extras vão para o Gradle
 RESUMO=(); RUIM=0
 MODO=completo
 estacao() { # nome comando...
-  local n="$1" t0 t1 r; shift; echo "== $n"; t0=$(agora); "$@"; r=$?; t1=$(agora); anotar "$MODO" "$n" "$t0" "$t1" 0 $r
-  RESUMO+=("$([ $r = 0 ] && echo 'passou ' || echo 'FALHOU ') $(printf '%4.0f s' "$(echo "$t1 - $t0" | bc)")  $n"); [ $r = 0 ] || RUIM=1; return $r
+  local n="$1" t0 t1 r l; shift; echo "== $n"; t0=$(agora); "$@"; r=$?; t1=$(agora); anotar "$MODO" "$n" "$t0" "$t1" 0 $r
+  l="$([ $r = 0 ] && echo 'passou ' || echo 'FALHOU ') $(printf '%4.0f s' "$(echo "$t1 - $t0" | bc)")  $n"; if [ -n "${PLACAR:-}" ]; then echo "$l" >>"$PLACAR"; else RESUMO+=("$l"); [ $r = 0 ] || RUIM=1; fi; return $r
 }
 servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs && TZ=UTC npm test 2>&1 | grep -E '^not ok|^✖|^ℹ (pass|fail)' ; return "${PIPESTATUS[0]}"; }
+# O que uma estação usa, em um número só: mudou qualquer byte, ela roda de novo. Caminhos demais só custam tempo; de menos, escondem defeito: na dúvida, ponha.
+CODIGO=(android ':!android/*/src/test' ':!android/fotos' public/zzz servidor src package-lock.json ferramentas/servidor-teste.mjs ferramentas/hermes-falso.mjs ferramentas/bancada.sh)
+digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] && sha256sum "$f"; done | sha256sum | cut -c1-24); }
+PROVAS="$FILAS/provas.txt"; DO_ZERO=''
+provar() { # nome, comando, --, o que esta estação usa além do código
+  local n="$1" d r cmd=() quando; shift; while [ "$1" != -- ]; do cmd+=("$1"); shift; done; shift; d=$(digital "$@")
+  quando=$(awk -v d="$d" -v n="$n" -v desde="$(($(date +%s) - 43200))" -F'\t' '$1 == d && $2 == n && $3 > desde { q = $4 } END { print q }' "$PROVAS" 2>/dev/null)
+  if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== $n: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  $n (às $quando, mesmos arquivos)" >>"$PLACAR"; return 0; fi
+  estacao "$n" "${cmd[@]}"; r=$?; [ $r = 0 ] && printf '%s\t%s\t%s\t%s\n' "$d" "$n" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; return $r
+}
 emulador_novo() { local a="$ANDROID_HOME/platform-tools/adb"; ( flock 8; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2 ) 8>"$FILAS/emulador"; } # depois de horas ligado ele cai no meio
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
@@ -61,14 +72,18 @@ curta)
   anotar curta TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "curta: $([ $RUIM = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s"; exit $RUIM ;;
 completo)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
-  MODO=completo; echo '== rapido'; if rapido --de-novo; then RESUMO+=("passou          rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; fi
+  [ "${2:-}" = --do-zero ] && DO_ZERO=1; MODO=completo; PLACAR=$(mktemp); export PLACAR
+  echo '== rapido'; if rapido --de-novo; then echo 'passou          rapido' >>"$PLACAR"; else echo "FALHOU          rapido: $FALHOU" >>"$PLACAR"; fi
   estacao servidor servidor
   if estacao 'APK encolhido e programa do Linux' "$0" compilar :app:assembleProva :desktop:createDistributable; then
-    export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"; emulador_novo
-    for r in "$AQUI"/ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais) continue ;; esac; estacao "emulador: $n" "$0" usar python3 "$r"; done
-    for r in "$AQUI"/ferramentas/roteiros/*.pc.sh; do estacao "Linux: $(basename "$r" .pc.sh)" timeout 400 "$AQUI/ferramentas/tela-pc.sh" "$r"; done
-    for r in "$AQUI"/ferramentas/roteiros/*.gnome.sh; do estacao "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r"; done
+    export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"
+    ( for r in ferramentas/roteiros/*.pc.sh; do provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
+      for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!
+    emulador_novo
+    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais) continue ;; esac; provar "emulador: $n" "$0" usar python3 "$r" -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py "$r"; done
+    wait $linux; cat "$PLACAR.linux"
   fi
+  mapfile -t RESUMO <"$PLACAR"; grep -q '^FALHOU' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"
   anotar completo TOTAL "$T0" "$(agora)" 0 $RUIM
   echo; printf '%s\n' "${RESUMO[@]}"; echo "completo: $([ $RUIM = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo ' COM MUDANÇAS FORA DO COMMIT')"; exit $RUIM ;;
 compilar)

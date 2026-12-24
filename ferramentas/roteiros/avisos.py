@@ -22,10 +22,10 @@ def respondido_em_outro_aparelho():
 def tocar_com_o_app_em_outro_lugar():
     """O toque leva à conversa certa de onde quer que o app esteja: noutra área, noutra conversa ou fora da memória."""
     for onde in ('noutra área', 'fora da memória'):
-        limpar(); sossegado(); reabrir(); ir('RAMI|'); mandar('trabalho de contas'); time.sleep(3)
+        limpar(); sossegado(); reabrir(); ir('RAMI|'); mandar('trabalho de contas')
         if onde == 'noutra área': ir('HABITOS|'); ok('está em Hábitos', espera('Hábitos') and not tem('Fale com a Rami')) # antes de a mensagem chegar: com a conversa à vista ela nem vira aviso
         casa(); ok(f'{onde}: a mensagem chega', ate(lambda: aviso('Terminou o'), 60), avisos())
-        if onde == 'fora da memória': adb('shell', 'am', 'kill', PACOTE); ate(lambda: not adb('shell', 'pidof', PACOTE).strip(), 8)
+        if onde == 'fora da memória': ok('saiu da memória', sair_da_memoria())
         cortina(); tocar('Terminou o'); ok(f'{onde}: tocar abre a conversa', espera('Fale com a Rami', 12) and espera('Terminou o', 10)); cortina(False)
 @bloco
 def dois_pedidos_ao_mesmo_tempo():
@@ -39,9 +39,9 @@ def vencido():
     pedir('quatro'); teste('avisos?v=0'); outro_aparelho(False); n = decisoes(); apertar('Aprovar', de='Quatro'); ok('diz que já não vale', ate(lambda: aviso('já expirou ou já foi respondido'), 12), avisos()); ok('e não aprova nada', decisoes() == n); foto('03-vencido'); teste('avisos?v=1'); emu('tocar', 'Clear all', quieto=True); cortina(False)
 @bloco
 def sem_rede():
-    pedir('cinco'); n = decisoes(); p = botao('Aprovar', 'Cinco'); t = time.time(); teste('cair?ms=20000') # tirar o "adb reverse" não basta: a conexão já aberta continua valendo
+    pedir('cinco'); n = decisoes(); p = botao('Aprovar', 'Cinco'); cair() # tirar o "adb reverse" não basta: a conexão já aberta continua valendo
     if isinstance(p, tuple): adb('shell', 'input', 'tap', str(p[0]), str(p[1]))
     ok('diz que não foi enviado', ate(lambda: aviso('Não foi enviado') or aviso('Não consegui confirmar') or aviso('não confirmou'), 15), avisos())
-    time.sleep(max(0, 21 - (time.time() - t))); ok('e nada foi aprovado', decisoes() == n)
+    ok('e nada foi aprovado', decisoes() == n); levantar()
     cortina(); apertar('Aprovar', de='Cinco'); ok('com a rede de volta, o mesmo botão funciona', ate(lambda: decisoes()[len(n):] == ['once'], 15), decisoes()); cortina(False)
 fim()

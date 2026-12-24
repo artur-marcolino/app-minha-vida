@@ -2,9 +2,9 @@
 from comum import *
 def pref(): return http('GET', '/api/hermes/preferencias')['preferencias']
 def falar(t):
-    n = len(hermes()); tocar('Fale com a Rami'); escrever(t); tocar('Enviar mensagem'); ate(lambda: len(hermes()) > n); fechar_teclado(); time.sleep(2); return hermes()[-1]
-def outra_vez(): voltar(); tocar('Hoje'); tocar('Rami'); time.sleep(2.5)
-def medida(larg, letra): adb('shell', 'wm', 'density', str(1080 * 160 // larg) if larg else 'reset'); adb('shell', 'settings', 'put', 'system', 'font_scale', letra); time.sleep(3)
+    n = len(hermes()); tocar('Fale com a Rami'); escrever(t); tocar('Enviar mensagem'); ate(lambda: len(hermes()) > n); fechar_teclado(); sossegado(); return hermes()[-1]
+def outra_vez(): voltar(); tocar('Hoje'); tocar('Rami'); quieta()
+def medida(larg, letra): adb('shell', 'wm', 'density', str(1080 * 160 // larg) if larg else 'reset'); adb('shell', 'settings', 'put', 'system', 'font_scale', letra); time.sleep(.5); quieta(500)
 
 @bloco
 def mostrador():

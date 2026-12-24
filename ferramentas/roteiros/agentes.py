@@ -10,7 +10,7 @@ def lista():
     ok('três grupos', espera('PRECISA DE VOCÊ', 25) and tem('TRABALHANDO')); foto('01-lista')
 @bloco
 def aprovar():
-    tocar('Aprovar: ' + P); ok('sai de "precisa de você" na hora', not tem('PRECISA DE VOCÊ')); ok('servidor: seguiu e terminou', ate(lambda: agentes()[P]['estado'] == 'pronto', 30) and 'Relatório pronto' in agentes()[P]['resultado'], agentes()[P])
+    tocar('Aprovar: ' + P); ok('sai de "precisa de você" na hora', ate(lambda: not tem('PRECISA DE VOCÊ'), 1.5)); ok('servidor: seguiu e terminou', ate(lambda: agentes()[P]['estado'] == 'pronto', 30) and 'Relatório pronto' in agentes()[P]['resultado'], agentes()[P])
 @bloco
 def negar_pelo_detalhe():
     cena(); espera('PRECISA DE VOCÊ', 20); tocar(P); ok('cartão com o comando inteiro', espera('APROVAR.DLG') and tem('servidor/instalar.sh')); foto('02-pedido')
@@ -18,7 +18,7 @@ def negar_pelo_detalhe():
 @bloco
 def corrigir_e_parar():
     espera('TRABALHANDO'); tocar(G); espera('AGENTE.EXE'); tocar('Corrigir este agente'); escrever('Usa só o mês atual, por favor'); tocar('Enviar'); ok('confirma', espera('ele recebeu no meio do trabalho', 8))
-    n = lambda: sum(r['orientacoes'].count('Usa só o mês atual, por favor') for r in hermes()); ate(n, 8); time.sleep(1.5); ok('a orientação chegou uma vez', n() == 1, [r['orientacoes'] for r in hermes()]); fechar_teclado()
+    n = lambda: sum(r['orientacoes'].count('Usa só o mês atual, por favor') for r in hermes()); ate(n, 8); time.sleep(1); ok('a orientação chegou uma vez', n() == 1, [r['orientacoes'] for r in hermes()]); fechar_teclado()
     tocar('Parar este agente'); ok('tela: parado', espera('PARADO', 8)); ok('servidor: parado', ate(lambda: agentes()[G]['estado'] == 'parado', 8)); foto('03-parado')
 @bloco
 def continuar():

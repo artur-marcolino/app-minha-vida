@@ -46,7 +46,7 @@ export async function ligar() {
 
   async function diz(run, texto, ritmo = 35, tamanho = 12) {
     const t = (run.falou ? '\n\n' : '') + texto;
-    for (let i = 0; i < t.length; i += tamanho) { vivo(run); evento(run, 'message.delta', { delta: t.slice(i, i + tamanho) }); await dorme(ritmo); }
+    for (let i = 0; i < t.length; i += tamanho) { vivo(run); evento(run, 'message.delta', { delta: t.slice(i, i + tamanho) }); await dorme(run.pressa ? 15 : ritmo); }
     run.falou = true; run.saida = texto;
   }
   // um passo: raciocínio, fala e ferramentas, gravados no histórico como o Hermes grava
@@ -103,7 +103,7 @@ export async function ligar() {
     if (agente) {
       const passos = ['Juntar os dados', 'Escrever o relatório', 'Conferir'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' }));
       if (/aprov/.test(t) && !(UNA ? await aprovar(run, '<terminal> (plugin approval rule)', 'Publicar\nservidor/instalar.sh') : await aprovar(run, 'rm -rf ~/relatorio-antigo', 'Apagar a versão antiga'))) return passo(run, { fala: 'Parei porque você negou.' });
-      for (let i = 0; i < passos.length; i++) await passo(run, { fala: i ? '' : 'Vou juntar os dados e escrever.', usa: [{ nome: 'todo_list', args: { todos: lista(i) }, ms: 60, saida: { todos: lista(i) } }, { nome: 'terminal', args: { command: `python3 passo${i + 1}.py` }, ms: 3000 }] });
+      for (let i = 0; i < passos.length; i++) await passo(run, { fala: i ? '' : 'Vou juntar os dados e escrever.', usa: [{ nome: 'todo_list', args: { todos: lista(i) }, ms: 60, saida: { todos: lista(i) } }, { nome: 'terminal', args: { command: `python3 passo${i + 1}.py` }, ms: 1200 }] });
       return passo(run, { fala: 'Relatório pronto em `~/relatorio.md`.\n\n- 3 seções\n- conferido' });
     }
     if (quem === 'rami' && /mudo/.test(t)) return espera(run, 600_000);
@@ -289,7 +289,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */
