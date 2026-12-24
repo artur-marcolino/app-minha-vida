@@ -33,6 +33,8 @@ for _ in $(seq 60); do curl -fs -o /dev/null $B/saude && break; sleep .25; done
 export LD_LIBRARY_PATH=$HOME/Android/xvfb/usr/lib/x86_64-linux-gnu; xd() { $HOME/Android/xvfb/usr/bin/xdotool "$@"; }
 sleep 9; CK=$(curl -s -o /dev/null -D - $B/auth/dev | grep -oi 'mv_s=[^;]*'); api() { curl -s -X "$1" -H "cookie: $CK" -H "origin: $B" -H 'content-type: application/json' "$B$2" ${3:+-d "$3"}; }
 decisoes() { curl -s -XPOST $B/teste/decisoes; }
+# o GNOME tira o aviso no clique, antes de a resposta chegar ao servidor: espera chegar e mais 2 s, para ver se não vem outra
+decidiu() { for _ in $(seq 20); do [ "$(decisoes)" = "$1" ] && break; sleep .5; done; sleep 2; d=$(decisoes); [ "$d" = "$1" ] || { echo "      decisões: $d"; return 1; }; }
 nova() { C=$(api POST /api/hermes/conversas '{}' | grep -oE 'api_[A-Za-z0-9_]+' | head -1); api POST /api/hermes/conversas/$C/enviar "{\"texto\":\"$1\",\"modoDaConversa\":true}" >/dev/null; }
 outro() { python3 -I - "$B" "$CK" "$1" "$C" <<'PY'
 import json, sys, time, urllib.request
@@ -47,8 +49,8 @@ PY
 }
 W=$(xd search --name "^Minha Vida$" | tail -1); xd windowmove $W 0 0 windowsize $W 1366 780 windowfocus $W mousemove 683 724 click 1; sleep 5; foto "$F/01-aberto.png"; xd windowminimize $W; sleep 3
 nova "trabalho de gastos"; vem "Terminou o" 60; ok "a mensagem da Rami aparece no GNOME, com o texto" $?; foto "$F/02-mensagem.png"
-nova "trabalho aprovar um"; vem "Precisa do seu OK" 60; ok "o pedido aparece" $?; pedido; foto "$F/03-pedido.png"; clica Aprovar 2; some "Precisa do seu OK" 20; ok "sai depois de aprovar" $?; [ "$(decisoes)" = "once" ]; ok "toque duplo aprova uma vez" $?
-nova "trabalho aprovar dois"; vem "Precisa do seu OK" 60; pedido; clica Recusar; some "Precisa do seu OK" 20; [ "$(decisoes)" = "once deny" ]; ok "a recusa chega" $?
+nova "trabalho aprovar um"; vem "Precisa do seu OK" 60; ok "o pedido aparece" $?; pedido; foto "$F/03-pedido.png"; clica Aprovar 2; some "Precisa do seu OK" 20; ok "sai depois de aprovar" $?; decidiu "once"; ok "toque duplo aprova uma vez" $?
+nova "trabalho aprovar dois"; vem "Precisa do seu OK" 60; pedido; clica Recusar; some "Precisa do seu OK" 20; decidiu "once deny"; ok "a recusa chega" $?
 nova "trabalho aprovar tres"; vem "Precisa do seu OK" 60; outro once; some "Precisa do seu OK" 20; ok "respondido em outro aparelho: sai sozinho" $?
 # o app também descobre sozinho, de 8 em 8 s: se o aviso saiu antes do clique, faz outro pedido
 for t in quatro cinco seis; do nova "trabalho aprovar $t"; vem "Precisa do seu OK" 60; pedido; outro deny; sleep .6; n=$(decisoes); clica Aprovar && break; done
