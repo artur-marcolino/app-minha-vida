@@ -82,7 +82,7 @@ A v1 em artifact ainda existe no claude.ai da conta do dono, mas não é mais at
 
 - **Importação `.apkg` do Anki:** não suportada (só `.txt` exportado e CSV).
 - **Ajuste do FSRS:** precisa de 300 revisões completas a partir de 2026-12-06. Vale avisar o dono quando o botão liberar.
-- **Testes:** `npm test` roda os testes de unidade (`tools/test/`, com `node:test`, sem dependências) e entra no `npm run deploy` e no GitHub Actions (`.github/workflows/verificar.yml`). Os roteiros com navegador ficam em `tools/dev/`.
+- **Testes:** `npm test` roda os testes de unidade (`tools/test/`, com `node:test`, sem dependências) e entra na instalação (`servidor/instalar.sh`) e no GitHub Actions (`.github/workflows/verificar.yml`). Os roteiros com navegador ficam em `tools/dev/`.
 - **App do Google não verificado:** a tela de aviso aparece no login. Verificar exige a revisão do Google por causa do escopo da agenda.
 - **Regras pessoais no código:** `pIncome` (salário e bônus da XP) é específico do dono. Se o app for usado por outra pessoa, isso deve virar configuração.
 - **Conflito no mesmo campo:** se o mesmo campo do mesmo item for editado em dois aparelhos offline, vale o do aparelho que sincronizar por último.

@@ -33,7 +33,7 @@
   1. Revisar as mudanças na branch `zzz-hub` e fazer merge na `main`.
   2. Conferir se `HOYOLAB_LTUID`, `HOYOLAB_LTOKEN` e `ZZZ_UID` estão configurados na Cloudflare (`npx wrangler secret list`).
   3. Subir a versão do service worker em `public/sw.js` (`const V = 'mv-v13'` → `'mv-v14'`).
-  4. Rodar `npm run deploy` e enviar a `main` ao GitHub (`git push`).
+  4. Publicar com `servidor/instalar.sh` (o `npm run deploy` está desligado) e enviar a `main` ao GitHub (`git push`).
 
 ## Sincronização ampliada (mv-v16, 2026-12-07)
 

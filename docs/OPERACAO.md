@@ -130,46 +130,22 @@ Get-NetTCPConnection -LocalPort 8787 -ErrorAction SilentlyContinue | ForEach-Obj
 
 ## Publicar
 
+> **Servidor antigo.** Desde 23/12/2026 o servidor, o banco e os arquivos ficam no notebook, e publicar é com `servidor/instalar.sh`, no ramo `nativo` (guia: `docs/nativo/OPERACAO.md`). O `npm run deploy` está desligado, e `npx wrangler deploy`, `npx wrangler rollback` ou migração com `--remote` na raiz mexeriam no servidor antigo e no banco congelado: não rode.
+
 **Checklist:**
 
 1. As mudanças estão em `src/client/`, `src/shared/` e/ou `src/*.js`, e não em `dist/`.
 2. Suba a versão do service worker em `public/sw.js`: `const V = 'mv-v20'` → `'mv-v21'`.
-3. Se houver migração nova em `migrations/` (ex.: `0003_tabelas_itens.sql`), aplique antes ou logo após na nuvem:
-   ```powershell
-   npx wrangler d1 migrations apply minha-vida --remote
-   ```
-4. Publique (o comando faz `vite build` + `check` com TypeScript + `npm test` + `wrangler deploy`):
-
-```powershell
-npm run deploy
-```
-
+3. Faça o commit e rode `servidor/instalar.sh`: ele testa, instala, confere a versão que respondeu e volta sozinho se algo falhar.
 4. Confira no ar:
    - abra https://minha-vida.minha-vida-app.workers.dev;
    - na primeira visita depois da publicação, o service worker novo entra e o app atualiza na próxima abertura.
 5. Se mudou o esquema do banco:
    - crie `migrations/000N_nome.sql`;
-   - teste com `--local`;
-   - aplique na nuvem:
+   - teste numa cópia; no notebook, o servidor aplica a migração ao iniciar.
+6. Envie o ramo ao GitHub.
 
-```powershell
-npx wrangler d1 migrations apply minha-vida --remote
-```
-
-6. Faça o commit e o push no GitHub.
-
-**Voltar uma versão:**
-- Pelo Cloudflare: liste as versões e volte para a anterior, que é instantâneo. Depois volte o código no git e publique de novo para os dois ficarem iguais.
-
-```powershell
-npx wrangler deployments list
-```
-
-```powershell
-npx wrangler rollback
-```
-
-- **O D1 não volta junto.** Se a versão nova gravou dados num formato novo, confira antes de voltar.
+**Voltar uma versão:** está em `docs/nativo/OPERACAO.md`. O banco não volta junto: se a versão nova gravou dados num formato novo, confira antes.
 
 ## Testes
 
@@ -185,7 +161,7 @@ npm run check
 
 O `check` confere `dist/index.html` (sem `<script>`/`<style>` inline), os arquivos em `dist/assets/` (sintaxe e sem `on*=`), `sw.js`, `src/*.js`, ausência de `U+FFFD` e os tipos em TypeScript estrito (`tsc --noEmit`).
 
-### Testes de unidade (sempre; entram no deploy)
+### Testes de unidade (sempre; entram na instalação)
 
 ```powershell
 npm test
@@ -202,7 +178,7 @@ Ficam em `tools/test/` e usam o `node:test` do próprio Node, sem dependências:
 - `store.test.mjs`: persistência D1 com SQLite real (`node:sqlite`) e migrações `0001..0003` (migração transparente de blobs legados, diff incremental, conflito OCC 409, envio >2 MB e fallback);
 - `fsrs.test.mjs`: gradiente analítico (`fGrad`) conferido por diferenças finitas nos 19 pesos, `pSplit` e otimização Adam (`fOptSync`).
 
-O `npm run deploy` roda build, check (incluindo `tsc --noEmit`) e esses testes antes de publicar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`, Node 24) roda o mesmo a cada push.
+O `servidor/instalar.sh` roda os testes antes de instalar; se algum falhar, nada vai para o ar. O GitHub Actions (`.github/workflows/verificar.yml`, Node 24) roda o mesmo a cada push.
 
 ### Ponta a ponta com navegador (Estudos)
 
@@ -278,7 +254,7 @@ A cada nova versão (~6 semanas) ou virada de fase de banner (~3 semanas), siga 
    npm run build
    npm run check
    ```
-   - Suba `const V = 'mv-vN'` em `public/sw.js` e rode `npm run deploy`.
+   - Suba `const V = 'mv-vN'` em `public/sw.js` e publique com `servidor/instalar.sh` (seção Publicar).
 
 ### Se a sincronização da HoYoLAB parar
 - **Cookie expirado (`-100` / `10001`):** copie `ltuid_v2` e `ltoken_v2` atualizados em `hoyolab.com` e atualize os secrets com `npx wrangler secret put HOYOLAB_LTOKEN` (e `.dev.vars` local).
@@ -389,7 +365,7 @@ npx wrangler d1 migrations apply minha-vida --remote
    4. Crie um cliente OAuth "Aplicativo da Web" com o URI `https://<seu-worker>.workers.dev/auth/callback`.
    5. Publique a tela de consentimento ("Em produção") para o refresh token não expirar em 7 dias.
 4. **Secrets:** `npx wrangler secret put` para `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e, se houver banco, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` e `HOOK_SECRET`.
-5. **Publicar:** `npm run deploy`.
+5. **Publicar:** só numa conta Cloudflare nova e vazia, `npm run build` e depois `npx wrangler deploy`. Na conta do dono, nunca: poria o servidor antigo no lugar do atual.
 6. **Primeiro login:** abra o endereço e entre com o Google. Essa conta vira a dona.
 7. **Dados:** restaure um backup JSON pelo app ("Backup dos dados" → Restaurar). Se houver um `.sql` do `d1 export`, importe com `wrangler d1 execute minha-vida --remote --file backup.sql` num banco vazio.
 8. **Pluggy** (opcional): cadastre os 3 webhooks no dashboard apontando para `/hooks/pluggy/<HOOK_SECRET>`.
