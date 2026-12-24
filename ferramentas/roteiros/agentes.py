@@ -18,7 +18,7 @@ def negar_pelo_detalhe():
 @bloco
 def corrigir_e_parar():
     espera('TRABALHANDO'); tocar(G); espera('AGENTE.EXE'); tocar('Corrigir este agente'); escrever('Usa só o mês atual, por favor'); tocar('Enviar'); ok('confirma', espera('ele recebeu no meio do trabalho', 8))
-    ok('a orientação chegou uma vez', sum(r['orientacoes'].count('Usa só o mês atual, por favor') for r in hermes()) == 1); fechar_teclado()
+    n = lambda: sum(r['orientacoes'].count('Usa só o mês atual, por favor') for r in hermes()); ate(n, 8); time.sleep(1.5); ok('a orientação chegou uma vez', n() == 1, [r['orientacoes'] for r in hermes()]); fechar_teclado()
     tocar('Parar este agente'); ok('tela: parado', espera('PARADO', 8)); ok('servidor: parado', ate(lambda: agentes()[G]['estado'] == 'parado', 8)); foto('03-parado')
 @bloco
 def continuar():
