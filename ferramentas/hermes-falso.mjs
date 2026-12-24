@@ -201,7 +201,7 @@ export async function ligar() {
     }
     if (p === '/v1/runs' && m === 'POST') {
       if (!S.has(b.session_id)) S.set(b.session_id, []);
-      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], saida: '' };
+      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
@@ -223,7 +223,7 @@ export async function ligar() {
       return;
     }
     if (x[2] === 'stop') { if (run.status === 'queued') { run.status = 'cancelled'; evento(run, 'run.cancelled'); } else run.parar = true; return json({ ok: true }); }
-    if (x[2] === 'steer') { if (run.status !== 'running') return json({ error: { code: 'not_running' } }, 409); run.orientacoes.push(String(b.input)); return json({ ok: true }); }
+    if (x[2] === 'steer') { if (run.status !== 'running') return json({ error: { code: 'not_running' } }, 409); run.orientacoes.push(String(b.input)); run.recebidas.push(String(b.input)); return json({ ok: true }); }
     if (x[2] === 'approval') {
       if (Object.keys(b).sort().join() !== 'choice,execution_generation,request_id') return json({ error: { code: 'invalid_params' } }, 400);
       if (!run.pendente || run.pendente.prompt_id !== b.request_id || b.execution_generation !== 3) return json({ error: { code: 'not_pending' } }, 409);
@@ -289,7 +289,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */
