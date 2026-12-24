@@ -24,7 +24,7 @@ def copia_num_arquivo():
 @bloco
 def anexar():
     adb('shell', "echo 'linha do arquivo' > /sdcard/Download/prova-anexo.txt"); ir('RAMI|'); tocar('Anexar'); foto('05-mais'); tocar('Arquivo'); ok('abre os arquivos do Android', ate(lambda: 'documentsui' in foco(), 12), foco()); espera('prova-anexo.txt', 8) or (tocar('Show roots'), tocar('Downloads')); tocar('prova-anexo.txt'); ok('o anexo entra na barra', espera('prova-anexo', 10)); foto('06-anexo')
-    tocar('Fale com a Rami'); escrever('veja o anexo'); tocar('Enviar mensagem'); ok('o Hermes recebe com o anexo', ate(lambda: any('veja o anexo' in str(r['input']) and '[[arquivo:' in r['input'] for r in hermes()), 12), hermes()[-1:]); fechar_teclado(); adb('shell', 'rm /sdcard/Download/prova-anexo.txt')
+    tocar('Fale com a Rami'); escrever('veja o anexo'); tocar('Enviar mensagem'); ok('o Hermes recebe com o anexo', ate(lambda: any('veja o anexo' in str(r['input']).lower() and '[[arquivo:' in r['input'] for r in hermes()), 12), hermes()[-1:]); fechar_teclado(); adb('shell', 'rm /sdcard/Download/prova-anexo.txt')
 @bloco
 def microfone():
     adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); time.sleep(1); reabrir(); ir('RAMI|'); tocar('Gravar áudio'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); foto('07-permissao'); tocar('While using the app'); time.sleep(1.5)

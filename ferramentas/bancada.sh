@@ -64,7 +64,7 @@ completo)
   estacao servidor servidor
   if estacao 'APK encolhido e programa do Linux' "$0" compilar :app:assembleProva :desktop:createDistributable; then
     export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"; emulador_novo
-    for r in "$AQUI"/ferramentas/roteiros/*.py; do n=$(basename "$r" .py); [ "$n" = comum ] || estacao "emulador: $n" "$0" usar python3 "$r"; done
+    for r in "$AQUI"/ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais) continue ;; esac; estacao "emulador: $n" "$0" usar python3 "$r"; done
     for r in "$AQUI"/ferramentas/roteiros/*.pc.sh; do estacao "Linux: $(basename "$r" .pc.sh)" timeout 400 "$AQUI/ferramentas/tela-pc.sh" "$r"; done
     estacao 'Linux: avisos no GNOME' timeout 500 "$AQUI/ferramentas/roteiros/avisos.gnome.sh"
   fi
