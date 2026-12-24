@@ -67,7 +67,7 @@ completo)
     export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"; emulador_novo
     for r in "$AQUI"/ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais) continue ;; esac; estacao "emulador: $n" "$0" usar python3 "$r"; done
     for r in "$AQUI"/ferramentas/roteiros/*.pc.sh; do estacao "Linux: $(basename "$r" .pc.sh)" timeout 400 "$AQUI/ferramentas/tela-pc.sh" "$r"; done
-    estacao 'Linux: avisos no GNOME' timeout 500 "$AQUI/ferramentas/roteiros/avisos.gnome.sh"
+    for r in "$AQUI"/ferramentas/roteiros/*.gnome.sh; do estacao "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r"; done
   fi
   anotar completo TOTAL "$T0" "$(agora)" 0 $RUIM
   echo; printf '%s\n' "${RESUMO[@]}"; echo "completo: $([ $RUIM = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo ' COM MUDANÇAS FORA DO COMMIT')"; exit $RUIM ;;
