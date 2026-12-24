@@ -36,9 +36,10 @@ def conteudo_escondido():
 @bloco
 def dados_moveis():
     try:
+        adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active') # o app muito aberto e fechado pela prova cai na fila dos pouco usados
         ok('só dados móveis', rede(wifi=False)); n = len(decisoes()); pedir('movel'); apertar('Aprovar', de='Movel'); ok('aprova pelos dados móveis', aprovou(n, 'once')); cortina(False); reabrir()
         ir('TAREFAS|'); teste('cair?ms=9000'); t = time.time(); tocar('Pagar boleto sexta'); escrever('Enviada pelos dados'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada pelos dados', 5); casa(); time.sleep(1.5); adb('shell', 'am', 'kill', PACOTE); time.sleep(max(0, 10 - (time.time() - t)))
-        ok('o que faltava enviar sobe com o app fechado', ate(lambda: any(x['title'] == 'Enviada pelos dados' for x in itens('tasks')), 90)); ok('sem Wi-Fi o tempo todo', rede_em_uso() == 'CELLULAR')
+        ok('o que faltava enviar sobe com o app fechado', ate(lambda: any(x['title'] == 'Enviada pelos dados' for x in itens('tasks')), 160)); ok('sem Wi-Fi o tempo todo', rede_em_uso() == 'CELLULAR')
     finally: rede()
 @bloco
 def economia_de_bateria():

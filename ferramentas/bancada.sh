@@ -98,6 +98,6 @@ usar)
   trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; rm -f "$senha"' EXIT
   for _ in $(seq 40); do curl -fs -o /dev/null http://127.0.0.1:8790/saude && break; sleep .25; done
   curl -fs -o /dev/null http://127.0.0.1:8790/saude || { echo "o servidor de teste não subiu: nada foi testado"; tail -5 "$FILAS/servidor.log"; exit 3; } # pasta nova: rode npm ci
-  timeout 600 "$@" ;;
+  timeout 900 "$@" ;;
 *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

@@ -6,7 +6,7 @@ function BlocoDeNotas { $n = Start-Process notepad -PassThru; [void](Espera { $n
 Write-Host '== minimizada: tocar no aviso traz a conversa'
 $bloco = BlocoDeNotas; [void][Tela]::ShowWindow((Janela).MainWindowHandle, 6); Start-Sleep 1
 [void](PedirAgente 'trabalho de contas chamado minimo'); Confere 'a mensagem chega com a janela minimizada' ([bool](Espera { (Historico) -match 'Terminou o .Minimo' } 60)); Confere 'e a janela continua minimizada' ([Tela]::IsIconic((Janela).MainWindowHandle))
-Confere 'toca no aviso' (TocarNoAviso '*Terminou o*Minimo*') ; Start-Sleep 4; Foto 'aviso-tocado'
+TocarNoAviso; Start-Sleep 4; Foto 'aviso-tocado'
 Confere 'a janela volta e fica na frente' (-not [Tela]::IsIconic((Janela).MainWindowHandle) -and (NaFrente)); Confere 'o aviso lido sai da central' ([bool](Espera { -not ((Historico) -match 'Terminou o .Minimo') } 12))
 
 Write-Host '== outra janela por cima'

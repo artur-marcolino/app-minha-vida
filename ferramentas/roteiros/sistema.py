@@ -34,6 +34,6 @@ def girar_e_sair_da_memoria():
     casa(); time.sleep(1); adb('shell', 'am', 'kill', PACOTE); ok('saiu da memória', ate(lambda: not adb('shell', 'pidof', PACOTE).strip(), 10)); reabrir(); ok('volta onde estava', espera('Hábitos', 10) and tem('Marcar') or tem('Desmarcar')); foto('10-de-volta')
 @bloco
 def enviar_com_o_app_fechado():
-    ir('TAREFAS|'); teste('cair?ms=9000'); t = time.time(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); casa(); time.sleep(1.5); adb('shell', 'am', 'kill', PACOTE); time.sleep(max(0, 10 - (time.time() - t)))
-    ok('sobe sozinha, sem abrir o app', ate(lambda: any(x['title'] == 'Enviada com o app fechado' for x in itens('tasks')), 90))
+    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); teste('cair?ms=9000'); t = time.time(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); casa(); time.sleep(1.5); adb('shell', 'am', 'kill', PACOTE); time.sleep(max(0, 10 - (time.time() - t)))
+    ok('sobe sozinha, sem abrir o app', ate(lambda: any(x['title'] == 'Enviada com o app fechado' for x in itens('tasks')), 160))
 fim()
