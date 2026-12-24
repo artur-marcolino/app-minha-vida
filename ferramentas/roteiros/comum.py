@@ -165,9 +165,11 @@ def bloco(f):
     """Uma falha num pedaço não derruba o resto do roteiro."""
     so = os.environ.get('MV_SO') # MV_SO="preparar,vencido" roda só esses pedaços
     if so and f.__name__ not in so.split(','): return f
-    t = time.time(); print('== ' + f.__name__.replace('_', ' '), flush=True)
+    t = time.time(); antes = len(ruins); print('== ' + f.__name__.replace('_', ' '), flush=True)
     try: f()
     except Exception as e: traceback.print_exc(limit=2, file=sys.stdout); ok(f'{f.__name__}: o roteiro seguiu até o fim', False, e)
+    if len(ruins) > antes: # um pedido sem resposta prenderia os pedaços seguintes, e uma falha viraria dez
+        with contextlib.suppress(Exception): teste('parar'); cortina(False)
     print(f'      {time.time() - t:.0f} s', flush=True); return f
 def fim():
     r = emu('erros', quieto=True); ok('sem quedas no app', r.returncode == 0, r.stdout[:600])

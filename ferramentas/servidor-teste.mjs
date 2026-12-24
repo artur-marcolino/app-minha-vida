@@ -101,6 +101,7 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
     else if (u.pathname === '/teste/recusados') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(String(recusados)); } // pedidos que bateram na porta desde o último cair
     else if (u.pathname === '/teste/apressar') hermesFalso.apressar(); // o que está sendo escrito agora termina logo
+    else if (u.pathname === '/teste/parar') hermesFalso.parar(); // quem ainda trabalha ou espera um OK para já
     else if (u.pathname === '/teste/ronda') await ronda(); // agora, sem esperar a próxima
     else if (u.pathname === '/teste/sossego') { // livre: ninguém trabalhando, nada na fila e nenhuma notícia por contar
       const e = { vivos: hermesFalso.estado().filter(x => !/^(completed|failed|cancelled)$/.test(x.status)).length, trabalhos: db.prepare("SELECT count(*) n FROM hermes_trabalhos WHERE estado IN ('rodando', 'fila')").get().n, noticias: Number(await noticiasAbertas(app.env)) || 0 };
