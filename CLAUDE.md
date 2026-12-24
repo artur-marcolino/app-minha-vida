@@ -8,11 +8,10 @@
 - **Autoria:** o autor dos commits é o Artur. Quando a Rami participa, ela entra como coautora, na última linha da mensagem: `Co-authored-by: Rami <372470536+rami-dan10@users.noreply.github.com>`.
 - **Onde editar:** o navegador fica em `src/client/` (24 módulos em `app/`, `api.js`, `main.js`, `styles/app.css`, `index.html`), o código compartilhado em TypeScript estrito em `src/shared/` e o Worker em `src/` (`worker.js`, `bank.js`, `zzz.js`, `store.js`, `http.js`). A pasta `dist/` é gerada pelo Vite (`npm run build`) e nunca é editada à mão.
 - **Depois de mudar:** `npm run build`, depois `npm run check` (inclui `tsc --noEmit`) e `npm test`.
-- **Publicar:**
-  1. Suba `const V = 'mv-vN'` em `public/sw.js`.
-  2. Se houver migração nova em `migrations/`, aplique no remoto com `npx wrangler d1 migrations apply minha-vida --remote`.
-  3. Rode `npm run deploy`.
-  - Publicar é uma ação externa: só com o OK do dono.
+- **Publicar:** é uma ação externa, só com o OK do dono.
+  - Desde 23/12/2026 o servidor, o banco e os arquivos ficam no notebook. Servidor e versão web saem com `servidor/instalar.sh`; os aplicativos, com `ferramentas/publicar-app.sh`. Os dois estão no ramo `nativo`, e o guia é `docs/nativo/OPERACAO.md`.
+  - Se a parte web mudou, suba antes `const V = 'mv-vN'` em `public/sw.js`.
+  - `npm run deploy` está desligado: poria o servidor antigo no ar, gravando no banco congelado. Também não rode `npx wrangler deploy` na raiz, que faz o mesmo sem a trava, nem migrações com `--remote`.
 - **Módulo de dados novo:** entra em `src/shared/mods.ts` (fonte única usada pelo app e pelo Worker).
 - **CSP estrita (`script-src 'self'`):** não use `<script>`, `<style>` nem atributos `on*=` embutidos no HTML ou nos templates; o `check.mjs` barra isso.
 - **Segredos:**

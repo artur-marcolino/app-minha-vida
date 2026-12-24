@@ -41,14 +41,12 @@ npm run dev
 
 ### Publicar
 
-1. Suba a versão em `public/sw.js` (`const V = 'mv-vN'`) e salve.
-2. Rode:
+Desde 23/12/2026 o servidor roda no notebook. No ramo `nativo`, com o OK do dono:
 
-```powershell
-npm run deploy
-```
+1. Suba a versão em `public/sw.js` (`const V = 'mv-vN'`), se a parte web mudou.
+2. Faça o commit e rode `servidor/instalar.sh`: ele testa, instala, confere a versão que respondeu e volta sozinho se algo falhar.
 
-O `npm run deploy` faz quatro coisas: gera `dist/` com o Vite, confere sintaxe/CSP/TypeScript (`npm run check`), roda os testes de unidade (`npm test`) e publica com `wrangler deploy`.
+Guia: `docs/nativo/OPERACAO.md`. O `npm run deploy` está desligado, porque poria o servidor antigo no ar.
 
 > **Regra nº 1:** edite em **`src/client/`**, **`src/shared/`** e **`src/`**. A pasta **`dist/`** é **gerada** pelo Vite (`npm run build`) e qualquer edição nela se perde.
 
