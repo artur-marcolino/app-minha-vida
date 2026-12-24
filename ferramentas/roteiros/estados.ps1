@@ -23,7 +23,7 @@ Write-Host '== fechada com um pedido na tela'
 Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Confere 'endereço de aviso com o programa fechado abre o programa' ([bool](Espera { Janela } 60)); Start-Sleep 5; Arrumar; Foto 'aberto-pelo-endereco'; Confere 'e não aprova nada' ((Decisoes) -eq $antes)
 
 Write-Host '== fechada sem conexão'
-Tecla '^4'; Start-Sleep 1; Cair 20000; Clicar 444 142; Tecla 'Guardada sem rede'; Tecla '{ENTER}'; Start-Sleep 1; Fechar; Start-Sleep 14; Cair 0
+Clicar 45 58; Tecla '^4'; Start-Sleep 1; Cair 20000; Clicar 444 142; Tecla 'Guardada sem rede'; Tecla '{ENTER}'; Start-Sleep 1; Fechar; Start-Sleep 14; Cair 0
 Confere 'não subiu enquanto estava sem rede' (-not ((Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Guardada sem rede')); Abrir; Confere 'e sobe quando o programa abre de novo' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Guardada sem rede' } 25))
 
 Write-Host '== o que fica neste usuário'

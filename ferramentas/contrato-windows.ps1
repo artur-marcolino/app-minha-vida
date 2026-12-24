@@ -11,7 +11,7 @@ $l = @(); $quais = 'ALLUSERS', 'MSIINSTALLPERUSER', 'UpgradeCode', 'ProductName'
 $props = @{}; Tabela 'SELECT Property, Value FROM Property' 2 | ForEach-Object { $k, $x = $_ -split ' \| ', 2; $props[$k] = $x }
 foreach ($k in $quais) { $l += "instalador $k = $($props[$k])" }
 $l += Tabela 'SELECT UpgradeCode, VersionMin, VersionMax, Attributes FROM Upgrade' 4 | ForEach-Object { "troca $_" } | Sort-Object
-$l += Tabela 'SELECT Directory_, Name FROM Shortcut' 2 | ForEach-Object { "atalho $_" } | Sort-Object
+$l += Tabela 'SELECT Directory_, Name FROM Shortcut' 2 | ForEach-Object { "atalho $_" -replace 'dir[0-9a-f]{32}', 'pasta do menu' -replace '\| [^|]*\|', '| ' } | Sort-Object
 $casca = New-Object -ComObject WScript.Shell
 foreach ($a in @($menu) + @($mesa)) { if ($a) { $x = $casca.CreateShortcut($a.FullName); $l += "atalho $($a.Directory.Name)\$($a.Name) abre $($x.TargetPath) $($x.Arguments)" } }
 $u = Instalado; $l += "Aplicativos instalados: $($u.DisplayName) de $($u.Publisher), em $(($u.PSParentPath -split '::')[-1])"

@@ -8,7 +8,7 @@ param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switc
 $ErrorActionPreference = 'Stop'
 if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Tela {
@@ -65,16 +65,21 @@ function Api($m, $u, $b) { $h = @{ Cookie = $script:cookie; Origin = $BASE }; if
 function Decisoes { [string](Invoke-RestMethod "$BASE/teste/decisoes" -Method Post) }
 function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api POST "/api/hermes/conversas/$($c.id)/enviar" @{ texto = $t; modoDaConversa = $true }); $c.id }
 # O aviso é achado pela acessibilidade do Windows e clicado com o mouse onde ele estiver: no canto da tela ou, se o Windows o guardou, na central de avisos.
+# As janelas dos avisos não aparecem na lista de janelas da acessibilidade: pergunta o que há em cada ponto do lado direito da tela, de baixo para cima.
 function NoAviso($nome, $tipo) {
-  $A = [System.Windows.Automation.AutomationElement]; $c = New-Object System.Windows.Automation.PropertyCondition $A::ControlTypeProperty, $tipo; $j = New-Object System.Windows.Automation.PropertyCondition $A::ClassNameProperty, 'Windows.UI.Core.CoreWindow'
-  foreach ($w in $A::RootElement.FindAll('Children', $j)) { foreach ($e in $w.FindAll('Descendants', $c)) { if ($e.Current.Name -like $nome -and -not $e.Current.IsOffscreen -and $e.Current.BoundingRectangle.Width -gt 0) { return $e.Current.BoundingRectangle } } }
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $script:vistosNoAviso = @()
+  for ($y = $b.Height - 60; $y -gt 40; $y -= 16) { foreach ($x in 330, 287, 117) {
+    try { $e = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point ($b.Width - $x), $y)) } catch { continue }
+    $n = $e.Current.Name; if ($n -and $script:vistosNoAviso -notcontains $n) { $script:vistosNoAviso += $n }
+    if ($n -like $nome -and $e.Current.ControlType -eq $tipo -and $e.Current.BoundingRectangle.Width -lt 420) { return $e.Current.BoundingRectangle }
+  } }
 }
 function AcharAviso($nome, $tipo) {
   $r = Espera { NoAviso $nome $tipo } 12; if ($r) { return $r }
   Write-Host "       «$nome» não está na tela: abro a central de avisos"; ClicarNaTela 27 23; Start-Sleep 3; Foto 'central-aberta'; Espera { NoAviso $nome $tipo } 8
 }
 function ClicarNoAviso($nome, $tipo) {
-  $r = AcharAviso $nome $tipo; if (-not $r) { Foto 'aviso-sumiu'; Write-Host "       não achei «$nome»"; return $false }
+  $r = AcharAviso $nome $tipo; if (-not $r) { Foto 'aviso-sumiu'; Write-Host "       não achei «$nome». Na direita da tela: $(($script:vistosNoAviso | ForEach-Object { $_.Substring(0, [Math]::Min(60, $_.Length)) }) -join ' ; ')"; return $false }
   Start-Sleep -Milliseconds 700; $d = NoAviso $nome $tipo; if ($d) { $r = $d } # o aviso entra deslizando
   [void][Tela]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); $true
 }
