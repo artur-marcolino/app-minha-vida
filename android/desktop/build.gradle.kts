@@ -36,10 +36,14 @@ dependencies {
     testImplementation(libs.fotos.pc)
 }
 sourceSets["test"].kotlin.srcDir("../fotos") // a cena das fotos, a mesma do celular (docs/nativo/FOTOS.md)
+val noNotebook = File.separatorChar == '/' && System.getenv("CI") == null
+val relogio = tasks.register<Exec>("relogio") { val c = rootProject.file("fotos/relogio.c"); val so = layout.buildDirectory.file("relogio.so").get().asFile; inputs.file(c); outputs.file(so); commandLine("gcc", "-shared", "-fPIC", "-O2", "-o", so.path, c.path, "-ldl") }
 tasks.test {
     useJUnitPlatform()
     val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
     systemProperty("roborazzi.test.record", gravar); systemProperty("roborazzi.test.verify", !gravar); inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("../fotos/exemplo.json").withPathSensitivity(PathSensitivity.RELATIVE)
+    if (noNotebook) { dependsOn(relogio); environment("LD_PRELOAD" to layout.buildDirectory.file("relogio.so").get().asFile.path, "TZ" to "America/Sao_Paulo") } // relógio parado, como nas fotos do celular
     setForkEvery(1) // cada classe no seu processo: o endereço do servidor é lido uma vez só
     if (File.separatorChar == '/') { environment("MV_PASTA", temporaryDir.path); environment("PATH", "$projectDir/src/test/sem-animacao" + File.pathSeparator + System.getenv("PATH")); environment("SKIKO_RENDER_API", "SOFTWARE") } // as fotos só rodam no Linux
     testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }

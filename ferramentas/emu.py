@@ -14,7 +14,7 @@
   emu.py rede on|off
   MV_SERVIDOR=porta               usa outro servidor do computador em vez do de teste (8790)
 """
-import hashlib, os, re, socket, subprocess, sys, time, xml.etree.ElementTree as ET
+import hashlib, os, re, socket, subprocess, sys, time, urllib.parse, xml.etree.ElementTree as ET
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = 'app.minhavida.teste'
 APK = os.environ.get('MV_APK') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../android/app/build/outputs/apk/debug/app-debug.apk')
 def adb(*a, ok=True, bruto=False):
@@ -119,8 +119,9 @@ def main(a):
     elif o == 'tocar':
         e = parado(a[1]) or sys.exit(f'não achei «{a[1]}»'); tocar(e, '--segurar' in a); time.sleep(.15)
     elif o == 'escrever':
-        # o "input text" do Android não aceita acento; o colar aceita
-        if a[1].isascii(): adb('shell', 'input', 'text', "'" + a[1].replace("'", "'\\''").replace(' ', '%s') + "'")
+        # o teclado virtual não tem acento; o colar aceita
+        if a[1].isascii():
+            r = leitor_diz('texto ' + urllib.parse.quote(a[1])); r == 'ok' or sys.exit(r)
         else: adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + a[1].replace("'", "'\\''") + "'"); teclas(279)
         time.sleep(.15)
     elif o == 'tecla': teclas({'voltar': 4, 'enter': 66, 'casa': 3}[a[1]]); time.sleep(.2)

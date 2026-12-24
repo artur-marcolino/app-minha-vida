@@ -66,11 +66,16 @@ configurations.configureEach {
     resolutionStrategy.dependencySubstitution { substitute(module("com.google.crypto.tink:tink")).using(module("com.google.crypto.tink:tink-android:1.20.0")) }
 }
 
+// As telas olham o relógio: nos testes ele fica parado (../fotos/relogio.c), e a foto de amanhã é igual à de hoje. Só no notebook, que é onde as fotos rodam.
+val noNotebook = File.separatorChar == '/' && System.getenv("CI") == null
+val relogio = tasks.register<Exec>("relogio") { val c = rootProject.file("fotos/relogio.c"); val so = layout.buildDirectory.file("relogio.so").get().asFile; inputs.file(c); outputs.file(so); commandLine("gcc", "-shared", "-fPIC", "-O2", "-o", so.path, c.path, "-ldl") }
+
 // Fotos sem emulador (docs/nativo/FOTOS.md): o normal é comparar; -Pmv.fotos=gravar troca as de referência.
 fun fotografar(t: Test) {
     val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
-    t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.files(fileTree("src/test") { include("*.txt") }); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.files(fileTree("src/test") { include("*.txt") }, "../fotos/exemplo.json"); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
     t.maxHeapSize = "1g"
+    if (noNotebook) { t.dependsOn(relogio); t.environment("LD_PRELOAD" to layout.buildDirectory.file("relogio.so").get().asFile.path, "TZ" to "America/Sao_Paulo") }
 }
 
 // Dados e arte do ZZZ: os mesmos do app web, copiados para dentro do APK.

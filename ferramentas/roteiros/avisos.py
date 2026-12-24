@@ -42,6 +42,6 @@ def sem_rede():
     pedir('cinco'); n = decisoes(); p = botao('Aprovar', 'Cinco'); cair() # tirar o "adb reverse" não basta: a conexão já aberta continua valendo
     if isinstance(p, tuple): adb('shell', 'input', 'tap', str(p[0]), str(p[1]))
     ok('diz que não foi enviado', ate(lambda: aviso('Não foi enviado') or aviso('Não consegui confirmar') or aviso('não confirmou'), 15), avisos())
-    ok('e nada foi aprovado', decisoes() == n); levantar()
+    levantar(); time.sleep(2); ok('e nada foi aprovado, nem quando a rede volta', decisoes() == n)
     cortina(); apertar('Aprovar', de='Cinco'); ok('com a rede de volta, o mesmo botão funciona', ate(lambda: decisoes()[len(n):] == ['once'], 15), decisoes()); cortina(False)
 fim()

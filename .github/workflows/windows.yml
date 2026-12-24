@@ -15,9 +15,10 @@ concurrency:
   group: computador-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  windows:
+  # monta uma vez; os testes e as duas metades da prova andam ao mesmo tempo, cada uma na sua máquina
+  montar:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -26,13 +27,12 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
       - uses: gradle/actions/setup-gradle@v6
-      - name: Testes e instalador
+        with: { cache-read-only: false } # o padrão só guarda no ramo principal: aqui o segundo envio do ramo aproveita o primeiro
+      - name: Instalador
         working-directory: android
         run: |
-          ./gradlew :nucleo:test :desktop:test :desktop:packageMsi
+          ./gradlew :desktop:packageMsi
           mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
           cd ../saida && for f in *.msi; do mv "$f" "MinhaVida-${f##*-}"; done
           sha256sum *.msi | tee -a "$GITHUB_STEP_SUMMARY"; ls -la
@@ -46,25 +46,63 @@ jobs:
         run: |
           ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
           mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
+      - uses: actions/upload-artifact@v7
+        with: { path: saida/*.msi, archive: false, retention-days: 90, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: instaladores
+          path: |
+            saida/*.msi
+            novo/*.msi
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { cache-read-only: false }
+      - run: ./gradlew :nucleo:test :desktop:test
+        shell: bash
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }
+  windows:
+    needs: montar
+    strategy: { fail-fast: false, matrix: { parte: [usar, atualizar] } }
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { name: instaladores }
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: O instalador que o dono tem hoje (1.3.0), para provar a atualização a partir dele
+        if: matrix.parte == 'atualizar'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p antigo && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17688928392/zip" > antigo/baixado
           if [ "$(head -c2 antigo/baixado)" = PK ]; then unzip -p antigo/baixado '*.msi' > antigo/MinhaVida-1.3.0.msi; else mv antigo/baixado antigo/MinhaVida-1.3.0.msi; fi
           echo '8db33deddd2aba7d067863d77ac700bda14411260e92b31211824c17564162af  antigo/MinhaVida-1.3.0.msi' | sha256sum -c
-      - name: Instalar, abrir, usar, atualizar e desinstalar
+      - name: Instalar, abrir e ${{ matrix.parte }}
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Antigo (Get-Item antigo/MinhaVida-1.3.0.msi).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Parte ${{ matrix.parte }} -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Antigo (Get-Item antigo/MinhaVida-1.3.0.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: fotos, path: fotos, retention-days: 7 }
-      - uses: actions/upload-artifact@v7
-        with: { path: saida/*.msi, archive: false, retention-days: 90, if-no-files-found: error }
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with: { name: relatorios, path: 'android/*/build/reports/tests', retention-days: 3 }
+        with: { name: 'fotos-${{ matrix.parte }}', path: fotos, retention-days: 7 }
   outros:
     name: Linux e Android
     runs-on: ubuntu-latest

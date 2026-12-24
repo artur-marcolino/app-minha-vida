@@ -1,10 +1,12 @@
 # Prova do app de computador num Windows de verdade (a máquina do GitHub): instala, abre, entra, usa, atualiza e desinstala, com fotos.
 #   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>      completa
+#        -Parte usar      só instalar, abrir, entrar e os roteiros;  -Parte atualizar      só o usuário comum, atualizar, desinstalar e partir do instalador antigo. As duas metades, juntas, são a completa
 #   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma tarefa e roda só os roteiros de ferramentas/roteiros/ATUAL
 # O roteiro de uma função é ferramentas/roteiros/<função>.ps1: usa as peças daqui (Confere, Espera, Foto, Clicar, Tecla, Api, ...), com o app aberto e dentro da conta. A completa roda todos.
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
+$comRoteiros = $Parte -ne 'atualizar'; $comAtualizar = -not $Rapido -and $Parte -ne 'usar'
 $ErrorActionPreference = 'Stop'
 if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
@@ -36,7 +38,7 @@ New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
 $PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
 $script:falhas = 0; $script:n = 0
-$ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ } | Sort-Object { $_ -eq 'atualizar' }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName | Where-Object { $_ -ne 'atualizar' }) } # atualizar é o último: muda a versão instalada
+$ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ } | Sort-Object { $_ -eq 'atualizar' }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName | Where-Object { $_ -ne 'atualizar' -and $comRoteiros }) } # atualizar é o último: muda a versão instalada
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
 function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
@@ -90,7 +92,7 @@ foreach ($nav in 'Microsoft\Edge', 'Google\Chrome') { $k = "HKLM:\SOFTWARE\Polic
 # esta máquina vem com "Não incomodar" ligado: desliga na central de avisos, que abre pelo relógio, para os avisos aparecerem na tela
 ClicarNaTela 27 23; Start-Sleep 3; ClicarNaTela 41 379; Start-Sleep 1; Foto 'nao-incomodar-desligado'; Tecla '{ESC}'
 
-if (-not $Rapido) {
+if ($comAtualizar) {
 Write-Host '== instalar como usuário comum, sem administrador'
 # o Windows Server proíbe isto por padrão; 0 é o padrão do Windows 10 e 11
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer' -Force | New-ItemProperty -Name DisableMSI -Value 0 -PropertyType DWord -Force | Out-Null
@@ -145,7 +147,7 @@ Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1")
   if (Janela) { Confere "depois de ${roteiroDaVez}: a janela não ficou presa na frente das outras" (-not (PresaNaFrente)) } }
 Registro; if (Janela) { Fechar }
-if ($Rapido) { Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue; Write-Host "== $($script:falhas) falha(s), modo rápido"; exit [int]($script:falhas -gt 0) }
+if (-not $comAtualizar) { Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue; Write-Host "== $($script:falhas) falha(s), $(if ($Rapido) { 'modo rápido' } else { 'parte usar' })"; exit [int]($script:falhas -gt 0) }
 
 . (Join-Path $ROTEIROS 'atualizar.ps1')
 

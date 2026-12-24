@@ -18,7 +18,7 @@ def compartilhar():
     n = itens('notes')[0]; ir('NOTAS|'); espera('Notas'); emu('tocar', n['title'], '--segurar'); tocar('Compartilhar'); ok('abre a escolha do Android com a nota', ate(lambda: re.search('intentresolver|ResolverActivity|ChooserActivity', foco()), 12), foco()); foto('04-compartilhar'); voltar(); voltar()
 @bloco
 def copia_num_arquivo():
-    adb('shell', 'rm -f /sdcard/Download/minha-vida-*'); ir('AJUSTES|'); emu('rolar', 'baixo'); tocar('Salvar uma cópia'); ok('abre o lugar para salvar', ate(lambda: 'documentsui' in foco(), 12), foco()); ate(lambda: re.search('(?i)\\bsave\\b', ver()), 6); quieta(); emu('tocar', 'SAVE') if tem('SAVE') else tocar('Save')
+    adb('shell', 'rm -f /sdcard/Download/minha-vida-*'); ir('AJUSTES|'); emu('rolar', 'baixo'); tocar('Salvar uma cópia'); ok('abre o lugar para salvar', ate(lambda: 'documentsui' in foco(), 12), foco()); ate(lambda: re.search(r'(?i)\bsave\b', ver()), 6); quieta(); emu('tocar', 'SAVE') if tem('SAVE') else tocar('Save')
     a = ate(lambda: adb('shell', 'cat /sdcard/Download/minha-vida-*.json 2>/dev/null').strip(), 12); ok('o arquivo tem os dados', a and len(json.loads(a)['tasks']['items'] if isinstance(json.loads(a)['tasks'], dict) else json.loads(a)['tasks']) == len(itens('tasks'))); adb('shell', 'rm -f /sdcard/Download/minha-vida-*')
 @bloco
 def anexar():
@@ -35,6 +35,6 @@ def girar_e_sair_da_memoria():
     casa(); ok('saiu da memória', sair_da_memoria()); reabrir(); ok('volta onde estava', espera('Hábitos', 10) and tem('Marcar') or tem('Desmarcar')); foto('10-de-volta')
 @bloco
 def enviar_com_o_app_fechado():
-    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); cair(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); casa(); tentou(); ok('saiu da memória', sair_da_memoria()); levantar()
+    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); cair(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
     ok('sobe sozinha, sem abrir o app', ate(lambda: any(x['title'] == 'Enviada com o app fechado' for x in itens('tasks')), 160))
 fim()
