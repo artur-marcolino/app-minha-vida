@@ -19,3 +19,23 @@ f98040a7b565ff1f44dc53f953606ff7dc0c651c8d1f1eadc3f4d4f56c625471  w2.patch
 ```
 
 Os testes não foram escritos nem mudados com base na lista: quem fez a bancada só viu os nomes dos arquivos até este commit.
+
+## Segunda rodada
+
+A primeira não cumpriu o critério: pegou 3 de 3 de regra e 3 de 3 visuais, sem alarme falso, mas 0 de 3 de Android na passada curta, e a atualização do Windows só na completa. A causa geral foi corrigida em `fd589f2`, e **os testes ficaram fechados nesse commit**. Só depois um autor novo, com as mesmas proibições, escreveu 12 defeitos diferentes (ramo local `fluxo-defeitos-local`, commit `52429a961a`). A saída dele mostrou a lista a quem conduz o teste antes deste congelamento; por isso o que vale como prova é a data de `fd589f2`: nada em testes ou roteiros muda depois dele até o fim da rodada.
+
+```
+81875c7815510bb0252c6e85d4e26842c751ddc0bfb66dee6ab8ed2f162873b3  LISTA.md
+9a9c428c4132312684b13c747c6e05392e925ff3c35b406fdc6c0dc52439c642  a1.patch
+f6f2257b0b73b4e8e62861f43809140550b472abd7c186593e5c7c4b17010dff  a2.patch
+f743e2112099e7214a16acab70f641bf642bf9c49232621498337df1c483ada7  a3.patch
+2c27f09bde7b8abbb7ff771b0651ea20ff3b6fdd00ce338177c81bb1fa6762d4  r1.patch
+6d48d5596697d0a804e401f7509fcbb172268c28ea740ef00fc72580e2733fd6  r2.patch
+236ca053abdd8314f5185c402ef0d9c9b40c015d72c25c109af12599c76f3b98  r3.patch
+fbd6ade12150d0414c4da8a2b0c69bc747ae9f16f0b01c38f47988447e57638b  v1.patch
+6515629c9ba4063d1988cfb76ca250c5e3d384fb867fc232d02475540f8bdb5a  v2.patch
+8d5f40d958f93c737ee68fa8b3a899669dc73a9fce466a81fa75527c4ca13774  v3.patch
+1c495dfd128933d2bbb72a095983b8cdfaf7e4060c46f14db358d50ee1379e12  w1.patch
+236fc58864a59951e313b68e47b8da53c1c770492ab8676b480d8035f6332c84  w2.patch
+f485e298551ab3ce1b3904d0015f9004bd317d06e61fb7d0beac3f595f445243  w3.patch
+```
