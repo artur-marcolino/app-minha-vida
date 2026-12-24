@@ -52,6 +52,7 @@ object Avisos {
         for (m in r["mensagens"].lista().orEmpty().mapNotNull { it.obj() }) {
             val conversa = m.txt("conversa"); if (!vistos.add(m.txt("id")) || primeira) continue
             app.mv.chegouResposta(conversa)
+            val agora = System.currentTimeMillis(); if (app.mv.silencio.value.cala(agora, horaDaqui(agora, m.longo("em"), r.longo("agora")))) continue // fica só na conversa
             if (!vendo(app, conversa)) mural.por("conv-$conversa", m.txt("titulo").ifEmpty { "Rami" }, m.txt("texto").ifEmpty { "Resposta pronta." }, false) { ir(conversa) }
         }
         desde = r.longo("agora") - FOLGA

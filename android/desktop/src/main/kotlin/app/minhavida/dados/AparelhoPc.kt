@@ -66,7 +66,7 @@ var fecharPrograma: (() -> Unit)? = null
 
 /** Aviso do sistema quando o dono está em outro programa. Com a janela na frente, a faixa do app já avisa. */
 fun avisarFora(app: App, titulo: String, texto: String, destino: String) {
-    if (janelaNaFrente || !app.mv.prefs.getBoolean("avisos", true)) return
+    if (janelaNaFrente || !app.mv.prefs.getBoolean("avisos", true) || app.mv.silencio.value.vale(System.currentTimeMillis())) return
     app.mv.escopo.launch { Avisos.mostrar("erro", titulo.replace(Regex("\\p{Cntrl}+"), " ").trim().take(60).ifEmpty { "Rami" }, texto) { trazerParaFrente?.invoke(); Context.aoIr?.invoke(destino) } }
 }
 

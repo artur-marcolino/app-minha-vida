@@ -19,12 +19,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.minhavida.App
 import app.minhavida.BuildConfig
 import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -48,6 +52,10 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) ligarAvisos() else mv.avisar("O Android está bloqueando os avisos deste app.", "Abrir") { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+
+    val silencio by mv.silencio.collectAsState(); var calado by remember(silencio) { mutableStateOf(silencio.vale(System.currentTimeMillis())) }
+    val dono = LocalLifecycleOwner.current
+    LaunchedEffect(silencio, dono) { dono.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { calado = silencio.vale(System.currentTimeMillis()); if (!calado) break; delay(1000) } } } // acaba sozinho, também na tela
 
     /* backup */
     var restaurar by remember { mutableStateOf<JsonObject?>(null) }
@@ -89,6 +97,8 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
                     if (!on) { mv.prefs.edit { putBoolean("avisos", false) }; avisos = false; fazer { Avisos.desligar(app) } }
                     else if (Avisos.permitido(c)) ligarAvisos() else if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, detalhe = if (NO_COMPUTADOR) "Mensagens e pedidos de aprovação, com esta janela aberta ou minimizada" else "Mensagens e pedidos de aprovação, mesmo com o app fechado")
+                if (avisos && calado) { T(silencio.texto()); Botao("Voltar a avisar", { mv.voltarAAvisar() }) }
+                else if (avisos) Botao("Silenciar por 1 hora", { mv.silenciar() })
             }
         }
         item {

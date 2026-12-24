@@ -18,6 +18,7 @@ import app.minhavida.MainActivity
 import app.minhavida.R
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
 import org.unifiedpush.android.connector.UnifiedPush
@@ -57,7 +58,17 @@ object Avisos {
         UnifiedPush.unregister(app); app.mv.prefs.edit { remove("avisos.endereco") }
     }
 
-    fun mostrar(app: App, corpo: String) {
+    /**
+     * Sem rede, o Google segura o aviso e entrega depois: a mensagem que terminou no silêncio pode chegar com ele já acabado. A hora do envio
+     * não conta essa espera, e a do relógio daqui pode estar errada: quando as duas discordam, pergunta a hora ao servidor. Sem resposta, vale a do envio.
+     */
+    fun receber(app: App, corpo: String) {
+        val o = runCatching { lerJson(corpo).obj() }.getOrNull() ?: return; val s = app.mv.silencio.value; val agora = System.currentTimeMillis(); val em = o.longo("em"); val saiu = o.longo("saiu")
+        if (em <= 0 || saiu <= 0 || s.cala(agora, horaDaqui(agora, em, saiu)) == s.cala(agora, em)) return mostrar(app, corpo)
+        app.mv.escopo.launch { mostrar(app, corpo, runCatching { withTimeout(5000) { app.mv.http.api("GET", "/api/hermes/avisos?desde=$saiu").longo("agora") } }.getOrDefault(0)) }
+    }
+    /** agoraLa: a hora no servidor, quando receber() precisou perguntar. */
+    fun mostrar(app: App, corpo: String, agoraLa: Long = 0) {
         val o = runCatching { lerJson(corpo).obj() }.getOrNull() ?: return
         o.txt("fora").takeIf { it.isNotEmpty() }?.let { limparPedido(app, it); return } // respondido em outro aparelho, ou vencido
         val conversa = o.txt("conversa").takeIf { CONVERSA.matches(it) } ?: return
@@ -65,6 +76,7 @@ object Avisos {
         // com a conversa na tela o pedido chega sem som, mas chega: ele pode sair do app sem responder
         if (o["pedido"].obj() != null) { PedidoNoAviso.de(o)?.let { if (!Pedidos.respondido(it.id)) pedido(app, it, corpo, quieto = app.mv.naTela == "conversa:$conversa") }; return }
         if (app.mv.naTela == "conversa:$conversa" || !permitido(app)) return // já está vendo
+        val agora = System.currentTimeMillis(); if (app.mv.silencio.value.cala(agora, horaDaqui(agora, o.longo("em"), if (agoraLa > 0) agoraLa else o.longo("saiu")))) return
         val texto = PedidoNoAviso.limpar(o.txt("texto"), 700).ifEmpty { "Resposta pronta. Toque para abrir." }
         por(app, "conv-$conversa", base(app, CANAL_RAMI, "conv-$conversa", conversa).setContentTitle(PedidoNoAviso.limpar(o.txt("titulo").replace('\n', ' '), 60).ifEmpty { "Rami" })
             .setContentText(texto.replace('\n', ' ')).setStyle(NotificationCompat.BigTextStyle().bigText(texto)).setCategory(NotificationCompat.CATEGORY_MESSAGE))
@@ -132,7 +144,7 @@ class Recebedor : PushService() {
             } catch (e: Exception) { Log.w("Avisos", "registro não chegou ao servidor: ${e.message}") } // tenta de novo na próxima abertura
         }
     }
-    override fun onMessage(message: PushMessage, instance: String) { if (message.decrypted) Avisos.mostrar(app, message.content.decodeToString()) }
+    override fun onMessage(message: PushMessage, instance: String) { if (message.decrypted) Avisos.receber(app, message.content.decodeToString()) }
     override fun onRegistrationFailed(reason: FailedReason, instance: String) { Log.w("Avisos", "registro recusado: $reason") }
     override fun onUnregistered(instance: String) { app.mv.prefs.edit { remove("avisos.endereco") } }
 }

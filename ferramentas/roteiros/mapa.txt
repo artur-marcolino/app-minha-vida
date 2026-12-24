@@ -10,6 +10,7 @@ desktop/src/main/|desktop/build.gradle                                          
 # O que os sistemas dividem: pelo assunto
 avisos/Pedidos|nucleo/ConversaPedido                                                      avisos.py estados.py avisos.gnome.sh avisos.ps1
 dados/(Http|Mv|Google|Armazem)\.kt|nucleo/(Sincronia|Merge3|Json|Arquivos)                 vaivem.py essencial.py essencial.pc.sh
+nucleo/Silencio|avisos/Avisos|telas/Ajustes|dados/(Mv|AparelhoPc)\.kt                       silencio.py silencio.gnome.sh silencio.ps1
 ui/(Casca|Navega|Dados|Falas|JanelasPc).*\.kt|ui/kobo/                                    essencial.py essencial.pc.sh
 dados/ConversasAnexos|telas/(Ajustes|RamiArquivos|RamiEscrita|Notas)                      sistema.py arquivos.py essencial.py
 telas/(Rami|RamiLinha|RamiEscrita|RamiArquivos|RamiLista)\.kt|dados/Conversas\.kt|nucleo/Conversa  essencial.py vaivem.py essencial.pc.sh

@@ -24,6 +24,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - A única notificação é a da mensagem. O texto sai limpo, cortado e sem segredos de `src/avisos.js`, só dentro do push cifrado. Títulos automáticos: até 24 letras (`tituloCurto`).
   - Pedido de aprovação tem Aprovar e Recusar no Android, no GNOME, no Windows e no navegador (`avisos/Pedidos.kt`, `sw.js`). Vale uma vez, para aquele pedido; respondido em outro lugar, sai dos aparelhos (`{fora: id}`). O computador não tem push: pergunta a `GET /api/hermes/avisos` a cada 8 s enquanto está aberto.
 
+- **Silenciar as mensagens da Rami por 1 hora** (ramo `silencio-1`, 24/12/2026, não publicado): em Ajustes, AVISOS.CFG. Regra em `nucleo/Silencio.kt`; guardado nas preferências do aparelho (`silencio.de`, `silencio.ate`), então vale também com o app fora da memória. Só a mensagem se cala: o pedido de aprovação chega com os botões. A que terminou durante o silêncio não avisa depois, nem se o Google só a entregar mais tarde: o push leva `em` e `saiu` (`src/push.js`), e o app pergunta a hora ao servidor quando ela vem atrasada. Com o servidor antigo, sem esses campos, vale a hora em que o aviso chega. Provas: `silencio.py`, `silencio.gnome.sh`, `silencio.ps1`.
+
 ## Falta
 
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
@@ -33,6 +35,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 ## Armadilhas
 
+- No computador, as janelas de Ajustes vão para a coluna mais curta: uma linha a mais em qualquer uma pode mudar a SOBRE.TXT de coluna, e `atualizar.ps1` clica nela por posição.
+- Numa sessão sem outra janela à vista, o GNOME abre a visão geral quando o app é minimizado, e ela fica com os cliques: feche com `Main.overview.hide()` antes de clicar no app.
 - O `notify-send` 0.8.8 do Ubuntu 26.04 diz que o GNOME não aceita botões e mostra o aviso sem eles. O app usa um ajudante em `gjs` (`resources/linux/avisos.js`). Aviso com `desktop-entry` de um programa com a janela em foco é descartado pelo GNOME na hora.
 - O Android 16 junta sozinho os avisos do app num grupo, e tocar no grupo apaga todos. O pedido de aprovação é "ongoing" para não ir junto.
 - GNOME de verdade sem tela, para provar avisos: `gnome-shell --headless --virtual-monitor` dentro de `dbus-run-session`, com XDG_* próprios e uma extensão que liga `global.context.unsafe_mode`; daí `org.gnome.Shell.Eval` clica com um ponteiro virtual.

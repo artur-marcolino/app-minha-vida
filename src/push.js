@@ -17,7 +17,8 @@
 // Privacidade:
 //   - O texto da mensagem, o nome da conversa e o pedido de aprovação vão só dentro do payload criptografado de ponta a ponta
 //     (aes128gcm / RFC 8291): o Google entrega sem conseguir ler. Limpo, cortado e sem segredos em src/avisos.js.
-//     { conversa, run, titulo, texto } | { conversa, titulo, pedido: { id, run, quem, motivo, comando } } | { fora: id do pedido }
+//     { conversa, run, titulo, texto, em, saiu } | { conversa, titulo, pedido: { id, run, quem, motivo, comando } } | { fora: id do pedido }
+//     em: quando a mensagem terminou; saiu: quando foi mandada. O app usa as duas para não avisar depois o que chegou no silêncio.
 //   - Os logs registram apenas contadores/códigos genéricos, nunca textos, endpoints ou chaves.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { HttpError } from './http.js';
@@ -354,7 +355,7 @@ function retryAfterMs(resp, attempt) {
 }
 
 /** O que vai cifrado para o aparelho. "topic" faz a retirada de um pedido tomar o lugar do pedido que ainda não chegou. */
-async function conteudo(item) {
+async function conteudo(item, saiu) {
   if (item.fora) return { fora: item.fora }; // sem "conversa": quem não entende isto não mostra nada
   const titulo = tituloDoAviso(item.titulo);
   if (item.pedido) {
@@ -362,7 +363,7 @@ async function conteudo(item) {
     // versão 1 do aparelho: sem botões, só "Precisa do seu OK"
     return caber({ conversa: item.conv_id, titulo: item.versao >= 2 ? titulo : pedido.quem || titulo, pedido, ...(item.versao >= 2 ? {} : { trabalho: { id: item.run, estado: 'aprovar' } }) }, d => { d.pedido.comando = menor(d.pedido.comando); });
   }
-  return caber({ conversa: item.conv_id, run: item.run, titulo, texto: textoDoAviso(item.saida) }, d => { d.texto = menor(d.texto); });
+  return caber({ conversa: item.conv_id, run: item.run, titulo, texto: textoDoAviso(item.saida), em: item.fim ?? item.created, saiu }, d => { d.texto = menor(d.texto); });
 }
 const menor = t => { const l = [...String(t || '')]; return l.slice(0, Math.floor(l.length * .8)).join('').trimEnd() + '…'; };
 function caber(d, encolher) {
@@ -462,7 +463,7 @@ export async function processarPushPendentes(env, opts = {}) {
     try {
       payload = await buildPushPayload(
         {
-          data: await conteudo(item),
+          data: await conteudo(item, typeof opts.now === 'number' ? now : Date.now()),
           // urgência alta: com a normal, o Android em repouso segura o aviso até a próxima janela de manutenção
           options: { ttl: item.noticia || item.pedido || item.fora ? PUSH_TTL_NOTICIA : PUSH_TTL, urgency: 'high', ...(item.pedido || item.fora ? { topic: (await sha256Hex(item.pedido || item.fora)).slice(0, 32) } : {}) },
         },

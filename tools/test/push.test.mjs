@@ -340,7 +340,7 @@ test('envio usa só opções que o fetch do Workers aceita e trata redirecioname
 });
 
 /* ---------- 3. WebPush real criptografado, privacidade e redirect: 'manual' ---------- */
-test('WebPush criptografado real: payload {conversa,run,titulo,texto}, TTL 30min, subject correto, redirect:manual, e o texto só vai cifrado', async () => {
+test('WebPush criptografado real: payload {conversa,run,titulo,texto,em,saiu}, TTL 30min, subject correto, redirect:manual, e o texto só vai cifrado', async () => {
   const DB = makeD1();
   const vapid = await gerarVapid();
   const sess = await criarSessao(DB, 'tok-privacidade');
@@ -412,7 +412,7 @@ test('WebPush criptografado real: payload {conversa,run,titulo,texto}, TTL 30min
   // Decifra RFC 8291: o aparelho recebe a resposta da Rami já limpa, nunca o que o dono escreveu
   assert.ok(!bruto.includes('pronta'));
   const decifrado = JSON.parse(await decifrarAes128Gcm(init.body, sub));
-  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto, texto: 'Resposta pronta.' });
+  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto, texto: 'Resposta pronta.', em: agora, saiu: agora + 1000 });
   assert.ok(!JSON.stringify(decifrado).includes(segredoDono));
 
   // Logs não vazam conteúdo do dono, endpoint nem chaves
