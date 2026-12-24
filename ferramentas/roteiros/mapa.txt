@@ -3,15 +3,15 @@
 # .py emulador, .pc.sh Linux, .gnome.sh avisos no Linux, .ps1 Windows (só aceito o que existe na pasta)
 #
 # A CAMADA DE SISTEMA roda por camada, e não por arquivo: o que o Android ou o Windows faz com uma mudança ali não se adivinha pelo nome do arquivo.
-app/src/main/(AndroidManifest|res/)|app/build.gradle|app/.*\.pro|libs.versions            sistema.py estados.py vaivem.py avisos.py essencial.py
-app/src/main/.*/(MainActivity|App|avisos/Avisos|dados/(Aparelho|Atualizacao|Sessao|ConversasVoz))\.kt  sistema.py estados.py vaivem.py avisos.py essencial.py
+app/src/main/(AndroidManifest|res/)|app/build.gradle|app/.*\.pro|libs.versions            sistema.py estados.py vaivem.py arquivos.py avisos.py essencial.py
+app/src/main/.*/(MainActivity|App|avisos/Avisos|dados/(Aparelho|Atualizacao|Sessao|ConversasVoz))\.kt  sistema.py estados.py vaivem.py arquivos.py avisos.py essencial.py
 desktop/src/main/|desktop/build.gradle                                                    essencial.pc.sh avisos.gnome.sh avisos.ps1 janela.ps1 estados.ps1 atualizar.ps1
 #
 # O que os sistemas dividem: pelo assunto
 avisos/Pedidos|nucleo/ConversaPedido                                                      avisos.py estados.py avisos.gnome.sh avisos.ps1
 dados/(Http|Mv|Google|Armazem)\.kt|nucleo/(Sincronia|Merge3|Json|Arquivos)                 vaivem.py essencial.py essencial.pc.sh
 ui/(Casca|Navega|Dados|Falas|JanelasPc).*\.kt|ui/kobo/                                    essencial.py essencial.pc.sh
-dados/ConversasAnexos|telas/(Ajustes|RamiArquivos|RamiEscrita|Notas)                      sistema.py essencial.py
+dados/ConversasAnexos|telas/(Ajustes|RamiArquivos|RamiEscrita|Notas)                      sistema.py arquivos.py essencial.py
 telas/(Rami|RamiLinha|RamiEscrita|RamiArquivos|RamiLista)\.kt|dados/Conversas\.kt|nucleo/Conversa  essencial.py vaivem.py essencial.pc.sh
 (RamiAgentes|dados/Agentes|nucleo/Agentes)\.kt                                            agentes.py essencial.pc.sh
 RamiPlano|telas/Planos|PlanosIa                                                           plano.py

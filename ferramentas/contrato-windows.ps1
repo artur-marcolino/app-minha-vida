@@ -1,9 +1,11 @@
 # O que o instalador entrega ao Windows, comparado com contrato-windows.txt: para quem instala, por qual código se atualiza, atalhos, opções do programa e partes do Java.
 # Mudou de propósito? Confira a diferença e atualize o .txt no mesmo commit. Chamado por prova-windows.ps1, logo depois de instalar. A versão sai como V.
+function Com($o, $nome, $como, $valores) { [object[]]$v = foreach ($x in $valores) { if ($x -is [int]) { [int]$x } else { [string]$x } }; if ($null -eq $valores) { $v = $null }; [System.__ComObject].InvokeMember($nome, [System.Reflection.BindingFlags]$como, $null, $o, $v) }
+$instalador = New-Object -ComObject WindowsInstaller.Installer; $banco = Com $instalador 'OpenDatabase' 'InvokeMethod' @([string]$Msi, [int]0)
 function Tabela($consulta, $n) {
-  $w = New-Object -ComObject WindowsInstaller.Installer; $d = $w.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $w, @($Msi, 0)); $v = $d.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $d, @($consulta)); [void]$v.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $v, $null)
-  while ($l = $v.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $v, $null)) { (1..$n | ForEach-Object { $l.GetType().InvokeMember('StringData', 'GetProperty', $null, $l, @($_)) }) -join ' | ' }
-  [void]$v.GetType().InvokeMember('Close', 'InvokeMethod', $null, $v, $null)
+  $v = Com $banco 'OpenView' 'InvokeMethod' @($consulta); [void](Com $v 'Execute' 'InvokeMethod' $null)
+  while ($l = Com $v 'Fetch' 'InvokeMethod' $null) { $campos = for ($i = 1; $i -le $n; $i++) { Com $l 'StringData' 'GetProperty' @([int]$i) }; $campos -join ' | ' }
+  [void](Com $v 'Close' 'InvokeMethod' $null)
 }
 $l = @(); $quais = 'ALLUSERS', 'MSIINSTALLPERUSER', 'UpgradeCode', 'ProductName', 'Manufacturer', 'ProductLanguage'
 $props = @{}; Tabela 'SELECT Property, Value FROM Property' 2 | ForEach-Object { $k, $x = $_ -split ' \| ', 2; $props[$k] = $x }

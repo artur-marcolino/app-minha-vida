@@ -118,7 +118,7 @@ if (-not (Test-Path $PROGRAMA)) { Get-ChildItem $env:LOCALAPPDATA -Recurse -Filt
 Confere 'ícone próprio no programa' ([System.Drawing.Icon]::ExtractAssociatedIcon($PROGRAMA).ToBitmap().GetPixel(16, 14).R -gt 150)
 
 Write-Host '== o que o instalador entrega ao Windows'
-. (Join-Path $PSScriptRoot 'contrato-windows.ps1')
+try { . (Join-Path $PSScriptRoot 'contrato-windows.ps1') } catch { Confere 'o contrato do instalador foi lido' $false $_ }
 
 Write-Host '== abrir como o dono abre (atalho, servidor de verdade, sem entrar)'
 Start-Process $menu[0].FullName; [void](Espera { Janela } 60); Start-Sleep 6; if (Janela) { Arrumar }
