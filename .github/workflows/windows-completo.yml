@@ -9,3 +9,4 @@ permissions:
 jobs:
   prova:
     uses: ./.github/workflows/windows.yml
+    secrets: inherit
