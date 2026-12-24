@@ -2,6 +2,7 @@
 """Mãos e olhos no emulador, para testar o app como o dono usa.
 
   emu.py abrir [--limpo]          instala o APK de teste, abre e entra no servidor de teste (127.0.0.1:8790)
+  emu.py limpar                   apaga os dados do app
   emu.py ver                      lista o que está na tela: texto, descrição e posição
   emu.py tocar "texto"            toca no elemento com esse texto ou descrição (exato, depois por trecho); --segurar
   emu.py escrever "texto"         digita no campo com foco (aceita acentos)
@@ -51,13 +52,26 @@ def achar(txt, l=None):
     for f in (lambda e: b in (e['t'].lower(), e['d'].lower()), lambda e: b in e['t'].lower() or b in e['d'].lower()):
         c = [e for e in l if f(e)]
         if c: return sorted(c, key=lambda e: not e['toque'])[0]
+def limpar_dados():
+    """O Android ainda tira a tarefa antiga depois que o "pm clear" volta, e mata o processo que nascer nesse meio-tempo: a tela ficaria presa na abertura."""
+    adb('shell', 'am', 'force-stop', PACOTE); adb('shell', 'pm', 'clear', PACOTE)
+    for _ in range(20):
+        if PACOTE not in adb('shell', 'dumpsys activity recents | grep -E "Recent #|realActivity"', ok=False): break
+        time.sleep(.3)
+    time.sleep(1)
+def iniciar():
+    for _ in range(3):
+        r = adb('shell', 'timeout', '25', 'am', 'start', '-W', '-n', PACOTE + '/app.minhavida.MainActivity', ok=False)
+        if 'Complete' in r and adb('shell', 'pidof', PACOTE, ok=False).strip(): return r.strip().splitlines()[-2]
+        adb('shell', 'am', 'force-stop', PACOTE); time.sleep(2)
+    sys.exit('o Android não abriu o app: ' + r[-200:])
 def main():
     a = sys.argv[1:]; o = a[0] if a else ''
     if o == 'abrir':
         adb('reverse', 'tcp:8790', 'tcp:' + os.environ.get('MV_SERVIDOR', '8790')); adb('install', '-r', '-t', APK)
-        if '--limpo' in a: adb('shell', 'pm', 'clear', PACOTE)
+        if '--limpo' in a: limpar_dados()
         adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS', ok=False); adb('shell', 'pm', 'grant', PACOTE, 'android.permission.RECORD_AUDIO', ok=False)
-        adb('logcat', '-c'); adb('shell', 'am', 'force-stop', PACOTE); print(adb('shell', 'am', 'start', '-W', '-n', PACOTE + '/app.minhavida.MainActivity').strip().splitlines()[-2])
+        adb('logcat', '-c'); adb('shell', 'am', 'force-stop', PACOTE); print(iniciar())
         for n in range(40):
             if n % 8 == 7: adb('shell', 'am', 'start', '-n', PACOTE + '/app.minhavida.MainActivity')
             l = tela(); e = achar('Entrar no servidor de teste', l)
@@ -66,6 +80,7 @@ def main():
             time.sleep(.7)
         else: sys.exit('o app não abriu')
         time.sleep(1.5)
+    elif o == 'limpar': limpar_dados()
     elif o == 'ver':
         for e in tela(): print(f"{e['b']} {'[campo] ' if e['campo'] else ''}{'[x] ' if e['marcado'] else ''}{e['t']}{' {' + e['d'] + '}' if e['d'] and e['d'] != e['t'] else ''}")
     elif o == 'tocar':

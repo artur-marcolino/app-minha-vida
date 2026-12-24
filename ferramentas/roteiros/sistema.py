@@ -4,7 +4,7 @@ import hashlib, shutil
 
 @bloco
 def login_pelo_navegador():
-    abrir(limpo=True); adb('shell', 'pm', 'clear', PACOTE); adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS'); adb('shell', 'am', 'set-debug-app', '--persistent', 'com.android.chrome')
+    abrir(limpo=True); emu('limpar'); adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS'); adb('shell', 'am', 'set-debug-app', '--persistent', 'com.android.chrome')
     adb('shell', "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"); adb('shell', 'am', 'force-stop', 'com.android.chrome'); reabrir()
     ok('pede login', espera('Entrar com o Google', 15)); foto('01-entrar'); tocar('Entrar com o Google'); ok('volta do navegador já dentro da conta', ate(lambda: PACOTE in foco() and tem('Tarefas') and not tem('Entrar com o Google'), 40)); foto('02-dentro')
 @bloco
