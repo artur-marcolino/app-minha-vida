@@ -23,7 +23,7 @@ def bloqueado():
         ok('e aparece na tela de bloqueio', espera('Precisa do seu OK: Fechado', 8)); apertar('Aprovar', de='Fechado'); time.sleep(4); foto('02-pede-pin')
         ok('Aprovar não vale sem desbloquear', decisoes()[n:] == [] and trancado(), decisoes()[n:]); ok('pede o PIN', espera('PIN', 5)); digitar_pin(); ok('com o PIN, aprova', aprovou(n, 'once'), decisoes()[n:])
         n = len(decisoes()); de_fora('trabalho aprovar chamado negado'); trancar(); ate(lambda: aviso('OK: Negado'), 45); trancar(); apertar('Recusar', de='Negado'); ok('Recusar vale sem desbloquear', aprovou(n, 'deny') and trancado(), decisoes()[n:]); desbloquear()
-        de_fora('trabalho de contas'); trancar(); ate(lambda: aviso('Terminou o'), 60); trancar(); tocar('Terminou o'); ok('tocar na mensagem pede o PIN', espera('PIN', 6) and trancado()); digitar_pin(); ok('e abre a conversa', espera('Fale com a Rami', 12) and espera('Terminou o', 8)); foto('03-depois-do-pin')
+        barra_limpa(); de_fora('trabalho de contas chamado trancado'); trancar(); ate(lambda: aviso('Terminou o “Trancado'), 60); trancar(); tocar('Terminou o “Trancado'); ok('tocar na mensagem pede o PIN', espera('PIN', 6) and trancado()); digitar_pin(); ok('e abre a conversa', espera('Fale com a Rami', 12) and espera('Terminou o “Trancado', 8)); foto('03-depois-do-pin')
     finally: tirar_pin()
 @bloco
 def conteudo_escondido():
