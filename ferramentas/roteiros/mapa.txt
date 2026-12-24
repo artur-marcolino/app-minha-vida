@@ -18,3 +18,4 @@ RamiPlano|telas/Planos|PlanosIa                                                 
 telas/Agenda|dados/Google|nucleo/(Agenda|Eventos)                                         agenda.py
 telas/Habitos|nucleo/Habitos                                                              habitos.py
 nucleo/Silencio|telas/Ajustes|dados/Mv\.kt                                                silenciar.py silenciar.pc.sh silenciar.ps1
+nucleo/Silencio|avisos/|dados/(Mv|Aparelho.*)\.kt                                       silencio-avisos.py silencio-avisos.gnome.sh silencio-avisos.ps1

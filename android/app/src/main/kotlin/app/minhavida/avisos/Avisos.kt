@@ -65,6 +65,7 @@ object Avisos {
         // com a conversa na tela o pedido chega sem som, mas chega: ele pode sair do app sem responder
         if (o["pedido"].obj() != null) { PedidoNoAviso.de(o)?.let { if (!Pedidos.respondido(it.id)) pedido(app, it, corpo, quieto = app.mv.naTela == "conversa:$conversa") }; return }
         if (app.mv.naTela == "conversa:$conversa" || !permitido(app)) return // já está vendo
+        if (app.mv.calado(o.longo("em").takeIf { it > 0 })) return // em silêncio: fica só na conversa. "em" pega a que o Google entrega depois do fim dele
         val texto = PedidoNoAviso.limpar(o.txt("texto"), 700).ifEmpty { "Resposta pronta. Toque para abrir." }
         por(app, "conv-$conversa", base(app, CANAL_RAMI, "conv-$conversa", conversa).setContentTitle(PedidoNoAviso.limpar(o.txt("titulo").replace('\n', ' '), 60).ifEmpty { "Rami" })
             .setContentText(texto.replace('\n', ' ')).setStyle(NotificationCompat.BigTextStyle().bigText(texto)).setCategory(NotificationCompat.CATEGORY_MESSAGE))

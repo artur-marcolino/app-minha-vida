@@ -412,7 +412,7 @@ test('WebPush criptografado real: payload {conversa,run,titulo,texto}, TTL 30min
   // Decifra RFC 8291: o aparelho recebe a resposta da Rami já limpa, nunca o que o dono escreveu
   assert.ok(!bruto.includes('pronta'));
   const decifrado = JSON.parse(await decifrarAes128Gcm(init.body, sub));
-  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto, texto: 'Resposta pronta.' });
+  assert.deepEqual(decifrado, { conversa: 'conv_priv_123', run: 'run_priv00000001', titulo: tituloSecreto, texto: 'Resposta pronta.', em: agora });
   assert.ok(!JSON.stringify(decifrado).includes(segredoDono));
 
   // Logs não vazam conteúdo do dono, endpoint nem chaves

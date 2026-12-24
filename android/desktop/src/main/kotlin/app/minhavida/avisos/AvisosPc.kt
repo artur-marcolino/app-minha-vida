@@ -49,10 +49,11 @@ object Avisos {
     private suspend fun olhar(app: App) {
         val primeira = desde == 0L; if (primeira) desde = System.currentTimeMillis() - FOLGA
         val r = try { app.mv.http.api("GET", "/api/hermes/avisos?desde=$desde") } catch (e: Exception) { if (primeira) desde = 0; throw e }
+        val relogio = System.currentTimeMillis() - r.longo("agora") // o deste computador pode estar adiantado ou atrasado
         for (m in r["mensagens"].lista().orEmpty().mapNotNull { it.obj() }) {
             val conversa = m.txt("conversa"); if (!vistos.add(m.txt("id")) || primeira) continue
             app.mv.chegouResposta(conversa)
-            if (!vendo(app, conversa)) mural.por("conv-$conversa", m.txt("titulo").ifEmpty { "Rami" }, m.txt("texto").ifEmpty { "Resposta pronta." }, false) { ir(conversa) }
+            if (!vendo(app, conversa) && !app.mv.calado(m.longo("em") + relogio)) mural.por("conv-$conversa", m.txt("titulo").ifEmpty { "Rami" }, m.txt("texto").ifEmpty { "Resposta pronta." }, false) { ir(conversa) }
         }
         desde = r.longo("agora") - FOLGA
         val abertos = r["pedidos"].lista().orEmpty().mapNotNull { it.obj() }.mapNotNull { PedidoNoAviso.de(it, it) }

@@ -46,6 +46,8 @@ class Mv(private val app: App) {
     private val _silencio = MutableStateFlow(Silencio(prefs.getLong("silencio.de", 0), prefs.getLong("silencio.ate", 0)))
     val silencio: StateFlow<Silencio> = _silencio.asStateFlow()
     fun silenciar(v: Boolean) { val t = System.currentTimeMillis(); val s = if (v) Silencio.umaHora(t) else _silencio.value.encerrar(t); _silencio.value = s; prefs.edit { putLong("silencio.de", s.de); putLong("silencio.ate", s.ate) } }
+    /** A mensagem não vira notificação. em: quando ela ficou pronta, no relógio deste aparelho. Pedido de aprovação não pergunta aqui. */
+    fun calado(em: Long? = null) = _silencio.value.cala(System.currentTimeMillis(), em)
 
     /** Recado curto do login (erro). */
     val recadoLogin = MutableStateFlow<String?>(null)

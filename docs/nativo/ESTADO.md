@@ -24,6 +24,10 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - A única notificação é a da mensagem. O texto sai limpo, cortado e sem segredos de `src/avisos.js`, só dentro do push cifrado. Títulos automáticos: até 24 letras (`tituloCurto`).
   - Pedido de aprovação tem Aprovar e Recusar no Android, no GNOME, no Windows e no navegador (`avisos/Pedidos.kt`, `sw.js`). Vale uma vez, para aquele pedido; respondido em outro lugar, sai dos aparelhos (`{fora: id}`). O computador não tem push: pergunta a `GET /api/hermes/avisos` a cada 8 s enquanto está aberto.
 
+- **Silenciar por 1 hora** (24/12/2026, ramo `silencio-2`, sem publicar): em Ajustes, na janela de avisos. Vale só no aparelho, em `prefs` (`silencio.de` e `silencio.ate`); a regra é `nucleo/Silencio.kt`, e `Mv.calado` é a única pergunta que os avisos fazem.
+  - Cala a mensagem da Rami e, no computador, a de resposta que falhou. O pedido de aprovação não passa por ela.
+  - O que ficou pronto durante o silêncio não é notificado nem se for entregue depois. Para isso o push leva `em` (`src/push.js`); com um servidor que ainda não manda, vale a hora da chegada. O computador compara pelo relógio do servidor.
+
 ## Falta
 
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
