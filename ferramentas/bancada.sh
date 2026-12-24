@@ -49,7 +49,7 @@ estacao() { # nome comando...
 servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs && TZ=UTC npm test 2>&1 | grep -E '^not ok|^✖|^ℹ (pass|fail)' ; return "${PIPESTATUS[0]}"; }
 emulador_novo() { local a="$ANDROID_HOME/platform-tools/adb"; ( flock 8; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2 ) 8>"$FILAS/emulador"; } # depois de horas ligado ele cai no meio
 case "${1:-}" in
-rapido) shift; rapido "$@"; exit $? ;;
+rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
 curta)
   cd "$AQUI" || exit 1; T0=$(agora); MODO=curta; export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/curta}"; mkdir -p "$MV_FOTOS"
   l=$(python3 -I ferramentas/roteiros/quais.py "${2:-HEAD}") || exit 1; echo "roteiros para esta mudança: $(echo $l)"; [ -n "$l" ] || { echo 'curta: nada a rodar nos aparelhos daqui'; exit 0; }

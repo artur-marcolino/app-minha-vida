@@ -4,7 +4,7 @@ H = datetime.date.today(); iso = lambda n: (H + datetime.timedelta(n)).isoformat
 google = lambda: teste('google')
 if isinstance(google(), str): _g = google; google = lambda: json.loads(_g())
 def campo(nome): tocar(nome); time.sleep(.6)
-def acrescenta(t): adb('shell', 'input', 'keyevent', '123'); escrever(t); fechar_teclado()
+def acrescenta(t): adb('shell', 'input', 'keyevent', '123'); time.sleep(.6); escrever(t); fechar_teclado()
 def meu(): return [x for x in itens('events') if x['id'] == 'zz1']
 
 @bloco
