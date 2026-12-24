@@ -53,7 +53,8 @@ rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
 curta)
   cd "$AQUI" || exit 1; T0=$(agora); MODO=curta; export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/curta}"; mkdir -p "$MV_FOTOS"
   l=$(python3 -I ferramentas/roteiros/quais.py "${2:-HEAD}") || exit 1; echo "roteiros para esta mudança: $(echo $l)"; [ -n "$l" ] || { echo 'curta: nada a rodar nos aparelhos daqui'; exit 0; }
-  "$0" compilar :app:assembleDebug :desktop:createDistributable || exit 1
+  # o mesmo APK encolhido da completa e do celular: o que o encolhedor tira também precisa aparecer aqui
+  "$0" compilar :app:assembleProva :desktop:createDistributable || exit 1; export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"
   for r in $l; do case "$r" in
     *.pc.sh) estacao "Linux: $r" timeout 400 ferramentas/tela-pc.sh "ferramentas/roteiros/$r" ;; *.gnome.sh) estacao "Linux: $r" timeout 500 "ferramentas/roteiros/$r" ;;
     *.py) estacao "emulador: $r" "$0" usar python3 "ferramentas/roteiros/$r" ;; *.ps1) RESUMO+=("no GitHub       $r (ponha em ferramentas/roteiros/ATUAL e use enviar.sh rapido)") ;; esac; done

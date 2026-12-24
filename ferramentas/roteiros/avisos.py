@@ -1,37 +1,9 @@
 """Notificações no Android, com push de verdade pelo Google: o texto da Rami, tocar abre a conversa, aprovar e recusar pelos botões, outro aparelho, vencido e sem rede. Precisa de internet."""
 from comum import *
 
-def mandar(t): tocar('Fale com a Rami'); escrever(t); tocar('Enviar mensagem'); time.sleep(1.5)
-def sossegado():
-    """Um pedido feito com a Rami ainda respondendo vira orientação, e não um trabalho novo."""
-    ate(lambda: not [a for a in agentes().values() if a['estado'] in ('rodando', 'fila')], 30); time.sleep(2)
-def pedir(t):
-    """Um agente chamado t pede aprovação com o app fora da frente; a cortina fica aberta. O nome separa este aviso dos que sobraram."""
-    sossegado(); reabrir(); mandar('trabalho aprovar chamado ' + t); casa(); v = ate(lambda: aviso('OK: ' + t.title()), 45); cortina(); return ok(f'{t}: o pedido chega como notificação', v, avisos())
-sumiu = lambda t: ate(lambda: not aviso('OK: ' + t.title()), 25)
-def botao(nome, de=''):
-    """O texto exato: títulos também têm a palavra. Aviso recolhido não mostra os botões: abre pela seta dele."""
-    def procura():
-        t = [(list(map(int, re.findall(r'-?\d+', x)[:4])), x) for x in ver().splitlines()]; topo = sorted(p[1] for p, x in t if 'Precisa do seu OK' in x and de in x)
-        if not topo: return
-        fim_ = min([p[1] for p, x in t if ('Precisa do seu OK' in x or re.search(r'\{(Expand|Collapse|Expandir|Recolher)\}', x)) and p[1] > topo[0] + 60] or [9999]) # onde começa o aviso de baixo
-        l = [p for p, x in t if re.search(r'\)\s+' + nome + '$', x) and topo[0] < p[1] < fim_]
-        if l: return l[0]
-        setas = [p for p, x in t if re.search(r'\{(Expand|Expandir)\}', x) and p[1] <= topo[0]] # a do próprio aviso ou a do grupo em que o Android o guardou
-        if setas: p = max(setas, key=lambda p: p[1]); adb('shell', 'input', 'tap', str((p[0] + p[2]) // 2), str((p[1] + p[3]) // 2)); time.sleep(1)
-    l = ate(procura, 16)
-    if not l: return ok(f'botão {nome} à vista', False)
-    return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
-def apertar(nome, vezes=1, de=''):
-    p = botao(nome, de)
-    if isinstance(p, tuple): adb('shell', '; '.join([f'input tap {p[0]} {p[1]}'] * vezes)); time.sleep(.5)
-vistos = set()
-def outro_aparelho(sim):
-    p = ate(lambda: [x for x in http('GET', '/api/hermes/avisos?desde=1')['pedidos'] if x['id'] not in vistos], 20)[-1]; vistos.add(p['id']); http('POST', f"/api/hermes/execucoes/{p['run']}/aprovacao", {'request_id': p['id'], 'escolha': 'once' if sim else 'deny'})
-
 @bloco
 def preparar():
-    ok('abre', abrir(limpo=True)); teste('avisos?v=1'); ok('aparelho registrado para receber avisos', ate(lambda: 'avisos.endereco' in adb('shell', 'run-as', PACOTE, 'cat', 'shared_prefs/prefs.xml'), 15) if 'debug' in (os.environ.get('MV_APK') or 'debug') else time.sleep(8) or True); tocar('Rami')
+    ok('abre', abrir(limpo=True)); teste('avisos?v=1'); ok('aparelho registrado para receber avisos', registrado()); tocar('Rami')
 @bloco
 def mensagem():
     mandar('trabalho de gastos'); espera('Aviso quando ficar pronto', 25); casa(); a = ate(lambda: aviso('Terminou o'), 60)
@@ -46,7 +18,6 @@ def recusar():
 @bloco
 def respondido_em_outro_aparelho():
     pedir('tres'); outro_aparelho(True); ok('o aviso some sozinho', sumiu('tres')); cortina(False)
-def limpar(): cortina(); emu('tocar', 'Clear all', quieto=True); cortina(False)
 @bloco
 def tocar_com_o_app_em_outro_lugar():
     """O toque leva à conversa certa de onde quer que o app esteja: noutra área, noutra conversa ou fora da memória."""

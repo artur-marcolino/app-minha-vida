@@ -80,6 +80,60 @@ def avisos():
 def aviso(t): return [a for a in avisos() if any(t in x for x in a)]
 def cortina(aberta=True): adb('shell', 'cmd', 'statusbar', 'expand-notifications' if aberta else 'collapse'); time.sleep(1.5)
 
+def limpar(): cortina(); emu('tocar', 'Clear all', quieto=True); cortina(False)
+def guardado(arquivo='prefs'):
+    """As preferências do app, como estão no disco do aparelho (o emulador deixa ler também o APK encolhido)."""
+    return adb('shell', 'su', '0', 'cat', f'/data/data/{PACOTE}/shared_prefs/{arquivo}.xml')
+def registrado(s=20): return ate(lambda: 'avisos.endereco' in guardado(), s)
+
+# ---------- conversa e pedidos ----------
+def mandar(t): tocar('Fale com a Rami'); escrever(t); tocar('Enviar mensagem'); time.sleep(1.5)
+def sossegado():
+    """Um pedido feito com a Rami ainda respondendo vira orientação, e não um trabalho novo."""
+    ate(lambda: not [a for a in agentes().values() if a['estado'] in ('rodando', 'fila')], 30); time.sleep(2)
+def pedir(t):
+    """Um agente chamado t pede aprovação com o app fora da frente; a cortina fica aberta. O nome separa este aviso dos que sobraram."""
+    sossegado(); reabrir(); mandar('trabalho aprovar chamado ' + t); casa(); v = ate(lambda: aviso('OK: ' + t.title()), 45); cortina(); return ok(f'{t}: o pedido chega como notificação', v, avisos())
+sumiu = lambda t: ate(lambda: not aviso('OK: ' + t.title()), 25)
+def botao(nome, de=''):
+    """O texto exato: títulos também têm a palavra. Aviso recolhido não mostra os botões: abre pela seta dele."""
+    def procura():
+        t = [(list(map(int, re.findall(r'-?\d+', x)[:4])), x) for x in ver().splitlines()]; topo = sorted(p[1] for p, x in t if 'Precisa do seu OK' in x and de in x)
+        if not topo: return
+        fim_ = min([p[1] for p, x in t if ('Precisa do seu OK' in x or re.search(r'\{(Expand|Collapse|Expandir|Recolher)\}', x)) and p[1] > topo[0] + 60] or [9999]) # onde começa o aviso de baixo
+        l = [p for p, x in t if re.search(r'\)\s+' + nome + '$', x) and topo[0] < p[1] < fim_]
+        if l: return l[0]
+        setas = [p for p, x in t if re.search(r'\{(Expand|Expandir)\}', x) and p[1] <= topo[0]] # a do próprio aviso ou a do grupo em que o Android o guardou
+        if setas: p = max(setas, key=lambda p: p[1]); adb('shell', 'input', 'tap', str((p[0] + p[2]) // 2), str((p[1] + p[3]) // 2)); time.sleep(1)
+    l = ate(procura, 16)
+    if not l: return ok(f'botão {nome} à vista', False)
+    return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
+def apertar(nome, vezes=1, de=''):
+    p = botao(nome, de)
+    if isinstance(p, tuple): adb('shell', '; '.join([f'input tap {p[0]} {p[1]}'] * vezes)); time.sleep(.5)
+vistos = set()
+def outro_aparelho(sim):
+    p = ate(lambda: [x for x in http('GET', '/api/hermes/avisos?desde=1')['pedidos'] if x['id'] not in vistos], 20)[-1]; vistos.add(p['id']); http('POST', f"/api/hermes/execucoes/{p['run']}/aprovacao", {'request_id': p['id'], 'escolha': 'once' if sim else 'deny'})
+
+# ---------- estado do aparelho ----------
+foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus=')[-1].split('\n')[0]
+PIN = '1234'
+def trancado(): return 'isKeyguardShowing=true' in adb('shell', 'dumpsys', 'window')
+def por_pin(): adb('shell', 'locksettings', 'set-pin', PIN)
+def trancar(): adb('shell', 'input keyevent 223; sleep 1.5; input keyevent 224; sleep 1.5')
+def digitar_pin(): adb('shell', f'input text {PIN}; input keyevent 66'); time.sleep(2)
+def tirar_pin():
+    adb('shell', 'input keyevent 224; input keyevent 82'); time.sleep(1)
+    if trancado(): digitar_pin()
+    adb('shell', f'locksettings clear --old {PIN}; wm dismiss-keyguard'); time.sleep(1)
+def rede(wifi=True, dados=True):
+    """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
+    adb('shell', f"svc wifi {'enable' if wifi else 'disable'}; svc data {'enable' if dados else 'disable'}")
+    return ate(lambda: ('none' in rede_ativa()) if not (wifi or dados) else rede_em_uso() == ('WIFI' if wifi else 'CELLULAR'), 40)
+def rede_ativa(): return (re.search(r'Active default network: (\w+)', adb('shell', 'dumpsys', 'connectivity')) or ['', 'none'])[1]
+def rede_em_uso():
+    t = adb('shell', 'dumpsys', 'connectivity'); n = (re.search(r'Active default network: (\d+)', t) or [0, 0])[1]; return (re.search(r'NetworkAgentInfo\{network\{%s\}.*?Transports: (\w+)' % n, t) or ['', ''])[1] if n else ''
+
 # ---------- resultado ----------
 def ok(nome, v, extra=''):
     (certos if v else ruins).append(nome); print(('ok    ' if v else 'FALHA ') + nome + (f'  [{str(extra)[:300]}]' if extra != '' and not v else ''), flush=True)

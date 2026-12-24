@@ -12,6 +12,7 @@ Apertar 'Aprovar'; Confere 'a aprovação chega ao Hermes' ([bool](Espera { (Dec
 if ([Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle) { Write-Host 'CONHECIDO  aprovar pelo aviso trouxe a janela para a frente'; [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } else { Confere 'aprovar pelo aviso não rouba a frente' $true }
 Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 15))
 [void](PedirAgente 'trabalho aprovar dois'); [void](Pedido); Apertar 'Recusar'; Confere 'a recusa chega ao Hermes' ([bool](Espera { (Decisoes) -eq 'once deny' } 20)) (Decisoes)
+# (o app também descobre sozinho, de 8 em 8 s)
 function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }
 [void](PedirAgente 'trabalho aprovar tres'); [void](Pedido); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
 [void](PedirAgente 'trabalho aprovar quatro'); [void](Pedido); Responder 'deny'; Start-Sleep -Milliseconds 600; $antes = Decisoes; Apertar 'Aprovar'

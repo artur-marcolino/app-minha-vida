@@ -94,7 +94,7 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;
     else if (u.pathname === '/teste/google-ok') googleFora = false;
-    else if (u.pathname === '/teste/cair') cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000);
+    else if (u.pathname === '/teste/cair') { cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos, pedidos: pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está

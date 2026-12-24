@@ -1,7 +1,6 @@
 """Os pontos em que o app encosta no Android: login pelo navegador, atualização, compartilhar, arquivos, microfone, girar, sair da memória e enviar com o app fechado."""
 from comum import *
 import hashlib, shutil
-foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus=')[-1].split('\n')[0]
 
 @bloco
 def login_pelo_navegador():

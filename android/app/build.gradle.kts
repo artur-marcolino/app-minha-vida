@@ -69,7 +69,7 @@ configurations.configureEach {
 // Fotos sem emulador (docs/nativo/FOTOS.md): o normal é comparar; -Pmv.fotos=gravar troca as de referência.
 fun fotografar(t: Test) {
     val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
-    t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.files("src/test/manifesto.txt"); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.files(fileTree("src/test") { include("*.txt") }); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
     t.maxHeapSize = "1g"
 }
 
@@ -103,6 +103,7 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.work.teste)
     testImplementation(libs.fotos)
     testImplementation(libs.fotos.compose)
 }

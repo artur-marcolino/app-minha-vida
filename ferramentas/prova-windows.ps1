@@ -8,7 +8,7 @@ param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switc
 $ErrorActionPreference = 'Stop'
 if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Tela {
@@ -22,6 +22,10 @@ public static class Tela {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
@@ -60,9 +64,27 @@ function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:
 function Api($m, $u, $b) { $h = @{ Cookie = $script:cookie; Origin = $BASE }; if ($b) { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h -ContentType 'application/json' -Body ($b | ConvertTo-Json) } else { Invoke-RestMethod "$BASE$u" -Method $m -Headers $h } }
 function Decisoes { [string](Invoke-RestMethod "$BASE/teste/decisoes" -Method Post) }
 function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api POST "/api/hermes/conversas/$($c.id)/enviar" @{ texto = $t; modoDaConversa = $true }); $c.id }
-# o pedido fica no canto de baixo da tela até ser respondido: o clique é do mouse, no botão. Um pedido por vez
-function Pedido { $r = Espera { @((Historico) -match 'Precisa do seu OK').Count -gt 0 } 60; Start-Sleep 9; $r } # os avisos comuns saem da frente em uns 6 s
-function Apertar($nome) { ClicarNaTela $(if ($nome -eq 'Aprovar') { 287 } else { 117 }) 94 }
+# O aviso é achado pela acessibilidade do Windows e clicado com o mouse onde ele estiver: no canto da tela ou, se o Windows o guardou, na central de avisos.
+function NoAviso($nome, $tipo) {
+  $A = [System.Windows.Automation.AutomationElement]; $c = New-Object System.Windows.Automation.PropertyCondition $A::ControlTypeProperty, $tipo; $j = New-Object System.Windows.Automation.PropertyCondition $A::ClassNameProperty, 'Windows.UI.Core.CoreWindow'
+  foreach ($w in $A::RootElement.FindAll('Children', $j)) { foreach ($e in $w.FindAll('Descendants', $c)) { if ($e.Current.Name -like $nome -and -not $e.Current.IsOffscreen -and $e.Current.BoundingRectangle.Width -gt 0) { return $e.Current.BoundingRectangle } } }
+}
+function AcharAviso($nome, $tipo) {
+  $r = Espera { NoAviso $nome $tipo } 12; if ($r) { return $r }
+  Write-Host "       «$nome» não está na tela: abro a central de avisos"; ClicarNaTela 27 23; Start-Sleep 3; Foto 'central-aberta'; Espera { NoAviso $nome $tipo } 8
+}
+function ClicarNoAviso($nome, $tipo) {
+  $r = AcharAviso $nome $tipo; if (-not $r) { Foto 'aviso-sumiu'; Write-Host "       não achei «$nome»"; return $false }
+  Start-Sleep -Milliseconds 700; $d = NoAviso $nome $tipo; if ($d) { $r = $d } # o aviso entra deslizando
+  [void][Tela]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); $true
+}
+function Pedido { Espera { @((Historico) -match 'Precisa do seu OK').Count -gt 0 } 60 }
+function Apertar($nome) { [void](ClicarNoAviso $nome ([System.Windows.Automation.ControlType]::Button)) }
+function TocarNoAviso($texto) { ClicarNoAviso $texto ([System.Windows.Automation.ControlType]::Text) }
+function NaFrente { [Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle }
+function PresaNaFrente { ([Tela]::GetWindowLong((Janela).MainWindowHandle, -20) -band 8) -ne 0 }
+# O que fica à vista no meio da janela do app: serve para saber quem está por cima de quem
+function PorCima { $p = New-Object Tela+P; $p.x = 700; $p.y = 400; [Tela]::GetAncestor([Tela]::WindowFromPoint($p), 2) }
 function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.minhavida.pc') | ForEach-Object { `$_.Content.GetXml() }") }
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
@@ -95,6 +117,9 @@ $v1 = (Instalado).DisplayVersion; Confere 'aparece em Aplicativos instalados' ([
 if (-not (Test-Path $PROGRAMA)) { Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Minha Vida.exe' -ErrorAction SilentlyContinue | ForEach-Object FullName; throw 'sem programa' }
 Confere 'ícone próprio no programa' ([System.Drawing.Icon]::ExtractAssociatedIcon($PROGRAMA).ToBitmap().GetPixel(16, 14).R -gt 150)
 
+Write-Host '== o que o instalador entrega ao Windows'
+. (Join-Path $PSScriptRoot 'contrato-windows.ps1')
+
 Write-Host '== abrir como o dono abre (atalho, servidor de verdade, sem entrar)'
 Start-Process $menu[0].FullName; [void](Espera { Janela } 60); Start-Sleep 6; if (Janela) { Arrumar }
 Foto 'aberto-pelo-atalho'; Confere 'abre pelo atalho do menu' ([bool](Janela)); Registro; Fechar
@@ -110,7 +135,7 @@ $env:MV_TESTE = $BASE
 Write-Host '== entrar pelo navegador'
 Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'
 $ok = Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=' $sessao) } 45
-Start-Sleep 3; Foto 'depois-do-navegador'; Confere 'login: navegador abre, volta pelo endereço local e o app entra' ([bool]$ok)
+Start-Sleep 3; Foto 'depois-do-navegador'; Confere 'depois do login a janela vem para a frente, sem ficar presa lá' ((NaFrente) -and -not (PresaNaFrente)); Confere 'login: navegador abre, volta pelo endereço local e o app entra' ([bool]$ok)
 Confere 'sessão guardada cifrada pelo Windows' ((Get-Content $sessao -Raw -ErrorAction SilentlyContinue) -match '(?m)^t=dpapi')
 Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
 if (-not $ok) { Arrumar; Clicar 683 688; Start-Sleep 4 }
@@ -121,7 +146,8 @@ Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Prova no Windo
 Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Prova no Windows' } 20)); Foto 'tarefas'
 Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
 
-foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1") }
+foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1")
+  if (Janela) { Confere "depois de ${roteiroDaVez}: a janela não ficou presa na frente das outras" (-not (PresaNaFrente)) } }
 Registro; if (Janela) { Fechar }
 if ($Rapido) { Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue; Write-Host "== $($script:falhas) falha(s), modo rápido"; exit [int]($script:falhas -gt 0) }
 
