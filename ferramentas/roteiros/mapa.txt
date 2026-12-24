@@ -17,3 +17,4 @@ telas/(Rami|RamiLinha|RamiEscrita|RamiArquivos|RamiLista)\.kt|dados/Conversas\.k
 RamiPlano|telas/Planos|PlanosIa                                                           plano.py
 telas/Agenda|dados/Google|nucleo/(Agenda|Eventos)                                         agenda.py
 telas/Habitos|nucleo/Habitos                                                              habitos.py
+nucleo/Silencio|telas/Ajustes|dados/Mv\.kt                                                silenciar.py silenciar.pc.sh silenciar.ps1

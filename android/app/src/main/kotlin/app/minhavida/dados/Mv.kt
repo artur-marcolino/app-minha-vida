@@ -42,6 +42,11 @@ class Mv(private val app: App) {
     val oculto: StateFlow<Boolean> = _oculto.asStateFlow()
     fun ocultar(v: Boolean) { _oculto.value = v; prefs.edit { putBoolean("ocultar", v) } }
 
+    /** Silêncio das mensagens da Rami, só deste aparelho (nucleo/Silencio.kt). */
+    private val _silencio = MutableStateFlow(Silencio(prefs.getLong("silencio.de", 0), prefs.getLong("silencio.ate", 0)))
+    val silencio: StateFlow<Silencio> = _silencio.asStateFlow()
+    fun silenciar(v: Boolean) { val t = System.currentTimeMillis(); val s = if (v) Silencio.umaHora(t) else _silencio.value.encerrar(t); _silencio.value = s; prefs.edit { putLong("silencio.de", s.de); putLong("silencio.ate", s.ate) } }
+
     /** Recado curto do login (erro). */
     val recadoLogin = MutableStateFlow<String?>(null)
 
@@ -137,7 +142,7 @@ class Mv(private val app: App) {
     suspend fun sair(todos: Boolean = false) {
         Avisos.desligar(app)
         runCatching { http.api("POST", if (todos) "/auth/logout-all" else "/auth/logout") }
-        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _oculto.value = false; _eu.value = null; _logado.value = false
+        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _oculto.value = false; _silencio.value = Silencio(); _eu.value = null; _logado.value = false
     }
 
     /* ---------- vida do app ---------- */

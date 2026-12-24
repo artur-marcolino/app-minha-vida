@@ -25,6 +25,7 @@ import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -33,6 +34,14 @@ import kotlinx.serialization.json.JsonObject
 private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks" to "tarefas", "tx" to "lançamentos", "bills" to "contas fixas", "habits" to "hábitos", "decks" to "baralhos", "cards" to "cards", "revlog" to "resumo do estudo", "hist" to "histórico do estudo", "zzz" to "ZZZ", "bank" to "banco", "prefs" to "preferências")
 /** Os seis módulos que um backup precisa ter para ser aceito (como no app web). */
 private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "habits")
+
+/** Silêncio das mensagens por uma hora. Olha o relógio de segundo em segundo só enquanto vale: acaba sozinho, com a tela aberta ou voltando para ela. */
+@Composable private fun Silenciar(mv: Mv) {
+    val s by mv.silencio.collectAsState(); var texto by remember(s) { mutableStateOf(s.texto(System.currentTimeMillis())) }
+    LaunchedEffect(s) { while (texto != null) { delay(1000); texto = s.texto(System.currentTimeMillis()) } }
+    texto?.let { T(it) }
+    if (texto == null) Botao("Silenciar por 1 hora", { mv.silenciar(true) }) else Botao("Voltar a avisar", { mv.silenciar(false) })
+}
 
 @Composable fun TelaAjustes(arg: String) {
     val c = LocalContext.current; val app = c.applicationContext as App; val mv = LocalMv.current
@@ -89,6 +98,7 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
                     if (!on) { mv.prefs.edit { putBoolean("avisos", false) }; avisos = false; fazer { Avisos.desligar(app) } }
                     else if (Avisos.permitido(c)) ligarAvisos() else if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, detalhe = if (NO_COMPUTADOR) "Mensagens e pedidos de aprovação, com esta janela aberta ou minimizada" else "Mensagens e pedidos de aprovação, mesmo com o app fechado")
+                if (avisos) Silenciar(mv)
             }
         }
         item {
