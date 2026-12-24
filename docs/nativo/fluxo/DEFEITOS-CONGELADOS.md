@@ -39,3 +39,23 @@ fbd6ade12150d0414c4da8a2b0c69bc747ae9f16f0b01c38f47988447e57638b  v1.patch
 236fc58864a59951e313b68e47b8da53c1c770492ab8676b480d8035f6332c84  w2.patch
 f485e298551ab3ce1b3904d0015f9004bd317d06e61fb7d0beac3f595f445243  w3.patch
 ```
+
+## Terceira rodada (extra, decidida pela Rami)
+
+A segunda também não cumpriu: 0 de 3 de Android e 2 de 3 de Windows na passada curta. **Os testes ficaram fechados em `ba0f704`** antes de o autor começar. Um autor novo, com as mesmas proibições e a saída gravada num arquivo que quem conduz o teste não abriu, escreveu 12 defeitos diferentes dos 24 anteriores (ramo local `fluxo-defeitos-local`, commit `11485c1c99`). Congelado antes de quem conduz ler a lista.
+
+```
+ccee7b99d62985cf93cdad3904774181c7ba74c97f3acedcdce3a730d2a4a49c  LISTA.md
+6f826018c3332eb53a8c37e7dcb5df1ae282f6dbbed711bb9a84b5d391ca2278  a1.patch
+f82b7e7c96dd10ac6317719f1cb83e9145f7445634c254f212f737e5bc95b652  a2.patch
+47a138333c7929773dee771f6c552991f8f2cb3a4ffd598f140fe4a487f24932  a3.patch
+db2428129fc6adb623d1215880152601826874dc0b333e9e320f66857204c52f  r1.patch
+e04f65c6dfd0626f95a8d2802daecf9f3182f9a913b4dd0cdc00722d33eba70c  r2.patch
+2d22d707e7faee56621d823f3efcf197b0b04071c21e68de08f902ac626d2fe9  r3.patch
+ba061e08bb43bf80a581714ddb993bebee40c21738ea9f9a2e11f6d6da367654  v1.patch
+7c9d7f292e6a6a34f5446a36d0a492582b60fdf51bc36d4a1968c5ca6db1d305  v2.patch
+5bb3acaa7cce77224515569c180f75aa1a24374ba2fae215783edda67a21c4c7  v3.patch
+d013d46b8c3b7b87c41da501f95ddaaee37ba5cbe16f7d42e92c8d64f2b372b3  w1.patch
+2385a287189e877ff3816393fc3f05e4587ab6231a428b0b4d3a76440f04e0d6  w2.patch
+92918ea84030e6e9360539d7919f72ef8911a6696e7b62185aa135dd926f02a0  w3.patch
+```
