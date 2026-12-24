@@ -36,5 +36,5 @@ def girar_e_sair_da_memoria():
 @bloco
 def enviar_com_o_app_fechado():
     adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); ir('TAREFAS|'); cair(); tocar('Pagar boleto sexta'); escrever('Enviada com o app fechado'); fechar_teclado(); tocar('Adicionar tarefa'); espera('Enviada com o app fechado', 5); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
-    ok('sobe sozinha, sem abrir o app', ate(lambda: any(x['title'] == 'Enviada com o app fechado' for x in itens('tasks')), 160))
+    ok('sobe sozinha, sem abrir o app', sobe_sozinha('Enviada com o app fechado'))
 fim()

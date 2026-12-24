@@ -148,6 +148,14 @@ def tirar_pin():
     adb('shell', 'input keyevent 224; input keyevent 82'); time.sleep(.5)
     if trancado(): digitar_pin()
     adb('shell', f'locksettings clear --old {PIN}; wm dismiss-keyguard'); ate(lambda: not trancado(), 5)
+def sobe_sozinha(titulo):
+    """A tarefa que ficou por enviar chega ao servidor com o app fechado. O app deixa o envio agendado no Android, com 30 s de espera depois de uma tentativa que falhou.
+    O Android do emulador às vezes esquece o despertador interno do agendador, sem culpa do app: passada a espera, peço que ele confira. "-s" só roda se TODAS as exigências do app (rede, espera) estão cumpridas."""
+    j = ate(lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)), 5); ok(f'«{titulo}»: o envio fica agendado no Android', j); t = time.time()
+    def chegou():
+        if any(x['title'] == titulo for x in itens('tasks')): return True
+        if j and time.time() - t > 32: adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}"); time.sleep(1)
+    return ate(chegou, 70)
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
     adb('shell', f"svc wifi {'enable' if wifi else 'disable'}; svc data {'enable' if dados else 'disable'}")
