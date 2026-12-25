@@ -135,6 +135,8 @@ usar)
     setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- &
     for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
   fi
+  # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
+  "$ADB" -s emulator-5580 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
   cd "$AQUI" || exit 1; export MV_DADOS_TESTE="$FILAS/servidor-dados"; rm -rf "$MV_DADOS_TESTE"; mkdir -p "$MV_DADOS_TESTE"
   [ -n "${MV_MEDIR:-}" ] && export NODE_V8_COVERAGE="$MV_MEDIR"
   TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs 8790 "$MV_DADOS_TESTE" >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
