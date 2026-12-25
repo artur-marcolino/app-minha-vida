@@ -50,6 +50,7 @@ veredito() { case "$RUIM $(printf '%s\n' "${RESUMO[@]}")" in 0*) echo passou ;; 
 # Um roteiro do emulador. Falhou? Os mesmos pedaços, na mesma ordem, rodam mais duas vezes: defeito falha de novo; rede ou Google lento, não.
 # A ordem importa: recusar logo depois de aprovar pode falhar e, sozinho, passar. Passou nas duas, a estação sai como CONFERIR, nunca como passou: daqui não dá para separar tropeço da bancada de defeito que só aparece às vezes. Abra a foto da falha antes de seguir.
 roteiro() { # caminho, pedaços (vazio = todos)
+  [ -n "${MV_ANDROID:-}" ] || folga
   local r="$1" so="${2:-}" s _; NOTA=''; s=$(mktemp); MV_SO="$so" "$0" usar python3 "$r" | tee "$s"; [ "${PIPESTATUS[0]}" = 0 ] && { rm -f "$s"; return 0; }
   NOTA=$(sed -n 's/^FALHA //p' "$s" | cut -c1-90 | paste -sd'|'); grep -q '^REPETIR' "$s" || { rm -f "$s"; return 1; }; rm -f "$s" # caiu sem dizer onde, ou houve queda do app
   for _ in 1 2; do echo '== de novo, na mesma ordem'; MV_SO="$so" "$0" usar python3 "$r" || return 1; done
@@ -77,18 +78,20 @@ emulador_novo() { # depois de horas ligado ele cai no meio. Quem ligou com "liga
     for _ in $(seq 60); do [ -e "$FILAS/religar" ] || kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null || break; [ "$("$a" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done ) 8>"$FILAS/emulador"
 }
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
-EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580)
+# Memória: cada processo da Rami tem 4 GB, e o emulador passa disso com o uso (medido: 5 GB em 4 min). Aí fica lento e é morto no meio.
+# "-qemu -m", sempre no fim, dá 3 GB ao Android ("-memory" é ignorado no 17; com 2,5 ele trava), e folga() religa entre um roteiro e outro.
+EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m 3072)
 certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
   local a="$ANDROID_HOME/platform-tools/adb" n; n=$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r'); [ "$n" = "$AVD" ] && return
   if [ -n "$n" ]; then rm -f "$FILAS/religar"; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 40); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2; fi
   [ -d "$HOME/.android/avd/$AVD.avd" ] && return # o de um Android antigo nasce aqui; a imagem dele vem do sdkmanager
   local api; api=$(case "$MV_ANDROID" in 10) echo 29 ;; 11) echo 30 ;; 12) echo 31 ;; *) echo 0 ;; esac)
   echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$api;google_apis;x86_64" -d pixel_7 >/dev/null 2>&1 || { echo "falta a imagem: sdkmanager \"system-images;android-$api;google_apis;x86_64\""; return 1; }
-  sed -i 's/^hw.ramSize=.*/hw.ramSize=3072/' "$HOME/.android/avd/$AVD.avd/config.ini"
 }
 # Aprovar com o celular bloqueado depende do Android: a prova roda também num antigo. Sempre no 11; nos três, com "antigos"
 antigo() { MV_ANDROID="$1" roteiro ferramentas/roteiros/trancado.py; }
 desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
+folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4400000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;

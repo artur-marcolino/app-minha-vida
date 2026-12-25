@@ -15,8 +15,12 @@ Confere 'o aviso respondido sai' ([bool](Espera { -not ((Historico) -match 'Prec
 # (o app também descobre sozinho, de 8 em 8 s)
 function Responder($sim) { $p = (Api GET '/api/hermes/avisos?desde=1').pedidos[-1]; [void](Api POST "/api/hermes/execucoes/$($p.run)/aprovacao" @{ request_id = $p.id; escolha = $sim }) }
 [void](PedirAgente 'trabalho aprovar tres'); [void](Pedido); Responder 'once'; Confere 'respondido em outro aparelho: o aviso sai sozinho' ([bool](Espera { -not ((Historico) -match 'Precisa do seu OK') } 25))
-[void](PedirAgente 'trabalho aprovar quatro'); [void](Pedido); Responder 'deny'; Start-Sleep -Milliseconds 600; $antes = Decisoes; Apertar 'Aprovar'
-Confere 'vencido: diz que não vale' ([bool](Espera { (Historico) -match 'já foi respondido|j. expirou' } 12)); Foto 'aviso-vencido'; Confere 'e não aprova nada' ((Decisoes) -eq $antes) (Decisoes)
+# se ele tirou o aviso no instante do clique, o "não vale" aparece na janela, e não no aviso: faz outro pedido, como no roteiro do GNOME
+foreach ($t in 'quatro', 'cinco', 'seis') {
+  [void][Tela]::SetForegroundWindow($nota.MainWindowHandle); [void](PedirAgente "trabalho aprovar $t"); [void](Pedido); Responder 'deny'; Start-Sleep -Milliseconds 600; $antes = Decisoes; Apertar 'Aprovar'
+  $vencido = [bool](Espera { (Historico) -match 'já foi respondido|j. expirou' } 12); if ($vencido -or (Decisoes) -ne $antes) { break }; Write-Host "       $($t): o app tirou o aviso antes do clique"; Foto 'aviso-saiu-antes'
+}
+Confere 'vencido: diz que não vale' $vencido; Foto 'aviso-vencido'; Confere 'e não aprova nada' ((Decisoes) -eq $antes) (Decisoes)
 Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Start-Sleep 5; Confere 'endereço inventado por outra página não aprova nada' ((Decisoes) -eq $antes); Foto 'endereco-inventado'
 ClicarNaTela 27 23; Start-Sleep 2; Foto 'central-de-avisos'; Tecla '{ESC}'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Start-Sleep 1; Foto 'rami-pronta'
