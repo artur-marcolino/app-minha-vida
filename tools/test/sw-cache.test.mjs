@@ -109,6 +109,7 @@ function loadSw({ assets = null, versionSuffix = null, backing = new Map(), fetc
   let clientNavigateCalls = 0;
 
   const sandbox = {
+    navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0' },
     URL,
     Headers,
     Response,

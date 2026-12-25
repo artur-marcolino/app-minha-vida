@@ -101,7 +101,7 @@ mudanca)
   [ -f "$FILAS/mapa.json" ] || { echo 'falta o mapa: ferramentas/bancada.sh mapear'; exit 1; }
   git add -N android src servidor ferramentas; l=$(python3 -I ferramentas/roteiros/escolher.py "$base" "$FILAS/mapa.json") || exit 1
   MODO=mudanca; echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; [ -n "${MV_SEGUIR:-}" ] || l=''; fi
-  [ -z "$(git diff --name-only "$base" -- src servidor)" ] || estacao servidor servidor
+  [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
   while read -r r p; do [ -n "$r" ] || continue; estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null; done <<<"$l"
   if [ -n "$l" ] && git diff --name-only "$base" | grep -E '/avisos/|roteiros/trancado\.py' >/dev/null; then estacao 'Android 11: trancado' antigo 11 </dev/null; desligar_antigo; fi

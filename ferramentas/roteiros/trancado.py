@@ -46,7 +46,8 @@ def recusar_e_abrir_bloqueado():
     por_pin()
     try:
         n = len(decisoes()); pedido_trancado('negado'); apertar('Recusar', de='Negado'); ok('Recusar vale bloqueado', decidiu(n, 'deny') and trancado(), decisoes()[n:]); abrir_com_pin()
-        n = len(decisoes()); pedido_trancado('corpo'); tocar('OK: Corpo'); quieta(500); (tocar('OK: Corpo') if not tem('PIN') and trancado() else 0); ok('tocar no aviso pede o PIN', espera('PIN', 6) and trancado()); foto('04-tocar'); ok('e não aprova', nada(n)); digitar_pin(); ok('com o PIN, abre a conversa', espera('Fale com a Rami', 15))
+        n = len(decisoes()); pedido_trancado('corpo'); ate(lambda: tem('PIN') or (tocar('OK: Corpo', 2) and (espera('PIN', 1) or tocar('OK: Corpo', 2)) and espera('PIN', 3)), 25) # os antigos querem dois toques seguidos, e outro aviso que chega empurra a lista
+        ok('tocar no aviso pede o PIN', tem('PIN') and trancado()); foto('04-tocar'); ok('e não aprova', nada(n)); digitar_pin(); ok('com o PIN, abre a conversa', espera('Fale com a Rami', 15))
         outro_aparelho(False); sumiu('corpo')
     finally: tirar_pin()
 @bloco
