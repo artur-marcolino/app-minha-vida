@@ -7,13 +7,13 @@ import vm from 'node:vm';
 const RAW_SW = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://minha-vida.minha-vida-app.workers.dev';
 
-function carregar({ janelas = [], resposta = null } = {}) {
+function carregar({ janelas = [], resposta = null, navigator = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0' } } = {}) {
   const pedidos = [], fechadas = [];
   const listeners = new Map();
   const mostradas = [];
   const abertas = [];
   const sandbox = {
-    URL, Headers, Response, setTimeout, clearTimeout,
+    URL, Headers, Response, setTimeout, clearTimeout, navigator,
     location: { origin: ORIGIN, href: ORIGIN + '/sw.js' },
     caches: { open: async () => ({}), keys: async () => [], delete: async () => true },
     fetch: async (u, i) => { if (!resposta || !i || i.method !== 'POST') throw new Error('sem rede'); pedidos.push([u, JSON.parse(i.body)]); return resposta(); },
@@ -128,6 +128,16 @@ test('pedido: botões valem para ele; vencido avisa e perde os botões; sem rede
     assert.deepEqual(sw.pedidos, [['/api/hermes/execucoes/run_aaaaaaaa01/aprovacao', { request_id: 'p1', escolha: sim ? 'once' : 'deny' }]]);
     assert.equal(sw.mostradas.length, depois ? 2 : 1);
     if (depois) { assert.match(sw.mostradas[1].body, depois[0]); assert.equal((sw.mostradas[1].actions || []).length, depois[1]); }
+  }
+});
+
+test('pedido no Android: Aprovar abre a conversa, onde a resposta é dada; Recusar vale direto', async () => {
+  const P = { conversa: CONV, titulo: 'Avisos', pedido: { id: 'p1', run: 'run_aaaaaaaa01', quem: 'Publicar', motivo: 'Apagar arquivo', comando: 'rm a.txt' } };
+  for (const navigator of [{ userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile' }, { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0', userAgentData: { platform: 'Android' } }]) {
+    const sw = carregar({ navigator, resposta: () => ({ ok: true, status: 200, json: async () => ({}) }) });
+    await sw.disparar('push', push(P)); const toque = action => sw.disparar('notificationclick', { action, notification: { data: sw.mostradas[0].data, close() {} } });
+    await toque('sim'); assert.deepEqual([sw.pedidos, sw.abertas], [[], ['/?conversa=' + CONV + '#hermes']]);
+    await toque('nao'); assert.deepEqual(sw.pedidos.map(x => x[1].escolha), ['deny']);
   }
 });
 

@@ -1,6 +1,7 @@
 package app.minhavida.avisos
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -17,6 +19,7 @@ import app.minhavida.App
 import app.minhavida.MainActivity
 import app.minhavida.R
 import app.minhavida.nucleo.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
@@ -30,6 +33,7 @@ import org.unifiedpush.android.connector.data.PushMessage
  */
 object Avisos {
     private const val CANAL_RAMI = "rami"; private const val CANAL_PEDIDOS = "trabalhos"
+    private const val PRAZO = 9000L; private const val ESPERA = 3000 // o Android dá 10 s a quem responde a um botão com o app fechado: a espera pelo desbloqueio sai do mesmo prazo
     private val CONVERSA = Regex("^[A-Za-z0-9_-]{6,80}$")
 
     fun permitido(c: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -89,15 +93,27 @@ object Avisos {
         if (botoes) for (sim in listOf(true, false)) {
             val i = Intent(app, Resposta::class.java).setAction(if (sim) Resposta.SIM else Resposta.NAO).putExtra("corpo", corpo).setData(android.net.Uri.fromParts("pedido", p.id, null)) // cada pedido tem o seu botão
             val a = NotificationCompat.Action.Builder(0, if (sim) "Aprovar" else "Recusar", PendingIntent.getBroadcast(app, if (sim) 1 else 2, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            n.addAction(a.setAuthenticationRequired(sim).build()) // com a tela bloqueada, aprovar pede o desbloqueio
+            n.addAction(a.setAuthenticationRequired(sim).build()) // o Android que sabe pede o desbloqueio e só então entrega o toque; quem garante é liberado()
         }
         por(app, marca, n)
+    }
+    /**
+     * Com o celular bloqueado (PIN, senha ou desenho), aprovar espera o dono. A conferência fica aqui, por onde todo toque passa, e não só no botão.
+     * Recusar não autoriza nada e vale sempre; sem PIN configurado o Android nunca se diz bloqueado, e aprovar vale direto.
+     */
+    private suspend fun liberado(c: Context): Boolean {
+        val trava = c.getSystemService(KeyguardManager::class.java)
+        // do 12 em diante o toque chega logo depois do PIN, um instante antes de o Android se dar por desbloqueado (até 1,5 s no 17, medido em 10 vezes no emulador)
+        if (Build.VERSION.SDK_INT >= 31) repeat(ESPERA / 100) { if (!trava.isDeviceLocked) return true; delay(100) }
+        return !trava.isDeviceLocked
     }
     suspend fun responder(app: App, corpo: String, sim: Boolean) {
         val p = runCatching { lerJson(corpo).obj() }.getOrNull()?.let { PedidoNoAviso.de(it) } ?: return
         if (Pedidos.respondido(p.id)) return
+        val t = SystemClock.elapsedRealtime()
+        if (sim && !liberado(app)) return pedido(app, p, corpo, "Desbloqueie o celular e toque em Aprovar de novo.", quieto = true)
         pedido(app, p, corpo, "Enviando sua resposta.", botoes = false, quieto = true)
-        val (como, texto) = Pedidos.responder(app.mv, p, sim)
+        val (como, texto) = Pedidos.responder(app.mv, p, sim, prazo = PRAZO - (SystemClock.elapsedRealtime() - t))
         when (como) {
             Volta.FOI -> pedido(app, p, corpo, texto, botoes = false, quieto = true, some = 4000)
             Volta.ACABOU -> pedido(app, p, corpo, texto, botoes = false)

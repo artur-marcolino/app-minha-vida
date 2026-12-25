@@ -1,5 +1,5 @@
 // Minha Vida · service worker: o app abre mesmo sem internet. Dados e login sempre vão direto ao servidor.
-const V = 'mv-v76';
+const V = 'mv-v77';
 // JS e CSS do app, com hash no nome: o build (vite.config.js) preenche a lista e acrescenta um hash à versão
 const ASSETS = [];
 // Fontes próprias (Newsreader e Instrument Sans): sem elas o app offline cairia na fonte do sistema
@@ -149,6 +149,8 @@ function mostrarPedido(d, { recado = '', botoes = true } = {}) {
     ...(botoes ? { actions: [{ action: 'sim', title: 'Aprovar' }, { action: 'nao', title: 'Recusar' }] } : {}),
   });
 }
+// No celular, Aprovar abre a conversa e a resposta é dada na tela: aprovar exige o aparelho desbloqueado, e uma página não tem como conferir. Recusar não autoriza nada e vale direto.
+const NO_ANDROID = /Android/i.test(self.navigator.userAgent) || self.navigator.userAgentData?.platform === 'Android';
 const respondendo = new Set();
 async function responderPedido(d, sim) {
   const { pedido: p } = d;
@@ -221,7 +223,7 @@ self.addEventListener('notificationclick', e => {
   const d = e.notification && e.notification.data && typeof e.notification.data === 'object' ? e.notification.data : {};
   const conversa = validConv(d.conversa) ? d.conversa : null;
   const run = validRun(d.run) ? d.run : null;
-  if ((e.action === 'sim' || e.action === 'nao') && d.pedido) { e.waitUntil(responderPedido(d, e.action === 'sim')); return; }
+  if (((e.action === 'sim' && !NO_ANDROID) || e.action === 'nao') && d.pedido) { e.waitUntil(responderPedido(d, e.action === 'sim')); return; }
   const destino = conversa ? '/?conversa=' + encodeURIComponent(conversa) + '#hermes' : '/#hermes';
 
   e.waitUntil((async () => {

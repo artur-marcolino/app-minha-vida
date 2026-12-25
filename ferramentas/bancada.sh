@@ -7,8 +7,10 @@
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
 #   ferramentas/bancada.sh mudanca [base]        a cada função: o rapido e, no emulador, os pedaços de roteiro que executam as linhas mexidas desde a base (padrão: o último commit), mais as áreas críticas, sempre
 #   ferramentas/bancada.sh ligar                 só o emulador, até ele ser desligado. Rode num processo de segundo plano só dele antes de uma série de "mudanca": cada processo da Rami tem 4 GB, e emulador com compilador não cabem no mesmo
+#   MV_ANDROID=10|11|12 ferramentas/bancada.sh usar <comando...>   o mesmo num Android antigo: troca de emulador sozinho (e destroca no próximo "usar"). O padrão é o 17
+#   ferramentas/bancada.sh antigos               mexeu em aprovar pelo aviso? A prova da tela de bloqueio nos Androids 10, 11 e 12 (uns 11 min), com o APK encolhido que já está compilado
 #   ferramentas/bancada.sh mapear                refaz a medida de que linhas cada pedaço executa (~/Android/filas/mapa.json); de vez em quando, e depois de criar roteiro
-#   ferramentas/bancada.sh completo [--do-zero]  uma vez por entrega: o rapido, o servidor, os roteiros do emulador com o APK encolhido e, ao mesmo tempo, o Linux
+#   ferramentas/bancada.sh completo [--do-zero]  uma vez por entrega: o rapido, o servidor, os roteiros do emulador com o APK encolhido, a aprovação com o celular bloqueado no Android 11 e, ao mesmo tempo, o Linux
 #                                                estação que já passou com exatamente os mesmos arquivos (código, roteiro e peças) não roda de novo; --do-zero roda tudo
 # rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
 # O Windows não roda aqui: ferramentas/enviar.sh (docs/nativo/WINDOWS.md).
@@ -74,7 +76,19 @@ emulador_novo() { # depois de horas ligado ele cai no meio. Quem ligou com "liga
     "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2
     for _ in $(seq 60); do [ -e "$FILAS/religar" ] || kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null || break; [ "$("$a" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done ) 8>"$FILAS/emulador"
 }
-EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd minhavida -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580)
+AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
+EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580)
+certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
+  local a="$ANDROID_HOME/platform-tools/adb" n; n=$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r'); [ "$n" = "$AVD" ] && return
+  if [ -n "$n" ]; then rm -f "$FILAS/religar"; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 40); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2; fi
+  [ -d "$HOME/.android/avd/$AVD.avd" ] && return # o de um Android antigo nasce aqui; a imagem dele vem do sdkmanager
+  local api; api=$(case "$MV_ANDROID" in 10) echo 29 ;; 11) echo 30 ;; 12) echo 31 ;; *) echo 0 ;; esac)
+  echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$api;google_apis;x86_64" -d pixel_7 >/dev/null 2>&1 || { echo "falta a imagem: sdkmanager \"system-images;android-$api;google_apis;x86_64\""; return 1; }
+  sed -i 's/^hw.ramSize=.*/hw.ramSize=3072/' "$HOME/.android/avd/$AVD.avd/config.ini"
+}
+# Aprovar com o celular bloqueado depende do Android: a prova roda também num antigo. Sempre no 11; nos três, com "antigos"
+antigo() { MV_ANDROID="$1" roteiro ferramentas/roteiros/trancado.py; }
+desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
@@ -87,6 +101,7 @@ mudanca)
   [ -z "$(git diff --name-only "$base" -- src servidor)" ] || estacao servidor servidor
   unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
   while read -r r p; do [ -n "$r" ] || continue; estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null; done <<<"$l"
+  if [ -n "$l" ] && git diff --name-only "$base" | grep -E '/avisos/|roteiros/trancado\.py' >/dev/null; then estacao 'Android 11: trancado' antigo 11 </dev/null; desligar_antigo; fi
   if git diff --name-only "$base" | grep -qE '^android/desktop/|^ferramentas/(prova-windows|roteiros/.*\.ps1)'; then RESUMO+=("falta           Windows: ferramentas/enviar.sh rapido"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
@@ -99,7 +114,9 @@ completo)
     ( for r in ferramentas/roteiros/*.pc.sh; do provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
       for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!
     soltar_memoria; emulador_novo
-    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais|mapear|escolher) continue ;; esac; provar "emulador: $n" roteiro "$r" -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py "$r"; done
+    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|quais|mapear|escolher) continue ;; esac; so=''; [ "$n" = trancado ] && so=aprovar_por_fora,sem_pin # o resto, no 17, já está em estados.py
+      provar "emulador: $n" roteiro "$r" "$so" -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py "$r"; done
+    provar 'Android 11: trancado' antigo 11 -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py ferramentas/roteiros/trancado.py; desligar_antigo
     wait $linux; cat "$PLACAR.linux"
   fi
   mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"
@@ -108,6 +125,10 @@ completo)
 ligar)
   "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell true 2>/dev/null && { echo 'o emulador já está ligado'; exit 0; }
   echo $$ >"$FILAS/ligar.pid"; trap 'rm -f "$FILAS/ligar.pid" "$FILAS/religar"' EXIT; while :; do "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1; [ -e "$FILAS/religar" ] || break; rm -f "$FILAS/religar"; done ;;
+antigos)
+  cd "$AQUI" || exit 1; T0=$(agora); MODO=antigos; export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/antigos}"; export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"; [ -f "$MV_APK" ] || { echo 'falta o APK: ferramentas/bancada.sh compilar :app:assembleProva'; exit 1; }
+  soltar_memoria; for v in 10 11 12; do estacao "Android $v: trancado" antigo "$v"; done; desligar_antigo
+  echo; printf '%s\n' "${RESUMO[@]}"; echo "antigos: $(veredito), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)"; exit $RUIM ;;
 mapear)
   cd "$AQUI" || exit 1; [ -z "$(git status --porcelain)" ] || { echo 'há mudanças fora do commit: o mapa valeria para outro código'; exit 1; }
   export MV_MEDIR; MV_MEDIR=$(mktemp -d); export MV_FOTOS="$MV_MEDIR/fotos"; T0=$(agora); "$0" compilar :app:assembleDebug -Pmv.medir=1 || exit 1; unset MV_APK; soltar_memoria; emulador_novo
@@ -130,7 +151,7 @@ usar)
     [ "$frente" = "$senha" ] && break; sleep 1
   done
   ADB="$ANDROID_HOME/platform-tools/adb"; "$ADB" start-server >/dev/null 2>&1 # antes da trava: o servidor do adb fica vivo e a seguraria para sempre
-  exec 8>"$FILAS/emulador"; flock 8
+  exec 8>"$FILAS/emulador"; flock 8; certo || exit 3
   if ! "$ADB" -s emulator-5580 shell true 2>/dev/null; then
     setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- &
     for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done

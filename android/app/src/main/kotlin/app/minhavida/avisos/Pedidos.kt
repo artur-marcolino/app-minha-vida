@@ -32,11 +32,10 @@ object Pedidos {
     private val indo = ConcurrentHashMap.newKeySet<String>(); private val feitos = ConcurrentHashMap.newKeySet<String>()
     fun respondido(id: String) = id in feitos
 
-    suspend fun responder(mv: Mv, p: PedidoNoAviso, sim: Boolean): Pair<Volta, String> {
+    suspend fun responder(mv: Mv, p: PedidoNoAviso, sim: Boolean, prazo: Long = 9000): Pair<Volta, String> {
         if (p.id in feitos || !indo.add(p.id)) return Volta.REPETIDO to "" // toque duplo
         return try {
-            // o Android dá 10 s a quem responde a um botão com o app fechado
-            withTimeout(9000) { mv.http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny")) }
+            withTimeout(prazo) { mv.http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny")) }
             feitos += p.id; mv.chegouResposta(p.conversa); Volta.FOI to if (sim) "Aprovado." else "Recusado."
         } catch (e: TimeoutCancellationException) { Volta.NAO_FOI to "O servidor demorou e não confirmou. Tente de novo." }
         catch (e: CancellationException) { throw e }

@@ -1,0 +1,63 @@
+"""Os botões do pedido de aprovação com o celular bloqueado, com e sem PIN. Aprovar exige o aparelho desbloqueado; recusar vale sempre.
+Roda no Android 17 e, com MV_ANDROID=10, 11 ou 12, nos antigos (bancada.sh antigos): a tela de bloqueio de cada um é diferente."""
+from comum import *
+ANDROID = int(adb('shell', 'getprop', 'ro.build.version.release').split('.')[0] or 0); PEDE = ANDROID >= 12 # do 12 em diante o próprio Android pede o PIN antes de entregar o toque
+print(f'      Android {ANDROID}', flush=True)
+
+def decidiu(n, q, s=15): return ate(lambda: decisoes()[n:] == [q], s) and not ate(lambda: decisoes()[n:] != [q], 2)
+def nada(n): return not ate(lambda: decisoes()[n:], 6)
+def pedido_trancado(nome):
+    """O pedido chega e o aparelho está bloqueado, com ele na tela de bloqueio."""
+    sossegado(); reabrir(); ir('RAMI|'); mandar('trabalho aprovar chamado ' + nome); casa(); trancar(); v = ate(lambda: aviso('OK: ' + nome.title()), 45); trancar()
+    return ok(f'{nome}: o pedido está na tela de bloqueio', v and trancado() and espera('OK: ' + nome.title(), 10), avisos()) or desistir(nome)
+def desistir(nome): raise RuntimeError('sem o pedido na tela de bloqueio não há o que provar')
+def abrir_com_pin(): adb('shell', 'input', 'keyevent', '82'); quieta(500); digitar_pin(); return ate(lambda: not trancado(), 5)
+
+@bloco
+def preparar():
+    tirar_pin() # uma rodada cortada no meio o deixa posto
+    adb('shell', 'settings put secure lock_screen_show_notifications 1; settings put secure lock_screen_allow_private_notifications 1')
+    ok('abre', abrir(limpo=True)); teste('avisos?v=1'); ok('aparelho registrado para receber avisos', registrado(60)); tocar('Rami')
+    if ANDROID < 17: mandar('trabalho de contas'); casa(); ok('o primeiro aviso chega', ate(lambda: aviso('Terminou o'), 120), avisos()); limpar() # recém-ligado, o emulador antigo demora a se ligar ao Google
+@bloco
+def aprovar_bloqueado():
+    por_pin()
+    try:
+        n = len(decisoes()); pedido_trancado('fechado'); foto('01-bloqueado'); apertar('Aprovar', de='Fechado')
+        ok('Aprovar não vale com o celular bloqueado', nada(n) and trancado(), decisoes()[n:]); foto('02-depois-do-toque')
+        if PEDE: ok('o Android pede o PIN', tem('PIN')); digitar_pin(); ok('com o PIN, aprova uma vez', decidiu(n, 'once'), decisoes()[n:])
+        else:
+            ok('o aviso diz o que fazer', aviso('Desbloqueie o celular e toque em Aprovar de novo.'), avisos()); ok('desbloqueia com o PIN', abrir_com_pin()); ok('desbloquear, sozinho, não aprova', nada(n), decisoes()[n:])
+            cortina(); apertar('Aprovar', de='Fechado'); ok('desbloqueado, aprova uma vez', decidiu(n, 'once'), decisoes()[n:]); cortina(False)
+        ok('o aviso sai', sumiu('fechado'), avisos())
+    finally: tirar_pin()
+@bloco
+def aprovar_por_fora():
+    """O toque entregue direto ao app, sem passar pela tela de bloqueio: a regra tem de valer nele também."""
+    por_pin()
+    try:
+        n = len(decisoes()); pedido_trancado('relogio'); p = [x for x in http('GET', '/api/hermes/avisos?desde=1')['pedidos'] if x['quem'].lower() == 'relogio'][-1]; corpo = json.dumps({'conversa': p['conversa'], 'titulo': p['titulo'], 'pedido': {k: p[k] for k in ('id', 'run', 'quem', 'motivo', 'comando')}}, ensure_ascii=True)
+        def direto(acao): return adb('shell', f"su 0 am broadcast -n {PACOTE}/app.minhavida.avisos.Resposta -a app.minhavida.{acao} -d pedido:{p['id']} --es corpo '{corpo}'")
+        r = direto('APROVAR'); ok('o toque chega ao app', 'Broadcast completed' in r and 'rror' not in r, r); ok('e não aprova', nada(n) and trancado(), decisoes()[n:]); ok('o aviso diz o que fazer', aviso('Desbloqueie o celular'), avisos()); foto('03-por-fora')
+        direto('RECUSAR'); ok('Recusar vale: não autoriza nada', decidiu(n, 'deny'), decisoes()[n:])
+    finally: tirar_pin()
+@bloco
+def recusar_e_abrir_bloqueado():
+    por_pin()
+    try:
+        n = len(decisoes()); pedido_trancado('negado'); apertar('Recusar', de='Negado'); ok('Recusar vale bloqueado', decidiu(n, 'deny') and trancado(), decisoes()[n:]); abrir_com_pin()
+        n = len(decisoes()); pedido_trancado('corpo'); tocar('OK: Corpo'); quieta(500); (tocar('OK: Corpo') if not tem('PIN') and trancado() else 0); ok('tocar no aviso pede o PIN', espera('PIN', 6) and trancado()); foto('04-tocar'); ok('e não aprova', nada(n)); digitar_pin(); ok('com o PIN, abre a conversa', espera('Fale com a Rami', 15))
+        outro_aparelho(False); sumiu('corpo')
+    finally: tirar_pin()
+@bloco
+def sem_pin():
+    """Sem PIN não há dono a conferir: quem pega o celular já entra no app. Aprovar vale direto, como em qualquer aviso."""
+    era = adb('shell', 'locksettings', 'get-disabled').strip(); adb('shell', 'locksettings', 'set-disabled', 'false') # o emulador costuma vir sem tela de bloqueio nenhuma
+    try: n = len(decisoes()); pedido_trancado('livre'); apertar('Aprovar', de='Livre'); foto('05-sem-pin'); ok('sem PIN, aprova uma vez', decidiu(n, 'once'), decisoes()[n:]); ok('o aviso sai', sumiu('livre'), avisos())
+    finally: adb('shell', f"locksettings set-disabled {'true' if era == 'true' else 'false'}; wm dismiss-keyguard"); ate(lambda: not trancado(), 5)
+@bloco
+def desbloqueado():
+    por_pin()
+    try: n = len(decisoes()); pedir('aberto'); apertar('Aprovar', 2, 'Aberto'); ok('desbloqueado, aprova na hora e uma vez, mesmo com toque duplo', decidiu(n, 'once', 8), decisoes()[n:]); ok('o aviso sai', sumiu('aberto')); cortina(False)
+    finally: tirar_pin()
+fim()

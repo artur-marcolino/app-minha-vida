@@ -125,7 +125,8 @@ def main(a):
         e = parado(a[1]) or sys.exit(f'não achei «{a[1]}»'); tocar(e, '--segurar' in a); time.sleep(.15)
     elif o == 'escrever':
         # o teclado virtual não tem acento; o colar aceita
-        if a[1].isascii():
+        # e nos Androids antigos ele corrige sozinho: "aprovar" virava "approval"
+        if a[1].isascii() and int(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 31:
             r = leitor_diz('texto ' + urllib.parse.quote(a[1])); r == 'ok' or sys.exit(r)
         else: adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + a[1].replace("'", "'\\''") + "'"); teclas(279)
         time.sleep(.15)

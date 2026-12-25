@@ -1,7 +1,9 @@
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
 import android.graphics.Rect;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
+import android.os.Build;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -10,6 +12,7 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
@@ -20,6 +23,7 @@ import java.io.InputStreamReader;
  */
 public class Leitor {
     static UiAutomation u;
+    static final boolean ANTIGO = Build.VERSION.SDK_INT < 31;
     static String x(CharSequence t) {
         if (t == null) return "";
         StringBuilder b = new StringBuilder();
@@ -40,7 +44,8 @@ public class Leitor {
     }
     static String ler(int l, int a, long quieta, long prazo) throws Exception {
         try { u.waitForIdle(quieta, prazo); } catch (java.util.concurrent.TimeoutException e) { /* lê assim mesmo */ }
-        AccessibilityNodeInfo raiz = null; for (int i = 0; i < 20 && raiz == null; i++) { esquecer(); raiz = u.getRootInActiveWindow(); if (raiz == null) Thread.sleep(100); }
+        AccessibilityNodeInfo raiz = null; for (int i = 0; i < (ANTIGO ? 5 : 20) && raiz == null; i++) { esquecer(); raiz = u.getRootInActiveWindow(); if (raiz == null) Thread.sleep(100); }
+        if (raiz == null && ANTIGO) for (AccessibilityWindowInfo w : u.getWindows()) if ((raiz = w.getRoot()) != null) break; // depois de destrancar, o Android 11 perde a conta de qual janela está ativa: vale a de cima
         if (raiz == null) return "sem janela";
         StringBuilder s = new StringBuilder("<?xml version='1.0'?><hierarchy>"); no(s, raiz, new Rect(0, 0, l, a)); return s.append("</hierarchy>").toString();
     }
@@ -71,6 +76,7 @@ public class Leitor {
         Class<?> conexao = Class.forName("android.app.UiAutomationConnection"), interfaceDela = Class.forName("android.app.IUiAutomationConnection");
         u = UiAutomation.class.getDeclaredConstructor(Looper.class, interfaceDela).newInstance(fio.getLooper(), conexao.getDeclaredConstructor().newInstance());
         UiAutomation.class.getMethod("connect").invoke(u);
+        if (ANTIGO) { AccessibilityServiceInfo i = u.getServiceInfo(); i.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS; u.setServiceInfo(i); }
         LocalServerSocket porta = new LocalServerSocket(a[0]);
         while (true) try (LocalSocket s = porta.accept()) {
             String linha = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8")).readLine(); if (linha == null) continue;

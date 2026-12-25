@@ -123,7 +123,10 @@ def guardado(arquivo='prefs'):
 def registrado(s=20): return ate(lambda: 'avisos.endereco' in guardado(), s)
 
 # ---------- conversa e pedidos ----------
-def mandar(t): tocar('Fale com a Rami'); escrever(t); n = len(hermes()); tocar('Enviar mensagem'); ate(lambda: len(hermes()) > n, 5)
+def mandar(t):
+    tocar('Fale com a Rami'); sobra = max([len(x.split('[campo] ')[1]) for x in ver().splitlines() if '[campo] ' in x and 'Fale com a Rami' not in x] or [0])
+    if sobra: emu_teclas(123, *[67] * sobra) # no Android 11 o teclado devolve à barra o texto que acabou de ser enviado
+    escrever(t); n = len(hermes()); tocar('Enviar mensagem'); ate(lambda: len(hermes()) > n, 5)
 def sossegado():
     """Um pedido feito com a Rami ainda respondendo vira orientação, e não um trabalho novo."""
     return ate(lambda: teste('sossego')['livre'], 45)
@@ -161,7 +164,7 @@ def outro_aparelho(sim):
 # ---------- estado do aparelho ----------
 foco = lambda: adb('shell', 'dumpsys', 'window').split('mCurrentFocus=')[-1].split('\n')[0]
 PIN = '1234'
-def trancado(): return 'isKeyguardShowing=true' in adb('shell', 'dumpsys', 'window')
+def trancado(): t = adb('shell', 'dumpsys', 'window'); return 'isKeyguardShowing=true' in t if 'isKeyguardShowing=' in t else bool(re.search(r'KeyguardServiceDelegate\s+showing=true', t)) # o Android 10 diz de outro jeito
 def por_pin(): adb('shell', 'locksettings', 'set-pin', PIN)
 def trancar(): adb('shell', 'input keyevent 223; sleep 1; input keyevent 224'); ate(trancado, 5); quieta()
 def digitar_pin(): adb('shell', f'input text {PIN}; input keyevent 66'); ate(lambda: not trancado(), 5); quieta()
