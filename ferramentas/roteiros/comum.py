@@ -89,6 +89,7 @@ def fechar_teclado():
 def ir(destino): adb('shell', f"am start -n {PACOTE}/app.minhavida.MainActivity --es destino '{destino}'"); time.sleep(.3); quieta()
 def abrir(limpo=False):
     """Não abriu nem na segunda vez: o roteiro acaba aqui. Seguir sem o app gastaria minutos em falhas que não dizem nada."""
+    if trancado(): tirar_pin() # uma rodada morta no meio deixa o PIN posto, e nada mais abre
     if any(emu('abrir', *(['--limpo'] if limpo else [])).returncode == 0 for _ in range(2)): return True
     raise NaoAbriu
 class NaoAbriu(Exception): pass

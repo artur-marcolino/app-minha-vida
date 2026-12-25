@@ -77,14 +77,14 @@ emulador_novo() { # depois de horas ligado ele cai no meio. Quem ligou com "liga
     for _ in $(seq 60); do [ -e "$FILAS/religar" ] || kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null || break; [ "$("$a" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done ) 8>"$FILAS/emulador"
 }
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
-EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580)
+# -memory: com os 3 GB de fábrica o emulador chega a 4,1 GB, passa do teto de cada processo da Rami e é morto no meio
+EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -memory 2560 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580)
 certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
   local a="$ANDROID_HOME/platform-tools/adb" n; n=$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r'); [ "$n" = "$AVD" ] && return
   if [ -n "$n" ]; then rm -f "$FILAS/religar"; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 40); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2; fi
   [ -d "$HOME/.android/avd/$AVD.avd" ] && return # o de um Android antigo nasce aqui; a imagem dele vem do sdkmanager
   local api; api=$(case "$MV_ANDROID" in 10) echo 29 ;; 11) echo 30 ;; 12) echo 31 ;; *) echo 0 ;; esac)
   echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$api;google_apis;x86_64" -d pixel_7 >/dev/null 2>&1 || { echo "falta a imagem: sdkmanager \"system-images;android-$api;google_apis;x86_64\""; return 1; }
-  sed -i 's/^hw.ramSize=.*/hw.ramSize=3072/' "$HOME/.android/avd/$AVD.avd/config.ini"
 }
 # Aprovar com o celular bloqueado depende do Android: a prova roda também num antigo. Sempre no 11; nos três, com "antigos"
 antigo() { MV_ANDROID="$1" roteiro ferramentas/roteiros/trancado.py; }
