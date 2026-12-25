@@ -64,11 +64,13 @@ estacao() { # nome comando...
 servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs && TZ=UTC npm test 2>&1 | grep -E '^not ok|^✖|^ℹ (pass|fail)' ; return "${PIPESTATUS[0]}"; }
 # O que uma estação usa, em um número só: mudou qualquer byte, ela roda de novo. Caminhos demais só custam tempo; de menos, escondem defeito: na dúvida, ponha.
 CODIGO=(android ':!android/*/src/test' ':!android/fotos' public/zzz servidor src package-lock.json ferramentas/servidor-teste.mjs ferramentas/hermes-falso.mjs ferramentas/bancada.sh)
-digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] && sha256sum "$f"; done | sha256sum | cut -c1-24); }
+# O número da versão fica de fora: trocá-lo não muda o que o app faz, e o ensaio de atualização confere o número.
+sem_versao() { sed -E 's/^( *versionCode = )[0-9]+$/\1N/; s/^( *versionName = )"[0-9.]+"$/\1N/; s/^(val (versao|codigo) = .*getOrElse\()"[0-9.]+"/\1N/' "$1"; }
+digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] || continue; case "$f" in android/app/build.gradle.kts|android/desktop/build.gradle.kts) echo "$(sem_versao "$f" | sha256sum) $f" ;; *) sha256sum "$f" ;; esac; done | sha256sum | cut -c1-24); }
 PROVAS="$FILAS/provas.txt"; DO_ZERO=''
 provar() { # nome, comando, --, o que esta estação usa além do código
   local n="$1" d r cmd=() quando; shift; while [ "$1" != -- ]; do cmd+=("$1"); shift; done; shift; d=$(digital "$@")
-  quando=$(awk -v d="$d" -v n="$n" -v desde="$(($(date +%s) - 43200))" -F'\t' '$1 == d && $2 == n && $3 > desde { q = $4 } END { print q }' "$PROVAS" 2>/dev/null)
+  quando=$(awk -v d="$d" -v n="$n" -F'\t' '$1 == d && $2 == n { q = strftime("%d/%m ", $3) $4 } END { print q }' "$PROVAS" 2>/dev/null)
   if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== $n: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  $n (às $quando, mesmos arquivos)" >>"$PLACAR"; return 0; fi
   estacao "$n" "${cmd[@]}"; r=$?; [ $r = 0 ] && printf '%s\t%s\t%s\t%s\n' "$d" "$n" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; return $r
 }
