@@ -28,7 +28,9 @@ app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
 - Estado: `systemctl --user status minha-vida-app`, `journalctl --user -u minha-vida-app`, `curl 127.0.0.1:8795/saude`.
 - Instalar a versão do repositório: `servidor/instalar.sh` (testa, troca, confere e volta sozinho se não responder).
 - Voltar à mão: `ln -sfn ~/servidor/minha-vida/versoes/<commit> ~/servidor/minha-vida/atual` e reinicie o serviço.
+- Ensaio antes de publicar o app (uns 3 min): `ferramentas/ensaio-atualizacao.sh [11|12]`. O APK assinado entra por cima do publicado, no emulador, sem tocar nos dados do dono.
 - Publicar versão do app: suba `versionCode` e rode `ferramentas/publicar-app.sh`.
+- Voltar o app: o Android não instala versão menor por cima. Publique o código anterior com `versionCode` maior.
 - Compilar e testar o app: `ferramentas/bancada.sh`.
 - Publicar a porta de entrada: `npx wrangler deploy -c porta/wrangler.jsonc`.
 
