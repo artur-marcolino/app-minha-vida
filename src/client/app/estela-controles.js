@@ -947,7 +947,7 @@ export async function hmToggleAvisos() {
       throw new Error('O navegador não devolveu uma inscrição de notificação válida.');
     }
 
-    const putRes = await pushReq('PUT', jsonSub);
+    const putRes = await pushReq('PUT', { ...jsonSub, versao: 2 });
     if (putRes?.ok !== true) {
       throw new Error('O servidor não confirmou o cadastro dos avisos.');
     }
@@ -1138,6 +1138,7 @@ export function initEstelaControles(callbacks) {
       const d = e && e.data;
       if (d && d.type === 'estela:aviso-mostrado') {
         if (d.conversa ? conversaNaTela(d.conversa) : (!document.hidden && route() === 'hermes')) limparAvisosConversa(d.conversa || null);
+        if (d.conversa && conversaNaTela(d.conversa)) host.chegou?.(d.conversa);
         return;
       }
       if (!d || d.type !== 'estela:abrir-conversa') return;
@@ -1172,7 +1173,7 @@ export function initEstelaControles(callbacks) {
         const reg = await navigator.serviceWorker.getRegistration();
         const sub = await reg?.pushManager?.getSubscription();
         if (!sub || pushState.busy || sub.endpoint !== pushState.endpoint) return;
-        await pushReq('PUT', sub.toJSON());
+        await pushReq('PUT', { ...sub.toJSON(), versao: 2 });
       }).catch(() => {
         if (pushState.ativo && !pushState.busy) {
           pushState.erro = 'Não consegui confirmar os avisos no servidor. Desative e ative novamente se o problema continuar.';

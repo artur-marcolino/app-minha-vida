@@ -6,7 +6,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.desktop)
 }
-val versao = "1.3.0"
+// -Pmv.versao e -Pmv.codigo existem para o teste de atualização do GitHub gerar um instalador "mais novo"
+val versao = providers.gradleProperty("mv.versao").getOrElse("1.4.0")
+val codigo = providers.gradleProperty("mv.codigo").getOrElse("6") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) }
@@ -28,6 +31,23 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.swing)
+    implementation(libs.jna)
+    testImplementation(kotlin("test"))
+    testImplementation(libs.fotos.pc)
+}
+sourceSets["test"].kotlin.srcDir("../fotos") // a cena das fotos, a mesma do celular (docs/nativo/FOTOS.md)
+val noNotebook = File.separatorChar == '/' && System.getenv("CI") == null
+val relogio = tasks.register<Exec>("relogio") { val c = rootProject.file("fotos/relogio.c"); val so = layout.buildDirectory.file("relogio.so").get().asFile; inputs.file(c); outputs.file(so); commandLine("gcc", "-shared", "-fPIC", "-O2", "-o", so.path, c.path, "-ldl") }
+tasks.test {
+    useJUnitPlatform()
+    val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
+    systemProperty("roborazzi.test.record", gravar); systemProperty("roborazzi.test.verify", !gravar); inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    if (gravar) { outputs.upToDateWhen { false }; outputs.doNotCacheIf("gravar tem de rodar: as fotos não são saída declarada") { true } }
+    inputs.file("../fotos/exemplo.json").withPathSensitivity(PathSensitivity.RELATIVE)
+    if (noNotebook) { dependsOn(relogio); environment("LD_PRELOAD" to layout.buildDirectory.file("relogio.so").get().asFile.path, "TZ" to "America/Sao_Paulo") } // relógio parado, como nas fotos do celular
+    setForkEvery(1) // cada classe no seu processo: o endereço do servidor é lido uma vez só
+    if (File.separatorChar == '/') { environment("MV_PASTA", temporaryDir.path); environment("PATH", "$projectDir/src/test/sem-animacao" + File.pathSeparator + System.getenv("PATH")); environment("SKIKO_RENDER_API", "SOFTWARE") } // as fotos só rodam no Linux
+    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
 }
 
 // a arte do ZZZ é copiada para os assets pelo módulo do Android
@@ -35,14 +55,21 @@ tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao")
+    jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo")
     nativeDistributions {
-        targetFormats(TargetFormat.Deb)
-        packageName = "minha-vida"
+        targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
+        packageName = if (noWindows) "Minha Vida" else "minha-vida"
         packageVersion = versao
         description = "Minha Vida"
         vendor = "Artur"
         modules("java.net.http", "jdk.httpserver", "jdk.unsupported")
+        if (noWindows) modules("jdk.crypto.mscapi") // os certificados do Windows
+        windows {
+            iconFile.set(file("icone.ico")); menu = true; menuGroup = "Minha Vida"; shortcut = true
+            // o programa vai para %LOCALAPPDATA%\Minha Vida (o gerador não aceita subpasta em instalação de um usuário só); os dados, para ...\Minha Vida Dados
+            perUserInstall = true // sem pedir senha de administrador
+            upgradeUuid = "6f0c0f5e-3b0a-4f0e-9c0b-6d5d1c7a2e41" // nunca mude: é por ele que a versão nova substitui a antiga
+        }
         linux {
             iconFile.set(file("icone.png")); menuGroup = "Office"; appCategory = "utils"; shortcut = true
         }

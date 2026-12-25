@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.minhavida.App
+import app.minhavida.avisos.Avisos
 import app.minhavida.ui.kobo.Cor
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.*
@@ -40,7 +41,7 @@ fun enviarDepois(app: App) {}
 private var espera: HttpServer? = null
 fun abrirLogin(c: Context, mv: Mv): Boolean {
     espera?.stop(0)
-    val s = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0); espera = s
+    val s = portaDeVolta(); espera = s
     val fim = mv.escopo.launch { delay(300_000); s.stop(0) }
     s.createContext("/entrar") { x ->
         val q = x.requestURI.rawQuery.orEmpty().split('&').associate { java.net.URLDecoder.decode(it.substringBefore('='), "UTF-8") to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
@@ -53,7 +54,21 @@ fun abrirLogin(c: Context, mv: Mv): Boolean {
     s.start()
     return runCatching { Context.abrirFora(Uri.parse(mv.enderecoLogin() + "&porta=" + s.address.port)) }.onFailure { s.stop(0) }.isSuccess
 }
+/** O servidor aceita portas de 1025 a 64999, e o Windows sorteia até 65535: sorteia de novo se passar. */
+private fun portaDeVolta(): HttpServer { while (true) { val s = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0); if (s.address.port < 65_000) return s; s.stop(0) } }
 var trazerParaFrente: (() -> Unit)? = null
+/** Fecha como o X da janela: grava e envia o que falta antes de sair. */
+var fecharPrograma: (() -> Unit)? = null
+/** A janela está na frente, com o dono olhando. */
+@Volatile var janelaNaFrente = true
+/** Conversa aberta no painel do lado ("conversa:abc"), ou vazio. */
+@Volatile var noPainel = ""
+
+/** Aviso do sistema quando o dono está em outro programa. Com a janela na frente, a faixa do app já avisa. */
+fun avisarFora(app: App, titulo: String, texto: String, destino: String) {
+    if (janelaNaFrente || !app.mv.prefs.getBoolean("avisos", true)) return
+    app.mv.escopo.launch { Avisos.mostrar("erro", titulo.replace(Regex("\\p{Cntrl}+"), " ").trim().take(60).ifEmpty { "Rami" }, texto) { trazerParaFrente?.invoke(); Context.aoIr?.invoke(destino) } }
+}
 
 @Composable fun BarraRolagem(estado: Any, modifier: Modifier) {
     val a = when (estado) { is ScrollState -> rememberScrollbarAdapter(estado); is LazyListState -> rememberScrollbarAdapter(estado); else -> return }

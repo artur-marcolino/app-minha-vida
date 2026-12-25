@@ -55,3 +55,10 @@ test('resumo do trabalho', () => {
   assert.equal(resumoPassos([{ pensamento: '', ferramentas: ['x'] }], 5000), 'Trabalhou por 5 s · 1 etapa');
   assert.equal(resumoPassos([{ pensamento: 'a', ferramentas: [] }], null), 'Pensamento');
 });
+
+test('juntarTurnos: a Rami contando o fim de um agente é uma mensagem nova, sem herdar o tempo da resposta anterior', () => {
+  const l = [{ id: 1, papel: 'dono', texto: 'e agora?', em: 1000 }, { id: 2, papel: 'hermes', texto: 'Falta testar.', em: 6000 }, { id: 3, papel: 'hermes', texto: 'Ficou pronto.', em: 2_254_000, noticia: true }];
+  const t = juntarTurnos(l);
+  assert.deepEqual(t.map(x => [x.texto, x.duracao]), [['e agora?', undefined], ['Falta testar.', 5000], ['Ficou pronto.', undefined]]);
+  assert.equal(juntarTurnos(l.map(({ noticia, ...m }) => m)).length, 2); // o defeito de antes
+});

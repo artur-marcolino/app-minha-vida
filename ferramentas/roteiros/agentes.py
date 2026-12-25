@@ -1,0 +1,32 @@
+"""Tela de agentes: lista, aprovar, negar, corrigir, parar, continuar e o caminho do Voltar."""
+from comum import *
+P = 'Publicar a correção da Agenda'; G = 'Gráfico de gastos por categoria'
+def cena():
+    teste('zerar'); cookie(True); teste('agentes'); ok('o pedido está no servidor', ate(lambda: agentes()[P].get('pedidos'), 20))
+
+@bloco
+def lista():
+    abrir(limpo=True); tocar('Rami'); espera('RAMI.SYS'); tocar('Agentes'); ok('lista vazia', espera('Nenhum agente')); cena()
+    ok('três grupos', espera('PRECISA DE VOCÊ', 25) and tem('TRABALHANDO')); foto('01-lista')
+@bloco
+def aprovar():
+    tocar('Aprovar: ' + P); ok('sai de "precisa de você" na hora', ate(lambda: not tem('PRECISA DE VOCÊ'), 1.5)); ok('servidor: seguiu e terminou', ate(lambda: agentes()[P]['estado'] == 'pronto', 30) and 'Relatório pronto' in agentes()[P]['resultado'], agentes()[P])
+@bloco
+def negar_pelo_detalhe():
+    cena(); espera('PRECISA DE VOCÊ', 20); tocar(P); ok('cartão com o comando inteiro', espera('APROVAR.DLG') and tem('servidor/instalar.sh')); foto('02-pedido')
+    tocar('Negar: ' + P); ok('servidor: negado', ate(lambda: 'negou' in agentes()[P]['resultado'], 20), agentes()[P]); ok('o detalhe mostra o resultado', espera('Parei porque você negou', 10)); voltar()
+@bloco
+def corrigir_e_parar():
+    espera('TRABALHANDO'); tocar(G); espera('AGENTE.EXE'); tocar('Corrigir este agente'); escrever('Usa só o mês atual, por favor'); tocar('Enviar'); ok('confirma', espera('ele recebeu no meio do trabalho', 8))
+    n = lambda: sum(r['orientacoes'].count('Usa só o mês atual, por favor') for r in hermes()); ate(n, 8); time.sleep(1); ok('a orientação chegou uma vez', n() == 1, [r['orientacoes'] for r in hermes()]); fechar_teclado()
+    tocar('Parar este agente'); ok('tela: parado', espera('PARADO', 8)); ok('servidor: parado', ate(lambda: agentes()[G]['estado'] == 'parado', 8)); foto('03-parado')
+@bloco
+def continuar():
+    tocar('Pedir mais a este agente'); escrever('Continua (demorado)'); tocar('Enviar'); ok('volta a trabalhar', espera('ele voltou a trabalhar', 8)); ok('servidor: rodando de novo', ate(lambda: agentes()[G]['estado'] == 'rodando', 8))
+    fechar_teclado()
+    if tem('AGENTE.EXE'): voltar()
+@bloco
+def terminado_e_voltar():
+    ok('lista', espera('TERMINADOS') or emu('rolar', 'baixo') and espera('TERMINADOS')); tocar('Planilha do aluguel'); ok('resultado', espera('12 meses lançados')); ok('terminado não tem Parar', not tem('Parar este agente'))
+    tocar('Ver tudo o que ele fez'); ok('conversa do agente', espera('Pedido: Planilha do aluguel', 10)); voltar(); ok('volta ao detalhe', espera('AGENTE.EXE')); voltar(); voltar(); ok('volta à Rami', espera('RAMI.SYS'))
+fim()

@@ -9,6 +9,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - **App Android:** as seis fatias juntas (Agenda e Busca, Finanças, Hábitos e Notas, Estudos, ZZZ e Planos, Rami), mais Hoje, Tarefas, Ajustes, avisos e atualização pelo servidor.
 - **App de computador:** `android/desktop`, as mesmas telas em layout próprio (ícones à esquerda, colunas, conversa fixa à direita, barra de tarefas), atalhos de teclado, voz, login pelo navegador. Instala com `ferramentas/instalar-pc.sh`, sem sudo. Testes numa tela virtual com `ferramentas/tela-pc.sh`.
 
+- **App de computador no Windows** (ramo `nativo-windows`, 23/12/2026): o mesmo programa num `.msi` que o GitHub gera, instala, abre, usa, atualiza e desinstala numa máquina Windows Server 2025, com fotos (`.github/workflows/windows.yml`, `ferramentas/prova-windows.ps1`, `docs/nativo/WINDOWS.md`). O login foi provado com o Google de mentira do servidor de teste. No mesmo ramo: os avisos do sistema passam a existir também no Linux (a função existia e ninguém chamava), e o servidor ganha `/api/app/versao?para=windows` e `/api/app/instalador`, ainda não instalados na produção.
+
 - **Uma Rami só, com agentes** (`RAMI_UNA`, ver OPERACAO.md): registro, consulta, correção e parada de agentes; permissão por conversa, sem prazo; modelos da Rami e dos agentes separados. Provado no emulador contra o Hermes de verdade, num perfil de bancada.
 - **Raciocínio da Rami e uso do plano na conversa** (versão 1.3.0, código 4, publicada em 23/12/2026: servidor, web, APK e computador):
   - `pref.rami.esforco`, separado do dos agentes; padrão `none`. Cada modelo da lista traz em `raciocinio` o que aceita (`raciocinioDe`, em `src/modelos.js`). Do Claude 5.5 em diante e no Fable o raciocínio não desliga: `none` sai do Hermes como `--effort low`, igual a `low`. Por isso a primeira opção se chama "Mínimo" e "Baixo" não aparece. Trocar para um modelo sem o nível escolhido leva ao mais próximo abaixo.
@@ -16,14 +18,26 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - Provado no emulador com o APK encolhido (411, 360 e 320 dp, letra até 1,5) e no computador pela tela virtual, com o servidor de demonstração. Contra o Hermes de verdade, no perfil de bancada, o processo do Claude saiu com `--effort` low, high, max e low de novo, conforme a escolha no app.
 - **Tela de agentes** (versão 1.2.0, código 3): pelo raio no topo da Rami; no computador, a coluna ao lado da conversa. Grupos "precisa de você", "trabalhando" e "terminados"; a tela de cada um mostra pedido, etapa, última atividade, tarefas, resultado e detalhes, com corrigir, continuar e parar. O pedido de aprovação aparece também no fim da conversa de origem. Regras em `nucleo/Agentes.kt`, estado em `dados/Agentes.kt`, telas em `RamiAgentes.kt`; o servidor não mudou. Provado com dados de demonstração, conferindo no servidor: no emulador com o APK encolhido (31 checagens) e no computador pela tela virtual: aprovar, negar, corrigir, parar, abrir um terminado, voltar e lista vazia.
 
+- **Mensagens e notificações** (1.3.1 e 1.4.0, 23/12/2026):
+  - O fim de um agente é uma mensagem da Rami na conversa que o criou. `limparMensagens` marca `noticia`, e `juntarTurnos` (web e núcleo) começa um turno novo; antes ela virava mais um parágrafo da resposta anterior, com a hora de lá, e o dono não a via.
+  - A notícia só conta como dada depois de escrita (`hermes_trabalhos.aviso`: pendente, enviando, escrevendo, dado). Falhou ou saiu vazia: três tentativas, e então o servidor escreve no lugar dela (`hermes_recados`, estado `reserva`). Agente que espera aprovação também deixa mensagem.
+  - A única notificação é a da mensagem. O texto sai limpo, cortado e sem segredos de `src/avisos.js`, só dentro do push cifrado. Títulos automáticos: até 24 letras (`tituloCurto`).
+  - Pedido de aprovação tem Aprovar e Recusar no Android, no GNOME, no Windows e no navegador (`avisos/Pedidos.kt`, `sw.js`). Vale uma vez, para aquele pedido; respondido em outro lugar, sai dos aparelhos (`{fora: id}`). O computador não tem push: pergunta a `GET /api/hermes/avisos` a cada 8 s enquanto está aberto.
+
+- **Jeito de testar** (25/12/2026, vindo de `nativo-laboratorio`): `bancada.sh rapido` enquanto escreve, `bancada.sh mudanca` a cada função, com a prova própria dela, e `bancada.sh completo` mais `enviar.sh completo` por lote ou antes de publicar. Como se usa: `FUNCOES.md` e o cabeçalho de `bancada.sh`. O teste comparativo "Silenciar" (`docs/nativo/fluxo/silencio`) entrou só como registro: a função não existe no app.
+
 ## Falta
 
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
+- Windows, sem prova ainda: login com o Google de verdade, microfone, som na caixa, voz em português (a máquina do GitHub não tem; a fala foi provada em inglês, gravada em arquivo), caixas de abrir e salvar arquivo, a tela do SmartScreen, Windows 10 e telas com escala de 125% ou 150%.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
 - Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
 
 ## Armadilhas
 
+- O `notify-send` 0.8.8 do Ubuntu 26.04 diz que o GNOME não aceita botões e mostra o aviso sem eles. O app usa um ajudante em `gjs` (`resources/linux/avisos.js`). Aviso com `desktop-entry` de um programa com a janela em foco é descartado pelo GNOME na hora.
+- O Android 16 junta sozinho os avisos do app num grupo, e tocar no grupo apaga todos. O pedido de aprovação é "ongoing" para não ir junto.
+- GNOME de verdade sem tela, para provar avisos: `gnome-shell --headless --virtual-monitor` dentro de `dbus-run-session`, com XDG_* próprios e uma extensão que liga `global.context.unsafe_mode`; daí `org.gnome.Shell.Eval` clica com um ponteiro virtual.
 - O Hermes de mentira imita a Rami única por padrão (`MV_UNA=0` volta às duas vozes). `POST /teste/agentes` monta a cena da maquete. Um pedido de aprovação leva até 8 s para aparecer na lista, como na produção: quem o descobre é a ronda do servidor.
 - `return@key` dentro de `key { }` compila, mas o D8 recusa o nome gerado e o APK não sai. Use `?.let { }`.
 - O esforço de uma execução não aparece no `agent.log` do Hermes. Para conferir, olhe o `--effort` do processo `claude` enquanto a resposta roda. `POST /teste/uso?cena=bom|cheio|renovou|vazio|erro` troca o uso do plano no servidor de teste; `POST /teste/hermes` mostra modelo e esforço recebidos.
@@ -38,4 +52,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 - Plugin de permissão: `rm` escrito dentro do pedido a um agente é texto, não ação. Regra nova em `motivo()` precisa de um caso em `tools/test/permissao_plugin_test.py`.
 - No desktop, a trava de "uma cópia só" precisa ficar numa variável do programa; solta, o coletor de lixo fecha o arquivo e a trava some.
 - No desktop, o Esc e a letra de um atalho chegam também à janela de trás e ao campo com foco: ver `FecharComEsc` e o `onPreviewKeyEvent` de `Principal.kt`.
+- `File.renameTo` no Windows não troca por cima de um arquivo que existe e só devolve `false`. Use `trocarArquivo` (núcleo).
+- O PowerShell chamado pelo app precisa de `-InputFormat None`, ou toma a entrada para si e o programa espera para sempre. Aspas duplas se perdem no caminho: os roteiros de `resources/windows` não usam.
+- O jpackage recusa subpasta em instalação de um usuário só, e o Compose perde a barra invertida de `installationPath`.
+- O Windows Server proíbe instalar sem ser administrador (`DisableMSI`) e liga "Não incomodar": a prova desfaz o primeiro e procura os avisos na central.
 - Num script que já segura `~/Android/filas/compilar` (fd 9), não chame `bancada.sh compilar`: ele espera a fila de quem o chamou.

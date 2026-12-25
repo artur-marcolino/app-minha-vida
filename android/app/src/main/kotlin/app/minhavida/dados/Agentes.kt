@@ -71,7 +71,7 @@ class Agentes(private val cs: Conversas) {
         if (respondendo || pedido in respondidos) return
         respondendo = true; _respondidos[pedido] = sim; mudancas++; recados.remove(agente)
         cs.mv.escopo.launch {
-            try { http.api("POST", "/api/hermes/execucoes/$run/aprovacao", objeto("request_id" to pedido, "escolha" to if (sim) "once" else "deny")); Avisos.limparAgente(cs.app, agente) }
+            try { http.api("POST", "/api/hermes/execucoes/$run/aprovacao", objeto("request_id" to pedido, "escolha" to if (sim) "once" else "deny")); Avisos.limparPedido(cs.app, pedido) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if ((e as? ErroServidor)?.codigo != "approval_not_pending") _respondidos.remove(pedido); aoFalhar(e.message ?: "Não consegui enviar sua resposta.") }
             finally { mudancas++; runCatching { ler() }; if (agente in fichas) runCatching { lerFicha(agente) }; delay(400); respondendo = false }
@@ -83,7 +83,6 @@ class Agentes(private val cs: Conversas) {
         http.api("POST", "/api/hermes/agentes/$id/parar", objeto())
         val fim = System.currentTimeMillis(); fun para(a: Agente) = a.copy(estado = "parado", fim = fim, pedidos = emptyList())
         fichas[id]?.let { fichas[id] = para(it) }; lista = lista?.map { if (it.id == id) para(it) else it }
-        Avisos.limparAgente(cs.app, id)
         Recado("Parado. O que ele já fez está guardado.", false)
     }
     /** Rodando: chega no meio do trabalho. Na fila: junta ao pedido. Terminou, falhou ou parou: ele continua de onde estava. */

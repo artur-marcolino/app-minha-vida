@@ -37,6 +37,7 @@
                 <data android:scheme="app.minhavida" />
             </intent-filter>
         </activity>
+        <receiver android:name=".avisos.Resposta" android:exported="false" />
         <service android:name=".avisos.Recebedor" android:exported="false">
             <intent-filter><action android:name="org.unifiedpush.android.connector.PUSH_EVENT" /></intent-filter>
         </service>

@@ -1,0 +1,22 @@
+instalador ALLUSERS = 
+instalador MSIINSTALLPERUSER = 
+instalador UpgradeCode = {6F0C0F5E-3B0A-4F0E-9C0B-6D5D1C7A2E41}
+instalador ProductName = Minha Vida
+instalador Manufacturer = Artur
+instalador ProductLanguage = 1033
+troca {6F0C0F5E-3B0A-4F0E-9C0B-6D5D1C7A2E41} |  | V | 257
+troca {6F0C0F5E-3B0A-4F0E-9C0B-6D5D1C7A2E41} | V |  | 1
+atalho DesktopFolder | Minha Vida
+atalho pasta do menu | Minha Vida
+atalho Minha Vida\Minha Vida.lnk abre %LOCALAPPDATA%\Minha Vida\Minha Vida.exe 
+atalho Desktop\Minha Vida.lnk abre %LOCALAPPDATA%\Minha Vida\Minha Vida.exe 
+Aplicativos instalados: Minha Vida de Artur, em HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall
+programa app.mainclass=app.minhavida.PrincipalKt
+programa java-options=-Dcompose.application.configure.swing.globals=true
+programa java-options=-Dcompose.application.resources.dir=$APPDIR\resources
+programa java-options=-Djpackage.app-version=V
+programa java-options=-Dmv.codigo=N
+programa java-options=-Dmv.versao=V
+programa java-options=-Dskiko.library.path=$APPDIR
+programa java-options=-Xmx512m
+java java.base java.datatransfer java.desktop java.logging java.net.http java.prefs java.xml jdk.crypto.ec jdk.crypto.mscapi jdk.httpserver jdk.unsupported

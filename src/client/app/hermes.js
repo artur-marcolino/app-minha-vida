@@ -198,6 +198,7 @@ const hm = {
   vigiasVoz: new Set(), // execuções da outra voz, fora do ao vivo (vigiarOutraVoz)
   trabConvs: [], // conversas dos trabalhos: abrem pelo cartão, não aparecem na lista
   vigiaTrab: {}, // { [convId]: temporizador }
+  novidade: {}, // { [convId]: hora da última mensagem que esta tela já leu do servidor }
   vigias: {}, // { [convId]: temporizador } subagentes que continuam depois da resposta
   vozEnviada: {}, // execuções iniciadas por voz (lê a resposta em voz alta ao terminar)
   custoTotal: {}, // { [convId]: US$ } custo de referência na API da conversa inteira
@@ -2694,6 +2695,7 @@ export async function hmLoadMessages(id, opts = {}) {
     if (activeRun && activeRun.msg) list.push(activeRun.msg);
     hm.msgsByConv[id] = list;
     hm.custoTotal[id] = typeof r.custoTotal === 'number' ? r.custoTotal : 0;
+    hm.novidade[id] = r.conversa?.novidade || 0;
     setConvFiles(id, r.arquivos || []);
     for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
     if (r.conversa?.modo) sincronizarModo(id, r.conversa.modo);
@@ -2742,13 +2744,9 @@ function vigiarTrabalhos(cid) {
       const r = await hmReq('GET', '/api/hermes/conversas/' + encodeURIComponent(cid) + '/trabalhos');
       for (const t of r.trabalhos || []) trabalhos.set(t.id, t);
       patchTrabalhosDOM(cid);
-      // com a conversa na tela a notificação chega sem som: quem chama a atenção é o próprio app
+      // quem conta é a Rami, com uma mensagem aqui mesmo; com a conversa na tela a notificação chega sem som, então o app vibra
       const fim = antes.map(b => trabalhos.get(b.trab)).filter(t => t && (t.estado === 'pronto' || t.estado === 'falhou'));
-      if (fim.length) {
-        const mau = fim.find(t => t.estado === 'falhou'), t = mau || fim[0];
-        buzz(mau ? buzz.erro : buzz.ok);
-        toast(`${mau ? 'Trabalho falhou' : 'Trabalho pronto'}: ${t.titulo}`);
-      }
+      if (fim.length) buzz(fim.some(t => t.estado === 'falhou') ? buzz.erro : buzz.ok);
       if (trabalhosVivos(cid).length < antes.length) await hmCheckResume(cid);
     } catch { /* sem conexão: tenta de novo */ }
     vigiarTrabalhos(cid);
@@ -3009,6 +3007,8 @@ async function hmAfterCompleted(cid, desde, botMsg) {
 }
 
 function finishRun(cid, botMsg, opts = {}) {
+  // a notícia de um agente não saiu: o servidor tenta de novo ou escreve no lugar dela. Não é erro do dono, nem há o que repetir
+  if (botMsg.noticia && (opts.erro || opts.aviso) && !textoDosBlocos(botMsg.blocos).trim()) opts = { recarregar: true };
   const run = hm.runs[cid];
   const finishedRunId = run ? run.runId : '';
   const eraVoz = !!hm.vozEnviada[finishedRunId];
@@ -3299,6 +3299,7 @@ async function hmCheckResume(cid) {
       }
       botMsg.desde = ativa.criado || Date.now();
       const interno = !!ativa.interno;
+      botMsg.noticia = !!ativa.noticia;
       let msgs = (hm.msgsByConv[cid] || []).filter(m => !m.live);
       if (!interno) msgs = antesDaExecucao(msgs, { com: botMsg.com, inicio: textoDono });
       // a mensagem que estava na fila ainda pode não estar no histórico do Hermes: mostra até ele gravar
@@ -3310,6 +3311,8 @@ async function hmCheckResume(cid) {
       hm.msgsByConv[cid] = [...msgs, botMsg];
       hmConnectRun(cid, ativa.run_id, ativa.criado || Date.now(), botMsg, textoDono, interno);
     }
+    // chegou mensagem que esta tela não acompanhou (a Rami contando o fim de um agente, outro aparelho): lê de novo
+    if (!ativa && !hm.runs[cid] && (r.novidade || 0) > (hm.novidade[cid] || 0) && hm.msgsByConv[cid]) await hmLoadMessages(cid, { quiet: true });
     // pedido de aprovação feito enquanto o app estava fechado
     if (ativa?.status === 'waiting_for_approval') atualizarPedidos(cid, hm.runs[cid]);
     if (route() === 'hermes') {
@@ -4115,13 +4118,13 @@ function msgBubbleInnerHTML(m, cid, isLastBot = false) {
     ? (m.texto ? `<div class="hm-mtxt">${renderPlainWithFiles(m.texto, opts)}</div>` : '')
     : `<div class="hm-linha">${linhaHTML(m, opts)}</div>`;
   const hasCopy = !me && !live && !!stripFileMarkers(m.texto);
-  const hasPerg = !me && !live && !!perguntaAnteriorDaResposta(cid || hm.convId, m.id);
+  const hasPerg = !me && !live && !m.noticia && !!perguntaAnteriorDaResposta(cid || hm.convId, m.id);
   const hasPensou = !me && !live && !!(m.passos && m.passos.length);
   const hasMenu = !me && !live && (hasCopy || hasPerg || m.em || m.custo || (m.ferramentas && m.ferramentas.length));
   // "Trabalhou por 12 s · 2 etapas" vira a linha de sistema [TRABALHOU 12 S · 2 ETAPAS]
   const trabalhou = hasPensou || (!me && !live && m.duracao > 0)
     ? `[${resumoPassos(m.passos, m.duracao, m.blocos).replace(' por ', ' ')}]`
-    : '';
+    : m.noticia && !live && m.em ? `[${new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}]` : '';
   const etq = (act, txt, rotulo, extra = '') => `<button type="button" class="tag cy hm-etq${extra}" data-act="${act}" data-mid="${esc(m.id)}" aria-label="${rotulo}" title="${rotulo}">${txt}</button>`;
   const ouvindo = lendo(m.id);
   const botFoot = !me && !live && (hasPensou || hasMenu)
@@ -4308,6 +4311,7 @@ export function __init_hermes() {
   hmSetViewerMdOpts(() => mdOptsFor(hm.convId));
   initEstelaControles({
     getConvId: () => hm.convId,
+    chegou: cid => { if (cid === hm.convId && !hm.runs[cid]) hmCheckResume(cid); },
     getActiveRun: cid => (cid && hm.runs[cid]) || null,
     preserveDraft: preserveCurrentDraft,
     getConvTitle: cid => (convById(cid) || {}).titulo || '',
@@ -4534,6 +4538,8 @@ export function __init_hermes() {
       limparModoEntrada({ manterManual: route() === 'hoje' });
     }
   });
+  // a conversa aberta se atualiza sozinha: o que chega sem esta tela ter pedido não vem por nenhum fluxo ao vivo
+  setInterval(() => { if (!document.hidden && route() === 'hermes' && hm.convId && !hm.runs[hm.convId] && !hm.sending) hmCheckResume(hm.convId); }, 8000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hmStopPoll();

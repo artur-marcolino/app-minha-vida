@@ -88,7 +88,7 @@ private val OBRIGATORIOS = listOf("notes", "events", "tasks", "tx", "bills", "ha
                 Interruptor("Avisar quando a Rami responder", avisos, { on ->
                     if (!on) { mv.prefs.edit { putBoolean("avisos", false) }; avisos = false; fazer { Avisos.desligar(app) } }
                     else if (Avisos.permitido(c)) ligarAvisos() else if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }, detalhe = if (NO_COMPUTADOR) "Respostas prontas com esta janela aberta ou minimizada" else "Respostas e trabalhos prontos, mesmo com o app fechado")
+                }, detalhe = if (NO_COMPUTADOR) "Mensagens e pedidos de aprovação, com esta janela aberta ou minimizada" else "Mensagens e pedidos de aprovação, mesmo com o app fechado")
             }
         }
         item {

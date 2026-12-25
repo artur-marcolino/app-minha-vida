@@ -151,6 +151,9 @@ export function autorDaMensagem(m) {
 
 // Mensagens que o próprio app manda para a conversa continuar (não foram escritas pelo dono).
 export const MARCA_APP = '[[app]]';
+// Destas, a que conta o fim de um agente (textoDoAviso, em rami.js): a resposta é uma mensagem nova da Rami, não a continuação da anterior.
+const NOTICIA = /^\[\[app\]\] O (?:agente|trabalho) "/;
+export const ehNoticia = texto => NOTICIA.test(String(texto || ''));
 
 const pensamentoDe = m => str(typeof m.reasoning === 'string' && m.reasoning.trim() ? m.reasoning
   : typeof m.reasoning_content === 'string' ? m.reasoning_content : '', MAX_PENSAMENTO).trim();
@@ -159,6 +162,7 @@ const pensamentoDe = m => str(typeof m.reasoning === 'string' && m.reasoning.tri
 export function limparMensagens(lista, limpar = t => t) {
   const out = [];
   const porId = new Map();
+  let separa = false, emNoticia = false; // a próxima fala da Rami começa uma mensagem nova
   for (const m of Array.isArray(lista) ? lista : []) {
     if (!m) continue;
     if (m.role === 'tool') {
@@ -170,8 +174,10 @@ export function limparMensagens(lista, limpar = t => t) {
     if (m.role === 'user') {
       const texto = typeof m.content === 'string' ? m.content : '';
       const autor = autorDaMensagem(m);
-      if (!texto.trim() || autor === 'oculta' || texto.startsWith(MARCA_APP)) continue;
+      if (!texto.trim() || autor === 'oculta') continue;
+      if (texto.startsWith(MARCA_APP)) { const n = ehNoticia(texto); separa = n || emNoticia; emNoticia = n; continue; }
       if (autor === 'dono') {
+        if (m.display_kind !== 'steer') separa = emNoticia = false;
         const item = { id: m.id, papel: 'dono', texto, ferramentas: [], em };
         // orientação mandada no meio do trabalho (/steer): o Hermes grava com uma moldura própria
         if (m.display_kind === 'steer') {
@@ -196,7 +202,21 @@ export function limparMensagens(lista, limpar = t => t) {
     const item = { id: m.id, papel: 'hermes', texto, ferramentas: chamadas.map(c => c.nome), em };
     if (chamadas.length) item.chamadas = chamadas;
     if (pensamento) item.pensamento = pensamento;
+    if (separa) { item.noticia = true; separa = false; }
     out.push(item);
+  }
+  return out;
+}
+
+/** Põe no lugar as mensagens que o servidor escreveu em nome da Rami (hermes_recados), sem partir uma resposta ao meio. */
+export function juntarRecados(msgs, recados) {
+  const out = [...msgs];
+  for (const r of [...(recados || [])].sort((a, b) => a.em - b.em)) {
+    let i = out.findIndex(m => (m.em || 0) > r.em && ((m.papel === 'dono' && !m.meio) || m.noticia));
+    if (i < 0) i = out.length;
+    const depois = out[i];
+    if (depois?.papel === 'hermes') depois.noticia = true;
+    out.splice(i, 0, { id: 'rec-' + r.id, papel: 'hermes', texto: r.texto, ferramentas: [], em: r.em, noticia: true });
   }
   return out;
 }

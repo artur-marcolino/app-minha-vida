@@ -9,22 +9,24 @@
 //   1. Chama acompanharEstela(env) de ./hermes.js (quando disponível) para atualizar execuções em andamento.
 //   2. Processa hermes_runs com status = 'completed' (inclusive finalizadas pelo cliente),
 //      ignorando histórico anterior à inscrição e sessões expiradas/deslogadas (JOIN em sessions).
-//      Trabalho passado ao Hermes que termina ou falha avisa por ele mesmo (hermes_trabalhos), sem esperar a Rami escrever.
+//      Agente não avisa por conta própria: o que notifica é a mensagem da Rami contando o fim dele (src/rami.js, darNoticias).
+//      Se ela não conseguir escrever, vale a mensagem de reserva do servidor (hermes_recados).
 //   3. Controla entregas por (run_id, sub_id) em push_deliveries com claim atômico, retentativa limitada,
 //      remoção automática de inscrições inválidas (404/410) e teto de subrequests por execução.
 //
 // Privacidade:
-//   - O payload criptografado (aes128gcm / RFC 8291) carrega { conversa, run, titulo, trabalho? }: o nome da conversa ou do trabalho
-//     (até 60 caracteres) só é legível no aparelho inscrito, para o aviso dizer qual conversa ficou pronta.
-//     Nunca vai o texto das mensagens.
+//   - O texto da mensagem, o nome da conversa e o pedido de aprovação vão só dentro do payload criptografado de ponta a ponta
+//     (aes128gcm / RFC 8291): o Google entrega sem conseguir ler. Limpo, cortado e sem segredos em src/avisos.js.
+//     { conversa, run, titulo, texto } | { conversa, titulo, pedido: { id, run, quem, motivo, comando } } | { fora: id do pedido }
 //   - Os logs registram apenas contadores/códigos genéricos, nunca textos, endpoints ou chaves.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { HttpError } from './http.js';
 import * as hermes from './hermes.js';
+import { SQL_MENSAGENS, SQL_PEDIDOS, PRAZO_SAIDA, pedidoDe, textoDoAviso, tituloDoAviso } from './avisos.js';
 
 export const VAPID_SUBJECT = 'https://minha-vida.minha-vida-app.workers.dev';
 export const PUSH_TTL = 1800; // 30 minutos em segundos
-export const PUSH_TTL_TRABALHO = 86400; // celular desligado ou sem rede: a notícia do trabalho ainda chega em até um dia
+export const PUSH_TTL_NOTICIA = 86400; // celular desligado ou sem rede: a notícia de um agente ainda chega em até um dia
 export const MAX_SUBS = 20;
 export const MAX_PUSHES_POR_CRON = 20;
 export const MAX_ATTEMPTS = 3;
@@ -37,15 +39,7 @@ const RETENCAO_ENTREGAS = 7 * 864e5;
 const PUSH_TIMEOUT = 8000;
 const RETRY_DELAYS = [60_000, 180_000, 600_000];
 const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-const MAX_TITULO_AVISO = 60;
-
-// Nome da conversa para o aviso: uma linha, sem caracteres de controle, cortado em MAX_TITULO_AVISO.
-export function tituloAviso(t) {
-  if (typeof t !== 'string') return '';
-  const s = t.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const cps = [...s];
-  return cps.length > MAX_TITULO_AVISO ? cps.slice(0, MAX_TITULO_AVISO - 1).join('').trimEnd() + '…' : s;
-}
+const MAX_CONTEUDO = 3000; // o serviço de push recusa acima de 4096 bytes já cifrados
 
 const enc = new TextEncoder();
 const SEC_HEADERS = [
@@ -267,8 +261,8 @@ export async function pushRoute(req, env, _url, sessHash) {
     const authEnc = await selar(env, sub.auth);
 
     await env.DB.prepare(
-      `INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated, versao)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          session_hash = excluded.session_hash,
          endpoint = excluded.endpoint,
@@ -276,8 +270,9 @@ export async function pushRoute(req, env, _url, sessHash) {
          auth = excluded.auth,
          expiration_time = excluded.expiration_time,
          created = CASE WHEN push_subs.session_hash = excluded.session_hash THEN push_subs.created ELSE excluded.created END,
-         updated = excluded.updated`
-    ).bind(id, sessHash, epEnc, p256Enc, authEnc, sub.expirationTime, now, now).run();
+         updated = excluded.updated,
+         versao = excluded.versao`
+    ).bind(id, sessHash, epEnc, p256Enc, authEnc, sub.expirationTime, now, now, body.versao === 2 ? 2 : 1).run();
 
     return json({ ok: true });
   }
@@ -358,6 +353,23 @@ function retryAfterMs(resp, attempt) {
   return RETRY_DELAYS[Math.min(Math.max(0, attempt - 1), RETRY_DELAYS.length - 1)];
 }
 
+/** O que vai cifrado para o aparelho. "topic" faz a retirada de um pedido tomar o lugar do pedido que ainda não chegou. */
+async function conteudo(item) {
+  if (item.fora) return { fora: item.fora }; // sem "conversa": quem não entende isto não mostra nada
+  const titulo = tituloDoAviso(item.titulo);
+  if (item.pedido) {
+    const pedido = pedidoDe({ ...item, run_id: item.run });
+    // versão 1 do aparelho: sem botões, só "Precisa do seu OK"
+    return caber({ conversa: item.conv_id, titulo: item.versao >= 2 ? titulo : pedido.quem || titulo, pedido, ...(item.versao >= 2 ? {} : { trabalho: { id: item.run, estado: 'aprovar' } }) }, d => { d.pedido.comando = menor(d.pedido.comando); });
+  }
+  return caber({ conversa: item.conv_id, run: item.run, titulo, texto: textoDoAviso(item.saida) }, d => { d.texto = menor(d.texto); });
+}
+const menor = t => { const l = [...String(t || '')]; return l.slice(0, Math.floor(l.length * .8)).join('').trimEnd() + '…'; };
+function caber(d, encolher) {
+  for (let i = 0; i < 20 && enc.encode(JSON.stringify(d)).byteLength > MAX_CONTEUDO; i++) encolher(d);
+  return d;
+}
+
 export async function processarPushPendentes(env, opts = {}) {
   const res = { enviadas: 0, falhas: 0, removidas: 0, puladas: 0 };
   if (!env || !env.DB || !pushConfigured(env)) return res;
@@ -372,58 +384,44 @@ export async function processarPushPendentes(env, opts = {}) {
     await limparAntigos(env.DB, now);
   }
 
-  const { results } = await env.DB.prepare(
-    `SELECT
-       r.run_id,
-       r.conv_id,
-       r.trabalho,
-       r.estado,
-       COALESCE(r.titulo, c.title) AS conv_title,
-       p.id AS sub_id,
-       p.endpoint,
-       p.p256dh,
-       p.auth,
-       p.expiration_time
-     FROM (
-       SELECT run_id, conv_id, created, fim, NULL AS trabalho, NULL AS estado, NULL AS titulo
-       FROM hermes_runs
-       WHERE status = 'completed'
-         AND conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos)
-         AND NOT (run_id LIKE 'run_rami_%' AND COALESCE(texto, '') LIKE '[[app]]%') -- a Rami contando um trabalho: já avisado abaixo
-         AND COALESCE(texto, '') NOT LIKE '[[app]] O agente "%'
-       UNION ALL
-       -- pedido de aprovação aberto: um aviso por pedido, na conversa de origem
-       SELECT 'ok_' || r.pedido, COALESCE(t.pai, r.conv_id), r.created, (CAST(strftime('%s', 'now') AS INTEGER) + 1) * 1000, r.run_id, 'aprovar', t.titulo
-       FROM hermes_runs r LEFT JOIN hermes_trabalhos t ON t.conv_id = r.conv_id
-       WHERE r.pedido IS NOT NULL AND r.fim IS NULL AND r.modo <> 'yolo'
-       UNION ALL
-       SELECT 'trab_' || conv_id || '_' || fim, pai, -- com a hora do fim: agente que continuou e terminou de novo avisa de novo
-         criado, fim, conv_id, estado, titulo
-       FROM hermes_trabalhos
-       WHERE estado IN ('pronto', 'falhou') AND aviso IS NOT NULL
-     ) r
-     LEFT JOIN hermes_conv c
-       ON c.id = r.conv_id
-     INNER JOIN push_subs p
-       ON COALESCE(r.fim, r.created) >= p.created
-     INNER JOIN sessions s
-       ON s.hash = p.session_hash
-      AND s.expires > ?
-     LEFT JOIN push_deliveries d
-       ON d.run_id = r.run_id
-      AND d.sub_id = p.id
-     WHERE COALESCE(r.fim, r.created) >= ?
-       AND (p.expiration_time IS NULL OR p.expiration_time > ?)
-       AND (
-         d.run_id IS NULL
-         OR (d.status = 'retry' AND d.attempts < ? AND d.next_try <= ?)
-         OR (d.status = 'claiming' AND d.claimed_at < ? AND d.attempts < ?)
-       )
-     ORDER BY COALESCE(r.fim, r.created) ASC, p.updated DESC
-     LIMIT ?`
-  ).bind(now, janelaDesde, now, MAX_ATTEMPTS, now, claimExpiradoAntes, MAX_ATTEMPTS, limite).all();
+  // aparelho com sessão viva, e entrega ainda não feita (ou que pode ser tentada de novo)
+  const APARELHO = 'p.id AS sub_id, p.endpoint, p.p256dh, p.auth, p.expiration_time, p.versao';
+  const PARA = 'INNER JOIN sessions s ON s.hash = p.session_hash AND s.expires > ?1';
+  const FALTA = `(p.expiration_time IS NULL OR p.expiration_time > ?1)
+       AND (d.run_id IS NULL OR (d.status = 'retry' AND d.attempts < ?2 AND d.next_try <= ?1) OR (d.status = 'claiming' AND d.claimed_at < ?3 AND d.attempts < ?2))`;
+  const base = [now, MAX_ATTEMPTS, claimExpiradoAntes];
+  const ler = async (sql, ...mais) => (await env.DB.prepare(sql).bind(...base, ...mais).all()).results || [];
 
-  const itens = results || [];
+  const mensagens = await ler(
+    `SELECT r.run_id AS chave, r.*, c.title AS titulo, ${APARELHO}
+     FROM (${SQL_MENSAGENS}) r
+     LEFT JOIN hermes_conv c ON c.id = r.conv_id
+     INNER JOIN push_subs p ON COALESCE(r.fim, r.created) >= p.created
+     ${PARA}
+     LEFT JOIN push_deliveries d ON d.run_id = r.run_id AND d.sub_id = p.id
+     WHERE COALESCE(r.fim, r.created) >= ?4 AND (r.saida IS NOT NULL OR r.fim < ?5) AND ${FALTA}
+     ORDER BY COALESCE(r.fim, r.created) ASC, p.updated DESC LIMIT ?6`, janelaDesde, now - PRAZO_SAIDA, limite);
+  // um aviso por pedido, na conversa de origem
+  const pedidos = await ler(
+    `SELECT 'ok_' || r.pedido AS chave, r.*, c.title AS titulo, ${APARELHO}
+     FROM (${SQL_PEDIDOS}) r
+     LEFT JOIN hermes_conv c ON c.id = r.conv_id
+     CROSS JOIN push_subs p
+     ${PARA}
+     LEFT JOIN push_deliveries d ON d.run_id = 'ok_' || r.pedido AND d.sub_id = p.id
+     WHERE ${FALTA} ORDER BY r.created LIMIT ?4`, limite);
+  // pedido que já não está aberto (respondido em outro lugar, vencido, agente parado): o aviso sai de onde apareceu
+  const fora = await ler(
+    `SELECT 'fora_' || substr(o.run_id, 4) AS chave, substr(o.run_id, 4) AS fora, ${APARELHO}
+     FROM push_deliveries o
+     INNER JOIN push_subs p ON p.id = o.sub_id AND p.versao >= 2
+     ${PARA}
+     LEFT JOIN push_deliveries d ON d.run_id = 'fora_' || substr(o.run_id, 4) AND d.sub_id = p.id
+     WHERE o.run_id LIKE 'ok\\_%' ESCAPE '\\' AND o.status = 'sent' AND o.updated > ?4
+       AND substr(o.run_id, 4) NOT IN (SELECT pedido FROM (${SQL_PEDIDOS})) AND ${FALTA}
+     LIMIT ?5`, now - 864e5, limite);
+
+  const itens = [...pedidos, ...fora, ...mensagens].slice(0, limite).map(i => ({ ...i, run_id: i.chave, run: i.run_id }));
   if (!itens.length) return res;
 
   const vapid = {
@@ -464,11 +462,9 @@ export async function processarPushPendentes(env, opts = {}) {
     try {
       payload = await buildPushPayload(
         {
-          data: item.trabalho
-            ? { conversa: item.conv_id, titulo: tituloAviso(item.conv_title), trabalho: { id: item.trabalho, estado: item.estado } }
-            : { conversa: item.conv_id, run: item.run_id, titulo: tituloAviso(item.conv_title) },
+          data: await conteudo(item),
           // urgência alta: com a normal, o Android em repouso segura o aviso até a próxima janela de manutenção
-          options: { ttl: item.trabalho ? PUSH_TTL_TRABALHO : PUSH_TTL, urgency: 'high' },
+          options: { ttl: item.noticia || item.pedido || item.fora ? PUSH_TTL_NOTICIA : PUSH_TTL, urgency: 'high', ...(item.pedido || item.fora ? { topic: (await sha256Hex(item.pedido || item.fora)).slice(0, 32) } : {}) },
         },
         {
           endpoint: epSeguro,
@@ -566,8 +562,8 @@ export async function rondaEstela(env, opts = {}) {
     try {
       const r = await acompanhar(env);
       pedidos += (r && r.verificados || 0) + (r && r.erros || 0);
-      // terminou alguma: a rodada completa também fecha o trabalho e puxa o próximo da fila
-      const p = r && r.finalizados ? await cronEstela(env, { ...opts, acompanhar: null }) : await processarPushPendentes(env, opts);
+      // terminou alguma, ou a notícia de um agente ainda não saiu: a rodada completa também fecha o trabalho e puxa o próximo da fila
+      const p = r && (r.finalizados || (!opts.acompanhar && await hermes.noticiasAbertas(env))) ? await cronEstela(env, { ...opts, acompanhar: null }) : await processarPushPendentes(env, opts);
       for (const k of ['enviadas', 'falhas', 'removidas', 'puladas']) total[k] += p[k];
       if (r && r.erros && !r.verificados) break; // computador fora do ar: fica para o próximo minuto
     } catch (e) {

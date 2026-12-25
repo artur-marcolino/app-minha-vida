@@ -62,18 +62,20 @@ test('resumo da outra: só falas, da mais antiga para a mais nova, com teto', ()
 
 function cena() {
   const DB = banco(), env = { DB };
-  const runs = {}, avisos = [];
+  const runs = {}, avisos = [], parados = [];
+  DB.raw.exec("INSERT INTO hermes_conv (id, title, created, updated) VALUES ('conversa1', 'x', 1, 1), ('conversa2', 'x', 1, 1)");
   let n = 0;
   const acoes = {
     estado: async r => runs[r] || { fim: false, status: 'running' },
     continuar: async () => ({ abertas: [], run_id: null }),
     comecar: async t => `run_${t.conv_id}_${++n}`,
-    avisar: async t => { avisos.push([t.pai, t.titulo, t.estado]); },
+    avisar: async t => { avisos.push([t.pai, t.titulo, t.estado]); return 'run_noticia_' + avisos.length; },
+    parar: async r => { parados.push(r); },
   };
   const novo = (id, pai = 'conversa1', at = Date.now()) => guardarTrabalho(env, id, pai, pedidoDoTrabalho({ titulo: id, objetivo: 'faça', nivel: 'simples' }), at);
   const estados = async pai => Object.fromEntries((await trabalhosDaConversa(env, pai || 'conversa1')).map(t => [t.conv_id, t.estado]));
   const run = id => DB.raw.prepare('SELECT run_id FROM hermes_trabalhos WHERE conv_id = ?').get(id).run_id;
-  return { env, acoes, runs, avisos, novo, estados, run, tocar: () => tocarTrabalhos(env, acoes) };
+  return { env, acoes, runs, avisos, parados, novo, estados, run, tocar: () => tocarTrabalhos(env, acoes) };
 }
 
 test('fila: dois rodam juntos, o terceiro espera, e parar um não mexe no outro', async () => {
@@ -305,7 +307,40 @@ test('a Rami não atendeu na hora da notícia: tenta de novo até conseguir, sem
   assert.equal(c.avisos.length, 0);
   await Promise.all([1, 2, 3].map(() => tocarTrabalhos(c.env, c.acoes, Date.now() + 60e3)));
   await tocarTrabalhos(c.env, c.acoes, Date.now() + 200e3);
+  assert.deepEqual([c.avisos.length, aviso()], [1, 'escrevendo']); // começou, mas só vale depois de escrita
+  c.runs.run_noticia_1 = { fim: true, status: 'completed', saida: 'Ficou pronto.' };
+  await tocarTrabalhos(c.env, c.acoes, Date.now() + 210e3);
   assert.deepEqual([c.avisos.length, aviso()], [1, 'dado']);
+  assert.equal(c.env.DB.raw.prepare('SELECT COUNT(*) n FROM hermes_recados').get().n, 0);
+});
+
+test('notícia que começou e falhou, ou saiu vazia, é tentada de novo; na terceira vez o servidor escreve, uma vez só', async () => {
+  const c = cena(), db = c.env.DB.raw, t0 = Date.now(), linha = () => db.prepare('SELECT aviso, aviso_vezes AS v FROM hermes_trabalhos').get();
+  await c.novo('trab_a'); await c.tocar();
+  c.runs[c.run('trab_a')] = { fim: true, status: 'failed', erro: 'O site pediu login' };
+  const passa = s => tocarTrabalhos(c.env, c.acoes, t0 + s * 1000);
+  await passa(1);
+  db.prepare("INSERT INTO hermes_runs (run_id, conv_id, created, status, fim) VALUES ('run_noticia_1', 'conversa1', 1, 'completed', 2)").run();
+  c.runs.run_noticia_1 = { fim: true, status: 'completed', saida: '  ' }; await passa(9);
+  assert.equal(db.prepare('SELECT status FROM hermes_runs').get().status, 'failed'); // vazia não notifica
+  assert.deepEqual({ ...linha() }, { aviso: 'pendente', v: 1 });
+  await passa(60); c.runs.run_noticia_2 = { fim: true, status: 'failed' }; await passa(68);
+  await passa(120); assert.equal(c.avisos.length, 3); c.runs.run_noticia_3 = { fim: true, status: 'expired' };
+  await Promise.all([passa(128), passa(128), passa(128)]); await passa(300);
+  assert.equal(linha().aviso, 'reserva'); assert.equal(c.avisos.length, 3);
+  const r = db.prepare('SELECT * FROM hermes_recados').all();
+  assert.equal(r.length, 1); assert.match(r[0].texto, /O agente "trab_a" parou antes de terminar\.\n\nO site pediu login/); assert.equal(r[0].conv_id, 'conversa1');
+});
+
+test('notícia que nunca acaba de ser escrita é parada e o servidor escreve; com o Hermes fora do ar também', async () => {
+  for (const fora of [false, true]) {
+    const c = cena(), t0 = Date.now(), passa = s => tocarTrabalhos(c.env, c.acoes, t0 + s * 1000);
+    await c.novo('trab_a'); await c.tocar(); c.runs[c.run('trab_a')] = { fim: true, status: 'completed', saida: 'Feito.' };
+    await passa(1); if (fora) c.acoes.estado = async () => { throw new Error('fora'); };
+    await passa(500); assert.equal(c.env.DB.raw.prepare('SELECT COUNT(*) n FROM hermes_recados').get().n, 0);
+    await passa(602); await passa(700);
+    assert.deepEqual([c.parados, c.env.DB.raw.prepare('SELECT texto FROM hermes_recados').all().map(x => x.texto)], [['run_noticia_1'], ['O agente "trab_a" terminou.\n\nFeito.']]);
+  }
 });
 
 test('trabalho que nem começou também vira notícia, e o parado pelo dono não', async () => {

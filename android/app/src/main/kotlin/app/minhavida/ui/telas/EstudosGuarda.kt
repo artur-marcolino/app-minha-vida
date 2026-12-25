@@ -64,7 +64,7 @@ internal class GuardaEstudos private constructor(private val mv: Mv, ctx: Contex
         if (op.isEmpty()) return
         if (op.size <= 40) {
             diario += op; if (diario.size > 10) diario.removeFirst()
-            runCatching { val t = File(arquivo.path + ".novo"); t.writeText(json(diario.map { o -> o.map { it.texto() } }).toString()); t.renameTo(arquivo) }
+            runCatching { val t = File(arquivo.path + ".novo"); t.writeText(json(diario.map { o -> o.map { it.texto() } }).toString()); trocarArquivo(t, arquivo) }
         }
         gravando.incrementAndGet()
         mv.escopo.launch(fila) { try { for (mod in op.map { it.mod }.distinct()) mv.mudarItens(mod) { aplicar(op, mod, it) } } finally { gravando.decrementAndGet(); gravou.value++ } }

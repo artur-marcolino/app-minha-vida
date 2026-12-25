@@ -33,6 +33,7 @@ export function fmtDuracao(ms) {
   return r ? `${m} min ${r} s` : `${m} min`;
 }
 
+// `noticia` = a Rami contando o fim de um agente: começa um turno novo, com a hora dela, em vez de grudar na resposta anterior.
 // Junta mensagens seguidas do Hermes num turno: texto emendado, ferramentas sem repetir, passos em ordem
 // (cada passo = o que o modelo pensou e as ferramentas que chamou naquela etapa), custo da última que tiver,
 // e a duração desde a mensagem do dono que começou o turno. Bolhas ao vivo não se misturam.
@@ -50,7 +51,7 @@ export function juntarTurnos(list) {
       if (i >= 0 && out[i].papel === 'hermes' && !out[i].live && out[i].aberta) { prev = out.splice(i, 1)[0]; out.push(prev); }
     }
     // Rami e Hermes em seguida são duas respostas, cada uma com o seu nome
-    const continua = prev && prev.papel === 'hermes' && !prev.live && !m.live && (m.papel === 'sistema' || prev.com === m.com);
+    const continua = prev && prev.papel === 'hermes' && !prev.live && !m.live && !m.noticia && (m.papel === 'sistema' || prev.com === m.com);
     // orientação no meio do trabalho faz parte da resposta em andamento
     if (m.papel === 'dono' && m.meio && continua) { blocosDeMensagem(prev.blocos, m); continue; }
     if (m.papel === 'dono') { donoEm[m.com || ''] = num(m.em); out.push({ ...m }); continue; }
@@ -73,7 +74,7 @@ export function juntarTurnos(list) {
     } else {
       const novo = { ...m, papel: 'hermes', texto: m.papel === 'sistema' ? '' : m.texto, ferramentas: [...(m.ferramentas || [])], passos: passo ? [passo] : [] };
       novo.blocos = m.live ? m.blocos || [] : blocosDeMensagem([], m);
-      if (!m.live) novo.inicioTurno = donoEm[m.com || ''] ?? null;
+      if (!m.live) novo.inicioTurno = m.noticia ? null : donoEm[m.com || ''] ?? null;
       out.push(novo);
     }
     const ult = out[out.length - 1];

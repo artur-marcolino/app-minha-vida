@@ -26,7 +26,7 @@ class Falha extends Error {}
 export async function ligar() {
   const APP = `http://127.0.0.1:${Number(process.argv[2] || 8790)}`;
   const CHAVES = { hermes: 'chave-falsa-hermes', rami: 'chave-falsa-rami' };
-  let sessoes, runs, recebidos, ultimo = 100, geracao = 0;
+  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0; const decisoes = [];
   const retomadas = [];
   const limpar = () => { for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
   limpar();
@@ -46,7 +46,7 @@ export async function ligar() {
 
   async function diz(run, texto, ritmo = 35, tamanho = 12) {
     const t = (run.falou ? '\n\n' : '') + texto;
-    for (let i = 0; i < t.length; i += tamanho) { vivo(run); evento(run, 'message.delta', { delta: t.slice(i, i + tamanho) }); await dorme(ritmo); }
+    for (let i = 0; i < t.length; i += tamanho) { vivo(run); evento(run, 'message.delta', { delta: t.slice(i, i + tamanho) }); await dorme(run.pressa ? 15 : ritmo); }
     run.falou = true; run.saida = texto;
   }
   // um passo: raciocínio, fala e ferramentas, gravados no histórico como o Hermes grava
@@ -86,7 +86,8 @@ export async function ligar() {
     const audios = [...run.instrucoes.matchAll(/Os áudios \(([^)]*)\)/g)].flatMap(m => m[1].split(', '));
     if (run.input.startsWith('[[app]]')) {
       const titulo = (run.input.match(/O (?:trabalho|agente) "([^"]+)" (\w+)/) || []);
-      return passo(run, { fala: titulo[1] ? `O trabalho “${titulo[1]}” ${titulo[2]}.` : 'Os dois subagentes terminaram: a soma deu **4** e a capital é **Paris**.' });
+      if (titulo[1] && falharNoticias > 0) { falharNoticias--; throw new Falha('Limite do plano (teste).'); }
+      return passo(run, { fala: titulo[1] ? (titulo[2] === 'falhou' ? `O agente do “${titulo[1]}” **falhou**: o site pediu login. Me passa o acesso?` : `Terminou o “${titulo[1]}”: está em \`~/relatorio.md\`, com 3 seções **conferidas**.`) : 'Os dois subagentes terminaram: a soma deu **4** e a capital é **Paris**.' });
     }
     if (audios.length) {
       await passo(run, { usa: audios.map(id => ({ nome: 'terminal', args: { command: `minha_vida.py arquivo transcrever ${id}` }, ms: 1500, saida: async () => { await doApp(`/api/agente/arquivos/${id}/transcricao`, { texto: 'Me lembra de comprar café amanhã cedo.' }); return { output: 'Me lembra de comprar café amanhã cedo.', exit_code: 0 }; } })) });
@@ -102,17 +103,17 @@ export async function ligar() {
     if (agente) {
       const passos = ['Juntar os dados', 'Escrever o relatório', 'Conferir'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' }));
       if (/aprov/.test(t) && !(UNA ? await aprovar(run, '<terminal> (plugin approval rule)', 'Publicar\nservidor/instalar.sh') : await aprovar(run, 'rm -rf ~/relatorio-antigo', 'Apagar a versão antiga'))) return passo(run, { fala: 'Parei porque você negou.' });
-      for (let i = 0; i < passos.length; i++) await passo(run, { fala: i ? '' : 'Vou juntar os dados e escrever.', usa: [{ nome: 'todo_list', args: { todos: lista(i) }, ms: 60, saida: { todos: lista(i) } }, { nome: 'terminal', args: { command: `python3 passo${i + 1}.py` }, ms: 3000 }] });
+      for (let i = 0; i < passos.length; i++) await passo(run, { fala: i ? '' : 'Vou juntar os dados e escrever.', usa: [{ nome: 'todo_list', args: { todos: lista(i) }, ms: 60, saida: { todos: lista(i) } }, { nome: 'terminal', args: { command: `python3 passo${i + 1}.py` }, ms: 1200 }] });
       return passo(run, { fala: 'Relatório pronto em `~/relatorio.md`.\n\n- 3 seções\n- conferido' });
     }
     if (quem === 'rami' && /mudo/.test(t)) return espera(run, 600_000);
     if (UNA && rami && /trabalho/.test(t)) {
-      const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
+      const titulo = t.match(/chamado (\p{L}+)/u)?.[1].replace(/^./, x => x.toUpperCase()) || (/aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos');
       await passo(run, { usa: [{ nome: 'terminal', args: { command: `python3 ~/.hermes/hub/minha_vida.py agente criar --conversa ${conv} --titulo '${titulo}' --objetivo 'x'` }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input }); return { output: JSON.stringify({ ok: true, trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }), exit_code: 0 }; } }] });
       return passo(run, { fala: 'Pus um agente nisso. Aviso quando ficar pronto.' });
     }
     if (quem === 'rami' && /trabalho/.test(t)) {
-      const titulo = /aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos';
+      const titulo = t.match(/chamado (\p{L}+)/u)?.[1].replace(/^./, x => x.toUpperCase()) || (/aprov/.test(t) ? 'Relatório com aprovação' : 'Relatório de gastos');
       await passo(run, { usa: [{ nome: 'mcp__app__passar_ao_hermes', args: { titulo, objetivo: run.input }, ms: 400, saida: async () => { const r = await doApp('/api/agente/trabalhos', { conversa: conv, titulo, objetivo: run.input, nivel: 'simples' }); return { trabalho: r.trabalho, titulo: r.titulo, estado: r.estado }; } }] });
       return passo(run, { fala: 'Passei para o Hermes. Aviso quando ficar pronto.' });
     }
@@ -200,7 +201,7 @@ export async function ligar() {
     }
     if (p === '/v1/runs' && m === 'POST') {
       if (!S.has(b.session_id)) S.set(b.session_id, []);
-      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], saida: '' };
+      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
@@ -222,11 +223,11 @@ export async function ligar() {
       return;
     }
     if (x[2] === 'stop') { if (run.status === 'queued') { run.status = 'cancelled'; evento(run, 'run.cancelled'); } else run.parar = true; return json({ ok: true }); }
-    if (x[2] === 'steer') { if (run.status !== 'running') return json({ error: { code: 'not_running' } }, 409); run.orientacoes.push(String(b.input)); return json({ ok: true }); }
+    if (x[2] === 'steer') { if (run.status !== 'running') return json({ error: { code: 'not_running' } }, 409); run.orientacoes.push(String(b.input)); run.recebidas.push(String(b.input)); return json({ ok: true }); }
     if (x[2] === 'approval') {
       if (Object.keys(b).sort().join() !== 'choice,execution_generation,request_id') return json({ error: { code: 'invalid_params' } }, 400);
       if (!run.pendente || run.pendente.prompt_id !== b.request_id || b.execution_generation !== 3) return json({ error: { code: 'not_pending' } }, 409);
-      run.escolha = b.choice; return json({ ok: true });
+      run.escolha = b.choice; decisoes.push(b.choice); return json({ ok: true });
     }
     json({ error: { code: 'not_found' } }, 404);
   });
@@ -288,7 +289,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.orientacoes, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { parar: () => { for (const r of runs.values()) { r.parar = true; if (r.status === 'queued') { r.status = 'cancelled'; evento(r, 'run.cancelled'); } } }, apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */

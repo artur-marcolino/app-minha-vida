@@ -238,7 +238,7 @@ export async function arquivosAgente(req, env, url) {
     if (!texto) throw new HttpError(400, 'bad_request', 'Transcrição vazia.');
     await env.DB.prepare('UPDATE hermes_arq SET transcricao = ? WHERE id = ?').bind(texto, a.id).run();
     // conversa começada por voz ganha o título do que foi dito
-    const titulo = texto.replace(/\s+/g, ' ').slice(0, 60).trim();
+    const titulo = texto.replace(/\s+/g, ' ').slice(0, 24).trim();
     await env.DB.prepare("UPDATE hermes_conv SET title = ? WHERE id = ? AND title = 'Mensagem de voz'").bind(titulo, a.conv_id).run();
     return json({ ok: true });
   }

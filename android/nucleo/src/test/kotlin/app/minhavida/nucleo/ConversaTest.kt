@@ -47,6 +47,13 @@ class ConversaTest {
             assertEquals(c["nomes"]!!.jsonArray.map { it.jsonObject.txt("nome") to it.jsonObject.txt("detalhe") }, f.filterIsInstance<BlocoConversa.Etapa>().map(::nomeDaEtapa), "nomes $i")
         }
     }
+    @Test fun noticiaDeAgenteEMensagemNova() {
+        val l = listOf(Mensagem("1", "dono", "e agora?", "rami", em = 1000), Mensagem("2", "hermes", "Falta testar.", "rami", em = 6000), Mensagem("3", "hermes", "Ficou pronto.", "rami", em = 2_254_000, noticia = true))
+        val t = juntarTurnos(l)
+        assertEquals(listOf("e agora?", "Falta testar.", "Ficou pronto."), t.map { it.texto }); assertEquals(listOf(null, 5000L, null), t.map { it.duracao }); assertTrue(t[2].noticia)
+        // o defeito de antes: sem a marca, a notícia virava mais um parágrafo da resposta anterior
+        assertEquals(2, juntarTurnos(l.map { it.copy(noticia = false) }).size)
+    }
     @Test fun turnos() {
         for ((i, c) in casos("conversa-turnos").withIndex()) {
             val l = mensagens(c["l"]); val e = c["t"]!!.jsonArray.map { it.jsonObject }; val t = juntarTurnos(l)

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nos testes de foto o app acha que o sistema está com as animações desligadas: a imagem não depende da hora.
+echo false

@@ -9,6 +9,7 @@ import { HttpError } from '../../src/http.js';
 import { modoEnvio, instrucoes, acompanharEstela, execucoesAbertas } from '../../src/hermes.js';
 
 const sql0011 = readFileSync(new URL('../../migrations/0011_permissoes.sql', import.meta.url), 'utf8');
+const sql0019 = "CREATE TABLE IF NOT EXISTS hermes_recados (id TEXT PRIMARY KEY, conv_id TEXT, tipo TEXT, texto TEXT, em INTEGER)";
 const sql0012 = readFileSync(new URL('../../migrations/0012_escolha.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://app.test';
 
@@ -38,6 +39,8 @@ function makeD1() {
   `);
   db.exec(sql0011);
   db.exec(sql0012);
+  db.exec(sql0019);
+  db.exec('ALTER TABLE hermes_runs ADD COLUMN saida TEXT; ALTER TABLE hermes_runs ADD COLUMN pedido_dados TEXT; ALTER TABLE hermes_runs ADD COLUMN pedido TEXT');
 
   return {
     raw: db,

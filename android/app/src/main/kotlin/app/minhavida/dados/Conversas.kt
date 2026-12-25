@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.core.content.edit
 import app.minhavida.App
 import app.minhavida.MainActivity
+import app.minhavida.avisos.Avisos
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -19,7 +20,8 @@ const val RAMI = "rami"
 const val HERMES = "hermes"
 
 /** Uma resposta em andamento que este aparelho acompanha ao vivo. */
-class Execucao(val id: String, val com: String, val desde: Long, val inicio: String, val interno: Boolean, val yolo: Boolean, val voz: Boolean) {
+class Execucao(val id: String, val com: String, val desde: Long, val inicio: String, val interno: Boolean, val yolo: Boolean, val voz: Boolean,
+    /** a Rami contando o fim de um agente */ val noticia: Boolean = false) {
     var blocos: List<BlocoConversa> = emptyList()
     var parando by mutableStateOf(false)
     var reconectando by mutableStateOf(false)
@@ -69,6 +71,8 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     internal var otimista: Turno? = null; internal var incerto: Pair<String, Long>? = null
     internal var mudandoModo = false
     internal var subsVisto = ""; internal var arquivosEm = 0L; internal var conferindo = false; internal var pedidos = 0; internal var aplicado = 0
+    /** Hora da última mensagem que esta tela já leu do servidor. */
+    internal var novidade = 0L
 
     fun escrever(t: String) { if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$id") else putString("rascunho.conversa.$id", t) } }
     fun falarCom(v: String, guardar: Boolean = true) { com = v; if (guardar) cs.mv.prefs.edit { putString("conversa.com.$id", v) } }
@@ -194,7 +198,7 @@ class Conversas private constructor(internal val app: App) {
             if (run != null) l = antesDaExecucao(l, run.com, run.inicio, run.desde, run.interno)
             c.turnos = comOtimista(c, juntarTurnos(l)).map { t -> c.mudancas[t.id]?.let { t.copy(mudancas = it) } ?: t }
             if (run == null) c.viva = null
-            c.custoTotal = r.num("custoTotal") ?: 0.0
+            c.custoTotal = r.num("custoTotal") ?: 0.0; c.novidade = r["conversa"].obj()?.longo("novidade") ?: 0
             c.arquivos = r["arquivos"].lista().orEmpty().mapNotNull { it.obj() }.map(::arquivoDe).associateBy { it.id }
             c.trabalhos = c.trabalhos + r["trabalhos"].lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id }
             r["conversa"].obj()?.let { v -> if (una && !c.mudandoModo) Permissao.entries.find { it.id == v.txt("modo") }?.let { c.permissao = it }; titular(c, v.txt("titulo")); c.pai = v.txt("pai").ifEmpty { null }; if (c.com == null && v.txt("com").isNotEmpty()) c.falarCom(v.txt("com"), false) }
@@ -216,6 +220,10 @@ class Conversas private constructor(internal val app: App) {
         if (c.id.isEmpty()) return
         carregar(c, c.carregada); conferir(c)
         c.anexos.filter { it.estado == Anexo.Estado.ERRO || it.estado == Anexo.Estado.PARADO }.forEach { anexador.tentar(c, it) }
+        // a notificação desta conversa chegou com ela na tela: lê na hora, sem esperar a volta
+        coroutineScope { launch { mv.respostas.collect { if (it == c.id && c.execucao == null) conferir(c) } }; acompanharTela(c) }
+    }
+    private suspend fun acompanharTela(c: ConversaAberta) {
         var falhas = 0; var volta = 0
         while (true) {
             delay(if (falhas == 0) 2500 else esperaDe(falhas + 1)); volta++
@@ -226,6 +234,7 @@ class Conversas private constructor(internal val app: App) {
                 olharSubs(c); olharOutraVoz(c)
                 if (c.execucao == null && c.viva != null && !c.enviando) carregar(c, true) // terminou sem internet
                 if (volta % 3 == 0 && c.execucao?.esperando == true) atualizarPedidos(c, c.execucao!!)
+                if (volta % 3 == 0 && c.execucao == null && !c.enviando) conferir(c) // mensagem que chegou sem esta tela ter pedido
                 falhas = 0
             } catch (e: CancellationException) { throw e } catch (_: Exception) { falhas++ }
         }
@@ -234,8 +243,6 @@ class Conversas private constructor(internal val app: App) {
         val antes = c.trabalhosVivos()
         val r = http.api("GET", "/api/hermes/conversas/${c.id}/trabalhos")
         c.trabalhos = c.trabalhos + r["trabalhos"].lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id }
-        val fim = antes.mapNotNull { c.trabalhos[it] }.filter { it.txt("estado") == "pronto" || it.txt("estado") == "falhou" }
-        (fim.find { it.txt("estado") == "falhou" } ?: fim.firstOrNull())?.let { c.recado = Recado((if (it.txt("estado") == "falhou") "Agente falhou: " else "Agente terminou: ") + it.txt("titulo"), it.txt("estado") == "falhou") }
         if (c.trabalhosVivos().size < antes.size) { conferir(c); if (c.execucao == null) carregar(c, true) }
     }
     /** Subagentes continuam depois que a resposta termina; quando todos entregam, o servidor continua a resposta sozinho. */
@@ -265,7 +272,7 @@ class Conversas private constructor(internal val app: App) {
         if (c.id.isEmpty() || c.conferindo) return
         c.conferindo = true
         try {
-            val l = http.api("GET", "/api/hermes/conversas/${c.id}/execucoes")["execucoes"].lista().orEmpty().mapNotNull { it.obj() }
+            val r = http.api("GET", "/api/hermes/conversas/${c.id}/execucoes"); val l = r["execucoes"].lista().orEmpty().mapNotNull { it.obj() }
             confirmarIncerto(c, l)
             val andando = l.filter { it.txt("status") != "queued" }
             val ativa = andando.find { it.txt("run_id") == c.execucao?.id } ?: andando.firstOrNull()
@@ -277,9 +284,11 @@ class Conversas private constructor(internal val app: App) {
             if (ativa != null && c.execucao?.id != ativa.txt("run_id")) {
                 val id = ativa.txt("run_id"); val texto = locais.find { it.run == id }?.texto ?: ativa.txt("texto"); val criado = ativa.longo("criado").takeIf { it > 0 } ?: System.currentTimeMillis()
                 c.otimista = if (ativa.sim("interno") || texto.isEmpty()) null else Turno("u-$id", "dono", vozDe(c, id), texto, em = criado)
-                val run = Execucao(id, vozDe(c, id), criado, texto, ativa.sim("interno"), ativa.txt("modo") == "yolo", false)
+                val run = Execucao(id, vozDe(c, id), criado, texto, ativa.sim("interno"), ativa.txt("modo") == "yolo", false, ativa.sim("noticia"))
                 carregar(c, true, run); comecar(c, run)
             }
+            // mensagem que esta tela não acompanhou: a Rami contou o fim de um agente, ou o dono falou por outro aparelho
+            if (ativa == null && c.execucao == null && c.carregada && r.longo("novidade") > c.novidade) carregar(c, true)
             if (ativa?.txt("status") == "waiting_for_approval") c.execucao?.let { atualizarPedidos(c, it) }
             marcar(c)
         } catch (e: CancellationException) { throw e } catch (_: Exception) { /* sem conexão: de novo quando o app voltar */ }
@@ -431,7 +440,7 @@ class Conversas private constructor(internal val app: App) {
         mudarPedido(c, p.id) { it.copy(ocupado = true, erro = "") }
         escopo.launch {
             try {
-                http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny"))
+                http.api("POST", "/api/hermes/execucoes/${p.run}/aprovacao", objeto("request_id" to p.id, "escolha" to if (sim) "once" else "deny")); Avisos.limparPedido(app, p.id)
                 mudarPedido(c, p.id) { it.copy(ocupado = false, estado = if (sim) BlocoConversa.APROVADO else BlocoConversa.NEGADO) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { mudarPedido(c, p.id) { it.copy(ocupado = false, estado = if ((e as? ErroServidor)?.codigo == "approval_not_pending") BlocoConversa.FECHADO else it.estado, erro = e.message ?: "Não consegui enviar sua resposta.") } }
@@ -553,12 +562,15 @@ class Conversas private constructor(internal val app: App) {
     }
     private fun terminar(c: ConversaAberta, run: Execucao, completa: Boolean = false, saida: String = "", erro: String = "", aviso: String = "", recarregar: Boolean = false) {
         if (run.fechada) return
+        // a notícia de um agente não saiu: o servidor tenta de novo ou escreve no lugar dela. Não é erro do dono, nem há o que repetir
+        if (run.noticia && !completa && !recarregar && textoDosBlocos(run.blocos).isBlank()) { fechar(c); c.viva = null; marcar(c); escopo.launch { carregar(c, true); conferir(c) }; return }
         var b = run.blocos
         if (saida.isNotEmpty() && textoDosBlocos(b).isEmpty()) b = b + BlocoConversa.Texto(saida)
         b = b.map { if (it is BlocoConversa.Etapa && it.fim == 0L) it.copy(fim = System.currentTimeMillis()) else if (it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE) it.copy(estado = BlocoConversa.FECHADO) else it }
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.otimista = null; marcar(c)
+        if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)
         if ((completa || erro.isNotEmpty()) && naTela !== c) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
         escopo.launch {
             if (!completa && !recarregar) { assentar(c); delay(800); conferir(c); return@launch }

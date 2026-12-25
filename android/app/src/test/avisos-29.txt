@@ -1,0 +1,87 @@
+canal rami: Respostas da Rami, importância 4, bloqueada=-1000, vibra=false, bolinha=true
+canal trabalhos: Pedidos de aprovação, importância 4, bloqueada=-1000, vibra=false, bolinha=true
+
+mensagem
+ conv-conversa_1 1
+  canal=rami categoria=msg grupo=null prioridade=1 visibilidade=0 fica=false sai ao tocar=true some em=0 grupo avisa=0
+  título=Gastos de dezembro
+  texto=Terminou. São R$ 10,00.
+  inteiro=Terminou. / São R$ 10,00.
+  tocar: tela app.minhavida.MainActivity ação=conv-conversa_1 dado=null extras={destino=RAMI|conversa:conversa_1} marcas=536870912 pedido=1563433242 fixo=true
+  tela bloqueada: Rami: Mensagem nova., 0 botões
+
+mensagem sem texto, na mesma conversa
+ conv-conversa_1 1
+  canal=rami categoria=msg grupo=null prioridade=1 visibilidade=0 fica=false sai ao tocar=true some em=0 grupo avisa=0
+  título=Rami
+  texto=Resposta pronta. Toque para abrir.
+  inteiro=Resposta pronta. Toque para abrir.
+  tocar: tela app.minhavida.MainActivity ação=conv-conversa_1 dado=null extras={destino=RAMI|conversa:conversa_1} marcas=536870912 pedido=1563433242 fixo=true
+  tela bloqueada: Rami: Mensagem nova., 0 botões
+
+pedido
+ ok-p1 1
+  canal=trabalhos categoria=null grupo=ok-p1 prioridade=1 visibilidade=0 fica=true sai ao tocar=false some em=0 grupo avisa=0
+  título=Precisa do seu OK: Publicar
+  texto=Apagar arquivo
+  inteiro=Apagar arquivo / rm a.txt
+  tocar: tela app.minhavida.MainActivity ação=ok-p1 dado=null extras={destino=RAMI|conversa:conversa_1} marcas=536870912 pedido=105745234 fixo=true
+  tela bloqueada: Rami: Precisa do seu OK., 0 botões
+  botão Aprovar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.APROVAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=1 fixo=true
+  botão Recusar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.RECUSAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=2 fixo=true
+
+outro pedido
+ ok-p1 1
+  canal=trabalhos categoria=null grupo=ok-p1 prioridade=1 visibilidade=0 fica=true sai ao tocar=false some em=0 grupo avisa=0
+  título=Precisa do seu OK: Publicar
+  texto=Apagar arquivo
+  inteiro=Apagar arquivo / rm a.txt
+  tocar: tela app.minhavida.MainActivity ação=ok-p1 dado=null extras={destino=RAMI|conversa:conversa_1} marcas=536870912 pedido=105745234 fixo=true
+  tela bloqueada: Rami: Precisa do seu OK., 0 botões
+  botão Aprovar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.APROVAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=1 fixo=true
+  botão Recusar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.RECUSAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=2 fixo=true
+ ok-p2 1
+  canal=trabalhos categoria=null grupo=ok-p2 prioridade=1 visibilidade=0 fica=true sai ao tocar=false some em=0 grupo avisa=0
+  título=Precisa do seu OK: Publicar
+  texto=Apagar arquivo
+  inteiro=Apagar arquivo / rm a.txt
+  tocar: tela app.minhavida.MainActivity ação=ok-p2 dado=null extras={destino=RAMI|conversa:conversa_2} marcas=536870912 pedido=105745235 fixo=true
+  tela bloqueada: Rami: Precisa do seu OK., 0 botões
+  botão Aprovar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.APROVAR dado=pedido:p2 extras={corpo={"conversa":"conversa_2","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=1 fixo=true
+  botão Recusar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.RECUSAR dado=pedido:p2 extras={corpo={"conversa":"conversa_2","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=2 fixo=true
+
+p1 respondido em outro aparelho
+ ok-p2 1
+  canal=trabalhos categoria=null grupo=ok-p2 prioridade=1 visibilidade=0 fica=true sai ao tocar=false some em=0 grupo avisa=0
+  título=Precisa do seu OK: Publicar
+  texto=Apagar arquivo
+  inteiro=Apagar arquivo / rm a.txt
+  tocar: tela app.minhavida.MainActivity ação=ok-p2 dado=null extras={destino=RAMI|conversa:conversa_2} marcas=536870912 pedido=105745235 fixo=true
+  tela bloqueada: Rami: Precisa do seu OK., 0 botões
+  botão Aprovar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.APROVAR dado=pedido:p2 extras={corpo={"conversa":"conversa_2","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=1 fixo=true
+  botão Recusar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.RECUSAR dado=pedido:p2 extras={corpo={"conversa":"conversa_2","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=2 fixo=true
+
+conversa inválida
+  nenhum aviso
+
+lixo
+  nenhum aviso
+
+mensagem da conversa que está na tela
+  nenhum aviso
+
+pedido da conversa que está na tela
+ ok-p1 1
+  canal=trabalhos categoria=null grupo=ok-p1 prioridade=1 visibilidade=0 fica=true sai ao tocar=false some em=0 grupo avisa=1
+  título=Precisa do seu OK: Publicar
+  texto=Apagar arquivo
+  inteiro=Apagar arquivo / rm a.txt
+  tocar: tela app.minhavida.MainActivity ação=ok-p1 dado=null extras={destino=RAMI|conversa:conversa_1} marcas=536870912 pedido=105745234 fixo=true
+  tela bloqueada: Rami: Precisa do seu OK., 0 botões
+  botão Aprovar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.APROVAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=1 fixo=true
+  botão Recusar: pede desbloqueio=não existe receptor app.minhavida.avisos.Resposta ação=app.minhavida.RECUSAR dado=pedido:p1 extras={corpo={"conversa":"conversa_1","titulo":"Agenda","pedido":{"id":"p} marcas=0 pedido=2 fixo=true
+
+abrir a conversa deixa: [ok-p1]
+responder o pedido deixa: []
+
+enviar depois: ENQUEUED rede=CONNECTED carregando=false parado=false bateria=false espera=0
