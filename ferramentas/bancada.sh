@@ -75,7 +75,12 @@ provar() { # nome, comando, --, o que esta estação usa além do código
 emulador_novo() { # depois de horas ligado ele cai no meio. Quem ligou com "ligar" religa no processo dele
   local a="$ANDROID_HOME/platform-tools/adb"; ( flock 8; kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null && : >"$FILAS/religar"
     "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2
-    for _ in $(seq 60); do [ -e "$FILAS/religar" ] || kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null || break; [ "$("$a" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done ) 8>"$FILAS/emulador"
+    for _ in $(seq 60); do [ -e "$FILAS/religar" ] || kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null || break; [ "$("$a" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+    sossego "$a" ) 8>"$FILAS/emulador"
+}
+sossego() { # recém-ligado, o Android ainda arruma a casa e repete teclas ("PProva"): espera ele ficar 60% parado por 2 s seguidos, no máximo 45 s
+  local bom=0 p q; p=$("$1" -s emulator-5580 shell head -1 /proc/stat 2>/dev/null)
+  for _ in $(seq 45); do sleep 1; q=$("$1" -s emulator-5580 shell head -1 /proc/stat 2>/dev/null); [ "$(printf '%s\n%s\n' "$p" "$q" | awk '{t = 0; for (i = 2; i <= 9; i++) t += $i; if (NR == 2) print (t > t0 && ($5 - o) / (t - t0) > .6) ? 1 : 0; t0 = t; o = $5}')" = 1 ] && bom=$((bom + 1)) || bom=0; p=$q; [ $bom -ge 2 ] && break; done
 }
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
 # Memória: cada processo da Rami tem 4 GB, e o emulador passa disso com o uso (medido: 5 GB em 4 min). Aí fica lento e é morto no meio.
@@ -91,7 +96,7 @@ certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem ch
 # Aprovar com o celular bloqueado depende do Android: a prova roda também num antigo. Sempre no 11; nos três, com "antigos"
 antigo() { MV_ANDROID="$1" roteiro ferramentas/roteiros/trancado.py; }
 desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
-folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4400000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
+folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4900000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
@@ -157,7 +162,7 @@ usar)
   exec 8>"$FILAS/emulador"; flock 8; certo || exit 3
   if ! "$ADB" -s emulator-5580 shell true 2>/dev/null; then
     setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- &
-    for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+    for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sossego "$ADB"
   fi
   # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
   "$ADB" -s emulator-5580 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1

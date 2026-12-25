@@ -1,6 +1,7 @@
 """Os botões do pedido de aprovação com o celular bloqueado, com e sem PIN. Aprovar exige o aparelho desbloqueado; recusar vale sempre.
 Roda no Android 17 e, com MV_ANDROID=10, 11 ou 12, nos antigos (bancada.sh antigos): a tela de bloqueio de cada um é diferente."""
 from comum import *
+from comum import _emu
 ANDROID = int(adb('shell', 'getprop', 'ro.build.version.release').split('.')[0] or 0); PEDE = ANDROID >= 12 # do 12 em diante o próprio Android pede o PIN antes de entregar o toque
 print(f'      Android {ANDROID}', flush=True)
 
@@ -8,9 +9,14 @@ def decidiu(n, q, s=15): return ate(lambda: decisoes()[n:] == [q], s) and not at
 def nada(n): return not ate(lambda: decisoes()[n:], 6)
 def pedido_trancado(nome):
     """O pedido chega e o aparelho está bloqueado, com ele na tela de bloqueio."""
-    sossegado(); reabrir(); ir('RAMI|'); mandar('trabalho aprovar chamado ' + nome); casa(); trancar(); v = ate(lambda: aviso('OK: ' + nome.title()), 45); trancar()
+    sossegado(); reabrir(); ir('RAMI|'); mandar('trabalho aprovar chamado ' + nome); casa(); trancar(); v = ate(lambda: aviso('OK: ' + nome.title()), 45 if PEDE else 120); trancar() # nos antigos o Google às vezes demora a entregar
     return ok(f'{nome}: o pedido está na tela de bloqueio', v and trancado() and espera('OK: ' + nome.title(), 10), avisos()) or desistir(nome)
 def desistir(nome): raise RuntimeError('sem o pedido na tela de bloqueio não há o que provar')
+def tocar_no(t):
+    """O 10 e o 11 pedem dois toques quase juntos na tela de bloqueio; outro aviso que chega empurra a lista, e por isso quem chama insiste."""
+    e = _emu.parado(t)
+    if e: _emu.leitor_diz(f"tocar {(e['b'][0] + e['b'][2]) // 2} {(e['b'][1] + e['b'][3]) // 2} {1 if PEDE else 2} 40")
+    return e
 def abrir_com_pin(): adb('shell', 'input', 'keyevent', '82'); quieta(500); digitar_pin(); return ate(lambda: not trancado(), 5)
 
 @bloco
@@ -46,7 +52,7 @@ def recusar_e_abrir_bloqueado():
     por_pin()
     try:
         n = len(decisoes()); pedido_trancado('negado'); apertar('Recusar', de='Negado'); ok('Recusar vale bloqueado', decidiu(n, 'deny') and trancado(), decisoes()[n:]); abrir_com_pin()
-        n = len(decisoes()); pedido_trancado('corpo'); ate(lambda: tem('PIN') or (tocar('OK: Corpo', 2) and (espera('PIN', 1) or tocar('OK: Corpo', 2)) and espera('PIN', 3)), 25) # os antigos querem dois toques seguidos, e outro aviso que chega empurra a lista
+        n = len(decisoes()); pedido_trancado('corpo'); ate(lambda: tem('PIN') or (tocar_no('OK: Corpo') and espera('PIN', 4)), 25)
         ok('tocar no aviso pede o PIN', tem('PIN') and trancado()); foto('04-tocar'); ok('e não aprova', nada(n)); digitar_pin(); ok('com o PIN, abre a conversa', espera('Fale com a Rami', 15))
         outro_aparelho(False); sumiu('corpo')
     finally: tirar_pin()
