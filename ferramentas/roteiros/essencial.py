@@ -30,6 +30,11 @@ def aprovar_na_tela():
         tocar('Fale com a Rami'); escrever(pedido); tocar('Enviar mensagem'); fechar_teclado(); ok(f'{botao}: o cartão aparece com o comando', espera('quer rodar este comando', 15) and tem('rm -rf ~/rascunhos')); foto('05-cartao-' + botao.lower())
         tocar(botao); ok(f'{botao}: a Rami segue', espera(frase, 15))
 @bloco
+def aprovar_na_tela_sem_servidor():
+    """Sem conseguir enviar, o cartão não pode dizer que aprovou; e o mesmo botão vale quando a rede volta."""
+    n = len(decisoes()); tocar('Fale com a Rami'); escrever('pode aprovar isso'); tocar('Enviar mensagem'); fechar_teclado(); espera('quer rodar este comando', 15); cair(); tocar('Aprovar'); ok('tentou enviar', tentou())
+    quieta(600, 5); ok('não diz que aprovou, e o botão continua', not tem('APROVADO') and tem('Aprovar'), ver()[-900:]); foto('06-sem-servidor'); levantar(); ok('nada foi aprovado', decisoes()[n:] == [], decisoes()[n:]); time.sleep(1); tocar('Aprovar'); ok('com o servidor de volta, aprova uma vez', ate(lambda: decisoes()[n:] == ['once'], 10), decisoes()[n:])
+@bloco
 def areas():
     for a, t in (('HOJE', 'Hoje'), ('AGENDA', 'Agenda'), ('MAIS', 'Finanças'), ('FINANCAS', 'Finanças'), ('HABITOS', 'Hábitos'), ('NOTAS', 'Notas'), ('ESTUDOS', 'Estudos'), ('ZZZ', 'ZZZ'), ('PLANOS', 'Planos'), ('AJUSTES', 'Ajustes'), ('BUSCA', 'Buscar')):
         ir(a + '|'); ok('abre ' + a, espera(t, 8)); foto('10-' + a.lower())

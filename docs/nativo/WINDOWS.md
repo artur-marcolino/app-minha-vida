@@ -57,6 +57,7 @@ O artefato é público, como o repositório: o fluxo falha se entrar chave, `.en
 | Envio novo | não cancela o anterior | cancela o anterior do mesmo ramo |
 | Segredo e arte proibida | `ferramentas/confere-instalador.sh` | o mesmo |
 
+- A completa monta o instalador uma vez e anda em três frentes ao mesmo tempo: os testes, `-Parte usar` e `-Parte atualizar` (`prova-windows.ps1`). Falhou uma? `gh run rerun <número> --failed` repete só ela, com o mesmo instalador.
 - `enviar.sh` só envia com o `bancada.sh rapido` verde naquele commit, sem mudança fora dele, e mostra e revisa antes o que vai para o repositório público.
 - Roteiro da função: `ferramentas/roteiros/<função>.ps1`, com o nome em `ATUAL`. Ele roda com o app aberto e dentro da conta, e usa as peças de `prova-windows.ps1`. O completo roda todos.
 

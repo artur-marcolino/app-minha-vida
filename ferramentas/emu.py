@@ -108,7 +108,12 @@ def main(a):
         for n in range(120):
             if n % 25 == 24: adb('shell', 'am', 'start', '-n', PACOTE + '/app.minhavida.MainActivity')
             l = tela(); e = achar('Entrar no servidor de teste', l)
-            if e: tocar(e); time.sleep(.5); continue
+            if e:
+                # o toque do leitor pode não chegar logo depois de instalar: a cada 8 vezes, o do próprio Android; na 24ª, o app começa de novo
+                if n % 24 == 23: adb('shell', 'am', 'force-stop', PACOTE); iniciar()
+                elif n % 8 == 7: adb('shell', 'input', 'tap', str((e['b'][0] + e['b'][2]) // 2), str((e['b'][1] + e['b'][3]) // 2)); time.sleep(2)
+                else: tocar(e); time.sleep(.5)
+                continue
             if achar('Tarefas', l) and achar('Mais', l): break
             time.sleep(.2)
         else: sys.exit('o app não abriu')

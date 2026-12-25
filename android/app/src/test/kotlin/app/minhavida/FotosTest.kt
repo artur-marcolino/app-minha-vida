@@ -22,7 +22,7 @@ class FotosTest {
     private fun foto(nome: String, agente: Boolean) {
         val app = RuntimeEnvironment.getApplication() as App
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        logado(app); Cena.guardar(app); val c = Cena.montar(Conversas.de(app), agente)
+        semRede(app); logado(app); Cena.guardar(app); val c = Cena.montar(Conversas.de(app), agente)
         tela.mainClock.autoAdvance = false
         tela.setContent { Cena.Tela(c) }
         repeat(6) { tela.mainClock.advanceTimeByFrame() }

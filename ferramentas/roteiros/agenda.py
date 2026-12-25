@@ -3,7 +3,7 @@ from comum import *
 H = datetime.date.today(); iso = lambda n: (H + datetime.timedelta(n)).isoformat()
 google = lambda: teste('google')
 if isinstance(google(), str): _g = google; google = lambda: json.loads(_g())
-def campo(nome): tocar(nome); quieta()
+def campo(nome): tocar(nome); ate(teclado, 4); quieta() # antes do teclado, o campo ainda não tem o cursor: a tecla Fim se perderia
 def mandou():
     """O que o Google recebeu de escrita: espera chegar a primeira e mais 1 s, para ver se não vem outra."""
     l = []; escritas = lambda: l.extend(x for x in google()['pedidos'] if x.startswith('PATCH')) or l

@@ -18,9 +18,8 @@ Um pedido com mais de uma função vira uma lista destas, em `docs/nativo/funcoe
 
 | Mudança | Durante | Antes de publicar |
 |---|---|---|
-| Regra de negócio | `bancada.sh rapido` | `bancada.sh completo` + Windows completo |
-| Tela comum | `rapido` + roteiro no emulador | igual |
-| Notificação, teclado, voz, login | `rapido` + emulador e computador de verdade | igual |
+| Qualquer função do app | `bancada.sh mudanca`, com a prova própria da função em `ferramentas/roteiros/` ou nos testes | `bancada.sh completo` + Windows completo |
+| Notificação, teclado, voz, login | `mudanca` + emulador e computador de verdade | igual |
 | Só Windows | `rapido` + Windows rápido | igual |
 | Só servidor | `TZ=UTC npm test` | `npm test` + conferir os apps contra ele |
 

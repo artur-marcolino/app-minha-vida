@@ -37,6 +37,7 @@ android {
             buildConfigField("String", "SERVIDOR", "\"http://127.0.0.1:8790\"")
             manifestPlaceholders["servidorLocal"] = "true"
             buildConfigField("boolean", "TESTE", "true")
+            enableAndroidTestCoverage = providers.gradleProperty("mv.medir").isPresent // bancada.sh mapear: anota que linhas cada pedaço de roteiro executa
         }
         // a versão de teste passada pelo mesmo encolhedor da final (R8): é nela que se prova o que vai para o celular
         create("prova") {
@@ -53,6 +54,7 @@ android {
         }
     }
     sourceSets.getByName("prova").setRoot("src/debug")
+    if (providers.gradleProperty("mv.medir").isPresent) sourceSets.getByName("debug") { kotlin.directories.add("src/medir/kotlin"); manifest.srcFile("src/medir/AndroidManifest.xml") }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
     androidResources { generateLocaleConfig = false; localeFilters += "pt" }
@@ -74,6 +76,7 @@ val relogio = tasks.register<Exec>("relogio") { val c = rootProject.file("fotos/
 fun fotografar(t: Test) {
     val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
     t.systemProperty("roborazzi.test.record", gravar); t.systemProperty("roborazzi.test.verify", !gravar); t.inputs.files(fileTree("src/test") { include("*.txt") }, "../fotos/exemplo.json"); t.inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    if (gravar) { t.outputs.upToDateWhen { false }; t.outputs.doNotCacheIf("gravar tem de rodar: as fotos não são saída declarada") { true } }
     t.maxHeapSize = "1g"
     if (noNotebook) { t.dependsOn(relogio); t.environment("LD_PRELOAD" to layout.buildDirectory.file("relogio.so").get().asFile.path, "TZ" to "America/Sao_Paulo") }
 }

@@ -7,7 +7,7 @@ sys.path.insert(0, RAIZ + '/ferramentas'); import emu as _emu
 NOME = os.path.splitext(os.path.basename(sys.argv[0]))[0]
 FOTOS = os.path.join(os.environ.get('MV_FOTOS') or os.path.expanduser('~/Android/filas/fotos'), NOME); os.makedirs(FOTOS, exist_ok=True)
 B = 'http://127.0.0.1:8790'; PACOTE = 'app.minhavida.teste'; ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb')
-certos, ruins, INICIO = [], [], time.time()
+certos, ruins, repetir, INICIO = [], [], [], time.time()
 
 # ---------- servidor de teste ----------
 class _SemVolta(urllib.request.HTTPRedirectHandler):
@@ -38,9 +38,22 @@ def agentes(): return {a['titulo']: a for a in http('GET', '/api/hermes/agentes'
 def hermes(): return teste('hermes')
 
 # ---------- emulador ----------
-def adb(*a): return subprocess.run([ADB, '-s', 'emulator-5580', *a], capture_output=True, text=True, timeout=120).stdout
+MEDIR = os.environ.get('MV_MEDIR'); _agora = 'preparar'; _n = 0 # bancada.sh mapear: que linhas do app e do servidor cada pedaço executa
+def medir():
+    global _n
+    if not MEDIR: return
+    _n += 1; nome = f'{MEDIR}/{NOME}--{_agora}--{_n}'
+    if _adb('shell', 'pidof', PACOTE).strip():
+        _adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Medir'); open(nome + '.exec', 'wb').write(subprocess.run([ADB, '-s', 'emulator-5580', 'exec-out', 'su', '0', 'cat', f'/data/data/{PACOTE}/files/medida.exec'], capture_output=True).stdout)
+    antes = set(os.listdir(MEDIR)); teste('medir')
+    for f in set(os.listdir(MEDIR)) - antes: os.rename(f'{MEDIR}/{f}', f'{nome}-{f}')
+def adb(*a):
+    if MEDIR and re.search(r'force-stop|am kill|\brevoke\b|\binstall\b', ' '.join(a)): medir() # quem morre leva a conta junto
+    return _adb(*a)
+def _adb(*a): return subprocess.run([ADB, '-s', 'emulator-5580', *a], capture_output=True, text=True, timeout=120).stdout
 def emu(*a, quieto=False):
     """O emu.py aqui dentro: abrir um Python novo a cada passo, com o leitor junto, passava de 1 s."""
+    if a[0] in ('abrir', 'limpar'): medir()
     s = io.StringIO(); rc = 0
     try:
         with contextlib.redirect_stdout(s): _emu.main(list(a))
@@ -74,7 +87,11 @@ def fechar_teclado():
     quieta() # depois de enviar, o próprio app fecha o teclado: um Voltar atrasado sairia da conversa
     if teclado(): voltar(); ate(lambda: not teclado(), 3); quieta()
 def ir(destino): adb('shell', f"am start -n {PACOTE}/app.minhavida.MainActivity --es destino '{destino}'"); time.sleep(.3); quieta()
-def abrir(limpo=False): r = emu('abrir', *(['--limpo'] if limpo else [])); return r.returncode == 0
+def abrir(limpo=False):
+    """Não abriu nem na segunda vez: o roteiro acaba aqui. Seguir sem o app gastaria minutos em falhas que não dizem nada."""
+    if any(emu('abrir', *(['--limpo'] if limpo else [])).returncode == 0 for _ in range(2)): return True
+    raise NaoAbriu
+class NaoAbriu(Exception): pass
 def aberto(): return PACOTE + '/' in foco() and bool(ver().strip()) # na frente e já desenhado
 def reabrir(): adb('shell', 'am', 'start', '-n', PACOTE + '/app.minhavida.MainActivity'); ate(aberto, 8); quieta(400)
 def sair_da_memoria():
@@ -131,7 +148,11 @@ def botao(nome, de=''):
     if not l: return ok(f'botão {nome} à vista', False)
     return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
 def apertar(nome, vezes=1, de=''):
+    """Toca uma vez só, e só com o botão parado: outro aviso que chega empurra a lista, e o toque cairia em outro lugar."""
     p = botao(nome, de)
+    for _ in range(6):
+        quieta(400); q, p = p, botao(nome, de)
+        if q == p: break
     if isinstance(p, tuple): _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
 vistos = set()
 def outro_aparelho(sim):
@@ -169,16 +190,25 @@ def ok(nome, v, extra=''):
     (certos if v else ruins).append(nome); print(('ok    ' if v else 'FALHA ') + nome + (f'  [{str(extra)[:300]}]' if extra != '' and not v else ''), flush=True)
     if not v: foto('falha-' + re.sub(r'\W+', '-', nome)[:40]); open(FOTOS + '/falha-' + re.sub(r'\W+', '-', nome)[:40] + '.txt', 'w').write(ver())
     return bool(v)
+_primeiro, _pronto = True, False
 def bloco(f):
     """Uma falha num pedaço não derruba o resto do roteiro."""
-    so = os.environ.get('MV_SO') # MV_SO="preparar,vencido" roda só esses pedaços
+    global _agora, _primeiro, _pronto
+    so = os.environ.get('MV_SO'); eh_o_primeiro, _primeiro = _primeiro, False # MV_SO="preparar,vencido" roda só esses pedaços
     if so and f.__name__ not in so.split(','): return f
+    if not _pronto and not eh_o_primeiro: # pulou o começo do roteiro: deixa o app como ele deixaria
+        try: abrir(limpo=True); teste('avisos?v=1'); registrado(); tocar('Rami')
+        except NaoAbriu: ok('o app abre', False); repetir.append(f.__name__); fim()
+    _pronto = True; medir(); _agora = f.__name__
     t = time.time(); antes = len(ruins); print('== ' + f.__name__.replace('_', ' '), flush=True)
     try: f()
+    except NaoAbriu: ok('o app abre', False); repetir.append(f.__name__); fim()
     except Exception as e: traceback.print_exc(limit=2, file=sys.stdout); ok(f'{f.__name__}: o roteiro seguiu até o fim', False, e)
-    if len(ruins) > antes: # um pedido sem resposta prenderia os pedaços seguintes, e uma falha viraria dez
+    if len(ruins) > antes:
+        repetir.append(f.__name__) # um pedido sem resposta prenderia os pedaços seguintes, e uma falha viraria dez
         with contextlib.suppress(Exception): teste('parar'); cortina(False)
-    print(f'      {time.time() - t:.0f} s', flush=True); return f
+    s = time.time() - t; print(f'      {s:.0f} s', flush=True); medir(); MEDIR and open(MEDIR + '/tempos.txt', 'a').write(f'{NOME}:{_agora}\t{s:.1f}\n'); return f
 def fim():
+    if repetir: print('REPETIR')
     r = emu('erros', quieto=True); ok('sem quedas no app', r.returncode == 0, r.stdout[:600])
     print(f'FIM {NOME}: {len(certos)} ok, {len(ruins)} falhas, {time.time() - INICIO:.0f} s', ruins or '', flush=True); sys.exit(1 if ruins or not certos else 0)

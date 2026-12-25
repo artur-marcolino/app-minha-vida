@@ -42,6 +42,7 @@ tasks.test {
     useJUnitPlatform()
     val gravar = providers.gradleProperty("mv.fotos").orNull == "gravar"
     systemProperty("roborazzi.test.record", gravar); systemProperty("roborazzi.test.verify", !gravar); inputs.dir("src/test/fotos").optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    if (gravar) { outputs.upToDateWhen { false }; outputs.doNotCacheIf("gravar tem de rodar: as fotos não são saída declarada") { true } }
     inputs.file("../fotos/exemplo.json").withPathSensitivity(PathSensitivity.RELATIVE)
     if (noNotebook) { dependsOn(relogio); environment("LD_PRELOAD" to layout.buildDirectory.file("relogio.so").get().asFile.path, "TZ" to "America/Sao_Paulo") } // relógio parado, como nas fotos do celular
     setForkEvery(1) // cada classe no seu processo: o endereço do servidor é lido uma vez só
