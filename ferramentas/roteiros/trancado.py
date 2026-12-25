@@ -17,14 +17,25 @@ def tocar_no(t):
     e = _emu.parado(t)
     if e: _emu.leitor_diz(f"tocar {(e['b'][0] + e['b'][2]) // 2} {(e['b'][1] + e['b'][3]) // 2} {1 if PEDE else 2} 40")
     return e
-def abrir_com_pin(): adb('shell', 'input', 'keyevent', '82'); quieta(500); digitar_pin(); return ate(lambda: not trancado(), 5)
+def digitar_pin():
+    adb('shell', f'input text {PIN}; input keyevent 66')
+    if not ate(lambda: not trancado(), 3): emu('tocar', 'Enter', quieto=True) # o Android 10 às vezes não ouve a tecla: vai o botão da tela
+    ate(lambda: not trancado(), 5); quieta()
+def abrir_com_pin():
+    """O 10 às vezes ignora a tecla que chama o PIN: aí é arrastar para cima, como o dono faz."""
+    def tenta():
+        if trancado(): adb('shell', 'input', 'keyevent', '82'); espera('PIN', 2) or (emu('rolar', 'baixo'), espera('PIN', 2)); tem('PIN') and digitar_pin()
+        return not trancado()
+    return ate(tenta, 30)
 
 @bloco
 def preparar():
     tirar_pin() # uma rodada cortada no meio o deixa posto
     adb('shell', 'settings put secure lock_screen_show_notifications 1; settings put secure lock_screen_allow_private_notifications 1')
     ok('abre', abrir(limpo=True)); teste('avisos?v=1'); ok('aparelho registrado para receber avisos', registrado(60)); tocar('Rami')
-    if ANDROID < 17: mandar('trabalho de contas'); casa(); ok('o primeiro aviso chega', ate(lambda: aviso('Terminou o'), 120), avisos()); limpar() # recém-ligado, o emulador antigo demora a se ligar ao Google
+    if ANDROID < 17: # recém-ligado, o emulador antigo demora a se ligar ao Google
+        def primeiro(): reabrir(); ir('RAMI|'); mandar('trabalho de contas'); casa(); return ate(lambda: aviso('Terminou o'), 70)
+        ok('o primeiro aviso chega', primeiro() or primeiro() or primeiro(), avisos()); limpar()
 @bloco
 def aprovar_bloqueado():
     por_pin()
@@ -51,7 +62,7 @@ def aprovar_por_fora():
 def recusar_e_abrir_bloqueado():
     por_pin()
     try:
-        n = len(decisoes()); pedido_trancado('negado'); apertar('Recusar', de='Negado'); ok('Recusar vale bloqueado', decidiu(n, 'deny') and trancado(), decisoes()[n:]); abrir_com_pin()
+        n = len(decisoes()); pedido_trancado('negado'); apertar('Recusar', de='Negado'); ok('Recusar vale bloqueado', decidiu(n, 'deny') and trancado(), decisoes()[n:]); ok('e desbloqueia com o PIN', abrir_com_pin())
         n = len(decisoes()); pedido_trancado('corpo'); ate(lambda: tem('PIN') or (tocar_no('OK: Corpo') and espera('PIN', 4)), 25)
         ok('tocar no aviso pede o PIN', tem('PIN') and trancado()); foto('04-tocar'); ok('e não aprova', nada(n)); digitar_pin(); ok('com o PIN, abre a conversa', espera('Fale com a Rami', 15))
         outro_aparelho(False); sumiu('corpo')
