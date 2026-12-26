@@ -86,9 +86,9 @@ sossego() { # recém-ligado, o Android ainda arruma a casa e repete teclas ("PPr
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
 # Memória: cada processo da Rami tem 4 GB, e o emulador passa disso com o uso (medido: 5 GB em 4 min). Aí fica lento e é morto no meio.
 # "-qemu -m", sempre no fim, dá 3 GB ao Android ("-memory" é ignorado no 17; com 2,5 ele trava; o 12 roda com 2,5, e o ensaio inteiro coube, no limite), e folga() religa entre um roteiro e outro.
-# Sem som por padrão. MV_ANDROID=voz: um 17 só para provar voz, com o português do reconhecedor local instalado; o microfone e a caixa do emulador são os virtuais de ferramentas/som-virtual.sh, nunca os de verdade (roteiro voz.py, preparo em ferramentas/voz/preparar.sh).
-SOM=(-no-audio); [ "${MV_ANDROID:-}" != voz ] || { SOM=(-allow-host-audio); export PULSE_SOURCE=mv_mic PULSE_SINK=mv_caixa; "$AQUI/ferramentas/som-virtual.sh" ligar || exit 3; }
-EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window "${SOM[@]}" -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m "$([ "${MV_ANDROID:-}" = 12 ] && echo 2560 || echo 3072)")
+# Sem som: o emulador nunca abre o microfone nem toca na caixa do notebook. MV_ANDROID=voz: um 17 com o português do reconhecedor local, em que o som entra e sai só pela porta de controle do emulador (ferramentas/voz/som.py, roteiro voz.py).
+PORTA=(); [ "${MV_ANDROID:-}" != voz ] || PORTA=(-grpc 8580 -grpc-use-token)
+EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" "${PORTA[@]}" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m "$([ "${MV_ANDROID:-}" = 12 ] && echo 2560 || echo 3072)")
 certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
   local a="$ANDROID_HOME/platform-tools/adb" n; n=$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r'); [ "$n" = "$AVD" ] && return
   if [ -n "$n" ]; then rm -f "$FILAS/religar"; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 40); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2; fi

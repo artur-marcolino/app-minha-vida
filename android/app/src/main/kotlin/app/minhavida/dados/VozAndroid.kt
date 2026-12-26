@@ -18,6 +18,8 @@ import java.util.concurrent.LinkedBlockingQueue
 
 /* O que a conversa por voz usa do Android. No computador ela ainda não existe (par: VozPc.kt). */
 
+/** A versão de teste troca por um que ouve um arquivo (src/debug, Digitar.kt). */
+var microfoneDaVoz: (App) -> Escuta = { Microfone(it, false) }
 private val VOZ = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
 
 class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
@@ -36,7 +38,7 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
         return null
     }
     override fun sair() { foco?.let { som.abandonAudioFocusRequest(it) }; foco = null; fone?.let { runCatching { app.unregisterReceiver(it) } }; fone = null }
-    override fun microfone(): Escuta = Microfone(app, false)
+    override fun microfone(): Escuta = microfoneDaVoz(app)
     override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca = VozDoAparelho(app, tela, comecou, acabou)
 
     /** Dois bipes de onda quadrada, baixinhos: subindo, é a vez dele; um só, foi enviado. */
@@ -52,17 +54,37 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
     // Do Android 13 em diante o app entrega o som; antes disso o reconhecedor abria o microfone por conta própria, e não daria para saber quando a vez acaba.
     private var lingua = "pt-BR"
     override fun verPortugues(e: (PortuguesLocal) -> Unit) { if (Build.VERSION.SDK_INT < 33 || !podeOuvir(app)) e(PortuguesLocal.NAO_TEM) else ver(e, 0) }
+    // o Android às vezes responde duas ou três vezes à mesma pergunta, com um erro antes: vale a primeira resposta boa, e só ela
     @RequiresApi(33) private fun ver(e: (PortuguesLocal) -> Unit, vez: Int) {
-        val r = reconhecedor(app)
+        val r = reconhecedor(app); var fim = false
+        fun acabou(f: () -> Unit) { if (fim) return; fim = true; runCatching { r.destroy() }; f() }
+        fun semResposta() = acabou { if (vez < 3) ver(e, vez + 1) else experimentar(e, PortuguesLocal.NAO_TEM, 0) } // logo depois de ligar, ele ainda não sabe responder
         r.checkRecognitionSupport(pedido(lingua), app.mainExecutor, object : RecognitionSupportCallback {
-            override fun onSupportResult(s: RecognitionSupport) {
+            override fun onSupportResult(s: RecognitionSupport) = acabou {
                 fun pt(l: List<String>) = l.filter { it.startsWith("pt", true) }.let { x -> x.find { it.endsWith("BR", true) } ?: x.firstOrNull() }
-                val tem = pt(s.installedOnDeviceLanguages); if (tem != null) lingua = tem
-                r.destroy(); e(if (tem != null) PortuguesLocal.PRONTO else if (pt(s.pendingOnDeviceLanguages) != null) PortuguesLocal.BAIXANDO else if (pt(s.supportedOnDeviceLanguages) != null) PortuguesLocal.BAIXAR else PortuguesLocal.NAO_TEM)
+                val tem = pt(s.installedOnDeviceLanguages)
+                val senao = if (pt(s.pendingOnDeviceLanguages) != null) PortuguesLocal.BAIXANDO else if (pt(s.supportedOnDeviceLanguages) != null) PortuguesLocal.BAIXAR else PortuguesLocal.NAO_TEM
+                if (tem != null) { lingua = tem; e(PortuguesLocal.PRONTO) } else if (senao == PortuguesLocal.NAO_TEM) e(senao) else experimentar(e, senao, 0)
             }
-            // logo depois de ligar, ele ainda não sabe responder. Se nunca souber, tento usar: falhando, o notebook assume com o mesmo som
-            override fun onError(x: Int) { r.destroy(); if (vez < 3) tela.postDelayed({ ver(e, vez + 1) }, 1200) else e(PortuguesLocal.PRONTO) }
+            override fun onError(x: Int) { tela.postDelayed({ semResposta() }, 1200) }
         })
+        tela.postDelayed({ semResposta() }, 6000)
+    }
+    /** O Android às vezes diz que falta baixar um idioma que já funciona. A prova é usar: meio segundo de silêncio, e ele aceita a língua ou não. */
+    @RequiresApi(33) private fun experimentar(e: (PortuguesLocal) -> Unit, senao: PortuguesLocal, vez: Int) {
+        val r = reconhecedor(app); val (le, escreve) = ParcelFileDescriptor.createPipe(); var disse = false
+        fun acabou(f: () -> Unit) { if (disse) return; disse = true; runCatching { r.cancel(); r.destroy() }; runCatching { le.close() }; f() }
+        r.setRecognitionListener(object : Ouvinte() {
+            override fun onError(x: Int) { marcar("português local: erro $x"); when (x) {
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> acabou { e(PortuguesLocal.PRONTO) } // ouviu e não achou palavra: entende a língua
+                in OCUPADO -> acabou { if (vez < 5) tela.postDelayed({ experimentar(e, senao, vez + 1) }, 700) else e(senao) }
+                else -> acabou { e(senao) }
+            } }
+            override fun onResults(b: Bundle?) = acabou { e(PortuguesLocal.PRONTO) }
+            override fun onEndOfSegmentedSession() = acabou { e(PortuguesLocal.PRONTO) }
+        })
+        r.startListening(comSom(pedido(lingua), le)); tela.postDelayed({ if (!disse) marcar("português local: não respondeu"); acabou { e(senao) } }, 12_000)
+        kotlin.concurrent.thread(name = "prova") { runCatching { ParcelFileDescriptor.AutoCloseOutputStream(escreve).use { it.write(ByteArray(16_000)) } } }
     }
     override fun baixarPortugues(e: (PortuguesLocal) -> Unit) {
         if (Build.VERSION.SDK_INT < 33) return
@@ -79,6 +101,15 @@ private fun doTeste(app: Context) = if (BuildConfig.TESTE) app.getSharedPreferen
 private fun podeOuvir(app: Context) = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
 @RequiresApi(31) private fun reconhecedor(app: Context): SpeechRecognizer = doTeste(app)?.let { SpeechRecognizer.createSpeechRecognizer(app, it) } ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
 private fun pedido(lingua: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lingua).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+/** O som vem do app, por um cano, e a sessão só acaba quando o cano fecha: pausa no meio não encerra. */
+@RequiresApi(33) private fun comSom(i: Intent, le: ParcelFileDescriptor) = i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, le).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+    .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16_000).putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+/** Passa sozinho: o reconhecedor ainda fecha a sessão de antes, ou o serviço dele caiu e volta. */
+private val OCUPADO = setOf(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS)
+private abstract class Ouvinte : RecognitionListener {
+    override fun onReadyForSpeech(b: Bundle?) {}; override fun onBeginningOfSpeech() {}; override fun onRmsChanged(v: Float) {}; override fun onBufferReceived(b: ByteArray?) {}; override fun onEndOfSpeech() {}; override fun onEvent(e: Int, b: Bundle?) {}
+    override fun onPartialResults(b: Bundle?) {}; override fun onSegmentResults(b: Bundle) {}
+}
 
 /**
  * O som da vez vai por um cano ao reconhecedor do aparelho; fechar o cano é o "terminei", e o texto certo volta em 0,1 a 0,3 s.
@@ -86,31 +117,35 @@ private fun pedido(lingua: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SP
  */
 @RequiresApi(33)
 private class OuvidoDoAparelho(private val app: App, private val lingua: String, private val tela: Handler, private val mudou: () -> Unit, private val falhou: (String) -> Unit) : Ouvido {
-    private var firme = ""; private var parcial = ""; private var sessao: Sessao? = null; private val espera = ArrayList<ByteArray>(); private var pronto: (() -> Unit)? = null; private var solto = false
+    private var firme = ""; private var parcial = ""; private var sessao: Sessao? = null; private val espera = ArrayList<ByteArray>(); private var pronto: (() -> Unit)? = null; private var solto = false; private var denovo = 0; private var pausa = false
     override val dito get() = firme + emendar(firme, parcial)
     override val semRede get() = false
-    override fun ouvir(som: ByteArray) { val s = sessao; if (s == null) Sessao().also { sessao = it }.por(som) else if (s.fechada) espera += som else s.por(som) }
+    override fun ouvir(som: ByteArray) { val s = sessao; if (pausa || s?.fechada == true) espera += som else (s ?: Sessao().also { sessao = it }).por(som) }
     override fun respirou() {}
-    override fun terminar(pronto: () -> Unit) { this.pronto = pronto; val s = sessao; if (s == null) acabou() else s.fechar() }
+    override fun terminar(pronto: () -> Unit) { this.pronto = pronto; val s = sessao; if (pausa) return; if (s == null) acabou() else s.fechar() }
     override fun voltar() { pronto = null }
     override fun soltar() { solto = true; pronto = null; espera.clear(); sessao?.largar(); sessao = null }
+    /** O reconhecedor ainda fecha a sessão de antes, ou caiu: daqui a pouco, outra vez, com o mesmo som. */
+    private fun repetir(som: List<ByteArray>) {
+        denovo++; pausa = true; espera.addAll(0, som); sessao = null
+        tela.postDelayed({ pausa = false; if (!solto) { val l = espera.toList(); espera.clear(); l.forEach(::ouvir); if (pronto != null) sessao?.fechar() ?: acabou() } }, 250L * denovo)
+    }
     /** A sessão entregou tudo. */
     private fun acabou() {
-        sessao = null; if (parcial.isNotBlank()) { firme = dito; parcial = "" }; if (solto) return
+        sessao = null; denovo = 0; if (parcial.isNotBlank()) { firme = dito; parcial = "" }; if (solto) return
         if (espera.isNotEmpty()) { val l = espera.toList(); espera.clear(); l.forEach(::ouvir); if (pronto != null) sessao?.fechar(); return }
         mudou(); pronto?.let { pronto = null; it() }
     }
 
-    private inner class Sessao : RecognitionListener {
-        private val fila = LinkedBlockingQueue<ByteArray>(); var fechada = false; private var viva = true; private val r = reconhecedor(app); private val lado: ParcelFileDescriptor
+    private inner class Sessao : Ouvinte() {
+        private val fila = LinkedBlockingQueue<ByteArray>(); private val ouvidos = ArrayList<ByteArray>(); private val antes = firme; var fechada = false; private var viva = true; private val r = reconhecedor(app); private val lado: ParcelFileDescriptor
         init {
             val (le, escreve) = ParcelFileDescriptor.createPipe(); lado = le; r.setRecognitionListener(this)
-            r.startListening(pedido(lingua).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, le).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16_000).putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE))
+            r.startListening(comSom(pedido(lingua), le))
             // o cano só guarda 2 s: quem escreve espera numa linha própria
             kotlin.concurrent.thread(name = "ouvido") { runCatching { ParcelFileDescriptor.AutoCloseOutputStream(escreve).use { o -> while (true) { val b = fila.take(); if (b.isEmpty()) break; o.write(b) } } } }
         }
-        fun por(b: ByteArray) { if (b.isNotEmpty()) fila.add(b) }
+        fun por(b: ByteArray) { if (b.isNotEmpty()) { fila.add(b); ouvidos += b } }
         fun fechar() { if (fechada) return; fechada = true; fila.add(ByteArray(0)); tela.postDelayed({ fim() }, 4000) } // não respondeu: vale o que já tinha entendido
         fun largar() { if (!viva) return; viva = false; fila.clear(); fila.add(ByteArray(0)); runCatching { r.cancel(); r.destroy() }; runCatching { lado.close() } }
         private fun fim() { if (!viva) return; val sobra = if (fechada) emptyList() else ArrayList<ByteArray>().also { fila.drainTo(it) }; largar(); if (sessao !== this) return; espera.addAll(0, sobra); acabou() }
@@ -125,21 +160,22 @@ private class OuvidoDoAparelho(private val app: App, private val lingua: String,
             if (!viva || sessao !== this) return
             when (e) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> fim()
+                in OCUPADO -> { largar(); firme = antes; parcial = ""; if (denovo < 5) repetir(ouvidos) else { sessao = null; if (!solto) falhou("O reconhecedor deste celular está ocupado.") } }
                 else -> { largar(); sessao = null; if (!solto) falhou(if (e == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || e == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) "Falta o português no reconhecedor deste celular." else "O reconhecedor deste celular falhou (erro $e).") }
             }
         }
-        override fun onReadyForSpeech(b: Bundle?) {}; override fun onBeginningOfSpeech() {}; override fun onRmsChanged(v: Float) {}; override fun onBufferReceived(b: ByteArray?) {}; override fun onEndOfSpeech() {}; override fun onEvent(e: Int, b: Bundle?) {}
     }
 }
 
 /** A voz do próprio aparelho, a mesma da leitura em voz alta. */
 private class VozDoAparelho(private val app: App, private val tela: Handler, private val comecou: (Int) -> Unit, private val acabou: (Int) -> Unit) : Boca {
     private var tts: TextToSpeech? = null; private var pronta = false; private val espera = ArrayDeque<Pair<Int, String>>()
-    override fun preparar(pronta: (String?) -> Unit) {
-        if (tts != null) return
+    override fun preparar(pronta: (String?) -> Unit) { if (tts == null) ligar(pronta, 0) }
+    private fun ligar(pronta: (String?) -> Unit, vez: Int) {
         tts = TextToSpeech(app) { s -> tela.post {
             val t = tts ?: return@post
-            if (s != TextToSpeech.SUCCESS) return@post pronta("Este aparelho não lê textos em voz alta.")
+            // com o aparelho cheio, o serviço da voz às vezes não sobe na primeira
+            if (s != TextToSpeech.SUCCESS) { runCatching { t.shutdown() }; if (vez < 3) tela.postDelayed({ if (tts === t) ligar(pronta, vez + 1) }, 1500L * (vez + 1)) else { tts = null; pronta("A voz do Android não respondeu. Toque em Continuar para tentar de novo.") }; return@post }
             if (t.setLanguage(PT) < 0 && t.setLanguage(java.util.Locale.forLanguageTag("pt-PT")) < 0) return@post pronta("Falta a voz em português do Android. Instale em Configurações, Sistema, Idiomas, Conversão de texto em voz.")
             t.setSpeechRate(1.05f); t.setAudioAttributes(VOZ)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -148,6 +184,8 @@ private class VozDoAparelho(private val app: App, private val tela: Handler, pri
                 @Deprecated("exigido pela classe") override fun onError(u: String) = onDone(u)
                 override fun onError(u: String, e: Int) = onDone(u)
             })
+            // sem volume: carrega a voz já, e a primeira resposta não espera por isso
+            if (espera.isEmpty()) t.speak("Oi", TextToSpeech.QUEUE_ADD, Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0f) }, "-1")
             this.pronta = true; while (espera.isNotEmpty()) espera.removeFirst().let { (n, x) -> falar(n, x) }; pronta(null)
         } }
     }

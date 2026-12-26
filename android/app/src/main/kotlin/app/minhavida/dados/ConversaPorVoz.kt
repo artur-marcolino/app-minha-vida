@@ -107,7 +107,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     private var aberta = false; private var saiu = false
     private var guardado = "" // o rascunho que já existia: volta quando a conversa por voz acaba
     // a vez dele
-    private var base = ""; private var som = ByteArrayOutputStream(); private var terminando = false; private var pronto = false; private var fechou = false; private var respirou = false; private var local = false; private var segunda = false; private var falhas = 0; private var mandando = false
+    private var base = ""; private var som = ByteArrayOutputStream(); private var terminando = false; private var pronto = false; private var fechou = false; private var respirou = false; private var local = false; private var segunda = false; private var falhas = 0; private var mandando = false; private var ignorando = false
     // a vez dela
     private class Leitura { val frases = FrasesDaResposta(); var muda = false; val pedidos = HashSet<String>() }
     private class Frase(val n: Int, val texto: String)
@@ -124,15 +124,15 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         // o que já estava sendo escrito antes de ele entrar aparece na tela; em voz alta, só o que vier daqui em diante
         c.execucao?.let { leituras.getOrPut(it.id) { Leitura() }.frases.pular(textoDe(it)) }
         aparelho.verPortugues { portugues = it }
-        boca.preparar { e -> if (e != null && !saiu) falhar(e) }
         relogio = escopo.launch { while (true) { delay(PASSO); passo() } }
         continuar()
     }
+    private fun ligarVoz() = boca.preparar { e -> if (e != null && !saiu) falhar(e) } // já ligada, não faz nada
     /** Volta de uma pausa ou de um erro, no ponto em que parou. */
     fun continuar() {
         if (saiu || aberta && agora != Fase.PAUSADA && agora != Fase.ERRO) return
         aparelho.entrar { m -> escopo.launch { pausar(m) } }?.let { falhar(it); return }
-        aberta = true; motivo = ""; falhouResposta = false
+        aberta = true; motivo = ""; falhouResposta = false; ligarVoz()
         when {
             fechou && ouvido != null && !pronto -> { pensar(); adiantarFim() } // a fala dele ainda estava virando texto
             fechou && disseAlgo -> { pensar(); if (c.incerto != null) { semRede = true; insistir() } else mandar() } // ele tinha terminado, e a pausa pegou o envio no meio
@@ -186,16 +186,17 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     private fun comecarVez(ja: String) {
         ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f
-        detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
+        ignorando = false; detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
     }
     private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f } }
 
     private fun chegou(b: ByteArray) {
-        val util = detector.ouvir(b); if (util.isEmpty()) return
+        val util = detector.ouvir(b); if (ignorando) { if (!detector.falando && (!detector.falou || detector.mudoHa > 500)) comecarVez(""); return }
+        if (util.isEmpty()) return
         if (terminando || fechou) { if (!detector.falando) return; ouvido?.voltar(); terminando = false; pronto = false } // respirou e continuou
         if (detector.falando) respirou = false
         if (som.size() < MAX_SOM) som.write(util)
-        val o = ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it; aparelho.marcar("começou a falar") }
+        val o = ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it; aparelho.marcar("começou a falar, ouve o ${usando.id}") }
         o.ouvir(util)
     }
     private fun novoOuvido(noCelular: Boolean): Ouvido {
@@ -207,7 +208,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
 
     /** O celular falhou no meio, ou não entendeu nada: o mesmo som vai para o notebook, e nada do que ele disse se perde. */
     private fun celularNaoOuviu(m: String) {
-        ouvido?.soltar(); if (m.isNotEmpty()) celularFalhou = m
+        aparelho.marcar("o celular não ouviu, vai ao notebook: $m"); ouvido?.soltar(); if (m.isNotEmpty() && ++falhas >= 2) celularFalhou = m // uma falha só não tira o celular: a próxima vez tenta de novo
         val o = novoOuvido(false); ouvido = o; detector.comSilencio = false; pronto = false; val estava = terminando; terminando = false
         o.ouvir(som.toByteArray()); if (estava || fechou) adiantarFim()
     }
@@ -223,7 +224,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         fecharMic(); aparelho.sinal(Sinal.MANDEI); fechou = true; pensar(); adiantarFim(); if (pronto) mandar()
     }
     /** Esquece o que ele disse agora e continua ouvindo. */
-    fun cancelar() { if (agora == Fase.OUVINDO || agora == Fase.PAUSADA || agora == Fase.ERRO) { c.escrever(""); fechou = false; comecarVez("") } }
+    fun cancelar() { if (agora == Fase.OUVINDO || agora == Fase.PAUSADA || agora == Fase.ERRO) { val fala = agora == Fase.OUVINDO && detector.falando; c.escrever(""); fechou = false; comecarVez(""); ignorando = fala } } // o resto da frase que ele apagou também não conta
 
     private fun mandar() {
         if (c.enviando) return
@@ -232,7 +233,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
             if (local && !segunda && detector.comVoz > 700) { segunda = true; celularNaoOuviu(""); return }
             c.escrever(""); if (porFalar.isNotEmpty()) falarProxima() else ouvir(quieto = true); return
         }
-        if (segunda) { if (++falhas >= 2) celularFalhou = "O celular não entendeu duas vezes." } else if (local) falhas = 0
+        if (segunda) { if (++falhas >= 2 && celularFalhou.isEmpty()) celularFalhou = "O celular não entendeu duas vezes." } else if (local) falhas = 0
         ouvido?.soltar(); ouvido = null; fechou = true; enviar()
     }
     private fun enviar() {
@@ -323,7 +324,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         when (agora) {
             Fase.OUVINDO -> {
                 volume = volume.drop(1) + if (mic == null) 0f else detector.volume
-                if (mic == null) return
+                if (mic == null || ignorando) return
                 if (fim.soBarulho(detector, t) && ouvido?.semRede != true) { detector.eraRuido(); comecarVez(c.texto); return }
                 val e = fim.espera(detector, t); espera = e
                 if (e > 0 && !respirou) { respirou = true; ouvido?.respirou() }

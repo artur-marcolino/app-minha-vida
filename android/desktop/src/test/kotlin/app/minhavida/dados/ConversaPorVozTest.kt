@@ -47,6 +47,10 @@ class ConversaPorVozTest {
         abrir(); dizer("Isso não era para", 300); ate("aparecer") { c.texto.isNotEmpty() }; naTela { v.cancelar() }; assertEquals("", c.texto); Thread.sleep(300); assertEquals(0, conv.recebidas.size)
         dizer("Cria uma tarefa para", 200); ate("aparecer") { c.texto == "Cria uma tarefa para" }; naTela { v.mandarJa() }; recebeu(1); assertEquals("Cria uma tarefa para", conv.recebidas.single())
     }
+    @Test fun `apagar no meio da frase esquece a frase inteira`() {
+        abrir(); ap.entende = "Isso não é para"; ap.mic!!.tocar(1500, true); ate("aparecer") { c.texto.isNotEmpty() }; naTela { v.cancelar() }; ap.entende = "mandar de jeito nenhum"; ap.mic!!.tocar(2000, true); ap.mic!!.tocar(6000, false); Thread.sleep(400)
+        assertEquals("", c.texto); assertEquals(0, conv.recebidas.size); dizer("Esta sim."); recebeu(1); assertEquals("Esta sim.", conv.recebidas.single())
+    }
     @Test fun `um toque cala e volta a ouvir, e a resposta segue por escrito`() {
         ap.demora = 100_000; abrir(); dizer("Conta uma história."); recebeu(1); ServidorDeConversas.diz(c.id, "Era uma vez um gato. El"); ate("falando") { v.fase == ConversaPorVoz.Fase.FALANDO }; naTela { v.calar() }; assertTrue(ap.calou > 0); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null }
         responde("e morava na lua. ", "Fim."); ate("a resposta inteira na conversa") { c.execucao == null && c.turnos.any { "morava na lua" in it.texto } || c.viva?.texto?.contains("Fim.") == true }; Thread.sleep(300); assertEquals(listOf("Era uma vez um gato."), ap.falou, "calada, não volta a falar"); assertEquals(ConversaPorVoz.Fase.OUVINDO, v.fase)
@@ -60,7 +64,8 @@ class ConversaPorVozTest {
         abrir(); ServidorDeConversas.perderResposta = 1; dizer("Manda um oi."); ate("uma mensagem só") { conv.recebidas.size == 1 }; Thread.sleep(4000); assertEquals(1, conv.recebidas.size); responde("Oi."); ate("a resposta é falada") { ap.falou == listOf("Oi.") }
     }
     @Test fun `o reconhecedor do celular falha no meio e o notebook ouve o mesmo som`() {
-        abrir(); assertEquals(QuemOuve.CELULAR, v.usando); ap.falharOuvido = true; dizer("Liga para o dentista."); recebeu(1); assertEquals("Liga para o dentista.", conv.recebidas.single()); assertTrue(notebook.som in 1000..4500, "o som foi inteiro: ${notebook.som} ms"); assertEquals(QuemOuve.NOTEBOOK, v.usando); assertTrue(v.celularFalhou.isNotEmpty())
+        abrir(); assertEquals(QuemOuve.CELULAR, v.usando); ap.falharOuvido = true; dizer("Liga para o dentista."); recebeu(1); assertEquals("Liga para o dentista.", conv.recebidas.single()); assertTrue(notebook.som in 1000..4500, "o som foi inteiro: ${notebook.som} ms"); assertEquals(QuemOuve.CELULAR, v.usando, "uma falha só não tira o celular")
+        responde("Certo."); ate("ouvir") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null }; dizer("Marca para terça."); recebeu(2); assertEquals("Marca para terça.", conv.recebidas.last()); assertEquals(QuemOuve.NOTEBOOK, v.usando); assertTrue(v.celularFalhou.isNotEmpty())
     }
     @Test fun `o celular nao entendeu nada e o notebook confere antes de desistir`() {
         abrir(); ap.surdo = true; repeat(2) { dizer("Que horas são?"); recebeu(it + 1); responde("Dez."); ate("ouvir") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null } }; assertEquals(QuemOuve.NOTEBOOK, v.usando, "duas vezes seguidas: fica o notebook")
