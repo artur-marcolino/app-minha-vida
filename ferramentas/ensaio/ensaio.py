@@ -45,7 +45,7 @@ def atualizar_pelo_botao():
     antes = guardado('sessao'); n0 = versao(); d = os.environ['MV_DADOS_TESTE'] + '/aplicativo'; os.makedirs(d, exist_ok=True); shutil.copy(NOVO, d + f'/minha-vida-{COD_NOVO}.apk')
     json.dump({'codigo': int(COD_NOVO), 'nome': NOME_NOVO, 'arquivo': f'minha-vida-{COD_NOVO}.apk', 'tamanho': os.path.getsize(NOVO), 'sha256': sha(NOVO)}, open(d + '/versao.json', 'w'))
     ir('AJUSTES|'); parar(ok('oferece a versão nova', descer('Atualizar para ' + NOME_NOVO))); foto('03-ajustes'); tocar('Atualizar para ' + NOME_NOVO)
-    ate(lambda: PACOTE + '/' not in foco(), 60); quieta(600); foto('04-android-pergunta'); print('      ' + ' | '.join(x.split(') ')[-1] for x in ver().splitlines())[:400])
+    ate(lambda: PACOTE + '/' not in foco(), 60); ate(lambda: re.search(r'\w', ver()), 20); quieta(600); foto('04-android-pergunta'); print('      ' + ' | '.join(x.split(') ')[-1] for x in ver().splitlines())[:400])
     if re.search(r'(?i)unknown apps|not allowed to install', ver()):
         tocar('Settings'); quieta(600); foto('05-permitir'); tocar('Allow from this source'); quieta(900); ate(lambda: 'Allow from this source' not in ver() or (voltar(), quieta(900)) and False, 20); quieta(800); foto('06-de-volta'); print('      ' + ' | '.join(x.split(') ')[-1] for x in ver().splitlines())[:400])
         if PACOTE + '/' in foco(): tocar('Atualizar para ' + NOME_NOVO); ate(lambda: PACOTE + '/' not in foco(), 60); quieta(600)
