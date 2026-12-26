@@ -50,6 +50,10 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - Com ela falando o microfone fica fechado. A fala dele mora no rascunho até ser enviada; o rascunho que já existia volta ao sair. Envio que falha confere no servidor antes de repetir.
   - A instrução de resposta falada (`INSTRUCAO_VOZ` em `src/una.js`) vai só na mensagem com `voz: true`. Modelo e raciocínio são os escolhidos no app.
   - Provas: `ConversaPorVozTest` no núcleo e no computador (28 cenas com microfone, voz e servidor de mentira), oito fotos (`celular-voz-*`), `roteiros/voz.py` no emulador com fala sintética.
+  - Medido em 26/12/2026, no emulador, com a Rami de mentira (0,8 s até a primeira frase) e o notebook carregado por outros agentes. Do fim da fala dele à voz dela, mediana de 6 falas: Celular 3,1 s (2,8 a 4,9), Notebook 4,8 s (4,2 a 10,2; a primeira espera o modelo carregar). Uns 2 s disso são a espera para ter certeza de que ele acabou.
+  - Processador do notebook só com a conversa (1 = um núcleo inteiro): Celular, 0 no reconhecedor em qualquer estado; Notebook, 1,2 com ele falando e 0 em silêncio e com ela falando.
+  - Reconhecedor do Android com duas vozes sintéticas e 14 frases: 15% das palavras erradas, metade das frases sem erro nenhum. "Rami" costuma virar "amigo"; a instrução de voz avisa a Rami disso.
+  - A versão encolhida (R8, `:app:assembleProva`) conversou nos dois modos: `MV_APK=<app-prova.apk> MV_MIC=porta`.
 
 ## Falta
 
