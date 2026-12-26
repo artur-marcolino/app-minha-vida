@@ -1,0 +1,10 @@
+[Unit]
+Description=Bateria completa do Minha Vida (ferramentas/madrugada.sh)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/bash %h/Documentos/app-minha-vida-nativo/ferramentas/madrugada.sh
+TimeoutStartSec=3h
+# faltou memória? Cai a bateria, e não o servidor do app
+OOMScoreAdjust=500

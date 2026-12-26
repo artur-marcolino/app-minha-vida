@@ -1,0 +1,11 @@
+[Unit]
+Description=Bateria completa do Minha Vida, de madrugada (depois do backup das 4h)
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+OnCalendar=*-*-* 05:20:00
+OnCalendar=*-*-* 06:00:00
+AccuracySec=10s
+# sem Persistent: se o notebook estava desligado, não roda de dia
+[Install]
+WantedBy=timers.target

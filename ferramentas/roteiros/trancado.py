@@ -1,5 +1,5 @@
 """Os botões do pedido de aprovação com o celular bloqueado, com e sem PIN. Aprovar exige o aparelho desbloqueado; recusar vale sempre.
-Roda no Android 17 e, com MV_ANDROID=10, 11 ou 12, nos antigos (bancada.sh antigos): a tela de bloqueio de cada um é diferente."""
+Roda no Android 17 e, com MV_ANDROID=10, 11 ou 12, nos antigos: a tela de bloqueio de cada um é diferente."""
 from comum import *
 from comum import _emu
 ANDROID = int(adb('shell', 'getprop', 'ro.build.version.release').split('.')[0] or 0); PEDE = ANDROID >= 12 # do 12 em diante o próprio Android pede o PIN antes de entregar o toque

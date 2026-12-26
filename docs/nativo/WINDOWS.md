@@ -48,7 +48,7 @@ O artefato é público, como o repositório: o fluxo falha se entrar chave, `.en
 
 ## Dois modos de prova
 
-`ferramentas/enviar.sh rapido` a cada função e `ferramentas/enviar.sh completo` antes de publicar; `ferramentas/enviar.sh esperar` traz o resultado e o passo que falhou. Nenhum dos dois publica nada.
+`ferramentas/enviar.sh rapido` a cada mudança no app; o completo roda sozinho de madrugada (`madrugada.sh`); `ferramentas/enviar.sh esperar` traz o resultado e o passo que falhou. Nenhum dos dois publica nada.
 
 | | Rápido (`windows-rapido.yml`) | Completo (`windows.yml`) |
 |---|---|---|

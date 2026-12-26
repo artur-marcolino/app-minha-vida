@@ -11,18 +11,20 @@ Um pedido com mais de uma função vira uma lista destas, em `docs/nativo/funcoe
 - **"Pronto quando" é conferível:** o que se faz e o que se vê ou fica gravado no servidor. "Funciona bem" não serve.
 - **Cada sistema tem o seu estado.** `não muda` quando a função não toca nele, com o motivo se não for óbvio. Tela comum toca nos três.
 - **O roteiro nasce com a função:** `ferramentas/roteiros/<função>.py` (emulador), `.pc.sh` (Linux) e `.ps1` (Windows). O nome dele vai na linha da função.
-- Peças prontas dos roteiros: `ferramentas/roteiros/comum.py`. Os que já existem (essencial, avisos, agentes, plano, agenda, habitos) entram sozinhos no `completo`.
+- Peças prontas dos roteiros: `ferramentas/roteiros/comum.py`. Todo roteiro da pasta entra sozinho na bateria da madrugada.
 - A lista é atualizada no mesmo commit que muda o estado. Decisão que alguém precisaria saber para continuar vai em "Notas".
 
 ## O que cada mudança exige
 
-| Mudança | Durante | Antes de publicar |
+A regra (26/12/2026) e de onde ela vem: `~/Documentos/fluxo-app/6-embasamento-dos-testes.md`.
+
+| Quando | Comando | O que faz |
 |---|---|---|
-| Qualquer função do app | `bancada.sh mudanca`, com a prova própria da função em `ferramentas/roteiros/` ou nos testes | `bancada.sh completo` + Windows completo |
-| Notificação, teclado, voz, login | `mudanca` + emulador e computador de verdade | igual |
-| Aprovar pelo aviso, tela de bloqueio | `mudanca` | `bancada.sh completo` + `bancada.sh antigos` + Windows completo |
-| Só Windows | `rapido` + Windows rápido | igual |
-| Só servidor | `TZ=UTC npm test` | `npm test` + conferir os apps contra ele |
+| Toda mudança | `bancada.sh mudanca` | testes pequenos e a prova da própria função. Tocou em aprovação, login, dados ou atualização, soma sozinho os roteiros gerais da área |
+| Antes de publicar os apps, ao mesmo tempo | `ensaio-atualizacao.sh` e `enviar.sh rapido` | o arquivo final entra por cima do publicado e abre; o Windows, no GitHub. `publicar-app.sh` recusa APK que não passou no ensaio |
+| De madrugada, sozinha | `madrugada.sh` (timer) | tudo, no notebook e no Windows. Falha que se repete vira um agente, que conserta e avisa |
+
+Só servidor: `mudanca` já roda os testes dele. Com alguém esperando, ninguém roda a completa.
 
 ## Modelo, para copiar
 

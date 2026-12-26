@@ -1,5 +1,5 @@
 # App de computador: gera o instalador do Windows numa máquina Windows, instala, abre e fotografa; e confere que Linux e Android continuam compilando.
-# É a prova COMPLETA, a de antes de publicar. A de cada função é windows-rapido.yml; quem escolhe é ferramentas/enviar.sh.
+# É a prova COMPLETA, a da madrugada. A de cada mudança é windows-rapido.yml; quem escolhe é ferramentas/enviar.sh.
 # O repositório é público e os arquivos daqui também: nada de segredo entra, e o instalador não é assinado. Como instalar: docs/nativo/WINDOWS.md
 name: computador
 on:

@@ -33,6 +33,7 @@ app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
 - Publicar versão do app: suba `versionCode` e rode `ferramentas/publicar-app.sh`.
 - Voltar o app: o Android não instala versão menor por cima. Publique o código anterior com `versionCode` maior.
 - Compilar e testar o app: `ferramentas/bancada.sh`.
+- Bateria da madrugada: `ferramentas/madrugada.sh ver` mostra as últimas noites; `systemctl --user disable --now minha-vida-madrugada.timer` desliga. O timer roda o arquivo desta pasta principal.
 - Publicar a porta de entrada: `npx wrangler deploy -c porta/wrangler.jsonc`.
 
 ## Ditado (fala vira texto)
