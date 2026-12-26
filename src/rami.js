@@ -14,6 +14,7 @@
 import { MARCA_APP, semSegredos, delegacoesAbertas } from './historico.js';
 
 export const MAX_RODANDO = 2;
+const ESPERA_SUBAGENTE = 6 * 3600e3; // desde que o agente encerrou a resposta para esperar
 export const PREFIXO_RAMI = 'run_rami_';
 export const ehRami = run => String(run || '').startsWith(PREFIXO_RAMI);
 export const sessaoRami = convId => convId + '_rami';
@@ -182,11 +183,11 @@ export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
  * Faz a fila andar: fecha o que terminou, avisa pela Rami e começa o próximo. Pode ser chamada por várias telas e pelo
  * cron ao mesmo tempo: cada passagem de estado é um UPDATE com condição, e só quem conseguiu mudar segue adiante.
  * @param {any} env
- * @param {{max?:number, estado:(run:string)=>Promise<any>, continuar:(conv:string)=>Promise<{abertas:string[],run_id:string|null}>,
+ * @param {{max?:number, estado:(run:string)=>Promise<any>, continuar:(conv:string)=>Promise<{abertas:string[],run_id:string|null,nascendo?:boolean,falhou?:boolean}>,
  *   comecar:(t:any)=>Promise<string>, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
  */
 export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
-  const { results } = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'rodando' ORDER BY inicio LIMIT 10").all();
+  const { results } = await env.DB.prepare("SELECT t.*, r.fim AS parou FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.estado = 'rodando' ORDER BY t.inicio LIMIT 10").all();
   for (const t of results || []) {
     if (!t.run_id) { // começou e o servidor caiu antes de guardar a execução
       if (agora - t.inicio > 120e3) await fechar(env, acoes, t, 'falhou', 'Não consegui começar este trabalho.', agora);
@@ -197,8 +198,12 @@ export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
     if (!s.fim) continue;
     let sub = { abertas: [], run_id: null };
     if (s.status === 'completed') try { sub = await acoes.continuar(t.conv_id); } catch { continue; }
-    if (sub.run_id) { await env.DB.prepare("UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ? AND estado = 'rodando'").bind(sub.run_id, t.conv_id).run(); continue; }
-    if (sub.abertas.length && agora - t.inicio < 6 * 3600e3) continue;
+    if (sub.nascendo || (sub.abertas.length && agora - (t.parou || agora) < ESPERA_SUBAGENTE)) continue;
+    // Só fecha se esta é a última execução da conversa dele. A continuação pode ter nascido aqui, numa tela ou de uma mensagem escrita ali.
+    const run = sub.run_id || (await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ?1 AND created > (SELECT created FROM hermes_runs WHERE run_id = ?2) ORDER BY created DESC LIMIT 1').bind(t.conv_id, t.run_id).first())?.run_id;
+    if (run) { await env.DB.prepare("UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ? AND estado = 'rodando' AND run_id = ?").bind(run, t.conv_id, t.run_id).run(); continue; }
+    const presa = sub.abertas.length ? 'Um subagente não entregou o resultado em seis horas.' : sub.falhou ? 'Os subagentes terminaram, mas não consegui fazer o agente continuar.' : '';
+    if (presa) { await fechar(env, acoes, t, 'falhou', presa + ' O que ele já fez está guardado; peça para continuar.', agora); continue; }
     const ok = s.status === 'completed';
     await fechar(env, acoes, t, ok ? 'pronto' : s.status === 'cancelled' ? 'parado' : 'falhou', str(semSegredos(s.saida || s.erro || ''), 6000), agora);
   }
@@ -224,8 +229,8 @@ async function andarFila(env, acoes, agora) {
 }
 
 async function fechar(env, acoes, t, estado, resultado, agora) {
-  await env.DB.prepare("UPDATE hermes_trabalhos SET estado = ?, resultado = ?, fim = ?, aviso = ?, aviso_em = 0, aviso_run = NULL, aviso_vezes = 0 WHERE conv_id = ? AND estado = 'rodando'")
-    .bind(estado, resultado, agora, estado === 'parado' ? null : 'pendente', t.conv_id).run();
+  await env.DB.prepare("UPDATE hermes_trabalhos SET estado = ?, resultado = ?, fim = ?, aviso = ?, aviso_em = 0, aviso_run = NULL, aviso_vezes = 0 WHERE conv_id = ? AND estado = 'rodando' AND run_id IS ?")
+    .bind(estado, resultado, agora, estado === 'parado' ? null : 'pendente', t.conv_id, t.run_id).run(); // run_id: vale para a execução que foi olhada, não para uma que começou depois
 }
 
 /**

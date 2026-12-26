@@ -117,6 +117,14 @@ test('fila: subagentes ainda abertos seguram o trabalho, e a continuação vira 
   assert.equal(c.avisos.length, 0);
 });
 
+test('fila: quem olhou a execução antiga não fecha o trabalho que recomeçou no meio', async () => {
+  const c = cena(); await c.novo('trab_a'); await c.tocar();
+  // enquanto esta passada pergunta pela execução velha, outra fecha o trabalho e o dono manda continuar
+  c.acoes.estado = async () => { c.env.DB.raw.exec("UPDATE hermes_trabalhos SET run_id = NULL WHERE conv_id = 'trab_a'"); return { fim: true, status: 'completed', saida: 'velho' }; };
+  await c.tocar();
+  assert.deepEqual([(await c.estados()).trab_a, c.avisos.length], ['rodando', 0]);
+});
+
 test('Rami desligada ou recusando: a mensagem chega ao Hermes', async () => {
   for (const chave of ['', 'r']) {
     const DB = banco(), vistos = [];
