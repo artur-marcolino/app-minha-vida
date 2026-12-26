@@ -35,10 +35,16 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - `Mesa.kt`: até seis conversas lado a lado, cada uma com o próprio `Navegador` e a própria gaveta de rascunho (`LocalLugar`). O painel ao lado das áreas é a conversa em uso da mesma mesa. Se não cabem todas (mínimo de 440 dp), viram abas em cima. Guardado em `pc.conversas`.
   - Provas sem emulador: `ProvaPc` (a casca inteira contra o servidor de mentira), `ConversaAtivaTest`, `LarguraTest`, `LadoALadoTest`; no programa montado, `roteiros/lado.pc.sh` e `lado.ps1`. `FotosLargasTest` tira a foto de todas as telas no tamanho pedido.
 
+- **Agente que chama subagentes** (26/12/2026, servidor 443f58569a): o agente era dado como pronto na hora em que o subagente entregava, e a continuação rodava sem ninguém acompanhar.
+  - Causa: a continuação nascia como fala da Rami, que antes de falar passa pela fila; a fila via a execução velha terminada e a entrega já marcada, e fechava o próprio agente. Bastava uma passada, sem tela aberta.
+  - Regra agora (`continuarDelegacao` em `src/hermes.js`, `tocarTrabalhos` em `src/rami.js`): o trabalho só fecha sem subagente aberto, sem continuação nascendo e sem execução mais nova na conversa dele. `hermes_conv.continuou` guarda `<entrega>` (já continuou) ou `<entrega> <desde> <vez>` (nascendo). Falhou ao nascer: até três tentativas, com 2 min entre elas e a mesma `Idempotency-Key`; depois vira `falhou`, com notícia. Subagente que não entrega em 6 h depois de o agente parar para esperar também vira `falhou`.
+  - Provado: testes em `una.test.mjs` e `rami.test.mjs`, vistos falhar no código anterior; e no Hermes de verdade, com um servidor à parte e banco vazio: um agente que delegou duas vezes foi sozinho até o fim, também com a resposta da criação perdida de propósito. O mesmo roteiro no código anterior parou no primeiro subagente.
+
 - **Jeito de testar** (26/12/2026): `bancada.sh mudanca` a cada mudança, o ensaio de atualização antes de publicar os apps e a bateria completa só de madrugada (`madrugada.sh`, timer `minha-vida-madrugada`). A tabela está em `FUNCOES.md`. O mapa de linhas (`mapear`) e o `antigos` saíram. O teste comparativo "Silenciar" (`docs/nativo/fluxo/silencio`) entrou só como registro: a função não existe no app.
 
 ## Falta
 
+- Subagentes, sem prova: parar o agente no instante em que a continuação está nascendo (a execução nova pode seguir sozinha) e um agente que faz mais de 300 linhas de histórico depois de chamar o subagente e termina antes dele (a chamada sai da janela lida e o trabalho fecharia).
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
 - Windows, sem prova ainda: login com o Google de verdade, microfone, som na caixa, voz em português (a máquina do GitHub não tem; a fala foi provada em inglês, gravada em arquivo), caixas de abrir e salvar arquivo, a tela do SmartScreen, Windows 10, o monitor ultrawide de verdade e dois monitores com escalas diferentes.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
