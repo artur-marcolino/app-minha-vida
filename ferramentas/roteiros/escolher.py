@@ -40,6 +40,7 @@ for f, linhas in mudou.items():
     if re.match(r'ferramentas/roteiros/[^/]+\.py$', f) and os.path.exists(f'{RAIZ}/{f}'):
         r = os.path.basename(f)[:-3]
         if r == 'comum': pedir('essencial', '*', 'as peças dos roteiros mudaram')
+        elif r == 'voz': pedir('voz@voz', pedacos(f, linhas) if subprocess.run(['git', '-C', RAIZ, 'cat-file', '-e', f'{base}:{f}'], capture_output=True).returncode == 0 else '*', 'prova da função') # tem emulador próprio
         elif r != 'escolher': pedir(r, pedacos(f, linhas) if subprocess.run(['git', '-C', RAIZ, 'cat-file', '-e', f'{base}:{f}'], capture_output=True).returncode == 0 else '*', 'prova da função')
 areas = []
 for area, (onde, palavras, roteiros) in AREAS.items():

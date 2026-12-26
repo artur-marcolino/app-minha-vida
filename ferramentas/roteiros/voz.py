@@ -44,15 +44,21 @@ def em(f, s=20): return ate(lambda: fase() == f, s)
 def chegou(n, s=25): return ate(lambda: len(recebidas()) >= n, s)
 def zerar(): teste('zerar'); teste('ditado?zerar=1')
 def entrar(quem=None):
-    """Uma conversa nova, já por voz."""
+    """Uma conversa nova, já por voz, com o reconhecedor decidido."""
+    adb('logcat', '-c')
     adb('shell', f"am broadcast -n {PACOTE}/app.minhavida.Digitar --es reconhecedor '{RECONHECEDOR}'")
     if tem('Sair da conversa por voz'): tocar('Sair da conversa por voz'); quieta()
-    ir('RAMI|nova'); r = tocar('Conversar por voz') and em('Ouvindo')
+    ir('RAMI|nova'); r = tocar('Conversar por voz') and em('Ouvindo'); ate(lambda: any(o.startswith('português: ') for _, o in marcas()), 25)
     if quem: tocar(quem); quieta(300)
     return r
 def sair(): tem('Sair da conversa por voz') and tocar('Sair da conversa por voz'); quieta()
 def medir(**k): open(os.path.expanduser('~/Android/filas/voz-medidas.jsonl'), 'a').write(json.dumps(dict(quando=datetime.datetime.now().isoformat(timespec='seconds'), **k), ensure_ascii=False) + '\n')
 PAPO = ['Oi Rami, tudo bem?', 'O que eu tenho para fazer hoje?', 'Cria uma tarefa para amanhã: ligar para o dentista.', 'Quanto eu gastei no mercado este mês?', 'Me lembra de levar a carteirinha do plano.', 'Está bom, obrigado, até mais.']
+
+def gravando():
+    """O Android diz que este app está com o microfone aberto agora."""
+    return 'running' in adb('shell', 'appops', 'get', PACOTE, 'RECORD_AUDIO')
+adb('emu', 'gsm', 'cancel', '5551234') # uma rodada morta no meio deixa a ligação tocando, e o Android nega o som
 
 @bloco
 def preparar():
@@ -106,22 +112,32 @@ def aprovacao():
     zerar(); entrar('Celular'); time.sleep(1); falar('Quero aprovar a limpeza da pasta.'); ok('o pedido aparece na tela da voz', ate(lambda: tem('APROVAR.DLG'), 20), recebidas()); em('Preciso do seu OK', 15); foto('50-pedido'); tocar('Aprovar'); ok('aprovado dali mesmo', ate(lambda: decisoes() == ['once'], 10), decisoes()); ok('e a conversa segue', em('Ouvindo', 30)); sair()
 @bloco
 def interrupcoes():
-    zerar(); entrar('Celular'); time.sleep(1); falar('Eu queria te contar que a', junto=True); ate(lambda: tem('Apagar o que você disse'), 8); time.sleep(1.5); adb('emu', 'gsm', 'call', '5551234'); ok('ligação: pausa', ate(lambda: not gravando(), 10)); time.sleep(1); adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(1); reabrir(); ok('pausada, com o que ele disse guardado', em('Pausada', 8) and 'contar' in ver(), (fase(), ver()[-500:])); foto('60-ligacao')
-    tocar('Continuar a conversa'); em('Ouvindo'); time.sleep(.6); falar('prova de inferência foi muito boa.'); ok('continua a mesma fala', chegou(1) and 'contar' in recebidas()[0] and 'prova' in recebidas()[0], recebidas()); em('Ouvindo', 25)
+    zerar(); entrar('Celular'); time.sleep(1); falar('Eu queria te contar uma coisa que aconteceu ontem na faculdade, depois da aula de inferência, quando a gente foi conversar com o professor sobre a prova da semana passada, que', junto=True); ate(lambda: any('começou a falar' in o for _, o in marcas()), 8); time.sleep(2.5); adb('emu', 'gsm', 'call', '5551234'); ok('ligação: pausa', ate(lambda: not gravando(), 10)); time.sleep(1); adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(1); reabrir(); ok('pausada, com o que ele disse guardado', em('Pausada', 8) and 'contar' in ver(), (fase(), ver()[-500:])); foto('60-ligacao')
+    tocar('Continuar a conversa'); em('Ouvindo'); time.sleep(.6); falar('e o resultado foi muito bom.'); ok('continua a mesma fala', chegou(1) and 'contar' in recebidas()[0] and 'resultado' in recebidas()[0], recebidas()); em('Ouvindo', 25)
     adb('shell', 'su', '0', 'am', 'broadcast', '-a', 'android.media.AUDIO_BECOMING_NOISY'); ok('fone tirado: pausa', em('Pausada', 8) and tem('fone'), fase()); foto('61-fone'); tocar('Continuar a conversa'); em('Ouvindo'); casa(); ok('fora do app o microfone fecha', ate(lambda: not gravando(), 6)); reabrir(); ok('na volta está pausada', em('Pausada', 8)); sair(); ok('sair volta à conversa', tem('Conversar por voz') and not gravando()); emu('tecla', 'voltar')
-def gravando():
-    """O Android diz que este app está com o microfone aberto agora."""
-    return 'running' in adb('shell', 'appops', 'get', PACOTE, 'RECORD_AUDIO')
 @bloco
 def sem_microfone():
     sair(); adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|nova'); tocar('Conversar por voz'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); tocar("Don't allow") or tocar('Don’t allow'); ok('recusada, diz onde liberar', espera('Sem permissão', 8)); foto('70-sem-permissao'); ok('e não abre a voz', not tem('Sair da conversa por voz')); adb('shell', 'pm', 'grant', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir()
+@bloco
+def gasto():
+    """Tempo de processador do notebook em cada modo, medido no próprio processo: não depende de quanto os outros programas usam. Só quando pedido pelo nome."""
+    if 'gasto' not in os.environ.get('MV_SO', ''): return
+    motor = lambda: int(subprocess.run(['systemctl', '--user', 'show', 'minha-vida-ditado', '-p', 'MainPID', '--value'], capture_output=True, text=True).stdout or 0); node = int(subprocess.run(['pgrep', '-of', 'servidor-teste.mjs'], capture_output=True, text=True).stdout.split()[0])
+    def cpu(p):
+        try: c = open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split(); return (int(c[11]) + int(c[12])) / os.sysconf('SC_CLK_TCK')
+        except OSError: return 0
+    def medida(nome, quem, f):
+        m = motor(); a, b, t = cpu(m), cpu(node), time.time(); f(); t = time.time() - t; r = dict(reconhecedor=round((cpu(m) - a) / t, 2) if m == motor() else None, servidor=round((cpu(node) - b) / t, 3), segundos=round(t)); print(f'      {quem}, {nome}: {r}', flush=True); medir(o='gasto', quem=quem, estado=nome, **r)
+    fala = 'Eu estava pensando na rotina da semana que vem, porque na segunda tem prova, na terça tem reunião com o professor, e na quarta eu preciso entregar o relatório, então queria deixar tudo combinado agora, para não esquecer de nada, e também separar um tempo para jogar um pouco no sábado, porque ninguém é de ferro, e eu ando trabalhando demais, e'
+    for quem in ('Celular', 'Notebook'):
+        zerar(); entrar(quem); time.sleep(4); medida('em silêncio', quem, lambda: time.sleep(20)); medida('ele falando', quem, lambda: falar(fala)); tocar('Apagar o que você disse'); time.sleep(4); falar('Responde bem lento, por favor.'); em('Falando', 20); medida('ela falando', quem, lambda: time.sleep(20)); ok(f'{quem}: ela falou o tempo todo', fase() == 'Falando', fase()); tocar('Calar a Rami'); teste('parar'); sair(); sossegado()
 @bloco
 def pontas():
     """Quanto o reconhecedor do celular erra com mais ou menos silêncio antes e depois da fala. Mede, não reprova."""
     if 'pontas' not in os.environ.get('MV_SO', ''): return
     frases = PAPO + ['Anota isso aí: comprar pão na volta.', 'Qual é a previsão do tempo para sábado?', 'Abre um agente para arrumar a tela de finanças.', 'Marca uma reunião com o professor na quinta às dez.', 'Paguei trinta e dois reais no almoço.', 'Troca o botão azul por um rosa.', 'Quantas horas eu estudei esta semana?', 'Pode publicar a versão nova do aplicativo.']
     entrar('Celular'); time.sleep(2); sair()
-    for a, d in ((0, 0), (0, 500), (400, 500), (800, 500), (400, 1200)):
+    for a, d in ((0, 500), (400, 500), (1000, 500)):
         l = []
         for voz in ('faber', 'dii'):
             for t in frases:

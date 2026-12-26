@@ -89,7 +89,7 @@ class FimDaVez {
     fun disse(t: String, agora: Long) { if (t != texto) { texto = t; mudou = agora } }
     /** Que parte da espera já passou, de 0 (ainda fala) a 1 (terminou). */
     fun espera(d: DetectorDeVoz, agora: Long): Float {
-        if (!d.falou) return if (texto.isBlank()) 0f else ((agora - desde) / 6000f).coerceAtMost(1f)
+        if (!d.falou) return if (texto.isBlank()) 0f else ((agora - desde) / 10_000f).coerceAtMost(1f)
         // lugar barulhento: o volume não baixa nunca, mas as palavras pararam de chegar
         if (d.falando) return if (texto.isNotBlank() && agora - mudou > BARULHO) 1f else 0f
         return if (d.mudoHa < 500) 0f else (d.mudoHa.toFloat() / pacienciaDe(texto)).coerceAtMost(1f)

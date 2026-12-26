@@ -655,7 +655,7 @@ class Conversas private constructor(internal val app: App) {
     }
     private suspend fun depois(c: ConversaAberta, run: Execucao) {
         val ult = c.turnos.lastOrNull { !it.dono && !outraVoz(it.com, run.com) }
-        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) { if (NO_COMPUTADOR) escopo.launch { lerNaVez(c, ult) } else leitor.ler(ult.id, ult.texto) } }
+        if (run.voz) { carregarLista(); if (lerAuto && visivel && porVoz == null && c in aVista && ult != null) { if (NO_COMPUTADOR) escopo.launch { lerNaVez(c, ult) } else leitor.ler(ult.id, ult.texto) } }
         try {
             val m = http.api("GET", "/api/hermes/alteracoes?desde=${run.desde}")["mudancas"].lista().orEmpty().mapNotNull { it.obj() }
             if (m.isEmpty() || ult == null) return

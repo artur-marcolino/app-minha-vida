@@ -97,7 +97,8 @@ certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem ch
   echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$api;google_apis;x86_64" -d pixel_7 >/dev/null 2>&1 || { echo "falta a imagem: sdkmanager \"system-images;android-$api;google_apis;x86_64\""; return 1; }
 }
 # Aprovar com o celular bloqueado depende do Android: a prova roda também no 11, onde o defeito apareceu (o ensaio de atualização a faz no 12)
-antigo() { MV_ANDROID="$1" roteiro ferramentas/roteiros/trancado.py; }
+antigo() { # android [roteiro] [pedaços]. O de voz usa o reconhecedor de verdade do notebook, que não guarda nada
+  [ "$1" != voz ] || export MV_DITADO="${MV_DITADO:-8798}"; MV_ANDROID="$1" roteiro "ferramentas/roteiros/${2:-trancado.py}" "${3:-}"; local r=$?; [ "$1" != voz ] || unset MV_DITADO; return $r; }
 desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
 folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4900000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
@@ -109,7 +110,7 @@ mudanca)
   MODO=mudanca; echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi
   [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   if [ -n "$l" ]; then unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo; fi # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
-  while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" </dev/null; desligar_antigo ;; *) estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
+  while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" "${r%@*}" "$([ "$p" = '*' ] || echo "$p")" </dev/null; desligar_antigo ;; *) estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
   if git diff --name-only "$base" | grep -E '^android/(app|nucleo|desktop)/(src/main|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
@@ -122,9 +123,10 @@ completo)
     ( for r in ferramentas/roteiros/*.pc.sh; do provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
       for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!
     soltar_memoria; emulador_novo
-    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|escolher) continue ;; esac; so=''; [ "$n" = trancado ] && so=aprovar_por_fora,sem_pin # o resto, no 17, já está em estados.py
+    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|escolher|voz) continue ;; esac; so=''; [ "$n" = trancado ] && so=aprovar_por_fora,sem_pin # o resto, no 17, já está em estados.py
       provar "emulador: $n" roteiro "$r" "$so" -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py "$r"; done
     provar 'Android 11: trancado' antigo 11 -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py ferramentas/roteiros/trancado.py; desligar_antigo
+    [ ! -d "$HOME/Android/voz/grpc" ] || { provar 'Android 17, conversa por voz' antigo voz voz.py -- ferramentas/emu.py ferramentas/leitor ferramentas/voz ferramentas/roteiros/comum.py ferramentas/roteiros/voz.py; desligar_antigo; }
     wait $linux; cat "$PLACAR.linux"
   fi
   mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"

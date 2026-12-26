@@ -5,7 +5,9 @@ import androidx.core.content.edit
 import app.minhavida.App
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
+import java.util.UUID
 
 /*
  * Conversa por voz com a Rami: um toque abre, e daí os dois falam sem apertar nada. As regras (quando ele terminou, em que frases ela fala) estão em
@@ -112,7 +114,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     private class Leitura { val frases = FrasesDaResposta(); var muda = false; val pedidos = HashSet<String>() }
     private class Frase(val n: Int, val texto: String)
     private val leituras = HashMap<String, Leitura>(); private val porFalar = ArrayDeque<String>(); private val naBoca = ArrayDeque<Frase>(); private var nFrase = 0; private var prazo = 0L
-    private val boca = aparelho.boca({ n -> naBoca.find { it.n == n }?.let { if (fala != it.texto) { fala = it.texto; aparelho.marcar("voz") }; prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
+    private var religou = false
+    private val boca = aparelho.boca({ n -> religou = false; naBoca.find { it.n == n }?.let { if (fala != it.texto) { fala = it.texto; aparelho.marcar("voz") }; prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
     private var pensaDesde = 0L; private var avisos = 0; private var palavraAte = 0L; private var ouveDesde = 0L; private val pedidosDosAgentes = HashSet<String>(); private var erroDaResposta = ""
 
     private fun tempo() = System.nanoTime() / 1_000_000
@@ -123,8 +126,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         guardado = c.texto; if (guardado.isNotBlank()) cs.mv.prefs.edit { putString("voz.antes.${c.guarda}", guardado) }; c.escrever("")
         // o que já estava sendo escrito antes de ele entrar aparece na tela; em voz alta, só o que vier daqui em diante
         c.execucao?.let { leituras.getOrPut(it.id) { Leitura() }.frases.pular(textoDe(it)) }
-        aparelho.verPortugues { portugues = it }
-        relogio = escopo.launch { while (true) { delay(PASSO); passo() } }
+        verPortugues()
+        aquecer(); relogio = escopo.launch { while (true) { delay(PASSO); passo() } }
         continuar()
     }
     private fun ligarVoz() = boca.preparar { e -> if (e != null && !saiu) falhar(e) } // já ligada, não faz nada
@@ -144,7 +147,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     fun pausar(porque: String = "") {
         if (saiu || agora == Fase.PAUSADA || agora == Fase.ERRO) return
         if (agora == Fase.OUVINDO) { fecharMic(); adiantarFim() } // o que ele disse termina de virar texto e espera na tela
-        guardarFala(); tentando?.cancel(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
+        aparelho.marcar("pausou: $porque"); guardarFala(); tentando?.cancel(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
     }
     /** Fecha tudo. O que ele disse e não foi enviado fica na caixa de escrever. */
     fun sair() {
@@ -165,8 +168,16 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     fun escolher(q: QuemOuve) {
         if (q == quem && celularFalhou.isEmpty()) return
         quem = q; celularFalhou = ""; falhas = 0; cs.mv.prefs.edit { putString("voz.quem", q.id) }
-        if (q == QuemOuve.CELULAR && portugues != PortuguesLocal.PRONTO) aparelho.verPortugues { portugues = it }
+        if (q == QuemOuve.CELULAR && portugues != PortuguesLocal.PRONTO) verPortugues()
+        aquecer()
         if (agora == Fase.OUVINDO && ouvido == null) detector.comSilencio = usando == QuemOuve.CELULAR // a vez que já começou termina com quem começou
+    }
+    private fun verPortugues() = aparelho.verPortugues { portugues = it; aparelho.marcar("português: $it"); aquecer() }
+    private var quente = 0L
+    /** O notebook solta o modelo de voz depois de 5 minutos parado, e carregar leva segundos: um pedido vazio o acorda antes de ele falar. Com o celular ouvindo, fica quieto. */
+    private fun aquecer() {
+        if (saiu || usando != QuemOuve.NOTEBOOK || portugues == PortuguesLocal.VENDO && quem == QuemOuve.CELULAR || quente > 0 && tempo() - quente < 200_000) return
+        quente = tempo(); escopo.launch { runCatching { cs.mv.http.mandar("DELETE", "/api/ditado/" + UUID.randomUUID(), ByteArray(0).toRequestBody()) } }
     }
     fun baixarPortugues() { aparelho.baixarPortugues { portugues = it; if (it == PortuguesLocal.PRONTO) celularFalhou = "" } }
 
@@ -294,7 +305,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     private fun falarProxima() {
         if (saiu) return
         if (porFalar.isEmpty() && naBoca.isEmpty()) return semMaisNada()
-        if (agora != Fase.FALANDO) { agora = Fase.FALANDO; espera = 0f; prazo = tempo() + 12_000 }
+        if (agora != Fase.FALANDO) { aquecer(); agora = Fase.FALANDO; espera = 0f; prazo = tempo() + 12_000 }
         // as frases prontas vão todas: a voz do aparelho emenda uma na outra sem buraco
         while (porFalar.isNotEmpty()) { val f = Frase(++nFrase, porFalar.removeFirst()); naBoca += f; if (fala.isEmpty()) { fala = f.texto; aparelho.marcar("primeira frase") }; boca.falar(f.n, f.texto) }
     }
@@ -338,7 +349,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
                 if (r == null && c.fila.isEmpty() && !c.enviando) { if (t - pensaDesde > 4000) semMaisNada(); return }
                 if (r != null && !r.esperando && !r.reconectando && t - pensaDesde > esperaDoAviso(avisos)) { porFalar += fraseDeEspera(r.blocos, avisos++); falarProxima() }
             }
-            Fase.FALANDO -> if (t > prazo) { naBoca.clear(); boca.calar(); falarProxima() } // a voz do aparelho travou
+            // a voz do aparelho travou: ligo de novo e repito a frase; travou outra vez, a resposta fica por escrito e ele fica sabendo
+            Fase.FALANDO -> if (t > prazo) { aparelho.marcar("a voz travou"); guardarFala(); if (religou) falhar("A voz do Android parou de responder. A resposta está escrita na conversa.") else { religou = true; boca.fechar(); ligarVoz(); falarProxima() } }
             else -> Unit
         }
         for (a in c.agentesPedindo()) if (pedidosDosAgentes.add(a.id + a["pedidos"])) dizer(listOf("Um agente precisa do seu OK. O pedido está na tela."))

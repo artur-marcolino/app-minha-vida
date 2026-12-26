@@ -42,7 +42,18 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 - **Jeito de testar** (26/12/2026): `bancada.sh mudanca` a cada mudança, o ensaio de atualização antes de publicar os apps e a bateria completa só de madrugada (`madrugada.sh`, timer `minha-vida-madrugada`). A tabela está em `FUNCOES.md`. O mapa de linhas (`mapear`) e o `antigos` saíram. O teste comparativo "Silenciar" (`docs/nativo/fluxo/silencio`) entrou só como registro: a função não existe no app.
 
+- **Conversa por voz com a Rami** (versão 1.7.0, código 10, 26/12/2026, só no Android): o botão do telefone, ao lado do ditado, abre a tela; daí ele fala, ela responde em voz alta e volta a ouvir, sem toque.
+  - Onde: regras em `nucleo/ConversaPorVoz.kt` (quando há voz, quando ele terminou, em que frases ela fala), motor em `dados/ConversaPorVoz.kt`, o que é do Android em `dados/VozAndroid.kt`, tela em `ui/telas/RamiVoz.kt`. No computador o botão não aparece (`VozPc.kt` diz isso se alguém abrir).
+  - Quem ouve, à escolha dele na tela: **Celular** (só `createOnDeviceSpeechRecognizer`, do Android 13 em diante; nenhum áudio sai do aparelho) ou **Notebook** (o mesmo caminho do ditado, com pedidos de 1 s e som só enquanto há voz). Celular sem português, ou que falha duas vezes seguidas, cai para o notebook com o mesmo som, e a tela diz.
+  - O Android diz que falta baixar um idioma que já funciona, e responde várias vezes à mesma pergunta: `VozAndroid.kt` prova o reconhecedor com meio segundo de silêncio, uma prova por vez.
+  - Fim da vez pelo silêncio e pelo texto (`pacienciaDe`): 1,1 s depois de "sim", 1,2 s depois de pergunta com "?", 1,6 a 2 s em frase comum, 4 s quando a frase ficou no ar ("... café e").
+  - Com ela pensando ou falando o microfone fica fechado. A fala dele mora no rascunho até ser enviada; o rascunho que já existia volta ao sair. Envio que falha confere no servidor antes de repetir.
+  - A instrução de resposta falada (`INSTRUCAO_VOZ` em `src/una.js`) vai só na mensagem com `voz: true`. Modelo e raciocínio são os escolhidos no app.
+  - Provas: `ConversaPorVozTest` no núcleo e no computador (24 cenas com microfone, voz e servidor de mentira), oito fotos (`celular-voz-*`), `roteiros/voz.py` no emulador com fala sintética.
+
 ## Falta
+
+- Conversa por voz, só dá para saber no celular dele: quanto o reconhecedor local acerta com a voz dele, viva-voz, fone com fio e Bluetooth, barulho de rua. De propósito fora desta versão: interromper por voz, tela apagada, voz melhor, computador.
 
 - Subagentes, sem prova: parar o agente no instante em que a continuação está nascendo (a execução nova pode seguir sozinha) e um agente que faz mais de 300 linhas de histórico depois de chamar o subagente e termina antes dele (a chamada sai da janela lida e o trabalho fecharia).
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
@@ -52,6 +63,8 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
 
 ## Armadilhas
 
+- O emulador não aceita o som do PipeWire. O microfone e a caixa dele entram e saem pela porta de controle (`ferramentas/voz/som.py`, `-grpc`), sem tocar no som do notebook. Com o notebook ocupado ele perde pedaços do que entra: por isso `voz.py` põe a fala por cima do microfone dentro do app de teste (`Digitar.kt`); `MV_MIC=porta` usa o caminho de fora.
+- Ligação de teste (`adb emu gsm call`) que ficou tocando faz o Android negar o som ao app.
 - O `notify-send` 0.8.8 do Ubuntu 26.04 diz que o GNOME não aceita botões e mostra o aviso sem eles. O app usa um ajudante em `gjs` (`resources/linux/avisos.js`). Aviso com `desktop-entry` de um programa com a janela em foco é descartado pelo GNOME na hora.
 - O Android 16 junta sozinho os avisos do app num grupo, e tocar no grupo apaga todos. O pedido de aprovação é "ongoing" para não ir junto.
 - GNOME de verdade sem tela, para provar avisos: `gnome-shell --headless --virtual-monitor` dentro de `dbus-run-session`, com XDG_* próprios e uma extensão que liga `global.context.unsafe_mode`; daí `org.gnome.Shell.Eval` clica com um ponteiro virtual.

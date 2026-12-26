@@ -48,6 +48,12 @@ microfone → app (dados/Ditado.kt, regras em nucleo/Ditado.kt) → POST /api/di
 - Palavras que ele sempre entende errado: `servidor/ditado/palavras.json` (escrito → certo). Vale na próxima vez que o programa ligar.
 - Testes: `tools/test/ditado*` (rota e motor), `DitadoTest` no núcleo (texto e fila) e no computador (do botão ao texto), `ferramentas/roteiros/ditado.py` (emulador, com um reconhecedor de mentira; `MV_DITADO=<porta>` usa o de verdade).
 
+### Conversa por voz (só no Android)
+
+- Modo Celular: o notebook não ouve nada, só recebe o texto. Modo Notebook: usa o mesmo reconhecedor do ditado, só enquanto há voz.
+- Provar: `ferramentas/voz/preparar.sh` (uma vez; vozes sintéticas em `~/Android/voz`) e `MV_ANDROID=voz MV_DITADO=8798 ferramentas/bancada.sh usar python3 ferramentas/roteiros/voz.py`. `MV_SO=gasto` mede o processador do notebook, `MV_SO=pontas` o acerto do reconhecedor do aparelho. Medidas em `~/Android/filas/voz-medidas.jsonl`.
+- Tempo de cada passo no app de teste: `adb logcat -s Voz:I`.
+
 ## Uma Rami só (RAMI_UNA)
 
 - `servidor/rami.sh ligar`: Rami única com agentes. Põe o plugin `minha-vida-permissao` no Hermes, escreve `RAMI_UNA` e `MV_FICHA` no `ambiente.env` e reinicia o servidor do app (o Hermes não reinicia).

@@ -94,6 +94,10 @@ class ConversaPorVozTest {
     }
     @Test fun `sair da conversa pausa`() { abrir(); naTela { cs.sairDaTela(c) }; assertEquals(ConversaPorVoz.Fase.PAUSADA, v.fase); assertNull(ap.mic) }
     @Test fun `resposta demorada tem um aviso curto, sem inventar`() { abrir(); dizer("Pesquisa isso."); recebeu(1); ate("aviso", 14) { ap.falou == listOf("Só um instante.") }; ate("volta a esperar") { v.fase == ConversaPorVoz.Fase.PENSANDO }; assertNull(ap.mic); responde("Pronto, achei."); ate("resultado") { ap.falou.last() == "Pronto, achei." } }
+    @Test fun `voz do aparelho que trava e ligada de novo e a frase nao se perde`() {
+        abrir(); ap.muda = 1; dizer("Que dia é hoje?"); recebeu(1); responde("Hoje é sábado."); ate("falar na segunda tentativa", 20) { ap.falou == listOf("Hoje é sábado.") }; ate("ouvir") { v.fase == ConversaPorVoz.Fase.OUVINDO }
+        ap.muda = 2; dizer("E amanhã?"); recebeu(2); responde("Domingo."); ate("avisar", 40) { v.fase == ConversaPorVoz.Fase.ERRO }; assertTrue("escrita na conversa" in v.motivo)
+    }
     @Test fun `microfone que nao abre diz o motivo`() { ap.semMicrofone = "O microfone está ocupado."; naTela { cs.conversarPorVoz(c) }; ate("erro") { v.fase == ConversaPorVoz.Fase.ERRO }; assertEquals("O microfone está ocupado.", v.motivo); ap.semMicrofone = null; naTela { v.continuar() }; ate("tentar de novo funciona") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null } }
 
     private class Mic(val ap: Aparelho) : Escuta {
@@ -105,7 +109,7 @@ class ConversaPorVozTest {
         fun tocar(ms: Int, voz: Boolean) = repeat(ms / 100) { val b = ByteArray(3200); for (k in 0 until 1600) { i++; val x = ((if (voz) .12 * sin(2 * PI * 220 * i / 16000) else 0.0) * 32767).toInt() + i % 3; b[k * 2] = x.toByte(); b[k * 2 + 1] = (x shr 8).toByte() }; ouvir(b, b.size) }
     }
     private class Aparelho : AparelhoDeVoz {
-        @Volatile var mic: Mic? = null; @Volatile var dentro = false; @Volatile var entende = ""; @Volatile var falharOuvido = false; @Volatile var surdo = false; @Volatile var semMicrofone: String? = null; @Volatile var demora = 60L; @Volatile var calou = 0; @Volatile var falouComMicrofone = false
+        @Volatile var mic: Mic? = null; @Volatile var dentro = false; @Volatile var entende = ""; @Volatile var falharOuvido = false; @Volatile var surdo = false; @Volatile var semMicrofone: String? = null; @Volatile var demora = 60L; @Volatile var calou = 0; @Volatile var falouComMicrofone = false; /** a voz engole as próximas N vezes em que é chamada, sem avisar */ @Volatile var muda = 0
         val falou = CopyOnWriteArrayList<String>(); lateinit var perdeu: (String) -> Unit; private val e = CoroutineScope(Dispatchers.Main)
         override fun entrar(perdeu: (String) -> Unit): String? { dentro = true; this.perdeu = perdeu; return null }
         override fun sair() { dentro = false }
@@ -113,7 +117,7 @@ class ConversaPorVozTest {
         override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit) = object : Boca {
             private val fila = ArrayDeque<Int>(); private var job: Job? = null
             override fun preparar(pronta: (String?) -> Unit) = pronta(null)
-            override fun falar(n: Int, texto: String) { falou += texto; if (mic != null) falouComMicrofone = true; fila += n; if (job?.isActive != true) job = e.launch { while (fila.isNotEmpty()) { val x = fila.first(); comecou(x); delay(demora); if (fila.firstOrNull() == x) fila.removeFirst(); acabou(x) } } }
+            override fun falar(n: Int, texto: String) { if (muda > 0) { muda--; return }; falou += texto; if (mic != null) falouComMicrofone = true; fila += n; if (job?.isActive != true) job = e.launch { while (fila.isNotEmpty()) { val x = fila.first(); comecou(x); delay(demora); if (fila.firstOrNull() == x) fila.removeFirst(); acabou(x) } } }
             override fun calar() { calou++; fila.clear(); job?.cancel() }; override fun fechar() = calar()
         }
         override fun ouvido(mudou: () -> Unit, falhou: (String) -> Unit) = object : Ouvido {

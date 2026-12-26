@@ -46,7 +46,7 @@ class ConversaPorVozTest {
     }
     @Test fun lugarBarulhentoTerminaQuandoAsPalavrasParam() { val d = DetectorDeVoz(); val f = FimDaVez(); f.comecou(0); d.tudo(som(2000, fala = -25.0)); f.disse("liga a luz", 2000); assertEquals(0f, f.espera(d, 4000)); assertTrue(d.falando); assertEquals(1f, f.espera(d, 7000)) }
     @Test fun barulhoSemPalavraNaoContaComoFala() { val d = DetectorDeVoz(); val f = FimDaVez(); f.comecou(0); d.tudo(som(11_000, fala = -30.0)); assertTrue(f.soBarulho(d, 11_000)); d.eraRuido(); assertFalse(d.falando); d.tudo(som(2000, fala = -30.0)); assertFalse(d.falando, "o mesmo barulho agora é o silêncio daqui") }
-    @Test fun oQueJaEstavaDitoVaiSozinhoSeEleNaoDisserMaisNada() { val d = DetectorDeVoz(); val f = FimDaVez(); f.comecou(0, "Cria uma tarefa"); assertTrue(f.espera(d, 3000) < 1f); assertEquals(1f, f.espera(d, 7000)) }
+    @Test fun oQueJaEstavaDitoVaiSozinhoSeEleNaoDisserMaisNada() { val d = DetectorDeVoz(); val f = FimDaVez(); f.comecou(0, "Cria uma tarefa"); assertTrue(f.espera(d, 7000) < 1f); assertEquals(1f, f.espera(d, 10_500)) }
 
     /* ---------- frases ---------- */
     /** A resposta chega de n em n letras. Devolve cada frase com quantas letras já tinham chegado. */

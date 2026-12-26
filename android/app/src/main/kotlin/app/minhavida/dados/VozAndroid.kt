@@ -24,20 +24,24 @@ private val VOZ = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSIS
 
 class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
     private val som = app.getSystemService(AudioManager::class.java); private val tela = Handler(Looper.getMainLooper())
+    private var modo: Any? = null
     private var foco: AudioFocusRequest? = null; private var fone: BroadcastReceiver? = null; private val bipes = HashMap<Sinal, AudioTrack>()
 
     /** Um pedido de som só, do começo ao fim: a música não volta entre uma fala e outra. Ligação ou outro app que toma o som encerra a vez. */
     override fun entrar(perdeu: (String) -> Unit): String? {
         if (foco != null) return null
+        if (som.mode != AudioManager.MODE_NORMAL) return "Tem uma ligação agora. Continue quando ela terminar."
         if (!app.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) return "Este aparelho não tem microfone."
         val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(VOZ)
             .setOnAudioFocusChangeListener({ if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) perdeu("Pausei: uma ligação ou outro app precisou do som.") }, tela).build()
         if (som.requestAudioFocus(f) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return "O som está em uso por uma ligação ou outro app. Tente quando terminar."
         foco = f
+        // com o celular no silencioso, uma ligação não toma o som: ela aparece pelo modo do aparelho
+        if (Build.VERSION.SDK_INT >= 31) modo = AudioManager.OnModeChangedListener { if (it != AudioManager.MODE_NORMAL) perdeu("Pausei: tem uma ligação.") }.also { som.addOnModeChangedListener(app.mainExecutor, it) }
         fone = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = perdeu("Pausei porque o fone saiu.") }.also { ContextCompat.registerReceiver(app, it, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
         return null
     }
-    override fun sair() { foco?.let { som.abandonAudioFocusRequest(it) }; foco = null; fone?.let { runCatching { app.unregisterReceiver(it) } }; fone = null }
+    override fun sair() { foco?.let { som.abandonAudioFocusRequest(it) }; foco = null; if (Build.VERSION.SDK_INT >= 31) (modo as? AudioManager.OnModeChangedListener)?.let { som.removeOnModeChangedListener(it) }; modo = null; fone?.let { runCatching { app.unregisterReceiver(it) } }; fone = null }
     override fun microfone(): Escuta = microfoneDaVoz(app)
     override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca = VozDoAparelho(app, tela, comecou, acabou)
 
