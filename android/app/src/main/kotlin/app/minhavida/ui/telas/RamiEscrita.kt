@@ -49,6 +49,8 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
     fun mandarJa() { if (!cs.una && c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
     fun mandar() { c.ditado?.enviarAoTerminar(::mandarJa) ?: mandarJa() } // com a fala ainda virando texto, espera a última palavra
     if (d?.fase == Ditado.Fase.OUVINDO) TelaAcesa()
+    // quando o ditado acaba, Enviar aparece onde estava Parar: por um instante ele não aceita toque, ou um segundo toque em Parar mandaria a mensagem
+    var ditava by remember(c) { mutableStateOf(false) }; LaunchedEffect(d == null) { if (d != null) ditava = true else if (ditava) { delay(700); ditava = false } }
 
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
@@ -111,7 +113,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     }
                     if (temAlgo) {
                         Botao(null, ditar, icone = Icone.voice, descricao = "Ditar", ligado = !c.enviando)
-                        Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
+                        Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !ditava && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
                     } else Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
                 }
             }
@@ -150,6 +152,8 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
     val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.cursor))
     val convite = if (c.voz == RAMI) "Fale com a Rami" else if (una) "Corrigir este agente" else "Fale com o Hermes"
     val cheia = LocalConversaCheia.current
+    // no computador o clique em Ditar ou Parar levaria o foco: ele volta para a caixa, e Enter envia
+    if (NO_COMPUTADOR) { var ditou by remember(c) { mutableStateOf(false) }; LaunchedEffect(c.ditado?.fase) { if (c.ditado != null) ditou = true; if (ditou) runCatching { foco.requestFocus() } } }
     // sem o teclado aberto o campo não acompanha o cursor sozinho: no ditado, a palavra nova fica sempre à vista
     val rolagem = rememberScrollState(); var medida by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     LaunchedEffect(medida, c.ditado != null) { val m = medida; if (c.ditado != null && m != null && m.layoutInput.text.text == c.texto) rolagem.scrollTo((m.getCursorRect(c.cursor.coerceIn(0, c.texto.length)).bottom - rolagem.viewportSize).toInt().coerceAtLeast(0)) }

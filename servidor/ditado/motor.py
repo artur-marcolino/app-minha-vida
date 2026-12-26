@@ -114,6 +114,12 @@ def palavras(tokens, tempos):
     return [tuple(p) for p in l if p[0]]
 
 
+INVENTADAS = {'uh', 'yeah', 'mm', 'mm-hmm', 'mhm', 'hm', 'hmm', 'mikä'}
+def inventou(p):
+    """No quase silêncio o modelo ouve "Uh" e "Yeah". Num trecho com fala de verdade eles não vêm sozinhos."""
+    return bool(p) and all(w.strip('.,?!…').lower() in INVENTADAS for w, _, _ in p)
+
+
 class Modelo:
     """Parakeet TDT 0.6B v3 (NVIDIA, CC-BY-4.0) no processador, pelo sherpa-onnx."""
     def __init__(self):
@@ -123,9 +129,15 @@ class Modelo:
         try: self.trocas = json.loads((Path(__file__).parent / 'palavras.json').read_text('utf8'))
         except (OSError, ValueError): self.trocas = {}
 
+    def alguem_fala(self, som):
+        """Algum instante de 30 ms acima de -55 dB. Medido em 31 áudios do dono: a fala fica entre -50 e -15; a pausa, abaixo de -60."""
+        q = som[:len(som) // 480 * 480].reshape(-1, 480); return len(q) > 0 and float((q ** 2).mean(1).max()) > 10 ** -5.5
+
     def ouvir(self, som):
+        if not self.alguem_fala(som): return []
         s = self.m.create_stream(); s.accept_waveform(HZ, som); self.m.decode_stream(s); r = s.result
         p = palavras(r.tokens, r.timestamps)
+        if inventou(p): return []
         return [(re.sub(r'^\w+', lambda m: self.trocas.get(m.group(), m.group()) if not i or p[i - 1][0] != 'Google' else m.group(), w), a, b) for i, (w, a, b) in enumerate(p)]
 
 

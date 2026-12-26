@@ -11,7 +11,7 @@ def certo(p): return p == [FALA[i % len(FALA)] for i in range(len(p))]
 def estado(q=''): return teste('ditado' + q)
 def vazia():
     """A caixa vazia: o que sobrou do pedaço anterior vai embora como mensagem."""
-    if re.search(r'\w', re.sub(r'\(.*?\)|\[campo\]|Fale com a Rami', '', caixa())): tocar('Enviar mensagem'); quieta(600); sossegado()
+    if re.search(r'\w', re.sub(r'\(.*?\)|\[campo\]|Fale com a Rami', '', caixa())): time.sleep(.8); tocar('Enviar mensagem'); quieta(600); sossegado() # logo depois do ditado, Enviar não aceita toque
     fechar_teclado(); return espera('Ditar', 8)
 def duplo(t): e = _emu.parado(t); b = e['b']; _emu.leitor_diz(f'tocar {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2} 2 40')
 def pronto(): return espera('Ditar', 15)
@@ -43,6 +43,7 @@ def sair_no_meio():
 @bloco
 def dois_toques_e_cancelar():
     vazia(); estado('?zerar=1'); duplo('Ditar'); time.sleep(3); ok('dois toques rápidos: termina parado, sem enviar', tem('Ditar') and not tem('Parar o ditado')); vazia()
+    n = len(hermes()); comecar(); ate(lambda: len(dito()) >= 2, 12); e = _emu.parado('Parar o ditado')['b']; x, y = (e[0] + e[2]) // 2, (e[1] + e[3]) // 2; _emu.leitor_diz(f'tocar {x} {y} 1 40'); [(_emu.leitor_diz(f'tocar {x} {y} 1 40'), time.sleep(.2)) for _ in range(1)]; time.sleep(3); ok('tocar duas vezes em Parar não envia', len(hermes()) == n); tem('Parar o ditado') and tocar('Parar o ditado'); pronto(); vazia()
     tocar('Fale com a Rami'); escrever('Rascunho meu'); fechar_teclado(); comecar(); ate(lambda: len(dito()) >= 3, 12); tocar('Cancelar o ditado'); ok('cancelar volta ao texto de antes', pronto() and ate(lambda: 'Rascunho meu' in caixa() and not dito(), 4)); ok('o servidor esquece o som', ate(lambda: estado()['apagadas'], 5)); foto('07-cancelou')
 @bloco
 def enviar_no_meio():

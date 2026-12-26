@@ -19,6 +19,6 @@ def raciocinio():
 def tela_estreita_e_letra_grande():
     try:
         for larg, letra in ((360, '1.0'), (320, '1.5')):
-            medida(larg, letra); matar(); abrir(); tocar('Rami'); ok(f'mostrador em {larg} dp, letra {letra}', espera('Uso do plano Claude')); foto(f'03-{larg}'); ok('botões da conversa à vista', tem('Quem responde') and tem('Gravar áudio'))
+            medida(larg, letra); matar(); abrir(); tocar('Rami'); ok(f'mostrador em {larg} dp, letra {letra}', espera('Uso do plano Claude')); foto(f'03-{larg}'); ok('botões da conversa à vista', tem('Quem responde') and tem('Ditar'))
     finally: medida(0, '1.0')
 fim()

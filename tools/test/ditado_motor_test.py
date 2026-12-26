@@ -65,4 +65,5 @@ c.esquecer('sessao-1'); assert not [k for k in c.sessoes if k == 'sessao-1']
 
 assert M.emendar('uma coisa que eu', 'Queria') == 'queria' and M.emendar('Fim.', 'Queria') == 'Queria' and M.emendar('com a', 'Rami, oi') == 'Rami, oi' and M.emendar('a', 'UX') == 'UX'
 assert M.palavras([' Ol', 'á', ',', ' eu'], [0, .1, .2, .6]) == [('Olá,', 0, .2 + .16), ('eu', .6, .6 + .16)]
+assert M.inventou([('Uh', 0, 1)]) and M.inventou([('Yeah.', 0, 1), ('Uh', 1, 2)]) and not M.inventou([]) and not M.inventou([('Um', 0, 1)]) and not M.inventou([('Uh', 0, 1), ('não', 1, 2)])
 print('tudo certo')
