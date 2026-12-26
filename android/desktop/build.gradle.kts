@@ -7,8 +7,8 @@ plugins {
     alias(libs.plugins.compose.desktop)
 }
 // -Pmv.versao e -Pmv.codigo existem para o teste de atualização do GitHub gerar um instalador "mais novo"
-val versao = providers.gradleProperty("mv.versao").getOrElse("1.5.0")
-val codigo = providers.gradleProperty("mv.codigo").getOrElse("8") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+val versao = providers.gradleProperty("mv.versao").getOrElse("1.6.0")
+val codigo = providers.gradleProperty("mv.codigo").getOrElse("9") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
 val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {

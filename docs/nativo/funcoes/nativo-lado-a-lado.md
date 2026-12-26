@@ -5,9 +5,9 @@ Agora: as três escritas; falta a rodada de testes do conjunto e publicar.
 
 | Nº | Função | Pronto quando | Android | Linux | Windows | Roteiro | Commit |
 |---|---|---|---|---|---|---|---|
-| F1 | Conversa com agente trabalhando aparece ativa | Com agente rodando, na fila ou esperando o OK: ativa na lista, na entrada, dentro dela, na barra do computador e na web; apaga sozinha, com a tela parada, quando ele acaba; escrever continua livre | provada | provada | a fazer | agentes, `ConversaAtivaTest`, `una.test.mjs` | |
-| F2 | Telas no ultrawide | Todas as telas conferidas em 3440x1440, 2560x1080, 1920 e 1366, a 100% e 125%, com folhas; a janela abre num monitor que existe | não muda | provada | a fazer | `LarguraTest`, `FotosLargasTest` | |
-| F3 | Conversas lado a lado | Duas ou mais usáveis por inteiro ao mesmo tempo, sem trocar rascunho, anexo ou ditado; a arrumação volta ao reabrir | não muda | provada | a fazer | `LadoALadoTest`, lado.pc | |
+| F1 | Conversa com agente trabalhando aparece ativa | Com agente rodando, na fila ou esperando o OK: ativa na lista, na entrada, dentro dela, na barra do computador e na web; apaga sozinha, com a tela parada, quando ele acaba; escrever continua livre | provada | provada | a fazer | agentes, `ConversaAtivaTest`, `una.test.mjs` | 0b8ebbf |
+| F2 | Telas no ultrawide | Todas as telas conferidas em 3440x1440, 2560x1080, 1920 e 1366, a 100% e 125%, com folhas; a janela abre num monitor que existe | não muda | provada | a fazer | `LarguraTest`, `FotosLargasTest`, lado (Windows) | 8a972ad |
+| F3 | Conversas lado a lado | Duas ou mais usáveis por inteiro ao mesmo tempo, sem trocar rascunho, anexo ou ditado; a arrumação volta ao reabrir | não muda | provada | a fazer | `LadoALadoTest`, lado.pc, lado (Windows) | 8a972ad |
 
 ## Evidência
 - F1 Android: `bancada.sh usar python3 ferramentas/roteiros/agentes.py`, 29 ok, 0 falhas, 26/12 03:08. `avisos`, 32 ok.
@@ -16,6 +16,8 @@ Agora: as três escritas; falta a rodada de testes do conjunto e publicar.
 
 - F2: `LarguraTest` (8), vista falhando: nota com linha de 2664 pontos, folha a 1414 do lado esquerdo com o painel a 2980. Fotos de todas as telas olhadas em 3440x1440, 2560x1080, 1920x1080 e 1366x768; 8 delas também a 125% e em meia tela.
 - F3: `LadoALadoTest` (11), vista falhando com as proteções desligadas (rascunho trocado, arrumação perdida, conversa repetida). `tela-pc.sh ferramentas/roteiros/lado.pc.sh`, 9 ok, em 1366x860 e em 3440x1440.
+
+- F2 e F3 no Android, só para provar que nada mudou: `agentes` 29 ok; `avisos` 34 ok, em duas partes, porque o emulador passou dos 4 GB do processo dele e foi morto duas vezes. "Recusar" do segundo pedido falhou uma vez com o notebook a 30 de carga (uma mensagem empurrou a lista e o robô tocou nela) e passou nas duas seguintes. Nenhuma foto do celular mudou.
 
 ## Notas
 - `trabalhando` continua sendo só a vez da própria Rami. Os agentes vão em `agentes: {rodando, fila}` e `precisa`: juntar os dois faria a próxima mensagem ir para a fila sem motivo.
@@ -26,3 +28,4 @@ Agora: as três escritas; falta a rodada de testes do conjunto e publicar.
 - `FotosLargasTest` não compara nada: tira as fotos para alguém olhar, e só roda com `MV_LARGAS`. O Gradle ignora variável mudada com o ajudante dele ligado: `pkill -f GradleDaemon` antes de trocar os tamanhos.
 - Colar e arrastar arquivo para a conversa não existe hoje; não foi criado.
 - Dois monitores com escalas diferentes no Windows não foram testados de verdade: só as contas de `pc/Janela.kt`.
+- Variável de foto (`MV_LARGAS`, `MV_SO`) exportada no terminal vaza para o `bancada.sh`: o `rapido` foi de 109 para 341 s tirando fotos, e um roteiro rodou sem nenhum bloco e disse "0 falhas". Ponha na frente do comando, sem `export`.

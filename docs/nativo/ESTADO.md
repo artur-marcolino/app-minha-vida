@@ -29,12 +29,18 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - Pedido de aprovação tem Aprovar e Recusar no Android, no GNOME, no Windows e no navegador (`avisos/Pedidos.kt`, `sw.js`). Vale uma vez, para aquele pedido; respondido em outro lugar, sai dos aparelhos (`{fora: id}`). O computador não tem push: pergunta a `GET /api/hermes/avisos` a cada 8 s enquanto está aberto.
   - **Aprovar pelo aviso exige o celular desbloqueado** (versão 1.4.1, código 7, publicada em 25/12/2026: servidor, web, APK, Windows e o computador do dono). A regra fica em `Avisos.liberado()`, por onde todo toque passa. Bloqueado, o aviso diz "Desbloqueie o celular e toque em Aprovar de novo." e guarda os botões; quando o próprio Android pede o PIN, o app espera até 3 s ele se dar por desbloqueado (medido: até 1,5 s) e aprova. Recusar vale sempre, porque não autoriza nada. Sem PIN configurado, aprovar vale direto. No aviso da versão web, no celular, Aprovar abre a conversa. Provas: `RespostaTest`, `sw-avisos.test.mjs` e `roteiros/trancado.py` nos Androids 10, 11, 12 e 17 (`bancada.sh antigos`).
 
+- **Conversa ativa, monitor largo e conversas lado a lado** (versão 1.6.0, código 9; lista em `funcoes/nativo-lado-a-lado.md`):
+  - Conversa com agente rodando, na fila ou esperando o OK aparece ativa em todo lugar (`agentes` e `precisa` em `GET /api/hermes/conversas`). `trabalhando` continua sendo só a vez da própria Rami: escrever fica livre.
+  - No computador, `naPagina()` e `ComMargemDePagina` (`ui/Pagina.kt`) seguram texto e listas em 860 dp; a quarta coluna só abre com 560 dp para cada uma. `LocalMeioDaFolha` põe a folha em cima da conversa que a abriu. `pc/Janela.kt` guarda o lugar da janela e nunca abre num monitor que saiu.
+  - `Mesa.kt`: até seis conversas lado a lado, cada uma com o próprio `Navegador` e a própria gaveta de rascunho (`LocalLugar`). O painel ao lado das áreas é a conversa em uso da mesma mesa. Se não cabem todas (mínimo de 440 dp), viram abas em cima. Guardado em `pc.conversas`.
+  - Provas sem emulador: `ProvaPc` (a casca inteira contra o servidor de mentira), `ConversaAtivaTest`, `LarguraTest`, `LadoALadoTest`; no programa montado, `roteiros/lado.pc.sh` e `lado.ps1`. `FotosLargasTest` tira a foto de todas as telas no tamanho pedido.
+
 - **Jeito de testar** (26/12/2026): `bancada.sh mudanca` a cada mudança, o ensaio de atualização antes de publicar os apps e a bateria completa só de madrugada (`madrugada.sh`, timer `minha-vida-madrugada`). A tabela está em `FUNCOES.md`. O mapa de linhas (`mapear`) e o `antigos` saíram. O teste comparativo "Silenciar" (`docs/nativo/fluxo/silencio`) entrou só como registro: a função não existe no app.
 
 ## Falta
 
 - Tela de agentes, sem prova ainda: sem conexão, toque duplo em Aprovar com dois pedidos na lista, rascunho da correção depois de fechar o app, agente apagado, celular estreito com letra grande e aprovar pelo cartão da conversa (este só foi visto, no computador). O código trata cada um deles.
-- Windows, sem prova ainda: login com o Google de verdade, microfone, som na caixa, voz em português (a máquina do GitHub não tem; a fala foi provada em inglês, gravada em arquivo), caixas de abrir e salvar arquivo, a tela do SmartScreen, Windows 10 e telas com escala de 125% ou 150%.
+- Windows, sem prova ainda: login com o Google de verdade, microfone, som na caixa, voz em português (a máquina do GitHub não tem; a fala foi provada em inglês, gravada em arquivo), caixas de abrir e salvar arquivo, a tela do SmartScreen, Windows 10, o monitor ultrawide de verdade e dois monitores com escalas diferentes.
 - Login com a conta Google de verdade nos dois apps (só o dono faz) e uso no celular dele.
 - Backup fora do Google e da Cloudflare, se o dono quiser um terceiro lugar.
 

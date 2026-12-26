@@ -635,13 +635,14 @@ class Conversas private constructor(internal val app: App) {
             conferir(c) // a próxima da fila já começou no Hermes
         }
     }
+    /** Com várias conversas à vista: não corta a leitura de outra, nem fala por cima do microfone. */
+    private suspend fun lerNaVez(c: ConversaAberta, t: Turno) {
+        var espera = 0; while ((leitor.lendo != null || microfoneAberto) && espera++ < 600) delay(500)
+        if (visivel && c in aVista && leitor.lendo == null && !microfoneAberto) leitor.ler(t.id, t.texto)
+    }
     private suspend fun depois(c: ConversaAberta, run: Execucao) {
         val ult = c.turnos.lastOrNull { !it.dono && !outraVoz(it.com, run.com) }
-        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) {
-            // com várias à vista: não corta a leitura de outra, nem fala por cima do microfone
-            var espera = 0; while ((leitor.lendo != null || microfoneAberto) && espera++ < 600) delay(500)
-            if (visivel && c in aVista && leitor.lendo == null && !microfoneAberto) leitor.ler(ult.id, ult.texto)
-        } }
+        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) { if (NO_COMPUTADOR) escopo.launch { lerNaVez(c, ult) } else leitor.ler(ult.id, ult.texto) } }
         try {
             val m = http.api("GET", "/api/hermes/alteracoes?desde=${run.desde}")["mudancas"].lista().orEmpty().mapNotNull { it.obj() }
             if (m.isEmpty() || ult == null) return
