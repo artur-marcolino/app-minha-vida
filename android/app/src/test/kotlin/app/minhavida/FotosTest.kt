@@ -19,10 +19,12 @@ class FotosTest {
     init { TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo")) }
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun foto(nome: String, agente: Boolean) {
+    private fun foto(nome: String, agente: Boolean) = foto(nome) { Cena.montar(it, agente) }
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun foto(nome: String, cena: (Conversas) -> app.minhavida.dados.ConversaAberta) {
         val app = RuntimeEnvironment.getApplication() as App
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        semRede(app); logado(app); Cena.guardar(app); val c = Cena.montar(Conversas.de(app), agente)
+        semRede(app); logado(app); Cena.guardar(app); val c = cena(Conversas.de(app))
         tela.mainClock.autoAdvance = false
         tela.setContent { Cena.Tela(c) }
         repeat(6) { tela.mainClock.advanceTimeByFrame() }
@@ -35,6 +37,10 @@ class FotosTest {
     }
     @Test fun ramiPede() = foto("celular-rami", false)
     @Test fun agentePede() = foto("celular-agente", true)
+    @Test fun ditando() = foto("celular-ditado") { Cena.ditando(it, Cena.Fala.OUVINDO) }
+    @Test fun ditandoSemRede() = foto("celular-ditado-sem-rede") { Cena.ditando(it, Cena.Fala.SEM_REDE) }
+    @Test @Config(qualifiers = "w360dp-h740dp-420dpi") fun ditadoTerminandoNaTelaEstreita() = foto("celular-ditado-terminando") { Cena.ditando(it, Cena.Fala.TERMINANDO) }
+    @Test @Config(qualifiers = "w360dp-h740dp-420dpi") fun ditadoFalhouNaTelaEstreita() = foto("celular-ditado-falhou") { Cena.ditando(it, Cena.Fala.FALHOU) }
     @Test @Config(qualifiers = "w411dp-h891dp-night-420dpi") fun ramiPedeComOAndroidNoEscuro() = foto("celular-rami", false)
 }
 private const val CELULAR = "w411dp-h891dp-420dpi"

@@ -32,7 +32,7 @@ def por_cima():
     s = guardado('sessao'); ok('a sessão fica cifrada no aparelho', re.search(r'name="t">[\w-]{16}\.[\w-]{40,}<', s) is not None, len(s))
 @bloco
 def audio():
-    adb('shell', 'pm', 'grant', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|'); tocar('Gravar áudio'); ok('grava', espera('Cancelar', 8)); time.sleep(2); foto('03-gravando'); tocar('Concluir'); ok('o áudio entra na barra', espera('Mensagem de voz', 10)); foto('04-audio'); n = len(hermes()); tocar('Enviar mensagem'); ok('chega ao Hermes', ate(lambda: any('[[arquivo:' in r['input'] for r in hermes()[n:]), 15), hermes()[n:]); ok('e é transcrito', espera('café', 25)); foto('05-transcrito')
+    adb('shell', 'pm', 'grant', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|'); tocar('Anexar'); tocar('Gravar áudio'); ok('grava', espera('Cancelar', 8)); time.sleep(2); foto('03-gravando'); tocar('Concluir'); ok('o áudio entra na barra', espera('Mensagem de voz', 10)); foto('04-audio'); n = len(hermes()); tocar('Enviar mensagem'); ok('chega ao Hermes', ate(lambda: any('[[arquivo:' in r['input'] for r in hermes()[n:]), 15), hermes()[n:]); ok('e é transcrito', espera('café', 25)); foto('05-transcrito')
 @bloco
 def sair_da_conta():
     teste('avisos?v=1'); registrado(); ir('AJUSTES|'); tocar('Sair'); quieta(500); foto('06-sair'); emu('tocar', 'Sair'); ok('volta ao login', espera('Entrar com o Google', 15)); g = guardado(); ok('os dados saem do aparelho', 'avisos.endereco' not in g and 'eu' not in re.findall(r'name="([\w.]+)"', g), re.findall(r'name="([\w.]+)"', g)); ok('e a sessão também', 'name="t"' not in guardado('sessao')); matar(); reabrir(); ok('fechado e reaberto, continua fora', espera('Entrar com o Google', 12))

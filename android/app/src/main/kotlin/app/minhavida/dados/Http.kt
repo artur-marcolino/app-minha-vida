@@ -33,9 +33,9 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
     override suspend fun pedir(metodo: String, caminho: String, corpo: String?, cabecalhos: Map<String, String>): Resposta =
         mandar(metodo, caminho, corpo?.toRequestBody(JSON) ?: if (metodo == "GET") null else ByteArray(0).toRequestBody(), cabecalhos)
 
-    suspend fun mandar(metodo: String, caminho: String, corpo: RequestBody?, cabecalhos: Map<String, String> = emptyMap()): Resposta = withContext(Dispatchers.IO) {
+    suspend fun mandar(metodo: String, caminho: String, corpo: RequestBody?, cabecalhos: Map<String, String> = emptyMap(), com: OkHttpClient = cliente): Resposta = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url(caminho)).method(metodo, corpo).apply { cabecalhos.forEach { (k, v) -> header(k, v) } }.build()
-        val r = try { cliente.newCall(req).esperar() } catch (e: IOException) { throw SemRede(e) }
+        val r = try { com.newCall(req).esperar() } catch (e: IOException) { throw SemRede(e) }
         r.use {
             val txt = try { it.body.string() } catch (e: IOException) { throw SemRede(e) }
             Resposta(it.code, runCatching { lerJson(txt) }.getOrNull().obj())

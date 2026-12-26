@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -39,13 +40,15 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
 
 /** O pé da conversa: o que está acontecendo, a fila, os anexos, o campo e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, gravar: () -> Unit, aoCriar: (String) -> Unit) {
+@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, aoCriar: (String) -> Unit) {
     val foco = remember { FocusRequester() }
     var anexar by rememberSaveable { mutableStateOf(false) }; var modelo by rememberSaveable { mutableStateOf(false) }; var permissao by rememberSaveable { mutableStateOf(false) }; var confirmar by rememberSaveable { mutableStateOf(false) }
-    val run = c.execucao; val gravando = cs.gravador.gravandoEm === c
+    val run = c.execucao; val gravando = cs.gravador.gravandoEm === c; val d = c.ditado
     val orienta = run != null && !run.parando && run.com == c.voz && c.anexos.isEmpty() && c.texto.isNotBlank()
     val temAlgo = c.texto.isNotBlank() || c.anexos.isNotEmpty()
-    fun mandar() { if (!cs.una && c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
+    fun mandarJa() { if (!cs.una && c.permissao == Permissao.PERGUNTAR && !(orienta && cs.noMeio == "agora")) confirmar = true else cs.enviar(c, aoCriar = aoCriar) }
+    fun mandar() { c.ditado?.enviarAoTerminar(::mandarJa) ?: mandarJa() } // com a fala ainda virando texto, espera a última palavra
+    if (d?.fase == Ditado.Fase.OUVINDO) TelaAcesa()
 
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
@@ -64,7 +67,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     }
                 }
                 if (gravando) Gravando(cs) else {
-                    if (!temAlgo && run == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for ((n, t) in SUGESTOES) Etiquetinha(n) { c.escrever(t); runCatching { foco.requestFocus() } } }
+                    if (!temAlgo && run == null && d == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for ((n, t) in SUGESTOES) Etiquetinha(n) { c.escrever(t); runCatching { foco.requestFocus() } } }
                     if (orienta) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         for ((v, n) in listOf("agora" to "orientar agora", "depois" to "mandar depois")) {
                             val on = cs.noMeio == v
@@ -72,6 +75,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                         }
                     }
                     for (a in c.anexos) AnexoDaBarra(cs, c, a)
+                    d?.let { Ditando(it) }
                     CampoDaConversa(cs.una, c, foco) { if (temAlgo && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO }) mandar() }
                 }
             }
@@ -83,6 +87,17 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     Botao("Cancelar", { cs.gravador.parar(true) }, icone = Icone.x)
                     Spacer(Modifier.weight(1f))
                     Botao("Concluir", { cs.gravador.parar() }, tipo = Tipo.RAMI, icone = Icone.check)
+                } else if (d != null) {
+                    // o botão do microfone fica onde o dedo já está, e Enviar ao lado: um toque repetido nunca envia
+                    val mic: @Composable () -> Unit = { when (d.fase) {
+                        Ditado.Fase.OUVINDO -> Botao("Parar", ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Parar o ditado")
+                        Ditado.Fase.TERMINANDO -> Botao("Continuar", ditar, icone = Icone.voice, descricao = "Continuar o ditado")
+                        Ditado.Fase.FALHOU -> Botao("Tentar de novo", d::tentar, icone = Icone.sync)
+                    } }
+                    val enviar: @Composable () -> Unit = { if (temAlgo) Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = if (d.fase == Ditado.Fase.OUVINDO) Tipo.NORMAL else Tipo.RAMI, descricao = "Enviar mensagem", ligado = d.enviarNoFim == null && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO }) }
+                    Botao("Cancelar", d::cancelar, icone = Icone.x, descricao = "Cancelar o ditado")
+                    Spacer(Modifier.weight(1f))
+                    if (d.comecouVazio) { enviar(); mic() } else { mic(); enviar() }
                 } else {
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val porExtenso = cs.una && maxWidth >= 270.dp // num celular estreito, com texto escrito, sobra o cadeado
@@ -95,9 +110,9 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                         }
                     }
                     if (temAlgo) {
-                        if (c.anexos.none { it.voz }) Botao(null, gravar, icone = Icone.voice, descricao = "Gravar áudio", ligado = !c.enviando)
+                        Botao(null, ditar, icone = Icone.voice, descricao = "Ditar", ligado = !c.enviando)
                         Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
-                    } else Botao(null, gravar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Gravar áudio", ligado = !c.enviando)
+                    } else Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
                 }
             }
         }
@@ -109,6 +124,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
             ItemMenu("Fotos e vídeos", Icone.eye, { anexar = false; abrir.fotos() })
             if (!NO_COMPUTADOR) ItemMenu("Tirar foto", Icone.plus, { anexar = false; abrir.camera() })
             ItemMenu("Arquivos", Icone.disk, { anexar = false; abrir.arquivos() })
+            if (c.anexos.none { it.voz }) ItemMenu("Gravar áudio", Icone.voice, { anexar = false; gravar() })
         }
     }
     if (modelo) FolhaModelo(cs, c) { modelo = false }
@@ -129,17 +145,22 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
 }
 
 @Composable private fun CampoDaConversa(una: Boolean, c: ConversaAberta, foco: FocusRequester, enviar: () -> Unit) {
-    // o cursor vai para o fim quando o texto muda por fora (sugestão, rascunho devolvido)
+    // quando o texto muda por fora (sugestão, rascunho devolvido, ditado), o cursor vai para onde a conversa diz
     var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
-    val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.texto.length))
+    val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.cursor))
     val convite = if (c.voz == RAMI) "Fale com a Rami" else if (una) "Corrigir este agente" else "Fale com o Hermes"
     val cheia = LocalConversaCheia.current
+    // sem o teclado aberto o campo não acompanha o cursor sozinho: no ditado, a palavra nova fica sempre à vista
+    val rolagem = rememberScrollState(); var medida by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    LaunchedEffect(medida, c.ditado != null) { val m = medida; if (c.ditado != null && m != null && m.layoutInput.text.text == c.texto) rolagem.scrollTo((m.getCursorRect(c.cursor.coerceIn(0, c.texto.length)).bottom - rolagem.viewportSize).toInt().coerceAtLeast(0)) }
     if (NO_COMPUTADOR) LaunchedEffect(c) { if (cheia) { delay(80); runCatching { foco.requestFocus() } } }
     Row(Modifier.fillMaxWidth().then(if (NO_COMPUTADOR) Modifier.pointerInput(foco) { detectTapGestures { runCatching { foco.requestFocus() } } } else Modifier).padding(vertical = 10.dp)) {
         T("C:\\HUB>", Modifier.padding(end = 8.dp), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
-        BasicTextField(campo, { v = it; c.escrever(it.text) }, Modifier.weight(1f).focusRequester(foco).then(if (NO_COMPUTADOR) Modifier.enviarComEnter(enviar) else Modifier).semantics { contentDescription = convite }, textStyle = Vt.copy(color = Cor.ciano), minLines = 1, maxLines = 6,
+        Box(Modifier.weight(1f).heightIn(max = with(LocalDensity.current) { (Vt.lineHeight * 6).toDp() }).verticalScroll(rolagem)) {
+        BasicTextField(campo, { v = it; c.escrever(it.text, it.selection.end) }, Modifier.fillMaxWidth().focusRequester(foco).then(if (NO_COMPUTADOR) Modifier.enviarComEnter(enviar) else Modifier).semantics { contentDescription = convite }, textStyle = Vt.copy(color = Cor.ciano), minLines = 1, onTextLayout = { medida = it },
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), cursorBrush = SolidColor(Cor.ciano)) { dentro ->
             Box { if (campo.text.isEmpty()) T(convite, estilo = Vt, cor = Color(0xFF3F8F9A), linhas = 1); dentro() }
+        }
         }
     }
 }
@@ -161,11 +182,27 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
     }
 }
 
+@Composable private fun Ditando(d: Ditado) {
+    val ouvindo = d.fase == Ditado.Fase.OUVINDO; val fora = d.semRede; val cor = if (fora) Cor.ambar else Cor.lilas
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        if (ouvindo) { Box(Modifier.size(12.dp).background(Cor.rosa)); T(relogio(d.tempo), Modifier.clearAndSetSemantics {}, Vt.copy(shadow = brilho(Cor.rosa)), Cor.rosa) }
+        val aviso = when {
+            d.fase == Ditado.Fase.FALHOU -> "[ERRO] ${d.erro}"
+            ouvindo -> if (fora) "Sem conexão. Pode falar, escrevo quando voltar" else null
+            fora -> if (d.enviarNoFim != null) "Sem conexão. Termino e envio quando voltar" else "Sem conexão. Escrevo o resto quando voltar"
+            else -> if (d.enviarNoFim != null) "Terminando para enviar" else "Terminando de escrever"
+        }
+        if (aviso != null) T(aviso, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, Vt, if (d.fase == Ditado.Fase.FALHOU) Cor.ambar else cor)
+        else Barras(d.volume, Modifier.weight(1f).semantics { contentDescription = "Ouvindo" })
+    }
+}
+@Composable private fun Barras(volume: List<Float>, modifier: Modifier) = Box(modifier.height(32.dp).drawBehind { val p = size.width / Gravador.BARRAS; volume.forEachIndexed { i, v -> val h = maxOf(3.dp.toPx(), v * size.height); drawRect(Cor.rosa, Offset(i * p, (size.height - h) / 2), Size(p * .55f, h)) } })
+
 @Composable private fun Gravando(cs: Conversas) {
     val g = cs.gravador
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { contentDescription = "Gravando áudio" }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).background(Cor.rosa)); T(relogio(g.tempo), estilo = Vt.copy(shadow = brilho(Cor.rosa)), cor = Cor.rosa)
-        Box(Modifier.weight(1f).height(32.dp).drawBehind { val p = size.width / Gravador.BARRAS; g.volume.forEachIndexed { i, v -> val h = maxOf(3.dp.toPx(), v * size.height); drawRect(Cor.rosa, Offset(i * p, (size.height - h) / 2), Size(p * .55f, h)) } })
+        Barras(g.volume, Modifier.weight(1f))
     }
 }
 

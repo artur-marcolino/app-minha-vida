@@ -43,7 +43,7 @@ import java.time.LocalTime
 internal val Vt = Letra.terminal.copy(fontSize = 19.sp, lineHeight = 24.sp)
 internal val CorHermes = Color(0xFFDADBFF); internal val CorHermesNome = Color(0xFF8F91FF)
 
-/** arg: "" entrada, "lista" conversas, "agentes" lista de agentes, "agente:id" um deles, "nova" (envia o texto de rami.enviar), "voz" (já gravando) ou "conversa:id". */
+/** arg: "" entrada, "lista" conversas, "agentes" lista de agentes, "agente:id" um deles, "nova" (envia o texto de rami.enviar), "voz" (já ditando) ou "conversa:id". */
 @Composable fun TelaRami(arg: String) {
     val cs = Conversas.de(LocalContext.current)
     when { arg == "lista" -> TelaConversas(cs); arg == "agentes" -> TelaAgentes(cs); arg.startsWith("agente:") -> TelaAgente(cs, arg.substringAfter(':')); else -> TelaConversa(cs, arg) }
@@ -59,13 +59,14 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
     var vendo by remember { mutableStateOf<ArquivoConversa?>(null) }; var menuDe by remember { mutableStateOf<String?>(null) }
     var opcoes by rememberSaveable { mutableStateOf(false) }
     val aoCriar = { novo: String -> if (nav.atual == Rota(Area.RAMI, arg)) { if (arg.isEmpty()) nav.ir(Area.RAMI, "conversa:$novo") else nav.trocar(Area.RAMI, "conversa:$novo") } }
-    // depois de abrir por "voz", a rota vira "nova": voltar para cá não começa outra gravação
-    val microfone = pedirMicrofone(c, { if (arg == "voz" && nav.atual == Rota(Area.RAMI, "voz")) nav.trocar(Area.RAMI, "nova") }) { cs.gravador.comecar(c) }
+    // depois de abrir por "voz", a rota vira "nova": voltar para cá não começa outro ditado
+    val microfone = pedirMicrofone(c, { if (arg == "voz" && nav.atual == Rota(Area.RAMI, "voz")) nav.trocar(Area.RAMI, "nova") }) { cs.ditar(c) }
+    val gravar = pedirMicrofone(c, {}) { c.ditado?.parar(); cs.gravador.comecar(c) }
 
     DisposableEffect(c) {
         cs.naTela = c
         if (arg.isNotEmpty()) cs.lembrarAberta(id.ifEmpty { null })
-        onDispose { if (cs.naTela === c) { cs.naTela = null; cs.leitor.parar(); cs.tocador.parar() } }
+        onDispose { c.ditado?.parar(); if (cs.naTela === c) { cs.naTela = null; cs.leitor.parar(); cs.tocador.parar() } }
     }
     LaunchedEffect(c, vida) {
         vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -100,7 +101,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
                     if (arg.isEmpty()) Entrada(cs)
                 }
             }
-            Escrita(cs, c, microfone, aoCriar)
+            Escrita(cs, c, microfone, gravar, aoCriar)
         }
     }
     vendo?.let { VerArquivo(cs, it) { vendo = null } }
@@ -111,10 +112,10 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
 internal fun perguntaDe(c: ConversaAberta, t: Turno): String { if (t.noticia) return ""; val i = c.turnos.indexOfFirst { it.id == t.id }; return if (i <= 0) "" else c.turnos.take(i).lastOrNull { it.dono }?.let { semMarcadores(it.texto) } ?: "" }
 internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("conversa", t))
 
-/** Pede o microfone só na hora de gravar. depois roda com ou sem permissão. */
+/** Pede o microfone só na hora de usar. depois roda com ou sem permissão. */
 @Composable private fun pedirMicrofone(c: ConversaAberta, depois: () -> Unit, gravar: () -> Unit): () -> Unit {
     val ctx = LocalContext.current
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) gravar() else c.recado = Recado("Permita o uso do microfone para gravar."); depois() }
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) gravar() else c.recado = Recado("Sem permissão para usar o microfone." + if (NO_COMPUTADOR) "" else " Libere em Configurações, Apps, Minha Vida, Permissões."); depois() }
     return { if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { gravar(); depois() } else pedir.launch(Manifest.permission.RECORD_AUDIO) }
 }
 

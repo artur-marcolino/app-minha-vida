@@ -1,0 +1,20 @@
+[Unit]
+Description=Ditado do Minha Vida: transforma a fala em texto. Sai sozinho depois de 5 minutos sem uso e devolve a memória
+Requires=minha-vida-ditado.socket
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/servidor/ditado/venv/bin/python -I %h/servidor/minha-vida/atual/servidor/ditado/motor.py
+# Quem está falando não pode esperar uma compilação: passa na frente no processador. Se inchar, cai só ele.
+CPUWeight=1000
+MemoryMax=2500M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+# Só fala com o servidor do app, nesta máquina: o som não tem por onde sair
+IPAddressDeny=any
+IPAddressAllow=localhost

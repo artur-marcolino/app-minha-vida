@@ -80,6 +80,7 @@ fun caixa() = DialogProperties(dismissOnBackPress = false)
 @Composable fun FecharComEsc(fechar: () -> Unit) { BackHandler(true, fechar); DisposableEffect(Unit) { caixasAbertas++; onDispose { caixasAbertas-- } } }
 var caixasAbertas = 0; private set
 @Composable fun BarrasEscuras() {}
+@Composable fun TelaAcesa() {}
 
 /** No computador a conversa segue ao vivo mesmo com a janela minimizada. */
 fun aoEntrarESair(app: App, entrou: () -> Unit, saiu: () -> Unit) {}

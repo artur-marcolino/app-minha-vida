@@ -26,8 +26,8 @@ def anexar():
     tocar('Fale com a Rami'); escrever('veja o anexo'); tocar('Enviar mensagem'); ok('o Hermes recebe com o anexo', ate(lambda: any('veja o anexo' in str(r['input']).lower() and '[[arquivo:' in r['input'] for r in hermes()), 12), hermes()[-1:]); fechar_teclado(); adb('shell', 'rm /sdcard/Download/prova-anexo.txt')
 @bloco
 def microfone():
-    adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|'); tocar('Gravar áudio'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); foto('07-permissao'); tocar('While using the app'); ate(aberto, 5); quieta(500)
-    tem('Gravar áudio') and tocar('Gravar áudio'); ok('grava', espera('Cancelar', 8)); foto('08-gravando'); tocar('Cancelar'); ok('cancelar volta ao campo', espera('Gravar áudio', 8))
+    adb('shell', 'pm', 'revoke', PACOTE, 'android.permission.RECORD_AUDIO'); reabrir(); ir('RAMI|'); tocar('Ditar'); ok('pede a permissão', ate(lambda: 'permission' in foco().lower(), 10), foco()); foto('07-permissao'); tocar('While using the app'); ate(aberto, 5); quieta(500)
+    tem('Ditar') and tocar('Ditar'); ok('ouve', espera('Cancelar', 8)); foto('08-gravando'); tocar('Cancelar'); ok('cancelar volta ao campo', espera('Ditar', 8))
 def deitado(): return re.search(r'mCurrentRotation=(ROTATION_90|1)|mRotation=1\b|mDisplayRotation=ROTATION_90', adb('shell', 'dumpsys', 'window', 'displays'))
 @bloco
 def girar_e_sair_da_memoria():

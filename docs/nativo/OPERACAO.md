@@ -16,6 +16,7 @@ app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
 | Programa em uso | `~/servidor/minha-vida/atual` → `versoes/<commit>` |
 | Banco e anexos | `~/servidor/minha-vida/dados` |
 | Segredos | `~/servidor/minha-vida/ambiente.env` (600, nunca imprimir) |
+| Ditado (Python, modelo) | `~/servidor/ditado`; refaz com `servidor/ditado/preparar.sh` |
 | Node do serviço | `~/servidor/node` (separado do Node do Hermes, que muda de pasta) |
 | Chave que assina o app | `~/servidor/minha-vida/chave/` e `android/assinatura.properties`. **Sem ela não dá para atualizar o app instalado.** |
 | Cópias diárias (4h) | `~/backups/app-banco-*.sqlite` e `~/backups/app-arquivos/` |
@@ -33,6 +34,18 @@ app do PC e navegador ─┴─ https://minha-vida.minha-vida-app.workers.dev
 - Voltar o app: o Android não instala versão menor por cima. Publique o código anterior com `versionCode` maior.
 - Compilar e testar o app: `ferramentas/bancada.sh`.
 - Publicar a porta de entrada: `npx wrangler deploy -c porta/wrangler.jsonc`.
+
+## Ditado (fala vira texto)
+
+```
+microfone → app (dados/Ditado.kt, regras em nucleo/Ditado.kt) → POST /api/ditado/<sessão> (login, src/ditado.js) → 127.0.0.1:8798 (servidor/ditado/motor.py, Parakeet)
+```
+
+- O som vai aos pedaços, só até o notebook, e fica só na memória. Nada vai para o banco, os anexos, o registro ou outra empresa.
+- `minha-vida-ditado.socket` fica aberto e quase não gasta memória. O primeiro pedido carrega o modelo (1,5 a 4 s, cerca de 1 GB); 5 minutos sem uso, o programa sai. `servidor/instalar.sh` instala os dois.
+- Estado: `systemctl --user status minha-vida-ditado.socket minha-vida-ditado`, `curl 127.0.0.1:8798/saude` (isso liga o programa, não o modelo).
+- Palavras que ele sempre entende errado: `servidor/ditado/palavras.json` (escrito → certo). Vale na próxima vez que o programa ligar.
+- Testes: `tools/test/ditado*` (rota e motor), `DitadoTest` no núcleo (texto e fila) e no computador (do botão ao texto), `ferramentas/roteiros/ditado.py` (emulador, com um reconhecedor de mentira; `MV_DITADO=<porta>` usa o de verdade).
 
 ## Uma Rami só (RAMI_UNA)
 

@@ -58,6 +58,22 @@ const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 
+// O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
+const FALA = 'um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis dezessete dezoito dezenove vinte'.split(' ');
+const ditado = { sessoes: new Map(), firmadas: 0, falhar: 0, pedidos: 0, som: 0, apagadas: 0 };
+if (process.env.MV_DITADO) app.env.DITADO = (c, o) => real(`http://127.0.0.1:${process.env.MV_DITADO}${c}`, o);
+else app.env.DITADO = async (caminho, o) => {
+  const u = new URL(caminho, 'http://x'), id = u.pathname.slice(3);
+  if (o.method === 'DELETE') { ditado.apagadas++; ditado.sessoes.delete(id); return Response.json({ ok: true }); }
+  ditado.pedidos++; if (ditado.falhar > 0) { ditado.falhar--; return new Response('fora', { status: 500 }); }
+  const de = Number(u.searchParams.get('de')), n = o.body.byteLength / 2, s = ditado.sessoes.get(id) || (de === 0 && { desde: ditado.firmadas, tem: 0 });
+  if (!s || de > s.tem) return Response.json({ erro: 'perdida' }, { status: 409 });
+  ditado.som += Math.max(0, de + n - s.tem); s.tem = Math.max(s.tem, de + n); ditado.sessoes.set(id, s); await new Promise(r => setTimeout(r, 120));
+  const p = Array.from({ length: Math.floor(s.tem / 8000) }, (_, i) => FALA[(s.desde + i) % FALA.length]), fim = u.searchParams.get('fim') === '1', f = fim ? p.length : p.length - p.length % 4; ditado.firmadas = fim ? 0 : s.desde + f;
+  const firmes = []; for (let i = 0; i < f; i += 4) firmes.push(p.slice(i, Math.min(f, i + 4)).join(' '));
+  return Response.json({ tem: s.tem, base: fim ? s.tem : f * 8000, firmes, parcial: p.slice(f).join(' ') });
+};
+
 function semear() {
   for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 1)");
@@ -91,6 +107,11 @@ app.servidor.on('request', async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
     else if (u.pathname === '/teste/decisoes') { r.writeHead(200, { 'content-type': 'text/plain' }); return r.end(hermesFalso.decisoes.join(' ')); } // aprovações que chegaram ao Hermes de mentira, na ordem
+    else if (u.pathname === '/teste/ditado') { // ?falhar=N recusa os próximos N; ?esquecer=1 como se tivesse reiniciado; ?zerar=1. Devolve o que ouviu
+      if (u.searchParams.get('falhar')) ditado.falhar = Number(u.searchParams.get('falhar')); if (u.searchParams.get('esquecer')) ditado.sessoes.clear();
+      if (u.searchParams.get('zerar')) { ditado.sessoes.clear(); Object.assign(ditado, { firmadas: 0, falhar: 0, pedidos: 0, som: 0, apagadas: 0 }); }
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...ditado, sessoes: ditado.sessoes.size }));
+    }
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;

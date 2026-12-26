@@ -61,6 +61,9 @@ fun caixa() = DialogProperties()
     SideEffect { janela?.let { it.setDimAmount(0f); it.setWindowAnimations(0); WindowCompat.getInsetsController(it, v).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } } }
 }
 
+/** Enquanto ele dita, a tela não apaga: apagada, o Android fecha o microfone. */
+@Composable fun TelaAcesa() { val v = LocalView.current; androidx.compose.runtime.DisposableEffect(v) { v.keepScreenOn = true; onDispose { v.keepScreenOn = false } } }
+
 /** O app saiu da tela ou voltou para ela. Quem chama já está com o app aberto. */
 fun aoEntrarESair(app: App, entrou: () -> Unit, saiu: () -> Unit) {
     var telas = 1

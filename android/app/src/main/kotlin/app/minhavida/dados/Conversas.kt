@@ -58,6 +58,9 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     var trabalhos by mutableStateOf<Map<String, JsonObject>>(emptyMap())
     var anexos by mutableStateOf<List<Anexo>>(emptyList())
     var texto by mutableStateOf(cs.mv.prefs.getString("rascunho.conversa.$id", "") ?: ""); private set
+    /** Onde está o cursor na caixa: é ali que o ditado entra. */
+    var cursor = texto.length
+    var ditado by mutableStateOf<Ditado?>(null)
     var enviando by mutableStateOf(false)
     /** Sobe a cada envio: enviando pode ligar e desligar dentro do mesmo quadro, sem a tela perceber. */
     var envios by mutableIntStateOf(0)
@@ -74,7 +77,7 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     /** Hora da última mensagem que esta tela já leu do servidor. */
     internal var novidade = 0L
 
-    fun escrever(t: String) { if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$id") else putString("rascunho.conversa.$id", t) } }
+    fun escrever(t: String, ate: Int = t.length) { cursor = ate.coerceIn(0, t.length); if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$id") else putString("rascunho.conversa.$id", t) } }
     fun falarCom(v: String, guardar: Boolean = true) { com = v; if (guardar) cs.mv.prefs.edit { putString("conversa.com.$id", v) } }
     fun esquecerVoz() { com = null; cs.mv.prefs.edit { remove("conversa.com.$id") } }
     /** Quem responde a próxima mensagem. Trabalho aberto pelo cartão é sempre do Hermes. */
@@ -115,15 +118,15 @@ class Conversas private constructor(internal val app: App) {
         escopo.launch { mv.logado.collect { if (!it) esquecer() } }
     }
     private fun voltou() { visivel = true; for (c in abertas.values) c.execucao?.let { acompanhar(c, it, true); if (it.com == RAMI && !una && !it.interno && it.blocos.isEmpty()) prazoDaRami(c, it, 5000) } }
-    private fun saiu() { visivel = false; gravador.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
+    private fun saiu() { visivel = false; gravador.parar(); for (c in abertas.values) c.ditado?.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
     private fun esquecer() {
-        gravador.parar(); leitor.parar(); tocador.parar()
+        gravador.parar(); leitor.parar(); tocador.parar(); for (c in abertas.values) c.ditado?.soltar()
         if (!prefs.contains("eu")) anexador.limpar() // saiu da conta; sessão vencida guarda o que esperava na barra
         for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; naTela = null; pref = null; opcoes = null
     }
 
     fun aberta(id: String): ConversaAberta = abertas.getOrPut(id) {
-        if (abertas.size > 12) abertas.entries.firstOrNull { (k, c) -> k.isNotEmpty() && c.execucao == null && c !== naTela && c.anexos.isEmpty() }?.let { abertas.remove(it.key) }
+        if (abertas.size > 12) abertas.entries.firstOrNull { (k, c) -> k.isNotEmpty() && c.execucao == null && c !== naTela && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
         ConversaAberta(id, this).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(id) }
     }
 
@@ -150,7 +153,7 @@ class Conversas private constructor(internal val app: App) {
     }
     suspend fun apagar(id: String) {
         http.api("DELETE", "/api/hermes/conversas/$id")
-        abertas.remove(id)?.let { fechar(it); it.escrever(""); anexador.esquecer(id) }
+        abertas.remove(id)?.let { it.ditado?.soltar(); fechar(it); it.escrever(""); anexador.esquecer(id) }
         prefs.edit { remove("rascunho.conversa.$id"); remove("conversa.com.$id"); if (prefs.getString("conversa.aberta", null) == id) remove("conversa.aberta") }
         lista = lista?.filter { it.id != id }
     }
@@ -304,6 +307,16 @@ class Conversas private constructor(internal val app: App) {
         val ids = arquivosDo(texto); c.anexos = c.anexos.filter { it.id !in ids }; anexador.guardar(c)
     }
 
+    /* ---------- ditado ---------- */
+    /** O botão do microfone: começa, para, ou continua o que ainda não terminou. Um microfone por vez. */
+    fun ditar(c: ConversaAberta) {
+        val d = c.ditado
+        if (d?.fase == Ditado.Fase.OUVINDO) { d.parar(); return }
+        if (c.enviando) return
+        gravador.parar(); leitor.parar(); tocador.parar(); for (x in abertas.values) x.ditado?.parar()
+        if (d != null) d.continuar() else Ditado(this, c).comecar()
+    }
+
     /* ---------- enviar ---------- */
     /** Cria a conversa no servidor e leva para ela o rascunho, os anexos e as escolhas. */
     suspend fun criar(): ConversaAberta {
@@ -334,7 +347,7 @@ class Conversas private constructor(internal val app: App) {
     /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho. */
     fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, aoCriar: (String) -> Unit = {}) {
         if (conversa.enviando) return // toque duplo
-        leitor.parar()
+        leitor.parar(); if (repetir == null) conversa.ditado?.soltar()
         val bruto = repetir?.let(::semMarcadores) ?: conversa.texto; val texto = bruto.trim()
         if (texto.length > 100_000) { conversa.recado = Recado("A mensagem ultrapassa 100 mil caracteres."); return }
         val anexos = if (repetir == null) conversa.anexos else emptyList()

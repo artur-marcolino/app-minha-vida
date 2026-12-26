@@ -40,5 +40,15 @@ object Cena {
             execucao = Execucao("run_foto0002", RAMI, futuro, "Apaga", false, false, false).also { it.blocos = b }; viva = Turno("viva", "hermes", RAMI, "Vou olhar a pasta antes de apagar.", blocos = b, em = futuro, viva = true)
         }
     }
+    enum class Fala { OUVINDO, SEM_REDE, TERMINANDO, FALHOU }
+    /** Ele ditando nesta conversa, em cada estado (dados/Ditado.kt). */
+    fun ditando(cs: Conversas, f: Fala): ConversaAberta = cs.aberta("cena-ditado").apply {
+        titulo = "Pasta de rascunhos"; carregada = true; turnos = turnos(); escrever("")
+        ditado = Ditado(cs, this).also { d ->
+            d.tempo = 83_000; d.volume = List(Gravador.BARRAS) { (it * 7 % 10) / 12f }; d.semRede = f == Fala.SEM_REDE
+            when (f) { Fala.TERMINANDO -> d.fase = Ditado.Fase.TERMINANDO; Fala.FALHOU -> { d.fase = Ditado.Fase.FALHOU; d.erro = "O reconhecimento de voz não respondeu. O que falta não virou texto." }; else -> {} }
+        }
+        escrever("Agora vamos implementar uma coisa. Quero ver o quanto vai demorar já para testar. Quero que nossa ferramenta de áudio funcione igual à do Claude: eu vou falando e já na hora ele vai transcrevendo, e vira um texto ali na caixinha de texto, e eu só envio ele. Não preciso mandar o áudio, ele transcreve e aí você vê")
+    }
     @Composable fun Tela(c: ConversaAberta) = Kobo { CompositionLocalProvider(LocalNav provides remember { Navegador(listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:${c.id}"))) }) { Box(Modifier.fillMaxSize().pontilhado()) { TelaRami("conversa:${c.id}") } } }
 }

@@ -16,10 +16,11 @@ import kotlin.test.*
 /** As mesmas fotos em tamanho de computador, com a coluna dos agentes ao lado (docs/nativo/FOTOS.md). Só no notebook: a letra sai um pouco diferente em cada sistema. */
 @OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
 class FotosTest {
-    private fun foto(nome: String, agente: Boolean) {
+    private fun foto(nome: String, agente: Boolean) = foto(nome) { Cena.montar(it, agente) }
+    private fun foto(nome: String, cena: (Conversas) -> app.minhavida.dados.ConversaAberta) {
         assumeTrue(!Sistema.WINDOWS && System.getenv("CI") == null, "só no notebook")
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
-        val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = Cena.montar(cs, agente)
+        val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = cena(cs)
         runDesktopComposeUiTest(1274, 770) {
             mainClock.autoAdvance = false
             setContent { CompositionLocalProvider(LocalContext provides app) { Cena.Tela(c) } }
@@ -30,6 +31,7 @@ class FotosTest {
     }
     @Test fun `a Rami pede, no computador`() = foto("pc-rami", false)
     @Test fun `um agente pede, no computador`() = foto("pc-agente", true)
+    @Test fun `ditando, no computador`() = foto("pc-ditado") { Cena.ditando(it, Cena.Fala.OUVINDO) }
 
     private companion object {
                 const val DIA = 86_400_000L; val agora = System.currentTimeMillis()

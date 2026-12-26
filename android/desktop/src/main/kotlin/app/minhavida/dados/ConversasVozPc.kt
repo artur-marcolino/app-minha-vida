@@ -60,6 +60,23 @@ class Gravador(private val cs: Conversas) {
     }
 }
 
+/** O microfone aberto para o ditado (dados/Ditado.kt). */
+class Microfone(@Suppress("UNUSED_PARAMETER") app: app.minhavida.App) : Escuta {
+    @Volatile private var aberto = false; private var fio: Thread? = null
+    override fun abrir(ouvir: (ByteArray, Int) -> Unit, perdeu: () -> Unit): String? {
+        val f = AudioFormat(16_000f, 16, 1, true, false)
+        val l = try { (AudioSystem.getLine(DataLine.Info(TargetDataLine::class.java, f)) as TargetDataLine).apply { open(f, 32_000); start() } }
+        catch (e: Exception) { return "Não encontrei um microfone neste computador." + if (Sistema.WINDOWS) " Se ele existe, libere em Configurações, Privacidade, Microfone." else "" }
+        aberto = true
+        fio = kotlin.concurrent.thread(name = "microfone") {
+            val b = ByteArray(3200); var sobra = 3 // depois do clique em parar, mais 0,3 s: é onde mora a última sílaba
+            try { while (aberto || sobra-- > 0) { val n = l.read(b, 0, b.size); if (n <= 0) { if (aberto) perdeu(); break }; ouvir(b, n) } } finally { runCatching { l.stop(); l.close() } }
+        }
+        return null
+    }
+    override fun fechar(depois: () -> Unit) { aberto = false; kotlin.concurrent.thread { fio?.join(1500); depois() } }
+}
+
 /** Toca um áudio por vez. O sistema abre os formatos (m4a do celular, webm do navegador); o Java toca. */
 class Tocador(private val cs: Conversas) {
     var tocando by mutableStateOf<String?>(null); private set

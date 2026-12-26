@@ -1,0 +1,8 @@
+[Unit]
+Description=Porta do ditado do Minha Vida (127.0.0.1:8798): liga o reconhecedor no primeiro pedido
+
+[Socket]
+ListenStream=127.0.0.1:8798
+
+[Install]
+WantedBy=sockets.target

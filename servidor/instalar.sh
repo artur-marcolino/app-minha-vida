@@ -19,12 +19,17 @@ if [ ! -d "$destino" ]; then
   (cd "$t" && npm ci --omit=dev --ignore-scripts --silent)
   mv "$t" "$destino"
 fi
+ditado() { # o reconhecedor de voz: a porta dele fica aberta e o modelo só carrega quando alguém dita. Falhar aqui não derruba o app
+  [ -f servidor/ditado/motor.py ] || return 0
+  servidor/ditado/preparar.sh && cp servidor/ditado/minha-vida-ditado.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-ditado.socket && systemctl --user stop minha-vida-ditado.service && systemctl --user start minha-vida-ditado.socket \
+    && curl -fsS -m 15 http://127.0.0.1:8798/saude >/dev/null && echo "ditado: no ar" || echo "ATENÇÃO: o ditado não subiu (journalctl --user -u minha-vida-ditado)"
+}
 anterior=$(readlink "$CASA/atual" 2>/dev/null || true)
 ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"

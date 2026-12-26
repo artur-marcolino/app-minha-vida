@@ -2,7 +2,9 @@ package app.minhavida.dados
 
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.SystemClock
@@ -49,6 +51,33 @@ class Gravador(private val cs: Conversas) {
         cs.anexador.por(c, Anexo(novoId(), "Áudio ${horaAgora().replace(':', 'h')}.m4a", "audio/mp4", f.length(), f, voz = true, dur = dur))
     }
     companion object { const val BARRAS = 24; private const val MAX_MS = 300_000 }
+}
+
+/** O microfone aberto para o ditado (dados/Ditado.kt). */
+class Microfone(private val app: app.minhavida.App) : Escuta {
+    @Volatile private var aberto = false; private var fio: Thread? = null
+    private val som = app.getSystemService(AudioManager::class.java); private var foco: AudioFocusRequest? = null
+
+    @android.annotation.SuppressLint("MissingPermission") // quem chama já pediu
+    override fun abrir(ouvir: (ByteArray, Int) -> Unit, perdeu: () -> Unit): String? {
+        val min = AudioRecord.getMinBufferSize(HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (min <= 0 || !app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)) return "Este aparelho não tem microfone."
+        val r = try { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, HZ * 2)) } catch (_: Exception) { return "Não consegui abrir o microfone." }
+        if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return "Não consegui abrir o microfone." }
+        runCatching { r.startRecording() }
+        if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); return "O microfone está ocupado. Feche a ligação ou o outro app e tente de novo." }
+        // a música para enquanto ele fala; uma ligação toma o som e encerra o ditado, sem perder o que foi dito
+        foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) perdeu() }.build().also { som.requestAudioFocus(it) }
+        aberto = true
+        fio = kotlin.concurrent.thread(name = "microfone") {
+            val b = ByteArray(HZ / 5); var sobra = 3 // depois do toque em parar, mais 0,3 s: é onde mora a última sílaba
+            try { while (aberto || sobra-- > 0) { val n = r.read(b, 0, b.size); if (n < 0) { if (aberto) perdeu(); break }; if (n > 0) ouvir(b, n) } } finally { runCatching { r.stop() }; r.release() }
+        }
+        return null
+    }
+    override fun fechar(depois: () -> Unit) { aberto = false; foco?.let { som.abandonAudioFocusRequest(it) }; kotlin.concurrent.thread { fio?.join(1500); depois() } }
+    private companion object { const val HZ = 16_000 }
 }
 
 /** Toca um áudio por vez: o que está na barra, antes de mandar, ou o de uma mensagem. */

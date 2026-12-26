@@ -45,6 +45,8 @@ jobs:
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
         run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
+      - uses: actions/upload-artifact@v7 # o instalador que passou aqui é o que vai para o dono (publicar-windows.sh)
+        with: { name: instalador, path: 'saida/*.msi', retention-days: 3 }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }
