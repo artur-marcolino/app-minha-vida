@@ -34,5 +34,5 @@ def conversa_ativa():
     # a Rami já respondeu e só os agentes trabalham: a conversa aparece ativa na entrada, na lista e dentro dela, e apaga sozinha quando eles acabam
     ok('entrada: agentes trabalhando', espera('agentes trabalhando', 20)); tocar('Conversas'); ok('lista: agentes trabalhando', espera('CONVERSAS.DIR') and espera('agentes trabalhando', 8)); foto('04-lista-de-conversas')
     tocar('Ideias para Finanças'); ok('dentro: agentes trabalhando', espera('Ver os agentes', 10)); ok('sem parecer que a Rami responde', not tem('Parar resposta')); foto('05-dentro'); mandar('oi'); ok('escrever continua livre', ate(lambda: any(r['input'].startswith('oi') for r in hermes()), 8), hermes()[-1:])
-    teste('parar'); ok('dentro: apaga com a tela parada', ate(lambda: not tem('Ver os agentes') and not tem('Ver o agente'), 25)); voltar(); ok('lista: apaga', espera('CONVERSAS.DIR') and ate(lambda: not tem('trabalhando'), 25)); foto('06-apagou'); voltar()
+    teste('parar'); ok('dentro: apaga com a tela parada', ate(lambda: not tem('Ver os agentes') and not tem('Ver o agente'), 25)); fechar_teclado(); voltar(); ok('lista: apaga', espera('CONVERSAS.DIR') and ate(lambda: not tem('trabalhando'), 25)); foto('06-apagou'); voltar()
 fim()
