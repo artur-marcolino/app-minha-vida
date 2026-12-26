@@ -3,7 +3,11 @@ package app.minhavida.ui.telas
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -13,14 +17,13 @@ import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Todas as conversas, por dia. */
 @Composable internal fun TelaConversas(cs: Conversas) {
     val nav = LocalNav.current; val h = hojeAgora(); val vida = LocalLifecycleOwner.current; val e = rememberCoroutineScope()
     var busca by rememberSaveable { mutableStateOf("") }; var menu by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(vida) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { cs.carregarLista(); delay(if (cs.erroLista.isEmpty() && cs.lista?.any { it.trabalhando } == true) 5000 else 30_000) } } }
+    LaunchedEffect(vida) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { cs.vigiarLista() } }
     val l = cs.lista; val grupos = remember(l, busca, h) { agruparConversas(l.orEmpty(), busca, h) }
     Tela(Area.RAMI, "RAMI.SYS · conversas", true, Faixa.RAMI, aoCriar = { nav.ir(Area.RAMI, "nova") }, criarDescricao = "Nova conversa") {
         item("janela") {
@@ -34,8 +37,14 @@ import kotlinx.coroutines.launch
                     else -> for ((nome, itens) in grupos) Column {
                         Secao(nome)
                         for (x in itens) Linha(onClick = { nav.ir(Area.RAMI, "conversa:${x.id}") }, aoSegurar = { menu = x.id }) {
-                            T(x.titulo, Modifier.weight(1f), linhas = 1)
-                            if (x.trabalhando) Etiqueta("trabalhando", fundo = Cor.azul) else T(quandoConversa(x.quando, h), estilo = Letra.miudo, cor = Cor.apagado, linhas = 1)
+                            // celular estreito ou letra grande: a marca vai para baixo do nome, em vez de espremê-lo
+                            BoxWithConstraints(Modifier.weight(1f)) {
+                                val embaixo = x.ativa && maxWidth / LocalDensity.current.fontScale < 250.dp
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) { T(x.titulo, linhas = 1); if (embaixo) MarcaDaConversa(x) }
+                                    if (!embaixo) { if (x.ativa) MarcaDaConversa(x) else T(quandoConversa(x.quando, h), estilo = Letra.miudo, cor = Cor.apagado, linhas = 1) }
+                                }
+                            }
                             BotaoIcone(Icone.dots, "Opções de ${x.titulo}", { menu = x.id })
                         }
                     }
@@ -44,6 +53,19 @@ import kotlinx.coroutines.launch
         }
     }
     menu?.let { m -> l?.find { it.id == m }?.let { x -> MudarConversa(cs, x.id, x.titulo, { menu = null }) { menu = null } } }
+}
+
+private fun corDoEstado(e: EstadoDaConversa) = when (e) { EstadoDaConversa.PRECISA -> Cor.ambar; EstadoDaConversa.RAMI -> Cor.rosa; EstadoDaConversa.AGENTE -> Cor.azul; else -> Cor.lilasClaro }
+private fun Conversa.marca() = when (estado) { EstadoDaConversa.PRECISA -> "precisa de você"; EstadoDaConversa.RAMI -> "pensando"; EstadoDaConversa.AGENTE -> "trabalhando"; EstadoDaConversa.FILA -> "na fila"; EstadoDaConversa.PARADA -> "" }
+/** Rosa, a Rami; azul com o raio dos agentes, um agente; âmbar, alguém espera o dono. */
+@Composable internal fun MarcaDaConversa(x: Conversa) = Row(Modifier.clearAndSetSemantics { contentDescription = x.frase }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+    if (x.estado == EstadoDaConversa.AGENTE || x.estado == EstadoDaConversa.FILA) Pixel(Icone.bolt, 12.dp, Cor.azul)
+    Etiqueta(x.marca(), fundo = corDoEstado(x.estado))
+}
+/** A mesma marca na tela preta da entrada. */
+@Composable internal fun MarcaNoTerminal(x: Conversa) = Row(Modifier.clearAndSetSemantics { contentDescription = x.frase }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+    val cor = if (x.estado == EstadoDaConversa.AGENTE || x.estado == EstadoDaConversa.FILA) Cor.azulClaro.also { Pixel(Icone.bolt, 12.dp, it) } else corDoEstado(x.estado)
+    T(x.marca(), estilo = Vt, cor = cor, linhas = 1)
 }
 
 /** Renomear e apagar. */

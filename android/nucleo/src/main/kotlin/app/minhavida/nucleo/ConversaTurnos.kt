@@ -169,8 +169,26 @@ fun pedacosDeFala(t: String): List<String> {
 }
 
 /* ---------- lista de conversas ---------- */
-data class Conversa(val id: String, val titulo: String, val quando: Long, val trabalhando: Boolean = false, val pai: String? = null)
-fun conversaDe(o: JsonObject) = Conversa(o.txt("id"), o.txt("titulo").ifEmpty { "Nova conversa" }, o.longo("atualizada").takeIf { it != 0L } ?: o.longo("criada"), o.sim("trabalhando"), o.txt("pai").ifEmpty { null })
+/** O que acontece numa conversa agora. PRECISA = a Rami ou um agente espera o OK do dono; FILA = só há agente esperando vaga. */
+enum class EstadoDaConversa { PARADA, FILA, AGENTE, RAMI, PRECISA }
+/** trabalhando é a vez da própria Rami: só ela põe a próxima mensagem na fila. Com agente andando (agentes) ou esperando vaga (naFila), escrever continua livre. */
+data class Conversa(val id: String, val titulo: String, val quando: Long, val trabalhando: Boolean = false, val pai: String? = null, val agentes: Int = 0, val naFila: Int = 0, val precisa: Boolean = false) {
+    val estado get() = when { precisa -> EstadoDaConversa.PRECISA; trabalhando -> EstadoDaConversa.RAMI; agentes > 0 -> EstadoDaConversa.AGENTE; naFila > 0 -> EstadoDaConversa.FILA; else -> EstadoDaConversa.PARADA }
+    val ativa get() = estado != EstadoDaConversa.PARADA
+    val frase get() = when (estado) { EstadoDaConversa.PRECISA -> "precisa de você"; EstadoDaConversa.RAMI -> "Rami pensando"; EstadoDaConversa.AGENTE -> agentesTrabalhando(agentes); EstadoDaConversa.FILA -> agentesNaFila(naFila); EstadoDaConversa.PARADA -> "" }
+}
+fun agentesTrabalhando(n: Int) = "$n ${plural(n, "agente")} trabalhando"
+fun agentesNaFila(n: Int) = "$n ${plural(n, "agente")} na fila"
+fun conversaDe(o: JsonObject) = o["agentes"].obj().let { a -> Conversa(o.txt("id"), o.txt("titulo").ifEmpty { "Nova conversa" }, o.longo("atualizada").takeIf { it != 0L } ?: o.longo("criada"), o.sim("trabalhando"), o.txt("pai").ifEmpty { null }, a?.longo("rodando")?.toInt() ?: 0, a?.longo("fila")?.toInt() ?: 0, o.sim("precisa")) }
+/** As três últimas e, depois delas, as que ainda têm alguém trabalhando: a que ficou para trás não pode parecer parada. */
+fun recentesDaEntrada(l: List<Conversa>): List<Conversa> = l.take(3) + l.drop(3).filter { it.ativa }.sortedByDescending { it.estado }.take(3)
+/** Na barra do computador, em qualquer área. conversa vazia = são várias: abre a lista. */
+data class ResumoDasAtivas(val texto: String, val estado: EstadoDaConversa, val conversa: String)
+fun resumoDasAtivas(l: List<Conversa>, aVista: Set<String>): ResumoDasAtivas? {
+    val a = l.filter { it.ativa && it.id !in aVista }.ifEmpty { return null }; val p = a.filter { it.precisa }
+    val uma = (if (p.isEmpty()) a else p).singleOrNull()
+    return if (uma != null) ResumoDasAtivas(uma.frase, uma.estado, uma.id) else if (p.isNotEmpty()) ResumoDasAtivas("${p.size} conversas precisam de você", EstadoDaConversa.PRECISA, "") else ResumoDasAtivas("${a.size} conversas trabalhando", a.maxOf { it.estado }, "")
+}
 fun agruparConversas(l: List<Conversa>, busca: String, hoje: java.time.LocalDate): List<Pair<String, List<Conversa>>> {
     val q = norm(busca).trim()
     return l.filter { q.isEmpty() || norm(it.titulo).contains(q) }.groupBy { -diasAte(diaDe(it.quando), hoje) }.entries

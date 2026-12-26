@@ -150,6 +150,37 @@ test('pedido de um agente aparece na conversa de origem, legível, e o dono resp
   assert.equal(c.DB.raw.prepare('SELECT pedido FROM hermes_runs WHERE run_id = ?').get(run).pedido, null);
 });
 
+/** Como a lista mostra a conversa: a Rami, os agentes e se precisa dele. */
+const naLista = async (c, id = 'conversa1') => { const x = (await c.dono('GET', '/api/hermes/conversas')).conversas.find(x => x.id === id); return [x.trabalhando, x.agentes || null, !!x.precisa]; };
+
+test('conversa com agente trabalhando, na fila ou esperando o OK aparece ativa na lista, sem parecer que a Rami responde, e some no fim', async () => {
+  const c = cena(); assert.deepEqual(await naLista(c), [false, null, false]);
+  const l = []; for (const t of ['A', 'B', 'C', 'D', 'E']) l.push((await c.criar(t, t === 'D' ? 'conversa2' : 'conversa1')).trabalho);
+  assert.deepEqual(await naLista(c), [false, { rodando: 3, fila: 1 }, false]);
+  assert.deepEqual(await naLista(c, 'conversa2'), [false, { rodando: 1, fila: 0 }, false]);
+  // a conversa aberta pergunta por outra rota: a mesma resposta
+  const dentro = await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes'); assert.deepEqual([dentro.execucoes, dentro.agentes], [[], { rodando: 3, fila: 1 }]);
+  // um deles espera o OK: precisa do dono, e só a conversa dele
+  c.pedirOk(c.linha(l[0]).run_id); assert.deepEqual([(await naLista(c))[2], (await naLista(c, 'conversa2'))[2]], [true, false]);
+  await c.dono('POST', `/api/hermes/execucoes/${c.linha(l[0]).run_id}/aprovacao`, { request_id: 'p1', escolha: 'once' }); assert.equal((await naLista(c))[2], false);
+  // em YOLO o servidor aprova sozinho: não chama o dono
+  await c.dono('PUT', '/api/hermes/conversas/conversa2/modo', { modo: 'yolo', confirmarYolo: true }); c.pedirOk(c.linha(l[3]).run_id); assert.equal((await naLista(c, 'conversa2'))[2], false);
+  // escrever continua livre: a mensagem começa na hora, sem fila
+  const m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' }); assert.notEqual(m.status, 'queued'); assert.equal((await naLista(c))[0], true);
+  Object.assign(c.runs.get(m.run_id), { status: 'completed', output: 'oi' });
+  // terminou, falhou, parou: cada um sai da conta só de olhar a lista, sem esperar a ronda; no último, a conversa deixa de aparecer ativa
+  Object.assign(c.runs.get(c.linha(l[0]).run_id), { status: 'completed', output: 'ok' }); assert.deepEqual((await naLista(c))[1], { rodando: 3, fila: 0 });
+  Object.assign(c.runs.get(c.linha(l[1]).run_id), { status: 'failed', error: 'x' }); assert.deepEqual((await naLista(c))[1], { rodando: 2, fila: 0 });
+  await c.dono('POST', `/api/hermes/agentes/${l[2]}/parar`, {}); await c.dono('POST', `/api/hermes/agentes/${l[4]}/parar`, {});
+  for (const r of c.runs.values()) if (r.session_id === 'conversa1') Object.assign(r, { status: 'completed', output: 'contei' }); // a Rami já deu as notícias
+  assert.deepEqual(await naLista(c), [false, null, false]);
+});
+
+test('a própria Rami esperando aprovação também diz que precisa do dono', async () => {
+  const c = cena(), m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'apaga' }); c.pedirOk(m.run_id);
+  assert.deepEqual(await naLista(c), [true, null, true]);
+});
+
 test('registro do agente fica no banco e a Rami consulta, corrige e para', async () => {
   const c = cena(), a = await c.criar('A'), id = a.trabalho, run = c.linha(id).run_id;
   c.linhas.set(id, [{ id: 1, role: 'user', content: 'faça A', timestamp: 10 }, { id: 2, role: 'assistant', content: 'Vou ler.', timestamp: 11, tool_calls: [{ id: 'x', function: { name: 'read_file', arguments: '{"path":"/a/b.txt"}' } }] }]);

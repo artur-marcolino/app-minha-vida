@@ -83,7 +83,12 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     /** Quem responde a próxima mensagem. Trabalho aberto pelo cartão é sempre do Hermes. */
     val voz get() = if (!cs.temRami || pai != null) HERMES else if (cs.una) RAMI else com ?: RAMI
     val todos: List<Turno> get() = viva?.let { turnos + it } ?: turnos
-    fun trabalhosVivos() = turnos.flatMap { it.blocos }.plus(viva?.blocos.orEmpty()).filterIsInstance<BlocoConversa.Trabalho>().map { it.trab }.filter { trabalhos[it]?.txt("estado").orEmpty() in ANDANDO }
+    /** Os que ainda pedem uma olhada no servidor: os que trabalham e os que acabaram de nascer nesta resposta, de que ainda não sei o estado. */
+    fun trabalhosVivos() = (agentesVivos().map { it.id } + turnos.flatMap { it.blocos }.plus(viva?.blocos.orEmpty()).filterIsInstance<BlocoConversa.Trabalho>().map { it.trab }.filter { trabalhos[it]?.txt("estado").orEmpty() in ANDANDO }).distinct()
+    /** Os agentes desta conversa que trabalham ou esperam vaga. Eles não ocupam a conversa: escrever para a Rami continua livre. */
+    fun agentesVivos() = trabalhos.values.filter { it.txt("estado") == "rodando" || it.txt("estado") == "fila" }
+    /** Dentre eles, os que esperam o OK do dono. Em YOLO quem responde é o servidor. */
+    fun agentesPedindo() = if (permissao == Permissao.YOLO) emptyList() else agentesVivos().filter { t -> t.txt("estado") == "rodando" && pedidosDeOk(t).any { it.id !in cs.agentes.respondidos } }
     fun subsVivos() = todos.flatMap { subsAbertos(it.blocos) }.filter { System.currentTimeMillis() - it.ini < 3 * 3600_000 }
     private companion object { val ANDANDO = setOf("", "fila", "rodando") }
 }
@@ -106,8 +111,9 @@ class Conversas private constructor(internal val app: App) {
     val tocador = Tocador(this)
     val leitor = Leitor(this)
     val agentes = Agentes(this)
-    /** A conversa que está na tela agora. */
-    var naTela: ConversaAberta? = null
+    /** As conversas que estão na tela agora. */
+    val aVista = mutableStateListOf<ConversaAberta>()
+    val naTela: ConversaAberta? get() = aVista.lastOrNull()
     private val abertas = LinkedHashMap<String, ConversaAberta>()
     private var visivel = true; private var jaRetomou = false
     private val deuCurto by lazy { http.aoVivo.newBuilder().readTimeout(40, TimeUnit.SECONDS).build() } // o servidor manda um sinal a cada 10 s
@@ -122,11 +128,11 @@ class Conversas private constructor(internal val app: App) {
     private fun esquecer() {
         gravador.parar(); leitor.parar(); tocador.parar(); for (c in abertas.values) c.ditado?.soltar()
         if (!prefs.contains("eu")) anexador.limpar() // saiu da conta; sessão vencida guarda o que esperava na barra
-        for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; naTela = null; pref = null; opcoes = null
+        for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; aVista.clear(); pref = null; opcoes = null
     }
 
     fun aberta(id: String): ConversaAberta = abertas.getOrPut(id) {
-        if (abertas.size > 12) abertas.entries.firstOrNull { (k, c) -> k.isNotEmpty() && c.execucao == null && c !== naTela && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
+        if (abertas.size > 12) abertas.entries.firstOrNull { (k, c) -> k.isNotEmpty() && c.execucao == null && c !in aVista && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
         ConversaAberta(id, this).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(id) }
     }
 
@@ -134,15 +140,29 @@ class Conversas private constructor(internal val app: App) {
     suspend fun carregarLista() {
         try {
             val todas = http.api("GET", "/api/hermes/conversas")["conversas"].lista().orEmpty().mapNotNull { it.obj() }.map(::conversaDe)
-            lista = todas.filter { it.pai == null }; erroLista = ""
+            lista = todas.filter { it.pai == null }.map { x -> if (!x.trabalhando && abertas[x.id]?.execucao != null) x.copy(trabalhando = true) else x }; erroLista = "" // a resposta que acabou de começar aqui pode não estar na leitura
             for (t in todas) abertas[t.id]?.let { it.titulo = t.titulo; it.pai = t.pai }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { erroLista = e.message ?: "Não consegui carregar as conversas." }
+        finally { listaEm = System.nanoTime() / 1_000_000 }
+    }
+    private var listaEm = -60_000L // no relógio que não volta atrás quando o do aparelho é acertado
+    /** De quanto em quanto tempo a lista é lida: com alguém trabalhando e com tudo parado. */
+    internal var passos = 5_000L to 15_000L
+    /** Chame enquanto a lista, a entrada ou a barra do computador estão à vista: quem trabalha aparece e some sem o dono tocar em nada. */
+    suspend fun vigiarLista(): Unit = coroutineScope {
+        launch { mv.respostas.collect { carregarLista() } } // a mensagem do fim de um agente chegou
+        fun passou() = System.nanoTime() / 1_000_000 - listaEm
+        if (passou() > 1000) carregarLista()
+        while (true) {
+            val passo = if (erroLista.isEmpty() && lista.orEmpty().any { it.ativa }) passos.first else passos.second
+            val falta = passo - passou(); if (falta <= 0) carregarLista() else delay(minOf(falta, 1000)) // duas telas olhando, uma leitura só
+        }
     }
     /** Na primeira vez que a Rami abre: a última conversa, se ela ainda trabalha ou foi usada há menos de meia hora. */
     fun aRetomar(): String? {
         if (jaRetomou || lista == null) return null
         jaRetomou = true
-        return lista!!.find { it.id == prefs.getString("conversa.aberta", null) }?.takeIf { (it.trabalhando || System.currentTimeMillis() - it.quando < 30 * 60_000) && aberta("").texto.isBlank() }?.id
+        return lista!!.find { it.id == prefs.getString("conversa.aberta", null) }?.takeIf { (it.ativa || System.currentTimeMillis() - it.quando < 30 * 60_000) && aberta("").texto.isBlank() }?.id
     }
     fun lembrarAberta(id: String?) { jaRetomou = true; prefs.edit { if (id == null) remove("conversa.aberta") else putString("conversa.aberta", id) } }
     suspend fun lerStatus() { try { status = http.api("GET", "/api/hermes/status").also { prefs.edit { putString("conversa.status", it.toString()) } } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
@@ -246,6 +266,7 @@ class Conversas private constructor(internal val app: App) {
         val antes = c.trabalhosVivos()
         val r = http.api("GET", "/api/hermes/conversas/${c.id}/trabalhos")
         c.trabalhos = c.trabalhos + r["trabalhos"].lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id }
+        marcar(c)
         if (c.trabalhosVivos().size < antes.size) { conferir(c); if (c.execucao == null) carregar(c, true) }
     }
     /** Subagentes continuam depois que a resposta termina; quando todos entregam, o servidor continua a resposta sozinho. */
@@ -293,11 +314,17 @@ class Conversas private constructor(internal val app: App) {
             // mensagem que esta tela não acompanhou: a Rami contou o fim de um agente, ou o dono falou por outro aparelho
             if (ativa == null && c.execucao == null && c.carregada && r.longo("novidade") > c.novidade) carregar(c, true)
             if (ativa?.txt("status") == "waiting_for_approval") c.execucao?.let { atualizarPedidos(c, it) }
+            // agente que começou, voltou a trabalhar ou pediu algo sem passar por esta tela (outro aparelho, a própria Rami)
+            r["agentes"].obj()?.let { a -> if (una && (a.longo("rodando") + a.longo("fila") != c.agentesVivos().size.toLong() || r.sim("precisa") && c.agentesPedindo().isEmpty() && c.execucao == null)) olharTrabalhos(c) }
             marcar(c)
         } catch (e: CancellationException) { throw e } catch (_: Exception) { /* sem conexão: de novo quando o app voltar */ }
         finally { c.conferindo = false }
     }
-    private fun marcar(c: ConversaAberta) { val on = c.execucao != null; lista = lista?.map { if (it.id == c.id && it.trabalhando != on) it.copy(trabalhando = on) else it } }
+    /** O que esta tela já sabe vale na hora também para a lista e para a barra. */
+    private fun marcar(c: ConversaAberta) {
+        val run = c.execucao; val ag = c.agentesVivos(); val fila = ag.count { it.txt("estado") == "fila" }
+        lista = lista?.map { if (it.id != c.id) it else if (!una || !c.carregada) it.copy(trabalhando = run != null) else it.copy(trabalhando = run != null, agentes = ag.size - fila, naFila = fila, precisa = run?.esperando == true && !run.yolo || c.agentesPedindo().isNotEmpty()) }
+    }
     /** O envio falhou por falta de rede, mas pode ter chegado: se chegou, o texto devolvido à caixa sai dela. */
     private fun confirmarIncerto(c: ConversaAberta, execucoes: List<JsonObject>) {
         val (texto, desde) = c.incerto ?: return; c.incerto = null
@@ -436,7 +463,7 @@ class Conversas private constructor(internal val app: App) {
     }
     fun pararTrabalho(c: ConversaAberta, id: String) {
         escopo.launch {
-            try { http.api("POST", "/api/hermes/trabalhos/$id/parar", objeto()); c.trabalhos[id]?.let { c.trabalhos = c.trabalhos + (id to it.com("estado" to "parado", "fim" to System.currentTimeMillis(), "aprovar" to false)) } }
+            try { http.api("POST", "/api/hermes/trabalhos/$id/parar", objeto()); c.trabalhos[id]?.let { c.trabalhos = c.trabalhos + (id to it.com("estado" to "parado", "fim" to System.currentTimeMillis(), "aprovar" to false)) }; marcar(c) }
             catch (e: CancellationException) { throw e } catch (e: Exception) { c.recado = Recado(e.message ?: "Não consegui parar o trabalho.") }
         }
     }
@@ -584,7 +611,7 @@ class Conversas private constructor(internal val app: App) {
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.otimista = null; marcar(c)
         if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)
-        if ((completa || erro.isNotEmpty()) && naTela !== c) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
+        if ((completa || erro.isNotEmpty()) && c !in aVista) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
         escopo.launch {
             if (!completa && !recarregar) { assentar(c); delay(800); conferir(c); return@launch }
             carregar(c, true) // a tela fica igual ao que o Hermes gravou
@@ -594,7 +621,7 @@ class Conversas private constructor(internal val app: App) {
     }
     private suspend fun depois(c: ConversaAberta, run: Execucao) {
         val ult = c.turnos.lastOrNull { !it.dono && !outraVoz(it.com, run.com) }
-        if (run.voz) { carregarLista(); if (lerAuto && visivel && naTela === c && ult != null) leitor.ler(ult.id, ult.texto) }
+        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) leitor.ler(ult.id, ult.texto) }
         try {
             val m = http.api("GET", "/api/hermes/alteracoes?desde=${run.desde}")["mudancas"].lista().orEmpty().mapNotNull { it.obj() }
             if (m.isEmpty() || ult == null) return

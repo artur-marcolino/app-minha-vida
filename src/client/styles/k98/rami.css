@@ -537,6 +537,9 @@
 .k98 .hm-rec-ttl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: #00F5FF; }
 .k98 .hm-rec-hora { flex: none; font: 18px/1 'VT323', monospace; color: #B9B5FF; text-shadow: none; }
 .k98 .hm-and { text-shadow: none; }
+/* na tela preta da entrada a letra ciano some no âmbar, e o contorno preto some no fundo */
+.k98 .hm-rec-item .hm-and.am { color: #0B0B0F; }
+.k98 .hm-rec-item .hm-and:not(.am):not(.bl) { border-color: #00F5FF; }
 
 /* ---------- linhas claras comuns a MODELO.CFG, RAMI.CFG e PLANOS.DAT ---------- */
 .k98 .hm-row {

@@ -752,6 +752,19 @@ export async function execucoesAbertas(env, convId) {
   return abertas;
 }
 
+/** Quem acabou sai da conta agora, sem esperar a ronda, e a notícia dele já aparece como a Rami respondendo. Com o Hermes lento, a lista não espera. */
+const fecharQuemAcabou = env => Promise.race([tocarFila(env).catch(() => {}), new Promise(r => setTimeout(r, 2500).unref?.())]);
+/**
+ * Agentes que trabalham ou esperam vaga, por conversa de origem (todas, ou uma só). É o que mantém a conversa ativa depois que a Rami respondeu.
+ * precisa: algum espera o OK do dono; em YOLO quem responde é o servidor, então não conta.
+ */
+async function agentesVivos(env, conv = '') {
+  const { results } = await env.DB.prepare("SELECT t.pai, SUM(t.estado = 'rodando') AS rodando, SUM(t.estado = 'fila') AS fila, MAX(t.estado = 'rodando' AND r.status = 'waiting_for_approval' AND COALESCE(r.modo, '') <> 'yolo') AS precisa"
+    + " FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id AND r.fim IS NULL WHERE t.estado IN ('fila', 'rodando') AND (?1 = '' OR t.pai = ?1) GROUP BY t.pai").bind(conv).all();
+  return Object.fromEntries((results || []).map(t => [t.pai, { agentes: { rodando: t.rodando, fila: t.fila }, ...(t.precisa ? { precisa: true } : {}) }]));
+}
+const vivosOuNada = (env, conv) => agentesVivos(env, conv).catch(e => { console.error('agentes (lista)', e && (e.code || e.name)); return {}; }); // a lista de conversas não cai por causa disto
+
 // Reconcilia até 10 execuções abertas (chamado a cada minuto pelo cron).
 // Atualiza status, fim e uso (inclusive completed, para notificações) sem baixar nada quando não há runs abertos.
 // Para modo YOLO (até o dono desligar), com conversa existente e run/sessão correspondentes, serializa
@@ -1342,13 +1355,17 @@ export async function hermesRoute(req, env, url) {
 
   if (p === '/api/hermes/conversas' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, title, created, updated, (SELECT pai FROM hermes_trabalhos t WHERE t.conv_id = hermes_conv.id) AS pai FROM hermes_conv ORDER BY updated DESC LIMIT 140').all();
+    await fecharQuemAcabou(env);
     const abertas = await execucoesAbertas(env).catch(() => []);
     const por = {};
     for (const a of abertas) {
       const x = por[a.conversa] || (por[a.conversa] = { trabalhando: false, fila: 0 });
       if (a.status === 'queued') x.fila++; else x.trabalhando = true;
+      if (a.status === 'waiting_for_approval' && a.modo !== 'yolo') x.precisa = true;
     }
-    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!(por[c.id] && por[c.id].trabalhando), fila: (por[c.id] && por[c.id].fila) || 0, ...(c.pai ? { pai: c.pai } : {}) })) });
+    // trabalhando é só a vez da própria conversa: com agente andando, escrever nela continua livre
+    const vivos = await vivosOuNada(env);
+    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!por[c.id]?.trabalhando, fila: por[c.id]?.fila || 0, ...(por[c.id]?.precisa ? { precisa: true } : {}), ...vivos[c.id], ...(c.pai ? { pai: c.pai } : {}) })) });
   }
 
   if (p === '/api/hermes/conversas' && m === 'POST') {
@@ -1451,7 +1468,9 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/execucoes$/);
   if (r && m === 'GET') {
     const c = await conversa(env, r[1]);
-    return json({ execucoes: await execucoesAbertas(env, c.id), novidade: await novidadeDe(env, c.id) });
+    await fecharQuemAcabou(env);
+    const execucoes = await execucoesAbertas(env, c.id);
+    return json({ execucoes, ...(await vivosOuNada(env, c.id))[c.id], novidade: await novidadeDe(env, c.id) });
   }
 
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);

@@ -64,14 +64,14 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
     val gravar = pedirMicrofone(c, {}) { c.ditado?.parar(); cs.gravador.comecar(c) }
 
     DisposableEffect(c) {
-        cs.naTela = c
+        cs.aVista += c
         if (arg.isNotEmpty()) cs.lembrarAberta(id.ifEmpty { null })
-        onDispose { c.ditado?.parar(); if (cs.naTela === c) { cs.naTela = null; cs.leitor.parar(); cs.tocador.parar() } }
+        onDispose { c.ditado?.parar(); if (cs.naTela === c) { cs.leitor.parar(); cs.tocador.parar() }; cs.aVista -= c }
     }
     LaunchedEffect(c, vida) {
         vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { while (true) { cs.lerStatus(); delay(60_000) } }; launch { if (cs.opcoes == null) cs.lerPref() } // o uso do plano muda enquanto a conversa está aberta
-            if (id.isNotEmpty()) cs.vigiar(c) else { cs.carregarLista(); if (arg.isEmpty()) cs.aRetomar()?.let { if (nav.atual == Rota(Area.RAMI)) nav.ir(Area.RAMI, "conversa:$it") } }
+            if (id.isNotEmpty()) cs.vigiar(c) else { cs.carregarLista(); if (arg.isEmpty()) { cs.aRetomar()?.let { if (nav.atual == Rota(Area.RAMI)) nav.ir(Area.RAMI, "conversa:$it") }; cs.vigiarLista() } }
         }
     }
     LaunchedEffect(Unit) {
@@ -101,7 +101,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
                     if (arg.isEmpty()) Entrada(cs)
                 }
             }
-            Escrita(cs, c, microfone, gravar, aoCriar)
+            Escrita(cs, c, microfone, gravar, aoCriar) { l -> if (l.size == 1) ({ nav.ir(Area.RAMI, "agente:${l[0]}") }) else if (aoLado) null else ({ nav.ir(Area.RAMI, "agentes") }) }
         }
     }
     vendo?.let { VerArquivo(cs, it) { vendo = null } }
@@ -134,9 +134,9 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
         if (l == null) { if (cs.erroLista.isNotEmpty()) T("[ERRO] ${cs.erroLista}", Modifier.padding(top = 12.dp), Vt, Cor.ambar) }
         else if (l.isNotEmpty()) {
             Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { T("[CONVERSAS RECENTES]", estilo = Vt, cor = Cor.lilas); Etiquetinha("ver todas") { nav.ir(Area.RAMI, "lista") } }
-            for (x in l.take(3)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { nav.ir(Area.RAMI, "conversa:${x.id}") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            for (x in recentesDaEntrada(l)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { nav.ir(Area.RAMI, "conversa:${x.id}") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 T(">", Modifier.padding(start = 6.dp), Vt); T(x.titulo, Modifier.weight(1f), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
-                if (x.trabalhando) T("trabalhando", estilo = Vt, cor = Cor.ambar, linhas = 1) else T(quandoConversa(x.quando, h), estilo = Vt, cor = Cor.lilas, linhas = 1)
+                if (x.ativa) MarcaNoTerminal(x) else T(quandoConversa(x.quando, h), estilo = Vt, cor = Cor.lilas, linhas = 1)
             }
         }
     }

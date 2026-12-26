@@ -40,7 +40,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
 
 /** O pé da conversa: o que está acontecendo, a fila, os anexos, o campo e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, aoCriar: (String) -> Unit) {
+@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, aoCriar: (String) -> Unit, verAgentes: (List<String>) -> (() -> Unit)?) {
     val foco = remember { FocusRequester() }
     var anexar by rememberSaveable { mutableStateOf(false) }; var modelo by rememberSaveable { mutableStateOf(false) }; var permissao by rememberSaveable { mutableStateOf(false) }; var confirmar by rememberSaveable { mutableStateOf(false) }
     val run = c.execucao; val gravando = cs.gravador.gravandoEm === c; val d = c.ditado
@@ -55,7 +55,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
             CompositionLocalProvider(LocalCor provides Cor.ciano) {
-                AoVivo(cs, c)
+                AoVivo(cs, c, verAgentes)
                 for (x in c.fila) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     T(if (cs.outraVozLivre(c, x.run)) (if (cs.vozDe(c, x.run) == RAMI) "[RAMI]" else "[HERMES]") else "[FILA]", estilo = Vt, cor = Cor.ambar)
                     T(semMarcadores(x.texto).ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
@@ -170,8 +170,19 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
 }
 
 /** O que a resposta faz agora, há quanto tempo, e o botão de parar. */
-@Composable private fun AoVivo(cs: Conversas, c: ConversaAberta) {
-    val run = c.execucao
+@Composable private fun AoVivo(cs: Conversas, c: ConversaAberta, verAgentes: (List<String>) -> (() -> Unit)?) {
+    val run = c.execucao; val agentes = if (cs.una) c.agentesVivos() else emptyList()
+    if (run == null && agentes.isNotEmpty()) {
+        // a Rami já respondeu e a sessão segue: quem trabalha é um agente, e a caixa de escrever continua livre
+        val pedem = c.agentesPedindo(); val rodando = agentes.count { it.txt("estado") == "rodando" }; val cor = if (pedem.isNotEmpty()) Cor.ambar else Cor.lilas
+        val abrir = verAgentes((pedem.ifEmpty { agentes }).map { it.id })
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Pixel(Icone.bolt, 16.dp, cor)
+            T(if (pedem.size == 1) "1 agente espera o seu OK" else if (pedem.size > 1) "${pedem.size} agentes esperam o seu OK" else if (rodando > 0) agentesTrabalhando(rodando) else agentesNaFila(agentes.size), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, Vt, cor, 1)
+            if (abrir != null) Etiquetinha("ver", if (agentes.size == 1 || pedem.size == 1) "Ver o agente" else "Ver os agentes", abrir)
+        }
+        return
+    }
     if (run == null) {
         val n = c.subsVivos().size
         if (n > 0) Row(Modifier.heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Rami(Humor.pensando, 32.dp, Modifier.clearAndSetSemantics {}); T(if (n == 1) "Um agente trabalhando" else "$n agentes trabalhando", estilo = Vt, cor = Cor.lilas) }

@@ -1,0 +1,82 @@
+package app.minhavida
+
+import app.minhavida.nucleo.*
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import kotlinx.serialization.json.*
+import java.net.InetSocketAddress
+import java.util.concurrent.*
+
+/**
+ * O pedaço do servidor que a tela de conversas usa, com tudo à mão do teste: quem trabalha, o que cada conversa recebeu e a resposta que chega aos poucos.
+ * Tem de existir antes de o app ler o endereço (uma vez por processo; cada classe de teste roda no seu).
+ */
+object ServidorDeConversas {
+    class Conv(val id: String, @Volatile var titulo: String, @Volatile var em: Long) {
+        val mensagens = CopyOnWriteArrayList<JsonObject>(); val recebidas = CopyOnWriteArrayList<String>(); val arquivos = CopyOnWriteArrayList<JsonObject>()
+        /** Execução da Rami aberta: os eventos que ainda não saíram. */
+        @Volatile var run: String? = null; val eventos = LinkedBlockingQueue<String>(); @Volatile var modo = "smart"
+    }
+    class Ag(val id: String, val pai: String, val titulo: String, @Volatile var estado: String, @Volatile var pede: Boolean = false)
+    val convs = ConcurrentHashMap<String, Conv>(); val agentes = CopyOnWriteArrayList<Ag>(); val pedidos = CopyOnWriteArrayList<String>(); private var n = 0
+    /** O app não pediu nada fora do que está aqui. */
+    val desconhecidos = CopyOnWriteArrayList<String>()
+
+    fun conversa(id: String, titulo: String, minutosAtras: Long = 1, vararg falas: String) = Conv(id, titulo, System.currentTimeMillis() - minutosAtras * 60_000).also { c -> falas.forEachIndexed { i, t -> fala(c, if (i % 2 == 0) "dono" else "hermes", t) }; convs[id] = c }
+    private fun fala(c: Conv, papel: String, t: String) { c.mensagens += objeto("id" to "${c.id}-${c.mensagens.size}", "papel" to papel, "com" to "rami", "texto" to t, "em" to System.currentTimeMillis()) }
+    /** Um pedaço da resposta que está sendo escrita. */
+    fun diz(id: String, t: String) { convs.getValue(id).eventos += evento("message.delta", "delta" to t) }
+    fun termina(id: String, tudo: String) { val c = convs.getValue(id); fala(c, "hermes", tudo); c.eventos += evento("run.completed", "output" to tudo); c.em = System.currentTimeMillis() }
+    private fun evento(e: String, vararg p: Pair<String, Any?>) = "event: $e\ndata: ${objeto("event" to e, *p)}\n\n"
+
+    private fun ficha(a: Ag) = objeto("id" to a.id, "titulo" to a.titulo, "estado" to a.estado, "criado" to 1, "inicio" to System.currentTimeMillis() - 60_000, "fim" to if (a.estado == "rodando" || a.estado == "fila") null else System.currentTimeMillis(), "run" to "run_${a.id}", "conversa" to objeto("id" to a.pai, "titulo" to convs[a.pai]?.titulo),
+        "pedidos" to if (a.pede) listOf(objeto("id" to "ok_${a.id}", "comando" to "servidor/instalar.sh", "motivo" to "Publicar")) else emptyList<Any>(), "resultado" to if (a.estado == "pronto") "Feito." else "")
+    private fun vivos(id: String): Map<String, Any?> { val l = agentes.filter { it.pai == id && (it.estado == "rodando" || it.estado == "fila") }; return if (l.isEmpty()) emptyMap() else mapOf("agentes" to objeto("rodando" to l.count { it.estado == "rodando" }, "fila" to l.count { it.estado == "fila" })) + if (l.any { it.pede }) mapOf("precisa" to true) else emptyMap() }
+    private fun objeto(m: Map<String, Any?>) = objeto(*m.toList().toTypedArray())
+
+    private fun responder(m: String, p: String, corpo: JsonObject?, e: HttpExchange): JsonObject? {
+        val c = Regex("^/api/hermes/conversas/([^/]+)").find(p)?.groupValues?.get(1)?.let { convs[it] }; val resto = p.substringAfter("/api/hermes/conversas/", "").substringAfter('/', "")
+        return when {
+            p == "/api/hermes/status" -> objeto("online" to true, "rami" to true, "una" to true)
+            p == "/api/hermes/conversas" && m == "GET" -> objeto("conversas" to convs.values.sortedByDescending { it.em }.map { objeto(mapOf("id" to it.id, "titulo" to it.titulo, "criada" to it.em, "atualizada" to it.em, "trabalhando" to (it.run != null)) + vivos(it.id)) })
+            p == "/api/hermes/conversas" -> { val nova = conversa("nova${++n}", "Nova conversa", 0); objeto("id" to nova.id, "titulo" to nova.titulo) }
+            p == "/api/hermes/alteracoes" -> objeto("mudancas" to emptyList<Any>())
+            p == "/api/hermes/preferencias" -> objeto("preferencias" to objeto(), "opcoes" to objeto())
+            p == "/api/hermes/avisos" -> objeto("mensagens" to emptyList<Any>(), "pedidos" to emptyList<Any>(), "agora" to System.currentTimeMillis())
+            p == "/api/hermes/agentes" -> objeto("agentes" to agentes.map(::ficha))
+            p.startsWith("/api/hermes/agentes/") -> { val a = agentes.find { it.id == p.split('/')[4] } ?: return null; if (p.endsWith("/parar")) { a.estado = "parado"; a.pede = false }; objeto("agente" to ficha(a), "ok" to true) }
+            p.startsWith("/api/hermes/trabalhos/") -> { agentes.find { it.id == p.split('/')[4] }?.apply { estado = "parado"; pede = false }; objeto("ok" to true) }
+            p.endsWith("/aprovacao") -> { agentes.find { p.contains("run_${it.id}/") }?.pede = false; objeto("ok" to true) }
+            p.startsWith("/api/hermes/arquivos/") -> objeto("ok" to true)
+            c == null -> null
+            resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
+            resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull(), "status" to "running", "modo" to "smart") }), "novidade" to c.mensagens.size) + vivos(c.id))
+            resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
+            resto == "enviar" -> { val t = corpo!!.txt("texto") + corpo["anexos"].lista().orEmpty().joinToString("") { "[[arquivo:${it.jsonPrimitive.content}]]" }; c.recebidas += t; fala(c, "dono", t); c.em = System.currentTimeMillis(); val r = "run_${c.id}_${c.recebidas.size}"; c.eventos.clear(); c.run = r; objeto("run_id" to r, "status" to "started", "com" to "rami") }
+            resto == "arquivos" && m == "POST" -> objeto("id" to "arq_" + "x".repeat(18) + "%02d".format(++n), "nome" to java.net.URLDecoder.decode(e.requestHeaders.getFirst("x-nome"), "UTF-8"), "tipo" to "text/plain", "tamanho" to 3, "origem" to "dono", "criado" to 1).also { c.arquivos += it }
+            resto == "arquivos" -> objeto("arquivos" to c.arquivos.toList())
+            resto == "subagentes" -> objeto("abertas" to emptyList<Any>())
+            resto == "modo" -> { c.modo = corpo!!.txt("modo"); objeto("ok" to true) }
+            resto.isEmpty() && m == "DELETE" -> { convs.remove(c.id); objeto("ok" to true) }
+            resto.isEmpty() -> { c.titulo = corpo!!.txt("titulo"); objeto("ok" to true) }
+            else -> null
+        }
+    }
+    private fun aoVivo(e: HttpExchange, run: String) {
+        val c = convs.values.firstOrNull { it.run == run }; e.responseHeaders.add("content-type", "text/event-stream"); e.sendResponseHeaders(200, 0)
+        runCatching { e.responseBody.use { s -> while (c != null) { val x = c.eventos.poll(200, TimeUnit.MILLISECONDS) ?: ": oi\n\n"; if ("run.completed" in x) c.run = null; s.write(x.toByteArray()); s.flush(); if ("run.completed" in x) break } } }
+    }
+    val servidor: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+        createContext("/") { e ->
+            val p = e.requestURI.path; val m = e.requestMethod; pedidos += "$m $p"; val b = e.requestBody.readBytes()
+            Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
+            val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }
+                else runCatching { responder(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull(), e) }.onFailure { it.printStackTrace() }.getOrNull()
+            if (r == null && p.startsWith("/api/hermes/")) desconhecidos += "$m $p"
+            val t = (r ?: objeto("error" to objeto("code" to "x", "message" to "sem isso no teste"))).toString().toByteArray(); e.responseHeaders.add("content-type", "application/json")
+            e.sendResponseHeaders(if (r == null) 503 else 200, t.size.toLong()); e.responseBody.use { it.write(t) }
+        }
+        start(); System.setProperty("mv.teste", "http://127.0.0.1:${address.port}")
+    }
+}
