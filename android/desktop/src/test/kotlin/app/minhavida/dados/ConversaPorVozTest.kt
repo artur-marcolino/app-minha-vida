@@ -29,7 +29,7 @@ class ConversaPorVozTest {
     @Test fun `cinco idas e voltas sem tocar em nada`() {
         abrir(); val pares = listOf("Oi Rami, tudo bem?" to "Tudo ótimo. E você?", "O que eu tenho hoje?" to "Só o dentista, às quatro da tarde.", "Me lembra de levar a carteirinha." to "Anotado. Quer que eu avise antes?", "Sim." to "Combinado, aviso às três.", "Obrigado." to "De nada. Boa consulta.")
         for ((i, p) in pares.withIndex()) {
-            dizer(p.first); recebeu(i + 1); assertEquals(p.first, conv.recebidas.last()); assertNull(ap.mic, "microfone fechado enquanto ela pensa")
+            dizer(p.first); recebeu(i + 1); assertEquals(p.first, conv.recebidas.last())
             val meio = p.second.length / 2; responde(p.second.take(meio), p.second.drop(meio)); ate("a resposta falada") { ap.falou.joinToString(" ").endsWith(p.second) }; ate("a vez dele de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null }
         }
         assertEquals(pares.joinToString(" ") { it.second }, ap.falou.joinToString(" "), "cada frase uma vez, na ordem"); assertFalse(ap.falouComMicrofone, "nunca fala de microfone aberto"); assertEquals(5, conv.recebidas.size); assertEquals("", c.texto)
@@ -43,6 +43,16 @@ class ConversaPorVozTest {
         abrir(); dizer("Quero comprar café e", 2500); Thread.sleep(500); assertEquals(0, conv.recebidas.size); assertEquals(ConversaPorVoz.Fase.OUVINDO, v.fase); assertTrue(v.espera in .3f..<1f, "a espera aparece na tela: ${v.espera}")
         dizer("Quero comprar café e também açúcar."); recebeu(1); assertEquals("Quero comprar café e também açúcar.", conv.recebidas.single())
     }
+    @Test fun `parou, foi enviado e ele continuou a frase, a continuacao vai para a mesma resposta`() {
+        abrir(); dizer("Quero comprar café"); recebeu(1); ServidorDeConversas.diz(c.id, "Anotei o ca"); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto }
+        ServidorDeConversas.diz(c.id, "fé. Mais alguma coisa? "); Thread.sleep(300); assertEquals(emptyList(), ap.falou.toList(), "não fala por cima dele"); ap.mic!!.tocar(3400, false); ate("orientar") { conv.orientacoes.size == 1 }; assertTrue("também açúcar" in conv.orientacoes[0]); assertEquals(1, conv.recebidas.size)
+        responde("Pronto: café e açúcar."); ate("fala só a resposta certa") { ap.falou == listOf("Pronto: café e açúcar.") }; assertFalse(ap.falouComMicrofone)
+    }
+    @Test fun `continuou antes de a primeira parte ir, vai tudo numa mensagem`() {
+        abrir(); ap.lento = 1500; dizer("Quero comprar café"); ate("esperando o texto") { v.fase == ConversaPorVoz.Fase.PENSANDO }; ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.lento = 30; ap.mic!!.tocar(3400, false); recebeu(1); assertEquals("Quero comprar café e também açúcar.", conv.recebidas.single())
+    }
+    @Test fun `tosse enquanto ela pensa nao atrapalha a resposta`() { abrir(); dizer("Que dia é hoje?"); recebeu(1); ap.surdo = true; ap.mic!!.tocar(700, true); ap.mic!!.tocar(4000, false); ate("volta a esperar a resposta") { v.fase == ConversaPorVoz.Fase.PENSANDO }; responde("Sábado."); ate("fala") { ap.falou == listOf("Sábado.") }; assertEquals(1, conv.recebidas.size) }
+    @Test fun `depois de oito segundos pensando o microfone fecha`() { abrir(); dizer("Pesquisa um voo."); recebeu(1); ap.mic!!.tocar(9000, false); ate("fechar") { ap.mic == null }; assertEquals(ConversaPorVoz.Fase.PENSANDO, v.fase) }
     @Test fun `mandar logo e cancelar`() {
         abrir(); dizer("Isso não era para", 300); ate("aparecer") { c.texto.isNotEmpty() }; naTela { v.cancelar() }; assertEquals("", c.texto); Thread.sleep(300); assertEquals(0, conv.recebidas.size)
         dizer("Cria uma tarefa para", 200); ate("aparecer") { c.texto == "Cria uma tarefa para" }; naTela { v.mandarJa() }; recebeu(1); assertEquals("Cria uma tarefa para", conv.recebidas.single())
@@ -109,7 +119,7 @@ class ConversaPorVozTest {
         fun tocar(ms: Int, voz: Boolean) = repeat(ms / 100) { val b = ByteArray(3200); for (k in 0 until 1600) { i++; val x = ((if (voz) .12 * sin(2 * PI * 220 * i / 16000) else 0.0) * 32767).toInt() + i % 3; b[k * 2] = x.toByte(); b[k * 2 + 1] = (x shr 8).toByte() }; ouvir(b, b.size) }
     }
     private class Aparelho : AparelhoDeVoz {
-        @Volatile var mic: Mic? = null; @Volatile var dentro = false; @Volatile var entende = ""; @Volatile var falharOuvido = false; @Volatile var surdo = false; @Volatile var semMicrofone: String? = null; @Volatile var demora = 60L; @Volatile var calou = 0; @Volatile var falouComMicrofone = false; /** a voz engole as próximas N vezes em que é chamada, sem avisar */ @Volatile var muda = 0
+        @Volatile var mic: Mic? = null; @Volatile var dentro = false; @Volatile var entende = ""; @Volatile var falharOuvido = false; @Volatile var surdo = false; @Volatile var lento = 30L; @Volatile var semMicrofone: String? = null; @Volatile var demora = 60L; @Volatile var calou = 0; @Volatile var falouComMicrofone = false; /** a voz engole as próximas N vezes em que é chamada, sem avisar */ @Volatile var muda = 0
         val falou = CopyOnWriteArrayList<String>(); lateinit var perdeu: (String) -> Unit; private val e = CoroutineScope(Dispatchers.Main)
         override fun entrar(perdeu: (String) -> Unit): String? { dentro = true; this.perdeu = perdeu; return null }
         override fun sair() { dentro = false }
@@ -130,7 +140,7 @@ class ConversaPorVozTest {
                 if (atual != entende) { if (atual.isNotEmpty() && !entende.startsWith(atual)) firme = dito; atual = entende; mudou() }
             }
             override fun respirou() {}
-            override fun terminar(pronto: () -> Unit) { fim = e.launch { delay(30); pronto() } }
+            override fun terminar(pronto: () -> Unit) { fim = e.launch { delay(lento); pronto() } }
             override fun voltar() { fim?.cancel() }
             override fun soltar() { fim?.cancel() }
         }

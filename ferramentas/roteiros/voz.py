@@ -94,11 +94,15 @@ def eco():
     sair()
 @bloco
 def pausa_longa():
-    zerar(); entrar('Celular'); time.sleep(1); falar('Quero comprar café e {2.8} também açúcar para o fim de semana.'); chegou(1); time.sleep(4); r = recebidas(); ok('parou para pensar e continuou: uma mensagem só', len(r) == 1 and 'cafe' in simples(r[0]) and 'acucar' in simples(r[0]), r); em('Ouvindo', 25); sair()
+    """Parou para pensar 2,8 s no meio da frase. Se a primeira parte já parecia inteira, ela pode ter ido: a continuação vai para a mesma resposta."""
+    for t in ('Quero comprar café e {2.8} também açúcar para o fim de semana.', 'Quero comprar café {2.8} e também açúcar para o fim de semana.', 'Me lembra de {3} pagar o condomínio na segunda.'):
+        zerar(); teste('demora?ms=9000'); entrar('Celular'); time.sleep(1); falar(t); chegou(1); time.sleep(5); r = recebidas(); x = simples(' '.join(r + [o for h in hermes() for o in h['orientacoes']])); fim_ = simples(t)[-1]
+        ok(f'«{t}»: nada se perde, e é uma pergunta só', len(r) == 1 and fim_ in x, (r, hermes()[-1]['orientacoes'])); print('      foi:', r, '+', hermes()[-1]['orientacoes'], flush=True); em('Ouvindo', 25); sair()
 @bloco
 def mandar_e_apagar():
-    zerar(); entrar('Celular'); time.sleep(1); falar('Isto aqui não era para mandar porque eu ainda estou pensando em outra coisa bem diferente e quero apagar tudo antes de continuar a conversa e', junto=True); ok('as palavras aparecem enquanto ele fala', tocar('Apagar o que você disse', 8)); foto('20-apagou'); time.sleep(9); time.sleep(5); ok('apagar esquece', not recebidas(), recebidas())
-    f = falar('Cria uma tarefa para amanhã de manhã bem cedo, e outra para depois do almoço, e mais uma para a noite, antes de dormir, para eu não esquecer do remédio, e também uma para domingo', junto=True); tocar('Mandar agora', 8); ok('mandar no meio da fala não espera o fim', chegou(1, 6) and not any(o == 'fala acabou' for _, o in marcas()[-3:])); print('     ', recebidas()); em('Ouvindo', 25); sair()
+    COMPRIDA = 'Isto aqui não era para mandar porque eu ainda estou pensando em outra coisa bem diferente, e quero apagar tudo antes de continuar a conversa, então vou falando sem parar por um bom tempo para dar tempo de tocar no botão com calma, e'
+    zerar(); entrar('Celular'); time.sleep(1); f = falar(COMPRIDA, junto=True); ok('dá para apagar no meio da fala', tocar('Apagar o que você disse', 14)); foto('20-apagou'); f(); m = [o for _, o in marcas()]; ok('as palavras aparecem enquanto ele fala', 'primeiras palavras' in m and m.index('primeiras palavras') < m.index('fala acabou'), m); time.sleep(7); ok('apagar esquece', not recebidas(), recebidas())
+    adb('logcat', '-c'); falar('Cria uma tarefa para amanhã de manhã bem cedo, e outra para depois do almoço, e mais uma para a noite, antes de dormir, para eu não esquecer do remédio, e também uma para domingo, porque nesse dia eu costumo esquecer de tudo', junto=True); tocar('Mandar agora', 14); ok('mandar no meio da fala não espera o fim', chegou(1, 8) and not any(o == 'fala acabou' for _, o in marcas()), marcas()[-6:]); print('     ', recebidas()); em('Ouvindo', 25); sair()
 @bloco
 def calar():
     zerar(); entrar('Celular'); time.sleep(1); falar('Responde lento, por favor.'); ok('chega', chegou(1), recebidas()); ok('fala antes de a resposta acabar', em('Falando', 12) and hermes()[-1]['status'] == 'running', (fase(), hermes()[-1].get('status'))); time.sleep(2); foto('30-falando'); t = time.time(); tocar('Calar a Rami'); ok('um toque cala e volta a ouvir', em('Ouvindo', 5)); c = time.time() + .5; time.sleep(3.5); ok('silêncio na caixa de som', not SOM.primeira_voz(c), [p for _, p in SOM.picos(c) if p > 700][:20]); ok('e antes ela falava', SOM.primeira_voz(t - 2))

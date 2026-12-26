@@ -46,10 +46,10 @@ Leia isto antes de começar uma fatia; atualize ao terminar. O plano está em `P
   - Onde: regras em `nucleo/ConversaPorVoz.kt` (quando há voz, quando ele terminou, em que frases ela fala), motor em `dados/ConversaPorVoz.kt`, o que é do Android em `dados/VozAndroid.kt`, tela em `ui/telas/RamiVoz.kt`. No computador o botão não aparece (`VozPc.kt` diz isso se alguém abrir).
   - Quem ouve, à escolha dele na tela: **Celular** (só `createOnDeviceSpeechRecognizer`, do Android 13 em diante; nenhum áudio sai do aparelho) ou **Notebook** (o mesmo caminho do ditado, com pedidos de 1 s e som só enquanto há voz). Celular sem português, ou que falha duas vezes seguidas, cai para o notebook com o mesmo som, e a tela diz.
   - O Android diz que falta baixar um idioma que já funciona, e responde várias vezes à mesma pergunta: `VozAndroid.kt` prova o reconhecedor com meio segundo de silêncio, uma prova por vez.
-  - Fim da vez pelo silêncio e pelo texto (`pacienciaDe`): 1,1 s depois de "sim", 1,2 s depois de pergunta com "?", 1,6 a 2 s em frase comum, 4 s quando a frase ficou no ar ("... café e").
-  - Com ela pensando ou falando o microfone fica fechado. A fala dele mora no rascunho até ser enviada; o rascunho que já existia volta ao sair. Envio que falha confere no servidor antes de repetir.
+  - Fim da vez pelo silêncio e pelo texto (`pacienciaDe`): 1,1 s depois de "sim", 1,2 s depois de pergunta com "?", 1,6 a 2 s em frase comum, 4 s quando a frase ficou no ar ("... café e"). Depois de mandar, o microfone fica aberto por mais 8 s enquanto ela pensa: se ele continua a frase, a resposta à metade não é falada e a continuação vai para a mesma conversa (como orientação, se ela ainda responde).
+  - Com ela falando o microfone fica fechado. A fala dele mora no rascunho até ser enviada; o rascunho que já existia volta ao sair. Envio que falha confere no servidor antes de repetir.
   - A instrução de resposta falada (`INSTRUCAO_VOZ` em `src/una.js`) vai só na mensagem com `voz: true`. Modelo e raciocínio são os escolhidos no app.
-  - Provas: `ConversaPorVozTest` no núcleo e no computador (24 cenas com microfone, voz e servidor de mentira), oito fotos (`celular-voz-*`), `roteiros/voz.py` no emulador com fala sintética.
+  - Provas: `ConversaPorVozTest` no núcleo e no computador (28 cenas com microfone, voz e servidor de mentira), oito fotos (`celular-voz-*`), `roteiros/voz.py` no emulador com fala sintética.
 
 ## Falta
 

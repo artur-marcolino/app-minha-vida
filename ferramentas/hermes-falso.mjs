@@ -26,9 +26,9 @@ class Falha extends Error {}
 export async function ligar() {
   const APP = `http://127.0.0.1:${Number(process.argv[2] || 8790)}`;
   const CHAVES = { hermes: 'chave-falsa-hermes', rami: 'chave-falsa-rami' };
-  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0; const decisoes = [];
+  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0, demora = 700; const decisoes = [];
   const retomadas = [];
-  const limpar = () => { for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
+  const limpar = () => { demora = 700; for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
   limpar();
   const novo = p => p + Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
   const linha = (l, role, d) => { l.push({ id: ++ultimo, role, timestamp: agora(), ...d }); return l.at(-1); };
@@ -158,7 +158,7 @@ export async function ligar() {
     run.status = 'running';
     linha(linhasDe(run), 'user', { content: run.input, display_kind: 'internal_notification' });
     try {
-      await espera(run, 700); await roteiro(run);
+      await espera(run, demora); await roteiro(run);
       if (/título automático/.test(run.instrucoes) && !run.input.startsWith('[[app]]')) {
         const m = '\n[[titulo: ' + run.input.replace(/\[\[.*?\]\]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 4).join(' ') + ']]';
         for (let i = 0; i < m.length; i += 6) { evento(run, 'message.delta', { delta: m.slice(i, i + 6) }); await dorme(30); }
@@ -289,7 +289,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { parar: () => { for (const r of runs.values()) { r.parar = true; if (r.status === 'queued') { r.status = 'cancelled'; evento(r, 'run.cancelled'); } } }, apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { demorar: ms => { demora = ms; }, parar: () => { for (const r of runs.values()) { r.parar = true; if (r.status === 'queued') { r.status = 'cancelled'; evento(r, 'run.cancelled'); } } }, apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */

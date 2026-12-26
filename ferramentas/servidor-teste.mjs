@@ -113,6 +113,7 @@ app.servidor.on('request', async (q, r) => {
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...ditado, sessoes: ditado.sessoes.size }));
     }
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
+    else if (u.pathname === '/teste/demora') hermesFalso.demorar(Number(u.searchParams.get('ms') || 700)); // quanto a Rami de mentira pensa antes de falar
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;
     else if (u.pathname === '/teste/google-ok') googleFora = false;
