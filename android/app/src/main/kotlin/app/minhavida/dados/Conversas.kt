@@ -121,11 +121,6 @@ class Conversas private constructor(internal val app: App) {
     private var visivel = true; private var jaRetomou = false
     private val deuCurto by lazy { http.aoVivo.newBuilder().readTimeout(40, TimeUnit.SECONDS).build() } // o servidor manda um sinal a cada 10 s
 
-    init {
-        aoEntrarESair(app, ::voltou, ::saiu)
-        aoVoltarARede(app) { escopo.launch { if (visivel) for (c in abertas.values) c.execucao?.takeIf { it.reconectando }?.let { acompanhar(c, it, true) } } }
-        escopo.launch { mv.logado.collect { if (!it) esquecer() } }
-    }
     private fun voltou() { visivel = true; for (c in abertas.values) c.execucao?.let { acompanhar(c, it, true); if (it.com == RAMI && !una && !it.interno && it.blocos.isEmpty()) prazoDaRami(c, it, 5000) } }
     private fun saiu() { visivel = false; gravador.parar(); for (c in abertas.values) c.ditado?.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
     private fun esquecer() {
@@ -667,6 +662,13 @@ class Conversas private constructor(internal val app: App) {
         if (c.id.isEmpty() || System.currentTimeMillis() - c.arquivosEm < 3000) return
         c.arquivosEm = System.currentTimeMillis()
         try { c.arquivos = http.api("GET", "/api/hermes/conversas/${c.id}/arquivos")["arquivos"].lista().orEmpty().mapNotNull { it.obj() }.map(::arquivoDe).associateBy { it.id } } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    }
+
+    // no fim de propósito: na linha da tela, a limpeza de quem está sem conta roda na hora, e antes daqui os campos de baixo ainda não existem
+    init {
+        aoEntrarESair(app, ::voltou, ::saiu)
+        aoVoltarARede(app) { escopo.launch { if (visivel) for (c in abertas.values) c.execucao?.takeIf { it.reconectando }?.let { acompanhar(c, it, true) } } }
+        escopo.launch { mv.logado.collect { if (!it) esquecer() } }
     }
 
     companion object {

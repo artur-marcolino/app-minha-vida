@@ -29,3 +29,5 @@ Agora: as três escritas; falta a rodada de testes do conjunto e publicar.
 - Colar e arrastar arquivo para a conversa não existe hoje; não foi criado.
 - Dois monitores com escalas diferentes no Windows não foram testados de verdade: só as contas de `pc/Janela.kt`.
 - Variável de foto (`MV_LARGAS`, `MV_SO`) exportada no terminal vaza para o `bancada.sh`: o `rapido` foi de 109 para 341 s tirando fotos, e um roteiro rodou sem nenhum bloco e disse "0 falhas". Ponha na frente do comando, sem `export`.
+- O Windows achou um defeito antigo que o Linux não via: `Conversas` criada sem conta conectada tentava limpar campos que ainda não existiam (o `init` ficava no meio da classe). A limpeza ficava pela metade. O `init` foi para o fim; prova em `SemContaTest`.
+- As provas da casca rodam em meia escala (`ProvaPc.janela`): mesmas medidas, um quarto dos pontos. `LarguraTest` com dados de exemplo só roda no Linux, por causa do relógio parado.

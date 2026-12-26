@@ -85,8 +85,8 @@ sossego() { # recém-ligado, o Android ainda arruma a casa e repete teclas ("PPr
 }
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
 # Memória: cada processo da Rami tem 4 GB, e o emulador passa disso com o uso (medido: 5 GB em 4 min). Aí fica lento e é morto no meio.
-# "-qemu -m", sempre no fim, dá 3 GB ao Android ("-memory" é ignorado no 17; com 2,5 ele trava), e folga() religa entre um roteiro e outro.
-EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m 3072)
+# "-qemu -m", sempre no fim, dá 3 GB ao Android ("-memory" é ignorado no 17; com 2,5 ele trava; ao 12 bastam 2,5, e o ensaio inteiro cabe), e folga() religa entre um roteiro e outro.
+EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m "$([ "${MV_ANDROID:-}" = 12 ] && echo 2560 || echo 3072)")
 certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
   local a="$ANDROID_HOME/platform-tools/adb" n; n=$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r'); [ "$n" = "$AVD" ] && return
   if [ -n "$n" ]; then rm -f "$FILAS/religar"; "$a" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 40); do "$a" devices | grep emulator-5580 >/dev/null || break; sleep 1; done; sleep 2; fi

@@ -7,12 +7,15 @@ import androidx.compose.ui.unit.*
 import app.minhavida.nucleo.*
 import app.minhavida.pc.*
 import app.minhavida.ui.*
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.*
 
 /** O monitor largo dá espaço para mais coisas, não para linhas mais compridas: ninguém lê nem alcança uma linha de 3 mil pontos. */
 @OptIn(ExperimentalTestApi::class)
 class LarguraTest : ProvaPc() {
     private val MAX = 900f
+    /** Os dados de exemplo são de um dia fixo, e o relógio parado só existe no Linux (fotos/relogio.c). */
+    private fun soComRelogio() = assumeTrue(java.time.LocalDate.now().toString() == "2026-12-23", "só com o relógio parado")
     /** Tudo o que passa do limite nesta tela: linha de texto e coisa de tocar. */
     private fun ComposeUiTest.compridos(escala: Float): List<String> = onAllNodes(SemanticsMatcher("tudo") { true }, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
         val c = n.config; val nome = (c.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: c.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } ?: c.getOrNull(SemanticsActions.OnClick)?.label ?: "?").take(50)
@@ -22,10 +25,10 @@ class LarguraTest : ProvaPc() {
         if (linha > MAX) "linha de ${linha.toInt()}: $nome" else if (toque > MAX) "toque de ${toque.toInt()}: $nome" else null
     }.distinct()
 
-    @Test fun `no ultrawide nada para ler ou tocar estica de ponta a ponta`() {
+    @Test fun `no ultrawide nada para ler ou tocar estica de ponta a ponta`() { soComRelogio();
         CenaPc.dados(app); CenaPc.conversas(); val ruins = mutableListOf<String>()
         val hab = app.mv.sincronia.docs.value["habits"]?.get("items").lista()?.firstOrNull().obj()?.id.orEmpty()
-        val l = 3440; val e = 1f; janela(listOf(Rota(Area.HOJE)), l, 700, e) { nav ->
+        val l = 3440; val e = .5f; janela(listOf(Rota(Area.HOJE)), l, 700, e) { nav ->
             for (r in CenaPc.telas) {
                 runOnIdle { nav.ir(r.area, if (r.arg == "habito:1") "habito:$hab" else r.arg) }; repeat(3) { mainClock.advanceTimeBy(200, true); waitForIdle(); Thread.sleep(40) }
                 if (r.arg == "conversa:c1") ate("a conversa carregou") { ha("três horas livres") }
@@ -34,12 +37,12 @@ class LarguraTest : ProvaPc() {
         }
         assertEquals(emptyList(), ruins, ruins.joinToString("\n"))
     }
-    @Test fun `quatro janelas de uma área ficam lado a lado quando cabem, e no monitor comum continuam três`() {
+    @Test fun `quatro janelas de uma área ficam lado a lado quando cabem, e no monitor comum continuam três`() { soComRelogio();
         CenaPc.dados(app); val nomes = listOf("CONTA.CFG", "AVISOS.CFG", "BACKUP.DAT", "SOBRE.TXT")
         fun colunas(l: Int): Int { var n = 0; janela(listOf(Rota(Area.HOJE), Rota(Area.AJUSTES)), l, 760) { n = nomes.map { onNodeWithText(it).getBoundsInRoot().left }.distinct().size }; return n }
         assertEquals(4, colunas(3440)); assertEquals(3, colunas(1920))
     }
-    @Test fun `a folha aberta pelo painel da conversa aparece em cima dele, não no meio do monitor`() {
+    @Test fun `a folha aberta pelo painel da conversa aparece em cima dele, não no meio do monitor`() { soComRelogio();
         CenaPc.dados(app); CenaPc.conversas()
         janela(listOf(Rota(Area.HOJE), Rota(Area.TAREFAS)), 3440, 900) {
             ate("painel") { ha("CONVERSAS RECENTES") }; val campo = onNodeWithContentDescription("Fale com a Rami").getBoundsInRoot(); assertTrue(campo.left > 2700.dp, "o painel fica à direita: $campo")
