@@ -9,6 +9,7 @@ cd "$RAIZ/android"
 [ -f assinatura.properties ] || { echo "falta android/assinatura.properties (veja docs/nativo/OPERACAO.md)"; exit 1; }
 mkdir -p "$HOME/Android/filas"; exec 9>"$HOME/Android/filas/compilar"; flock 9
 ./gradlew -q :nucleo:test :app:assembleRelease 9>&-
+./gradlew --stop >/dev/null 2>&1 9>&- || true # ainda com a fila na mão: ligado junto com o emulador, o compilador passa do teto de memória e o ensaio morre com 143
 apk=app/build/outputs/apk/release/app-release.apk; F="$ANDROID_HOME/build-tools/37.0.0"
 "$F/apksigner" verify --min-sdk-version 29 "$apk"
 info=$("$F/aapt2" dump badging "$apk")

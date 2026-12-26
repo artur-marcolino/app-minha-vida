@@ -2,7 +2,7 @@
 # Bancada única (o notebook não aguenta duas): compila e testa um de cada vez, na ordem de chegada.
 #   ferramentas/bancada.sh rapido [--de-novo]    enquanto escreve: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), sem emulador; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
-#   ferramentas/bancada.sh mudanca [base]        toda mudança, desde a base (padrão: o último commit): o rapido e a prova da própria função. Tocou em aprovação, login, dados
+#   ferramentas/bancada.sh mudanca [base]        toda mudança, desde a base (padrão: onde este ramo saiu de nativo): o rapido e a prova da própria função. Tocou em aprovação, login, dados
 #                                                ou atualização? Ele vê sozinho e soma os roteiros gerais dessa área (roteiros/escolher.py). Passou, pode publicar
 #   ferramentas/bancada.sh completo [--do-zero]  tudo: é o que roda sozinho de madrugada (ferramentas/madrugada.sh). Com alguém esperando, não rode
 #                                                estação que já passou com exatamente os mesmos arquivos (código, roteiro e peças) não roda de novo; --do-zero roda tudo
@@ -102,13 +102,13 @@ soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
 mudanca)
-  cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/mudanca}"; mkdir -p "$MV_FOTOS"; base=$(git rev-parse --verify "${2:-HEAD}^{commit}") || exit 1
+  cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/mudanca}"; mkdir -p "$MV_FOTOS"; base=$(git rev-parse --verify "${2:-$(git merge-base HEAD nativo 2>/dev/null || echo HEAD)}^{commit}") || exit 1
   git add -N android src servidor ferramentas; l=$(python3 -I ferramentas/roteiros/escolher.py "$base") || exit 1
   MODO=mudanca; echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi
   [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   if [ -n "$l" ]; then unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo; fi # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
   while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" </dev/null; desligar_antigo ;; *) estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
-  if git diff --name-only "$base" | grep -E '^android/(app|nucleo|desktop)/(src/main|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("falta           Windows: ferramentas/enviar.sh rapido, com tudo num commit"); fi
+  if git diff --name-only "$base" | grep -E '^android/(app|nucleo|desktop)/(src/main|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"

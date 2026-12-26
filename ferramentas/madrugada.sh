@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # A bateria completa, de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e Windows (enviar.sh completo). Não publica nada.
-#   ferramentas/madrugada.sh            o que o minha-vida-madrugada.timer roda às 4h40, 5h20 e 6h (o backup é às 4h). A primeira hora em que dá, roda; as outras saem na hora
+#   ferramentas/madrugada.sh            o que o minha-vida-madrugada.timer chama de 20 em 20 min, das 4h40 às 8h (o backup é às 4h). Roda uma vez por noite, na primeira hora em que dá
 #   ferramentas/madrugada.sh instalar   põe o timer no lugar e o liga
 #   ferramentas/madrugada.sh ver        as últimas noites
-# Só roda se o código de "nativo" mudou desde a última noite, na tomada, com internet e com o emulador livre. Usa uma pasta só dela, ~/Android/oficinas/madrugada.
+# Só roda se o código de "nativo" mudou desde a última noite, na tomada e com internet. Usa uma pasta só dela, ~/Android/oficinas/madrugada.
+# Agentes mudando o app: espera 40 min sem ninguém mexer no código (às 8h, a última chance, basta a bancada livre). Se um agente pedir a bancada no meio, ela sai da frente; o que já passou fica anotado e não repete.
 # Falhou? Roda de novo só o que falhou. Falhou outra vez: vira um agente da Rami, que conserta sem publicar e conta ao dono na conversa. Não se repetiu: fica só no registro.
 set -uo pipefail
 CASA="$(cd "$(dirname "$0")/.." && pwd)"; FILAS="$HOME/Android/filas"
@@ -19,12 +20,25 @@ impede() { # diz o que impede de rodar agora; calado, pode
   [ "$(cat $b/BAT*/capacity 2>/dev/null | head -1)" -lt 30 ] 2>/dev/null && { echo 'bateria abaixo de 30%'; return; }
   curl -fsS -m 10 -o /dev/null "${URL_INTERNET:-https://1.1.1.1/cdn-cgi/trace}" 2>/dev/null || { echo 'sem internet'; return; }
   for s in "$FILAS/emulador" "$FILAS/compilar" "$HOME/.hermes/hub/publicar.lock"; do [ ! -e "$s" ] || flock -n "$s" true || { echo "em uso: $(basename "$s")"; return; }; done
+  s=$(agente); [ -z "$s" ] || { echo "um agente está testando ($s)"; return; }
   # entre um roteiro e outro as travas ficam livres: quem usou há menos de 10 min ainda está no meio
-  pgrep -f 'ferramentas/(bancada|ensaio-atualizacao|publicar-app)\.sh' >/dev/null && { echo 'um agente está testando'; return; }
-  [ -n "$(find "$FILAS/senhas" -maxdepth 0 -mmin -10 2>/dev/null)" ] && echo 'um agente usou o emulador há menos de 10 min'
+  [ -n "$(find "$FILAS/senhas" -maxdepth 0 -mmin -10 2>/dev/null)" ] && { echo 'um agente usou o emulador há menos de 10 min'; return; }
+  [ "$(date +%-H)" -ge 8 ] && return
+  s=$(git -C "$CASA" worktree list --porcelain | sed -n 's/^worktree //p' | grep -vx "$PASTA" | while read -r d; do
+    find "$d" \( -name node_modules -o -name build -o -name dist -o -name .git -o -name .gradle -o -name .kotlin -o -name .codegraph -o -name __pycache__ \) -prune -o -type f -mmin -40 -print -quit 2>/dev/null; done | head -1)
+  [ -z "$s" ] || echo "o código ainda está mudando ($s)"
+}
+agente() { # alguém de fora desta pasta usando a bancada? "ligar" não conta: esquecido em segundo plano, impediria para sempre
+  local p c; for p in $(pgrep -f 'ferramentas/(bancada\.sh (rapido|mudanca|completo|compilar|usar)|ensaio-atualizacao\.sh|publicar-app\.sh)'); do
+    c=$(readlink "/proc/$p/cwd") || continue; case "$c" in "$PASTA"*) ;; *) echo "$c"; return ;; esac; done
+}
+desligar() { "$HOME/Android/Sdk/platform-tools/adb" -s emulator-5580 emu kill >/dev/null 2>&1 && for _ in $(seq 20); do pgrep qemu-system >/dev/null || break; sleep 1; done; }
+bateria() { # a completa numa sessão só dela. Um agente pediu a bancada? Para tudo, desliga o emulador e sai: ninguém espera por ela
+  local p quem; setsid $COMPLETO >"$1" 2>&1 & p=$!
+  while kill -0 $p 2>/dev/null; do sleep 5; quem=$(agente); [ -z "$quem" ] || { pkill -STOP -s $p; desligar; pkill -KILL -s $p; anota "cedi a vez a $quem"; exit 0; }; done; wait $p
+  grep -E '^completo: ' "$1" >/dev/null || { anota "a bateria parou no meio: $(tail -1 "$1" | cut -c1-120)"; exit 1; }
 }
 falhas() { sed -nE 's/^FALHOU +([0-9]+ s +)?//p' "$1" | sed -E 's/  \(.*//; s/^rapido:.*/testes pequenos (rapido)/' | sort -u; } # só as linhas do placar final
-inteira() { grep -E '^completo: ' "$1" >/dev/null || { anota 'a bateria parou no meio: nada concluído'; exit 1; }; }
 windows() {
   ferramentas/enviar.sh completo >"$E/envio.log" 2>&1 || { anota "Windows não rodou: $(tail -1 "$E/envio.log" | cut -c1-160)"; return 2; }
   esperar_windows; local s=$? r; [ $s = 1 ] || return $s
@@ -51,14 +65,18 @@ noite() {
     printf 'A bateria completa da madrugada não consegue terminar há mais de três noites. Descubra por quê e conserte, sem publicar nada. As últimas linhas de %s:\n%s\n' "$REG" "$(tail -12 "$REG")" >"$E/avisar.txt"; touch "$E/viva"; avisar; fi
   novo=$(git -C "$CASA" rev-parse nativo) || exit 1; read -r velho cor 2>/dev/null <"$E/ultima"
   [ -n "${velho:-}" ] && git -C "$CASA" diff --quiet "$velho" "$novo" -- . ':!docs' ':!*.md' 2>/dev/null && { touch "$E/viva"; echo "nada mudou desde a última noite ($cor)"; exit 0; }
+  [ "$(date -r "$E/ultima" +%F 2>/dev/null)" = "$(date +%F)" ] && { echo 'já rodou hoje: o que entrou depois fica para a próxima noite'; exit 0; }
   por=$(impede); [ -z "$por" ] || { anota "não rodei: $por"; exit 0; }
   t0=$(date +%s); anota "começo: ${novo:0:10}"
   [ -d "$PASTA" ] || git -C "$CASA" worktree add -q -B madrugada "$PASTA" "$novo" || exit 1
   cd "$PASTA" && git reset -q --hard && git clean -fdq && git checkout -q -B madrugada "$novo" || { anota 'a pasta da madrugada não atualizou'; exit 1; }
   if ! cmp -s package-lock.json "$E/package-lock.json" || [ ! -d node_modules ]; then npm ci --silent && cp package-lock.json "$E/" || { anota 'npm ci falhou'; exit 1; }; fi
   mkdir -p public && cp -r "$CASA/public/estela-arte" public/
-  $COMPLETO 2>&1 | tee "$E/1.log"; inteira "$E/1.log"; f1=$(falhas "$E/1.log"); certas=''
-  if [ -n "$f1" ]; then $COMPLETO 2>&1 | tee "$E/2.log"; inteira "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
+  # um "bancada.sh ligar" esquecido prenderia o emulador num processo apertado de memória: a noite começa com um novo
+  kill "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null; desligar
+  pgrep -x adb >/dev/null || systemd-run --user --scope -q "$HOME/Android/Sdk/platform-tools/adb" start-server >/dev/null 2>&1 # nascido aqui dentro, ele morreria com a noite, no meio do trabalho de um agente
+  bateria "$E/1.log"; f1=$(falhas "$E/1.log"); certas=''
+  if [ -n "$f1" ]; then bateria "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
   grep '^CONFERIR' "$E/1.log" | while read -r l; do anota "tropeço: $l"; done
   $WINDOWS; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
   if [ -n "$certas" ]; then cor=vermelha

@@ -7,7 +7,7 @@
 # Fica fora de roteiros/ de propósito: não é parte do "completo". Passou, o arquivo entra em ~/Android/filas/ensaiados.txt; publicar-app.sh só publica o que está lá, e ensaia sozinho o que não estiver.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")/.." && pwd)"; PUB="$HOME/servidor/minha-vida/dados/aplicativo"; F="$HOME/Android/Sdk/build-tools/37.0.0"; A="${1:-12}"
-NOVO="${3:-}"; [ -n "$NOVO" ] || { "$AQUI/ferramentas/publicar-app.sh" --so-gerar; "$AQUI/android/gradlew" -p "$AQUI/android" --stop >/dev/null 2>&1 || true; NOVO="$AQUI/android/app/build/outputs/apk/release/app-release.apk"; }
+NOVO="${3:-}"; [ -n "$NOVO" ] || { "$AQUI/ferramentas/publicar-app.sh" --so-gerar; NOVO="$AQUI/android/app/build/outputs/apk/release/app-release.apk"; }
 info=$("$F/aapt2" dump badging "$NOVO"); COD_NOVO=$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p" <<<"$info"); NOME_NOVO=$(sed -nE "s/^package:.*versionName='([^']+)'.*/\1/p" <<<"$info")
 ANTIGO="${2:-$(for f in "$PUB"/minha-vida-*.apk; do n=${f##*-}; n=${n%.apk}; if [ "$n" -lt "$COD_NOVO" ]; then echo "$n $f"; fi; done | sort -n | tail -1 | cut -d' ' -f2-)}"; [ -f "$ANTIGO" ] || { echo "falta o APK antigo"; exit 1; }
 T=$(mktemp -d "$HOME/.hermes/cache/scratch/ensaio-XXXX"); porta=''; trap '[ -z "$porta" ] || kill "$porta" 2>/dev/null; rm -rf "$T"' EXIT; mkdir "$T/tls"

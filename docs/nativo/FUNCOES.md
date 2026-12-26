@@ -21,10 +21,10 @@ A regra (26/12/2026) e de onde ela vem: `~/Documentos/fluxo-app/6-embasamento-do
 | Quando | Comando | O que faz |
 |---|---|---|
 | Toda mudança | `bancada.sh mudanca` | testes pequenos e a prova da própria função. Tocou em aprovação, login, dados ou atualização, soma sozinho os roteiros gerais da área |
-| Antes de publicar os apps, ao mesmo tempo | `ensaio-atualizacao.sh` e `enviar.sh rapido` | o arquivo final entra por cima do publicado e abre; o Windows, no GitHub. `publicar-app.sh` recusa APK que não passou no ensaio |
+| Ao publicar os apps, uma vez para o conjunto, ao mesmo tempo | `ensaio-atualizacao.sh` e `enviar.sh rapido` | o arquivo final entra por cima do publicado e abre; o Windows, no GitHub. `publicar-app.sh` recusa APK que não passou no ensaio |
 | De madrugada, sozinha | `madrugada.sh` (timer) | tudo, no notebook e no Windows. Falha que se repete vira um agente, que conserta e avisa |
 
-Só servidor: `mudanca` já roda os testes dele. Com alguém esperando, ninguém roda a completa.
+Várias mudanças numa noite: cada uma passa no seu `mudanca` e entra em `nativo`; número de versão, ensaio e Windows ficam para a hora de publicar todas. Só servidor: `mudanca` já roda os testes dele. Com alguém esperando, ninguém roda a completa.
 
 ## Modelo, para copiar
 
