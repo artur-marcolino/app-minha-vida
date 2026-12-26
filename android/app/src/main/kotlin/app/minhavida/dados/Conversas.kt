@@ -113,6 +113,9 @@ class Conversas private constructor(internal val app: App) {
     val tocador = Tocador(this)
     val leitor = Leitor(this)
     val agentes = Agentes(this)
+    /** A conversa por voz aberta, se houver (dados/ConversaPorVoz.kt). Uma por vez. */
+    var porVoz by mutableStateOf<ConversaPorVoz?>(null); internal set
+    private var vozAnterior: ConversaPorVoz? = null
     /** As conversas que estão na tela agora. */
     val aVista = mutableStateListOf<ConversaAberta>()
     /** A conversa foi apagada: quem a mostra em outro lugar da tela precisa sair dela. */
@@ -122,20 +125,22 @@ class Conversas private constructor(internal val app: App) {
     private val deuCurto by lazy { http.aoVivo.newBuilder().readTimeout(40, TimeUnit.SECONDS).build() } // o servidor manda um sinal a cada 10 s
 
     private fun voltou() { visivel = true; for (c in abertas.values) c.execucao?.let { acompanhar(c, it, true); if (it.com == RAMI && !una && !it.interno && it.blocos.isEmpty()) prazoDaRami(c, it, 5000) } }
-    private fun saiu() { visivel = false; gravador.parar(); for (c in abertas.values) c.ditado?.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
+    private fun saiu() { visivel = false; gravador.parar(); porVoz?.pausar("Pausei porque o app saiu da tela."); for (c in abertas.values) c.ditado?.parar(); for (c in abertas.values) c.execucao?.let { it.job?.cancel(); it.prazo?.cancel() } }
     private fun esquecer() {
-        gravador.parar(); leitor.parar(); tocador.parar(); for (c in abertas.values) c.ditado?.soltar()
+        porVoz?.sair(); vozAnterior?.largar(); vozAnterior = null; gravador.parar(); leitor.parar(); tocador.parar(); for (c in abertas.values) c.ditado?.soltar()
         if (!prefs.contains("eu")) anexador.limpar() // saiu da conta; sessão vencida guarda o que esperava na barra
         for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; aVista.clear(); pref = null; opcoes = null
     }
 
     fun aberta(id: String, gaveta: String = ""): ConversaAberta = abertas.getOrPut(id.ifEmpty { gaveta }) {
-        if (abertas.size > 12) abertas.entries.firstOrNull { (_, c) -> c.id.isNotEmpty() && c.execucao == null && c !in aVista && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
-        ConversaAberta(id, this, gaveta).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(c.guarda) }
+        if (abertas.size > 12) abertas.entries.firstOrNull { (_, c) -> c.id.isNotEmpty() && c.execucao == null && c !in aVista && c.anexos.isEmpty() && c.ditado == null && porVoz?.c !== c }?.let { abertas.remove(it.key) }
+        ConversaAberta(id, this, gaveta).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(c.guarda)
+            // o app morreu no meio de uma conversa por voz: o rascunho de antes dela volta, junto do que ele tinha dito
+            prefs.getString("voz.antes.${c.guarda}", null)?.let { t -> prefs.edit { remove("voz.antes.${c.guarda}") }; c.escrever(juntar(t, c.texto)) } }
     }
     /** Saiu da tela: o microfone solta, e a voz que lia algo dela para. O que toca em outra conversa à vista continua. */
     fun sairDaTela(c: ConversaAberta) {
-        c.ditado?.parar(); aVista -= c
+        c.ditado?.parar(); aVista -= c; if (porVoz?.c === c) porVoz?.pausar("Pausei porque você saiu da conversa.")
         if (NO_COMPUTADOR && gravador.gravandoEm === c) gravador.parar() // o áudio espera na barra dela; sem a barra à vista, ninguém veria o microfone aberto
         if (leitor.lendo?.let { l -> aVista.none { x -> x.todos.any { it.id == l } } } == true) leitor.parar()
         if (tocador.aberto?.let { t -> aVista.none { x -> t in x.arquivos || x.anexos.any { "barra:" + it.local == t } } } == true) tocador.parar()
@@ -355,13 +360,21 @@ class Conversas private constructor(internal val app: App) {
         if (d != null) d.continuar() else Ditado(this, c).comecar()
     }
 
+    /** Abre a conversa por voz. Quem chama já tem a permissão do microfone. */
+    fun conversarPorVoz(c: ConversaAberta) {
+        porVoz?.let { if (it.c === c) return it.continuar() else it.sair() }
+        if (c.enviando) return
+        gravador.parar(); leitor.parar(); tocador.parar(); for (x in abertas.values) x.ditado?.soltar(); vozAnterior?.largar()
+        ConversaPorVoz(this, c).also { porVoz = it; vozAnterior = it }.abrir()
+    }
+
     /* ---------- enviar ---------- */
     /** Cria a conversa no servidor e leva para ela o rascunho, os anexos e as escolhas. */
     suspend fun criar(velha: ConversaAberta): ConversaAberta {
         val r = http.api("POST", "/api/hermes/conversas", objeto())
         val c = aberta(r.txt("id"))
         c.titulo = r.txt("titulo").ifEmpty { "Nova conversa" }; c.carregada = true
-        c.escrever(velha.texto); velha.escrever(""); c.permissao = velha.permissao; velha.permissao = Permissao.INTELIGENTE
+        porVoz?.takeIf { it.c === velha }?.passarPara(c); c.escrever(velha.texto); velha.escrever(""); c.permissao = velha.permissao; velha.permissao = Permissao.INTELIGENTE
         if (una && c.permissao != Permissao.INTELIGENTE) gravarModo(c.id, c.permissao)
         velha.com?.let { c.falarCom(it) }; velha.esquecerVoz() // a próxima conversa nova volta à Rami
         c.anexos = velha.anexos; velha.anexos = emptyList(); anexador.guardar(velha); anexador.guardar(c)
@@ -382,26 +395,28 @@ class Conversas private constructor(internal val app: App) {
     }
     private suspend fun gravarModo(id: String, p: Permissao) { http.api("PUT", "/api/hermes/conversas/$id/modo", objeto("modo" to p.id, "confirmarYolo" to if (p == Permissao.YOLO) true else null)) }
 
-    /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho. */
-    fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, aoCriar: (String) -> Unit = {}) {
+    /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho. voz = ele falou e vai ouvir a resposta. depois traz a conversa (a nova, se ela nasceu agora) e o erro, se houve. */
+    fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, voz: Boolean = false, depois: (ConversaAberta, Exception?) -> Unit = { _, _ -> }, aoCriar: (String) -> Unit = {}) {
         if (conversa.enviando) return // toque duplo
         leitor.parar(); if (repetir == null) conversa.ditado?.soltar()
+        fun recusar(m: String) { conversa.recado = Recado(m); depois(conversa, IllegalStateException(m)) }
         val bruto = repetir?.let(::semMarcadores) ?: conversa.texto; val texto = bruto.trim()
-        if (texto.length > 100_000) { conversa.recado = Recado("A mensagem ultrapassa 100 mil caracteres."); return }
+        if (texto.length > 100_000) return recusar("A mensagem ultrapassa 100 mil caracteres.")
         val anexos = if (repetir == null) conversa.anexos else emptyList()
-        if (anexos.any { it.estado == Anexo.Estado.ENVIANDO }) { conversa.recado = Recado("Aguarde os anexos terminarem de enviar."); return }
+        if (anexos.any { it.estado == Anexo.Estado.ENVIANDO }) return recusar("Aguarde os anexos terminarem de enviar.")
         if (texto.isEmpty() && anexos.isEmpty() && repetir.isNullOrBlank()) return
         conversa.enviando = true; conversa.envios++; conversa.recado = null
         escopo.launch {
-            var c = conversa
+            var c = conversa; var erro: Exception? = null
             try {
                 if (c.id.isEmpty()) { c = criar(c).also { it.enviando = true }; aoCriar(c.id) }
                 for (a in c.anexos) if (repetir == null && a.id == null) anexador.enviar(c, a.local)
                 val prontos = if (repetir == null) c.anexos else emptyList()
-                prontos.firstOrNull { it.id == null }?.let { c.recado = Recado(it.erro.ifEmpty { "Não consegui enviar o anexo." }); return@launch }
-                mandar(c, bruto, prontos, repetir?.let(::arquivosDo).orEmpty(), repetir != null)
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { c.recado = Recado(e.message ?: "Não consegui enviar a mensagem."); if (c.id.isEmpty()) aoFalhar() }
+                prontos.firstOrNull { it.id == null }?.let { throw IllegalStateException(it.erro.ifEmpty { "Não consegui enviar o anexo." }) }
+                mandar(c, bruto, prontos, repetir?.let(::arquivosDo).orEmpty(), repetir != null, voz)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { erro = e; c.recado = Recado(e.message ?: "Não consegui enviar a mensagem."); if (c.id.isEmpty()) aoFalhar() }
             finally { conversa.enviando = false; c.enviando = false }
+            depois(c, erro)
         }
     }
     /** O texto escrito na Hoje. O que já esperava na barra (rascunho, voz gravada) não vai junto: só sai quando o dono tocar em Enviar. */
@@ -411,7 +426,7 @@ class Conversas private constructor(internal val app: App) {
         e.escrever(texto); e.anexos = emptyList()
         enviar(e, aoFalhar = { devolver(); if (antes.isNotBlank()) e.escrever("$antes\n\n$texto") }) { id -> e.escrever(antes); devolver(); aoCriar(id) }
     }
-    private suspend fun mandar(c: ConversaAberta, bruto: String, prontos: List<Anexo>, extras: List<String>, repetida: Boolean) {
+    private suspend fun mandar(c: ConversaAberta, bruto: String, prontos: List<Anexo>, extras: List<String>, repetida: Boolean, voz: Boolean = false) {
         val texto = bruto.trim(); val ids = extras + prontos.map { it.id!! }; val desde = System.currentTimeMillis()
         val para = if (ids.isNotEmpty() && !una) HERMES else c.voz // no jeito antigo a Rami não abre arquivos
         val run = c.execucao; val permissao = c.permissao
@@ -434,7 +449,7 @@ class Conversas private constructor(internal val app: App) {
             c.otimista = Turno("u-$desde", "dono", if (temRami) para else null, completo, em = desde); c.turnos = c.turnos + c.otimista!!
         }
         val r = try {
-            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) })
+            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) }.let { if (voz) it.com("voz" to true) else it }, umaVez = voz)
         } catch (e: Exception) {
             // devolve texto e anexos para não perder nada
             if (!ocupado) { c.turnos = antes; c.otimista = null }
@@ -523,6 +538,7 @@ class Conversas private constructor(internal val app: App) {
         if (c.execucao !== run) return
         run.publicar?.cancel(); run.publicar = null
         c.viva = Turno("run-" + run.id, "hermes", if (temRami) run.com else null, textoDosBlocos(run.blocos), blocos = run.blocos, em = run.desde, viva = true)
+        porVoz?.mudou(c, run)
     }
     /** O texto chega aos pedaços: no máximo um desenho a cada 70 ms. */
     private fun publicarLogo(c: ConversaAberta, run: Execucao) { if (run.publicar == null) run.publicar = escopo.launch { delay(70); run.publicar = null; publicar(c, run) } }
@@ -591,7 +607,7 @@ class Conversas private constructor(internal val app: App) {
         val s = try { http.api("GET", "/api/hermes/execucoes/${run.id}") } catch (e: ErroServidor) { if (e.status != 404) throw e; terminar(c, run, recarregar = true); return true }
         if (run.fechada) return true
         when (s.txt("status").lowercase()) {
-            "completed", "done", "succeeded" -> terminar(c, run, saida = s.txt("saida"), completa = true)
+            "completed", "done", "succeeded" -> terminar(c, run, saida = s.txt("saida"), completa = true, semFluxo = true)
             "failed", "error" -> terminar(c, run, erro = "A resposta falhou no meio.")
             "cancelled", "canceled" -> terminar(c, run, aviso = "Resposta interrompida.")
             "interrupted", "expired" -> terminar(c, run, erro = "O computador reiniciou no meio da resposta.")
@@ -611,21 +627,23 @@ class Conversas private constructor(internal val app: App) {
             } catch (e: CancellationException) { throw e } catch (_: Exception) { /* chega na próxima etapa ou no fim */ }
         }
     }
-    private fun terminar(c: ConversaAberta, run: Execucao, completa: Boolean = false, saida: String = "", erro: String = "", aviso: String = "", recarregar: Boolean = false) {
+    private fun terminar(c: ConversaAberta, run: Execucao, completa: Boolean = false, saida: String = "", erro: String = "", aviso: String = "", recarregar: Boolean = false, /** o fim foi descoberto perguntando: o texto que faltou só vem no histórico */ semFluxo: Boolean = false) {
         if (run.fechada) return
         // a notícia de um agente não saiu: o servidor tenta de novo ou escreve no lugar dela. Não é erro do dono, nem há o que repetir
-        if (run.noticia && !completa && !recarregar && textoDosBlocos(run.blocos).isBlank()) { fechar(c); c.viva = null; marcar(c); escopo.launch { carregar(c, true); conferir(c) }; return }
+        if (run.noticia && !completa && !recarregar && textoDosBlocos(run.blocos).isBlank()) { fechar(c); c.viva = null; marcar(c); porVoz?.acabou(c, run, null, ""); escopo.launch { carregar(c, true); conferir(c) }; return }
         var b = run.blocos
         if (saida.isNotEmpty() && textoDosBlocos(b).isEmpty()) b = b + BlocoConversa.Texto(saida)
         b = b.map { if (it is BlocoConversa.Etapa && it.fim == 0L) it.copy(fim = System.currentTimeMillis()) else if (it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE) it.copy(estado = BlocoConversa.FECHADO) else it }
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.otimista = null; marcar(c)
+        if (!semFluxo && !recarregar) porVoz?.acabou(c, run, if (completa) textoDosBlocos(b) else null, erro)
         if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)
         if ((completa || erro.isNotEmpty()) && c !in aVista) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
         escopo.launch {
             if (!completa && !recarregar) { assentar(c); delay(800); conferir(c); return@launch }
             carregar(c, true) // a tela fica igual ao que o Hermes gravou
+            if (semFluxo || recarregar) porVoz?.acabou(c, run, c.turnos.lastOrNull()?.takeIf { !it.dono }?.texto, "")
             if (completa) launch { depois(c, run) }
             conferir(c) // a próxima da fila já começou no Hermes
         }

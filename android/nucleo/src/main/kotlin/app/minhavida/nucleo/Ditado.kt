@@ -51,12 +51,12 @@ class PedidoDitado(val id: String, val de: Int, val som: ByteArray, val fim: Boo
  * se a rede cai ou o servidor reinicia, o que falta é mandado de novo, sem perder nem repetir palavra.
  * PCM de 16 bits, 16 kHz, um canal. Um pedido por vez.
  */
-class FilaDitado(private val novoId: () -> String) {
+class FilaDitado(/** Amostras por pedido: menos pedidos, menos processador no servidor. */ private val minimo: Int = HZ / 5, private val novoId: () -> String) {
     private var som = ByteArray(64_000); private var usados = 0 // bytes a partir de base
     var base = 0; @Synchronized get private set
     private var id = novoId(); private var inicio = 0; private var enviado = 0
     private var antigos = emptyList<String>(); private var firmes = emptyList<String>(); private var parcial = ""
-    private var parado = false; private var fechado = false; private var aCaminho: PedidoDitado? = null
+    private var parado = false; private var fechado = false; private var ja = false; private var aCaminho: PedidoDitado? = null
     private val total get() = base + usados / 2
     /** Amostras ainda na memória. */
     val guardado: Int @Synchronized get() = usados / 2
@@ -68,10 +68,13 @@ class FilaDitado(private val novoId: () -> String) {
         System.arraycopy(b, 0, som, usados, n); usados += n
     }
     @Synchronized fun parou() { parado = true }
+    /** Pausa na fala: o que falta vai já, sem esperar encher um pedido. */
+    @Synchronized fun empurrar() { ja = total > enviado }
     @Synchronized fun voltou() { parado = false; if (fechado) outra() }
 
     @Synchronized fun proximo(): PedidoDitado? {
-        if (aCaminho != null || terminou || (total - enviado < MINIMO && !parado)) return null
+        if (aCaminho != null || terminou || (total - enviado < minimo && !parado && !(ja && total > enviado))) return null
+        ja = false
         val n = minOf(total - enviado, MAXIMO); val a = (enviado - base) * 2
         return PedidoDitado(id, enviado - inicio, som.copyOfRange(a, a + n * 2), parado && enviado + n == total).also { aCaminho = it }
     }
@@ -89,5 +92,5 @@ class FilaDitado(private val novoId: () -> String) {
         if (fora > 0) { System.arraycopy(som, fora, som, 0, usados - fora); usados -= fora; this.base = b; if (som.size > 1_000_000 && usados < som.size / 4) som = som.copyOf(som.size / 2) }
         if (p.fim) { fechado = true; if (!parado || total > enviado) outra() } // ele voltou a falar com o fim a caminho
     }
-    companion object { const val HZ = 16_000; private const val MINIMO = HZ / 5; private const val MAXIMO = HZ * 10 }
+    companion object { const val HZ = 16_000; private const val MAXIMO = HZ * 10 }
 }

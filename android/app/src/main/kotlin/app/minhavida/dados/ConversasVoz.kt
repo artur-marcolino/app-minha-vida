@@ -53,8 +53,8 @@ class Gravador(private val cs: Conversas) {
     companion object { const val BARRAS = 24; private const val MAX_MS = 300_000 }
 }
 
-/** O microfone aberto para o ditado (dados/Ditado.kt). */
-class Microfone(private val app: app.minhavida.App) : Escuta {
+/** O microfone aberto para o ditado (dados/Ditado.kt) e para a conversa por voz, que já tem o som do aparelho para si (comFoco = false). */
+class Microfone(private val app: app.minhavida.App, private val comFoco: Boolean = true) : Escuta {
     @Volatile private var aberto = false; private var fio: Thread? = null
     private val som = app.getSystemService(AudioManager::class.java); private var foco: AudioFocusRequest? = null
 
@@ -67,7 +67,7 @@ class Microfone(private val app: app.minhavida.App) : Escuta {
         runCatching { r.startRecording() }
         if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); return "O microfone está ocupado. Feche a ligação ou o outro app e tente de novo." }
         // a música para enquanto ele fala; uma ligação toma o som e encerra o ditado, sem perder o que foi dito
-        foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        if (comFoco) foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) perdeu() }.build().also { som.requestAudioFocus(it) }
         aberto = true
         fio = kotlin.concurrent.thread(name = "microfone") {

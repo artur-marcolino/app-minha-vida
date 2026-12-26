@@ -172,7 +172,7 @@ private const val A_VISTA = 8 // etapas à vista enquanto trabalha; as anteriore
         val (m, cm, ct) = when (t.estado) { "completed" -> Triple("[x]", Cor.ciano, Cor.lilas); "in_progress" -> Triple("[>]", Cor.ambar, Color.White); "cancelled" -> Triple("[-]", Cor.lilas, Cor.lilas); else -> Triple("[ ]", Cor.janela, Cor.janela) }
         T(m, Modifier.clearAndSetSemantics {}, Vt, cm); T(t.texto, estilo = Vt, cor = ct, riscado = t.estado == "cancelled")
     }
-@Composable private fun PecaDaResposta(b: BlocoConversa, a: Acoes) {
+@Composable internal fun PecaDaResposta(b: BlocoConversa, a: Acoes) {
     val c = a.c
     when (b) {
         is BlocoConversa.Voce -> FalaDoDono(b.texto, a)

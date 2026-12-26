@@ -62,6 +62,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
     // depois de abrir por "voz", a rota vira "nova": voltar para cá não começa outro ditado
     val microfone = pedirMicrofone(c, { if (arg == "voz" && nav.atual == Rota(Area.RAMI, "voz")) nav.trocar(Area.RAMI, "nova") }) { cs.ditar(c) }
     val gravar = pedirMicrofone(c, {}) { cs.gravar(c) }
+    val conversar = pedirMicrofone(c, {}) { cs.conversarPorVoz(c) }
 
     DisposableEffect(c) {
         cs.aVista += c
@@ -86,6 +87,8 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
         if (atual.isNotEmpty() && atual != p) c.recado = Recado("Já existe texto no campo. Envie ou limpe antes de carregar outra pergunta.") else { c.escrever(p); c.recado = Recado("Pergunta no campo. Revise antes de enviar.", false) }
     }, { nav.ir(Area.RAMI, (if (cs.una) "agente:" else "conversa:") + it) }) }
 
+    val voz = cs.porVoz?.takeIf { it.c === c }; SideEffect { voz?.aoCriar = aoCriar }
+    if (voz != null) { TelaVoz(cs, voz, acoes); vendo?.let { VerArquivo(cs, it) { vendo = null } }; return }
     val aoLado = lugar.agentesAoLado(); val unica = lugar.fechar() == null
     Column(Modifier.fillMaxSize().imePadding()) {
         // no celular o nome da conversa fica com o espaço todo: a barra tem três botões
@@ -101,7 +104,7 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
                 if (arg.isEmpty()) Entrada(cs)
             }
         }
-        Escrita(cs, c, microfone, gravar, aoCriar) { l -> if (l.size == 1) ({ nav.ir(Area.RAMI, "agente:${l[0]}") }) else if (aoLado) null else ({ nav.ir(Area.RAMI, "agentes") }) }
+        Escrita(cs, c, microfone, gravar, conversar, aoCriar) { l -> if (l.size == 1) ({ nav.ir(Area.RAMI, "agente:${l[0]}") }) else if (aoLado) null else ({ nav.ir(Area.RAMI, "agentes") }) }
     }
     vendo?.let { VerArquivo(cs, it) { vendo = null } }
     menuDe?.let { m -> val t = c.turnos.find { it.id == m }; if (t != null) MenuDaResposta(acoes, t) { menuDe = null } else SideEffect { menuDe = null } }

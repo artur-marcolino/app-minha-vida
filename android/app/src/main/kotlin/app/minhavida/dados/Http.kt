@@ -43,8 +43,8 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
     }
 
     /** Pedido comum das telas: devolve o JSON ou lança SemRede, SemSessao ou ErroServidor. */
-    suspend fun api(metodo: String, caminho: String, corpo: JsonElement? = null): JsonObject {
-        val r = pedir(metodo, caminho, corpo?.toString())
+    suspend fun api(metodo: String, caminho: String, corpo: JsonElement? = null, /** o cliente não repete sozinho um pedido que pode ter chegado: quem chama confere antes */ umaVez: Boolean = false): JsonObject {
+        val r = if (umaVez) mandar(metodo, caminho, UmaVez(corpo.toString().toRequestBody(JSON))) else pedir(metodo, caminho, corpo?.toString())
         if (r.status == 401) throw SemSessao()
         if (r.status !in 200..299) {
             val e = r.corpo?.get("error").obj()
@@ -52,6 +52,7 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
         }
         return r.corpo ?: JsonObject(emptyMap())
     }
+    private class UmaVez(private val b: RequestBody) : RequestBody() { override fun contentType() = b.contentType(); override fun contentLength() = b.contentLength(); override fun writeTo(sink: okio.BufferedSink) = b.writeTo(sink); override fun isOneShot() = true }
     private companion object { val JSON = "application/json; charset=utf-8".toMediaType() }
 }
 

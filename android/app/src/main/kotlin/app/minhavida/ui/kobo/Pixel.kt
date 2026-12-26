@@ -28,7 +28,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Ícones em pixel, grade 16 × 16 (assets/kobo/icones.json, os mesmos do app web). */
-enum class Icone { home, cal, check, note, coin, bars, cards, pad, search, plus, menu, x, left, eye, sync, pin, trash, voice, bolt, tune, disk, import, exit, fire, dots, star, lock }
+enum class Icone { home, cal, check, note, coin, bars, cards, pad, search, plus, menu, x, left, eye, sync, pin, trash, voice, bolt, tune, disk, import, exit, fire, dots, star, lock, fone }
 enum class Giro(val graus: Float) { NENHUM(0f), DIREITA(180f), BAIXO(-90f), CIMA(90f) }
 
 private object Artes {

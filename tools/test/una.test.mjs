@@ -66,6 +66,16 @@ test('mensagem vai sempre para a Rami, no perfil principal, com ficha, agentes e
   assert.match(corpo.instructions, /--conversa conversa1/);
 });
 
+test('mensagem falada pede resposta curta para ouvir, só naquela mensagem, sem trocar modelo nem raciocínio', async () => {
+  const c = cena(), instr = async corpo => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', corpo); return c.runs.get(run_id).corpo; };
+  const escrita = await instr({ texto: 'oi', modoDaConversa: true }), falada = await instr({ texto: 'o que eu tenho hoje', modoDaConversa: true, voz: true }), depois = await instr({ texto: 'e agora por escrito', modoDaConversa: true });
+  assert.match(falada.instructions, /lida em voz alta/); assert.match(falada.instructions, /Sem markdown/);
+  for (const x of [escrita, depois]) assert.doesNotMatch(x.instructions, /voz alta/);
+  assert.equal(falada.model, escrita.model); assert.deepEqual(falada.model_options, escrita.model_options);
+  assert.equal(falada.input, 'o que eu tenho hoje'); // a mensagem fica no histórico como ele disse
+  for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).instructions, /voz alta/);
+});
+
 test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; trocar o modelo de um não mexe no outro', async () => {
   const c = cena(), a = await c.criar('Gráfico');
   const run = c.runs.get(c.linha(a.trabalho).run_id);

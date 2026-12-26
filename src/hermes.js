@@ -11,7 +11,7 @@
 //   PATCH  /api/hermes/conversas/:id                  renomeia {titulo}
 //   DELETE /api/hermes/conversas/:id                  apaga
 //   GET    /api/hermes/conversas/:id/mensagens        histórico (texto, ferramentas, pensamento do modelo e custo equivalente na API)
-//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto, modo?, confirmarYolo?} -> {run_id, status, modo}
+//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto, modo?, confirmarYolo?, voz?} -> {run_id, status, modo}; voz: ele falou, e a resposta será ouvida
 //   GET    /api/hermes/conversas/:id/execucoes        execuções em andamento e na fila (o Hermes enfileira por conversa)
 //   GET    /api/hermes/execucoes/:run                 situação de uma execução (+ custo quando termina)
 //   GET    /api/hermes/execucoes/:run/passos          o que o Hermes já gravou desta execução (resultados, tarefas, subagentes, raciocínio)
@@ -1129,7 +1129,7 @@ async function criarRun(env, { convId, input, rami = false, instructions, histor
 }
 
 // Uma Rami só. arquivosEm = a conversa de origem, quando quem vai trabalhar é um agente.
-async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, chave = '' }) {
+async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, voz = false, chave = '' }) {
   const cat = await lerCatalogo(env), pref = await lerPref(env, cat);
   const modo = (await modoDaSessao(env, convId)) || 'smart';
   if (arquivosEm) {
@@ -1142,7 +1142,7 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const [agentes, contexto, historico, ta, rec] = await Promise.all([andamento(env, convId, !noticia), contextoAntigo(env, convId), historicoTrocado(env, convId),
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first(), env.DB.prepare('SELECT texto FROM hermes_recados WHERE conv_id = ? AND em > ? ORDER BY em DESC LIMIT 5').bind(convId, Date.now() - 864e5).all()]);
   const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
-  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
+  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, voz, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
   return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
 
@@ -1508,7 +1508,7 @@ export async function hermesRoute(req, env, url) {
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
     // Anexos vão direto ao Hermes: a Rami não abre arquivos.
-    const envio = { convId: c.id, input, anexos, modo };
+    const envio = { convId: c.id, input, anexos, modo, voz: b.voz === true };
     const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length && !umaRami(env) ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str(tituloCurto((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome))), 60) || 'Conversa', now, c.id).run();

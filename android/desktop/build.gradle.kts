@@ -16,7 +16,7 @@ kotlin {
     sourceSets["main"].kotlin {
         srcDir("../app/src/main/kotlin")
         // cada um destes tem o seu par em src/main/kotlin, com "Pc" no nome
-        exclude("app/minhavida/App.kt", "app/minhavida/MainActivity.kt", "app/minhavida/avisos/Avisos.kt", "app/minhavida/dados/Aparelho.kt", "app/minhavida/dados/Sessao.kt", "app/minhavida/dados/Atualizacao.kt", "app/minhavida/dados/ConversasVoz.kt")
+        exclude("app/minhavida/App.kt", "app/minhavida/MainActivity.kt", "app/minhavida/avisos/Avisos.kt", "app/minhavida/dados/Aparelho.kt", "app/minhavida/dados/Sessao.kt", "app/minhavida/dados/Atualizacao.kt", "app/minhavida/dados/ConversasVoz.kt", "app/minhavida/dados/VozAndroid.kt")
     }
 }
 java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }

@@ -40,7 +40,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
 
 /** O pé da conversa: o que está acontecendo, a fila, os anexos, o campo e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, aoCriar: (String) -> Unit, verAgentes: (List<String>) -> (() -> Unit)?) {
+@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, conversar: () -> Unit, aoCriar: (String) -> Unit, verAgentes: (List<String>) -> (() -> Unit)?) {
     val foco = remember { FocusRequester() }
     var anexar by rememberSaveable { mutableStateOf(false) }; var modelo by rememberSaveable { mutableStateOf(false) }; var permissao by rememberSaveable { mutableStateOf(false) }; var confirmar by rememberSaveable { mutableStateOf(false) }
     val run = c.execucao; val gravando = cs.gravador.gravandoEm === c; val d = c.ditado
@@ -114,7 +114,10 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     if (temAlgo) {
                         Botao(null, ditar, icone = Icone.voice, descricao = "Ditar", ligado = !c.enviando)
                         Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !ditava && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
-                    } else Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
+                    } else {
+                        if (!NO_COMPUTADOR) Botao(null, conversar, icone = Icone.fone, descricao = "Conversar por voz", ligado = !c.enviando)
+                        Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
+                    }
                 }
             }
         }
