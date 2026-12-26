@@ -22,7 +22,8 @@ def chave(): return re.search(r'signatures[^\n]*', adb('shell', 'dumpsys', 'pack
 
 @bloco
 def ligar_porta():
-    adb('root'); esperar_adb(); adb('uninstall', PACOTE); adb('uninstall', 'app.minhavida.teste')
+    adb('root'); esperar_adb(); tirar_pin() # um ensaio morto no meio do "bloqueado" deixa o PIN posto, e este ficaria olhando para a tela de bloqueio
+    adb('uninstall', PACOTE); adb('uninstall', 'app.minhavida.teste')
     c = [f for f in os.listdir(AQUI + '/tls') if f.endswith('.0')][0]; adb('push', f'{AQUI}/tls/{c}', '/data/local/tmp/' + c)
     adb('shell', f"""grep -q {HOST} /system/etc/hosts || {{ rm -rf /data/local/tmp/cac; mkdir /data/local/tmp/cac; cp /system/etc/security/cacerts/* /data/local/tmp/cac/; cp /data/local/tmp/{c} /data/local/tmp/cac/
 mount -t tmpfs tmpfs /system/etc/security/cacerts; cp /data/local/tmp/cac/* /system/etc/security/cacerts/; chown root:root /system/etc/security/cacerts/*; chmod 644 /system/etc/security/cacerts/*; chcon u:object_r:system_file:s0 /system/etc/security/cacerts /system/etc/security/cacerts/*
