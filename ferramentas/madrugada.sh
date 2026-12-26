@@ -22,10 +22,10 @@ impede() { # diz o que impede de rodar agora; calado, pode
   for s in "$FILAS/emulador" "$FILAS/compilar" "$HOME/.hermes/hub/publicar.lock"; do [ ! -e "$s" ] || flock -n "$s" true || { echo "em uso: $(basename "$s")"; return; }; done
   s=$(agente); [ -z "$s" ] || { echo "um agente está testando ($s)"; return; }
   # entre um roteiro e outro as travas ficam livres: quem usou há menos de 10 min ainda está no meio
-  [ -n "$(find "$FILAS/senhas" -maxdepth 0 -mmin -10 2>/dev/null)" ] && { echo 'um agente usou o emulador há menos de 10 min'; return; }
+  [ -n "$(find "$FILAS/senhas" -maxdepth 0 -mmin "-${FOLGA:-10}" 2>/dev/null)" ] && { echo 'um agente usou o emulador há menos de 10 min'; return; }
   [ "$(date +%-H)" -ge 8 ] && return
   s=$(git -C "$CASA" worktree list --porcelain | sed -n 's/^worktree //p' | grep -vx "$PASTA" | while read -r d; do
-    find "$d" \( -name node_modules -o -name build -o -name dist -o -name .git -o -name .gradle -o -name .kotlin -o -name .codegraph -o -name __pycache__ \) -prune -o -type f -mmin -40 -print -quit 2>/dev/null; done | head -1)
+    find "$d" \( -name node_modules -o -name build -o -name dist -o -name .git -o -name .gradle -o -name .kotlin -o -name .codegraph -o -name __pycache__ \) -prune -o -type f -mmin "-${QUIETO:-40}" -print -quit 2>/dev/null; done | head -1)
   [ -z "$s" ] || echo "o código ainda está mudando ($s)"
 }
 agente() { # alguém de fora desta pasta usando a bancada? "ligar" não conta: esquecido em segundo plano, impediria para sempre
