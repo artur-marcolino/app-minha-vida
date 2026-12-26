@@ -1,69 +1,57 @@
-"""Que pedaços do emulador provam a mudança.   escolher.py <base> [mapa.json]
-Não adivinha pelo nome do arquivo: usa o que "bancada.sh mapear" MEDIU, isto é, os pedaços que de fato executaram as linhas mexidas desde a base (dentro e fora de commit).
-As áreas críticas (aprovação, dados, login, atualização) rodam sempre, mudem ou não. Escreve em stdout "<roteiro.py> <pedaços ou *>"; a explicação vai para stderr."""
-import collections, json, os, re, subprocess, sys
-AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); base = sys.argv[1]; arq = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser('~/Android/filas/mapa.json')
-SEMPRE = {'essencial': '*', 'avisos': ['preparar', 'aprovar_com_toque_duplo', 'recusar'], 'sistema': ['login_pelo_navegador', 'atualizar'], 'vaivem': ['sessao_vencida', 'por_cima']}
+"""Que roteiros do emulador esta mudança pede.   escolher.py <base>
+1. O da própria função: roteiro novo roda inteiro; num que já existia, só os pedaços mexidos.
+2. Tocou em aprovação, login, dados ou atualização: também os gerais dessa área. O resto fica para a madrugada (docs/nativo/FUNCOES.md diz por quê).
+Conta o que mudou desde a base, dentro e fora de commit. Escreve em stdout "<roteiro.py> <pedaços ou *>"; a explicação vai para stderr."""
+import os, re, subprocess, sys
+AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); base = sys.argv[1]
+# área: (caminhos, palavras nas linhas mexidas de qualquer código, roteiros). Na dúvida, ponha: sobrar custa minutos, faltar custa um dia
+AREAS = {
+    'aprovação': (r'/avisos/|dados/Agentes|RamiAgentes|ConversaPedido|src/(avisos|push|rami)\.js|public/sw\.js', r'[Aa]prova(r|do|cao|ção)?\b|responder(Agente)?\(', {'avisos': '*', 'agentes': '*'}),
+    'login': (r'dados/(Sessao|Google)|telas/Entrar|/MainActivity', r'/auth/|\bmv_s\b', {'essencial': '*', 'sistema': ['login_pelo_navegador'], 'vaivem': ['sessao_vencida', 'sair_da_conta', 'login_com_o_app_fora_da_memoria']}),
+    'dados': (r'dados/(Http|Mv|Armazem)|nucleo/(Sincronia|Merge3|Json)\.kt|src/(store|bank|local)\.js|src/shared/|servidor/(index|banco)\.mjs|^migrations/', None, {'essencial': '*', 'sistema': ['enviar_com_o_app_fechado'], 'vaivem': ['rede_cai_e_volta', 'por_cima', 'sair_da_conta']}),
+    # biblioteca, permissão e empacotamento mudam o app inteiro sem mexer em tela nenhuma
+    'atualização': (r'dados/Atualizacao|AndroidManifest|android/app/src/main/res/|android/(app/)?build\.gradle|\.pro$|libs\.versions|gradle-wrapper\.properties|servidor/aplicativo\.mjs', None, {'essencial': '*', 'sistema': '*', 'vaivem': ['por_cima']}),
+}
+CODIGO = re.compile(r'^(android/(app|nucleo)/(src/main/|[^/]*$)|android/[^/]*$|android/gradle/|src/(?!client/)|servidor/|migrations/|public/sw\.js)')
 INTEIROS = {'essencial', 'agenda', 'agentes', 'habitos', 'plano'} # curtos, e um pedaço continua o outro
-DE_TODOS = 8 # linha que mais pedaços do que isto executam é peça compartilhada: bastam os mais baratos, cada um de um roteiro
+VERSAO = re.compile(r'\s*(version(Code|Name) =|val (versao|codigo) =)') # trocar só o número não muda o app; o ensaio de atualização o confere
 diz = lambda *a: print(*a, file=sys.stderr)
 git = lambda *x: subprocess.run(['git', '-C', RAIZ, *x], capture_output=True, text=True, check=True).stdout
-mapa = json.load(open(arq)); blocos = mapa['blocos']; feito = mapa['commit']
-VAZIA = re.compile(r'\s*(import\b.*|package\b.*|//.*|/?\*.*|)$') # não executa: import, comentário, linha em branco
-def trechos(de, para=None):
-    """{arquivo: [(linha antiga, quantas, linha nova, quantas)]}"""
-    out = collections.defaultdict(list); f = None; cheio = {}
-    for l in git('diff', '-U0', '--no-renames', de, *([para] if para else []), '--', 'android', 'src', 'servidor', 'ferramentas').split('\n'):
-        if l.startswith('--- '): f = l[6:] if l.startswith('--- a/') else None
-        elif l.startswith('+++ '): f = l[6:] if l.startswith('+++ b/') else f; out[f]
-        elif l.startswith('@@') and f: a, b, c, d = re.match(r'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', l).groups(); t = (int(a), int(b or 1), int(c), int(d or 1)); out[f].append(t)
-        elif l[:1] in '+-' and l and f and out[f] and not VAZIA.match(l[1:]): cheio[f, out[f][-1]] = 1
-    return out if para else collections.defaultdict(list, {f: [t for t in ts if (f, t) in cheio] for f, ts in out.items()})
-mudou = trechos(base); desvio = trechos(feito, base)
-def no_mapa(f, n):
-    """A linha n da base, na numeração de quando o mapa foi medido."""
-    d = 0
-    for a, qa, c, qc in desvio.get(f, []):
-        if n >= c + max(qc, 1): d = a + qa - c - qc if qa and qc else (a + 1 if not qa else a + qa) - (c + qc if qc else c + 1)
-        elif n >= c and qc: return a # linha mudada depois do mapa: o começo do trecho
-    return n + d
-quem = collections.defaultdict(lambda: collections.defaultdict(set)) # arquivo -> linha -> pedaços
-for nome, b in blocos.items():
-    for f, fx in b['linhas'].items():
-        for a, z in fx:
-            for n in range(a, z + 1): quem[f][n].add(nome)
-CODIGO = re.compile(r'(android/(app|nucleo)/src/main/kotlin/|src/|servidor/).*\.(kt|js|mjs)$'); escolhidos = {}; motivo = collections.defaultdict(set); sem = []; app = False
-for f, ts in mudou.items():
-    if re.match(r'ferramentas/roteiros/[^/]+\.py$', f):
-        n = os.path.basename(f)[:-3]
-        if n not in ('comum', 'quais', 'mapear', 'escolher') and os.path.exists(f'{RAIZ}/{f}'): escolhidos[n] = '*'; motivo[n].add('o roteiro mudou')
-        continue
-    if re.match(r'android/(app|nucleo)/src/main/|src/client/|src/|servidor/|android/[^/]*$|android/app/[^/]*$', f): app = app or not f.startswith('src/client/')
-    if not CODIGO.match(f) or f.startswith('src/client/'):
-        if re.match(r'android/(app/src/main/|app/[^/]*$|gradle|[^/]*\.kts)', f): sem.append(f + ' (não é código: só a completa prova)')
-        continue
-    linhas = quem.get(f)
-    if not linhas: sem.append(f + (' (arquivo novo)' if not subprocess.run(['git', '-C', RAIZ, 'cat-file', '-e', f'{base}:{f}'], capture_output=True).returncode == 0 else ' (nenhum pedaço passa por aqui)')); continue
-    for a, qa, c, qc in ts:
-        # só acréscimo: vale quem executa a linha de cima ou a de baixo. A linha pode ser comentário: vai até a vizinha executada
-        alvo = range(a, a + qa) if qa else (a, a + 1); l = {no_mapa(f, n) for n in alvo}; b = set().union(*[linhas.get(n, set()) for n in l])
-        for longe in range(1, 7):
-            if b: break
-            b = linhas.get(min(l) - longe, set()) | linhas.get(max(l) + longe, set())
-        if not b: sem.append(f'{f}:{a}'); continue
-        if len(b) > DE_TODOS:
-            baratos = {}
-            for n in sorted(b, key=lambda n: blocos[n]['s']): baratos.setdefault(n.split(':')[0], n)
-            b = set(sorted(baratos.values(), key=lambda n: blocos[n]['s'])[:4])
-        for n in b: r, p = n.split(':'); motivo[n].add(f'{os.path.basename(f)}:{a}'); escolhidos[r] = '*' if r in INTEIROS or escolhidos.get(r) == '*' else sorted({*escolhidos.get(r, []), p})
-if not app and not escolhidos: diz('a mudança não chega ao app: nada a rodar no emulador'); sys.exit(0)
-total = 0
-if app:
-    for r, ps in SEMPRE.items(): escolhidos[r] = '*' if ps == '*' or escolhidos.get(r) == '*' else [p for p in dict.fromkeys(n.split(':')[1] for n in blocos if n.startswith(r + ':')) if p in ps or p in escolhidos.get(r, [])]
-for r in sorted(escolhidos, key=lambda r: ('o roteiro mudou' not in motivo[r], r)): # a prova própria primeiro: é onde o erro costuma estar
-    ps = escolhidos[r]
-    if ps != '*': ps = [p for p in dict.fromkeys(n.split(':')[1] for n in blocos if n.startswith(r + ':')) if p in ps]
-    print(r + '.py', ps if ps == '*' else ','.join(ps)); s = sum(b['s'] for n, b in blocos.items() if n.startswith(r + ':') and (ps == '*' or n.split(':')[1] in ps)); total += s
-    pq = sorted({m for n, ms in motivo.items() if n == r or n.startswith(r + ':') for m in ms}); diz(f"  {r}: {'inteiro' if ps == '*' else ', '.join(ps)} ({s:.0f} s){'  por ' + ', '.join(pq[:6]) if pq else '  área crítica'}")
-diz(f'cerca de {total:.0f} s no emulador, de {sum(b["s"] for b in blocos.values()):.0f} s da completa')
-for x in dict.fromkeys(sem): diz(f'  ATENÇÃO, nenhum roteiro executa: {x}. Escreva a prova desta função e veja-a falhar antes')
+mudou, f, n = {}, None, 0 # arquivo -> [(linha na versão de agora, texto)]
+for l in git('diff', '-U0', '--no-renames', base, '--').split('\n'):
+    if l.startswith('--- '): f = l[6:] if l.startswith('--- a/') else None
+    elif l.startswith('+++ '): f = l[6:] if l.startswith('+++ b/') else f; mudou.setdefault(f, [])
+    elif l.startswith('@@'): n = int(re.search(r'\+(\d+)', l)[1])
+    elif l[:1] in ('+', '-') and f: mudou[f].append((n, l[1:])); n += l[0] == '+'
+quer, motivo = {}, {}
+def pedir(r, ps, por):
+    motivo.setdefault(r, []).append(por)
+    quer[r] = '*' if ps == '*' or r in INTEIROS or quer.get(r) == '*' else [*dict.fromkeys([*quer.get(r, []), *ps])]
+def pedacos(f, linhas):
+    """Os @bloco em que caem as linhas mexidas; '*' se alguma cai fora deles."""
+    t = open(f'{RAIZ}/{f}').read().split('\n'); fora = False; achei = []
+    for n, _ in linhas:
+        dono = next((i for i in range(min(n, len(t)) - 1, -1, -1) if re.match(r'def |@bloco|fim\(', t[i])), None)
+        if dono is not None and t[dono] == '@bloco': dono += 1
+        if dono and t[dono].startswith('def ') and t[dono - 1] == '@bloco': achei.append(re.match(r'def (\w+)', t[dono])[1])
+        else: fora = True
+    return '*' if fora or not achei else [*dict.fromkeys(achei)]
+for f, linhas in mudou.items():
+    if re.match(r'ferramentas/roteiros/[^/]+\.py$', f) and os.path.exists(f'{RAIZ}/{f}'):
+        r = os.path.basename(f)[:-3]
+        if r == 'comum': pedir('essencial', '*', 'as peças dos roteiros mudaram')
+        elif r != 'escolher': pedir(r, pedacos(f, linhas) if subprocess.run(['git', '-C', RAIZ, 'cat-file', '-e', f'{base}:{f}'], capture_output=True).returncode == 0 else '*', 'prova da função')
+areas = []
+for area, (onde, palavras, roteiros) in AREAS.items():
+    por = [f for f, ls in mudou.items() if CODIGO.match(f) and any(not VERSAO.match(t) and (re.search(onde, f) or palavras and f.endswith(('.kt', '.js', '.mjs')) and re.search(palavras, t)) for _, t in ls)]
+    if por:
+        areas.append(area)
+        for r, ps in roteiros.items(): pedir(r, ps, f'área {area}')
+        diz(f'  área {area}: ' + ', '.join(os.path.basename(x) for x in por[:5]))
+if 'aprovação' in areas and any('/avisos/' in f and f.startswith('android/app/') for f in mudou) or 'ferramentas/roteiros/trancado.py' in mudou:
+    quer.pop('trancado', None); quer['trancado@11'] = '*'; motivo['trancado@11'] = ['tela de bloqueio, no Android 11'] # foi lá que o defeito de verdade apareceu
+for r in sorted(quer, key=lambda r: ('@' in r, 'prova da função' not in motivo[r], r)): # a prova própria primeiro: é onde o erro costuma estar
+    print(r.replace('@', '.py@') if '@' in r else r + '.py', quer[r] if quer[r] == '*' else ','.join(quer[r])); diz(f"  {r}: {'inteiro' if quer[r] == '*' else ', '.join(quer[r])} ({'; '.join(dict.fromkeys(motivo[r]))})")
+if any(CODIGO.match(f) or f.startswith(('src/client/', 'android/desktop/src/main/')) for f in mudou):
+    if not areas: diz('  nenhuma área crítica: do emulador, só a prova da função')
+    if not any(re.match(r'android/\w+/src/test/|android/fotos/|tools/test/|ferramentas/roteiros/(?!comum|escolher)', f) for f in mudou): diz('  ATENÇÃO: nenhum teste desta função mudou. Escreva a prova dela e veja-a falhar antes')

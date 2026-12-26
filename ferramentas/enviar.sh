@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manda o commit atual para a prova do Windows no GitHub e espera o resultado. Não publica nada.
-#   ferramentas/enviar.sh rapido       a cada função: só sai com o "bancada.sh rapido" verde neste commit; rodadas não se cancelam
-#   ferramentas/enviar.sh completo     antes de publicar: a prova inteira; um envio novo no mesmo ramo cancela o anterior
+#   ferramentas/enviar.sh rapido       toda mudança no app: só sai com o "bancada.sh rapido" verde neste commit; rodadas não se cancelam
+#   ferramentas/enviar.sh completo     a prova inteira, que roda sozinha de madrugada (madrugada.sh); um envio novo no mesmo ramo cancela o anterior
 #   ferramentas/enviar.sh revisar      só a revisão do que iria para o GitHub
 #   ferramentas/enviar.sh ver [n]      as últimas rodadas deste ramo
 #   ferramentas/enviar.sh esperar [commit]   espera as rodadas do Windows do commit (padrão: o atual), diz o passo que falhou e anota os tempos
@@ -45,8 +45,6 @@ rapido|completo)
   [ -z "$(git status --porcelain)" ] || { echo 'há mudanças fora do commit'; exit 1; }
   case "$RAMO" in HEAD|main|nativo|hermes) echo "não envio daqui: ramo $RAMO"; exit 1 ;; esac
   passou || { echo "rode ferramentas/bancada.sh rapido neste commit antes de enviar"; exit 1; }
-  if [ "$1" = rapido ]; then base=$(git rev-parse -q --verify "origin/rapido/$RAMO" || git merge-base HEAD nativo-avisos)
-    for r in $(python3 -I ferramentas/roteiros/quais.py "$base" --sufixo .ps1); do grep -qx "${r%.ps1}" ferramentas/roteiros/ATUAL || echo "aviso: ${r%.ps1} também toca no que mudou e não está em ATUAL; fica para a prova completa"; done; fi
   revisar || exit 1
   git update-ref "refs/heads/$1/$RAMO" "$COMMIT" && enviar-github "$AQUI" "$1/$RAMO" ;;
 revisar) revisar ;;
