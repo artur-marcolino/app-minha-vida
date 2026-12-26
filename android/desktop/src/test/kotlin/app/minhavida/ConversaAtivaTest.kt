@@ -1,31 +1,13 @@
 package app.minhavida
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest // tudo numa linha só, como no programa de verdade
 import app.minhavida.dados.*
 import app.minhavida.ui.*
-import app.minhavida.ui.kobo.Kobo
 import kotlin.test.*
 
 /** A sessão continua enquanto um agente trabalha: a conversa aparece ativa em todo lugar, e deixa de aparecer quando ele acaba, sem o dono tocar em nada. */
 @OptIn(ExperimentalTestApi::class)
-class ConversaAtivaTest {
-    private val sv = ServidorDeConversas.also { it.servidor }
-    private val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); it.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); Cena.guardar(it) }
-
-    private fun janela(inicio: List<Rota>, larg: Int = 1366, f: DesktopComposeUiTest.(Navegador) -> Unit) = runDesktopComposeUiTest(larg, 820) {
-        lateinit var nav: Navegador
-        setContent { CompositionLocalProvider(LocalContext provides app) { Kobo { nav = remember { Navegador(inicio) }; CascaPc(nav) } } }
-        f(nav)
-    }
-    private fun ComposeUiTest.ha(t: String) = onAllNodes(hasText(t, true, true) or hasContentDescription(t, true, true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    private fun ComposeUiTest.textos() = onAllNodes(hasText("", true), useUnmergedTree = true).fetchSemanticsNodes().flatMap { it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() } }.map { it.text.take(60) }
-    /** O relógio do teste anda junto com o de verdade: as leituras do servidor têm espera. */
-    private fun ComposeUiTest.ate(oque: String, s: Int = 12, f: () -> Boolean) { val fim = System.nanoTime() + s * 1_000_000_000L; while (!f()) { if (System.nanoTime() > fim) fail("não aconteceu: $oque. Na tela: ${textos()}. Lista: ${Conversas.de(app).lista} ${Conversas.de(app).erroLista}. Pedidos: ${sv.pedidos.takeLast(25)}"); mainClock.advanceTimeBy(100); waitForIdle(); Thread.sleep(60) } }
-
+class ConversaAtivaTest : ProvaPc() {
     @Test fun `agente trabalhando deixa a conversa ativa na lista, na entrada, dentro dela e na barra, e ela apaga quando ele acaba`() {
         sv.conversa("c1", "Correção da Agenda", 30, "arruma a Agenda", "Pus um agente nisso."); sv.conversa("c2", "Lista do mercado", 5, "oi", "oi"); for (i in 1..3) sv.conversa("r$i", "Recente $i", 1, "oi", "oi")
         val a = ServidorDeConversas.Ag("ag1", "c1", "Publicar a correção", "fila"); sv.agentes += a

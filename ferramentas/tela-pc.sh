@@ -5,16 +5,18 @@
 set -uo pipefail
 AQUI="$(cd "$(dirname "$0")/.." && pwd)"; X="$HOME/Android/xvfb/usr"; export LD_LIBRARY_PATH="$X/lib/x86_64-linux-gnu"
 T="$(mktemp -d "$HOME/.hermes/cache/scratch/tela-pc-XXXX")"; TAM="${2:-1366x860}"; export JAVA_HOME="$HOME/Android/jdk" P=8796
-"$X/bin/Xvfb" :77 -screen 0 "${TAM}x24" -nolisten tcp >"$T/xvfb.log" 2>&1 & xv=$!
+# uma tela livre: outro agente pode estar com a dele aberta, e os cliques iriam para o programa errado
+N=77; while [ -e "/tmp/.X$N-lock" ] || [ -e "/tmp/.X11-unix/X$N" ]; do N=$((N + 1)); [ $N -gt 97 ] && { echo "nenhuma tela virtual livre: nada foi testado"; exit 3; }; done
+"$X/bin/Xvfb" ":$N" -screen 0 "${TAM}x24" -nolisten tcp >"$T/xvfb.log" 2>&1 & xv=$!
 (cd "$AQUI" && TZ=America/Sao_Paulo exec node ferramentas/servidor-teste.mjs $P >"$T/servidor.log" 2>&1) & sv=$!
-export DISPLAY=:77 MV_TESTE=http://127.0.0.1:$P MV_PASTA="$T/casa" DBUS_SESSION_BUS_ADDRESS=unix:path=/nada
+export DISPLAY=:$N MV_TESTE=http://127.0.0.1:$P MV_PASTA="$T/casa" DBUS_SESSION_BUS_ADDRESS=unix:path=/nada
 export SKIKO_RENDER_API=SOFTWARE # sem placa de vídeo, o desenho por OpenGL da Mesa às vezes prende o programa ao fechar
 unset WAYLAND_DISPLAY; mkdir -p "$MV_PASTA"
 trap 'kill ${app:-} $sv $xv 2>/dev/null; wait 2>/dev/null' EXIT
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:$P/saude && break; sleep .25; done
 curl -fs -o /dev/null http://127.0.0.1:$P/saude || { echo "o servidor de teste não subiu: nada foi testado (pasta nova? npm ci)"; exit 3; }
 abrir() { ( cd "$AQUI/android/desktop" && exec "${MV_BIN:-$AQUI/android/desktop/build/compose/binaries/main/app/minha-vida/bin/minha-vida}" >>"$T/app.log" 2>&1 ) & app=$!; for _ in $(seq 60); do W=$("$X/bin/xdotool" search --name "^Minha Vida$" 2>/dev/null | tail -1); [ -n "$W" ] && break; sleep .5; done; sleep 4; "$X/bin/xdotool" windowmove "$W" 0 0 windowsize "$W" ${TAM/x/ } windowfocus "$W" 2>/dev/null; sleep 1.5; }
-foto() { "$(ls -d "$HOME"/.hermes/tools/ffmpeg-*/bin | tail -1)/ffmpeg" -loglevel error -y -f x11grab -video_size "$TAM" -i :77 -frames:v 1 "$1" && echo "$1"; }
+foto() { "$(ls -d "$HOME"/.hermes/tools/ffmpeg-*/bin | tail -1)/ffmpeg" -loglevel error -y -f x11grab -video_size "$TAM" -i "$DISPLAY" -frames:v 1 "$1" && echo "$1"; }
 clicar() { "$X/bin/xdotool" mousemove "$1" "$2"; sleep .15; "$X/bin/xdotool" click "${3:-1}"; sleep "${4:-.8}"; }
 tecla() { "$X/bin/xdotool" key --clearmodifiers "$@"; sleep .7; }
 escrever() { "$X/bin/xdotool" type --delay 25 "$1"; sleep .5; }

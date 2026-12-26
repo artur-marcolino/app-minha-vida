@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import app.minhavida.dados.*
 import app.minhavida.nucleo.*
 import app.minhavida.ui.kobo.*
+import app.minhavida.ui.naPagina
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +107,7 @@ import java.io.File
             }
             CompositionLocalProvider(LocalCor provides Cor.ciano) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (q.imagem) ImagemComZoom(cs, q) else if (q.audio) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+                    if (q.imagem) ImagemComZoom(cs, q) else if (q.audio) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).naPagina().padding(14.dp), Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { BotaoTocar(cs, q.id, { cs.anexador.baixar(q) }) { recado = it }; Box(Modifier.weight(1f)) { Barrinha(if (cs.tocador.aberto == q.id) cs.tocador.parte else 0f) { cs.tocador.irPara(q.id, it) } } }
                         if (q.transcricao.isNotEmpty()) SelectionContainer { T(q.transcricao, estilo = Letra.leitura, cor = Cor.janela) }
                     } else if (q.texto) TextoDoArquivo(cs, q) else Column(Modifier.align(Alignment.Center).padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -116,7 +117,7 @@ import java.io.File
                 }
             }
             if (recado.isNotEmpty()) T(recado, Modifier.fillMaxWidth().background(Cor.ambar).padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, cor = Cor.texto)
-            Row(Modifier.fillMaxWidth().background(Cor.janela).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().background(Cor.janela).navigationBarsPadding().naPagina().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp)) {
                 Botao("Compartilhar", { fazer { ctx.startActivity(cs.anexador.compartilhar(q)) } }, Modifier.weight(1f), ligado = !ocupado); Botao("Salvar", { try { salvar.launch(q.nome) } catch (_: android.content.ActivityNotFoundException) { mv.avisar("Este aparelho não tem onde salvar.") } }, Modifier.weight(1f), Tipo.PRINCIPAL, ligado = !ocupado)
             }
         }
@@ -137,7 +138,7 @@ import java.io.File
     val v = r ?: return Carregando("Abrindo", Cor.lilas)
     val t = v.getOrElse { return Column(Modifier.padding(14.dp)) { T("[ERRO] ${it.message}", estilo = Vt, cor = Cor.ambar); Botao("Tentar de novo", { vez++ }) } }
     val nome = q.nome.lowercase(); val tabela = q.tipo == "text/csv" || q.tipo == "text/tab-separated-values" || nome.endsWith(".csv") || nome.endsWith(".tsv")
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(if (tabela) Modifier else Modifier.naPagina()).padding(14.dp)) { // a tabela precisa da largura
         when {
             q.tipo == "text/markdown" || nome.endsWith(".md") -> Markdown(t, cor = Cor.janela)
             tabela -> {

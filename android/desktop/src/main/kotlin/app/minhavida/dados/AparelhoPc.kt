@@ -61,8 +61,6 @@ var trazerParaFrente: (() -> Unit)? = null
 var fecharPrograma: (() -> Unit)? = null
 /** A janela está na frente, com o dono olhando. */
 @Volatile var janelaNaFrente = true
-/** Conversa aberta no painel do lado ("conversa:abc"), ou vazio. */
-@Volatile var noPainel = ""
 
 /** Aviso do sistema quando o dono está em outro programa. Com a janela na frente, a faixa do app já avisa. */
 fun avisarFora(app: App, titulo: String, texto: String, destino: String) {

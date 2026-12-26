@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -34,7 +35,7 @@ data class ZzzFiltro(val q: String = "", val tem: String = "", val rank: String 
 @Composable private fun ZzzBusca(z: ZzzCena, f: ZzzFiltro, dica: String, agentes: Boolean, mudar: (ZzzFiltro) -> Unit) {
     var aberta by rememberSaveable { mutableStateOf(false) }
     val posse = listOf("" to "Todos", "sim" to "Tenho") + (if (agentes) listOf("abaixo" to "Abaixo do teto") else emptyList()) + ("nao" to "Não tenho")
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(if (NO_COMPUTADOR) Modifier.widthIn(max = PAGINA) else Modifier, Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Campo(f.q, { mudar(f.copy(q = it)) }, Modifier.weight(1f), dica = dica, teclado = KeyboardOptions(imeAction = ImeAction.Search))
             Botao(null, { aberta = true }, icone = Icone.tune, descricao = "Filtros", altura = 46.dp)

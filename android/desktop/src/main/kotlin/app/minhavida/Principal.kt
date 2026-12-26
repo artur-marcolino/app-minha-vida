@@ -53,12 +53,15 @@ fun main(args: Array<String>) {
     }
     ligarImagens(); val mv = app.mv; val p = mv.prefs
     application {
-        val janela = rememberWindowState(if (p.getBoolean("pc.max", false)) WindowPlacement.Maximized else WindowPlacement.Floating, size = DpSize(p.getInt("pc.l", 1366).dp, p.getInt("pc.a", 820).dp), position = WindowPosition.PlatformDefault)
+        val salvo = remember { if (p.contains("pc.x")) Lugar(p.getInt("pc.x", 0), p.getInt("pc.y", 0), p.getInt("pc.l", 1366), p.getInt("pc.a", 820)) else null }
+        val lugar = remember { val t = telasLigadas(); ondeAbrir(salvo, t) ?: t.firstOrNull()?.noMeio(p.getInt("pc.l", 1366), p.getInt("pc.a", 820)) }
+        val janela = rememberWindowState(if (p.getBoolean("pc.max", false)) WindowPlacement.Maximized else WindowPlacement.Floating, size = lugar?.let { DpSize(it.l.dp, it.a.dp) } ?: DpSize(1366.dp, 820.dp), position = if (salvo != null && lugar != null) WindowPosition(lugar.x.dp, lugar.y.dp) else WindowPosition.PlatformDefault)
         var saindo by remember { mutableStateOf(false) }
         fun sair() {
             if (saindo) return; saindo = true
-            p.edit().putBoolean("pc.max", janela.placement == WindowPlacement.Maximized).apply()
-            if (janela.placement == WindowPlacement.Floating) p.edit().putInt("pc.l", janela.size.width.value.toInt()).putInt("pc.a", janela.size.height.value.toInt()).apply()
+            val max = janela.placement == WindowPlacement.Maximized; p.edit().putBoolean("pc.max", max).apply()
+            val onde = janela.position; if (onde.isSpecified && (max || janela.placement == WindowPlacement.Floating)) lugarParaGuardar(Lugar(onde.x.value.toInt(), onde.y.value.toInt(), janela.size.width.value.toInt(), janela.size.height.value.toInt()), lugar, max, telasLigadas())
+                .let { p.edit().putInt("pc.x", it.x).putInt("pc.y", it.y).putInt("pc.l", it.l).putInt("pc.a", it.a).apply() }
             // o que falta enviar tem alguns segundos; o resto já está no disco e sobe na próxima abertura
             mv.escopo.launch { mv.sumiu(); if (mv.sincronia.pendentes.value > 0) withTimeoutOrNull(6000) { withContext(Dispatchers.IO) { mv.rodarSincronia() } }; withContext(Dispatchers.IO) { SharedPreferences.descarregar() }; exitApplication() }
         }

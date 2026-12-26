@@ -45,7 +45,7 @@ class Anexador(private val cs: Conversas) {
 
     /* ---------- o que está na barra ---------- */
     fun guardar(c: ConversaAberta) = prefs.edit {
-        if (c.anexos.isEmpty()) remove("conversa.anexos.${c.id}") else putString("conversa.anexos.${c.id}", JsonArray(c.anexos.map { a ->
+        if (c.anexos.isEmpty()) remove("conversa.anexos.${c.guarda}") else putString("conversa.anexos.${c.guarda}", JsonArray(c.anexos.map { a ->
             objeto("local" to a.local, "nome" to a.nome, "tipo" to a.tipo, "tamanho" to a.tamanho, "arquivo" to a.arquivo.name, "voz" to a.voz, "dur" to a.dur,
                 "meta" to a.meta?.let { m -> objeto("id" to m.id, "nome" to m.nome, "tipo" to m.tipo, "tamanho" to m.tamanho, "origem" to "dono", "criado" to m.criado) })
         }).toString())

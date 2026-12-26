@@ -45,7 +45,9 @@ fun Permissao.naConversa() = when (this) {
 }
 
 /** Tudo o que a tela de uma conversa mostra. id vazio = conversa que ainda não existe no servidor. */
-class ConversaAberta(val id: String, private val cs: Conversas) {
+class ConversaAberta(val id: String, private val cs: Conversas, gaveta: String = "") {
+    /** Onde o rascunho e os anexos ficam guardados. Duas conversas novas abertas lado a lado têm gavetas diferentes. */
+    val guarda = id.ifEmpty { gaveta }
     var titulo by mutableStateOf("Nova conversa")
     var pai by mutableStateOf<String?>(null)
     var turnos by mutableStateOf<List<Turno>>(emptyList())
@@ -57,7 +59,7 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     var arquivos by mutableStateOf<Map<String, ArquivoConversa>>(emptyMap())
     var trabalhos by mutableStateOf<Map<String, JsonObject>>(emptyMap())
     var anexos by mutableStateOf<List<Anexo>>(emptyList())
-    var texto by mutableStateOf(cs.mv.prefs.getString("rascunho.conversa.$id", "") ?: ""); private set
+    var texto by mutableStateOf(cs.mv.prefs.getString("rascunho.conversa.$guarda", "") ?: ""); private set
     /** Onde está o cursor na caixa: é ali que o ditado entra. */
     var cursor = texto.length
     var ditado by mutableStateOf<Ditado?>(null)
@@ -67,7 +69,7 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     var recado by mutableStateOf<Recado?>(null)
     /** Com uma Rami só, é a da conversa, guardada no servidor. Antes: valia até fechar o app, e YOLO só para o próximo envio. */
     var permissao by mutableStateOf(Permissao.INTELIGENTE)
-    var com by mutableStateOf(cs.mv.prefs.getString("conversa.com.$id", null)); private set
+    var com by mutableStateOf(cs.mv.prefs.getString("conversa.com.$guarda", null)); private set
     /** Detalhes que o dono abriu ou fechou, por bloco: sobrevivem aos redesenhos. */
     val abertos = mutableStateMapOf<String, Boolean>()
     internal val mudancas = HashMap<String, List<String>>()
@@ -77,9 +79,9 @@ class ConversaAberta(val id: String, private val cs: Conversas) {
     /** Hora da última mensagem que esta tela já leu do servidor. */
     internal var novidade = 0L
 
-    fun escrever(t: String, ate: Int = t.length) { cursor = ate.coerceIn(0, t.length); if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$id") else putString("rascunho.conversa.$id", t) } }
-    fun falarCom(v: String, guardar: Boolean = true) { com = v; if (guardar) cs.mv.prefs.edit { putString("conversa.com.$id", v) } }
-    fun esquecerVoz() { com = null; cs.mv.prefs.edit { remove("conversa.com.$id") } }
+    fun escrever(t: String, ate: Int = t.length) { cursor = ate.coerceIn(0, t.length); if (t == texto) return; texto = t; cs.mv.prefs.edit { if (t.isEmpty()) remove("rascunho.conversa.$guarda") else putString("rascunho.conversa.$guarda", t) } }
+    fun falarCom(v: String, guardar: Boolean = true) { com = v; if (guardar) cs.mv.prefs.edit { putString("conversa.com.$guarda", v) } }
+    fun esquecerVoz() { com = null; cs.mv.prefs.edit { remove("conversa.com.$guarda") } }
     /** Quem responde a próxima mensagem. Trabalho aberto pelo cartão é sempre do Hermes. */
     val voz get() = if (!cs.temRami || pai != null) HERMES else if (cs.una) RAMI else com ?: RAMI
     val todos: List<Turno> get() = viva?.let { turnos + it } ?: turnos
@@ -113,7 +115,8 @@ class Conversas private constructor(internal val app: App) {
     val agentes = Agentes(this)
     /** As conversas que estão na tela agora. */
     val aVista = mutableStateListOf<ConversaAberta>()
-    val naTela: ConversaAberta? get() = aVista.lastOrNull()
+    /** A conversa foi apagada: quem a mostra em outro lugar da tela precisa sair dela. */
+    var aoApagar: ((String) -> Unit)? = null
     private val abertas = LinkedHashMap<String, ConversaAberta>()
     private var visivel = true; private var jaRetomou = false
     private val deuCurto by lazy { http.aoVivo.newBuilder().readTimeout(40, TimeUnit.SECONDS).build() } // o servidor manda um sinal a cada 10 s
@@ -131,10 +134,22 @@ class Conversas private constructor(internal val app: App) {
         for (c in abertas.values) fechar(c); abertas.clear(); agentes.limpar(); lista = null; status = null; aVista.clear(); pref = null; opcoes = null
     }
 
-    fun aberta(id: String): ConversaAberta = abertas.getOrPut(id) {
-        if (abertas.size > 12) abertas.entries.firstOrNull { (k, c) -> k.isNotEmpty() && c.execucao == null && c !in aVista && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
-        ConversaAberta(id, this).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(id) }
+    fun aberta(id: String, gaveta: String = ""): ConversaAberta = abertas.getOrPut(id.ifEmpty { gaveta }) {
+        if (abertas.size > 12) abertas.entries.firstOrNull { (_, c) -> c.id.isNotEmpty() && c.execucao == null && c !in aVista && c.anexos.isEmpty() && c.ditado == null }?.let { abertas.remove(it.key) }
+        ConversaAberta(id, this, gaveta).also { c -> lista?.find { it.id == id }?.let { c.titulo = it.titulo }; c.anexos = anexador.guardados(c.guarda) }
     }
+    /** Saiu da tela: o microfone solta, e a voz que lia algo dela para. O que toca em outra conversa à vista continua. */
+    fun sairDaTela(c: ConversaAberta) {
+        c.ditado?.parar(); aVista -= c
+        if (NO_COMPUTADOR && gravador.gravandoEm === c) gravador.parar() // o áudio espera na barra dela; sem a barra à vista, ninguém veria o microfone aberto
+        if (leitor.lendo?.let { l -> aVista.none { x -> x.todos.any { it.id == l } } } == true) leitor.parar()
+        if (tocador.aberto?.let { t -> aVista.none { x -> t in x.arquivos || x.anexos.any { "barra:" + it.local == t } } } == true) tocador.parar()
+    }
+    /** Um áudio por vez: o que estava sendo gravado em outra conversa fica na barra dela. */
+    fun gravar(c: ConversaAberta) { if (gravador.gravandoEm === c || c.enviando) return; gravador.parar(); for (x in abertas.values) x.ditado?.parar(); gravador.comecar(c) }
+    /** Onde contar um problema da leitura em voz alta. */
+    internal fun quemLe(turno: String?) = aVista.find { x -> x.todos.any { it.id == turno } } ?: aVista.lastOrNull()
+    private val microfoneAberto get() = gravador.gravandoEm != null || abertas.values.any { it.ditado?.fase == Ditado.Fase.OUVINDO }
 
     /* ---------- lista ---------- */
     suspend fun carregarLista() {
@@ -164,6 +179,7 @@ class Conversas private constructor(internal val app: App) {
         jaRetomou = true
         return lista!!.find { it.id == prefs.getString("conversa.aberta", null) }?.takeIf { (it.ativa || System.currentTimeMillis() - it.quando < 30 * 60_000) && aberta("").texto.isBlank() }?.id
     }
+    fun semRetomar() { jaRetomou = true }
     fun lembrarAberta(id: String?) { jaRetomou = true; prefs.edit { if (id == null) remove("conversa.aberta") else putString("conversa.aberta", id) } }
     suspend fun lerStatus() { try { status = http.api("GET", "/api/hermes/status").also { prefs.edit { putString("conversa.status", it.toString()) } } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
 
@@ -175,7 +191,7 @@ class Conversas private constructor(internal val app: App) {
         http.api("DELETE", "/api/hermes/conversas/$id")
         abertas.remove(id)?.let { it.ditado?.soltar(); fechar(it); it.escrever(""); anexador.esquecer(id) }
         prefs.edit { remove("rascunho.conversa.$id"); remove("conversa.com.$id"); if (prefs.getString("conversa.aberta", null) == id) remove("conversa.aberta") }
-        lista = lista?.filter { it.id != id }
+        lista = lista?.filter { it.id != id }; aoApagar?.invoke(id)
     }
 
     /* ---------- modelo, esforço ---------- */
@@ -346,8 +362,8 @@ class Conversas private constructor(internal val app: App) {
 
     /* ---------- enviar ---------- */
     /** Cria a conversa no servidor e leva para ela o rascunho, os anexos e as escolhas. */
-    suspend fun criar(): ConversaAberta {
-        val velha = aberta(""); val r = http.api("POST", "/api/hermes/conversas", objeto())
+    suspend fun criar(velha: ConversaAberta): ConversaAberta {
+        val r = http.api("POST", "/api/hermes/conversas", objeto())
         val c = aberta(r.txt("id"))
         c.titulo = r.txt("titulo").ifEmpty { "Nova conversa" }; c.carregada = true
         c.escrever(velha.texto); velha.escrever(""); c.permissao = velha.permissao; velha.permissao = Permissao.INTELIGENTE
@@ -384,7 +400,7 @@ class Conversas private constructor(internal val app: App) {
         escopo.launch {
             var c = conversa
             try {
-                if (c.id.isEmpty()) { c = criar().also { it.enviando = true }; aoCriar(c.id) }
+                if (c.id.isEmpty()) { c = criar(c).also { it.enviando = true }; aoCriar(c.id) }
                 for (a in c.anexos) if (repetir == null && a.id == null) anexador.enviar(c, a.local)
                 val prontos = if (repetir == null) c.anexos else emptyList()
                 prontos.firstOrNull { it.id == null }?.let { c.recado = Recado(it.erro.ifEmpty { "Não consegui enviar o anexo." }); return@launch }
@@ -621,7 +637,11 @@ class Conversas private constructor(internal val app: App) {
     }
     private suspend fun depois(c: ConversaAberta, run: Execucao) {
         val ult = c.turnos.lastOrNull { !it.dono && !outraVoz(it.com, run.com) }
-        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) leitor.ler(ult.id, ult.texto) }
+        if (run.voz) { carregarLista(); if (lerAuto && visivel && c in aVista && ult != null) {
+            // com várias à vista: não corta a leitura de outra, nem fala por cima do microfone
+            var espera = 0; while ((leitor.lendo != null || microfoneAberto) && espera++ < 600) delay(500)
+            if (visivel && c in aVista && leitor.lendo == null && !microfoneAberto) leitor.ler(ult.id, ult.texto)
+        } }
         try {
             val m = http.api("GET", "/api/hermes/alteracoes?desde=${run.desde}")["mudancas"].lista().orEmpty().mapNotNull { it.obj() }
             if (m.isEmpty() || ult == null) return

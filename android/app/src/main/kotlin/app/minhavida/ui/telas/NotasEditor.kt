@@ -114,7 +114,7 @@ private class EditorNota(private val mv: Mv, val id: String, private val nova: B
         }
         CompositionLocalProvider(LocalCor provides Cor.texto) {
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
-                Row(Modifier.fillMaxWidth().pontosEmbaixo().padding(start = 14.dp, end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().pontosEmbaixo().naPagina().padding(start = 14.dp, end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     val g = if (nota != null) grupoDe(nota, grupos) else grupos.find { it.id == grupo }
                     if (g != null) { Ponto(g.txt("color")); T(g.txt("name"), Modifier.widthIn(max = 110.dp), Letra.rotulo, linhas = 1) }
                     T(if (ed.pendente) "Escrevendo" else if (nota != null) dataCompletaDaNota(nota.longo("updated"), hoje) else "", Modifier.weight(1f), Letra.miudo, Cor.apagado, 1)
@@ -122,12 +122,12 @@ private class EditorNota(private val mv: Mv, val id: String, private val nova: B
                     else Botao("Editar", { editando = true }, altura = 34.dp)
                 }
                 if (editando) {
-                    BasicTextField(ed.titulo, { ed.titulo = it }, Modifier.fillMaxWidth().focusRequester(noTitulo).semantics { contentDescription = "Título da nota" }, textStyle = Letra.titulo.copy(color = Cor.texto), maxLines = 3, cursorBrush = SolidColor(Cor.azul),
+                    BasicTextField(ed.titulo, { ed.titulo = it }, Modifier.naPagina().focusRequester(noTitulo).semantics { contentDescription = "Título da nota" }, textStyle = Letra.titulo.copy(color = Cor.texto), maxLines = 3, cursorBrush = SolidColor(Cor.azul),
                         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { noTexto.requestFocus() })) { dentro -> Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) { if (ed.titulo.isEmpty()) T("Título", estilo = Letra.titulo, cor = Cor.apagado); dentro() } }
-                    BasicTextField(ed.corpo, { ed.corpo = it }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).focusRequester(noTexto).semantics { contentDescription = "Texto da nota" }, textStyle = Letra.leitura.copy(color = Cor.texto), cursorBrush = SolidColor(Cor.azul),
+                    BasicTextField(ed.corpo, { ed.corpo = it }, Modifier.weight(1f).naPagina().padding(horizontal = 16.dp).focusRequester(noTexto).semantics { contentDescription = "Texto da nota" }, textStyle = Letra.leitura.copy(color = Cor.texto), cursorBrush = SolidColor(Cor.azul),
                         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences)) { dentro -> Box(Modifier.fillMaxSize()) { if (ed.corpo.text.isEmpty()) T("Escreva aqui", estilo = Letra.leitura, cor = Cor.apagado); dentro() } }
                     BarraFormato { f -> val (t, p) = formatarLinha(ed.corpo.text, ed.corpo.selection.end, f); ed.corpo = TextFieldValue(t, TextRange(p.coerceIn(0, t.length))); noTexto.requestFocus() }
-                } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp), Arrangement.spacedBy(10.dp)) {
+                } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).naPagina().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp), Arrangement.spacedBy(10.dp)) {
                     if (ed.titulo.isNotBlank()) T(ed.titulo, estilo = Letra.titulo)
                     Markdown(ed.corpo.text, aoMarcar = { i, m -> ed.corpo = TextFieldValue(marcarCaixa(ed.corpo.text, i, m)); ed.gravar() })
                 }
@@ -139,7 +139,7 @@ private class EditorNota(private val mv: Mv, val id: String, private val nova: B
 
 @Composable private fun BarraFormato(aplicar: (Formato) -> Unit) {
     val foco = LocalFocusManager.current; val teclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    Row(Modifier.fillMaxWidth().drawBehind { drawRect(Cor.escuro, size = size.copy(height = 2.dp.toPx())) }.padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().drawBehind { drawRect(Cor.escuro, size = size.copy(height = 2.dp.toPx())) }.naPagina().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Botao("Aa", { aplicar(Formato.TITULO) }, descricao = "Subtítulo"); Botao(null, { aplicar(Formato.LISTA) }, icone = Icone.menu, descricao = "Lista"); Botao(null, { aplicar(Formato.CAIXA) }, icone = Icone.check, descricao = "Caixa de marcar")
         Spacer(Modifier.weight(1f)); if (teclado) Botao(null, { foco.clearFocus() }, icone = Icone.left, giro = Giro.BAIXO, descricao = "Fechar teclado")
     }

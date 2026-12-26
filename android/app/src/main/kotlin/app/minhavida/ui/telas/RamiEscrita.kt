@@ -1,6 +1,6 @@
 package app.minhavida.ui.telas
 
-import app.minhavida.ui.LocalConversaCheia
+import app.minhavida.ui.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import android.net.Uri
@@ -53,7 +53,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
     var ditava by remember(c) { mutableStateOf(false) }; LaunchedEffect(d == null) { if (d != null) ditava = true else if (ditava) { delay(700); ditava = false } }
 
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.naPagina(PAGINA - 8.dp).padding(horizontal = 10.dp)) {
             CompositionLocalProvider(LocalCor provides Cor.ciano) {
                 AoVivo(cs, c, verAgentes)
                 for (x in c.fila) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -84,7 +84,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
         }
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp).background(Cor.apagado))
         CompositionLocalProvider(LocalCor provides Cor.texto) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Row(Modifier.naPagina().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (gravando) {
                     Botao("Cancelar", { cs.gravador.parar(true) }, icone = Icone.x)
                     Spacer(Modifier.weight(1f))
@@ -151,13 +151,13 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
     var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
     val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.cursor))
     val convite = if (c.voz == RAMI) "Fale com a Rami" else if (una) "Corrigir este agente" else "Fale com o Hermes"
-    val cheia = LocalConversaCheia.current
+    val lugar = LocalLugar.current
     // no computador o clique em Ditar ou Parar levaria o foco: ele volta para a caixa, e Enter envia
-    if (NO_COMPUTADOR) { var ditou by remember(c) { mutableStateOf(false) }; LaunchedEffect(c.ditado?.fase) { if (c.ditado != null) ditou = true; if (ditou) runCatching { foco.requestFocus() } } }
+    if (NO_COMPUTADOR) { var ditou by remember(c) { mutableStateOf(false) }; LaunchedEffect(c.ditado?.fase) { if (c.ditado != null) ditou = true; if (ditou && lugar.emUso()) runCatching { foco.requestFocus() } } }
     // sem o teclado aberto o campo não acompanha o cursor sozinho: no ditado, a palavra nova fica sempre à vista
     val rolagem = rememberScrollState(); var medida by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     LaunchedEffect(medida, c.ditado != null) { val m = medida; if (c.ditado != null && m != null && m.layoutInput.text.text == c.texto) rolagem.scrollTo((m.getCursorRect(c.cursor.coerceIn(0, c.texto.length)).bottom - rolagem.viewportSize).toInt().coerceAtLeast(0)) }
-    if (NO_COMPUTADOR) LaunchedEffect(c) { if (cheia) { delay(80); runCatching { foco.requestFocus() } } }
+    if (NO_COMPUTADOR) { val cheia = lugar.cheia(); LaunchedEffect(c, cheia, lugar.chamada()) { if (cheia) { delay(80); if (lugar.livre() && lugar.cheia()) runCatching { foco.requestFocus() } } } } // de novo no fim: outra conversa pode ter sido chamada nesse meio-tempo
     Row(Modifier.fillMaxWidth().then(if (NO_COMPUTADOR) Modifier.pointerInput(foco) { detectTapGestures { runCatching { foco.requestFocus() } } } else Modifier).padding(vertical = 10.dp)) {
         T("C:\\HUB>", Modifier.padding(end = 8.dp), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
         Box(Modifier.weight(1f).heightIn(max = with(LocalDensity.current) { (Vt.lineHeight * 6).toDp() }).verticalScroll(rolagem)) {

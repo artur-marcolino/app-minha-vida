@@ -52,7 +52,8 @@ import kotlinx.coroutines.launch
             }
         }
     }
-    menu?.let { m -> l?.find { it.id == m }?.let { x -> MudarConversa(cs, x.id, x.titulo, { menu = null }) { menu = null } } }
+    val aoLado = LocalLugar.current.abrirAoLado
+    menu?.let { m -> l?.find { it.id == m }?.let { x -> MudarConversa(cs, x.id, x.titulo, { menu = null }, { if (aoLado != null) ItemMenu("Abrir ao lado", Icone.cards, { menu = null; aoLado("conversa:${x.id}") }) }) { menu = null } } }
 }
 
 private fun corDoEstado(e: EstadoDaConversa) = when (e) { EstadoDaConversa.PRECISA -> Cor.ambar; EstadoDaConversa.RAMI -> Cor.rosa; EstadoDaConversa.AGENTE -> Cor.azul; else -> Cor.lilasClaro }

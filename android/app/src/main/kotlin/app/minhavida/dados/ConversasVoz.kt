@@ -123,7 +123,7 @@ class Leitor(private val cs: Conversas) {
     }
     private fun iniciou(ok: Boolean) {
         val t = tts
-        if (!ok || t == null) { tts = null; if (lendo != null) cs.naTela?.recado = Recado("Este aparelho não lê textos em voz alta."); lendo = null; return }
+        if (!ok || t == null) { tts = null; if (lendo != null) cs.quemLe(lendo)?.recado = Recado("Este aparelho não lê textos em voz alta."); lendo = null; return }
         if (t.setLanguage(PT) < 0) t.setLanguage(java.util.Locale.forLanguageTag("pt-PT"))
         t.setSpeechRate(1.05f)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

@@ -1,10 +1,13 @@
 package app.minhavida
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import app.minhavida.dados.Conversas
 import app.minhavida.pc.Sistema
+import app.minhavida.ui.*
+import app.minhavida.ui.kobo.Kobo
 import com.github.takahirom.roborazzi.*
 import com.sun.net.httpserver.HttpServer
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -21,9 +24,9 @@ class FotosTest {
         assumeTrue(!Sistema.WINDOWS && System.getenv("CI") == null, "só no notebook")
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
         val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = cena(cs)
-        runDesktopComposeUiTest(1274, 770) {
+        runDesktopComposeUiTest(1366, 820) {
             mainClock.autoAdvance = false
-            setContent { CompositionLocalProvider(LocalContext provides app) { Cena.Tela(c) } }
+            setContent { CompositionLocalProvider(LocalContext provides app) { Kobo { CascaPc(remember { Navegador(listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:${c.id}"))) }) } } }
             repeat(40) { if (cs.agentes.lista == null) { mainClock.advanceTimeByFrame(); Thread.sleep(50) } }; assertNotNull(cs.agentes.lista, "a coluna dos agentes não chegou: ${cs.agentes.erro}")
             repeat(4) { mainClock.advanceTimeByFrame() }
             onRoot().captureRoboImage("src/test/fotos/$nome.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f)))

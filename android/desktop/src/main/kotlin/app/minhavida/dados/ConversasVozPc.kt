@@ -122,7 +122,7 @@ class Leitor(private val cs: Conversas) {
     }
     private fun iniciou(ok: Boolean) {
         val t = tts
-        if (!ok || t == null) { tts = null; if (lendo != null) cs.naTela?.recado = Recado(if (Sistema.WINDOWS) "Falta a voz em português do Windows: Configurações, Hora e idioma, Fala, Adicionar vozes." else "Este computador não lê textos em voz alta."); lendo = null; return }
+        if (!ok || t == null) { tts = null; if (lendo != null) cs.quemLe(lendo)?.recado = Recado(if (Sistema.WINDOWS) "Falta a voz em português do Windows: Configurações, Hora e idioma, Fala, Adicionar vozes." else "Este computador não lê textos em voz alta."); lendo = null; return }
         t.setLanguage(PT); t.setSpeechRate(1.05f)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(u: String) {}

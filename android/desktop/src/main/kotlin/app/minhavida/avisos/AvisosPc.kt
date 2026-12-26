@@ -43,7 +43,7 @@ object Avisos {
     fun limparPedido(c: Context, pedido: String) { if (pedidos.remove(pedido) != null) mural.tirar("ok-$pedido") }
     fun mostrar(chave: String, titulo: String, texto: String, aoTocar: () -> Unit = {}) = mural.por(chave, titulo, texto, false) { java.awt.EventQueue.invokeLater { aoTocar() } }
 
-    private fun vendo(app: App, conversa: String) = janelaNaFrente && "conversa:$conversa" in listOf(app.mv.naTela, noPainel)
+    internal fun vendo(app: App, conversa: String) = janelaNaFrente && Conversas.de(app).aVista.any { it.id == conversa }
     private fun ir(conversa: String) = java.awt.EventQueue.invokeLater { trazerParaFrente?.invoke(); Context.aoIr?.invoke("RAMI|conversa:$conversa") }
 
     private suspend fun olhar(app: App) {
