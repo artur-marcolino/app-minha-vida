@@ -1046,19 +1046,37 @@ export function linhasDaExecucao(linhas, run) {
   return i < 0 ? [] : linhas.slice(i + 1).filter(x => x && (x.role !== 'user' || x.display_kind === 'steer'));
 }
 
+// Uma continuação por entrega, mesmo com telas e ronda perguntando ao mesmo tempo. hermes_conv.continuou guarda de qual entrega:
+// "<id>" = já continuou; "<id> <desde> <vez>" = está nascendo. Se não nasceu em NASCER (falhou, ou o servidor caiu no meio), outra passada tenta
+// de novo com a mesma chave: se o Hermes já tinha aceitado, devolve a mesma execução em vez de criar outra.
+// Devolve também: nascendo (espere) e falhou (três tentativas sem nascer).
+const NASCER = 120e3, NASCER_VEZES = 3;
 export async function continuarDelegacao(env, convId) {
   const linhas = await ultimasLinhas(env, convId);
-  const abertas = delegacoesAbertas(limparMensagens(linhas));
-  if (abertas.length) return { abertas, run_id: null };
+  const abertas = delegacoesAbertas(limparMensagens(linhas)), nada = { abertas, run_id: null };
+  if (abertas.length) return nada;
+  // Agente que o dono parou, ou que está recomeçando com uma correção: não continua por aqui.
+  const t = await env.DB.prepare('SELECT pai, estado, run_id FROM hermes_trabalhos WHERE conv_id = ?').bind(convId).first();
+  if (t && (t.estado !== 'rodando' || !t.run_id)) return nada;
+  const antes = (await env.DB.prepare('SELECT continuou FROM hermes_conv WHERE id = ?').bind(convId).first())?.continuou ?? null;
+  const [entrega, desde, vez] = String(antes ?? '').split(' ');
+  const nascendo = !!desde && !await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND created >= ?').bind(convId, Number(desde)).first();
   const ultima = linhas.findLast(x => x && (x.role === 'user' || x.role === 'assistant'));
-  // Entrega antiga (o dono seguiu a vida): não recomeça sozinho.
-  if (!ultima || ultima.display_kind !== 'async_delegation_complete' || Date.now() - ultima.timestamp * 1000 > PRAZO_CONTINUAR) return { abertas, run_id: null };
+  // Entrega antiga numa conversa (o dono seguiu a vida): não recomeça sozinho. Agente continua sempre, senão acabaria sem ler o resultado.
+  const nova = ultima?.display_kind === 'async_delegation_complete' && String(ultima.id) !== entrega && (!!t || Date.now() - ultima.timestamp * 1000 <= PRAZO_CONTINUAR);
+  if (!nascendo && !nova) return nada;
   const outra = await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND fim IS NULL AND created > ?').bind(convId, Date.now() - JANELA_ABERTA).first();
-  if (outra) return { abertas, run_id: null };
-  // Duas telas abertas perguntam ao mesmo tempo: só a primeira a marcar esta entrega continua.
-  const vez = await env.DB.prepare('UPDATE hermes_conv SET continuou = ?1 WHERE id = ?2 AND (continuou IS NULL OR continuou <> ?1)').bind(String(ultima.id), convId).run();
-  if (!vez?.meta?.changes) return { abertas, run_id: null };
-  const run = await iniciarExecucao(env, { convId, input: `${MARCA_APP} Os subagentes terminaram e os resultados estão logo acima. Continue o pedido do dono a partir deles. Não diga que recebeu esta mensagem.` });
+  if (outra) return nada;
+  if (nascendo && Date.now() - Number(desde) < NASCER) return { ...nada, nascendo: true };
+  if (nascendo && Number(vez) >= NASCER_VEZES) return { ...nada, falhou: true };
+  const id = nascendo ? entrega : String(ultima.id), marca = `${id} ${Date.now()} ${nascendo ? Number(vez) + 1 : 1}`;
+  const minha = await env.DB.prepare('UPDATE hermes_conv SET continuou = ?1 WHERE id = ?2 AND continuou IS ?3').bind(marca, convId, antes).run();
+  if (!minha?.meta?.changes) return { ...nada, nascendo: true };
+  // arquivosEm: a continuação de um agente é dele, com as instruções e o modelo dele. Sem isso ela nascia como fala da Rami, que antes de falar
+  // passa pela fila (tocarFila) e fechava o próprio agente.
+  const run = await iniciarExecucao(env, { convId, input: `${MARCA_APP} Os subagentes terminaram e os resultados estão logo acima. Continue o pedido do dono a partir deles. Não diga que recebeu esta mensagem.`, arquivosEm: t?.pai || '', chave: `continua-${convId}-${id}` });
+  if (t) await env.DB.prepare("UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ? AND estado = 'rodando' AND run_id = ?").bind(run.run_id, convId, t.run_id).run();
+  await env.DB.prepare('UPDATE hermes_conv SET continuou = ? WHERE id = ? AND continuou = ?').bind(id, convId, marca).run();
   return { abertas, run_id: run.run_id };
 }
 
@@ -1066,7 +1084,7 @@ export async function continuarDelegacao(env, convId) {
 async function iniciarExecucao(env, o) {
   return umaRami(env) ? iniciarUna(env, o) : iniciarSeparada(env, o);
 }
-async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false }) {
+async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false, chave = '' }) {
   let instructions, opcoes, modelo, historico = [];
   const cat = await lerCatalogo(env);
   const pref = await lerPref(env, cat);
@@ -1089,16 +1107,17 @@ async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart'
     if (ramiLigada(env) && !arquivosEm) historico = await historicoTrocado(env, convId);
     instructions = instrucoes(arquivosEm || convId, anexos, [titulo, extra, contexto].filter(Boolean).join(' '), modo, ramiLigada(env));
   }
-  return criarRun(env, { convId, input, rami, instructions, historico, opcoes, modelo, modo });
+  return criarRun(env, { convId, input, rami, instructions, historico, opcoes, modelo, modo, chave });
 }
 
-async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo }) {
+// chave: repetir o pedido com a mesma devolve a execução que o Hermes já tinha aceitado (Idempotency-Key, guardada por 24 h).
+async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo, chave = '' }) {
   const sessao = rami ? sessaoRami(convId) : convId;
   if (rami) { // 409 = já existe
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
     if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
   }
-  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
+  const run = await hjson(env, '/v1/runs', { method: 'POST', headers: chave ? { 'idempotency-key': chave } : {}, body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
   const original = String(run && run.run_id || '');
   const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
   if (!ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
@@ -1110,12 +1129,12 @@ async function criarRun(env, { convId, input, rami = false, instructions, histor
 }
 
 // Uma Rami só. arquivosEm = a conversa de origem, quando quem vai trabalhar é um agente.
-async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false }) {
+async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, chave = '' }) {
   const cat = await lerCatalogo(env), pref = await lerPref(env, cat);
   const modo = (await modoDaSessao(env, convId)) || 'smart';
   if (arquivosEm) {
     const { corpo } = aplicarPref(pref, cat), modelo = corpo.model || cat.padrao || MODELO_PADRAO;
-    const run = await criarRun(env, { convId, input, instructions: [INSTRUCAO_AGENTE, textoDoModo(modo), parteArquivos(arquivosEm, anexos)].join(' '), opcoes: corpo, modelo, modo });
+    const run = await criarRun(env, { convId, input, instructions: [INSTRUCAO_AGENTE, textoDoModo(modo), parteArquivos(arquivosEm, anexos)].join(' '), opcoes: corpo, modelo, modo, chave });
     await env.DB.prepare('UPDATE hermes_trabalhos SET modelo = ?, esforco = ?, ultima = ? WHERE conv_id = ?').bind(idModelo(modelo), corpo.model_options?.reasoning?.effort || '', run.now, convId).run();
     return run;
   }
@@ -1124,7 +1143,7 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first(), env.DB.prepare('SELECT texto FROM hermes_recados WHERE conv_id = ? AND em > ? ORDER BY em DESC LIMIT 5').bind(convId, Date.now() - 864e5).all()]);
   const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
   const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
-  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo });
+  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
 
 // O que a Rami disse no perfil antigo, antes da unificação, não está na sessão de agora. Não muda mais: lê uma vez por conversa.

@@ -20,6 +20,8 @@ function fakeDb() {
           if (s.startsWith('SELECT expires FROM sessions')) return t.sessions.get(a[0]) || null;
           if (s.startsWith('SELECT id, title, created, updated FROM hermes_conv WHERE id')) return t.conv.get(a[0]) || null;
           if (s.startsWith('SELECT run_id, conv_id FROM hermes_runs')) return t.runs.get(a[0]) || null;
+          if (s.startsWith('SELECT continuou FROM hermes_conv')) return t.conv.get(a[0]) || null;
+          if (s.startsWith('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND created >=')) return [...t.runs.values()].find(r => r.conv_id === a[0] && r.created >= a[1]) || null;
           if (s.startsWith('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND fim IS NULL')) return [...t.runs.values()].find(r => r.conv_id === a[0] && r.fim == null) || null;
           if (s.startsWith('SELECT COUNT(*) AS n FROM hermes_runs')) return { n: [...t.runs.values()].filter(r => r.created > a[0]).length };
           if (s.startsWith("SELECT v, at FROM kv WHERE k = 'hermes_uso'")) return t.kv.get('hermes_uso') || null;
@@ -68,7 +70,7 @@ function fakeDb() {
           else if (s.startsWith('UPDATE hermes_conv SET title = ?, updated = ?')) Object.assign(t.conv.get(a[2]), { title: a[0], updated: a[1] });
           else if (s.startsWith('UPDATE hermes_conv SET title = ?')) t.conv.get(a[1]).title = a[0];
           else if (s.startsWith('UPDATE hermes_conv SET updated')) t.conv.get(a[1]).updated = a[0];
-          else if (s.startsWith('UPDATE hermes_conv SET continuou')) { const c = t.conv.get(a[1]); if (!c || c.continuou === a[0]) return { meta: { changes: 0 } }; c.continuou = a[0]; }
+          else if (s.startsWith('UPDATE hermes_conv SET continuou')) { const c = t.conv.get(a[1]); if (!c || (c.continuou ?? null) !== a[2]) return { meta: { changes: 0 } }; c.continuou = a[0]; }
           else if (s.startsWith('INSERT INTO hermes_runs')) t.runs.set(a[0], { run_id: a[0], conv_id: a[1], created: a[2], texto: a[3], status: a[4], modelo: a[5] ?? null, modo: a[6] ?? 'smart', fim: null, escolha_claim: null, escolha_ate: null });
           else if (s.startsWith('UPDATE hermes_runs SET uso = ?')) { const row = t.runs.get(a[1]); if (row && (!s.includes('uso IS NULL') || row.uso == null)) row.uso = a[0]; }
           else if (s.startsWith('UPDATE hermes_runs SET status = ?, fim')) { const row = t.runs.get(a[2]); if (row && row.fim == null) Object.assign(row, { status: a[0], fim: a[1] }); }

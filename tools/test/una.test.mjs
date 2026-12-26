@@ -19,7 +19,7 @@ function banco() {
 }
 
 function cena(extra = {}) {
-  const DB = banco(), runs = new Map(), linhas = new Map(), feitas = [];
+  const DB = banco(), runs = new Map(), linhas = new Map(), feitas = [], chaves = new Map(); // chaves: a mesma Idempotency-Key devolve a mesma execução, como no Hermes
   let n = 0, s = 0;
   const fetch = async (u, o = {}) => {
     const url = new URL(u), p = url.pathname, m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : null;
@@ -27,7 +27,9 @@ function cena(extra = {}) {
     if (p.startsWith('/p/rami/')) return new Response('{}', { status: 404 });
     if (p === '/api/sessions') return Response.json({ session: { id: 'api_agente_' + (++s) } }, { status: 201 });
     if (/\/messages$/.test(p)) return Response.json({ data: linhas.get(p.split('/')[3]) || [] });
-    if (p === '/v1/runs') { const id = 'run_teste' + String(++n).padStart(4, '0'); runs.set(id, { run_id: id, session_id: b.session_id, status: 'running', execution_generation: 1, pending_controls: [], corpo: b, meio: [] }); return Response.json({ run_id: id, status: 'started' }); }
+    const chave = p === '/v1/runs' && new Headers(o.headers).get('idempotency-key');
+    if (chave && chaves.has(chave)) return Response.json({ run_id: chaves.get(chave), status: runs.get(chaves.get(chave)).status });
+    if (p === '/v1/runs') { const id = 'run_teste' + String(++n).padStart(4, '0'); if (chave) chaves.set(chave, id); runs.set(id, { run_id: id, session_id: b.session_id, status: 'running', execution_generation: 1, pending_controls: [], corpo: b, meio: [] }); return Response.json({ run_id: id, status: 'started' }); }
     const x = p.match(/^\/v1\/runs\/([^/]+)(?:\/(\w+))?$/), r = x && runs.get(x[1]);
     if (!r) return new Response('{}', { status: 404 });
     if (!x[2]) return Response.json(r);
@@ -271,6 +273,107 @@ test('peças: a mensagem do servidor não parte uma resposta ao meio, e a notíc
   // subagentes que terminam: continuação da mesma resposta, não mensagem nova
   const h = (id, role, content) => ({ id, role, content, timestamp: id });
   assert.deepEqual(limparMensagens([h(1, 'user', 'x'), h(2, 'assistant', 'a'), h(3, 'user', '[[app]] Os subagentes terminaram'), h(4, 'assistant', 'b'), h(5, 'user', '[[app]] O agente "X" terminou.'), h(6, 'assistant', 'c'), h(7, 'assistant', 'd')]).map(x => !!x.noticia), [false, false, false, true, false]);
+});
+
+/* ---------- agente que chama subagentes (delegate_task) ---------- */
+/** Um agente que chamou um subagente e encerrou a resposta. chama/entrega escrevem o histórico como o Hermes: a entrega só entra entre duas execuções. */
+async function comSubagente(t, extra) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() }); // só o relógio: anda 1 s por linha escrita, e os prazos passam com passar()
+  const c = cena(extra), { trabalho: id } = await c.criar('Maquete'), h = []; let n = 0;
+  const linha = (role, content, mais) => { t.mock.timers.tick(1000); h.push({ id: ++n, role, content, timestamp: Date.now() / 1000, ...mais }); c.linhas.set(id, h); };
+  Object.assign(c, { id, hist: h, passar: ms => t.mock.timers.tick(ms), trab: () => c.linha(id),
+    // só as continuações do agente: a notícia da Rami é execução de outra conversa
+    execucoes: () => [...c.runs.values()].filter(r => r.session_id === id),
+    acaba(texto, status = 'completed') { linha('assistant', texto); Object.assign(c.execucoes().at(-1), { status, output: texto }); },
+    chama(d) { linha('assistant', '', { tool_calls: [{ id: 'c' + d, function: { name: 'delegate_task', arguments: '{"tasks":[{"goal":"Criticar"}]}' } }] }); linha('tool', JSON.stringify({ status: 'dispatched', delegation_id: d, goals: ['Criticar'] }), { tool_call_id: 'c' + d }); },
+    entrega(d) { linha('user', `[ASYNC DELEGATION BATCH COMPLETE — ${d}]\n\n--- ✓ TASK 1/1: Criticar  (status=completed, api_calls=1, 1s) ---\nfeito`, { display_kind: 'async_delegation_complete' }); },
+    tela: () => c.dono('GET', `/api/hermes/conversas/${id}/subagentes`) });
+  c.chama('deleg_a1'); c.acaba('Chamei o crítico e espero.'); await tocarFila(c.env);
+  assert.deepEqual([c.trab().estado, c.execucoes().length], ['rodando', 1]);
+  return c;
+}
+
+test('subagente entregou: o agente continua sozinho, como agente, quantas vezes delegar, e só fica pronto no fim', async t => {
+  const c = await comSubagente(t);
+  c.entrega('deleg_a1'); await tocarFila(c.env); // uma passada só, sem tela aberta
+  assert.deepEqual([c.trab().estado, c.execucoes().length, c.trab().run_id], ['rodando', 2, c.execucoes()[1]?.run_id]);
+  const { corpo } = c.execucoes()[1];
+  assert.match(corpo.input, /^\[\[app\]\] Os subagentes terminaram/); assert.match(corpo.instructions, /--conversa conversa1/); assert.doesNotMatch(corpo.instructions, /Você é a Rami/);
+  assert.equal(corpo.model_options.reasoning.effort, 'high'); // o raciocínio dos agentes, não o da Rami
+  await tocarFila(c.env); assert.equal(c.execucoes().length, 2);
+  c.chama('deleg_b2'); c.acaba('Rodada 2: espero de novo.'); await tocarFila(c.env); assert.equal(c.trab().estado, 'rodando');
+  c.entrega('deleg_b2'); await tocarFila(c.env); assert.deepEqual([c.trab().estado, c.trab().run_id], ['rodando', c.execucoes()[2]?.run_id]);
+  assert.equal(c.trab().aviso, null); // nenhuma notícia antes da hora
+  c.acaba('Tudo entregue.'); await tocarFila(c.env); await tocarFila(c.env);
+  assert.deepEqual([c.trab().estado, c.trab().resultado, c.execucoes().length], ['pronto', 'Tudo entregue.', 3]);
+});
+
+test('continuação ainda nascendo: tela, lista e ronda que passam no meio não fecham o agente nem criam outra', async t => {
+  for (const quem of ['tela', 'ronda']) {
+    const c = await comSubagente(t), hermes = c.env.HERMES.fetch; let soltar; const porta = new Promise(r => { soltar = r; });
+    let chegou; const noHermes = new Promise(r => { chegou = r; });
+    c.env.HERMES.fetch = async (u, o) => { if (new URL(u).pathname === '/v1/runs' && JSON.parse(o.body).session_id === c.id) { chegou(); await porta; } return hermes(u, o); };
+    c.entrega('deleg_a1');
+    const primeira = quem === 'tela' ? c.tela() : tocarFila(c.env); await noHermes;
+    await tocarFila(c.env); await c.tela(); await c.dono('GET', '/api/hermes/agentes'); await tocarFila(c.env);
+    assert.equal(c.trab().estado, 'rodando', quem);
+    soltar(); await primeira; await tocarFila(c.env);
+    assert.deepEqual([c.trab().estado, c.execucoes().length, c.trab().run_id], ['rodando', 2, c.execucoes()[1].run_id], quem);
+    t.mock.timers.reset();
+  }
+});
+
+test('a execução do agente é a mais nova da conversa dele: continuação criada por uma tela ou mensagem escrita ali', async t => {
+  const c = await comSubagente(t);
+  c.entrega('deleg_a1'); const { run_id } = await c.tela();
+  assert.equal(c.trab().run_id, run_id); // na hora: é ela que o botão de parar interrompe
+  // escreveram na conversa dele com a continuação ainda rodando: a mensagem espera a vez, e o agente só acaba depois dela
+  c.passar(1000); const m = await c.dono('POST', `/api/hermes/conversas/${c.id}/enviar`, { texto: 'e o azul?' });
+  Object.assign(c.runs.get(run_id), { status: 'completed', output: 'Resultado da continuação.' });
+  await tocarFila(c.env); assert.deepEqual([c.trab().estado, c.trab().run_id], ['rodando', m.run_id]);
+  c.acaba('Azul também.'); await tocarFila(c.env); assert.deepEqual([c.trab().estado, c.trab().resultado], ['pronto', 'Azul também.']);
+});
+
+test('continuação que falha ao nascer: tenta de novo com calma e segue; se nunca nascer, o agente vira falha e a Rami conta', async t => {
+  for (const volta of [true, false]) {
+    const c = await comSubagente(t), hermes = c.env.HERMES.fetch; let fora = true, pedidos = 0;
+    c.env.HERMES.fetch = async (u, o) => { if (fora && new URL(u).pathname === '/v1/runs' && JSON.parse(o.body).session_id === c.id) { pedidos++; return new Response('{}', { status: 503 }); } return hermes(u, o); };
+    c.entrega('deleg_a1'); await tocarFila(c.env); await tocarFila(c.env);
+    assert.deepEqual([c.trab().estado, pedidos], ['rodando', 1]);
+    if (volta) fora = false;
+    for (let i = 0; i < 8 && c.trab().estado === 'rodando' && c.execucoes().length < 2; i++) { c.passar(60e3); await tocarFila(c.env); }
+    if (volta) assert.deepEqual([c.trab().estado, c.execucoes().length, c.trab().run_id], ['rodando', 2, c.execucoes()[1]?.run_id]);
+    else { assert.deepEqual([c.trab().estado, pedidos, c.trab().aviso], ['falhou', 3, 'escrevendo']); assert.match(c.trab().resultado, /não consegui fazer o agente continuar/); }
+    t.mock.timers.reset();
+  }
+});
+
+test('o Hermes aceitou a continuação mas a resposta se perdeu: o agente acha a mesma execução, sem criar outra', async t => {
+  const c = await comSubagente(t), hermes = c.env.HERMES.fetch; let perde = true;
+  c.env.HERMES.fetch = async (u, o) => { const r = await hermes(u, o); if (perde && new URL(u).pathname === '/v1/runs') { perde = false; throw new Error('caiu'); } return r; };
+  c.entrega('deleg_a1'); await tocarFila(c.env); assert.equal(c.trab().estado, 'rodando');
+  // ela já escreveu no histórico: a última linha não é mais a entrega
+  c.hist.push({ id: 90, role: 'user', content: c.execucoes()[1].corpo.input, display_kind: 'internal_notification', timestamp: Date.now() / 1000 }); c.acaba('Continuei.');
+  await tocarFila(c.env); assert.equal(c.trab().estado, 'rodando');
+  c.passar(3 * 60e3); await tocarFila(c.env); await tocarFila(c.env);
+  assert.deepEqual([c.trab().estado, c.trab().resultado, c.execucoes().length], ['pronto', 'Continuei.', 2]);
+});
+
+test('agente parado pelo dono não volta sozinho quando o subagente entrega, nem com a tela dele aberta', async t => {
+  const c = await comSubagente(t);
+  await c.dono('POST', `/api/hermes/agentes/${c.id}/parar`, {});
+  c.entrega('deleg_a1'); assert.equal((await c.tela()).run_id, null); await tocarFila(c.env);
+  assert.deepEqual([c.trab().estado, c.execucoes().length], ['parado', 1]);
+});
+
+test('subagente aberto segura o agente mesmo depois de horas de trabalho; só desiste seis horas depois que ele parou para esperar', async t => {
+  const c = await comSubagente(t), h = 3600e3;
+  c.DB.raw.prepare('UPDATE hermes_trabalhos SET inicio = inicio - ? WHERE conv_id = ?').run(9 * h, c.id);
+  await tocarFila(c.env); c.passar(5 * h); await tocarFila(c.env); assert.equal(c.trab().estado, 'rodando');
+  c.passar(1.1 * h); await tocarFila(c.env); assert.equal(c.trab().estado, 'falhou'); assert.match(c.trab().resultado, /subagente não entregou/);
+  // o servidor do app ficou fora por horas: a entrega que o esperava ainda faz o agente continuar
+  t.mock.timers.reset(); const d = await comSubagente(t); d.entrega('deleg_a1'); d.passar(5 * h); await tocarFila(d.env);
+  assert.deepEqual([d.trab().estado, d.execucoes().length], ['rodando', 2]);
 });
 
 test('até quatro agentes ao mesmo tempo; correção em quem está na fila entra no pedido', async () => {
