@@ -9,12 +9,13 @@ function Ajuste($id) { (Api GET "/api/controle/ajuste/$id").ajuste.valor }
 function Vale($id, $v) { [bool](Espera { (Ajuste $id) -eq $v } 15) }
 function Buscar($t) { Tecla '^k'; Tecla $t; Start-Sleep 1 }
 function SemErros($quando) { $r = Get-Content (Join-Path $DADOS 'cache\registro.txt') -ErrorAction SilentlyContinue; Confere "sem erros no registro, $quando" (-not ($r -match '^E/|Exception')) (($r -match '^E/|Exception') -join ' ; ') }
+function Endereco($q) { $x = Get-Item "HKCU:\Software\Classes\$q\shell\open\command" -ErrorAction SilentlyContinue; if ($x) { [string]$x.GetValue('') } else { '' } }
 function Menu($a, $b) { Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$a\$b.lnk" }
 
 Write-Host '== o de sempre, antes de o novo chegar'
 [void](PedirAgente 'trabalho de contas chamado primeiro'); $nota0 = Start-Process notepad -PassThru; Start-Sleep 2; try { [void][Tela]::SetForegroundWindow($nota0.MainWindowHandle) } catch {}
 Confere 'o de sempre avisa' ([bool](Espera { (Historico) -match 'Primeiro' } 60)); Stop-Process -Id $nota0.Id -Force -ErrorAction SilentlyContinue; Fechar
-$exe0 = (Get-FileHash $PROGRAMA).Hash; $sessao0 = (Select-String '^t=' (Join-Path $DADOS 'dados\sessao.properties')).Line; $chave0 = (Get-Item 'HKCU:\Software\Classes\app.minhavida.pc\shell\open\command').GetValue(''); $v0 = (Instalado).DisplayVersion
+$exe0 = (Get-FileHash $PROGRAMA).Hash; $sessao0 = (Select-String '^t=' (Join-Path $DADOS 'dados\sessao.properties')).Line; $chave0 = Endereco 'app.minhavida.pc'; $v0 = (Instalado).DisplayVersion
 
 Write-Host '== instalar o novo ao lado'
 $i = Start-Process msiexec -ArgumentList '/i', "`"$Lado`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar-novo.log`"" -Wait -PassThru; Confere 'o instalador do novo termina sem erro' ($i.ExitCode -eq 0) "código $($i.ExitCode)"
@@ -61,7 +62,7 @@ Tecla '^k'; Tecla 'segunda'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'novo-menu-abe
 Tecla '^,'; Start-Sleep 2; Foto 'novo-ajustes'; Clicar 1284 386; Confere 'nasce sem avisar, e a chave liga' ([bool](Espera { (Pref 'avisos') -eq 'true' } 8)) (Pref 'avisos')
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}; $antes = Decisoes
 [void](PedirAgente 'trabalho aprovar um'); Confere 'o pedido aparece como aviso do novo' ([bool](Pedido)); Foto 'novo-aviso'; Apertar 'Aprovar'; Confere 'aprovar pelo aviso chega ao Hermes' ([bool](Espera { (Decisoes) -eq "$antes once".Trim() } 20)) (Decisoes); Stop-Process -Id $nota.Id -Force -ErrorAction SilentlyContinue
-$k = 'HKCU:\Software\Classes'; Confere 'cada um com o seu endereço de aviso' ((Get-Item "$k\app.minhavida.pc\shell\open\command").GetValue('') -eq $chave0 -and (Get-Item "$k\app.minhavida.pc.novo\shell\open\command").GetValue('').StartsWith("`"$PROGRAMA`" ")); Confere 'e o seu nome' ((Get-ItemProperty "$k\AppUserModelId\app.minhavida.pc.novo").DisplayName -eq 'Minha Vida Novo' -and (Get-ItemProperty "$k\AppUserModelId\app.minhavida.pc").DisplayName -eq 'Minha Vida')
+$k = 'HKCU:\Software\Classes'; Confere 'cada um com o seu endereço de aviso' ($chave0 -and (Endereco 'app.minhavida.pc') -eq $chave0 -and (Endereco 'app.minhavida.pc.novo').StartsWith("`"$PROGRAMA`" ")) "$(Endereco 'app.minhavida.pc') / $(Endereco 'app.minhavida.pc.novo')"; Confere 'e o seu nome' ((Get-ItemProperty "$k\AppUserModelId\app.minhavida.pc.novo" -ErrorAction SilentlyContinue).DisplayName -eq 'Minha Vida Novo' -and (Get-ItemProperty "$k\AppUserModelId\app.minhavida.pc" -ErrorAction SilentlyContinue).DisplayName -eq 'Minha Vida')
 [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle); Fechar; SemErros 'usando'
 
 Write-Host '== tela larga'

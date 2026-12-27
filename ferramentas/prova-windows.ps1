@@ -134,6 +134,7 @@ $script:cookie = [regex]::Match((curl.exe -s -o NUL -D - "$BASE/auth/dev" | Out-
 $env:MV_TESTE = $BASE
 
 Write-Host '== entrar pelo navegador'
+Confere 'a prova começa sem sessão nenhuma guardada' (-not (Test-Path (Join-Path $DADOS 'dados\sessao.properties')))
 Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'
 $ok = Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=' $sessao) } 45
 Start-Sleep 3; Foto 'depois-do-navegador'; Confere 'depois do login a janela vem para a frente, sem ficar presa lá' ((NaFrente) -and -not (PresaNaFrente)); Confere 'login: navegador abre, volta pelo endereço local e o app entra' ([bool]$ok)
