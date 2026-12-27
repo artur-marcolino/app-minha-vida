@@ -94,5 +94,9 @@
  "lock": [
   "M5 2h6v1h1v4h1v7H3V7h1V3h1zM6 4h4v3H6z",
   "M7 9h2v3H7z"
+ ],
+ "fone": [
+  "M2 1h3v1h-3zM1 2h5v1h-5zM1 3h5v1h-5zM1 4h5v1h-5zM1 5h4v1h-4zM2 6h3v1h-3zM2 7h4v1h-4zM3 8h4v1h-4zM4 9h4v1h-4zM5 10h4v1h-4zM6 11h9v1h-9zM7 12h8v1h-8zM9 13h6v1h-6zM10 14h4v1h-4zM10 10h4v1h-4z",
+  "M8 2h3v1h-3zM11 3h1v1h-1zM12 4h1v1h-1zM13 5h1v3h-1zM8 5h2v1h-2zM10 6h1v2h-1z"
  ]
 }

@@ -16,8 +16,8 @@ data class Versao(val codigo: Int, val nome: String, val tamanho: Long, val sha2
 
 /** No Linux quem atualiza é ferramentas/instalar-pc.sh. No Windows, o instalador novo fica no servidor do dono, como o APK do celular, e só com a sessão dele dá para baixar. */
 object Atualizacao {
-    /** null = já está na mais nova, ou o servidor não tem instalador publicado. Servidor antigo ignora o "para" e devolve a versão do celular: a resposta precisa dizer que é do Windows. */
-    suspend fun procurar(mv: Mv): Versao? = if (!Sistema.WINDOWS || !mv.logado.value) null else try {
+    /** O app novo, ao lado do de sempre, não se atualiza sozinho: o instalador publicado é o do outro. null = já está na mais nova, ou o servidor não tem instalador publicado. Servidor antigo ignora o "para" e devolve a versão do celular: a resposta precisa dizer que é do Windows. */
+    suspend fun procurar(mv: Mv): Versao? = if (!Sistema.WINDOWS || BuildConfig.NOVO || !mv.logado.value) null else try {
         mv.http.api("GET", "/api/app/versao?para=windows").takeIf { it.txt("para") == "windows" }?.let { Versao(it.int("codigo"), it.txt("nome"), it.longo("tamanho"), it.txt("sha256")) }?.takeIf { it.codigo > BuildConfig.VERSION_CODE }
     } catch (e: ErroServidor) { if (e.status == 404) null else throw e }
 

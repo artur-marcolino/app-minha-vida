@@ -1,0 +1,3 @@
+name: minha-vida-memoria
+version: "1.0.0"
+description: "Quando o vigia da memória do notebook pausa um agente, o comando que ele tinha em andamento passa para segundo plano, sem prazo, em vez de ser encerrado pelo tempo. Não intercepta nenhuma ação."

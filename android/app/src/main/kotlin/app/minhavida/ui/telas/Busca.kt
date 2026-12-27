@@ -78,7 +78,7 @@ private const val CHAVE = "busca.recentes"
 
     Column(Modifier.fillMaxSize()) {
         BarraTela("BUSCAR.EXE", true)
-        Row(Modifier.fillMaxWidth().telaTerminal().padding(start = 14.dp, end = 4.dp).heightIn(min = 56.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().telaTerminal().naPagina().padding(start = 14.dp, end = 4.dp).heightIn(min = 56.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             T("C:\\HUB>", estilo = Letra.terminal.copy(shadow = brilho(Cor.ciano)), cor = Cor.ciano)
             BasicTextField(texto, { texto = it; aberto = "" }, Modifier.weight(1f).focusRequester(foco).semantics { contentDescription = "Buscar ou criar" }, textStyle = Letra.terminal.copy(color = Cor.ciano), singleLine = true, cursorBrush = SolidColor(Cor.ciano),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Search), keyboardActions = KeyboardActions { teclado?.hide() }) { dentro ->
@@ -86,7 +86,7 @@ private const val CHAVE = "busca.recentes"
             }
             if (texto.isNotEmpty()) BotaoIcone(Icone.x, "Limpar a busca", { texto = ""; foco.requestFocus(); teclado?.show() }, cor = Cor.ciano)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Cor.janela).imePadding(), lista, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 20.dp)) {
+        Box(Modifier.weight(1f)) { ComMargemDePagina { m -> LazyColumn(Modifier.fillMaxSize().background(Cor.janela).imePadding(), lista, contentPadding = PaddingValues(start = 14.dp + m, end = 14.dp + m, top = 6.dp, bottom = 20.dp)) {
             fun grupo(nome: String, l: List<Acao>) { if (l.isNotEmpty()) item(key = "s:$nome") { Column(Modifier.padding(top = 6.dp)) { Secao(nome); l.forEachIndexed { i, a -> LinhaBusca(a.nome, a.icone, a.detalhe, i == l.lastIndex, a.fazer) } } } }
             if (texto.isBlank()) {
                 if (recentes.isNotEmpty()) item(key = "recentes") {
@@ -115,7 +115,7 @@ private const val CHAVE = "busca.recentes"
                     Acao("Nova nota", Icone.note) { ir(Area.NOTAS, "novo") }, Acao("Novo lançamento", Icone.coin) { ir(Area.FINANCAS, "novo") },
                 ))
             }
-        }
+        } } }
     }
 }
 

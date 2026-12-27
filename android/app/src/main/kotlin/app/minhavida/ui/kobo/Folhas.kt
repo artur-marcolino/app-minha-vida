@@ -23,6 +23,7 @@ import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.dados.caixa
 import app.minhavida.dados.telaToda
 import app.minhavida.nucleo.curta
+import app.minhavida.ui.LocalMeioDaFolha
 import app.minhavida.nucleo.relativa
 import java.time.LocalDate
 
@@ -33,12 +34,12 @@ import java.time.LocalDate
 @Composable fun Folha(titulo: String, aoFechar: () -> Unit, mudou: Boolean = false, faixa: Faixa = Faixa.AZUL, botoes: (@Composable RowScope.() -> Unit)? = null, conteudo: @Composable ColumnScope.() -> Unit) {
     var perguntar by remember { mutableStateOf(false) }
     val fechar = { if (mudou) perguntar = true else aoFechar() }
-    var y by remember { mutableFloatStateOf(0f) }
+    var y by remember { mutableFloatStateOf(0f) }; val meio = LocalMeioDaFolha.current
     Dialog(fechar, telaToda()) {
         FecharComEsc(fechar)
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Color(0x990B0B0F)).pointerInput(mudou) { detectTapGestures { fechar() } }.semantics { contentDescription = "Fechar"; onClick { fechar(); true } })
-            Column(Modifier.align(if (NO_COMPUTADOR) Alignment.Center else Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
+            Column(Modifier.align(if (NO_COMPUTADOR) noMeioDe(meio) else Alignment.BottomCenter).statusBarsPadding().padding(top = 24.dp).offset { IntOffset(0, y.toInt()) }.widthIn(max = 640.dp).fillMaxWidth().background(Cor.janela).relevo().navigationBarsPadding().imePadding().padding(2.dp)) {
                 CompositionLocalProvider(LocalCor provides faixa.letra) {
                     Row(Modifier.fillMaxWidth().background(faixa.fundo).draggable(rememberDraggableState { y = (y + it).coerceAtLeast(0f) }, Orientation.Vertical, onDragStopped = { v -> if (y > 220 || v > 1800) fechar(); y = 0f }).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(titulo, Modifier.weight(1f).semantics { heading() }, Letra.barra, linhas = 1)
@@ -56,15 +57,22 @@ import java.time.LocalDate
     if (perguntar) Confirmar("Descartar o que você mudou?", "Esta folha tem mudanças que não foram salvas.", "Descartar", { perguntar = false; aoFechar() }, { perguntar = false })
 }
 
+/** No meio da altura; na largura, em cima de quem abriu a folha, sem sair da janela. */
+private fun noMeioDe(meio: (() -> Float?)?) = Alignment { t, espaco, _ -> IntOffset(((meio?.invoke() ?: (espaco.width / 2f)) - t.width / 2f).toInt().coerceIn(0, maxOf(0, espaco.width - t.width)), (espaco.height - t.height) / 2) }
+
 /** Pergunta com duas saídas. Use para apagar e para o que não tem volta. */
-@Composable fun Confirmar(titulo: String, texto: String, sim: String, aoSim: () -> Unit, aoNao: () -> Unit, nao: String = "Cancelar") =
-    Dialog(aoNao, caixa()) {
+@Composable fun Confirmar(titulo: String, texto: String, sim: String, aoSim: () -> Unit, aoNao: () -> Unit, nao: String = "Cancelar") {
+    val meio = LocalMeioDaFolha.current
+    val dentro: @Composable () -> Unit = {
         FecharComEsc(aoNao)
         Janela("AVISO.SYS", faixa = Faixa.AVISO) {
             T(titulo, estilo = Letra.barra); T(texto)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.End)) { Botao(nao, aoNao); Botao(sim, aoSim, tipo = Tipo.PRINCIPAL) }
         }
     }
+    if (meio == null) Dialog(aoNao, caixa()) { dentro() }
+    else Dialog(aoNao, telaToda()) { Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { aoNao() } }) { Box(Modifier.align(noMeioDe(meio)).padding(16.dp).widthIn(max = 460.dp).pointerInput(Unit) { detectTapGestures {} }) { dentro() } } }
+}
 
 /** Item de menu dentro de uma folha. */
 @Composable fun ItemMenu(texto: String, icone: Icone, onClick: () -> Unit, detalhe: String? = null, giro: Giro = Giro.NENHUM) =

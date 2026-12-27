@@ -40,13 +40,22 @@ jobs:
           grep -qE '^atualizar\s*$' ../ferramentas/roteiros/ATUAL || exit 0
           ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
           mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
+      - name: Instalador do app novo, ao lado do de sempre, se o roteiro é o dele
+        working-directory: android
+        run: |
+          grep -qE '^novo\s*$' ../ferramentas/roteiros/ATUAL || exit 0
+          ./gradlew :desktop:packageMsi -Pmv.novo=1
+          mkdir -p ../lado && cp desktop/build/compose/binaries/main/msi/*Novo*.msi ../lado/MinhaVidaNovo.msi
+          cd .. && ferramentas/confere-instalador.sh && sha256sum lado/MinhaVidaNovo.msi
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Lado (Get-Item lado/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7 # o instalador que passou aqui é o que vai para o dono (publicar-windows.sh)
         with: { name: instalador, path: 'saida/*.msi', retention-days: 3 }
+      - uses: actions/upload-artifact@v7
+        with: { name: instalador-novo, path: 'lado/*.msi', if-no-files-found: ignore, retention-days: 3 }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

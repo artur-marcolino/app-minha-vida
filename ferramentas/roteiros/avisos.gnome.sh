@@ -8,7 +8,7 @@ if [ -z "${DENTRO:-}" ]; then
   echo "{\"uuid\":\"prova@local\",\"name\":\"prova\",\"description\":\"x\",\"shell-version\":[\"$(gnome-shell --version | grep -oE '[0-9]+' | head -1)\"]}" > $X/metadata.json
   echo "import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js'; export default class P extends Extension { enable() { global.context.unsafe_mode = true; } disable() {} }" > $X/extension.js
   printf '[Desktop Entry]\nType=Application\nName=Minha Vida\nExec=true\nStartupWMClass=minha-vida-app-minhavida-PrincipalKt\n' > $T/data/applications/minha-vida.desktop
-  env -i HOME="$HOME" PATH="$PATH" USER="$USER" LANG=pt_BR.UTF-8 TMPDIR="${TMPDIR:-$T}" MV_FOTOS="${MV_FOTOS:-}" DENTRO=1 T=$T XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data XDG_CACHE_HOME=$T/cache XDG_RUNTIME_DIR=$T/run XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- bash "$0" "$@" 2>$T/bus.log; r=$?
+  env -i HOME="$HOME" PATH="$PATH" USER="$USER" LANG=pt_BR.UTF-8 TMPDIR="${TMPDIR:-$T}" MV_FOTOS="${MV_FOTOS:-}" MV_NOVO="${MV_NOVO:-}" DENTRO=1 T=$T XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data XDG_CACHE_HOME=$T/cache XDG_RUNTIME_DIR=$T/run XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- bash "$0" "$@" 2>$T/bus.log; r=$?
   fusermount3 -uz $T/run/doc 2>/dev/null; fusermount3 -uz $T/run/gvfs 2>/dev/null; [ $r = 0 ] && rm -rf "$T" || echo "registros em $T"; exit $r
 fi
 P=8797; B=http://127.0.0.1:$P; F="${MV_FOTOS:-$HOME/Android/filas/fotos}/avisos-gnome"; mkdir -p "$F"; certos=0; falhas=0; export JAVA_HOME=$HOME/Android/jdk
@@ -28,6 +28,7 @@ some() { for _ in $(seq ${2:-25}); do avisos | grep "$1" >/dev/null || return 0;
 pedido() { js "Main.messageTray.getSources().forEach(s => s.notifications.filter(n => !n.title.startsWith('Precisa')).forEach(n => n.destroy())); 1" >/dev/null; for i in $(seq 24); do js "R.notify_absolute_motion(GLib.get_monotonic_time(), 200 + $i * 9, 600); 1" >/dev/null; sleep .5; js "Main.messageTray._notification?.title ?? ''" | grep Precisa >/dev/null && break; done; sleep 1.5; }
 clica() { js "(() => { let alvo = null; const ver = a => { if (a.visible === false) return; if (a instanceof St.Button && a.mapped && (a.label === '$1' || a.get_child?.()?.text === '$1')) alvo = a; a.get_children().forEach(ver); }; ver(Main.layoutManager.uiGroup); if (!alvo) return 'sem botão'; const [x, y] = alvo.get_transformed_position(), [w, h] = alvo.get_transformed_size(); const t = () => GLib.get_monotonic_time(); R.notify_absolute_motion(t(), x + w / 2, y + h / 2); for (let i = 0; i < ${2:-1}; i++) { R.notify_button(t(), 1, 1); R.notify_button(t(), 1, 0); } return 'cliquei'; })()" | grep cliquei >/dev/null; }
 export WAYLAND_DISPLAY=; XAUTHORITY=$(ls $T/run/.mutter-Xwaylandauth.* 2>/dev/null | head -1); DISPLAY=$(grep -oE "display '?:[0-9]+|public X11 display :[0-9]+" $T/gnome.log | grep -oE ":[0-9]+" | head -1); export XAUTHORITY DISPLAY MV_TESTE=$B MV_PASTA=$T/casa SKIKO_RENDER_API=SOFTWARE; mkdir -p $MV_PASTA
+NOME="Minha Vida"; ENTRAR_Y=724; [ -n "$MV_NOVO" ] && { NOME="Minha Vida Novo"; ENTRAR_Y=555; mkdir -p $T/casa/.local/share; echo "avisos=true" >$T/casa/.local/share/prefs.properties; } # MV_NOVO=1: o app novo, onde os avisos nascem desligados enquanto o de sempre existir
 for _ in $(seq 60); do curl -fs -o /dev/null $B/saude && break; sleep .25; done
 "$AQUI/android/desktop/build/compose/binaries/main/app/minha-vida/bin/minha-vida" >$T/app.log 2>&1 & app=$!
 export LD_LIBRARY_PATH=$HOME/Android/xvfb/usr/lib/x86_64-linux-gnu; xd() { $HOME/Android/xvfb/usr/bin/xdotool "$@"; }
@@ -47,7 +48,7 @@ for _ in range(30):
 p('POST', f"/api/hermes/execucoes/{a[-1]['run']}/aprovacao", {'request_id': a[-1]['id'], 'escolha': sim})
 PY
 }
-W=$(xd search --name "^Minha Vida$" | tail -1); xd windowmove $W 0 0 windowsize $W 1366 780 windowfocus $W mousemove 683 724 click 1; sleep 5; foto "$F/01-aberto.png"; xd windowminimize $W; sleep 3
+W=$(xd search --name "^$NOME$" | tail -1); xd windowmove $W 0 0 windowsize $W 1366 780 windowfocus $W mousemove 683 $ENTRAR_Y click 1; sleep 5; foto "$F/01-aberto.png"; xd windowminimize $W; sleep 3
 nova "trabalho de gastos"; vem "Terminou o" 60; ok "a mensagem da Rami aparece no GNOME, com o texto" $?; foto "$F/02-mensagem.png"
 nova "trabalho aprovar um"; vem "Precisa do seu OK" 60; ok "o pedido aparece" $?; pedido; foto "$F/03-pedido.png"; clica Aprovar 2; some "Precisa do seu OK" 20; ok "sai depois de aprovar" $?; decidiu "once"; ok "toque duplo aprova uma vez" $?
 nova "trabalho aprovar dois"; vem "Precisa do seu OK" 60; pedido; clica Recusar; some "Precisa do seu OK" 20; decidiu "once deny"; ok "a recusa chega" $?

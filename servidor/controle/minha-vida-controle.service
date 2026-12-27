@@ -1,0 +1,13 @@
+[Unit]
+Description=Mão do Controle do Minha Vida: muda os ajustes do Hermes a pedido do app. Sai sozinha depois de 5 minutos parada
+Requires=minha-vida-controle.socket
+StartLimitIntervalSec=0
+
+[Service]
+# Fica fora do grupo de processos do Hermes: por isso sobrevive ao reinício dele e pode pedi-lo.
+ExecStart=%h/servidor/node/bin/node %h/servidor/minha-vida/atual/servidor/controle/mao.mjs
+Environment=NODE_ENV=production PATH=%h/.local/bin:%h/servidor/node/bin:/usr/local/bin:/usr/bin:/bin
+MemoryMax=1G
+NoNewPrivileges=yes
+LockPersonality=yes
+UMask=0077

@@ -50,18 +50,21 @@ data class Rota(val area: Area, val arg: String = "") {
 }
 
 /** A pilha do Voltar do Android. Tocar numa aba recomeça nela; tela de dentro empilha. */
-class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
+class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE)), private val raiz: Rota = Rota(Area.HOJE)) {
+    /** No computador, quem decide em que conversa um pedido abre. true = já resolveu. */
+    var desvio: ((Area, String) -> Boolean)? = null
     val pilha = mutableStateListOf<Rota>().apply { addAll(inicio) }
     val atual: Rota get() = pilha.last()
     /** Toque na aba já aberta: volta ao começo dela e rola para o topo. */
     var topo by mutableIntStateOf(0); private set
     fun ir(area: Area, arg: String = "") {
+        if (desvio?.invoke(area, arg) == true) return
         val r = nova(area, arg)
         if (r == atual) { if (arg.isEmpty() || arg.startsWith("conversa:")) topo++ else repor(r); return }
-        if (arg.isEmpty() && area in ABAS) { pilha.clear(); if (area != Area.HOJE) pilha.add(Rota(Area.HOJE)); pilha.add(r) } else { pilha.remove(r); pilha.add(r) }
+        if (arg.isEmpty() && area in ABAS) { pilha.clear(); if (r != raiz) pilha.add(raiz); pilha.add(r) } else { pilha.remove(r); pilha.add(r) }
     }
     /** Troca a tela atual sem empilhar (ex.: conversa nova que ganhou id). */
-    fun trocar(area: Area, arg: String) = repor(nova(area, arg))
+    fun trocar(area: Area, arg: String) { if (desvio?.invoke(area, arg) != true) repor(nova(area, arg)) }
     // tira e põe: duas rotas iguais com vez diferente são "iguais" para a lista de estado, que ignoraria a troca
     private fun repor(r: Rota) { pilha.removeAt(pilha.lastIndex); pilha.add(r) }
     private var vezes = inicio.maxOfOrNull { it.vez } ?: 0
@@ -70,9 +73,6 @@ class Navegador(inicio: List<Rota> = listOf(Rota(Area.HOJE))) {
     companion object { val Guarda = listSaver<Navegador, String>({ n -> n.pilha.map { "${it.area.name}|${it.vez}|${it.arg}" } }, { l -> Navegador(l.map { val (a, v, x) = it.split('|', limit = 3); Rota(Area.valueOf(a), x).apply { vez = v.toInt() } }) }) }
 }
 val LocalNav = staticCompositionLocalOf<Navegador> { error("sem Navegador") }
-
-/** false no painel lateral do computador: ali a conversa não puxa o cursor para si. */
-val LocalConversaCheia = staticCompositionLocalOf { true }
 
 /** A tela da rota atual, com o estado de cada uma guardado enquanto estiver na pilha. */
 @Composable fun Conteudo(nav: Navegador) {
@@ -175,14 +175,16 @@ val LocalConversaCheia = staticCompositionLocalOf { true }
 @Composable fun BarraTela(titulo: String, voltar: Boolean, faixa: Faixa = Faixa.AZUL, acoes: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current; val mv = LocalMv.current
     val sit by mv.sincronia.situacao.collectAsState(); val pend by mv.sincronia.pendentes.collectAsState()
-    CompositionLocalProvider(LocalCor provides faixa.letra) {
-        Row(Modifier.fillMaxWidth().background(faixa.fundo).statusBarsPadding().height(50.dp).padding(start = if (voltar) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    val lugar = LocalLugar.current; val f = if (lugar.emUso()) faixa else Faixa.INATIVA // como nas janelas de antes: a que recebe o teclado é a colorida
+    CompositionLocalProvider(LocalCor provides f.letra) {
+        Row(Modifier.fillMaxWidth().background(f.fundo).statusBarsPadding().height(50.dp).padding(start = if (voltar) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (voltar) BotaoIcone(Icone.left, "Voltar", { nav.voltar() }, tamanho = 20.dp)
             T(titulo, Modifier.weight(1f).semantics { heading() }, Letra.barra.copy(fontSize = Letra.barra.fontSize * 1.13f, lineHeight = Letra.barra.lineHeight * 1.2f), linhas = 1)
             // só aparece quando há algo a dizer
             val estado = when { mv.sincronia.recusas().isNotEmpty() -> "Não salvou na conta"; sit == Situacao.SEM_REDE && pend > 0 -> "Guardado aqui"; sit == Situacao.SEM_REDE -> "Sem conexão"; else -> null }
             if (estado != null) Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { nav.ir(Area.AJUSTES, "conta") }.padding(horizontal = 6.dp), Alignment.Center) { Etiqueta(estado, fundo = Cor.ambar) }
             acoes()
+            lugar.fechar()?.let { BotaoIcone(Icone.x, "Tirar esta conversa da tela", it) }
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color.Black))
     }

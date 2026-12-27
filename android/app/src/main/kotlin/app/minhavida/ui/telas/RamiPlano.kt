@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import app.minhavida.dados.Conversas
 import app.minhavida.nucleo.*
 import app.minhavida.ui.minutoAgora
+import app.minhavida.ui.naPagina
 import app.minhavida.ui.kobo.*
 
 /** Um pedaço da linha: texto, ou a barrinha de blocos quando parte não é nula. junto = espaço curto antes dele. */
@@ -29,7 +30,7 @@ private val BARRA = 42.dp; private val CURTO = 6.dp; private val LONGO = 16.dp; 
     minutoAgora() // a renovação e a idade da leitura andam com o relógio
     val m = mostradorDoPlano(cs.status?.get("uso").obj(), System.currentTimeMillis())
     val regua = rememberTextMeasurer(); val d = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.naPagina()
         .clickable(role = Role.Button, onClickLabel = "Abrir Planos", onClick = abrir).semantics { contentDescription = m.descricao }.heightIn(min = 34.dp).padding(horizontal = 14.dp), Alignment.CenterStart) {
         fun largura(l: List<Pedaco>) = with(d) { l.foldIndexed(SETA + CURTO) { i, s, p -> s + (if (i == 0) 0.dp else if (p.junto) CURTO else LONGO) + (if (p.parte != null) BARRA else regua.measure(p.texto, Vt, softWrap = false, maxLines = 1).size.width.toDp() + 1.dp) } }
         val linhas = remember(m.descricao) { linhasDoPlano(m) }

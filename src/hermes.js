@@ -11,7 +11,7 @@
 //   PATCH  /api/hermes/conversas/:id                  renomeia {titulo}
 //   DELETE /api/hermes/conversas/:id                  apaga
 //   GET    /api/hermes/conversas/:id/mensagens        histórico (texto, ferramentas, pensamento do modelo e custo equivalente na API)
-//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto, modo?, confirmarYolo?} -> {run_id, status, modo}
+//   POST   /api/hermes/conversas/:id/enviar           manda uma mensagem {texto, modo?, confirmarYolo?, voz?} -> {run_id, status, modo}; voz: ele falou, e a resposta será ouvida
 //   GET    /api/hermes/conversas/:id/execucoes        execuções em andamento e na fila (o Hermes enfileira por conversa)
 //   GET    /api/hermes/execucoes/:run                 situação de uma execução (+ custo quando termina)
 //   GET    /api/hermes/execucoes/:run/passos          o que o Hermes já gravou desta execução (resultados, tarefas, subagentes, raciocínio)
@@ -42,7 +42,10 @@ import { HttpError } from './http.js';
 import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, textoDoPedido, guardarRecado, noticiasAbertas, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
 export { noticiasAbertas };
-import { umaRami, MAX_AGENTES, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
+import { controleAgente } from './controle/rotas.js';
+import { anotarPreferencias, antesDoCartao } from './controle/nucleo.js';
+import { limiteAgentes, modoDeNascenca, podeComecar, regrasDoPlugin, seguraAgentes } from './controle/estado.js';
+import { umaRami, cabeAgente, porqueNaFila, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
@@ -387,7 +390,7 @@ export function hermesConfigured(env) {
 }
 
 // Em produção vai pelo binding VPC. No computador (wrangler dev), HERMES_URL no .dev.vars aponta direto para o Hermes.
-async function hfetch(env, caminho, init = {}, timeout = TIMEOUT_API, agente = '') {
+export async function hfetch(env, caminho, init = {}, timeout = TIMEOUT_API, agente = '') {
   if (!hermesConfigured(env)) throw new HttpError(503, 'hermes_off', 'O Hermes ainda não foi configurado no servidor.');
   const { path, chave } = caminhoHermes(env, caminho, agente);
   const headers = new Headers(init.headers || {});
@@ -486,12 +489,15 @@ export async function agenteRoute(req, env, url, extras = {}) {
     await guardarTrabalho(env, id, pai.id, t);
     await tocarFila(env);
     const eu = await env.DB.prepare('SELECT estado FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
-    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? 'na fila (não há vaga agora)' : 'em andamento' }, 201);
+    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? await porqueNaFila(env) : 'em andamento' }, 201);
   }
   if (umaRami(env)) {
     // O plugin do Hermes pergunta antes de cada ação. Sessão que não é do app: null, e o Hermes segue as regras dele.
-    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)) });
+    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)), ...(await regrasDoPlugin(env)) });
+    // O vigia da memória (servidor/memoria) pausou agentes: uma mensagem por episódio, que vira a notificação do celular.
+    if (url.pathname === '/api/agente/memoria' && req.method === 'POST') return json(await avisarPausa(env, await corpo(req)));
     if (url.pathname === '/api/agente/trabalhos' && req.method === 'GET') return json({ agentes: await listarAgentes(env, str(url.searchParams.get('conversa'), 80)) });
+    if (url.pathname.startsWith('/api/agente/controle/')) return controleAgente(req, env, url);
     const a = url.pathname.match(/^\/api\/agente\/trabalhos\/([^/]+)(?:\/(corrigir|parar))?$/);
     if (a) return json(await acaoNoAgente(env, a[1], a[2], req));
   }
@@ -513,7 +519,7 @@ async function execucao(env, run) {
   return r;
 }
 
-async function corpo(req, max = 64 * 1024) {
+export async function corpo(req, max = 64 * 1024) {
   if (Number(req.headers.get('content-length')) > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
   const t = await req.text();
   if (enc.encode(t).byteLength > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
@@ -751,6 +757,19 @@ export async function execucoesAbertas(env, convId) {
   }
   return abertas;
 }
+
+/** Quem acabou sai da conta agora, sem esperar a ronda, e a notícia dele já aparece como a Rami respondendo. Com o Hermes lento, a lista não espera. */
+const fecharQuemAcabou = env => Promise.race([tocarFila(env).catch(() => {}), new Promise(r => setTimeout(r, 2500).unref?.())]);
+/**
+ * Agentes que trabalham ou esperam vaga, por conversa de origem (todas, ou uma só). É o que mantém a conversa ativa depois que a Rami respondeu.
+ * precisa: algum espera o OK do dono; em YOLO quem responde é o servidor, então não conta.
+ */
+async function agentesVivos(env, conv = '') {
+  const { results } = await env.DB.prepare("SELECT t.pai, SUM(t.estado = 'rodando') AS rodando, SUM(t.estado = 'fila') AS fila, MAX(t.estado = 'rodando' AND r.status = 'waiting_for_approval' AND COALESCE(r.modo, '') <> 'yolo') AS precisa"
+    + " FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id AND r.fim IS NULL WHERE t.estado IN ('fila', 'rodando') AND (?1 = '' OR t.pai = ?1) GROUP BY t.pai").bind(conv).all();
+  return Object.fromEntries((results || []).map(t => [t.pai, { agentes: { rodando: t.rodando, fila: t.fila }, ...(t.precisa ? { precisa: true } : {}) }]));
+}
+const vivosOuNada = (env, conv) => agentesVivos(env, conv).catch(e => { console.error('agentes (lista)', e && (e.code || e.name)); return {}; }); // a lista de conversas não cai por causa disto
 
 // Reconcilia até 10 execuções abertas (chamado a cada minuto pelo cron).
 // Atualiza status, fim e uso (inclusive completed, para notificações) sem baixar nada quando não há runs abertos.
@@ -1033,19 +1052,37 @@ export function linhasDaExecucao(linhas, run) {
   return i < 0 ? [] : linhas.slice(i + 1).filter(x => x && (x.role !== 'user' || x.display_kind === 'steer'));
 }
 
+// Uma continuação por entrega, mesmo com telas e ronda perguntando ao mesmo tempo. hermes_conv.continuou guarda de qual entrega:
+// "<id>" = já continuou; "<id> <desde> <vez>" = está nascendo. Se não nasceu em NASCER (falhou, ou o servidor caiu no meio), outra passada tenta
+// de novo com a mesma chave: se o Hermes já tinha aceitado, devolve a mesma execução em vez de criar outra.
+// Devolve também: nascendo (espere) e falhou (três tentativas sem nascer).
+const NASCER = 120e3, NASCER_VEZES = 3;
 export async function continuarDelegacao(env, convId) {
   const linhas = await ultimasLinhas(env, convId);
-  const abertas = delegacoesAbertas(limparMensagens(linhas));
-  if (abertas.length) return { abertas, run_id: null };
+  const abertas = delegacoesAbertas(limparMensagens(linhas)), nada = { abertas, run_id: null };
+  if (abertas.length) return nada;
+  // Agente que o dono parou, ou que está recomeçando com uma correção: não continua por aqui.
+  const t = await env.DB.prepare('SELECT pai, estado, run_id FROM hermes_trabalhos WHERE conv_id = ?').bind(convId).first();
+  if (t && (t.estado !== 'rodando' || !t.run_id)) return nada;
+  const antes = (await env.DB.prepare('SELECT continuou FROM hermes_conv WHERE id = ?').bind(convId).first())?.continuou ?? null;
+  const [entrega, desde, vez] = String(antes ?? '').split(' ');
+  const nascendo = !!desde && !await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND created >= ?').bind(convId, Number(desde)).first();
   const ultima = linhas.findLast(x => x && (x.role === 'user' || x.role === 'assistant'));
-  // Entrega antiga (o dono seguiu a vida): não recomeça sozinho.
-  if (!ultima || ultima.display_kind !== 'async_delegation_complete' || Date.now() - ultima.timestamp * 1000 > PRAZO_CONTINUAR) return { abertas, run_id: null };
+  // Entrega antiga numa conversa (o dono seguiu a vida): não recomeça sozinho. Agente continua sempre, senão acabaria sem ler o resultado.
+  const nova = ultima?.display_kind === 'async_delegation_complete' && String(ultima.id) !== entrega && (!!t || Date.now() - ultima.timestamp * 1000 <= PRAZO_CONTINUAR);
+  if (!nascendo && !nova) return nada;
   const outra = await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ? AND fim IS NULL AND created > ?').bind(convId, Date.now() - JANELA_ABERTA).first();
-  if (outra) return { abertas, run_id: null };
-  // Duas telas abertas perguntam ao mesmo tempo: só a primeira a marcar esta entrega continua.
-  const vez = await env.DB.prepare('UPDATE hermes_conv SET continuou = ?1 WHERE id = ?2 AND (continuou IS NULL OR continuou <> ?1)').bind(String(ultima.id), convId).run();
-  if (!vez?.meta?.changes) return { abertas, run_id: null };
-  const run = await iniciarExecucao(env, { convId, input: `${MARCA_APP} Os subagentes terminaram e os resultados estão logo acima. Continue o pedido do dono a partir deles. Não diga que recebeu esta mensagem.` });
+  if (outra) return nada;
+  if (nascendo && Date.now() - Number(desde) < NASCER) return { ...nada, nascendo: true };
+  if (nascendo && Number(vez) >= NASCER_VEZES) return { ...nada, falhou: true };
+  const id = nascendo ? entrega : String(ultima.id), marca = `${id} ${Date.now()} ${nascendo ? Number(vez) + 1 : 1}`;
+  const minha = await env.DB.prepare('UPDATE hermes_conv SET continuou = ?1 WHERE id = ?2 AND continuou IS ?3').bind(marca, convId, antes).run();
+  if (!minha?.meta?.changes) return { ...nada, nascendo: true };
+  // arquivosEm: a continuação de um agente é dele, com as instruções e o modelo dele. Sem isso ela nascia como fala da Rami, que antes de falar
+  // passa pela fila (tocarFila) e fechava o próprio agente.
+  const run = await iniciarExecucao(env, { convId, input: `${MARCA_APP} Os subagentes terminaram e os resultados estão logo acima. Continue o pedido do dono a partir deles. Não diga que recebeu esta mensagem.`, arquivosEm: t?.pai || '', chave: `continua-${convId}-${id}` });
+  if (t) await env.DB.prepare("UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ? AND estado = 'rodando' AND run_id = ?").bind(run.run_id, convId, t.run_id).run();
+  await env.DB.prepare('UPDATE hermes_conv SET continuou = ? WHERE id = ? AND continuou = ?').bind(id, convId, marca).run();
   return { abertas, run_id: run.run_id };
 }
 
@@ -1053,7 +1090,7 @@ export async function continuarDelegacao(env, convId) {
 async function iniciarExecucao(env, o) {
   return umaRami(env) ? iniciarUna(env, o) : iniciarSeparada(env, o);
 }
-async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false }) {
+async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart', extra = '', rami = false, simples = false, arquivosEm = '', noticia = false, chave = '' }) {
   let instructions, opcoes, modelo, historico = [];
   const cat = await lerCatalogo(env);
   const pref = await lerPref(env, cat);
@@ -1076,16 +1113,17 @@ async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart'
     if (ramiLigada(env) && !arquivosEm) historico = await historicoTrocado(env, convId);
     instructions = instrucoes(arquivosEm || convId, anexos, [titulo, extra, contexto].filter(Boolean).join(' '), modo, ramiLigada(env));
   }
-  return criarRun(env, { convId, input, rami, instructions, historico, opcoes, modelo, modo });
+  return criarRun(env, { convId, input, rami, instructions, historico, opcoes, modelo, modo, chave });
 }
 
-async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo }) {
+// chave: repetir o pedido com a mesma devolve a execução que o Hermes já tinha aceitado (Idempotency-Key, guardada por 24 h).
+async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo, chave = '' }) {
   const sessao = rami ? sessaoRami(convId) : convId;
   if (rami) { // 409 = já existe
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
     if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
   }
-  const run = await hjson(env, '/v1/runs', { method: 'POST', body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
+  const run = await hjson(env, '/v1/runs', { method: 'POST', headers: chave ? { 'idempotency-key': chave } : {}, body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
   const original = String(run && run.run_id || '');
   const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
   if (!ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
@@ -1097,12 +1135,12 @@ async function criarRun(env, { convId, input, rami = false, instructions, histor
 }
 
 // Uma Rami só. arquivosEm = a conversa de origem, quando quem vai trabalhar é um agente.
-async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false }) {
+async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, voz = false, chave = '' }) {
   const cat = await lerCatalogo(env), pref = await lerPref(env, cat);
   const modo = (await modoDaSessao(env, convId)) || 'smart';
   if (arquivosEm) {
     const { corpo } = aplicarPref(pref, cat), modelo = corpo.model || cat.padrao || MODELO_PADRAO;
-    const run = await criarRun(env, { convId, input, instructions: [INSTRUCAO_AGENTE, textoDoModo(modo), parteArquivos(arquivosEm, anexos)].join(' '), opcoes: corpo, modelo, modo });
+    const run = await criarRun(env, { convId, input, instructions: [INSTRUCAO_AGENTE, textoDoModo(modo), parteArquivos(arquivosEm, anexos)].join(' '), opcoes: corpo, modelo, modo, chave });
     await env.DB.prepare('UPDATE hermes_trabalhos SET modelo = ?, esforco = ?, ultima = ? WHERE conv_id = ?').bind(idModelo(modelo), corpo.model_options?.reasoning?.effort || '', run.now, convId).run();
     return run;
   }
@@ -1110,8 +1148,8 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const [agentes, contexto, historico, ta, rec] = await Promise.all([andamento(env, convId, !noticia), contextoAntigo(env, convId), historicoTrocado(env, convId),
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first(), env.DB.prepare('SELECT texto FROM hermes_recados WHERE conv_id = ? AND em > ? ORDER BY em DESC LIMIT 5').bind(convId, Date.now() - 864e5).all()]);
   const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
-  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
-  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo });
+  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, voz, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
+  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
 
 // O que a Rami disse no perfil antigo, antes da unificação, não está na sessão de agora. Não muda mais: lê uma vez por conversa.
@@ -1151,8 +1189,9 @@ async function enviarParaRami(env, o) {
   return iniciarExecucao(env, o);
 }
 
-export const tocarFila = env => tocarTrabalhos(env, {
-  max: umaRami(env) ? MAX_AGENTES : undefined,
+export const tocarFila = async env => tocarTrabalhos(env, {
+  max: umaRami(env) ? await limiteAgentes(env) : undefined,
+  cabe: async () => cabeAgente(env) && !await seguraAgentes(env),
   estado: async run => {
     const r = await hfetch(env, '/v1/runs/' + run, {}, 8000);
     if (r.status === 404) return { fim: true, status: 'expired', erro: umaRami(env) ? 'O computador reiniciou no meio deste trabalho. O que ele já fez está guardado; peça para continuar.' : 'O Hermes foi reiniciado no meio deste trabalho.' };
@@ -1165,7 +1204,7 @@ export const tocarFila = env => tocarTrabalhos(env, {
     return { fim: true, status: st, saida: typeof s.output === 'string' ? semMarcadorTitulo(s.output) : '', erro: typeof s.error === 'string' ? s.error : '' };
   },
   continuar: conv => continuarDelegacao(env, conv),
-  comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
+  comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.retomar || t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
   avisar: async t => {
     if (!ramiLigada(env) && !umaRami(env)) return null;
     if (!await env.DB.prepare('SELECT 1 AS n FROM hermes_conv WHERE id = ?').bind(t.pai).first()) return null; // conversa apagada
@@ -1270,10 +1309,11 @@ async function pararAgente(env, t) {
   }
   await tocarFila(env);
 }
-// Na fila: junta ao pedido. Rodando: chega no meio, sem interromper. Acabou, falhou ou foi parado: continua na mesma conversa do agente.
+// Na fila: junta ao que ele vai receber. Rodando: chega no meio, sem interromper. Acabou, falhou ou foi parado: continua na mesma conversa do agente,
+// mas passa pela fila como os outros (vaga e memória).
 async function corrigirAgente(env, t, texto) {
   if (t.estado === 'fila') {
-    const r = await env.DB.prepare("UPDATE hermes_trabalhos SET pedido = pedido || ? WHERE conv_id = ? AND estado = 'fila'").bind('\n\nCorreção: ' + texto, t.conv_id).run();
+    const r = await env.DB.prepare("UPDATE hermes_trabalhos SET pedido = CASE WHEN retomar IS NULL THEN pedido || ?1 ELSE pedido END, retomar = retomar || ?2 WHERE conv_id = ?3 AND estado = 'fila'").bind('\n\nCorreção: ' + texto, '\n\n' + texto, t.conv_id).run();
     if (r.meta.changes) return { ok: true, como: 'juntei ao pedido, ele ainda não começou' };
   }
   if (t.estado === 'rodando' && t.run_id) {
@@ -1284,16 +1324,14 @@ async function corrigirAgente(env, t, texto) {
     if (t.estado === 'rodando') throw new HttpError(409, 'agente_ocupado', 'O agente está entre duas etapas. Tente de novo em instantes.');
   }
   await limiteOk(env);
-  const vez = await env.DB.prepare("UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?, fim = NULL, resultado = NULL, aviso = NULL, run_id = NULL WHERE conv_id = ? AND estado IN ('pronto', 'falhou', 'parado')").bind(Date.now(), t.conv_id).run();
+  // Nunca começou (inicio vazio): o texto entra no pedido, que ele ainda não leu. Os outros já têm a conversa: vai só o texto novo.
+  const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'fila', fim = NULL, aviso = NULL, run_id = NULL,
+    pedido = CASE WHEN inicio IS NULL THEN pedido || ?1 ELSE pedido END, retomar = CASE WHEN inicio IS NULL THEN NULL ELSE COALESCE(retomar || ?2, ?3) END,
+    inicio = CASE WHEN inicio IS NULL THEN NULL ELSE ?4 END WHERE conv_id = ?5 AND estado IN ('pronto', 'falhou', 'parado')`).bind('\n\nCorreção: ' + texto, '\n\n' + texto, texto, Date.now(), t.conv_id).run();
   if (!vez.meta.changes) throw new HttpError(409, 'agente_ocupado', 'O agente mudou de estado agora. Tente de novo.');
-  try {
-    const run = await iniciarExecucao(env, { convId: t.conv_id, input: texto, arquivosEm: t.pai });
-    await env.DB.prepare('UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ?').bind(run.run_id, t.conv_id).run();
-  } catch (e) {
-    await env.DB.prepare('UPDATE hermes_trabalhos SET estado = ?, fim = ?, resultado = ? WHERE conv_id = ?').bind(t.estado, t.fim, t.resultado, t.conv_id).run();
-    throw e;
-  }
-  return { ok: true, como: 'ele voltou a trabalhar com a correção' };
+  await tocarFila(env); const eu = await umAgente(env, t.conv_id);
+  if (eu.estado === 'falhou') throw new HttpError(502, 'hermes_error', eu.resultado || 'O Hermes não aceitou o trabalho.');
+  return { ok: true, como: eu.estado === 'fila' ? 'ele está ' + await porqueNaFila(env) : 'ele voltou a trabalhar com a correção' };
 }
 /** A cada ronda: guarda a etapa de quem está rodando, mesmo sem nenhuma tela aberta. */
 export async function registrarAgentes(env) {
@@ -1337,18 +1375,23 @@ export async function hermesRoute(req, env, url) {
     }, cat);
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_pref', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
       .bind(JSON.stringify(pref), Date.now()).run();
+    await anotarPreferencias(env, atual, pref, cat);
     return json({ preferencias: pref });
   }
 
   if (p === '/api/hermes/conversas' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, title, created, updated, (SELECT pai FROM hermes_trabalhos t WHERE t.conv_id = hermes_conv.id) AS pai FROM hermes_conv ORDER BY updated DESC LIMIT 140').all();
+    await fecharQuemAcabou(env);
     const abertas = await execucoesAbertas(env).catch(() => []);
     const por = {};
     for (const a of abertas) {
       const x = por[a.conversa] || (por[a.conversa] = { trabalhando: false, fila: 0 });
       if (a.status === 'queued') x.fila++; else x.trabalhando = true;
+      if (a.status === 'waiting_for_approval' && a.modo !== 'yolo') x.precisa = true;
     }
-    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!(por[c.id] && por[c.id].trabalhando), fila: (por[c.id] && por[c.id].fila) || 0, ...(c.pai ? { pai: c.pai } : {}) })) });
+    // trabalhando é só a vez da própria conversa: com agente andando, escrever nela continua livre
+    const vivos = await vivosOuNada(env);
+    return json({ conversas: (results || []).map(c => ({ id: c.id, titulo: c.title, criada: c.created, atualizada: c.updated, trabalhando: !!por[c.id]?.trabalhando, fila: por[c.id]?.fila || 0, ...(por[c.id]?.precisa ? { precisa: true } : {}), ...vivos[c.id], ...(c.pai ? { pai: c.pai } : {}) })) });
   }
 
   if (p === '/api/hermes/conversas' && m === 'POST') {
@@ -1360,6 +1403,7 @@ export async function hermesRoute(req, env, url) {
     if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou a conversa.');
     const now = Date.now();
     await env.DB.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, ?, ?)').bind(id, titulo, now, now).run();
+    if (umaRami(env)) { const modo = await modoDeNascenca(env); if (modo !== 'smart') await mudarModo(env, id, modo); } // ajuste conversa.modo
     // guarda só as mais recentes
     await env.DB.prepare('DELETE FROM hermes_conv WHERE id NOT IN (SELECT id FROM hermes_conv ORDER BY updated DESC LIMIT ?)').bind(MAX_CONVERSAS).run();
     await apagarOrfaos(env);
@@ -1451,7 +1495,9 @@ export async function hermesRoute(req, env, url) {
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/execucoes$/);
   if (r && m === 'GET') {
     const c = await conversa(env, r[1]);
-    return json({ execucoes: await execucoesAbertas(env, c.id), novidade: await novidadeDe(env, c.id) });
+    await fecharQuemAcabou(env);
+    const execucoes = await execucoesAbertas(env, c.id);
+    return json({ execucoes, ...(await vivosOuNada(env, c.id))[c.id], novidade: await novidadeDe(env, c.id) });
   }
 
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);
@@ -1466,11 +1512,12 @@ export async function hermesRoute(req, env, url) {
     const anexos = await anexosDaConversa(env, c.id, b.anexos);
     if (!texto && !anexos.length) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
     if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
+    await podeComecar(env); // pausa geral ou reinício em andamento
     await limiteOk(env);
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
     // Anexos vão direto ao Hermes: a Rami não abre arquivos.
-    const envio = { convId: c.id, input, anexos, modo };
+    const envio = { convId: c.id, input, anexos, modo, voz: b.voz === true };
     const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length && !umaRami(env) ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
     // primeira mensagem dá nome à conversa
     if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str(tituloCurto((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome))), 60) || 'Conversa', now, c.id).run();
@@ -1535,6 +1582,7 @@ export async function hermesRoute(req, env, url) {
     if (!ehRami(e.run_id)) throw new HttpError(400, 'bad_request', 'Essa resposta já é do Hermes.');
     const row = await env.DB.prepare('SELECT texto FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
     if (String(row?.texto || '').startsWith(MARCA_APP)) throw new HttpError(400, 'bad_request', 'Aviso não se repassa.');
+    await podeComecar(env);
     // duas telas podem pedir ao mesmo tempo: só a primeira repassa
     const vez = await env.DB.prepare("UPDATE hermes_runs SET status = 'cancelled', fim = ? WHERE run_id = ? AND (fim IS NULL OR status IN ('failed', 'expired')) AND status <> 'cancelled'").bind(Date.now(), e.run_id).run();
     if (!vez.meta.changes) throw new HttpError(409, 'ja_respondida', 'Essa mensagem já foi respondida ou repassada.');
@@ -1609,6 +1657,7 @@ export async function hermesRoute(req, env, url) {
       throw new HttpError(409, 'approval_in_progress', 'Já existe uma decisão em andamento para esta execução. Aguarde um instante e atualize a conversa.');
     }
 
+    let ajuste = null; // o cartão é de um pedido de ajuste da Rami (src/controle/nucleo.js)
     try {
       // O Hermes atual (session authority) só aceita {request_id, execution_generation, choice}, com o
       // request_id = prompt_id do pedido pendente na execução. Busca os dois na própria execução.
@@ -1638,6 +1687,7 @@ export async function hermesRoute(req, env, url) {
           throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
         }
         body = { request_id: alvo.prompt_id, execution_generation: ger, choice: b.escolha };
+        ajuste = await antesDoCartao(env, alvo, e.conv_id, b.escolha); // antes de avisar o Hermes: o comando dela roda no mesmo instante
       } else if (pedido) body.request_id = pedido;
       const vigente = await env.DB.prepare(
         'SELECT fim, escolha_claim, escolha_ate FROM hermes_runs WHERE run_id = ? AND conv_id = ?'
@@ -1647,6 +1697,7 @@ export async function hermesRoute(req, env, url) {
         throw new HttpError(409, 'approval_in_progress', 'A decisão expirou ou foi substituída por outra em andamento. Atualize a conversa.');
       }
       const ra = await hfetch(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+      if (!ra.ok) await ajuste?.voltar();
       if (ra.status === 404 || ra.status === 409) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
       if (!ra.ok) {
         const det = await ra.json().catch(() => ({}));

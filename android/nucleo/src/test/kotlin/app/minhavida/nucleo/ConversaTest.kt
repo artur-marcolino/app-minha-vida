@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -107,5 +108,31 @@ class ConversaTest {
         assertEquals("Oi", semMarcadores("Oi\n\n[[arquivo:arq_abcdefghij0123456789]]\n[[titulo: a]]"))
         assertEquals("0:05", relogio(5000)); assertEquals("1 h 02", relogio(3_720_000))
         assertEquals("PDF", nomeDoTipo("application/pdf", "a.pdf")); assertEquals("DWG", nomeDoTipo("application/octet-stream", "a.dwg"))
+    }
+    @Test fun conversaAtivaMesmoSoComAgente() {
+        fun c(vararg p: Pair<String, Any?>) = conversaDe(objeto("id" to "c", "atualizada" to 5, *p))
+        fun ag(r: Int, f: Int) = "agentes" to objeto("rodando" to r, "fila" to f)
+        assertEquals(EstadoDaConversa.PARADA, c().estado); assertFalse(c().ativa)
+        assertEquals(EstadoDaConversa.RAMI, c("trabalhando" to true, ag(2, 0)).estado)
+        assertEquals(EstadoDaConversa.AGENTE, c("trabalhando" to false, ag(1, 1)).estado); assertEquals(EstadoDaConversa.FILA, c(ag(0, 1)).estado)
+        // quem espera por ele vem antes de tudo, seja a Rami ou um agente
+        assertEquals(EstadoDaConversa.PRECISA, c("trabalhando" to true, "precisa" to true).estado); assertEquals(EstadoDaConversa.PRECISA, c("precisa" to true, ag(1, 0)).estado)
+        assertEquals(listOf("precisa de você", "Rami pensando", "1 agente trabalhando", "2 agentes trabalhando", "1 agente na fila", ""),
+            listOf(c("precisa" to true), c("trabalhando" to true), c(ag(1, 0)), c(ag(2, 1)), c(ag(0, 1)), c()).map { it.frase })
+        // só agente trabalhando não é a conversa ocupada: a próxima mensagem não vai para a fila
+        assertFalse(c(ag(1, 0)).trabalhando)
+    }
+    @Test fun entradaMostraAsRecentesEAsAtivasQueFicaramParaTras() {
+        val l = (1..8).map { Conversa("$it", "c$it", 100L - it, agentes = if (it == 6) 1 else 0, precisa = it == 8) }
+        assertEquals(listOf("1", "2", "3", "8", "6"), recentesDaEntrada(l).map { it.id }); assertEquals(listOf("1", "2", "3"), recentesDaEntrada(l.take(5)).map { it.id })
+    }
+    @Test fun oQueABarraDoComputadorDiz() {
+        val a = Conversa("a", "Agenda", 3, agentes = 1); val b = Conversa("b", "Backup", 2, trabalhando = true); val p = Conversa("p", "Pasta", 1, agentes = 1, precisa = true); val q = Conversa("q", "Quieta", 9)
+        assertEquals(null, resumoDasAtivas(listOf(q), emptySet()))
+        assertEquals(ResumoDasAtivas("1 agente trabalhando", EstadoDaConversa.AGENTE, "a"), resumoDasAtivas(listOf(q, a), emptySet()))
+        assertEquals(ResumoDasAtivas("2 conversas trabalhando", EstadoDaConversa.RAMI, ""), resumoDasAtivas(listOf(q, a, b), emptySet()))
+        // o pedido aparece mesmo entre outras, e leva direto a ele; a conversa que já está à vista não precisa de lembrete
+        assertEquals(ResumoDasAtivas("precisa de você", EstadoDaConversa.PRECISA, "p"), resumoDasAtivas(listOf(q, a, b, p), emptySet()))
+        assertEquals(ResumoDasAtivas("Rami pensando", EstadoDaConversa.RAMI, "b"), resumoDasAtivas(listOf(a, b, p), setOf("a", "p")))
     }
 }

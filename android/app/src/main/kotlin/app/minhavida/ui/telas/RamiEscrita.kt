@@ -1,6 +1,6 @@
 package app.minhavida.ui.telas
 
-import app.minhavida.ui.LocalConversaCheia
+import app.minhavida.ui.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import android.net.Uri
@@ -40,7 +40,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
 
 /** O pé da conversa: o que está acontecendo, a fila, os anexos, o campo e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, aoCriar: (String) -> Unit) {
+@Composable internal fun Escrita(cs: Conversas, c: ConversaAberta, ditar: () -> Unit, gravar: () -> Unit, conversar: () -> Unit, aoCriar: (String) -> Unit, verAgentes: (List<String>) -> (() -> Unit)?) {
     val foco = remember { FocusRequester() }
     var anexar by rememberSaveable { mutableStateOf(false) }; var modelo by rememberSaveable { mutableStateOf(false) }; var permissao by rememberSaveable { mutableStateOf(false) }; var confirmar by rememberSaveable { mutableStateOf(false) }
     val run = c.execucao; val gravando = cs.gravador.gravandoEm === c; val d = c.ditado
@@ -53,9 +53,9 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
     var ditava by remember(c) { mutableStateOf(false) }; LaunchedEffect(d == null) { if (d != null) ditava = true else if (ditava) { delay(700); ditava = false } }
 
     Column(Modifier.fillMaxWidth().background(Cor.janela)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(horizontal = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).background(Cor.tela).drawBehind { drawRect(Cor.apagado, Offset.Zero, Size(size.width, 1.dp.toPx())) }.naPagina(PAGINA - 8.dp).padding(horizontal = 10.dp)) {
             CompositionLocalProvider(LocalCor provides Cor.ciano) {
-                AoVivo(cs, c)
+                AoVivo(cs, c, verAgentes)
                 for (x in c.fila) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     T(if (cs.outraVozLivre(c, x.run)) (if (cs.vozDe(c, x.run) == RAMI) "[RAMI]" else "[HERMES]") else "[FILA]", estilo = Vt, cor = Cor.ambar)
                     T(semMarcadores(x.texto).ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
@@ -84,7 +84,7 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
         }
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp).background(Cor.apagado))
         CompositionLocalProvider(LocalCor provides Cor.texto) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Row(Modifier.naPagina().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (gravando) {
                     Botao("Cancelar", { cs.gravador.parar(true) }, icone = Icone.x)
                     Spacer(Modifier.weight(1f))
@@ -114,7 +114,10 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     if (temAlgo) {
                         Botao(null, ditar, icone = Icone.voice, descricao = "Ditar", ligado = !c.enviando)
                         Botao(null, ::mandar, icone = Icone.left, giro = Giro.CIMA, tipo = Tipo.RAMI, descricao = "Enviar mensagem", ligado = !ditava && !c.enviando && c.anexos.none { it.estado == Anexo.Estado.ENVIANDO })
-                    } else Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
+                    } else {
+                        if (!NO_COMPUTADOR) Botao(null, conversar, icone = Icone.fone, descricao = "Conversar por voz", ligado = !c.enviando)
+                        Botao(null, ditar, icone = Icone.voice, tipo = Tipo.RAMI, descricao = "Ditar", ligado = !c.enviando)
+                    }
                 }
             }
         }
@@ -151,13 +154,13 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
     var v by remember(c) { mutableStateOf(TextFieldValue(c.texto, TextRange(c.texto.length))) }
     val campo = if (v.text == c.texto) v else TextFieldValue(c.texto, TextRange(c.cursor))
     val convite = if (c.voz == RAMI) "Fale com a Rami" else if (una) "Corrigir este agente" else "Fale com o Hermes"
-    val cheia = LocalConversaCheia.current
+    val lugar = LocalLugar.current
     // no computador o clique em Ditar ou Parar levaria o foco: ele volta para a caixa, e Enter envia
-    if (NO_COMPUTADOR) { var ditou by remember(c) { mutableStateOf(false) }; LaunchedEffect(c.ditado?.fase) { if (c.ditado != null) ditou = true; if (ditou) runCatching { foco.requestFocus() } } }
+    if (NO_COMPUTADOR) { var ditou by remember(c) { mutableStateOf(false) }; LaunchedEffect(c.ditado?.fase) { if (c.ditado != null) ditou = true; if (ditou && lugar.emUso()) runCatching { foco.requestFocus() } } }
     // sem o teclado aberto o campo não acompanha o cursor sozinho: no ditado, a palavra nova fica sempre à vista
     val rolagem = rememberScrollState(); var medida by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     LaunchedEffect(medida, c.ditado != null) { val m = medida; if (c.ditado != null && m != null && m.layoutInput.text.text == c.texto) rolagem.scrollTo((m.getCursorRect(c.cursor.coerceIn(0, c.texto.length)).bottom - rolagem.viewportSize).toInt().coerceAtLeast(0)) }
-    if (NO_COMPUTADOR) LaunchedEffect(c) { if (cheia) { delay(80); runCatching { foco.requestFocus() } } }
+    if (NO_COMPUTADOR) { val cheia = lugar.cheia(); LaunchedEffect(c, cheia, lugar.chamada()) { if (cheia) { delay(80); if (lugar.livre() && lugar.cheia()) runCatching { foco.requestFocus() } } } } // de novo no fim: outra conversa pode ter sido chamada nesse meio-tempo
     Row(Modifier.fillMaxWidth().then(if (NO_COMPUTADOR) Modifier.pointerInput(foco) { detectTapGestures { runCatching { foco.requestFocus() } } } else Modifier).padding(vertical = 10.dp)) {
         T("C:\\HUB>", Modifier.padding(end = 8.dp), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
         Box(Modifier.weight(1f).heightIn(max = with(LocalDensity.current) { (Vt.lineHeight * 6).toDp() }).verticalScroll(rolagem)) {
@@ -170,8 +173,19 @@ internal fun Modifier.enviarComEnter(enviar: () -> Unit) = onPreviewKeyEvent { e
 }
 
 /** O que a resposta faz agora, há quanto tempo, e o botão de parar. */
-@Composable private fun AoVivo(cs: Conversas, c: ConversaAberta) {
-    val run = c.execucao
+@Composable private fun AoVivo(cs: Conversas, c: ConversaAberta, verAgentes: (List<String>) -> (() -> Unit)?) {
+    val run = c.execucao; val agentes = if (cs.una) c.agentesVivos() else emptyList()
+    if (run == null && agentes.isNotEmpty()) {
+        // a Rami já respondeu e a sessão segue: quem trabalha é um agente, e a caixa de escrever continua livre
+        val pedem = c.agentesPedindo(); val rodando = agentes.count { it.txt("estado") == "rodando" }; val cor = if (pedem.isNotEmpty()) Cor.ambar else Cor.lilas
+        val abrir = verAgentes((pedem.ifEmpty { agentes }).map { it.id })
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Pixel(Icone.bolt, 16.dp, cor)
+            T(if (pedem.size == 1) "1 agente espera o seu OK" else if (pedem.size > 1) "${pedem.size} agentes esperam o seu OK" else if (rodando > 0) agentesTrabalhando(rodando) else agentesNaFila(agentes.size), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, Vt, cor, 1)
+            if (abrir != null) Etiquetinha("ver", if (agentes.size == 1 || pedem.size == 1) "Ver o agente" else "Ver os agentes", abrir)
+        }
+        return
+    }
     if (run == null) {
         val n = c.subsVivos().size
         if (n > 0) Row(Modifier.heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Rami(Humor.pensando, 32.dp, Modifier.clearAndSetSemantics {}); T(if (n == 1) "Um agente trabalhando" else "$n agentes trabalhando", estilo = Vt, cor = Cor.lilas) }

@@ -32,6 +32,7 @@ import app.minhavida.dados.BarrasEscuras
 import app.minhavida.dados.FecharComEsc
 import app.minhavida.dados.Mv
 import app.minhavida.dados.telaToda
+import app.minhavida.dados.NO_COMPUTADOR
 import app.minhavida.nucleo.*
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
@@ -131,7 +132,8 @@ private class Voz(private val ctx: Context, private val mv: Mv) {
 
     Column(Modifier.fillMaxSize()) {
         BarraTela(if (alvo == "todos") "Estudando" else x.baralho?.txt("name") ?: "Estudando", true) { if (atual != null) BotaoIcone(Icone.dots, "Ações do card", { acoes = true }, tamanho = 20.dp) }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp).padding(end = 5.dp, bottom = 5.dp).sombraDura().background(Cor.janela).relevo().padding(12.dp), Arrangement.spacedBy(10.dp)) {
+        // no computador o card tem tamanho de card, no meio da tela
+        Column(Modifier.weight(1f).naPagina().then(if (NO_COMPUTADOR) Modifier.wrapContentHeight().heightIn(max = 820.dp).fillMaxHeight() else Modifier).padding(12.dp).padding(end = 5.dp, bottom = 5.dp).sombraDura().background(Cor.janela).relevo().padding(12.dp), Arrangement.spacedBy(10.dp)) {
             if (atual == null || nota == null || card == null) FimDaSessao(x, tirado != null || x.podeDesfazer, { x.forcar = true; x.proximo(System.currentTimeMillis()); trava = 0; versao++ }, { folha = "mais:$alvo" }, ::desfazer) { nav.voltar() }
             else {
                 val resta = x.restam(); val total = x.feitas + resta.total; val feitoAntes = x.feitas

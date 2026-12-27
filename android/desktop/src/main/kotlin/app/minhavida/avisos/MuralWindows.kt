@@ -11,7 +11,10 @@ import java.util.concurrent.TimeUnit
  * O botão abre um endereço registrado só para este usuário, que chama este programa; a cópia já aberta recebe o toque (Principal.kt).
  */
 object MuralWindows : Mural {
-    const val ESQUEMA = "app.minhavida.pc"
+    /** O app novo instala ao lado do de sempre: com o mesmo endereço, o botão do aviso de um abriria o outro, e fechar um apagaria os avisos do outro. */
+    fun esquemaDe(novo: Boolean) = "app.minhavida.pc" + if (novo) ".novo" else ""
+    fun nomeDe(novo: Boolean) = "Minha Vida" + if (novo) " Novo" else ""
+    val ESQUEMA = esquemaDe(app.minhavida.BuildConfig.NOVO)
     private class Aberto(val chave: String, val aoTocar: (String) -> Unit)
     private val segredos = ConcurrentHashMap<String, Aberto>() // segredo do aviso -> aviso
     private val fila = Executors.newSingleThreadExecutor { Thread(it, "avisos").apply { isDaemon = true } }
@@ -35,7 +38,7 @@ object MuralWindows : Mural {
         val a = segredos.remove(segredo) ?: return false // um toque só
         a.aoTocar(acao); return true
     }
-    private fun processo(acao: String, valores: Map<String, String>) = Windows.powershell("avisar", valores + mapOf("MV_ACAO" to acao, "MV_PROGRAMA" to programa, "MV_ESQUEMA" to ESQUEMA, "MV_ANTES" to (if (app.minhavida.BuildConfig.TESTE) "--teste=" + app.minhavida.BuildConfig.SERVIDOR else ""), "MV_ICONE" to iconeDoAviso.path)).redirectErrorStream(true)
+    private fun processo(acao: String, valores: Map<String, String>) = Windows.powershell("avisar", valores + mapOf("MV_ACAO" to acao, "MV_PROGRAMA" to programa, "MV_ESQUEMA" to ESQUEMA, "MV_NOME" to nomeDe(app.minhavida.BuildConfig.NOVO), "MV_ANTES" to (if (app.minhavida.BuildConfig.TESTE) "--teste=" + app.minhavida.BuildConfig.SERVIDOR else ""), "MV_ICONE" to iconeDoAviso.path)).redirectErrorStream(true)
     private fun rodar(acao: String, valores: Map<String, String>) { fila.execute { runCatching {
         val p = processo(acao, valores).start(); val saida = p.inputStream.bufferedReader().readText().trim()
         if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly()

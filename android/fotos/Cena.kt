@@ -50,5 +50,14 @@ object Cena {
         }
         escrever("Agora vamos implementar uma coisa. Quero ver o quanto vai demorar já para testar. Quero que nossa ferramenta de áudio funcione igual à do Claude: eu vou falando e já na hora ele vai transcrevendo, e vira um texto ali na caixinha de texto, e eu só envio ele. Não preciso mandar o áudio, ele transcreve e aí você vê")
     }
+    /** A conversa por voz em cada estado (dados/ConversaPorVoz.kt). O microfone e a voz não são ligados. */
+    fun porVoz(cs: Conversas, f: ConversaPorVoz.Fase, dito: String = "", motivo: String = "", portugues: PortuguesLocal = PortuguesLocal.PRONTO): ConversaAberta = (if (f == ConversaPorVoz.Fase.PENSANDO && dito.isEmpty()) montar(cs, false) else cs.aberta("cena-voz")).apply {
+        carregada = true; if (turnos.isEmpty()) turnos = turnos(); escrever(dito)
+        cs.porVoz = ConversaPorVoz(cs, this).also { v ->
+            v.agora = f; v.portugues = portugues; v.motivo = motivo; if (f == ConversaPorVoz.Fase.SEM_REDE) { v.agora = ConversaPorVoz.Fase.PENSANDO; v.semRede = true }
+            if (f == ConversaPorVoz.Fase.OUVINDO) { v.volume = List(Gravador.BARRAS) { (it * 7 % 10) / 12f }; v.espera = .4f }
+            if (f == ConversaPorVoz.Fase.FALANDO) v.fala = "Só o dentista, às quatro da tarde."
+        }
+    }
     @Composable fun Tela(c: ConversaAberta) = Kobo { CompositionLocalProvider(LocalNav provides remember { Navegador(listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:${c.id}"))) }) { Box(Modifier.fillMaxSize().pontilhado()) { TelaRami("conversa:${c.id}") } } }
 }

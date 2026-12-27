@@ -111,7 +111,7 @@ class Mv(private val app: App) {
     fun fecharAviso(a: Aviso) { if (_avisos.value === a) _avisos.value = null }
 
     /* ---------- conta ---------- */
-    fun enderecoLogin() = http.url("/auth/login?desafio=" + sessao.novoDesafio())
+    fun enderecoLogin() = http.url("/auth/login?desafio=" + sessao.novoDesafio() + if (BuildConfig.APP.isEmpty()) "" else "&app=" + BuildConfig.APP) // app: para qual dos dois o navegador volta
     suspend fun entrarComCodigo(codigo: String) {
         val v = sessao.usarVerificador() ?: run { recadoLogin.value = "O login não começou neste app. Tente de novo."; return }
         recadoLogin.value = null

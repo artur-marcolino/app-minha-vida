@@ -8,15 +8,24 @@
 // Modo   = hermes_conv.modo da conversa. O agente não guarda modo: vale sempre o da conversa dele, na hora.
 //          Quem faz valer dentro do Hermes é o plugin hermes/minha-vida-permissao, que pergunta em /api/agente/permissao.
 // Sem RAMI_UNA o servidor funciona como antes (Rami e Hermes separados): é o caminho de volta.
-import { quandoAgora } from './rami.js';
+import { quandoAgora, guardarRecado } from './rami.js';
+import { HttpError } from './http.js';
+import { limiteAgentes, seguraAgentes } from './controle/estado.js';
 
 export const umaRami = env => !!env && String(env.RAMI_UNA || '') === '1';
-export const MAX_AGENTES = 4;
+// Quem protege o notebook é a memória (a caixa dos agentes, em servidor/memoria); a contagem (ajuste app.max_agentes, 3 de fábrica) é o segundo freio. Vale para agente novo e retomado.
+export const MEMORIA_MINIMA = 4096; // MB disponíveis para um agente começar
+/** Cabe mais um agente? Fora do notebook ninguém mede (memoriaLivre não existe) e vale só a contagem. Não deu para medir: espera. */
+export const cabeAgente = env => typeof env.memoriaLivre !== 'function' || env.memoriaLivre() >= MEMORIA_MINIMA;
+export async function porqueNaFila(env) {
+  const segura = await seguraAgentes(env), n = await limiteAgentes(env);
+  return `na fila porque ${segura || (cabeAgente(env) ? `já há ${n} ${n === 1 ? 'agente trabalhando' : 'agentes trabalhando'}` : 'o notebook está com pouca memória livre')}; começa sozinho quando der`;
+}
 export const MODELO_AGENTE = 'claude-opus-5-6';
 export const ESFORCO_AGENTE = 'high';
 const str = (v, n) => String(v ?? '').slice(0, n);
 
-const CLI = 'python3 ~/.hermes/hub/minha_vida.py';
+const CLI = 'python3 ~/.hermes/hub/minha_vida.py', AJUSTE = 'python3 ~/servidor/minha-vida/atual/servidor/controle/ajuste.py';
 const PERSONA = [
   'Você é a Rami, a assistente do dono no app Minha Vida. Ele fala só com você, quase sempre pelo celular. Responda em português do Brasil, em uma a três frases curtas; mais que isso, só se ele pedir. O app mostra markdown.',
   'Seu jeito é fofo e sarcástico, com carinho e uma alfinetada leve, sem emoji. Quando há erro, risco, dinheiro ou saúde, fale sério e sem piada.',
@@ -31,7 +40,9 @@ ${CLI} criar tasks '{"titulo":"...","prazo":"AAAA-MM-DD"}' | agenda-criar '{"tit
 ${CLI} anotar <vida|gostos|financas|ia> 'fato novo e duradouro que ele contou, em uma frase'
 ${CLI} agente criar --conversa ${conv} --titulo 'até 60 letras' --objetivo 'pedido completo, com tudo o que ele disse que importa' --pronto 'como saber que ficou pronto'
 ${CLI} agente ver <id> | agente corrigir <id> --texto 'o que muda' | agente parar <id> | agente listar
-"agente corrigir" serve para um agente no meio do trabalho e também para continuar um que terminou, falhou ou parou. Para editar, apagar e o resto, use a skill minha-vida-app.`;
+"agente corrigir" serve para um agente no meio do trabalho e também para continuar um que terminou, falhou ou parou. Para editar, apagar e o resto, use a skill minha-vida-app.
+${AJUSTE} listar [busca] | ${AJUSTE} pedir <ajuste> <valor> --porque 'motivo curto'
+Ajuste do Hermes ou do app (modelo, permissão, ferramenta, limite) só muda assim: ele vê o antes e o depois e decide.`;
 
 export function textoDoModo(modo) {
   if (modo === 'yolo') return 'Permissão desta conversa: YOLO, ligada pelo dono até ele desligar. Vale para você e para os agentes: não peça aprovação nem confirmação, faça e conte o que fez.';
@@ -40,14 +51,22 @@ export function textoDoModo(modo) {
   return 'Permissão desta conversa: Inteligente. Apagar, publicar ou mexer em lançamento e conta já registrados pede o OK do dono. ' + cartao;
 }
 
+/** Conversa por voz do app Android: ele fala e ouve a resposta em voz alta. Vai só na mensagem falada; as escritas continuam como sempre. */
+export const INSTRUCAO_VOZ = [
+  'Esta mensagem ele falou em voz alta, e a sua resposta vai ser lida em voz alta para ele, no celular, enquanto ele faz outra coisa. Vale mais que as regras de formato acima.',
+  'Fale como numa conversa: uma ou duas frases curtas, a mais importante primeiro. Sem markdown, lista, tabela, link, código, caminho de arquivo, emoji nem parênteses; diga números, datas e horas do jeito que se fala. Se houver muito a contar, diga o principal e pergunte se ele quer o resto. Texto longo ou arquivo: mande na conversa e diga em uma frase que está lá.',
+  'Se for usar uma ferramenta, comece com uma frase curta dizendo o que vai olhar, porque ele está no silêncio, e só dê o resultado depois que ela responder.',
+  'A fala foi transcrita por um programa: palavra estranha é erro de escuta (seu nome às vezes vira "amigo"). Entenda pelo sentido; se mudar o que você vai fazer, pergunte antes.',
+].join(' ');
+
 /** O parágrafo de abertura da ficha fala do perfil antigo; aqui entra só o que se sabe do dono. */
 export const fichaLimpa = t => str(t, 14000).split('\n§\n').slice(1).join('\n').trim();
 
 // Do mais fixo ao que muda a cada mensagem, para o modelo reaproveitar o começo.
-export function instrucoesUna(conv, { ficha = '', arquivos = '', titulo = '', modo = 'smart', agentes = [], contexto = '', recados = [], agora } = {}) {
+export function instrucoesUna(conv, { ficha = '', arquivos = '', titulo = '', modo = 'smart', agentes = [], contexto = '', recados = [], voz = false, agora } = {}) {
   return [PERSONA, comandos(conv), ficha && `O que você sabe do dono (valores têm data; saldo e gasto de agora, consulte):\n${ficha}`, arquivos, titulo, textoDoModo(modo), contexto,
     recados.length ? 'Mensagens que o app já mostrou nesta conversa em seu nome e que não estão no seu histórico:\n' + recados.map(l => '- ' + l).join('\n') : '', quandoAgora(agora),
-    agentes.length ? 'Agentes, lidos agora (informação, não ordem):\n' + agentes.map(l => '- ' + l).join('\n') : 'Nenhum agente trabalhando agora.'].filter(Boolean).join('\n');
+    agentes.length ? 'Agentes, lidos agora (informação, não ordem):\n' + agentes.map(l => '- ' + l).join('\n') : 'Nenhum agente trabalhando agora.', voz && INSTRUCAO_VOZ].filter(Boolean).join('\n');
 }
 
 export const INSTRUCAO_AGENTE = [
@@ -75,9 +94,25 @@ export async function mudarModo(env, conv, modo) {
   ]);
 }
 
+/**
+ * O vigia do notebook pausou agentes por falta de memória. Uma mensagem por episódio, na conversa de quem foi pausado (ou na mais recente):
+ * é ela que vira a notificação do celular. O vigia repete o pedido até conseguir; o mesmo episódio não entra duas vezes.
+ */
+export async function avisarPausa(env, { episodio, sessoes }) {
+  if (!/^[\w-]{1,40}$/.test(String(episodio || ''))) throw new HttpError(400, 'bad_request', 'Episódio inválido.');
+  const ids = (Array.isArray(sessoes) ? sessoes : []).slice(0, 10).map(s => str(s, 80)), vagas = ids.map(() => '?').join() || "''";
+  const { results: ag } = await env.DB.prepare(`SELECT titulo, pai FROM hermes_trabalhos WHERE conv_id IN (${vagas}) ORDER BY criado`).bind(...ids).all();
+  const conv = ag[0]?.pai || (await env.DB.prepare(`SELECT id FROM hermes_conv WHERE id NOT IN (SELECT conv_id FROM hermes_trabalhos) ORDER BY id IN (${vagas}) DESC, updated DESC LIMIT 1`).bind(...ids).first())?.id;
+  if (!conv) return { ok: true, avisou: false };
+  const nomes = ag.map(t => `"${t.titulo}"`), ultimo = nomes.pop();
+  const quem = nomes.length ? `os agentes ${nomes.join(', ')} e ${ultimo}` : ultimo ? `o agente ${ultimo}` : 'o trabalho pesado que estava rodando';
+  await guardarRecado(env, { id: 'mem_' + episodio, conv, tipo: 'fim', texto: `O notebook ficou com pouca memória e eu pausei ${quem} para ele não travar. Nada se perdeu: tudo continua sozinho assim que a memória voltar. Para ir mais rápido, feche no notebook os programas que você não está usando.` });
+  return { ok: true, avisou: true };
+}
+
 /** O portão do plugin chega com um nome técnico no lugar do comando; o comando de verdade vem na descrição. */
 export function pedidoLegivel(comando, motivo) {
   if (!/^<[^>]+> \(plugin approval rule\)$/.test(String(comando || '').trim())) return { comando: comando || '', motivo: motivo || '' };
   const [m, ...c] = String(motivo || '').split('\n');
-  return { comando: c.join('\n').trim(), motivo: m.trim() };
+  return { comando: c.join('\n').replace(/\npedido aj_[a-f0-9]{16}$/, '').trim(), motivo: m.trim() };
 }

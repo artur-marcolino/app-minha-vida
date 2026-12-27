@@ -2,10 +2,11 @@
 #   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>      completa
 #        -Parte usar      só instalar, abrir, entrar e os roteiros;  -Parte atualizar      só o usuário comum, atualizar, desinstalar e partir do instalador antigo. As duas metades, juntas, são a completa
 #   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma tarefa e roda só os roteiros de ferramentas/roteiros/ATUAL
+#        -Lado <instalador do app novo, feito com -Pmv.novo=1>      o roteiro "novo" instala este ao lado do de sempre e prova os dois
 # O roteiro de uma função é ferramentas/roteiros/<função>.ps1: usa as peças daqui (Confere, Espera, Foto, Clicar, Tecla, Api, ...), com o app aberto e dentro da conta. A completa roda todos.
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [string]$Lado, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
 $comRoteiros = $Parte -ne 'atualizar'; $comAtualizar = -not $Rapido -and $Parte -ne 'usar'
 $ErrorActionPreference = 'Stop'
 if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
@@ -29,6 +30,7 @@ public static class Tela {
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 }
@@ -37,29 +39,30 @@ public static class Tela {
 New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
 $PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
-$script:falhas = 0; $script:n = 0
+$script:falhas = 0; $script:n = 0; $script:NOME = 'Minha Vida'; $script:ESQUEMA = 'app.minhavida.pc' # o roteiro "novo" troca os dois, com $PROGRAMA e $DADOS
 $ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ } | Sort-Object { $_ -eq 'atualizar' }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName | Where-Object { $_ -ne 'atualizar' -and $comRoteiros }) } # atualizar é o último: muda a versão instalada
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
 function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
+function TelaToda { [System.Drawing.Rectangle]::new(0, 0, [Tela]::GetSystemMetrics(0), [Tela]::GetSystemMetrics(1)) } # o PrimaryScreen guarda o tamanho de antes quando a resolução muda
 function Foto($nome) {
-  $script:n++; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $script:n++; $b = TelaToda; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Dispose()
   $i.Save((Join-Path $Fotos ('{0:d2}-{1}.png' -f $script:n, $nome))); $i.Dispose()
 }
-function Janela { (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'Minha Vida' } | Select-Object -First 1) }
+function Janela { (Get-Process $NOME -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq $NOME } | Select-Object -First 1) }
 function Arrumar {
   $h = (Janela).MainWindowHandle; $w = New-Object Tela+R; $c = New-Object Tela+R
   [void][Tela]::GetWindowRect($h, [ref]$w); [void][Tela]::GetClientRect($h, [ref]$c)
   [void][Tela]::MoveWindow($h, 0, 0, 1366 + ($w.r - $w.l) - $c.r, 820 + ($w.b - $w.t) - $c.b, $true); [void][Tela]::SetForegroundWindow($h); Start-Sleep 2
 }
 function Clicar($x, $y) { $p = New-Object Tela+P; $p.x = $x; $p.y = $y; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y); Start-Sleep -Milliseconds 200; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-function ClicarNaTela($daDireita, $deBaixo) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [void][Tela]::SetCursorPos($b.Width - $daDireita, $b.Height - $deBaixo); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+function ClicarNaTela($daDireita, $deBaixo) { $b = TelaToda; [void][Tela]::SetCursorPos($b.Width - $daDireita, $b.Height - $deBaixo); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
 function Tecla($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
 function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j) { Foto 'nao-abriu'; Registro; throw 'a janela não apareceu' }; Start-Sleep 5; Arrumar }
-function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
+function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process $NOME -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process $NOME -ErrorAction SilentlyContinue)) }
 function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Directory | ForEach-Object { $r = Join-Path $_.FullName 'cache\registro.txt'; if (Test-Path $r) { Write-Host "--- $r"; Get-Content $r -TotalCount 60 } } }
-function Instalado { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Minha Vida' } } }
+function Instalado($nome = 'Minha Vida') { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq $nome } } }
 function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:cookie } }
 
 # avisos: conversa e pedido pela API do servidor de demonstração, botão clicado pela acessibilidade do Windows, no próprio aviso
@@ -69,7 +72,7 @@ function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api
 # A acessibilidade do Windows não enxerga os avisos nesta máquina: o de baixo é reconhecido pelos pontos da tela. Cartão liso = mensagem; cartão com dois retângulos claros = pedido com botões.
 # Sem isso, uma mensagem que caísse por baixo do pedido levaria o clique no lugar do botão (1 em cada 10 provas).
 function AvisoDeBaixo {
-  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap 400, 1; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Width - 400, $b.Height - 94, 0, 0, $i.Size); $g.Dispose()
+  $b = TelaToda; $i = New-Object System.Drawing.Bitmap 400, 1; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Width - 400, $b.Height - 94, 0, 0, $i.Size); $g.Dispose()
   $c = @{}; foreach ($x in 366, 330, 240, 202, 160, 30) { $c[$x] = $i.GetPixel(400 - $x, 0) }; $i.Dispose()
   if ($c.Values | Where-Object { $_.R -ne $_.G -or $_.G -ne $_.B -or $_.R -lt 200 }) { return 'nenhum' }
   $fundo = $c[202].R; if ($c[366].R -ne $fundo -or $c[30].R -ne $fundo -or $fundo -gt 250) { return 'nenhum' }
@@ -83,7 +86,7 @@ function NaFrente { [Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle 
 function PresaNaFrente { ([Tela]::GetWindowLong((Janela).MainWindowHandle, -20) -band 8) -ne 0 }
 # O que fica à vista no meio da janela do app: serve para saber quem está por cima de quem
 function PorCima { $p = New-Object Tela+P; $p.x = 700; $p.y = 400; [Tela]::GetAncestor([Tela]::WindowFromPoint($p), 2) }
-function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.minhavida.pc') | ForEach-Object { `$_.Content.GetXml() }") }
+function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('$ESQUEMA') | ForEach-Object { `$_.Content.GetXml() }") }
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2

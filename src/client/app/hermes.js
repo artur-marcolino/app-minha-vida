@@ -1610,6 +1610,20 @@ function lerRascunho(cid) {
   return hm.draftByConv[id] || '';
 }
 
+/** A Rami já respondeu, mas a sessão segue: "1 agente trabalhando", "1 agente espera o seu OK", ou vazio. Quem ocupa a conversa continua sendo só a Rami. */
+function agentesNaConversa(c) {
+  const a = c?.agentes; if (!a) return '';
+  const n = c.precisa ? 1 : a.rodando || a.fila, ag = n === 1 ? '1 agente' : `${n} agentes`;
+  return c.precisa ? 'Um agente espera o seu OK' : a.rodando ? ag + ' trabalhando' : ag + ' na fila';
+}
+/** A marca da conversa nas listas: âmbar, alguém espera o dono; azul cheio, a Rami; contorno, só agentes. */
+function marcaConversa(c) {
+  if (c.precisa) return '<span class="tag am hm-and">precisa de você</span>';
+  if (hm.runs[c.id] || c.trabalhando) return '<span class="tag bl live hm-and">em andamento</span>';
+  const t = agentesNaConversa(c), n = c.agentes ? c.agentes.rodando || c.agentes.fila : 0;
+  return t ? `<span class="tag hm-and" title="${esc(t)}" aria-label="${esc(t)}">${c.agentes.rodando ? (n === 1 ? '1 agente' : `${n} agentes`) : 'na fila'}</span>` : '';
+}
+
 export function hmRascunhoEntrada() { return lerRascunho(null); }
 // KŌBŌ 98 · doca da Rami no PC (k98-casca.js): só lê o que já está em memória, sem mudar a conversa aberta.
 export function hmDocaResumo(n = 6) {
@@ -1620,6 +1634,7 @@ export function hmDocaResumo(n = 6) {
     convId: cid,
     titulo: conv ? String(conv.titulo || '') : '',
     trabalhando: !!((conv && conv.trabalhando) || (cid && hm.runs[cid])),
+    agentes: agentesNaConversa(conv),
     online: hm.status ? hm.status.online !== false : null,
     convs: hm.convs.slice(0, 4).map(c => ({ id: c.id, titulo: String(c.titulo || 'Conversa') })),
     msgs: msgs.filter(m => m && (m.papel === 'dono' || m.papel === 'hermes') && String(m.texto || '').trim()).slice(-n).map(m => ({ papel: m.papel, texto: String(m.texto || '') })),
@@ -2382,7 +2397,7 @@ export async function hmLoadConvs(silent) {
     } finally {
       hm.convsLoading = false;
       hm.convsPromise = null;
-      if (route() === 'hermes') patchSideDOM();
+      if (route() === 'hermes') { patchSideDOM(); if (hm.convId) patchVivoDOM(hm.convId); }
     }
   })();
   return hm.convsPromise;
@@ -3286,7 +3301,7 @@ async function hmCheckResume(cid) {
     });
     for (const x of hm.fila[cid]) vigiarOutraVoz(cid, x.run_id);
     const c = convById(cid);
-    if (c) { c.trabalhando = !!ativa || !!hm.runs[cid]; c.fila = hm.fila[cid].length; }
+    if (c) { c.trabalhando = !!ativa || !!hm.runs[cid]; c.fila = hm.fila[cid].length; c.agentes = r.agentes; c.precisa = r.precisa; patchVivoDOM(cid); }
     const novaAtiva = ativa && hm.runs[cid]?.runId !== ativa.run_id;
     if (novaAtiva) {
       const localItem = locais.find(y => y.run_id === ativa.run_id) || {};
@@ -3414,7 +3429,10 @@ setInterval(() => {
 function vivoHTML(cid) {
   const run = cid && hm.runs[cid];
   const subs = cid ? subsDaConversa(cid) : [];
-  if (!run && !subs.length) return '';
+  if (!run && !subs.length) { // só agentes: a caixa de escrever continua livre
+    const c = cid && convById(cid), t = agentesNaConversa(c);
+    return t ? `<div class="hm-vivo so-agentes${c.precisa ? ' espera' : ''}">${px('bolt', 16)}<span class="hm-vivo-tx"><span class="hm-vivo-ag" role="status">${esc(t)}</span></span></div>` : '';
+  }
   const m = run?.msg;
   const espera = !!m?.approvals.some(a => a.estado === 'pendente');
   const agora = !run ? (subs.length === 1 ? 'Um subagente trabalhando' : `${subs.length} subagentes trabalhando`)
@@ -3446,7 +3464,7 @@ function patchVivoDOM(cid) {
     && velho.querySelector('.hm-vivo-parar')?.outerHTML === faixa.querySelector('.hm-vivo-parar')?.outerHTML) {
     const a = velho.querySelector('.hm-vivo-tx'), b = faixa.querySelector('.hm-vivo-tx');
     if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML;
-    velho.querySelector('.hm-vivo-t').dataset.hmDesde = faixa.querySelector('.hm-vivo-t').dataset.hmDesde;
+    const t = velho.querySelector('.hm-vivo-t'); if (t) t.dataset.hmDesde = faixa.querySelector('.hm-vivo-t').dataset.hmDesde;
     return;
   }
   el.replaceChildren(novo.content);
@@ -3892,7 +3910,7 @@ function estelaContexto() {
 
 function recentesHTML() {
   if (!hm.convs.length) return '';
-  const top3 = hm.convs.slice(0, 3);
+  const top3 = [...hm.convs.slice(0, 3), ...hm.convs.slice(3).filter(marcaConversa).slice(0, 3)]; // a que ficou para trás e ainda trabalha não pode parecer parada
   return `
     <div class="hm-rec-cab">
       <h2 class="hm-rec-ttl-sec">[Conversas recentes]</h2>
@@ -3900,14 +3918,12 @@ function recentesHTML() {
     </div>
     <ul class="hm-lista-limpa">
       ${top3.map(c => {
-        const running = !!(hm.runs[c.id] || c.trabalhando);
+        const marca = marcaConversa(c);
         return `<li class="hm-rec-li">
           <button type="button" class="hm-rec-item" data-act="hmopen" data-id="${esc(c.id)}">
             <span class="hm-rec-ic" aria-hidden="true">&gt;</span>
             <span class="hm-rec-ttl">${esc(c.titulo || 'Nova conversa')}</span>
-            ${running
-              ? '<span class="tag bl live hm-and">em andamento</span>'
-              : `<span class="hm-rec-hora num">${esc(fmtConvTempo(c.atualizada || c.criada))}</span>`}
+            ${marca || `<span class="hm-rec-hora num">${esc(fmtConvTempo(c.atualizada || c.criada))}</span>`}
           </button>
         </li>`;
       }).join('')}
@@ -3976,14 +3992,12 @@ function convListHTML() {
       <ul class="hm-hist-lista">
         ${g.items.map(c => {
           const active = c.id === hm.convId && hm.tela === 'conversa';
-          const running = !!(hm.runs[c.id] || c.trabalhando);
+          const marca = marcaConversa(c);
           const titulo = c.titulo || 'Nova conversa';
           return `<li class="hm-hist-item${active ? ' ativo' : ''}">
             <button type="button" class="hm-hist-open" data-act="hmopen" data-id="${esc(c.id)}" aria-current="${active ? 'true' : 'false'}">
               <span class="hm-hist-nome">${esc(titulo)}</span>
-              ${running
-                ? '<span class="tag bl live hm-and">em andamento</span>'
-                : `<span class="hm-hist-meta num">${esc(fmtHistTempo(c.atualizada || c.criada, g.key))}</span>`}
+              ${marca || `<span class="hm-hist-meta num">${esc(fmtHistTempo(c.atualizada || c.criada, g.key))}</span>`}
             </button>
             <button type="button" class="hm-hist-opcoes" data-act="hmmenu" data-id="${esc(c.id)}" aria-haspopup="dialog" aria-label="Opções de ${esc(titulo)}">${px('dots', 16)}</button>
           </li>`;
@@ -4556,7 +4570,7 @@ export function __init_hermes() {
   // enquanto alguma conversa estiver trabalhando ou com fila, atualiza a lista (e a conversa aberta) de tempos em tempos
   setInterval(() => {
     if (document.hidden || route() !== 'hermes') return;
-    const algo = hm.convs.some(c => c.trabalhando || c.fila) || Object.keys(hm.runs).length || Object.values(hm.fila).some(f => f.length);
+    const algo = hm.convs.some(c => c.trabalhando || c.fila || c.agentes) || Object.keys(hm.runs).length || Object.values(hm.fila).some(f => f.length);
     if (!algo) return;
     if (hm.convId) atualizarPedidos(hm.convId, hm.runs[hm.convId]);
     hmLoadConvs(true);

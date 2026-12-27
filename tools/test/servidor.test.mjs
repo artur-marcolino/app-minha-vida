@@ -165,6 +165,11 @@ test('login do app: código vale uma vez, só com o verificador certo, e vence',
   assert.equal((await trocar(await pegarCodigo('&porta=41234', /^http:\/\/127\.0\.0\.1:41234\/entrar\?codigo=/))).status, 200);
   for (const p of ['80', '99999', '41234.x.com', '1@x.com', '']) assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&porta=' + encodeURIComponent(p), { headers: porta, redirect: 'manual' })).status, 400, p);
   assert.equal((await fetchReal(base + '/auth/login?porta=41234', { headers: porta, redirect: 'manual' })).status, 400);
+  // app novo, instalado ao lado do atual: a volta abre ele, e só nomes conhecidos valem
+  assert.equal((await trocar(await pegarCodigo('&app=novo', /^app\.minhavida\.novo:\/entrar\?codigo=/))).status, 200);
+  for (const a of ['outro', 'constructor', 'https://x.com', '']) assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&app=' + encodeURIComponent(a), { headers: porta, redirect: 'manual' })).status, 400, a);
+  assert.equal((await fetchReal(base + '/auth/login?app=novo', { headers: porta, redirect: 'manual' })).status, 400);
+  assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&app=novo&porta=41234', { headers: porta, redirect: 'manual' })).status, 400);
   globalThis.fetch = fetchReal;
 });
 

@@ -27,8 +27,10 @@ const novoGoogle = () => { const t = today(); eventos = [
 ]; };
 const pedidos = []; // o que o Google recebeu, para POST /teste/google
 const real = globalThis.fetch;
+let inventado = null; // a saúde e as agendadas do Hermes, para o Controle (controle/hermes-inventado.mjs)
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === 'string' || u instanceof URL ? u : u.url);
+  { const r = inventado && app.env.HERMES_URL && url.href.startsWith(app.env.HERMES_URL) && inventado(url, o); if (r) return r; }
   if (url.hostname === '127.0.0.1' || (avisosDeVerdade && url.hostname === 'fcm.googleapis.com')) return real(u, o);
   if (url.hostname === 'www.googleapis.com' && url.pathname.includes('/calendar/')) {
     pedidos.push((o.method || 'GET') + ' ' + url.pathname.split('/events')[1] + ' ' + ['sendUpdates', 'timeMin', 'timeMax'].map(k => url.searchParams.get(k)).filter(Boolean).join(' ') + ' ' + (o.body || ''));
@@ -57,6 +59,8 @@ const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLI
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
+app.env.memoriaLivre = () => 9000; app.env.memoriaTotal = () => 16000; // igual em todo computador: no Windows não há /proc/meminfo, e sem medida nenhum agente começa
 
 // O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
 const FALA = 'um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis dezessete dezoito dezenove vinte'.split(' ');
@@ -113,6 +117,7 @@ app.servidor.on('request', async (q, r) => {
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...ditado, sessoes: ditado.sessoes.size }));
     }
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
+    else if (u.pathname === '/teste/demora') hermesFalso.demorar(Number(u.searchParams.get('ms') || 700)); // quanto a Rami de mentira pensa antes de falar
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/google-fora') googleFora = true;
     else if (u.pathname === '/teste/google-ok') googleFora = false;
@@ -123,7 +128,6 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/recusados') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(String(recusados)); } // pedidos que bateram na porta desde o último cair
     else if (u.pathname === '/teste/apressar') hermesFalso.apressar(); // o que está sendo escrito agora termina logo
     else if (u.pathname === '/teste/parar') hermesFalso.parar(); // quem ainda trabalha ou espera um OK para já
-    else if (u.pathname === '/teste/medir') (await import('node:v8')).takeCoverage(); // só com NODE_V8_COVERAGE (bancada.sh mapear)
     else if (u.pathname === '/teste/ronda') await ronda(); // agora, sem esperar a próxima
     else if (u.pathname === '/teste/sossego') { // livre: ninguém trabalhando, nada na fila e nenhuma notícia por contar
       const e = { vivos: hermesFalso.estado().filter(x => !/^(completed|failed|cancelled)$/.test(x.status)).length, trabalhos: db.prepare("SELECT count(*) n FROM hermes_trabalhos WHERE estado IN ('rodando', 'fila')").get().n, noticias: Number(await noticiasAbertas(app.env)) || 0 };

@@ -1,0 +1,9 @@
+# A caixa dos agentes: tudo o que eles rodam (comandos, navegadores, vídeo, compilação, a VM e a bateria da madrugada) divide este teto.
+# Passou dele, o Linux mata um programa de dentro da caixa. Hermes, app, túnel e a área de trabalho ficam em outras fatias e não entram na conta.
+# Conta de 26/12/2026: 14,8 GB no notebook, uns 3,5 GB fora da caixa. Não suba o teto: 10 GB já deixam só 1,3 GB de folga.
+[Unit]
+Description=Caixa de memória dos agentes
+
+[Slice]
+MemoryMax=10G
+MemorySwapMax=1G

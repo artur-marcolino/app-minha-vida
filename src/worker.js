@@ -9,6 +9,7 @@
 //   /api/rates         CDI, Selic, IPCA e projeções do mercado (Banco Central), para a previsão dos investimentos
 //   /api/local/*       chat simples com um modelo no Ollama do computador (src/local.js)
 //   /api/hermes/*      conversa com o Hermes, o agente no computador do dono (src/hermes.js)
+//   /api/controle/*    ajustes do Hermes e do app: ver, mudar, histórico, pausa e reinício (src/controle)
 //   /api/agente/*      o computador do dono manda dados ao servidor (segredo AGENT_TOKEN), ex.: uso dos planos de IA
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
@@ -21,6 +22,8 @@ import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
 import { localRoute } from './local.js';
 import { pushRoute, rondaEstela, processarPushPendentes } from './push.js';
+import { controleRoute, lerSaude } from './controle/rotas.js';
+import { rondaControle } from './controle/nucleo.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
@@ -32,6 +35,7 @@ const TZ = 'America/Sao_Paulo';
 const MODS = SERVER_MODS;
 const SESSION_DAYS = 180;
 const APP_ENTRAR = 'app.minhavida:/entrar'; // endereço que abre o app Android depois do login
+const APPS_ENTRAR = new Map([['novo', 'app.minhavida.novo:/entrar']]); // o app novo, instalado ao lado: diz quem é em ?app=
 const DESAFIO = /^[A-Za-z0-9_-]{43}$/;     // SHA-256 em base64url
 const PORTA_APP = /^(?:10[2-9]\d|1[1-9]\d\d|[2-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3})$/; // app de computador: a volta é em 127.0.0.1:<porta> (RFC 8252)
 const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
@@ -46,7 +50,7 @@ export default {
       if (url.pathname.startsWith('/hooks/')) return await hook(req, env, url, ctx);
       return env.ASSETS.fetch(req);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message } }, e.status);
+      if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message, ...e.extra } }, e.status);
       console.error('erro', e && e.stack || e);
       return json({ error: { code: 'server_error', message: 'Erro no servidor. Tente de novo.' } }, 500);
     }
@@ -54,6 +58,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === ESTELA_CRON) {
       ctx.waitUntil(rondaEstela(env).then(r => console.log('estela (agendado)', JSON.stringify(r)), e => console.error('estela (agendado)', e && (e.code || e.name) || 'erro')));
+      ctx.waitUntil(rondaControle(env, () => lerSaude(env)).catch(e => console.error('controle (agendado)', e && (e.code || e.name) || 'erro')));
       return;
     }
     if (event.cron === ZZZ_CRON) {
@@ -164,7 +169,10 @@ async function auth(req, env, url) {
     if (desafio != null && !DESAFIO.test(desafio)) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
     const porta = url.searchParams.get('porta');
     if (porta != null && (!desafio || !PORTA_APP.test(porta))) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio ? desafio + (porta ? '.' + porta : '') : '', desafio ? 600 : 0, '/auth')]);
+    const app = url.searchParams.get('app');
+    if (app != null && (!desafio || porta != null || !APPS_ENTRAR.has(app))) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
+    const volta = porta || app;
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio ? desafio + (volta ? '.' + volta : '') : '', desafio ? 600 : 0, '/auth')]);
   }
 
   // O app troca o código de uso único pela sessão. Só quem criou o desafio tem o verificador (PKCE).
@@ -181,8 +189,8 @@ async function auth(req, env, url) {
 
   if (p === '/auth/callback') {
     const clear = cookie('mv_oa', '', 0, '/auth');
-    const [desafio, porta] = (cookies(req).mv_app || '').split('.');
-    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear, PORTA_APP.test(porta || '') ? `http://127.0.0.1:${porta}/entrar` : APP_ENTRAR);
+    const [desafio, volta] = (cookies(req).mv_app || '').split('.'); // volta: a porta do computador ou o nome do app
+    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear, PORTA_APP.test(volta || '') ? `http://127.0.0.1:${volta}/entrar` : APPS_ENTRAR.get(volta) || APP_ENTRAR);
     return await concluirGoogle(req, env, url, redirectUri);
   }
 
@@ -313,6 +321,7 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     if (m === 'POST' && p.endsWith('/aprovacao')) ctx?.waitUntil?.(processarPushPendentes(env).catch(e => console.error('push (aprovação)', e && (e.code || e.name) || 'erro')));
     return r;
   }
+  if (p === '/api/controle' || p.startsWith('/api/controle/')) return await controleRoute(req, env, url);
   if (p.startsWith('/api/local/')) return await localRoute(req, env, url, ctx);
   if (p.startsWith('/api/ditado/')) return await ditadoRoute(req, env, url);
 

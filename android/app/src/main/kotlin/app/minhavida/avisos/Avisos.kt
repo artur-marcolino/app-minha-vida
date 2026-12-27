@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import app.minhavida.BuildConfig
 import app.minhavida.App
 import app.minhavida.MainActivity
 import app.minhavida.R
@@ -36,6 +37,8 @@ object Avisos {
     private const val PRAZO = 9000L; private const val ESPERA = 3000 // o Android dá 10 s a quem responde a um botão com o app fechado: a espera pelo desbloqueio sai do mesmo prazo
     private val CONVERSA = Regex("^[A-Za-z0-9_-]{6,80}$")
 
+    /** O app novo, instalado ao lado do atual, nasce com os avisos desligados: senão cada resposta avisaria duas vezes. */
+    val DE_FABRICA = BuildConfig.APP.isEmpty()
     fun permitido(c: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun canais(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
@@ -45,7 +48,7 @@ object Avisos {
     /** Chamado ao abrir o app: refaz o registro (o endereço pode mudar) se os avisos estão ligados. */
     suspend fun registrar(app: App): String? {
         val mv = app.mv
-        if (mv.sessao.token == null || !mv.prefs.getBoolean("avisos", true) || !permitido(app)) return null
+        if (mv.sessao.token == null || !mv.prefs.getBoolean("avisos", DE_FABRICA) || !permitido(app)) return null
         return try {
             val chave = mv.http.api("GET", "/api/hermes/push").txt("chave").trimEnd('=')
             if (chave.isEmpty()) return "O servidor ainda não tem a chave dos avisos."

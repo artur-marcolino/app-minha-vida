@@ -60,22 +60,8 @@ private val Medio = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp)
     }
 }
 
-/**
- * No computador, com a conversa em tela cheia, os agentes ficam ao lado dela. conteudo recebe true quando a coluna está à vista;
- * numa janela estreita ela some e os agentes abrem pelo raio, como no celular.
- */
-@Composable internal fun ComAgentes(cs: Conversas, aberto: String?, conteudo: @Composable (Boolean) -> Unit) {
-    if (!NO_COMPUTADOR || !LocalConversaCheia.current) return conteudo(false)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val aoLado = cs.una && maxWidth >= 980.dp
-        // a mesma estrutura nos dois casos: mudar o tamanho da janela não recomeça a conversa
-        Row(if (aoLado) Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, bottom = 16.dp) else Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight().then(if (aoLado) Modifier.padding(end = 5.dp, bottom = 5.dp).sombraDura().background(Cor.janela).relevo().padding(2.dp) else Modifier)) { conteudo(aoLado) }
-            if (aoLado) Coluna(cs, aberto)
-        }
-    }
-}
-@Composable private fun Coluna(cs: Conversas, aberto: String?) {
+/** No computador, com a conversa em tela cheia, os agentes ficam ao lado dela (desktop/CascaPc.kt); sem espaço, abrem pelo raio, como no celular. */
+@Composable internal fun ColunaDeAgentes(cs: Conversas, aberto: String?) {
     val nav = LocalNav.current; val ag = cs.agentes
     Olhar(ag) { ag.vigiar() }
     val g = remember(ag.lista, ag.respondidos.size) { agruparAgentes(ag.lista.orEmpty(), ag.respondidos) }
@@ -145,18 +131,16 @@ private val Medio = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp)
 @Composable internal fun TelaAgente(cs: Conversas, id: String) {
     val ag = cs.agentes; val a = ag.agente(id); val nav = LocalNav.current; val ctx = LocalContext.current
     Olhar(id) { ag.vigiar(id) }
-    ComAgentes(cs, id) { aoLado ->
-        Column(Modifier.fillMaxSize().then(if (aoLado) Modifier.pontilhado() else Modifier).imePadding()) {
-            BarraTela(a?.titulo ?: "Agente", true, Faixa.RAMI)
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
-                when {
-                    ag.sumidos[id] == true -> Janela("AGENTE.EXE", faixa = Faixa.INATIVA) { Vazio("Este agente não existe mais", "A conversa dele foi apagada.", "Ver os agentes", Icone.bolt) { nav.trocar(Area.RAMI, "agentes") } }
-                    a == null -> Janela("AGENTE.EXE", faixa = if (ag.erro.isEmpty()) Faixa.INATIVA else Faixa.AVISO) { if (ag.erro.isEmpty()) Carregando() else T(ag.erro) }
-                    else -> Ficha(ag, a)
-                }
+    Column(Modifier.fillMaxSize().then(if (NO_COMPUTADOR) Modifier.pontilhado() else Modifier).imePadding()) {
+        BarraTela(a?.titulo ?: "Agente", true, Faixa.RAMI)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).naPagina().padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+            when {
+                ag.sumidos[id] == true -> Janela("AGENTE.EXE", faixa = Faixa.INATIVA) { Vazio("Este agente não existe mais", "A conversa dele foi apagada.", "Ver os agentes", Icone.bolt) { nav.trocar(Area.RAMI, "agentes") } }
+                a == null -> Janela("AGENTE.EXE", faixa = if (ag.erro.isEmpty()) Faixa.INATIVA else Faixa.AVISO) { if (ag.erro.isEmpty()) Carregando() else T(ag.erro) }
+                else -> Ficha(ag, a)
             }
-            if (a != null && ag.sumidos[id] != true) Corrigir(ag, a)
         }
+        if (a != null && ag.sumidos[id] != true) Corrigir(ag, a)
     }
 }
 
@@ -212,7 +196,7 @@ private val Medio = Letra.miudo.copy(fontSize = 13.sp, lineHeight = 19.sp)
                 LaunchedEffect(r) { if (!r.erro) { delay(6000); ag.esquecerRecado(a.id) } }
                 T(r.texto, Modifier.fillMaxWidth().background(if (r.erro) Cor.ambar else Cor.lilasClaro).padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, Medio)
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+            Row(Modifier.naPagina().padding(horizontal = 10.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
                 Campo(texto, { ag.escrever(a.id, it) }, Modifier.weight(1f).then(if (NO_COMPUTADOR) Modifier.enviarComEnter(::mandar) else Modifier), dica = if (a.vivo) "Corrigir este agente" else "Pedir mais a este agente", linhas = 5, teclado = KeyboardOptions(KeyboardCapitalization.Sentences))
                 Botao(null, ::mandar, icone = Icone.left, giro = Giro.DIREITA, tipo = Tipo.PRINCIPAL, descricao = "Enviar", ligado = livre, altura = 44.dp)
                 if (a.vivo) Botao(if (ag.parando(a.id)) "Parando" else "Parar", { ag.parar(a.id) }, descricao = "Parar este agente", ligado = livre, altura = 44.dp)

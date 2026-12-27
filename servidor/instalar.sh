@@ -24,12 +24,19 @@ ditado() { # o reconhecedor de voz: a porta dele fica aberta e o modelo só carr
   servidor/ditado/preparar.sh && cp servidor/ditado/minha-vida-ditado.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-ditado.socket && systemctl --user stop minha-vida-ditado.service && systemctl --user start minha-vida-ditado.socket \
     && curl -fsS -m 15 http://127.0.0.1:8798/saude >/dev/null && echo "ditado: no ar" || echo "ATENÇÃO: o ditado não subiu (journalctl --user -u minha-vida-ditado)"
 }
+controle() { # a mão que muda os ajustes do Hermes (servidor/controle) e o plugin que fecha o atalho do terminal. Falhar aqui não derruba o app: o Controle diz que está desligado
+  [ -f servidor/controle/mao.mjs ] || return 0
+  local p="$HOME/.hermes/plugins/minha-vida-permissao" s="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-controle.sock"
+  [ ! -d "$p" ] || cmp -s hermes/minha-vida-permissao/__init__.py "$p/__init__.py" || { cp hermes/minha-vida-permissao/__init__.py "$p/__init__.py.novo" && mv "$p/__init__.py.novo" "$p/__init__.py" && echo "plugin de permissão atualizado"; }
+  cp servidor/controle/minha-vida-controle.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-controle.socket && systemctl --user stop minha-vida-controle.service && systemctl --user start minha-vida-controle.socket \
+    && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 --unix-socket "$s" http://mao/config)" = 401 ] && echo "controle: no ar" || echo "ATENÇÃO: o Controle não subiu (journalctl --user -u minha-vida-controle)"
+}
 anterior=$(readlink "$CASA/atual" 2>/dev/null || true)
 ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"

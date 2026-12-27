@@ -198,7 +198,7 @@ function docaTela(r) {
   // quem rolou a doca para reler fica onde está; só acompanha o fim quem já estava nele
   const noFim = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
   if (poe(el, linhas.join('')) && noFim) el.scrollTop = el.scrollHeight;
-  const est = $('#k-doca-estado'); if (est) est.textContent = d.trabalhando ? 'RAMI · PENSANDO' : d.online === false ? 'RAMI · FORA DO AR' : 'RAMI · OUVINDO';
+  const est = $('#k-doca-estado'); if (est) est.textContent = d.trabalhando ? 'RAMI · PENSANDO' : d.agentes ? 'RAMI · ' + d.agentes.toUpperCase() : d.online === false ? 'RAMI · FORA DO AR' : 'RAMI · OUVINDO';
   const mod = $('#k-doca-modelo');
   if (mod) { try { const chip = hmChipModeloRotulo(); poe(mod, chip.html); mod.setAttribute('aria-label', chip.ariaLabel); } catch (e) { } }
 }

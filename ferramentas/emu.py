@@ -15,7 +15,7 @@
   MV_SERVIDOR=porta               usa outro servidor do computador em vez do de teste (8790)
 """
 import hashlib, os, re, socket, subprocess, sys, time, urllib.parse, xml.etree.ElementTree as ET
-ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = 'app.minhavida.teste'
+ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb'); SERIE = os.environ.get('MV_EMU', 'emulator-5580'); PACOTE = os.environ.get('MV_PACOTE', 'app.minhavida.teste') # o app novo: app.minhavida.novo.teste
 APK = os.environ.get('MV_APK') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../android/app/build/outputs/apk/debug/app-debug.apk')
 def adb(*a, ok=True, bruto=False):
     r = subprocess.run([ADB, '-s', SERIE, *a], capture_output=True, timeout=120)
@@ -31,7 +31,7 @@ def leitor():
         with tempfile.TemporaryDirectory() as t:
             subprocess.run([jdk + '/bin/javac', '-nowarn', '--release', '17', '-cp', base, '-d', t, LEITOR], check=True, capture_output=True); subprocess.run([sorted(glob.glob(sdk + '/build-tools/*/d8'))[-1], '--release', '--min-api', '29', '--lib', base, '--output', t + '/l.jar', *glob.glob(t + '/*.class')], check=True, env=amb); os.replace(t + '/l.jar', aqui) if os.stat(t).st_dev == os.stat(os.path.dirname(aqui)).st_dev else __import__('shutil').copy(t + '/l.jar', aqui)
     return aqui, la
-LIGADO = False; PORTA = 8791 + int(SERIE.split('-')[-1]) - 5580 if SERIE.startswith('emulator-') else 8791
+LIGADO = False; PORTA = 18791 + (int(SERIE.split('-')[-1]) - 5580 if SERIE.startswith('emulator-') else 0) # longe das portas dos servidores de teste (879x)
 def _pedir(linha):
     with socket.create_connection(('127.0.0.1', PORTA), timeout=20) as s:
         s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
@@ -83,7 +83,7 @@ def parado(txt):
     return e
 def instalar():
     """Só se o que está no aparelho não é este mesmo arquivo."""
-    la = adb('shell', f'sha256sum $(pm path {PACOTE} | cut -d: -f2) 2>/dev/null', ok=False).split(' ')[0]
+    la = adb('shell', f'p=$(pm path {PACOTE} | cut -d: -f2); [ -n "$p" ] && sha256sum $p', ok=False).split(' ')[0]
     if la != hashlib.sha256(open(APK, 'rb').read()).hexdigest(): adb('install', '-r', '-t', APK)
 def limpar_dados():
     """O Android ainda tira a tarefa antiga depois que o "pm clear" volta, e mata o processo que nascer nesse meio-tempo: a tela ficaria presa na abertura."""

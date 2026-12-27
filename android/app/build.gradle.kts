@@ -15,12 +15,13 @@ android {
         applicationId = "app.minhavida"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 10
+        versionName = "1.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         manifestPlaceholders["servidorLocal"] = "false"
         buildConfigField("boolean", "TESTE", "false")
+        buildConfigField("String", "APP", "\"\"") // quem é, para a volta do login e a atualização; o app novo é "novo"
     }
     signingConfigs {
         if (!assinatura.isEmpty) create("dono") {
@@ -37,7 +38,6 @@ android {
             buildConfigField("String", "SERVIDOR", "\"http://127.0.0.1:8790\"")
             manifestPlaceholders["servidorLocal"] = "true"
             buildConfigField("boolean", "TESTE", "true")
-            enableAndroidTestCoverage = providers.gradleProperty("mv.medir").isPresent // bancada.sh mapear: anota que linhas cada pedaço de roteiro executa
         }
         // a versão de teste passada pelo mesmo encolhedor da final (R8): é nela que se prova o que vai para o celular
         create("prova") {
@@ -54,7 +54,6 @@ android {
         }
     }
     sourceSets.getByName("prova").setRoot("src/debug")
-    if (providers.gradleProperty("mv.medir").isPresent) sourceSets.getByName("debug") { kotlin.directories.add("src/medir/kotlin"); manifest.srcFile("src/medir/AndroidManifest.xml") }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
     androidResources { generateLocaleConfig = false; localeFilters += "pt" }

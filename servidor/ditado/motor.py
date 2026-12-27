@@ -109,6 +109,7 @@ def corte(p, de, ate):
 def palavras(tokens, tempos):
     l = []
     for t, i in zip(tokens, tempos):
+        if t.strip(' ▁') == '<unk>': continue  # o modelo não soube escrever este som
         if t[:1] in ' ▁' or not l: l.append([t.lstrip(' ▁'), i, i + .16])
         else: l[-1][0] += t; l[-1][2] = i + .16
     return [tuple(p) for p in l if p[0]]

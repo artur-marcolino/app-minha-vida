@@ -28,7 +28,7 @@ private class Juntador : LazyListScope {
 /** No computador as janelas de uma área ficam lado a lado, cada uma na coluna mais curta. Lista longa continua lista. */
 @Composable fun JanelasPc(lista: LazyListState, itens: LazyListScope.() -> Unit) {
     val j = Juntador().apply(itens).l
-    if (j.size > 40) return Box(Modifier.fillMaxSize(), Alignment.TopCenter) { LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), lista, PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = itens); BarraRolagem(lista, Modifier.align(Alignment.CenterEnd)) }
+    if (j.size > 40) return Box(Modifier.fillMaxSize(), Alignment.TopCenter) { LazyColumn(Modifier.widthIn(max = PAGINA).fillMaxSize(), lista, PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = itens); BarraRolagem(lista, Modifier.align(Alignment.CenterEnd)) }
     val nav = LocalNav.current; val rola = rememberScrollState()
     var visto by remember { mutableIntStateOf(nav.topo) }
     LaunchedEffect(nav.topo) { if (nav.topo != visto) { visto = nav.topo; rola.animateScrollTo(0) } }
@@ -42,8 +42,9 @@ private class Juntador : LazyListScope {
 
 @Composable private fun Colunas(todas: List<Boolean>, larguraMin: Dp, larguraMax: Dp, vao: Dp, conteudo: @Composable () -> Unit) = Layout(conteudo) { ms, c ->
     val v = vao.roundToPx(); val soltas = todas.count { !it }
-    val n = ((c.maxWidth + v) / (larguraMin.roundToPx() + v)).coerceIn(1, 3).coerceAtMost(maxOf(1, soltas))
-    val l = minOf((c.maxWidth - v * (n - 1)) / n, if (n == 1) 860.dp.roundToPx() else larguraMax.roundToPx()); val total = l * n + v * (n - 1)
+    // a quarta só num monitor largo, com cada uma folgada: no comum, três é o que ele conhece
+    val n = ((c.maxWidth + v) / (larguraMin.roundToPx() + v)).coerceIn(1, if (c.maxWidth >= 560.dp.roundToPx() * 4 + v * 3) 4 else 3).coerceAtMost(maxOf(1, soltas))
+    val l = minOf((c.maxWidth - v * (n - 1)) / n, if (n == 1) PAGINA.roundToPx() else larguraMax.roundToPx()); val total = l * n + v * (n - 1)
     val alt = IntArray(n); val onde = ArrayList<IntArray>()
     val ps = ms.mapIndexed { i, m ->
         val toda = todas.getOrElse(i) { false }; val lg = if (toda) total else l; val p = m.measure(Constraints(minWidth = lg, maxWidth = lg))

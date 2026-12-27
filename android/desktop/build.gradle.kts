@@ -7,20 +7,23 @@ plugins {
     alias(libs.plugins.compose.desktop)
 }
 // -Pmv.versao e -Pmv.codigo existem para o teste de atualização do GitHub gerar um instalador "mais novo"
-val versao = providers.gradleProperty("mv.versao").getOrElse("1.5.0")
-val codigo = providers.gradleProperty("mv.codigo").getOrElse("8") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+// -Pmv.novo=1: o app novo num instalador só dele, "Minha Vida Novo", que fica AO LADO do de sempre: outro nome, outra pasta, outro atalho e outro código de troca. Sem isso sai o de sempre, igual a antes.
+val novo = providers.gradleProperty("mv.novo").orNull == "1"
+val versao = if (novo) "2.0.0-teste.1" else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
+val codigo = if (novo) "1" else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
 val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) }
     sourceSets["main"].kotlin {
         srcDir("../app/src/main/kotlin")
+        srcDir("../novo/src/comum/kotlin") // as telas do app novo (docs/nativo/PECAS-NOVAS.md): compilam aqui desde já
         // cada um destes tem o seu par em src/main/kotlin, com "Pc" no nome
-        exclude("app/minhavida/App.kt", "app/minhavida/MainActivity.kt", "app/minhavida/avisos/Avisos.kt", "app/minhavida/dados/Aparelho.kt", "app/minhavida/dados/Sessao.kt", "app/minhavida/dados/Atualizacao.kt", "app/minhavida/dados/ConversasVoz.kt")
+        exclude("app/minhavida/App.kt", "app/minhavida/MainActivity.kt", "app/minhavida/avisos/Avisos.kt", "app/minhavida/dados/Aparelho.kt", "app/minhavida/dados/Sessao.kt", "app/minhavida/dados/Atualizacao.kt", "app/minhavida/dados/ConversasVoz.kt", "app/minhavida/dados/VozAndroid.kt")
     }
 }
 java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
-sourceSets["main"].resources.srcDirs("../app/src/main/assets", "../app/src/main/res/font")
+sourceSets["main"].resources.srcDirs("../app/src/main/assets", "../app/src/main/res/font", "../novo/src/comum/assets", "../novo/src/main/res/font")
 
 dependencies {
     implementation(project(":nucleo"))
@@ -35,6 +38,7 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.fotos.pc)
 }
+sourceSets["test"].kotlin.srcDir("../novo/src/cenas/kotlin")
 sourceSets["test"].kotlin.srcDir("../fotos") // a cena das fotos, a mesma do celular (docs/nativo/FOTOS.md)
 val noNotebook = File.separatorChar == '/' && System.getenv("CI") == null
 val relogio = tasks.register<Exec>("relogio") { val c = rootProject.file("fotos/relogio.c"); val so = layout.buildDirectory.file("relogio.so").get().asFile; inputs.file(c); outputs.file(so); commandLine("gcc", "-shared", "-fPIC", "-O2", "-o", so.path, c.path, "-ldl") }
@@ -55,20 +59,20 @@ tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    jvmArgs += listOf("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo")
+    jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else null)
     nativeDistributions {
         targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
-        packageName = if (noWindows) "Minha Vida" else "minha-vida"
-        packageVersion = versao
-        description = "Minha Vida"
+        packageName = (if (noWindows) "Minha Vida" else "minha-vida") + if (!novo) "" else if (noWindows) " Novo" else "-novo"
+        packageVersion = if (novo) "2.0.1" else versao // o instalador só aceita números: 2.0.N é o 2.0.0-teste.N, e precisa subir a cada entrega
+        description = if (novo) "Minha Vida Novo" else "Minha Vida"
         vendor = "Artur"
         modules("java.net.http", "jdk.httpserver", "jdk.unsupported")
         if (noWindows) modules("jdk.crypto.mscapi") // os certificados do Windows
         windows {
-            iconFile.set(file("icone.ico")); menu = true; menuGroup = "Minha Vida"; shortcut = true
+            iconFile.set(file("icone.ico")); menu = true; menuGroup = if (novo) "Minha Vida Novo" else "Minha Vida"; shortcut = true
             // o programa vai para %LOCALAPPDATA%\Minha Vida (o gerador não aceita subpasta em instalação de um usuário só); os dados, para ...\Minha Vida Dados
             perUserInstall = true // sem pedir senha de administrador
-            upgradeUuid = "6f0c0f5e-3b0a-4f0e-9c0b-6d5d1c7a2e41" // nunca mude: é por ele que a versão nova substitui a antiga
+            upgradeUuid = if (novo) "d43b0fc7-db1a-40c8-8ac0-04dac56bf7fe" else "6f0c0f5e-3b0a-4f0e-9c0b-6d5d1c7a2e41" // nunca mude nenhum dos dois: é por ele que a versão nova substitui a antiga
         }
         linux {
             iconFile.set(file("icone.png")); menuGroup = "Office"; appCategory = "utils"; shortcut = true

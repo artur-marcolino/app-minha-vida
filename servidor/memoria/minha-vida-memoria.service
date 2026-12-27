@@ -1,0 +1,17 @@
+[Unit]
+Description=Vigia da memória: caixa dos agentes, navegador esquecido e pausa quando falta memória
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/servidor/memoria/vigia.py
+# parou de vigiar: solta o que estava pausado, para nada ficar congelado sem dono
+ExecStopPost=/usr/bin/python3 -I %h/servidor/memoria/vigia.py soltar
+Restart=always
+RestartSec=2
+# não vai para o disco quando falta memória: é justamente a hora em que ele precisa responder
+MemorySwapMax=0
+MemoryMax=200M
+OOMScoreAdjust=100
+
+[Install]
+WantedBy=default.target

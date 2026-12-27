@@ -53,25 +53,26 @@ internal val CorHermes = Color(0xFFDADBFF); internal val CorHermesNome = Color(0
 internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (ArquivoConversa) -> Unit, val menu: (Turno) -> Unit, val refazer: (Turno) -> Unit, val abrirTrabalho: (String) -> Unit)
 
 @Composable private fun TelaConversa(cs: Conversas, arg: String) {
-    val nav = LocalNav.current; val mv = LocalMv.current; val vida = LocalLifecycleOwner.current
-    val id = arg.substringAfter("conversa:", ""); val c = remember(cs, id) { cs.aberta(id) }
+    val nav = LocalNav.current; val mv = LocalMv.current; val vida = LocalLifecycleOwner.current; val lugar = LocalLugar.current
+    val id = arg.substringAfter("conversa:", ""); val c = remember(cs, id) { cs.aberta(id, lugar.gaveta) }
     val lista = rememberLazyListState()
     var vendo by remember { mutableStateOf<ArquivoConversa?>(null) }; var menuDe by remember { mutableStateOf<String?>(null) }
     var opcoes by rememberSaveable { mutableStateOf(false) }
     val aoCriar = { novo: String -> if (nav.atual == Rota(Area.RAMI, arg)) { if (arg.isEmpty()) nav.ir(Area.RAMI, "conversa:$novo") else nav.trocar(Area.RAMI, "conversa:$novo") } }
     // depois de abrir por "voz", a rota vira "nova": voltar para cá não começa outro ditado
     val microfone = pedirMicrofone(c, { if (arg == "voz" && nav.atual == Rota(Area.RAMI, "voz")) nav.trocar(Area.RAMI, "nova") }) { cs.ditar(c) }
-    val gravar = pedirMicrofone(c, {}) { c.ditado?.parar(); cs.gravador.comecar(c) }
+    val gravar = pedirMicrofone(c, {}) { cs.gravar(c) }
+    val conversar = pedirMicrofone(c, {}) { cs.conversarPorVoz(c) }
 
     DisposableEffect(c) {
-        cs.naTela = c
+        cs.aVista += c
         if (arg.isNotEmpty()) cs.lembrarAberta(id.ifEmpty { null })
-        onDispose { c.ditado?.parar(); if (cs.naTela === c) { cs.naTela = null; cs.leitor.parar(); cs.tocador.parar() } }
+        onDispose { cs.sairDaTela(c) }
     }
     LaunchedEffect(c, vida) {
         vida.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { while (true) { cs.lerStatus(); delay(60_000) } }; launch { if (cs.opcoes == null) cs.lerPref() } // o uso do plano muda enquanto a conversa está aberta
-            if (id.isNotEmpty()) cs.vigiar(c) else { cs.carregarLista(); if (arg.isEmpty()) cs.aRetomar()?.let { if (nav.atual == Rota(Area.RAMI)) nav.ir(Area.RAMI, "conversa:$it") } }
+            if (id.isNotEmpty()) cs.vigiar(c) else { cs.carregarLista(); if (arg.isEmpty()) { cs.aRetomar()?.let { if (nav.atual == Rota(Area.RAMI)) nav.ir(Area.RAMI, "conversa:$it") }; cs.vigiarLista() } }
         }
     }
     LaunchedEffect(Unit) {
@@ -86,23 +87,24 @@ internal class Acoes(val cs: Conversas, val c: ConversaAberta, val ver: (Arquivo
         if (atual.isNotEmpty() && atual != p) c.recado = Recado("Já existe texto no campo. Envie ou limpe antes de carregar outra pergunta.") else { c.escrever(p); c.recado = Recado("Pergunta no campo. Revise antes de enviar.", false) }
     }, { nav.ir(Area.RAMI, (if (cs.una) "agente:" else "conversa:") + it) }) }
 
-    ComAgentes(cs, null) { aoLado ->
-        Column(Modifier.fillMaxSize().imePadding()) {
-            // no celular o nome da conversa fica com o espaço todo: a barra tem três botões
-            BarraTela(if (id.isEmpty()) "RAMI.SYS" + if (cs.una) "" else " · conversa" else if (cs.una && !aoLado) c.titulo else "RAMI.SYS · ${c.titulo}", id.isNotEmpty() || arg.isNotEmpty(), Faixa.RAMI) {
-                if (cs.una && !aoLado) BotaoIcone(Icone.bolt, "Agentes", { nav.ir(Area.RAMI, "agentes") }, tamanho = 20.dp)
-                BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
-                if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
-            }
-            LinhaDoPlano(cs) { nav.ir(Area.PLANOS) }
-            CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
-                Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
-                    LinhaDoSistema()
-                    if (arg.isEmpty()) Entrada(cs)
-                }
-            }
-            Escrita(cs, c, microfone, gravar, aoCriar)
+    val voz = cs.porVoz?.takeIf { it.c === c }; SideEffect { voz?.aoCriar = aoCriar }
+    if (voz != null) { TelaVoz(cs, voz, acoes); vendo?.let { VerArquivo(cs, it) { vendo = null } }; return }
+    val aoLado = lugar.agentesAoLado(); val unica = lugar.fechar() == null
+    Column(Modifier.fillMaxSize().imePadding()) {
+        // no celular o nome da conversa fica com o espaço todo: a barra tem três botões
+        BarraTela(if (id.isEmpty()) "RAMI.SYS" + if (cs.una) "" else " · conversa" else if (cs.una && (!aoLado || !unica)) c.titulo else "RAMI.SYS · ${c.titulo}", id.isNotEmpty() || arg.isNotEmpty(), Faixa.RAMI) {
+            if (cs.una && !aoLado) BotaoIcone(Icone.bolt, "Agentes", { nav.ir(Area.RAMI, "agentes") }, tamanho = 20.dp)
+            BotaoIcone(Icone.menu, "Conversas", { nav.ir(Area.RAMI, "lista") }, tamanho = 20.dp)
+            if (id.isEmpty()) BotaoIcone(Icone.search, "Buscar ou criar", { nav.ir(Area.BUSCA) }, tamanho = 20.dp) else BotaoIcone(Icone.dots, "Opções da conversa", { opcoes = true }, tamanho = 20.dp)
         }
+        LinhaDoPlano(cs) { nav.ir(Area.PLANOS) }
+        CompositionLocalProvider(LocalCor provides Cor.ciano, LocalUna provides cs.una) {
+            Mensagens(cs, c, lista, acoes, Modifier.weight(1f)) {
+                LinhaDoSistema()
+                if (arg.isEmpty()) Entrada(cs)
+            }
+        }
+        Escrita(cs, c, microfone, gravar, conversar, aoCriar) { l -> if (l.size == 1) ({ nav.ir(Area.RAMI, "agente:${l[0]}") }) else if (aoLado) null else ({ nav.ir(Area.RAMI, "agentes") }) }
     }
     vendo?.let { VerArquivo(cs, it) { vendo = null } }
     menuDe?.let { m -> val t = c.turnos.find { it.id == m }; if (t != null) MenuDaResposta(acoes, t) { menuDe = null } else SideEffect { menuDe = null } }
@@ -134,9 +136,9 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
         if (l == null) { if (cs.erroLista.isNotEmpty()) T("[ERRO] ${cs.erroLista}", Modifier.padding(top = 12.dp), Vt, Cor.ambar) }
         else if (l.isNotEmpty()) {
             Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { T("[CONVERSAS RECENTES]", estilo = Vt, cor = Cor.lilas); Etiquetinha("ver todas") { nav.ir(Area.RAMI, "lista") } }
-            for (x in l.take(3)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { nav.ir(Area.RAMI, "conversa:${x.id}") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            for (x in recentesDaEntrada(l)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { nav.ir(Area.RAMI, "conversa:${x.id}") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 T(">", Modifier.padding(start = 6.dp), Vt); T(x.titulo, Modifier.weight(1f), Vt.copy(shadow = brilho(Cor.ciano)), linhas = 1)
-                if (x.trabalhando) T("trabalhando", estilo = Vt, cor = Cor.ambar, linhas = 1) else T(quandoConversa(x.quando, h), estilo = Vt, cor = Cor.lilas, linhas = 1)
+                if (x.ativa) MarcaNoTerminal(x) else T(quandoConversa(x.quando, h), estilo = Vt, cor = Cor.lilas, linhas = 1)
             }
         }
     }
@@ -169,7 +171,7 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
     LaunchedEffect(c.envios) { grudada = true }
 
     Box(modifier.fillMaxWidth().telaTerminal()) {
-        LazyColumn(Modifier.fillMaxSize().nestedScroll(dedo), lista, PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp)) {
+        ComMargemDePagina { m -> LazyColumn(Modifier.fillMaxSize().nestedScroll(dedo), lista, PaddingValues(start = 14.dp + m, top = 12.dp, end = 14.dp + m)) {
             item("topo") { Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), content = topo) }
             items(antigas, { it.chave }, { it::class }) { ItemDaLinha(it, acoes) }
             items(vivas, { it.chave }, { it::class }) { ItemDaLinha(it, acoes) }
@@ -183,7 +185,7 @@ internal fun copiar(ctx: Context, t: String) = ctx.getSystemService(ClipboardMan
                     if (cs.una) PedidosDosAgentes(cs, c)
                 }
             }
-        }
+        } }
         if (!grudada && lista.canScrollForward) {
             Box(Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp).background(Cor.janela).relevo().clickable(role = Role.Button) { grudada = true; e.launch { lista.scrollToItem(maxOf(0, lista.layoutInfo.totalItemsCount - 1)) } }.semantics { contentDescription = "Ir para a mensagem mais recente" }, Alignment.Center) {
                 Pixel(Icone.left, 18.dp, Cor.texto, Giro.BAIXO)

@@ -38,22 +38,9 @@ def agentes(): return {a['titulo']: a for a in http('GET', '/api/hermes/agentes'
 def hermes(): return teste('hermes')
 
 # ---------- emulador ----------
-MEDIR = os.environ.get('MV_MEDIR'); _agora = 'preparar'; _n = 0 # bancada.sh mapear: que linhas do app e do servidor cada pedaço executa
-def medir():
-    global _n
-    if not MEDIR: return
-    _n += 1; nome = f'{MEDIR}/{NOME}--{_agora}--{_n}'
-    if _adb('shell', 'pidof', PACOTE).strip():
-        _adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Medir'); open(nome + '.exec', 'wb').write(subprocess.run([ADB, '-s', 'emulator-5580', 'exec-out', 'su', '0', 'cat', f'/data/data/{PACOTE}/files/medida.exec'], capture_output=True).stdout)
-    antes = set(os.listdir(MEDIR)); teste('medir')
-    for f in set(os.listdir(MEDIR)) - antes: os.rename(f'{MEDIR}/{f}', f'{nome}-{f}')
-def adb(*a):
-    if MEDIR and re.search(r'force-stop|am kill|\brevoke\b|\binstall\b', ' '.join(a)): medir() # quem morre leva a conta junto
-    return _adb(*a)
-def _adb(*a): return subprocess.run([ADB, '-s', 'emulator-5580', *a], capture_output=True, text=True, timeout=120).stdout
+def adb(*a): return subprocess.run([ADB, '-s', 'emulator-5580', *a], capture_output=True, text=True, timeout=120).stdout
 def emu(*a, quieto=False):
     """O emu.py aqui dentro: abrir um Python novo a cada passo, com o leitor junto, passava de 1 s."""
-    if a[0] in ('abrir', 'limpar'): medir()
     s = io.StringIO(); rc = 0
     try:
         with contextlib.redirect_stdout(s): _emu.main(list(a))
@@ -197,13 +184,13 @@ def ok(nome, v, extra=''):
 _primeiro, _pronto = True, False
 def bloco(f):
     """Uma falha num pedaço não derruba o resto do roteiro."""
-    global _agora, _primeiro, _pronto
+    global _primeiro, _pronto
     so = os.environ.get('MV_SO'); eh_o_primeiro, _primeiro = _primeiro, False # MV_SO="preparar,vencido" roda só esses pedaços
     if so and f.__name__ not in so.split(','): return f
     if not _pronto and not eh_o_primeiro: # pulou o começo do roteiro: deixa o app como ele deixaria
         try: abrir(limpo=True); teste('avisos?v=1'); registrado(); tocar('Rami')
         except NaoAbriu: ok('o app abre', False); repetir.append(f.__name__); fim()
-    _pronto = True; medir(); _agora = f.__name__
+    _pronto = True
     t = time.time(); antes = len(ruins); print('== ' + f.__name__.replace('_', ' '), flush=True)
     try: f()
     except NaoAbriu: ok('o app abre', False); repetir.append(f.__name__); fim()
@@ -211,7 +198,7 @@ def bloco(f):
     if len(ruins) > antes:
         repetir.append(f.__name__) # um pedido sem resposta prenderia os pedaços seguintes, e uma falha viraria dez
         with contextlib.suppress(Exception): teste('parar'); cortina(False)
-    s = time.time() - t; print(f'      {s:.0f} s', flush=True); medir(); MEDIR and open(MEDIR + '/tempos.txt', 'a').write(f'{NOME}:{_agora}\t{s:.1f}\n'); return f
+    s = time.time() - t; print(f'      {s:.0f} s', flush=True); return f
 def fim():
     if repetir: print('REPETIR')
     r = emu('erros', quieto=True); ok('sem quedas no app', r.returncode == 0, r.stdout[:600])
