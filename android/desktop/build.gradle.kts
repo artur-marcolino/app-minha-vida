@@ -9,8 +9,10 @@ plugins {
 // -Pmv.versao e -Pmv.codigo existem para o teste de atualização do GitHub gerar um instalador "mais novo"
 // -Pmv.novo=1: o app novo num instalador só dele, "Minha Vida Novo", que fica AO LADO do de sempre: outro nome, outra pasta, outro atalho e outro código de troca. Sem isso sai o de sempre, igual a antes.
 val novo = providers.gradleProperty("mv.novo").orNull == "1"
-val versao = if (novo) "2.0.0-teste.1" else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
-val codigo = if (novo) "1" else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+// -Pmv.troca=1: a troca aprovada. As telas novas no programa de sempre: mesmo nome, pasta de dados, login e código de troca, para o instalador entrar por cima da 1.7.0 (docs/nativo/PUBLICAR-NOVO.md).
+val troca = !novo && providers.gradleProperty("mv.troca").orNull == "1"
+val versao = if (novo) "2.0.0-teste.2" else if (troca) providers.gradleProperty("mv.versao").getOrElse("2.0.0") else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
+val codigo = if (novo) "2" else if (troca) providers.gradleProperty("mv.codigo").getOrElse("11") else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
 val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {
@@ -60,11 +62,11 @@ tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else null)
+    jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else if (troca) "-Dmv.troca=1" else null)
     nativeDistributions {
         targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
         packageName = (if (noWindows) "Minha Vida" else "minha-vida") + if (!novo) "" else if (noWindows) " Novo" else "-novo"
-        packageVersion = if (novo) "2.0.1" else versao // o instalador só aceita números: 2.0.N é o 2.0.0-teste.N, e precisa subir a cada entrega
+        packageVersion = if (novo) "2.0.2" else versao // o instalador só aceita números: 2.0.N é o 2.0.0-teste.N, e precisa subir a cada entrega
         description = if (novo) "Minha Vida Novo" else "Minha Vida"
         vendor = "Artur"
         modules("java.net.http", "jdk.httpserver", "jdk.unsupported")

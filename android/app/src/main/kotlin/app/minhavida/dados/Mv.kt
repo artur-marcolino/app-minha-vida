@@ -17,6 +17,11 @@ import java.time.LocalDate
 
 /** Tudo o que as telas usam: dados, rede, sessão e preferências deste aparelho. Uma instância só, em App.mv. */
 class Mv(private val app: App) {
+    /** Para a busca do app novo, que pergunta às áreas sem ter tela nem contexto. */
+    val contexto: Context get() = app
+    companion object { @Volatile var vivo: Mv? = null; private set }
+    init { vivo = this }
+
     val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val sessao = Sessao(app)
     val http = Http(BuildConfig.SERVIDOR, sessao)
@@ -65,7 +70,7 @@ class Mv(private val app: App) {
                 if (LocalDate.now() != _hoje.value) _hoje.value = LocalDate.now()
             }
         }
-        escopo.launch { while (true) { delay(90_000); if (visivel) { sincronizarLogo(0); if (_logado.value) google.atualizar() } } }
+        escopo.launch { while (true) { delay(90_000); if (visivel) { novaChance(); sincronizarLogo(0); if (_logado.value) google.atualizar() } } }
     }
 
     /* ---------- dados ---------- */
@@ -82,6 +87,8 @@ class Mv(private val app: App) {
         val item = antes ?: return
         avisar(texto, "Desfazer") { mudarItens(mod) { l -> if (l.any { it.id == id }) l else l.toMutableList().apply { add(onde.coerceIn(0, size), item) } } }
     }
+    /** O app pode ser mais novo que o servidor: o que ele não conhecia (lembrete, VR) espera aqui e tenta de novo, em vez de ficar preso até alguém tocar em "tentar de novo". */
+    private fun novaChance() { for ((mod, r) in sincronia.recusas()) if (r.startsWith("Módulo desconhecido")) sincronia.esquecerRecusa(mod) }
     fun sincronizarLogo(espera: Long = 700) {
         if (!_logado.value) return
         envio?.cancel()
@@ -91,15 +98,15 @@ class Mv(private val app: App) {
     suspend fun rodarSincronia(): Boolean {
         if (sessao.token == null) return true
         val ok = sincronia.sincronizar()
-        withContext(Dispatchers.Main) { if (ok) falhas = 0 else tentarDeNovo() }
+        withContext(Dispatchers.Main) { if (!ok) tentarDeNovo() else if (falhas > 0) { falhas = 0; escopo.launch { google.atualizar() } } } // a Agenda também parou de receber: volta junto
         if (sincronia.situacao.value == Situacao.SEM_SESSAO) withContext(Dispatchers.Main) { _logado.value = false; recadoLogin.value = "Sua sessão terminou. O que você mudou está guardado aqui e sobe depois que entrar." }
         return ok
     }
 
-    /** Servidor fora ou rede ruim com o app aberto: tenta em 5, 15, 30 e depois a cada 60 s enquanto houver algo por enviar. */
+    /** Servidor fora ou rede ruim com o app aberto: tenta em 5, 15, 30 e depois a cada 60 s. Mesmo sem nada por enviar: as telas dizem "Sem conexão" até uma dar certo. */
     private var falhas = 0; private var nova: Job? = null
     private fun tentarDeNovo() {
-        if (nova?.isActive == true || sincronia.pendentes.value == 0 || sincronia.situacao.value == Situacao.SEM_SESSAO) return
+        if (nova?.isActive == true || !visivel && sincronia.pendentes.value == 0 || sincronia.situacao.value == Situacao.SEM_SESSAO) return
         val espera = listOf(5L, 15L, 30L).getOrElse(falhas++) { 60L } * 1000
         nova = escopo.launch { delay(espera); nova = null; if (visivel) sincronizarLogo(0) }
     }
@@ -141,7 +148,7 @@ class Mv(private val app: App) {
     }
 
     /* ---------- vida do app ---------- */
-    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar(); Avisos.registrar(app) } }
+    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); novaChance(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar(); Avisos.registrar(app) } }
     fun sumiu() {
         visivel = false
         armazem.descarregar()

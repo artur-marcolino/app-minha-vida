@@ -151,7 +151,7 @@ def busca():
     toca('Procurar em tudo'); escreve('quantos dias tem fevereiro'); time.sleep(.3); toca('Perguntar à Rami'); ok(ate(lambda: 'quantos dias tem fevereiro' in entradas(), 10), 'perguntar à Rami a partir da busca'); sossego()
 @bloco
 def ajustes():
-    ir_para('chat/ajustes'); ok(espera('Conta'), 'os ajustes abrem'); g = lambda a='prefs': adb('shell', 'su', '0', 'cat', f'/data/data/{PAC}/shared_prefs/{a}.xml'); ok('avisos.endereco' not in g(), 'o app de teste nasce sem registro de avisos'); e = achar('Avisar quando ela responder'); ok(e, 'e mostra a chave dos avisos')
+    ir_para('chat/ajustes'); ok(espera('Conta'), 'os ajustes abrem'); g = lambda a='prefs': adb('shell', 'su', '0', 'cat', f'/data/data/{PAC}/shared_prefs/{a}.xml'); ok('avisos.endereco' not in g(), 'o app de teste nasce sem registro de avisos'); e = achar('Avisos'); ok(e, 'e mostra a chave dos avisos')
     toca('Escuro'); time.sleep(.9); foto('p-escuro'); ok(ate(lambda: 'ESCURO' in g(), 5), 'o tema fica guardado'); toca('Claro'); time.sleep(.8); toca('Tamanho da letra'); time.sleep(.6); toca('Grande'); time.sleep(.6); foto('p-letra'); ok(ate(lambda: '1.3' in g(), 5), 'a letra também'); toca('Médio'); voltar(); time.sleep(.4)
     toca('Esconder valores'); ok(ate(lambda: re.search(r'ocultar" value="true', g()), 5), 'esconder valores'); toca('Esconder valores'); toca('Ler as respostas de voz'); ok(ate(lambda: re.search(r'conversa.lerVoz" value="false', g()), 5), 'ler as respostas de voz'); toca('Ler as respostas de voz'); toca('Voz da leitura'); time.sleep(.6); toca('Calma'); ok(ate(lambda: re.search(r'voz.ritmo" value="0.9', g()), 5), 'a velocidade da voz'); foto('p-voz-folha'); voltar(); time.sleep(.4); toca('Rami na tela'); time.sleep(.5); toca('Nunca'); ok(ate(lambda: re.search(r'novo.bichinho" value="false', g()), 5), 'o bichinho pode sair'); toca('Às vezes'); voltar(); time.sleep(.4)
     toca('Sincronizar agora'); ok(espera('agora', 8), 'sincronizar responde'); cair(); time.sleep(.3); toca('Sincronizar agora'); ok(espera('Não consegui falar com o servidor', 40), 'sem rede, diz'); levantar(); time.sleep(5)
@@ -172,12 +172,12 @@ def ouvir():
     nova(); manda('manda um arquivo'); sossego(); time.sleep(1); toca('Ouvir'); r = espera('Parar de ouvir', 12); ok(r, 'ouvir lê a resposta em voz alta'); r and toca('Parar de ouvir'); ok(espera('Ouvir', 5) and not achar('Parar de ouvir'), 'e para com um toque')
     toca('Menu'); time.sleep(.7); toca('Opções da conversa'); time.sleep(.7); toca('Arquivos'); ok(espera('gastos.csv', 6) and achar('resumo.md'), 'os arquivos da conversa, juntos'); foto('p-arquivos'); voltar(); time.sleep(.6)
     toca('Menu'); time.sleep(.7); toca('Opções da conversa'); time.sleep(.7); toca('Renomear'); time.sleep(.8); emu.teclas(67); escreve('Compras de janeiro'); time.sleep(.3); foto('p-renomear'); toca('Salvar'); ok(ate(lambda: conversas()[0]['titulo'] == 'Compras de janeiro', 6), f"renomear pelo menu grava no servidor ({[c['titulo'] for c in conversas()][:3]})")
-    for a in ('Finanças', 'Notas', 'Controle, em construção'):
-        toca('Menu'); time.sleep(.7); toca(a); ok(espera('em construção.', 4), f'{a.split(",")[0]}: diz que está em construção, sem tela falsa'); time.sleep(.3); achar('Fechar') and toca('Fechar'); time.sleep(.6)
+    for a, sinal in (('Agenda', 'Abrir o mês'), ('Finanças', 'Custo de vida'), ('Notas', 'Nova nota'), ('Controle', 'Modelos')):
+        toca('Menu'); time.sleep(.7); toca(a); ok(espera(sinal, 8) and not achar('em construção'), f'o menu abre {a} de verdade'); time.sleep(.6)
 @bloco
 def memoria():
     c = conversas()[0]; ir_para('chat/conversa', id=c['id']); espera('Responder'); adb('shell', 'input', 'keyevent', '3'); time.sleep(1); ate(lambda: adb('shell', f'am kill {PAC}; sleep .2; pidof {PAC}; true').strip() == '', 12); emu.iniciar(); ok(espera('Responder', 8), 'o Android tirou o app da memória: volta na mesma conversa'); ir_para('chat/inicio')
-    adb('shell', 'am', 'start', '-n', f'{PAC}/app.minhavida.MainActivity', '-e', 'destino', f"'RAMI|conversa:{c['id']}'"); ok(espera('Responder', 6), 'o endereço de um aviso abre a conversa certa'); toca('Menu'); time.sleep(.6); toca('Agenda'); ok(espera('em construção', 4), 'Agenda diz que está em construção'); foto('p-construcao')
+    adb('shell', 'am', 'start', '-n', f'{PAC}/app.minhavida.MainActivity', '-e', 'destino', f"'RAMI|conversa:{c['id']}'"); ok(espera('Responder', 6), 'o endereço de um aviso abre a conversa certa'); toca('Menu'); time.sleep(.6); toca('Agenda'); ok(espera('Abrir o mês', 8), 'e dela o menu leva à Agenda'); foto('p-agenda')
 
 abrir_app(limpo=True); teste('zerar'); teste('demora?ms=300'); ir_para('chat/inicio')
 for f in BLOCOS:

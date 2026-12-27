@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import app.minhavida.App
@@ -93,7 +94,7 @@ private val LocalUtil = staticCompositionLocalOf { 900.dp }
         "saude" -> { Leitura(k, "saude", cada = 10_000); val r by remember(hoje) { derivedStateOf { resumo(k, hoje) } }; val certo = r.first == "Tudo funcionando."; Pagina1 { TituloVivoPc(if (certo) r.second.substringBefore('.') + "." else r.first, if (certo) "Sem defeito." else r.second); SemMudar(k); Duas(80.dp, 26.dp, { CartaoDaPausa(k); Bloco("Reiniciar") { Reiniciar(k) }; Bloco("Computador") { Computador(k) }; Bloco("Conversas e uso") { ConversasEUso(k) } }, { Bloco("Cópia de segurança", if (duas) 0.dp else 32.dp) { Copias(k) }; Bloco("Versão") { Versao(k) }; Bloco("Por dentro") { PorDentro(k) } }) } }
         "historico" -> HistoricoPc(k, m); "avancado" -> AvancadoPc(k, m)
         else -> GeralPc(k, t, m) } }
-@Composable private fun TituloVivoPc(a: String, b: String) = Column(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(end = 56.dp)) { Rola(a, Modifier.semantics { heading() }, LETRA_H1, linhas = 2); Rola(b, Modifier.padding(top = 4.dp), cor = Cor.t2, linhas = 2) }
+@Composable private fun TituloVivoPc(a: String, b: String) = BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(end = 56.dp)) { val apertado = maxWidth / LocalDensity.current.fontScale < 320.dp; Column { Rola(a, Modifier.semantics { heading() }, if (apertado) LETRA_H1.copy(fontSize = 36.sp, lineHeight = 43.sp) else LETRA_H1, linhas = 2); Rola(b, Modifier.padding(top = 4.dp), cor = Cor.t2, linhas = 2) } }
 
 @Composable private fun GeralPc(k: EstadoDoControle, t: TelaViva, m: MesaPc) { val c = t.casca; val hoje = hojeAgora(); Leitura(k, "saude", cada = 20_000); val r by remember(hoje) { derivedStateOf { resumo(k, hoje) } }; val metade = if (LocalUtil.current > 900.dp) (LocalUtil.current - 80.dp) / 2 else LocalUtil.current
     Pagina1 { Duas(80.dp, a = { TituloVivoPc(r.first, r.second); Pilula(56.dp, "O que você quer mudar?", "Ctrl K", modifier = Modifier.padding(top = 24.dp)) { m.abrePaleta(so = SoNaPaleta.AJUSTES) }

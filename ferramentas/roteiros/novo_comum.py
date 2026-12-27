@@ -4,6 +4,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.join(AQUI, '..
 os.environ.setdefault('MV_PACOTE', 'app.minhavida.novo.teste'); os.environ.setdefault('MV_APK', os.path.join(RAIZ, 'android/novo/build/outputs/apk/debug/novo-debug.apk'))
 sys.path.insert(0, os.path.join(AQUI, '..')); import emu  # noqa: E402
 from emu import adb, achar, tela, tocar as _tocar, leitor_diz  # noqa: E402
+# o emulador lembra do que o roteiro de antes mudou, ainda mais se foi desligado logo depois: começa sempre igual
+for x in (('settings', 'put', 'system', 'font_scale', '1.0'), ('wm', 'density', 'reset'), ('wm', 'size', 'reset'), ('cmd', 'uimode', 'night', 'no')): adb('shell', *x, ok=False)
 FOTOS = os.environ.get('MV_FOTOS', os.path.expanduser('~/.hermes/cache/scratch/novo/emu')); os.makedirs(FOTOS, exist_ok=True); PAC = emu.PACOTE; FALHAS = []; PASSOU = 0
 def d(x): return int(x * densidade() / 160)
 _dens = None

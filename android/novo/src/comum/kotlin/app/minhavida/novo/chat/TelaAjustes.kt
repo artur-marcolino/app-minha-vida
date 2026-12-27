@@ -65,7 +65,7 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
             LinhaChave("Esconder valores", oculto) { mv.ocultar(it) }
         }
         Bloco("Rami") {
-            LinhaChave("Avisar quando responder", avisos, apoio = "Também com a janela minimizada") { mudarAvisos(it) }; LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
+            LinhaChave("Avisos", avisos, apoio = "Respostas, lembretes, agenda e VR, também com a janela minimizada") { mudarAvisos(it) }; LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
             LinhaDeAjuste("Voz", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }; LinhaChave("Bichinho na tela", a.bichinho, apoio = "Aparece em momentos") { a.mudarBichinho(it) }
             LinhaLista("Planos e uso", Modifier.abre("chat/planos"), fim = { if (planoAgora != null) { Anel(planoAgora, 20.dp); T("$planoAgora%", cor = Cor.t2, linhas = 1) }; Ic(Icone.caretRight, 16.dp, Cor.t2) }, aoTocar = null)
             c.areas.find { it.id == "controle" && it.construida }?.let { x -> LinhaLista("Tudo o que dá para mudar nela", Modifier.abre(x.inicio), "Abre o Controle", fim = { Ic(Icone.caretRight, 16.dp, Cor.t2) }, aoTocar = null) }
@@ -80,7 +80,7 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
         item("rami") { Column(Modifier.padding(top = 22.dp)) {
             c.areas.find { it.id == "controle" && it.construida }?.let { x -> LinhaDeAjuste("Controle", "modelos, skills") { c.ir(x.inicio) } }
             LinhaDeAjuste("Planos e uso", planoAgora?.let { "$it%" }.orEmpty(), modifier = Modifier.abre("chat/planos"), aoTocar = null)
-            LinhaChave("Avisar quando ela responder", avisos, apoio = if (BuildConfig.APP.isEmpty() || avisos) "" else "Desligado aqui: o app de sempre já avisa.") { mudarAvisos(it) }
+            LinhaChave("Avisos", avisos, apoio = if (BuildConfig.APP.isEmpty() || avisos) "Respostas, lembretes, agenda e VR" else "O app de sempre já avisa. Ligue para lembretes e VR.") { mudarAvisos(it) }
             LinhaDeAjuste("Voz da leitura", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }
             LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
             LinhaDeAjuste("Rami na tela", if (a.bichinho) "Às vezes" else "Nunca") { folhaDeEscolha(c, "Rami na tela", listOf("Às vezes" to "aparece em momentos", "Nunca" to "só o retrato no menu"), { if (a.bichinho) 0 else 1 }) { a.mudarBichinho(it == 0) } }

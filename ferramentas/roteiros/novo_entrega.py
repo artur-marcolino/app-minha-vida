@@ -1,5 +1,5 @@
 """O APK que vai para o celular, num aparelho limpo, ao lado do app atual publicado. Fala com o servidor de VERDADE, sem entrar em conta nenhuma: só abre a página de login e confere quem recebe a volta.
-  MV_ANDROID=limpo ferramentas/bancada.sh usar python3 ferramentas/roteiros/novo_entrega.py <novo.apk> <atual.apk>     (o aparelho: avdmanager create avd -n minhavida-limpo ...)"""
+  MV_ANDROID=limpo ferramentas/bancada.sh usar python3 ferramentas/roteiros/novo_entrega.py <novo.apk> <atual.apk> [o de teste que ele já tem, que entra antes]     (o aparelho: avdmanager create avd -n minhavida-limpo ...)"""
 import os, sys
 os.environ['MV_PACOTE'] = 'app.minhavida.novo'; os.environ['MV_APK'] = sys.argv[1]
 from novo_comum import *
@@ -15,7 +15,7 @@ def pacotes(): return adb('shell', 'pm', 'list', 'packages').split()
 def abre(u): return adb('shell', f"am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '{u}'")
 for p in (PAC, ATUAL, PAC + '.teste', ATUAL + '.teste'): adb('uninstall', p, ok=False)
 ok(not [p for p in pacotes() if 'minhavida' in p], 'o aparelho está limpo')
-print(adb('install', sys.argv[2]).strip(), adb('install', sys.argv[1]).strip()); l = pacotes(); ok(f'package:{PAC}' in l and f'package:{ATUAL}' in l, 'os dois instalados, um ao lado do outro')
+len(sys.argv) > 3 and print('antes:', adb('install', sys.argv[3]).strip()); print(adb('install', sys.argv[2]).strip(), adb('install', *(['-r'] if len(sys.argv) > 3 else []), sys.argv[1]).strip()); l = pacotes(); ok(f'package:{PAC}' in l and f'package:{ATUAL}' in l, 'os dois instalados, um ao lado do outro')
 v = lambda p: re.search(r'versionName=(\S+)', adb('shell', 'dumpsys', 'package', p))[1]; ok(v(ATUAL) == '1.7.0', f'o atual continua {v(ATUAL)}; o de teste é {v(PAC)}')
 adb('shell', 'input', 'keyevent', '3'); time.sleep(1.5); L, A = tamanho(); arrasta(L // 2, A * .8, L // 2, A * .2, 200); time.sleep(2); foto('e-gaveta')
 adb('logcat', '-c'); adb('shell', 'am', 'start', '-W', '-n', f'{PAC}/app.minhavida.MainActivity'); ok(espera('Entrar com o Google', 12), 'abre na entrada, sem dado nenhum'); foto('e-entrar'); ok(not achar('Entrar no servidor de teste'), 'sem atalho de teste'); ok('permission' not in foco().lower(), 'não pede permissão ao abrir')

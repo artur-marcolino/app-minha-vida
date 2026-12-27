@@ -83,6 +83,16 @@ export async function ligar() {
 
   async function roteiro(run) {
     const t = semAcento(run.input), quem = run.perfil, conv = conversaDe(run);
+    if (/está com uma nota aberta/.test(run.instrucoes)) { // src/notas.js: "põe X e Y", "tira Z", "resume", "mude o título para T"; "enrolar" devolve o que não é JSON
+      const [, pedido] = run.input.match(/Pedido dele: ([^\n]*)/), l = run.input.split('Linhas da nota:\n')[1].split('\n').map(x => x.replace(/^\d+\| /, '')), k = semAcento(pedido);
+      if (/falhar/.test(k)) throw new Falha('O modelo recusou (teste).');
+      if (/enrolar/.test(k)) return passo(run, { fala: 'Claro! Vou fazer isso.' });
+      if (/aprovar/.test(k)) return aprovar(run, 'x', 'x');
+      const p = k.match(/^(?:poe|coloca|inclui) (.+?)(?: na .*)?$/), ult = l.findLastIndex(x => /^- \[/.test(x)), tira = k.match(/^tira (.+)$/), ti = pedido.match(/t[íi]tulo para (.+)$/i);
+      const r = ti ? { diz: 'Título novo', titulo: ti[1], mudancas: [] } : p ? { diz: `Mais ${p[1].split(/,| e /).length}`, titulo: null, mudancas: [{ depois: ult < 0 ? 0 : ult + 1, linhas: p[1].split(/,| e /).map(x => '- [ ] ' + x.trim().replace(/^./, c => c.toUpperCase())) }] }
+        : tira ? { diz: 'Sai uma linha', mudancas: l.flatMap((x, i) => semAcento(x).includes(tira[1]) ? [{ de: i + 1, ate: i + 1, linhas: [] }] : []) } : /resum/.test(k) ? { diz: 'Entra um resumo no começo', mudancas: [{ depois: 0, linhas: ['## Resumo', 'Em uma linha.'] }] } : { diz: 'São ' + l.length + ' linhas.', mudancas: [] };
+      return passo(run, { fala: (/cerca/.test(k) ? '```json\n' : '') + JSON.stringify(r) + (/cerca/.test(k) ? '\n```' : ''), ritmo: 1, tamanho: 400 });
+    }
     const audios = [...run.instrucoes.matchAll(/Os áudios \(([^)]*)\)/g)].flatMap(m => m[1].split(', '));
     if (run.input.startsWith('[[app]]')) {
       const titulo = (run.input.match(/O (?:trabalho|agente) "([^"]+)" (\w+)/) || []);

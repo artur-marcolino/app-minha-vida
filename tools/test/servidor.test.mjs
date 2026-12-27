@@ -215,6 +215,18 @@ test('app publicado: só com sessão, e a versão bate com o arquivo', async () 
   assert.equal(createHash('sha256').update(Buffer.from(await (await pede('/api/app/instalador')).arrayBuffer())).digest('hex'), vw.sha256);
   writeFileSync(join(pasta, 'versao-windows.json'), JSON.stringify({ codigo: 8, nome: 'x', tamanho: 1, sha256: '', arquivo: 'a-1.apk' }));
   assert.equal((await pede('/api/app/instalador')).status, 404);
+  // o app novo, instalado ao lado: sem publicação dele, 404, e nunca o arquivo do atual
+  const n = '/api/app/versao?para=novo', na = '/api/app/apk?para=novo';
+  assert.equal((await pede(n)).status, 404); assert.equal((await pede(na)).status, 404);
+  const novo = randomBytes(7000);
+  writeFileSync(join(pasta, 'novo-3.apk'), novo);
+  writeFileSync(join(pasta, 'versao-novo.json'), JSON.stringify({ codigo: 3, nome: '2.0.0-teste.3', tamanho: 7000, sha256: createHash('sha256').update(novo).digest('hex'), arquivo: 'novo-3.apk' }));
+  assert.equal((await fetchReal(base + na)).status, 401);
+  const vn = await (await pede(n)).json(); assert.equal(vn.para, 'novo'); assert.equal(vn.codigo, 3);
+  assert.equal(createHash('sha256').update(Buffer.from(await (await pede(na)).arrayBuffer())).digest('hex'), vn.sha256);
+  // e o atual continua recebendo o dele
+  assert.equal((await (await pede('/api/app/versao')).json()).codigo, 2);
+  assert.equal(createHash('sha256').update(Buffer.from(await (await pede('/api/app/apk')).arrayBuffer())).digest('hex'), v.sha256);
 });
 
 test('cópia de segurança: com o servidor ligado, abre sozinha, leva anexos e guarda só as mais novas', async () => {

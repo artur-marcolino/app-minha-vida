@@ -70,7 +70,7 @@ fun main(args: Array<String>) {
             mv.escopo.launch { mv.sumiu(); if (mv.sincronia.pendentes.value > 0) withTimeoutOrNull(6000) { withContext(Dispatchers.IO) { mv.rodarSincronia() } }; withContext(Dispatchers.IO) { SharedPreferences.descarregar() }; exitApplication() }
         }
         val nav = remember { Navegador() }; val destino = remember { MutableStateFlow<String?>(null) }; var esc by remember { mutableStateOf(false) }
-        Window(::sair, janela, title = if (BuildConfig.NOVO) "Minha Vida Novo" else "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
+        Window(::sair, janela, title = if (BuildConfig.AO_LADO) "Minha Vida Novo" else "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
             if (BuildConfig.NOVO) mv.logado.value && TecladoDaMesa.antes(e) else
             // o Java manda também a letra do atalho (Ctrl+4 escreveria "4" no campo aberto)
             if (e.type == KeyEventType.Unknown && e.isCtrlPressed && !e.isAltPressed) true

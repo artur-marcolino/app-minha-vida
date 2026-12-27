@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         i ?: return
         i.getStringExtra("destino")?.let { destino.value = it }
         val u = i.data ?: return
-        if (u.scheme != "app.minhavida.novo" || u.path != "/entrar") return // app.minhavida, sem o final, é do app atual
+        if (u.scheme != BuildConfig.ESQUEMA || u.path != "/entrar") return // ao lado do atual, cada app tem o seu endereço
         u.getQueryParameter("codigo")?.takeIf { it.length in 20..200 }?.let { c -> mv.escopo.launch { mv.entrarComCodigo(c) } }
         u.getQueryParameter("erro")?.let { mv.recadoLogin.value = mensagemLogin(it) }
     }

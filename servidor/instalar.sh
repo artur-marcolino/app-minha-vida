@@ -27,7 +27,10 @@ ditado() { # o reconhecedor de voz: a porta dele fica aberta e o modelo só carr
 controle() { # a mão que muda os ajustes do Hermes (servidor/controle) e o plugin que fecha o atalho do terminal. Falhar aqui não derruba o app: o Controle diz que está desligado
   [ -f servidor/controle/mao.mjs ] || return 0
   local p="$HOME/.hermes/plugins/minha-vida-permissao" s="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-controle.sock"
-  [ ! -d "$p" ] || cmp -s hermes/minha-vida-permissao/__init__.py "$p/__init__.py" || { cp hermes/minha-vida-permissao/__init__.py "$p/__init__.py.novo" && mv "$p/__init__.py.novo" "$p/__init__.py" && echo "plugin de permissão atualizado"; }
+  if [ -d "$p" ] && ! cmp -s hermes/minha-vida-permissao/__init__.py "$p/__init__.py"; then
+    [ -z "$anterior" ] || [ -f "$anterior/plugin-permissao.py" ] || cp "$p/__init__.py" "$anterior/plugin-permissao.py" # servidor/voltar.sh devolve este
+    cp hermes/minha-vida-permissao/__init__.py "$p/__init__.py.novo" && mv "$p/__init__.py.novo" "$p/__init__.py" && echo "plugin de permissão atualizado"
+  fi
   cp servidor/controle/minha-vida-controle.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-controle.socket && systemctl --user stop minha-vida-controle.service && systemctl --user start minha-vida-controle.socket \
     && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 --unix-socket "$s" http://mao/config)" = 401 ] && echo "controle: no ar" || echo "ATENÇÃO: o Controle não subiu (journalctl --user -u minha-vida-controle)"
 }

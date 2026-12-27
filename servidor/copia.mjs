@@ -1,4 +1,4 @@
-// Cópia de segurança do app no notebook, com o servidor ligado: banco conferido + anexos novos.
+// Cópia de segurança do app no notebook, com o servidor ligado: banco conferido + anexos e imagens de notas novos.
 //   node servidor/copia.mjs <pasta de backups> [quantas manter]
 import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -17,7 +17,8 @@ export function copiar(dados, destino, manter = 14, agora = new Date()) {
   db.close();
   const c = new DatabaseSync(tmp, { readOnly: true });
   const ok = c.prepare('PRAGMA integrity_check').get().integrity_check, docs = c.prepare('SELECT count(*) n FROM docs').get().n;
-  const anexos = c.prepare('SELECT id, tamanho FROM hermes_arq').all();
+  const tabelas = ['hermes_arq', 'nota_img'].filter(t => c.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)); // o banco pode ser de antes das imagens das notas
+  const anexos = tabelas.flatMap(t => c.prepare(`SELECT id, tamanho FROM ${t}`).all());
   c.close();
   if (ok !== 'ok' || !docs) { rmSync(tmp, { force: true }); throw new Error('a cópia do banco não passou no teste'); }
   renameSync(tmp, join(destino, nome));

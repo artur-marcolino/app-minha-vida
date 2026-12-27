@@ -2,14 +2,15 @@
 // Só o computador do dono chega aqui: todas as rotas exigem o segredo AGENT_TOKEN (ver agenteRoute em hermes.js).
 //
 //   GET    /api/agente/resumo?dia=AAAA-MM-DD            resumo do dia (tarefas, compromissos, hábitos, contas, gastos do mês)
-//   GET    /api/agente/dados/:mod?q=&de=&ate=&limite=&id=  lista itens (tasks, notes, events, habits, bills, tx)
+//   GET    /api/agente/dados/:mod?q=&de=&ate=&limite=&id=  lista itens (tasks, notes, events, habits, bills, tx, lembretes)
 //   POST   /api/agente/dados/:mod                       cria um item
 //   PATCH  /api/agente/dados/:mod/:id                   muda campos de um item
 //   DELETE /api/agente/dados/:mod/:id                   apaga um item
 //   POST   /api/agente/dados/habits/:id/marcar          {dia?, valor?, desmarcar?}
 //   POST   /api/agente/dados/bills/:id/pago             {mes?, pago?}
 //   GET    /api/agente/agenda?de=&ate=                  Google Agenda (se conectada)
-//   POST   /api/agente/agenda                           cria evento {titulo, inicio, fim?, dia_inteiro?, descricao?}
+//   POST   /api/agente/agenda                           cria evento {titulo, inicio, fim?, dia_inteiro?, descricao?, local?, agenda?, repete?, aviso?}
+//   *      /api/agente/vr...                            o VR (src/vr.js)
 //   GET    /api/agente/historico                        últimas mudanças feitas pelo Hermes
 //   POST   /api/agente/desfazer/:n                      desfaz uma mudança do histórico
 //
@@ -19,13 +20,17 @@
 import { HttpError } from './http.js';
 import { casDoc, readDoc } from './store.js';
 import { CATS } from './shared/categorias.ts';
+import { vrRoute } from './vr.js';
+import { ocorrencias } from './shared/compromissos.ts';
+import { contasFixas, moraEmBills, mudarPreco, somaMes, venceNoMes } from './shared/contas.ts';
 
 const TZ = 'America/Sao_Paulo';
-const MODS = ['tasks', 'notes', 'events', 'habits', 'bills', 'tx'];
-const NOMES = { tasks: 'tarefa', notes: 'nota', events: 'compromisso', habits: 'hábito', bills: 'conta fixa', tx: 'lançamento' };
+const MODS = ['tasks', 'notes', 'events', 'habits', 'bills', 'tx', 'lembretes'];
+const NOMES = { tasks: 'tarefa', notes: 'nota', events: 'compromisso', habits: 'hábito', bills: 'conta fixa', tx: 'lançamento', lembretes: 'lembrete', vr: 'gasto no VR' };
 const DATA = /^\d{4}-\d{2}-\d{2}$/, MES = /^\d{4}-\d{2}$/, HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ID = /^[A-Za-z0-9_.:-]{1,80}$/;
 const LOG_MAX = 500;
+const NATUREZA = { varia: 'v', eventual: 'e', fora: 'x' };
 
 const str = (v, max) => String(v ?? '').slice(0, max);
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -78,6 +83,12 @@ function aplicar(mod, c, atual, doc) {
     if (!atual || tem('dia')) it.date = data(c.dia, 'dia', true);
     if (!atual || tem('hora')) { const h = str(c.hora, 5); if (h && !HORA.test(h)) throw new HttpError(400, 'bad_request', 'Hora inválida: use HH:MM.'); it.time = h; }
     if (!atual || tem('nota')) it.note = str(c.nota, 4000);
+  } else if (mod === 'lembretes') {
+    if (!atual || tem('titulo')) { it.title = str(c.titulo, 300).trim(); if (!it.title) throw new HttpError(400, 'bad_request', 'Falta o título do lembrete.'); }
+    if (!atual || tem('dia')) it.date = data(c.dia, 'dia') || hoje();
+    if (!atual || tem('hora')) { const h = str(c.hora, 5); if (h && !HORA.test(h)) throw new HttpError(400, 'bad_request', 'Hora inválida: use HH:MM.'); if (h) it.time = h; else delete it.time; }
+    if (!atual) it.criado = Date.now();
+    if (tem('feito')) { if (bool(c.feito)) it.done = Date.now(); else delete it.done; }
   } else if (mod === 'habits') {
     if (!atual || tem('nome')) { it.name = str(c.nome, 120).trim(); if (!it.name) throw new HttpError(400, 'bad_request', 'Falta o nome do hábito.'); }
     if (!atual) { it.log = {}; it.freq = 'd'; it.start = hoje(); }
@@ -87,17 +98,30 @@ function aplicar(mod, c, atual, doc) {
     if (tem('arquivado')) it.arch = bool(c.arquivado);
   } else if (mod === 'bills') {
     if (!atual || tem('nome')) { it.name = str(c.nome, 120).trim(); if (!it.name) throw new HttpError(400, 'bad_request', 'Falta o nome da conta.'); }
-    if (!atual || tem('valor')) it.amount = valor(c.valor);
+    if (!atual) it.amount = valor(c.valor); else if (tem('valor')) Object.assign(it, mudarPreco(it, valor(c.valor), hoje().slice(0, 7), somaMes(hoje().slice(0, 7), -12)));
     if (!atual || tem('dia')) { const d = Number(c.dia); if (!Number.isInteger(d) || d < 1 || d > 31) throw new HttpError(400, 'bad_request', 'Dia de vencimento: 1 a 31.'); it.day = d; }
     if (!atual || tem('categoria')) it.cat = categoria(c.categoria, 'Contas');
     if (!atual) it.paid = {};
+    if (tem('cada')) { if (!['mes', 'ano'].includes(c.cada)) throw new HttpError(400, 'bad_request', 'cada: mes ou ano.'); if (c.cada === 'ano') it.cada = 'ano'; else { delete it.cada; delete it.quando; } }
+    if (tem('quando')) { const q = Number(c.quando); if (!Number.isInteger(q) || q < 1 || q > 12) throw new HttpError(400, 'bad_request', 'quando: o mês da cobrança anual, de 1 a 12.'); it.quando = q; }
+    if (tem('parcelas')) {
+      const n = Number(c.parcelas), de = String(c.primeira || it.desde || hoje().slice(0, 7));
+      if (!Number.isInteger(n) || n < 2 || n > 99 || !MES.test(de)) throw new HttpError(400, 'bad_request', 'parcelas: 2 a 99; primeira: o mês da primeira, AAAA-MM.');
+      it.parcelas = n; it.desde = de; it.ate = somaMes(de, n - 1);
+    }
+    if (tem('cancelada')) { if (bool(c.cancelada)) it.ate = somaMes(hoje().slice(0, 7), -1); else if (it.parcelas) it.ate = somaMes(it.desde, it.parcelas - 1); else delete it.ate; }
   } else if (mod === 'tx') {
-    if (atual && atual.imp && Object.keys(c).some(k => k !== 'categoria')) throw new HttpError(400, 'bad_request', 'Lançamento que veio do banco: só a categoria pode mudar.');
+    if (atual && atual.imp && Object.keys(c).some(k => !['categoria', 'natureza', 'so_este'].includes(k))) throw new HttpError(400, 'bad_request', 'Lançamento que veio do banco: só a categoria e a natureza podem mudar.');
     if (!atual || tem('tipo')) { const t = c.tipo === 'entrada' || c.tipo === 'in' ? 'in' : c.tipo === 'saida' || c.tipo === 'saída' || c.tipo === 'out' ? 'out' : null; if (!t) throw new HttpError(400, 'bad_request', 'Tipo: entrada ou saida.'); it.type = t; }
     if (!atual || tem('descricao')) { it.desc = str(c.descricao, 200).trim(); if (!it.desc) throw new HttpError(400, 'bad_request', 'Falta a descrição.'); }
     if (!atual || tem('valor')) it.amount = valor(c.valor);
     if (!atual || tem('categoria')) { it.cat = categoria(c.categoria, 'Outros'); if (atual) it.man = 1; }
     if (!atual || tem('dia')) it.date = data(c.dia, 'dia', true);
+    if (tem('natureza')) { // vale para os parecidos, a não ser que venha so_este
+      const n = NATUREZA[String(c.natureza).toLowerCase()];
+      if (!n) throw new HttpError(400, 'bad_request', 'natureza: varia (se repete), eventual (foi uma vez) ou fora (não é gasto).');
+      it.nat = n; it.natem = Date.now(); if (bool(c.so_este)) it.natso = 1; else delete it.natso;
+    }
   }
   return it;
 }
@@ -108,9 +132,11 @@ export function mostrar(mod, it, completo = false) {
   if (mod === 'tasks') return { id: it.id, titulo: it.title, prazo: it.due || '', prioridade: it.prio || 2, feita: !!it.done };
   if (mod === 'notes') { const b = String(it.body || ''); return { id: it.id, titulo: it.title || '', texto: completo || b.length <= 600 ? b : b.slice(0, 600) + '…', fixada: !!it.pinned, grupo: it.grp || null, atualizada: it.updated || null }; }
   if (mod === 'events') return { id: it.id, titulo: it.title, dia: it.date, hora: it.time || '', nota: it.note || '' };
+  if (mod === 'lembretes') return { id: it.id, titulo: it.title, dia: it.date, hora: it.time || '', feito: !!it.done };
   if (mod === 'habits') { const dia = hoje(); return { id: it.id, nome: it.name, meta: it.goal || null, unidade: it.unit || '', periodo: it.part || '', arquivado: !!it.arch, hoje: it.log ? it.log[dia] ?? null : null, ultimos7: Array.from({ length: 7 }, (_, i) => somaDias(dia, -i)).filter(d => it.log && it.log[d]).length }; }
-  if (mod === 'bills') return { id: it.id, nome: it.name, valor: it.amount, dia: it.day, categoria: it.cat, pagas: Object.keys(it.paid || {}).filter(k => it.paid[k]).sort().slice(-6) };
-  if (mod === 'tx') return { id: it.id, tipo: it.type === 'in' ? 'entrada' : 'saida', descricao: it.desc, valor: it.amount, categoria: it.cat, dia: it.date, banco: it.bank || null, do_banco: !!it.imp };
+  if (mod === 'bills') return { id: it.id, nome: it.name, valor: it.amount, dia: it.day, categoria: it.cat, pagas: Object.keys(it.paid || {}).filter(k => it.paid[k]).sort().slice(-6),
+    ...(it.cada === 'ano' ? { cada: 'ano', quando: it.quando || null } : {}), ...(it.parcelas ? { parcelas: it.parcelas, primeira: it.desde, ultima: it.ate } : it.ate ? { cancelada: true, ultimo_mes: it.ate } : {}), ...(it.hist ? { precos_antigos: it.hist } : {}) };
+  if (mod === 'tx') return { id: it.id, tipo: it.type === 'in' ? 'entrada' : 'saida', descricao: it.desc, valor: it.amount, categoria: it.cat, dia: it.date, banco: it.bank || null, do_banco: !!it.imp, ...(it.nat ? { natureza: Object.keys(NATUREZA).find(k => NATUREZA[k] === it.nat) || it.nat } : {}) };
   return it;
 }
 
@@ -126,7 +152,7 @@ export function resumoMudanca(row) {
   const parse = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
   const antes = parse(row.antes), depois = parse(row.depois);
   const it = depois || antes || {};
-  const titulo = it.title || it.name || it.desc || '';
+  const titulo = it.title || it.name || it.desc || (row.mod === 'vr' ? 'Ajustes do VR' : '');
   return { n: row.n, em: row.at, modulo: row.mod, tipo: NOMES[row.mod] || row.mod, acao: row.acao, item: row.item_id, titulo: str(titulo, 120), desfeita: !!row.desfeito };
 }
 
@@ -153,7 +179,26 @@ async function mudar(env, mod, fn) {
 async function itens(env, mod) {
   const r = await readDoc(env, mod);
   const doc = r && r.doc && typeof r.doc === 'object' ? r.doc : { items: [] };
-  return { doc, lista: (Array.isArray(doc.items) ? doc.items : []).filter(x => x && !x.ex) };
+  const l = (Array.isArray(doc.items) ? doc.items : []).filter(x => x && !x.ex);
+  return { doc, lista: mod === 'bills' ? contasFixas(l, (await itens(env, 'fixos')).lista) : l };
+}
+
+/** Uma conta fixa mora em bills ou em fixos (shared/contas.ts). fn recebe como ela está e devolve como fica; null apaga. Grava no lugar certo antes de tirar do outro. */
+async function mudarConta(env, id, acao, fn) {
+  const ler = async mod => ((await readDoc(env, mod))?.doc?.items || []).find(x => x && String(x.id) === id) || null;
+  const antes = await ler('fixos') || await ler('bills'); let depois = fn(antes);
+  if (antes === depois || (antes && depois && JSON.stringify(antes) === JSON.stringify(depois))) return null;
+  const tirar = mod => casDoc(env, mod, cur => cur?.items?.some(x => String(x?.id) === id) ? { ...cur, items: cur.items.filter(x => String(x?.id) !== id), at: Date.now() } : null);
+  if (depois) {
+    const casa = moraEmBills(depois) ? 'bills' : 'fixos';
+    await casDoc(env, casa, cur => {
+      const l = Array.isArray(cur?.items) ? cur.items : [], i = l.findIndex(x => String(x?.id) === id);
+      if (i >= 0 && antes && JSON.stringify(l[i]) !== JSON.stringify(antes)) { const de_novo = fn(l[i]); if (de_novo && moraEmBills(de_novo) === moraEmBills(depois)) depois = de_novo; } // o app mexeu nela agora
+      return { ...(cur || {}), items: i < 0 ? [...l, depois] : l.map((x, k) => k === i ? depois : x), at: Date.now() };
+    });
+    await tirar(casa === 'bills' ? 'fixos' : 'bills');
+  } else { await tirar('bills'); await tirar('fixos'); }
+  return { id, acao, antes, depois, n: await registrar(env, 'bills', id, acao, antes, depois) };
 }
 
 function corpoJson(req) {
@@ -166,7 +211,7 @@ function corpoJson(req) {
 
 /* ---------- resumo do dia ---------- */
 async function resumo(env, dia) {
-  const [t, e, h, b, x] = await Promise.all(['tasks', 'events', 'habits', 'bills', 'tx'].map(m => itens(env, m)));
+  const [t, e, h, b, x, l] = await Promise.all(['tasks', 'events', 'habits', 'bills', 'tx', 'lembretes'].map(m => itens(env, m)));
   const semana = somaDias(dia, 7), mes = dia.slice(0, 7);
   const abertas = t.lista.filter(i => !i.done);
   const ativos = h.lista.filter(i => !i.arch);
@@ -182,9 +227,10 @@ async function resumo(env, dia) {
       proximos_7_dias: abertas.filter(i => i.due > dia && i.due <= semana).map(i => mostrar('tasks', i)),
       sem_prazo: abertas.filter(i => !i.due).length,
     },
-    compromissos_do_app: e.lista.filter(i => i.date >= dia && i.date <= semana).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(i => mostrar('events', i)),
+    lembretes: l.lista.filter(i => !i.done && i.date <= semana).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).map(i => mostrar('lembretes', i)),
+    compromissos_do_app: e.lista.flatMap(i => ocorrencias(i, dia, semana)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(i => mostrar('events', i)),
     habitos: ativos.map(i => mostrar('habits', i)),
-    contas_fixas_do_mes: b.lista.map(i => ({ ...mostrar('bills', i), paga_neste_mes: !!(i.paid && i.paid[mes]), vence: `${mes}-${String(Math.min(i.day || 1, 28)).padStart(2, '0')}` })),
+    contas_fixas_do_mes: b.lista.filter(i => venceNoMes(i, mes)).map(i => ({ ...mostrar('bills', i), paga_neste_mes: !!(i.paid && i.paid[mes]), vence: `${mes}-${String(Math.min(i.day || 1, 28)).padStart(2, '0')}` })),
     financas_do_mes: { mes, entradas: soma('in'), saidas: soma('out'), gastos_por_categoria: porCat },
     obs: 'Eventos do Google Agenda: use GET /api/agente/agenda.',
   };
@@ -205,15 +251,16 @@ export async function agenteDados(req, env, url, extras = {}) {
     // Evento do Google não está nos documentos do app: desfazer é apagar lá o que o agente criou. Vale tentar mesmo
     // se já constar como desfeito, porque versões antigas marcavam sem apagar.
     if (row.mod === 'gcal') {
-      if (row.acao !== 'criar' || !extras.gcalTool) throw new HttpError(409, 'conflict', 'Essa mudança não pode ser desfeita por aqui.');
-      try { await extras.gcalTool(env, 'delete_event', { eventId: row.item_id }); }
+      const onde = JSON.parse(row.depois || '{}').agenda; // sem agenda guardada, é de antes de haver várias: a principal
+      if (row.acao !== 'criar' || !(onde ? extras.agendaNova : extras.gcalTool)) throw new HttpError(409, 'conflict', 'Essa mudança não pode ser desfeita por aqui.');
+      try { await (onde ? extras.agendaNova(env, 'apagar', { op: 'desfazer-' + row.n, agenda: onde, id: row.item_id }) : extras.gcalTool(env, 'delete_event', { eventId: row.item_id })); }
       catch (e) { if (row.desfeito) throw new HttpError(409, 'conflict', 'Essa mudança já foi desfeita.'); throw e; }
       await env.DB.prepare('UPDATE agente_log SET desfeito = 1 WHERE n = ?').bind(row.n).run();
       return json({ ok: true, n: row.n });
     }
     if (row.desfeito) throw new HttpError(409, 'conflict', 'Essa mudança já foi desfeita.');
     const antes = row.antes ? JSON.parse(row.antes) : null;
-    const s = await mudar(env, row.mod, doc => {
+    const s = row.mod === 'bills' ? await mudarConta(env, row.item_id, 'desfazer', () => antes) : await mudar(env, row.mod, doc => {
       const i = doc.items.findIndex(x => x && String(x.id) === row.item_id);
       const atual = i >= 0 ? doc.items[i] : null;
       if (antes) { if (i >= 0) doc.items[i] = antes; else doc.items.push(antes); }
@@ -225,22 +272,29 @@ export async function agenteDados(req, env, url, extras = {}) {
     return json({ ok: true, n: s && s.n });
   }
 
+  if (p === '/api/agente/vr' || p.startsWith('/api/agente/vr/')) return vrRoute(req, env, url, { mudar, corpoJson, uid, hoje });
+
   if (p === '/api/agente/agenda') {
-    if (!extras.gcalTool) throw new HttpError(501, 'not_configured', 'Agenda indisponível.');
+    if (!extras.agendaNova) throw new HttpError(501, 'not_configured', 'Agenda indisponível.');
+    const { agendas } = await extras.agendaNova(env, 'agendas'), nome = Object.fromEntries(agendas.map(a => [a.id, a.nome]));
+    const aj = (await itens(env, 'ajustes')).lista.find(x => x.id === 'agenda') || {};
     if (m === 'GET') {
       const de = data(q.get('de'), 'de') || hoje(), ate = data(q.get('ate'), 'ate') || somaDias(de, 7);
-      const j = await extras.gcalTool(env, 'list_events', { startTime: de + 'T00:00:00', endTime: ate + 'T23:59:59' });
-      return json({ eventos: (j.events || []).filter(e => e.status !== 'cancelled').map(e => ({ id: e.id, titulo: e.summary || '', inicio: e.start && (e.start.dateTime || e.start.date), fim: e.end && (e.end.dateTime || e.end.date), local: e.location || '' })) });
+      const j = await extras.agendaNova(env, 'eventos', { de, ate, agendas: agendas.map(a => a.id).filter(id => !aj.ocultas?.[id]) });
+      const iso = (d, h) => h ? `${d}T${h}:00-03:00` : d;
+      return json({ eventos: j.eventos.map(e => ({ id: e.id, titulo: e.titulo, inicio: iso(e.dia, e.hora), fim: iso(e.diaFim, e.fim), local: e.local, agenda: nome[e.agenda] || '', ...(e.repete ? { repete: true } : {}), ...(e.organizo ? {} : { organizador: e.organizador }) })), ...(j.falhas.length ? { agendas_que_falharam: j.falhas.map(f => nome[f.agenda]) } : {}) });
     }
     if (m === 'POST') {
-      const c = await corpoJson(req);
-      const titulo = str(c.titulo, 300).trim();
-      if (!titulo || !c.inicio) throw new HttpError(400, 'bad_request', 'Falta titulo e inicio (AAAA-MM-DDTHH:MM, ou AAAA-MM-DD com dia_inteiro).');
-      const allDay = bool(c.dia_inteiro);
-      const fim = c.fim || (allDay ? somaDias(String(c.inicio).slice(0, 10), 1) : new Date(Date.parse(c.inicio + ':00Z') + 3600e3).toISOString().slice(0, 16));
-      const j = await extras.gcalTool(env, 'create_event', { summary: titulo, description: c.descricao ? str(c.descricao, 8000) : undefined, startTime: String(c.inicio), endTime: String(fim), allDay });
-      const n = await registrar(env, 'gcal', j.id, 'criar', null, { title: titulo, date: String(c.inicio).slice(0, 10) });
-      return json({ ok: true, id: j.id, n }, 201);
+      const c = await corpoJson(req), titulo = str(c.titulo, 300).trim(), ini = String(c.inicio || ''), fim = String(c.fim || ''), inteiro = bool(c.dia_inteiro) || ini.length === 10;
+      if (!titulo || !ini) throw new HttpError(400, 'bad_request', 'Falta titulo e inicio (AAAA-MM-DDTHH:MM, ou AAAA-MM-DD com dia_inteiro).');
+      const alvo = c.agenda ? agendas.find(a => a.escreve && (a.id === c.agenda || a.nome.toLowerCase() === String(c.agenda).trim().toLowerCase())) : agendas.find(a => a.escreve && a.id === aj.padrao) || agendas.find(a => a.principal);
+      if (!alvo) throw new HttpError(400, 'bad_request', 'Agenda não encontrada. Use uma de: ' + agendas.filter(a => a.escreve).map(a => a.nome).join(', ') + '.');
+      const id = 'mv' + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => (b & 31).toString(32)).join(''), dia = ini.slice(0, 10);
+      // no jeito antigo, o fim de um dia inteiro era o dia seguinte; aqui é o último dia, e quem mandar só a data vale como está
+      await extras.agendaNova(env, 'criar', { op: 'rami-' + id, id, agenda: alvo.id, titulo, dia, hora: inteiro ? '' : ini.slice(11, 16), fim: inteiro ? '' : fim.slice(11, 16), diaFim: fim ? (inteiro && fim.length > 10 && fim.slice(0, 10) > dia ? somaDias(fim.slice(0, 10), -1) : fim.slice(0, 10)) : dia,
+        ...(c.descricao ? { nota: str(c.descricao, 8000) } : {}), ...(c.local ? { local: str(c.local, 500) } : {}), ...(c.repete ? { repete: c.repete } : {}), ...(c.aviso != null ? { avisos: (Array.isArray(c.aviso) ? c.aviso : [c.aviso]).map(Number) } : {}) });
+      const n = await registrar(env, 'gcal', id, 'criar', null, { title: titulo, date: dia, agenda: alvo.id });
+      return json({ ok: true, id, agenda: alvo.nome, n }, 201);
     }
   }
 
@@ -259,7 +313,7 @@ export async function agenteDados(req, env, url, extras = {}) {
     let l = lista;
     if (busca) l = l.filter(i => JSON.stringify([i.title, i.name, i.desc, i.body, i.note, i.cat]).toLowerCase().includes(busca));
     if (de || ate) l = l.filter(i => { const d = i.date || i.due || ''; return d && (!de || d >= de) && (!ate || d <= ate); });
-    if (mod === 'tx' || mod === 'events') l = [...l].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    if (mod === 'tx' || mod === 'events' || mod === 'lembretes') l = [...l].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     if (mod === 'notes') l = [...l].sort((a, b) => (b.pinned - a.pinned) || ((b.updated || 0) - (a.updated || 0)));
     const extra = mod === 'notes' ? { grupos: (doc.groups || []).map(g => ({ id: g.id, nome: g.name })) } : mod === 'tx' || mod === 'bills' ? { categorias: CATS } : {};
     return json({ total: l.length, itens: l.slice(0, limite).map(i => mostrar(mod, i)), ...extra });
@@ -268,6 +322,7 @@ export async function agenteDados(req, env, url, extras = {}) {
   if (m === 'POST' && !id) {
     const c = await corpoJson(req);
     let doc0 = null;
+    if (mod === 'bills') { const novo = aplicar(mod, c, null), s = await mudarConta(env, novo.id, 'criar', () => novo); return json({ ok: true, item: mostrar(mod, s.depois), n: s.n }, 201); }
     if (mod === 'notes') doc0 = (await itens(env, 'notes')).doc;
     const s = await mudar(env, mod, doc => {
       const novo = aplicar(mod, c, null, doc0 || doc);
@@ -300,15 +355,13 @@ export async function agenteDados(req, env, url, extras = {}) {
     const mes = c.mes ? String(c.mes) : hoje().slice(0, 7);
     if (!MES.test(mes)) throw new HttpError(400, 'bad_request', 'Mês inválido: use AAAA-MM.');
     const pago = c.pago == null ? true : bool(c.pago);
-    const s = await mudar(env, mod, doc => {
-      const i = doc.items.findIndex(x => x && String(x.id) === id);
-      if (i < 0) throw new HttpError(404, 'not_found', 'Conta não encontrada.');
-      const antes = doc.items[i], it = { ...antes, paid: { ...(antes.paid || {}) } };
+    const s = await mudarConta(env, id, pago ? 'pagar' : 'despagar', antes => {
+      if (!antes) throw new HttpError(404, 'not_found', 'Conta não encontrada.');
+      const it = { ...antes, paid: { ...(antes.paid || {}) } };
       if (pago) it.paid[mes] = true; else delete it.paid[mes];
-      doc.items[i] = it;
-      return { id, acao: pago ? 'pagar' : 'despagar', antes, depois: it };
+      return it;
     });
-    return json({ ok: true, item: mostrar(mod, s.depois), n: s.n });
+    return json({ ok: true, item: mostrar(mod, s ? s.depois : (await itens(env, mod)).lista.find(x => String(x.id) === id)), n: s && s.n });
   }
 
   if (acao) throw new HttpError(404, 'not_found', 'Rota desconhecida.');
@@ -317,7 +370,7 @@ export async function agenteDados(req, env, url, extras = {}) {
     const c = await corpoJson(req);
     let doc0 = null;
     if (mod === 'notes') doc0 = (await itens(env, 'notes')).doc;
-    const s = await mudar(env, mod, doc => {
+    const s = mod === 'bills' ? await mudarConta(env, id, 'editar', antes => { if (!antes) throw new HttpError(404, 'not_found', 'Conta não encontrada.'); return aplicar(mod, c, antes); }) : await mudar(env, mod, doc => {
       const i = doc.items.findIndex(x => x && String(x.id) === id);
       if (i < 0) throw new HttpError(404, 'not_found', `${NOMES[mod]} não encontrado(a).`);
       const antes = doc.items[i], it = aplicar(mod, c, antes, doc0 || doc);
@@ -329,7 +382,7 @@ export async function agenteDados(req, env, url, extras = {}) {
   }
 
   if (m === 'DELETE') {
-    const s = await mudar(env, mod, doc => {
+    const s = mod === 'bills' ? await mudarConta(env, id, 'apagar', antes => { if (!antes) throw new HttpError(404, 'not_found', 'Conta não encontrada.'); return null; }) : await mudar(env, mod, doc => {
       const i = doc.items.findIndex(x => x && String(x.id) === id);
       if (i < 0) throw new HttpError(404, 'not_found', `${NOMES[mod]} não encontrado(a).`);
       if (mod === 'tx' && doc.items[i].imp) throw new HttpError(400, 'bad_request', 'Lançamento que veio do banco não pode ser apagado por aqui: apague pelo app (assim ele não volta na próxima sincronização).');

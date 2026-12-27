@@ -22,6 +22,8 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { HttpError } from './http.js';
 import * as hermes from './hermes.js';
+import { conferirAvisos } from './avisos-app.js';
+import { rondaNotas } from './notas.js';
 import { SQL_MENSAGENS, SQL_PEDIDOS, PRAZO_SAIDA, pedidoDe, textoDoAviso, tituloDoAviso } from './avisos.js';
 
 export const VAPID_SUBJECT = 'https://minha-vida.minha-vida-app.workers.dev';
@@ -272,7 +274,7 @@ export async function pushRoute(req, env, _url, sessHash) {
          created = CASE WHEN push_subs.session_hash = excluded.session_hash THEN push_subs.created ELSE excluded.created END,
          updated = excluded.updated,
          versao = excluded.versao`
-    ).bind(id, sessHash, epEnc, p256Enc, authEnc, sub.expirationTime, now, now, body.versao === 2 ? 2 : 1).run();
+    ).bind(id, sessHash, epEnc, p256Enc, authEnc, sub.expirationTime, now, now, [2, 3].includes(body.versao) ? body.versao : 1).run();
 
     return json({ ok: true });
   }
@@ -304,6 +306,7 @@ async function limparAntigos(db, now) {
      WHERE updated < ?
         OR sub_id NOT IN (SELECT id FROM push_subs)`
   ).bind(now - RETENCAO_ENTREGAS).run();
+  await db.prepare('DELETE FROM avisos_app WHERE em < ?').bind(now - 60 * 864e5).run(); // mais que um ciclo do VR: não avisa de novo
 }
 
 async function claimEntrega(db, runId, subId, now) {
@@ -355,6 +358,7 @@ function retryAfterMs(resp, attempt) {
 
 /** O que vai cifrado para o aparelho. "topic" faz a retirada de um pedido tomar o lugar do pedido que ainda não chegou. */
 async function conteudo(item) {
+  if (item.doapp) return { aviso: { id: item.doapp, titulo: item.titulo, texto: item.texto, abrir: item.abrir } }; // sem "conversa": quem não entende não mostra nada
   if (item.fora) return { fora: item.fora }; // sem "conversa": quem não entende isto não mostra nada
   const titulo = tituloDoAviso(item.titulo);
   if (item.pedido) {
@@ -421,7 +425,16 @@ export async function processarPushPendentes(env, opts = {}) {
        AND substr(o.run_id, 4) NOT IN (SELECT pedido FROM (${SQL_PEDIDOS})) AND ${FALTA}
      LIMIT ?5`, now - 864e5, limite);
 
-  const itens = [...pedidos, ...fora, ...mensagens].slice(0, limite).map(i => ({ ...i, run_id: i.chave, run: i.run_id }));
+  // avisos do próprio app (src/avisos-app.js): só o app novo entende
+  const doApp = await ler(
+    `SELECT 'app_' || a.id AS chave, a.id AS doapp, a.titulo, a.texto, a.abrir, ${APARELHO}
+     FROM avisos_app a
+     INNER JOIN push_subs p ON p.versao >= 3 AND p.created <= a.em
+     ${PARA}
+     LEFT JOIN push_deliveries d ON d.run_id = 'app_' || a.id AND d.sub_id = p.id
+     WHERE a.ate > ?1 AND ${FALTA} ORDER BY a.em LIMIT ?4`, limite);
+
+  const itens = [...pedidos, ...fora, ...doApp, ...mensagens].slice(0, limite).map(i => ({ ...i, run_id: i.chave, run: i.run_id }));
   if (!itens.length) return res;
 
   const vapid = {
@@ -464,7 +477,7 @@ export async function processarPushPendentes(env, opts = {}) {
         {
           data: await conteudo(item),
           // urgência alta: com a normal, o Android em repouso segura o aviso até a próxima janela de manutenção
-          options: { ttl: item.noticia || item.pedido || item.fora ? PUSH_TTL_NOTICIA : PUSH_TTL, urgency: 'high', ...(item.pedido || item.fora ? { topic: (await sha256Hex(item.pedido || item.fora)).slice(0, 32) } : {}) },
+          options: { ttl: item.noticia || item.pedido || item.fora || item.doapp ? PUSH_TTL_NOTICIA : PUSH_TTL, urgency: 'high', ...(item.pedido || item.fora ? { topic: (await sha256Hex(item.pedido || item.fora)).slice(0, 32) } : {}) },
         },
         {
           endpoint: epSeguro,
@@ -538,6 +551,8 @@ export async function cronEstela(env, opts = {}) {
     }
   }
   if (hermes.hermesConfigured(env)) try { await hermes.tocarFila(env); } catch (e) { console.error('trabalhos (fila)', e && (e.code || e.name) || 'erro'); }
+  await conferirAvisos(env, opts.now);
+  await rondaNotas(env, opts.now).catch(e => console.error('notas (ronda)', e && (e.code || e.name) || 'erro'));
   const push = await processarPushPendentes(env, opts);
   return { acompanhadas, ...push };
 }

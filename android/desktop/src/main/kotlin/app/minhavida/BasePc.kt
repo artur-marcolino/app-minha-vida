@@ -16,13 +16,15 @@ object BuildConfig {
     val SERVIDOR: String = teste ?: "https://minha-vida.minha-vida-app.workers.dev"
     val VERSION_NAME: String = System.getProperty("mv.versao") ?: "1.0.0"
     /** MV_NOVO=1 (ou --novo na linha de comando) abre o app novo ao lado do de sempre, com os dados em outra pasta, até o Artur aprovar a troca. */
-    val NOVO = (System.getProperty("mv.novo") ?: System.getenv("MV_NOVO")) == "1"
+    val AO_LADO = (System.getProperty("mv.novo") ?: System.getenv("MV_NOVO")) == "1"
+    /** As telas novas. MV_TROCA=1 (gradlew -Pmv.troca=1): elas no lugar das de sempre, com o nome, a pasta de dados, o login e a atualização do programa atual. */
+    val NOVO = AO_LADO || (System.getProperty("mv.troca") ?: System.getenv("MV_TROCA")) == "1"
     /** Sempre vazio aqui, até no app novo: o login do computador volta por uma porta, e o servidor recusa porta e nome de app juntos. */
     const val APP = ""
     val VERSION_CODE: Int = System.getProperty("mv.codigo")?.toIntOrNull() ?: 1
 }
 
-private fun pasta(cache: Boolean) = Privado.pasta(Sistema.pasta(cache, BuildConfig.TESTE, novo = BuildConfig.NOVO))
+private fun pasta(cache: Boolean) = Privado.pasta(Sistema.pasta(cache, BuildConfig.TESTE, novo = BuildConfig.AO_LADO))
 
 class App : Context(pasta(false), pasta(true)) { val mv: Mv by lazy { Mv(this) } }
 class MainActivity

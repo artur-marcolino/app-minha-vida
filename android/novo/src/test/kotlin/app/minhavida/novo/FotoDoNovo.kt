@@ -37,7 +37,8 @@ abstract class FotoDoNovo(private val escuro: Boolean) {
         anda(50); antes(); anda(quadros)
         tela.onRoot().captureRoboImage("src/test/fotos/$nome-${if (escuro) "escuro" else "claro"}.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f)))
     }
-    fun anda(n: Int) = repeat(n) { tela.mainClock.advanceTimeByFrame(); shadowOf(android.os.Looper.getMainLooper()).idle(); if (it % 10 == 0) Thread.sleep(15) }
+    /** O aviso de "um estado mudou" é um só para o processo e pode ficar preso no teste de antes: sem mandá-lo à mão, às vezes a tela desta foto não reagia. */
+    fun anda(n: Int) = repeat(n) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); tela.mainClock.advanceTimeByFrame(); shadowOf(android.os.Looper.getMainLooper()).idle(); if (it % 10 == 0) Thread.sleep(15) }
 
     companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "escuro={0}") fun temas() = listOf(arrayOf<Any>(false), arrayOf<Any>(true)) }
 }

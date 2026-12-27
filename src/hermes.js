@@ -50,6 +50,7 @@ import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehN
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
+import { notasAgente } from './notas.js';
 import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apagarOrfaos, listarArquivos } from './arquivos.js';
 
 // Contexto mandado ao Hermes em toda mensagem que vem do app.
@@ -464,6 +465,8 @@ export async function agenteRoute(req, env, url, extras = {}) {
     if (ra) return ra;
     throw new HttpError(404, 'not_found', 'Rota desconhecida.');
   }
+  const nota = await notasAgente(req, env, url);
+  if (nota) return nota;
   if (url.pathname === '/api/agente/orquestra' && req.method === 'POST') return json(await receberOrquestra(req, env));
   if (url.pathname === '/api/agente/uso' && req.method === 'POST') {
     if (Number(req.headers.get('content-length')) > 32 * 1024) throw new HttpError(413, 'too_large', 'Grande demais.');
@@ -1151,6 +1154,32 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, voz, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
   return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
+
+/**
+ * Uma pergunta solta à Rami, fora de qualquer conversa (src/notas.js): sessão só dela, com o modelo que ele escolheu para a conversa, apagada no fim.
+ * Devolve { run, sessao }. ver = { estado: pensando | pronta | falhou, texto, motivo }; largar apaga a sessão (e para, se ainda pensa).
+ */
+export async function perguntarRami(env, { instructions, input, chave }) {
+  await limiteOk(env);
+  const cat = await lerCatalogo(env), pref = await lerPref(env, cat), mc = modeloChat(pref.rami.modelo, cat);
+  const sessao = (await hjson(env, '/api/sessions', { method: 'POST', body: '{}' }))?.session?.id;
+  if (!sessao || !ID_CONVERSA.test(sessao)) throw new HttpError(502, 'hermes_error', 'O Hermes não respondeu direito.');
+  const r = await hjson(env, '/v1/runs', { method: 'POST', headers: { 'idempotency-key': chave }, body: JSON.stringify({ input, session_id: sessao, instructions, ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } }) });
+  if (!ID_RUN.test(String(r?.run_id))) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou o pedido.');
+  return { run: r.run_id, sessao };
+}
+perguntarRami.ver = async (env, { run }) => {
+  const r = await hfetch(env, '/v1/runs/' + run, {}, 8000), s = await r.json().catch(() => ({}));
+  if (r.status === 404) return { estado: 'falhou', motivo: 'O computador reiniciou no meio. Peça de novo.' };
+  if (!r.ok || /^(running|queued|started)$/.test(s.status)) return { estado: 'pensando' };
+  if (s.status === 'completed') return { estado: 'pronta', texto: String(s.output || '') };
+  if (s.status === 'waiting_for_approval') await hfetch(env, '/v1/runs/' + run + '/stop', { method: 'POST', body: '{}' }).catch(() => null); // aqui não há cartão para ele responder
+  return { estado: 'falhou', motivo: 'A Rami não conseguiu montar a mudança.' };
+};
+perguntarRami.largar = async (env, { run, sessao }, parar) => {
+  if (parar && run) await hfetch(env, '/v1/runs/' + run + '/stop', { method: 'POST', body: '{}' }).catch(() => null);
+  if (sessao) await hfetch(env, '/api/sessions/' + sessao, { method: 'DELETE' }).catch(() => null);
+};
 
 // O que a Rami disse no perfil antigo, antes da unificação, não está na sessão de agora. Não muda mais: lê uma vez por conversa.
 const antigos = new Map();

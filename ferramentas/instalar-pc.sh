@@ -7,7 +7,8 @@ export JAVA_HOME="$HOME/Android/jdk" ANDROID_HOME="$HOME/Android/Sdk"
 if [ "${1:-}" = --remover ]; then rm -rf "$FIM"; rm -f "$MENU"; echo "removido (os dados ficaram)"; exit 0; fi
 cd "$RAIZ/android"
 mkdir -p "$HOME/Android/filas"; exec 9>"$HOME/Android/filas/compilar"; flock 9
-./gradlew -q :nucleo:test :desktop:createDistributable 9>&-
+# MV_QUE=troca: as telas novas no lugar das de sempre, com os mesmos dados e a mesma conta. A volta é rodar isto da pasta do código antigo
+./gradlew -q :nucleo:test :desktop:createDistributable $([ "${MV_QUE:-}" != troca ] || echo -Pmv.troca=1) 9>&-
 flock -u 9
 novo=desktop/build/compose/binaries/main/app/minha-vida; [ -x "$novo/bin/minha-vida" ] || { echo "o programa não foi gerado"; exit 1; }
 mkdir -p "$(dirname "$FIM")" "$(dirname "$MENU")"

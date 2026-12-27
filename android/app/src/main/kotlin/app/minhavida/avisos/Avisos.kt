@@ -33,7 +33,9 @@ import org.unifiedpush.android.connector.data.PushMessage
  * aqui chega pelo Google Play Services, sem Firebase e sem ninguém no caminho conseguir ler.
  */
 object Avisos {
-    private const val CANAL_RAMI = "rami"; private const val CANAL_PEDIDOS = "trabalhos"
+    private const val CANAL_RAMI = "rami"; private const val CANAL_PEDIDOS = "trabalhos"; private const val CANAL_APP = "app"
+    /** Só o app novo mostra lembrete, compromisso e VR: é a versão 3 do registro, e o servidor não manda isso a quem se registra na 2. */
+    private val DO_APP = BuildConfig.AVISOS >= 3
     private const val PRAZO = 9000L; private const val ESPERA = 3000 // o Android dá 10 s a quem responde a um botão com o app fechado: a espera pelo desbloqueio sai do mesmo prazo
     private val CONVERSA = Regex("^[A-Za-z0-9_-]{6,80}$")
 
@@ -41,9 +43,10 @@ object Avisos {
     val DE_FABRICA = BuildConfig.APP.isEmpty()
     fun permitido(c: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun canais(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
+    fun canais(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOfNotNull(
         NotificationChannel(CANAL_RAMI, "Respostas da Rami", NotificationManager.IMPORTANCE_HIGH),
-        NotificationChannel(CANAL_PEDIDOS, "Pedidos de aprovação", NotificationManager.IMPORTANCE_HIGH)))
+        NotificationChannel(CANAL_PEDIDOS, "Pedidos de aprovação", NotificationManager.IMPORTANCE_HIGH),
+        if (DO_APP) NotificationChannel(CANAL_APP, "Lembretes, agenda e VR", NotificationManager.IMPORTANCE_HIGH) else null))
 
     /** Chamado ao abrir o app: refaz o registro (o endereço pode mudar) se os avisos estão ligados. */
     suspend fun registrar(app: App): String? {
@@ -67,21 +70,28 @@ object Avisos {
     fun mostrar(app: App, corpo: String) {
         val o = runCatching { lerJson(corpo).obj() }.getOrNull() ?: return
         o.txt("fora").takeIf { it.isNotEmpty() }?.let { limparPedido(app, it); return } // respondido em outro aparelho, ou vencido
+        o["aviso"].obj()?.let { a -> if (DO_APP) AvisoDoApp.de(a)?.let { doApp(app, it) }; return }
         val conversa = o.txt("conversa").takeIf { CONVERSA.matches(it) } ?: return
         app.mv.chegouResposta(conversa)
         // com a conversa na tela o pedido chega sem som, mas chega: ele pode sair do app sem responder
         if (o["pedido"].obj() != null) { PedidoNoAviso.de(o)?.let { if (!Pedidos.respondido(it.id)) pedido(app, it, corpo, quieto = app.mv.naTela == "conversa:$conversa") }; return }
         if (app.mv.naTela == "conversa:$conversa" || !permitido(app)) return // já está vendo
         val texto = PedidoNoAviso.limpar(o.txt("texto"), 700).ifEmpty { "Resposta pronta. Toque para abrir." }
-        por(app, "conv-$conversa", base(app, CANAL_RAMI, "conv-$conversa", conversa).setContentTitle(PedidoNoAviso.limpar(o.txt("titulo").replace('\n', ' '), 60).ifEmpty { "Rami" })
+        por(app, "conv-$conversa", base(app, CANAL_RAMI, "conv-$conversa", "RAMI|conversa:$conversa").setContentTitle(PedidoNoAviso.limpar(o.txt("titulo").replace('\n', ' '), 60).ifEmpty { "Rami" })
             .setContentText(texto.replace('\n', ' ')).setStyle(NotificationCompat.BigTextStyle().bigText(texto)).setCategory(NotificationCompat.CATEGORY_MESSAGE))
     }
 
-    private fun base(app: App, canal: String, marca: String, conversa: String): NotificationCompat.Builder {
-        val abrir = PendingIntent.getActivity(app, marca.hashCode(), Intent(app, MainActivity::class.java).setAction(marca).putExtra("destino", "RAMI|conversa:$conversa").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    /** Um mesmo id troca o anterior: a hora do lembrete mudou, ou o ritmo do VR foi refeito. */
+    private fun doApp(app: App, a: AvisoDoApp) {
+        if (!permitido(app)) return
+        por(app, "app-${a.id}", base(app, CANAL_APP, "app-${a.id}", a.destino).setContentTitle(a.titulo).setContentText(a.texto.replace('\n', ' ')).setStyle(NotificationCompat.BigTextStyle().bigText(a.texto)).setCategory(NotificationCompat.CATEGORY_REMINDER))
+    }
+
+    private fun base(app: App, canal: String, marca: String, destino: String): NotificationCompat.Builder {
+        val abrir = PendingIntent.getActivity(app, marca.hashCode(), Intent(app, MainActivity::class.java).setAction(marca).putExtra("destino", destino).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(app, canal).setSmallIcon(R.drawable.ic_selo).setColor(app.getColor(R.color.rosa)).setContentIntent(abrir).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
             // com a tela bloqueada e o conteúdo escondido nas configurações do Android, só isto aparece
-            .setPublicVersion(NotificationCompat.Builder(app, canal).setSmallIcon(R.drawable.ic_selo).setColor(app.getColor(R.color.rosa)).setContentTitle("Rami").setContentText(if (canal == CANAL_PEDIDOS) "Precisa do seu OK." else "Mensagem nova.").build())
+            .setPublicVersion(NotificationCompat.Builder(app, canal).setSmallIcon(R.drawable.ic_selo).setColor(app.getColor(R.color.rosa)).setContentTitle(if (canal == CANAL_APP) "Minha Vida" else "Rami").setContentText(when (canal) { CANAL_PEDIDOS -> "Precisa do seu OK."; CANAL_APP -> "Aviso novo."; else -> "Mensagem nova." }).build())
     }
     private fun por(app: App, marca: String, n: NotificationCompat.Builder) = app.getSystemService(NotificationManager::class.java).notify(marca, 1, n.build())
 
@@ -89,7 +99,7 @@ object Avisos {
     private fun pedido(app: App, p: PedidoNoAviso, corpo: String, recado: String = "", botoes: Boolean = true, quieto: Boolean = false, some: Long = 0) {
         if (!permitido(app)) return
         val marca = "ok-${p.id}"; val texto = listOf(recado, p.tudo).filter { it.isNotEmpty() }.joinToString("\n")
-        val n = base(app, CANAL_PEDIDOS, marca, p.conversa).setContentTitle(p.nome).setContentText(recado.ifEmpty { p.resumo }).setStyle(NotificationCompat.BigTextStyle().bigText(texto)).setSilent(quieto)
+        val n = base(app, CANAL_PEDIDOS, marca, "RAMI|conversa:${p.conversa}").setContentTitle(p.nome).setContentText(recado.ifEmpty { p.resumo }).setStyle(NotificationCompat.BigTextStyle().bigText(texto)).setSilent(quieto)
             // aberto, fica até ser respondido: o Android junta os avisos do app num grupo, e tocar no grupo limparia este junto
             .setOngoing(botoes).setAutoCancel(!botoes).setGroup(if (botoes) marca else null)
         if (some > 0) n.setTimeoutAfter(some)
@@ -146,7 +156,7 @@ class Recebedor : PushService() {
         val k = endpoint.pubKeySet ?: return
         app.mv.escopo.launch {
             try {
-                app.mv.http.api("PUT", "/api/hermes/push", objeto("endpoint" to endpoint.url, "keys" to objeto("p256dh" to k.pubKey, "auth" to k.auth), "versao" to 2))
+                app.mv.http.api("PUT", "/api/hermes/push", objeto("endpoint" to endpoint.url, "keys" to objeto("p256dh" to k.pubKey, "auth" to k.auth), "versao" to BuildConfig.AVISOS))
                 app.mv.prefs.edit { putString("avisos.endereco", endpoint.url) }
             } catch (e: Exception) { Log.w("Avisos", "registro não chegou ao servidor: ${e.message}") } // tenta de novo na próxima abertura
         }

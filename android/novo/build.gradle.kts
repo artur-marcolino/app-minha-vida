@@ -8,20 +8,26 @@ plugins {
 }
 val assinatura = Properties().apply { rootProject.file("assinatura.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
+// -Pmv.troca=1: a troca aprovada. O app novo sai com o identificador, o login e o nome do atual e um código maior, e entra por cima da 1.7.0 pelo botão dos Ajustes: conta, dados e o que faltava enviar ficam (docs/nativo/PUBLICAR-NOVO.md).
+val troca = providers.gradleProperty("mv.troca").orNull == "1"
+val quem = if (troca) "app.minhavida" else "app.minhavida.novo"
+
 android {
     namespace = "app.minhavida"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "app.minhavida.novo"
+        applicationId = quem
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "2.0.0-teste.1"
+        versionCode = if (troca) providers.gradleProperty("mv.codigo").getOrElse("11").toInt() else 2 // cada um na sua contagem: 11 vem depois da 1.7.0 (10); o de teste sobe a cada arquivo que vai para o celular
+        versionName = if (troca) providers.gradleProperty("mv.versao").getOrElse("2.0.0") else "2.0.0-teste.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         buildConfigField("boolean", "TESTE", "false")
-        buildConfigField("String", "APP", "\"novo\"") // quem é, para a volta do login e a atualização; o app atual é ""
-        manifestPlaceholders["servidorLocal"] = "false"; manifestPlaceholders["esquema"] = "app.minhavida.novo"; manifestPlaceholders["nome"] = "Vida teste" // curto: "Minha Vida Novo" aparecia cortado, igual ao do atual
+        buildConfigField("String", "APP", if (troca) "\"\"" else "\"novo\"") // quem é, para a volta do login e a atualização; o app atual é ""
+        buildConfigField("String", "ESQUEMA", "\"$quem\"") // a volta do login
+        buildConfigField("int", "AVISOS", "3") // mostra lembrete, compromisso e VR
+        manifestPlaceholders["servidorLocal"] = "false"; manifestPlaceholders["esquema"] = quem; manifestPlaceholders["nome"] = if (troca) "Minha Vida" else "Vida teste" // curto: "Minha Vida Novo" aparecia cortado, igual ao do atual
     }
     signingConfigs {
         if (!assinatura.isEmpty) create("dono") {
