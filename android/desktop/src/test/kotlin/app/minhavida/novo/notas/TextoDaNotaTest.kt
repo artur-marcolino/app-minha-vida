@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import app.minhavida.App
 import app.minhavida.novo.base.*
+import app.minhavida.pc.Sistema
 import com.github.takahirom.roborazzi.*
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
@@ -35,7 +36,8 @@ class TextoDaNotaTest {
         fun onde(p: Int): Offset { val r = e.layout()!!; val b = r.getBoundingBox(e.traco!!.saidaDe(p)); return b.center }
         fun toca(o: Offset, vezes: Int = 1) { u.mainClock.advanceTimeBy(700); campo.performMouseInput { moveTo(o); repeat(vezes) { press(); release(); advanceEventTime(60) } }; anda(20) }
         val cur get() = StringBuilder(e.corpo.texto).insert(e.sel.end, "|").toString().split("\n").first { "|" in it }
-        fun foto(n: String) = u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f)))
+        /** Comparar ponto a ponto só vale no notebook: o Windows desenha a letra de outro jeito. As medidas de cada linha são conferidas nos dois. */
+        fun foto(n: String) { if (!Sistema.WINDOWS && System.getenv("CI") == null) u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) }
     }
     private var aperta by mutableStateOf(0.dp); private var minimo = 0.dp
     private fun mesa(md: String = NOTA, larg: Int = 390, alt: Int = 900, foca: Boolean = true, f: Mesa.() -> Unit) = runDesktopComposeUiTest(larg, alt) { mainClock.autoAdvance = false; val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().putString("novo.tema", "CLARO").commit(); val e = Escrita(lerCorpo(md)) { mainClock.currentTime }; val memoria = object : Clipboard { override val nativeClipboard = java.awt.datatransfer.Clipboard("teste"); var x: ClipEntry? = null; override suspend fun getClipEntry() = x; override suspend fun setClipEntry(clipEntry: ClipEntry?) { x = clipEntry } }

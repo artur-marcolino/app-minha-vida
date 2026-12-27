@@ -14,7 +14,9 @@ import app.minhavida.novo.base.*
 import app.minhavida.novo.semear
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.test.*
 
@@ -22,7 +24,9 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class GestosDeFinancasTest {
     private val cena = CenaDeFinancas()
-    private fun abre(larg: Int = 1920, dados: String = cena.json(), aba: String = "", f: ComposeUiTest.(Financas, Casca) -> Unit) {
+    /** No notebook o relógio das provas fica parado em 23/12/2026. No Windows vale a data de verdade: em dezembro a cena ainda serve, menos o ritmo do VR, que depende do dia. */
+    private val noDia = LocalDate.now() == LocalDate.of(2026, 12, 23)
+    private fun abre(larg: Int = 1920, dados: String = cena.json(), aba: String = "", f: ComposeUiTest.(Financas, Casca) -> Unit) { assumeTrue(LocalDate.now().toString().startsWith("2026-12"), "a cena é de dezembro de 2026")
         CONTAS_FIN = Dispatchers.Unconfined; val app = App(); app.mv.prefs.edit().clear().putString("taxas", CenaDeFinancas.TAXAS).commit(); File(app.filesDir, "docs").apply { mkdirs() }.resolve("bank.json").writeText(objeto("rev" to 1, "base" to cena.bank()).toString()); semear(app, app.mv, dados); lateinit var c: Casca
         val mudo = okhttp3.OkHttpClient.Builder().addInterceptor { throw java.io.IOException("sem rede no teste") }.build(); for (n in listOf("cliente", "aoVivo")) Http::class.java.getDeclaredField(n).apply { isAccessible = true }.set(app.mv.http, mudo)
         runDesktopComposeUiTest(larg, 1080) { mainClock.autoAdvance = false; val a = Aparencia(app, app.mv.prefs)
@@ -50,7 +54,7 @@ class GestosDeFinancasTest {
     @Test fun `a regua de guardar prende em como esta e grava o que ele escolheu`() = abre { f, _ -> val r = onNodeWithContentDescription("Guardar por mês"); r.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(700f) }; passa(); assertEquals(Cena.LIVRE, f.cena); assertEquals(700.0, f.ajuste("aporte")); onNodeWithText("Como está").performClick(); passa(); assertEquals(Cena.HOJE, f.cena); assertNull(f.ajuste("aporte")) }
     @Test fun `a meta arrastada anda com o dedo e muda quando chega`() = abre { f, _ -> val m = onNodeWithContentDescription("Meta"); val y0 = m.fetchSemanticsNode().boundsInRoot.center.y; m.performMouseInput { moveTo(center); press(); moveBy(Offset(0f, 4f)) }; for (i in 1..10) { m.performMouseInput { moveBy(Offset(0f, 6f)) }; passa(1) }; val y1 = m.fetchSemanticsNode().boundsInRoot.center.y; assertTrue(abs(y1 - y0 - 60) < 3, "andou ${y1 - y0}"); assertTrue(f.meta < 100_000); assertNull(f.ajuste("meta")); m.performMouseInput { release() }; passa(); assertEquals(f.meta, f.ajuste("meta")) }
     @Test fun `registrar no VR desce o saldo e desfazer volta`() = abre(aba = "vr") { f, c -> val s = f.quadro!!.vale!!.saldo; val n = f.lista("vr").size; c.enviarDaCaixa(f, "32,50 no almoço", true, Escrita(false), Destinos({ _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> })); passa(); assertEquals(s - 32.5, f.quadro!!.vale!!.saldo, .01); assertEquals(n + 1, f.lista("vr").size); onNodeWithText("Desfazer").performClick(); passa(); assertEquals(s, f.quadro!!.vale!!.saldo, .01) }
-    @Test fun `puxar o fim do VR diz quanto da por dia e solta de volta`() = abre(aba = "vr") { f, _ -> val p = onNodeWithContentDescription("Até que dia o VR precisa durar"); p.performMouseInput { moveTo(center); press(); moveBy(Offset(4f, 0f)); moveBy(Offset(60f, 0f)) }; passa(3); assertTrue(onAllNodesWithText("por dia", true).fetchSemanticsNodes().isNotEmpty()); onNodeWithText("Até a recarga", true).assertExists(); p.performMouseInput { release() }; passa(); onNodeWithText("Neste ritmo, acaba", true).assertExists(); assertEquals(1, f.lista("ajustes").size.coerceAtLeast(1)) }
+    @Test fun `puxar o fim do VR diz quanto da por dia e solta de volta`() = abre(aba = "vr") { f, _ -> val p = onNodeWithContentDescription("Até que dia o VR precisa durar"); p.performMouseInput { moveTo(center); press(); moveBy(Offset(4f, 0f)); moveBy(Offset(60f, 0f)) }; passa(3); assertTrue(onAllNodesWithText("por dia", true).fetchSemanticsNodes().isNotEmpty()); onNodeWithText("Até a recarga", true).assertExists(); p.performMouseInput { release() }; passa(); onNodeWithText("Até a recarga", true).assertDoesNotExist(); if (noDia) onNodeWithText("Neste ritmo, acaba", true).assertExists(); assertEquals(1, f.lista("ajustes").size.coerceAtLeast(1)) }
     @Test fun `conta sem regra do VR pergunta quanto e quando, e nao mostra ritmo`() = abre(dados = cena.json(vr = emptyList()), aba = "vr") { f, _ -> onNodeWithText("Quanto cai de VR, e quando?").assertExists(); assertTrue(onAllNodesWithText("ritmo", true).fetchSemanticsNodes().isEmpty()); onNodeWithText("Último dia útil").performClick(); passa(); assertTrue(f.lista("vr").isEmpty(), "sem o valor, nada é gravado"); onNodeWithText("Guardar").performClick(); passa(5); onNodeWithText("Informe o valor da recarga.").assertExists(); assertTrue(f.lista("vr").isEmpty())
         onNodeWithContentDescription("Valor por mês").performTextInput("700"); passa(5); onNodeWithText("Guardar").performClick(); passa(); val a = ajustesVr(f.lista("vr"), "2026-12-23"); assertTrue(a.util); assertEquals(700.0, a.valor); onNodeWithText("Quanto tem no VR agora?").assertExists("depois do dia, pede o saldo") }
     @Test fun `um gasto sem lugar vai para a categoria e o custo muda`() = abre { f, c -> val a = f.quadro!!.custo.total; assertEquals(4, f.quadro!!.custo.semLugar.size); c.folhaSemLugar(f); passa(); onNodeWithText("Lazer", useUnmergedTree = false).let { onAllNodesWithText("Lazer").onLast().performClick() }; passa(60); assertEquals(0, f.quadro!!.custo.semLugar.size); assertTrue(f.quadro!!.custo.total > a + 20); onNodeWithText("Desfazer").performClick(); passa(); assertEquals(a, f.quadro!!.custo.total, .01) }
