@@ -49,6 +49,9 @@ Write-Host '== abrir o novo pelo atalho (servidor de verdade, sem entrar)'
 Remove-Item Env:MV_TESTE; Start-Process $atalho; Confere 'abre pelo atalho, com o próprio nome' ([bool](Espera { Janela } 60)); Start-Sleep 6; if (Janela) { Arrumar }; Foto 'novo-pelo-atalho'; Fechar; $env:MV_TESTE = $BASE
 $semTeste = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-novo'; Confere 'com os dados numa pasta só dele' (Test-Path $semTeste)
 
+Write-Host '== do zero, várias vezes: a janela abre e fica'
+foreach ($vez in 1..4) { Remove-Item $DADOS -Recurse -Force -ErrorAction SilentlyContinue; Abrir; Fechar }; Remove-Item $DADOS -Recurse -Force -ErrorAction SilentlyContinue
+
 Write-Host '== entrar'
 Entrar 'novo'; Foto 'novo-dentro'
 
