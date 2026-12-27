@@ -54,6 +54,19 @@ microfone → app (dados/Ditado.kt, regras em nucleo/Ditado.kt) → POST /api/di
 - Provar: `ferramentas/voz/preparar.sh` (uma vez; vozes sintéticas em `~/Android/voz`) e `MV_ANDROID=voz MV_DITADO=8798 ferramentas/bancada.sh usar python3 ferramentas/roteiros/voz.py`. `MV_SO=gasto` mede o processador do notebook, `MV_SO=pontas` o acerto do reconhecedor do aparelho. Medidas em `~/Android/filas/voz-medidas.jsonl`.
 - Tempo de cada passo no app de teste: `adb logcat -s Voz:I`.
 
+## Memória do notebook (agentes)
+Em 26/12/2026 o notebook ficou sem memória e travou 20 minutos. Regra dele: demorar mais, tudo bem; travar, nunca.
+
+- **Fila** (servidor, `src/una.js`): até 3 agentes, e nenhum começa com menos de 4 GB disponíveis. Agente retomado (`corrigir` em parado, falhou ou pronto) entra na mesma fila; o texto fica em `hermes_trabalhos.retomar` até ser entregue. Correção em quem está rodando chega na hora. Quem espera começa sozinho (a cada consulta e a cada minuto).
+- **Caixa** (`servidor/memoria`, passo à parte: `servidor/memoria/instalar.sh`): `agentes.slice` com 10 GB, e complementos do systemd que fazem `hermes-fg-*`, `hermes-worker-*`, `run-*`, a VM e a madrugada nascerem nela. Não precisa reiniciar o Hermes.
+- **Vigia** (`servidor/memoria/vigia.py`, serviço `minha-vida-memoria`, confere a cada segundo): puxa para a caixa o que escapa (Chrome de agente, `execute_code`, servidores MCP, serviço avulso), fecha navegador esquecido e age na memória baixa: abaixo de 1500 MB manda para o disco a memória parada da caixa; abaixo de 900 congela o agente que mais pesa, um por vez; solta quando há 1500 de volta (já contando o que ele vai trazer do disco); abaixo de 350, com tudo pausado, encerra o maior.
+- **Complemento do Hermes** (`hermes/minha-vida-memoria`): comando congelado com prazo passa para segundo plano, em vez de ser encerrado pelo prazo.
+- Aviso: `POST /api/agente/memoria`, uma mensagem por episódio na conversa do agente pausado. É ela que vira a notificação.
+- Ver: `journalctl --user -u minha-vida-memoria`, `systemd-cgls --user -u agentes.slice`, `systemctl --user show agentes.slice -p MemoryCurrent,MemoryMax`.
+- Tirar a caixa e o vigia: `systemctl --user disable --now minha-vida-memoria`, remover `50-caixa.conf` das pastas `*.scope.d` e `*.service.d` e `agentes.slice` em `~/.config/systemd/user`, `systemctl --user daemon-reload` e `hermes plugins disable minha-vida-memoria`.
+- Provas: `python3 -I tools/test/memoria_vigia_test.py` (processos de verdade, fatia própria de 1 GB) e, com o Python do Hermes, `tools/test/memoria_plugin_test.py`. Rode a segunda depois de atualizar o Hermes: ela usa o código dele.
+- Limites conhecidos: `execute_code` e `browser_exec` têm prazo e não passam para segundo plano; por isso só são pausados se passarem de 1 GB. Script que mede tempo pelo relógio pode reclamar de demora ao voltar de uma pausa.
+
 ## Uma Rami só (RAMI_UNA)
 
 - `servidor/rami.sh ligar`: Rami única com agentes. Põe o plugin `minha-vida-permissao` no Hermes, escreve `RAMI_UNA` e `MV_FICHA` no `ambiente.env` e reinicia o servidor do app (o Hermes não reinicia).
