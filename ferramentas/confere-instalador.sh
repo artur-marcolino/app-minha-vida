@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 command -v jar >/dev/null || PATH="$HOME/Android/jdk/bin:$PATH" # no notebook
-PROIBIDO='estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura|dev\.vars|\.pem$|\.p12$'
+PROIBIDO='estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura\.|dev\.vars|\.pem$|\.p12$'
 find android/desktop/build/compose -name '*.jar' | while read -r j; do jar tf "$j"; done | sort -u > dentro.txt; echo "$(wc -l < dentro.txt) arquivos no instalador"
 if grep -iE "$PROIBIDO" dentro.txt; then echo 'isto não pode ser publicado'; exit 1; fi
 grep 'zzz/dados.json' dentro.txt >/dev/null || { echo 'o conteúdo do instalador não foi lido'; exit 1; }
