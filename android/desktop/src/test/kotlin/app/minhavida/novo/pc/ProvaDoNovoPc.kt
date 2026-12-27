@@ -24,7 +24,7 @@ import kotlin.test.fail
 abstract class ProvaDoNovoPc {
     init { System.setProperty("kotlinx.coroutines.test.default_timeout", "4m") }
     protected val sv = ServidorDeConversas.also { it.servidor; it.convs.clear(); it.agentes.clear(); it.fora = false; it.corpos.clear() }
-    protected val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); it.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit() }
+    protected val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); Sessao(it).token = "teste" } // pela Sessao: no Windows ela é cifrada, e em texto puro o app se acharia fora da conta e limparia as conversas no meio da prova
     protected val cs get() = Conversas.de(app)
     // Conversas é uma por processo: a resposta aberta numa prova não pode seguir na outra
     init { Conversas.Companion::class.java.let { }; Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null) }

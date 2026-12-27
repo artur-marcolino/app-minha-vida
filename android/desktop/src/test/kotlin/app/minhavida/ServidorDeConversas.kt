@@ -15,7 +15,7 @@ object ServidorDeConversas {
     class Conv(val id: String, @Volatile var titulo: String, @Volatile var em: Long) {
         val mensagens = CopyOnWriteArrayList<JsonObject>(); val recebidas = CopyOnWriteArrayList<String>(); val arquivos = CopyOnWriteArrayList<JsonObject>(); val orientacoes = CopyOnWriteArrayList<String>(); @Volatile var interno = false
         /** Execução da Rami aberta: os eventos que ainda não saíram. */
-        @Volatile var run: String? = null; val eventos = LinkedBlockingQueue<String>(); @Volatile var modo = "smart"
+        @Volatile var run: String? = null; val eventos = LinkedBlockingDeque<String>(); /** A última ligação aberta para ouvir esta conversa. */ @Volatile var ouvinte: Any? = null; @Volatile var modo = "smart"
     }
     class Ag(val id: String, val pai: String, val titulo: String, @Volatile var estado: String, @Volatile var pede: Boolean = false)
     val convs = ConcurrentHashMap<String, Conv>(); val agentes = CopyOnWriteArrayList<Ag>(); val pedidos = CopyOnWriteArrayList<String>(); private var n = 0
@@ -78,7 +78,8 @@ object ServidorDeConversas {
     }
     private fun aoVivo(e: HttpExchange, run: String) {
         val c = convs.values.firstOrNull { it.run == run }; e.responseHeaders.add("content-type", "text/event-stream"); e.sendResponseHeaders(200, 0)
-        runCatching { e.responseBody.use { s -> while (c != null) { val x = c.eventos.poll(200, TimeUnit.MILLISECONDS) ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
+        val eu = Any(); c?.ouvinte = eu // o app religou: a ligação antiga não pode engolir o que é da nova
+        runCatching { e.responseBody.use { s -> while (c != null) { val y = c.eventos.poll(200, TimeUnit.MILLISECONDS); if (c.ouvinte !== eu) { y?.let(c.eventos::addFirst); break }; val x = y ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
     }
     val servidor: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
