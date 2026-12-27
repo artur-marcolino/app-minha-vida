@@ -167,23 +167,23 @@ const naLista = async (c, id = 'conversa1') => { const x = (await c.dono('GET', 
 
 test('conversa com agente trabalhando, na fila ou esperando o OK aparece ativa na lista, sem parecer que a Rami responde, e some no fim', async () => {
   const c = cena(); assert.deepEqual(await naLista(c), [false, null, false]);
-  const l = []; for (const t of ['A', 'B', 'C', 'D', 'E']) l.push((await c.criar(t, t === 'D' ? 'conversa2' : 'conversa1')).trabalho);
-  assert.deepEqual(await naLista(c), [false, { rodando: 3, fila: 1 }, false]);
+  const l = []; for (const t of ['A', 'B', 'D', 'C', 'E']) l.push((await c.criar(t, t === 'D' ? 'conversa2' : 'conversa1')).trabalho);
+  assert.deepEqual(await naLista(c), [false, { rodando: 2, fila: 2 }, false]);
   assert.deepEqual(await naLista(c, 'conversa2'), [false, { rodando: 1, fila: 0 }, false]);
   // a conversa aberta pergunta por outra rota: a mesma resposta
-  const dentro = await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes'); assert.deepEqual([dentro.execucoes, dentro.agentes], [[], { rodando: 3, fila: 1 }]);
+  const dentro = await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes'); assert.deepEqual([dentro.execucoes, dentro.agentes], [[], { rodando: 2, fila: 2 }]);
   // um deles espera o OK: precisa do dono, e só a conversa dele
   c.pedirOk(c.linha(l[0]).run_id); assert.deepEqual([(await naLista(c))[2], (await naLista(c, 'conversa2'))[2]], [true, false]);
   await c.dono('POST', `/api/hermes/execucoes/${c.linha(l[0]).run_id}/aprovacao`, { request_id: 'p1', escolha: 'once' }); assert.equal((await naLista(c))[2], false);
   // em YOLO o servidor aprova sozinho: não chama o dono
-  await c.dono('PUT', '/api/hermes/conversas/conversa2/modo', { modo: 'yolo', confirmarYolo: true }); c.pedirOk(c.linha(l[3]).run_id); assert.equal((await naLista(c, 'conversa2'))[2], false);
+  await c.dono('PUT', '/api/hermes/conversas/conversa2/modo', { modo: 'yolo', confirmarYolo: true }); c.pedirOk(c.linha(l[2]).run_id); assert.equal((await naLista(c, 'conversa2'))[2], false);
   // escrever continua livre: a mensagem começa na hora, sem fila
   const m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' }); assert.notEqual(m.status, 'queued'); assert.equal((await naLista(c))[0], true);
   Object.assign(c.runs.get(m.run_id), { status: 'completed', output: 'oi' });
   // terminou, falhou, parou: cada um sai da conta só de olhar a lista, sem esperar a ronda; no último, a conversa deixa de aparecer ativa
-  Object.assign(c.runs.get(c.linha(l[0]).run_id), { status: 'completed', output: 'ok' }); assert.deepEqual((await naLista(c))[1], { rodando: 3, fila: 0 });
+  Object.assign(c.runs.get(c.linha(l[0]).run_id), { status: 'completed', output: 'ok' }); assert.deepEqual((await naLista(c))[1], { rodando: 2, fila: 1 });
   Object.assign(c.runs.get(c.linha(l[1]).run_id), { status: 'failed', error: 'x' }); assert.deepEqual((await naLista(c))[1], { rodando: 2, fila: 0 });
-  await c.dono('POST', `/api/hermes/agentes/${l[2]}/parar`, {}); await c.dono('POST', `/api/hermes/agentes/${l[4]}/parar`, {});
+  await c.dono('POST', `/api/hermes/agentes/${l[3]}/parar`, {}); await c.dono('POST', `/api/hermes/agentes/${l[4]}/parar`, {});
   for (const r of c.runs.values()) if (r.session_id === 'conversa1') Object.assign(r, { status: 'completed', output: 'contei' }); // a Rami já deu as notícias
   assert.deepEqual(await naLista(c), [false, null, false]);
 });
@@ -386,12 +386,80 @@ test('subagente aberto segura o agente mesmo depois de horas de trabalho; só de
   assert.deepEqual([d.trab().estado, d.execucoes().length], ['rodando', 2]);
 });
 
-test('até quatro agentes ao mesmo tempo; correção em quem está na fila entra no pedido', async () => {
+test('até três agentes ao mesmo tempo; correção em quem está na fila entra no pedido', async () => {
   const c = cena(), l = [];
-  for (const t of ['A', 'B', 'C', 'D', 'E']) l.push((await c.criar(t)).trabalho);
-  assert.deepEqual(l.map(id => c.linha(id).estado), ['rodando', 'rodando', 'rodando', 'rodando', 'fila']);
-  await c.rami('POST', `/api/agente/trabalhos/${l[4]}/corrigir`, { texto: 'só o resumo' });
-  assert.match(c.linha(l[4]).pedido, /faça E\n\nCorreção: só o resumo/);
+  for (const t of ['A', 'B', 'C', 'D']) l.push(await c.criar(t));
+  assert.deepEqual(l.map(x => c.linha(x.trabalho).estado), ['rodando', 'rodando', 'rodando', 'fila']); assert.match(l[3].estado, /na fila.*3 agentes/);
+  await c.rami('POST', `/api/agente/trabalhos/${l[3].trabalho}/corrigir`, { texto: 'só o resumo' });
+  assert.match(c.linha(l[3].trabalho).pedido, /faça D\n\nCorreção: só o resumo/);
+});
+
+/** Põe agentes para trabalhar e devolve os ids. */
+const varios = async (c, ...nomes) => { const l = []; for (const n of nomes) l.push((await c.criar(n)).trabalho); return l; };
+const corrigir = (c, id, texto) => c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, { texto });
+const doAgente = (c, id) => [...c.runs.values()].filter(r => r.session_id === id).map(r => r.corpo.input);
+
+test('agente retomado com as três vagas ocupadas espera na fila e começa sozinho, uma vez só, com a correção e na mesma sessão', async () => {
+  for (const como of ['parado', 'falhou', 'pronto']) {
+    const c = cena(), [velho] = await varios(c, 'Velho');
+    if (como === 'parado') await c.rami('POST', `/api/agente/trabalhos/${velho}/parar`, {});
+    else { Object.assign(c.runs.get(c.linha(velho).run_id), como === 'pronto' ? { status: 'completed', output: 'feito' } : { status: 'failed', error: 'caiu' }); await tocarFila(c.env); }
+    assert.equal(c.linha(velho).estado, como);
+    const [a] = await varios(c, 'A', 'B', 'C');
+    const r = await corrigir(c, velho, 'continue de onde parou');
+    assert.deepEqual([r.ok, c.linha(velho).estado, doAgente(c, velho).length], [true, 'fila', 1], como); assert.match(r.como, /na fila/);
+    await tocarFila(c.env); await c.dono('GET', '/api/hermes/agentes'); assert.equal(c.linha(velho).estado, 'fila');
+    // segunda correção ainda na fila: as duas chegam
+    await corrigir(c, velho, 'e sem fotos');
+    await c.rami('POST', `/api/agente/trabalhos/${a}/parar`, {});
+    await Promise.all([tocarFila(c.env), tocarFila(c.env), c.dono('GET', '/api/hermes/agentes')]);
+    assert.equal(c.linha(velho).estado, 'rodando'); assert.deepEqual(doAgente(c, velho), ['faça Velho', 'continue de onde parou\n\ne sem fotos'], como);
+    assert.equal(c.linha(velho).retomar, null); assert.equal(c.linha(velho).pedido, 'faça Velho');
+  }
+});
+
+test('agente parado na fila, antes de receber o texto, não perde nada ao ser retomado', async () => {
+  const c = cena(), [velho] = await varios(c, 'Velho'); await c.rami('POST', `/api/agente/trabalhos/${velho}/parar`, {});
+  const [a, b, , novo] = await varios(c, 'A', 'B', 'C', 'Novo');
+  await corrigir(c, velho, 'primeira'); await c.rami('POST', `/api/agente/trabalhos/${velho}/parar`, {}); await c.rami('POST', `/api/agente/trabalhos/${novo}/parar`, {});
+  assert.deepEqual([c.linha(velho).estado, c.linha(novo).estado], ['parado', 'parado']);
+  await corrigir(c, velho, 'segunda'); await corrigir(c, novo, 'pode ir');
+  await c.rami('POST', `/api/agente/trabalhos/${a}/parar`, {}); await c.rami('POST', `/api/agente/trabalhos/${b}/parar`, {}); await tocarFila(c.env);
+  assert.deepEqual(doAgente(c, velho), ['faça Velho', 'primeira\n\nsegunda']);
+  assert.deepEqual(doAgente(c, novo).map(x => x.replace(/^[\s\S]*(faça Novo)/, '$1')), ['faça Novo\n\nCorreção: pode ir']); // nunca tinha começado: vai o pedido inteiro
+});
+
+test('com menos de 4 GB livres ninguém começa, novo ou retomado; quem já roda recebe a correção na hora; a memória volta e a fila anda', async () => {
+  let livre = 8000; const c = cena({ memoriaLivre: () => livre }), [a, b] = await varios(c, 'A', 'B');
+  await c.rami('POST', `/api/agente/trabalhos/${b}/parar`, {});
+  livre = 4095;
+  const novo = await c.criar('Novo'); assert.equal(c.linha(novo.trabalho).estado, 'fila'); assert.match(novo.estado, /pouca memória/);
+  const r = await corrigir(c, b, 'continue'); assert.equal(c.linha(b).estado, 'fila'); assert.match(r.como, /pouca memória/);
+  assert.equal((await corrigir(c, a, 'use azul')).como, 'ele recebeu no meio do trabalho'); assert.deepEqual(c.runs.get(c.linha(a).run_id).meio, ['use azul']);
+  await acompanharEstela(c.env); await tocarFila(c.env); assert.deepEqual([c.linha(novo.trabalho).estado, c.linha(b).estado], ['fila', 'fila']);
+  livre = NaN; await tocarFila(c.env); assert.equal(c.linha(b).estado, 'fila'); // não deu para medir: espera
+  livre = 4096; await tocarFila(c.env); assert.deepEqual([c.linha(novo.trabalho).estado, c.linha(b).estado], ['rodando', 'rodando']);
+});
+
+test('Hermes recusa na hora de começar: ao retomar, o agente que nunca leu o pedido recebe o pedido inteiro', async () => {
+  let fora = true; const c = cena(), certo = c.env.HERMES.fetch;
+  c.env.HERMES.fetch = async (u, o) => (fora && new URL(u).pathname === '/v1/runs' ? new Response('{}', { status: 503 }) : certo(u, o));
+  const { trabalho: id } = await c.criar('A'); assert.equal(c.linha(id).estado, 'falhou');
+  fora = false; await corrigir(c, id, 'tente de novo'); assert.equal(c.linha(id).estado, 'rodando');
+  assert.match(doAgente(c, id)[0], /faça A\n\nCorreção: tente de novo/);
+});
+
+test('aviso de memória: uma mensagem por episódio, na conversa do agente pausado, com o nome dele', async () => {
+  const c = cena(), a = await c.criar('Gráfico', 'conversa2');
+  const pausou = (episodio, sessoes) => c.rami('POST', '/api/agente/memoria', { episodio, sessoes });
+  await pausou('e1', [a.trabalho]); await pausou('e1', [a.trabalho]);
+  const recados = () => c.DB.raw.prepare('SELECT conv_id, tipo, texto FROM hermes_recados ORDER BY em, id').all().map(x => ({ ...x }));
+  assert.equal(recados().length, 1); assert.deepEqual([recados()[0].conv_id, recados()[0].tipo], ['conversa2', 'fim']); assert.match(recados()[0].texto, /pouca memória.*"Gráfico".*sozinho/s);
+  assert.equal((await c.dono('GET', '/api/hermes/avisos?desde=0')).mensagens.length, 1); // é por aqui, e pelo push, que o celular avisa
+  const b = await c.criar('Notas, telas', 'conversa2'); await pausou('e3', [a.trabalho, b.trabalho]); assert.match(recados()[1].texto, /os agentes "Gráfico" e "Notas, telas"/); c.DB.raw.exec("DELETE FROM hermes_recados WHERE id = 'mem_e3'");
+  await pausou('e2', ['sessao_que_nao_existe']); assert.equal(recados().length, 2); // sem agente do app: vai para a conversa mais recente
+  assert.equal(c.DB.raw.prepare("SELECT COUNT(*) AS n FROM hermes_recados WHERE conv_id LIKE 'api_agente%'").get().n, 0);
+  await assert.rejects(pausou('../x', []), /inválido/);
 });
 
 test('peças: pedido do plugin legível, ficha sem a abertura antiga e cartão a partir do terminal', () => {

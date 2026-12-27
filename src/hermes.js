@@ -42,7 +42,7 @@ import { HttpError } from './http.js';
 import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, textoDoPedido, guardarRecado, noticiasAbertas, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
 export { noticiasAbertas };
-import { umaRami, MAX_AGENTES, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
+import { umaRami, MAX_AGENTES, cabeAgente, porqueNaFila, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
@@ -486,11 +486,13 @@ export async function agenteRoute(req, env, url, extras = {}) {
     await guardarTrabalho(env, id, pai.id, t);
     await tocarFila(env);
     const eu = await env.DB.prepare('SELECT estado FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
-    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? 'na fila (não há vaga agora)' : 'em andamento' }, 201);
+    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? porqueNaFila(env) : 'em andamento' }, 201);
   }
   if (umaRami(env)) {
     // O plugin do Hermes pergunta antes de cada ação. Sessão que não é do app: null, e o Hermes segue as regras dele.
     if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)) });
+    // O vigia da memória (servidor/memoria) pausou agentes: uma mensagem por episódio, que vira a notificação do celular.
+    if (url.pathname === '/api/agente/memoria' && req.method === 'POST') return json(await avisarPausa(env, await corpo(req)));
     if (url.pathname === '/api/agente/trabalhos' && req.method === 'GET') return json({ agentes: await listarAgentes(env, str(url.searchParams.get('conversa'), 80)) });
     const a = url.pathname.match(/^\/api\/agente\/trabalhos\/([^/]+)(?:\/(corrigir|parar))?$/);
     if (a) return json(await acaoNoAgente(env, a[1], a[2], req));
@@ -1185,6 +1187,7 @@ async function enviarParaRami(env, o) {
 
 export const tocarFila = env => tocarTrabalhos(env, {
   max: umaRami(env) ? MAX_AGENTES : undefined,
+  cabe: () => cabeAgente(env),
   estado: async run => {
     const r = await hfetch(env, '/v1/runs/' + run, {}, 8000);
     if (r.status === 404) return { fim: true, status: 'expired', erro: umaRami(env) ? 'O computador reiniciou no meio deste trabalho. O que ele já fez está guardado; peça para continuar.' : 'O Hermes foi reiniciado no meio deste trabalho.' };
@@ -1197,7 +1200,7 @@ export const tocarFila = env => tocarTrabalhos(env, {
     return { fim: true, status: st, saida: typeof s.output === 'string' ? semMarcadorTitulo(s.output) : '', erro: typeof s.error === 'string' ? s.error : '' };
   },
   continuar: conv => continuarDelegacao(env, conv),
-  comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
+  comecar: async t => (await iniciarExecucao(env, { convId: t.conv_id, input: t.retomar || t.pedido, extra: INSTRUCAO_TRABALHO, simples: t.nivel === 'simples', arquivosEm: t.pai })).run_id,
   avisar: async t => {
     if (!ramiLigada(env) && !umaRami(env)) return null;
     if (!await env.DB.prepare('SELECT 1 AS n FROM hermes_conv WHERE id = ?').bind(t.pai).first()) return null; // conversa apagada
@@ -1302,10 +1305,11 @@ async function pararAgente(env, t) {
   }
   await tocarFila(env);
 }
-// Na fila: junta ao pedido. Rodando: chega no meio, sem interromper. Acabou, falhou ou foi parado: continua na mesma conversa do agente.
+// Na fila: junta ao que ele vai receber. Rodando: chega no meio, sem interromper. Acabou, falhou ou foi parado: continua na mesma conversa do agente,
+// mas passa pela fila como os outros (vaga e memória).
 async function corrigirAgente(env, t, texto) {
   if (t.estado === 'fila') {
-    const r = await env.DB.prepare("UPDATE hermes_trabalhos SET pedido = pedido || ? WHERE conv_id = ? AND estado = 'fila'").bind('\n\nCorreção: ' + texto, t.conv_id).run();
+    const r = await env.DB.prepare("UPDATE hermes_trabalhos SET pedido = CASE WHEN retomar IS NULL THEN pedido || ?1 ELSE pedido END, retomar = retomar || ?2 WHERE conv_id = ?3 AND estado = 'fila'").bind('\n\nCorreção: ' + texto, '\n\n' + texto, t.conv_id).run();
     if (r.meta.changes) return { ok: true, como: 'juntei ao pedido, ele ainda não começou' };
   }
   if (t.estado === 'rodando' && t.run_id) {
@@ -1316,16 +1320,14 @@ async function corrigirAgente(env, t, texto) {
     if (t.estado === 'rodando') throw new HttpError(409, 'agente_ocupado', 'O agente está entre duas etapas. Tente de novo em instantes.');
   }
   await limiteOk(env);
-  const vez = await env.DB.prepare("UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?, fim = NULL, resultado = NULL, aviso = NULL, run_id = NULL WHERE conv_id = ? AND estado IN ('pronto', 'falhou', 'parado')").bind(Date.now(), t.conv_id).run();
+  // Nunca começou (inicio vazio): o texto entra no pedido, que ele ainda não leu. Os outros já têm a conversa: vai só o texto novo.
+  const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'fila', fim = NULL, aviso = NULL, run_id = NULL,
+    pedido = CASE WHEN inicio IS NULL THEN pedido || ?1 ELSE pedido END, retomar = CASE WHEN inicio IS NULL THEN NULL ELSE COALESCE(retomar || ?2, ?3) END,
+    inicio = CASE WHEN inicio IS NULL THEN NULL ELSE ?4 END WHERE conv_id = ?5 AND estado IN ('pronto', 'falhou', 'parado')`).bind('\n\nCorreção: ' + texto, '\n\n' + texto, texto, Date.now(), t.conv_id).run();
   if (!vez.meta.changes) throw new HttpError(409, 'agente_ocupado', 'O agente mudou de estado agora. Tente de novo.');
-  try {
-    const run = await iniciarExecucao(env, { convId: t.conv_id, input: texto, arquivosEm: t.pai });
-    await env.DB.prepare('UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ?').bind(run.run_id, t.conv_id).run();
-  } catch (e) {
-    await env.DB.prepare('UPDATE hermes_trabalhos SET estado = ?, fim = ?, resultado = ? WHERE conv_id = ?').bind(t.estado, t.fim, t.resultado, t.conv_id).run();
-    throw e;
-  }
-  return { ok: true, como: 'ele voltou a trabalhar com a correção' };
+  await tocarFila(env); const eu = await umAgente(env, t.conv_id);
+  if (eu.estado === 'falhou') throw new HttpError(502, 'hermes_error', eu.resultado || 'O Hermes não aceitou o trabalho.');
+  return { ok: true, como: eu.estado === 'fila' ? 'ele está ' + porqueNaFila(env) : 'ele voltou a trabalhar com a correção' };
 }
 /** A cada ronda: guarda a etapa de quem está rodando, mesmo sem nenhuma tela aberta. */
 export async function registrarAgentes(env) {

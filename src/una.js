@@ -8,10 +8,16 @@
 // Modo   = hermes_conv.modo da conversa. O agente não guarda modo: vale sempre o da conversa dele, na hora.
 //          Quem faz valer dentro do Hermes é o plugin hermes/minha-vida-permissao, que pergunta em /api/agente/permissao.
 // Sem RAMI_UNA o servidor funciona como antes (Rami e Hermes separados): é o caminho de volta.
-import { quandoAgora } from './rami.js';
+import { quandoAgora, guardarRecado } from './rami.js';
+import { HttpError } from './http.js';
 
 export const umaRami = env => !!env && String(env.RAMI_UNA || '') === '1';
-export const MAX_AGENTES = 4;
+// Quem protege o notebook é a memória (a caixa dos agentes, em servidor/memoria); a contagem é o segundo freio. Vale para agente novo e retomado.
+export const MAX_AGENTES = 3;
+export const MEMORIA_MINIMA = 4096; // MB disponíveis para um agente começar
+/** Cabe mais um agente? Fora do notebook ninguém mede (memoriaLivre não existe) e vale só a contagem. Não deu para medir: espera. */
+export const cabeAgente = env => typeof env.memoriaLivre !== 'function' || env.memoriaLivre() >= MEMORIA_MINIMA;
+export const porqueNaFila = env => `na fila porque ${cabeAgente(env) ? `já há ${MAX_AGENTES} agentes trabalhando` : 'o notebook está com pouca memória livre'}; começa sozinho quando der`;
 export const MODELO_AGENTE = 'claude-opus-5-6';
 export const ESFORCO_AGENTE = 'high';
 const str = (v, n) => String(v ?? '').slice(0, n);
@@ -81,6 +87,22 @@ export async function mudarModo(env, conv, modo) {
     env.DB.prepare('UPDATE hermes_conv SET modo = ? WHERE id = ?').bind(modo, conv),
     env.DB.prepare('UPDATE hermes_runs SET modo = ?1 WHERE fim IS NULL AND (conv_id = ?2 OR conv_id IN (SELECT conv_id FROM hermes_trabalhos WHERE pai = ?2))').bind(modo, conv),
   ]);
+}
+
+/**
+ * O vigia do notebook pausou agentes por falta de memória. Uma mensagem por episódio, na conversa de quem foi pausado (ou na mais recente):
+ * é ela que vira a notificação do celular. O vigia repete o pedido até conseguir; o mesmo episódio não entra duas vezes.
+ */
+export async function avisarPausa(env, { episodio, sessoes }) {
+  if (!/^[\w-]{1,40}$/.test(String(episodio || ''))) throw new HttpError(400, 'bad_request', 'Episódio inválido.');
+  const ids = (Array.isArray(sessoes) ? sessoes : []).slice(0, 10).map(s => str(s, 80)), vagas = ids.map(() => '?').join() || "''";
+  const { results: ag } = await env.DB.prepare(`SELECT titulo, pai FROM hermes_trabalhos WHERE conv_id IN (${vagas}) ORDER BY criado`).bind(...ids).all();
+  const conv = ag[0]?.pai || (await env.DB.prepare(`SELECT id FROM hermes_conv WHERE id NOT IN (SELECT conv_id FROM hermes_trabalhos) ORDER BY id IN (${vagas}) DESC, updated DESC LIMIT 1`).bind(...ids).first())?.id;
+  if (!conv) return { ok: true, avisou: false };
+  const nomes = ag.map(t => `"${t.titulo}"`), ultimo = nomes.pop();
+  const quem = nomes.length ? `os agentes ${nomes.join(', ')} e ${ultimo}` : ultimo ? `o agente ${ultimo}` : 'o trabalho pesado que estava rodando';
+  await guardarRecado(env, { id: 'mem_' + episodio, conv, tipo: 'fim', texto: `O notebook ficou com pouca memória e eu pausei ${quem} para ele não travar. Nada se perdeu: tudo continua sozinho assim que a memória voltar. Para ir mais rápido, feche no notebook os programas que você não está usando.` });
+  return { ok: true, avisou: true };
 }
 
 /** O portão do plugin chega com um nome técnico no lugar do comando; o comando de verdade vem na descrição. */

@@ -184,7 +184,7 @@ export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
  * cron ao mesmo tempo: cada passagem de estado é um UPDATE com condição, e só quem conseguiu mudar segue adiante.
  * @param {any} env
  * @param {{max?:number, estado:(run:string)=>Promise<any>, continuar:(conv:string)=>Promise<{abertas:string[],run_id:string|null,nascendo?:boolean,falhou?:boolean}>,
- *   comecar:(t:any)=>Promise<string>, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
+ *   comecar:(t:any)=>Promise<string>, cabe?:()=>boolean, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
  */
 export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
   const { results } = await env.DB.prepare("SELECT t.*, r.fim AS parou FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.estado = 'rodando' ORDER BY t.inicio LIMIT 10").all();
@@ -214,16 +214,19 @@ export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
 async function andarFila(env, acoes, agora) {
   const max = acoes.max || MAX_RODANDO;
   for (let i = 0; i < max; i++) {
-    const t = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'fila' ORDER BY criado LIMIT 1").first();
-    if (!t) return;
-    const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1 WHERE conv_id = ?2 AND estado = 'fila'
+    // retomado: inicio guarda quando ele entrou na fila
+    let t = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'fila' ORDER BY COALESCE(inicio, criado) LIMIT 1").first();
+    if (!t || (acoes.cabe && !acoes.cabe())) return;
+    const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1, resultado = NULL WHERE conv_id = ?2 AND estado = 'fila'
       AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max}`).bind(agora, t.conv_id).run();
     if (!vez.meta.changes) return;
+    t = await env.DB.prepare('SELECT * FROM hermes_trabalhos WHERE conv_id = ?').bind(t.conv_id).first(); // uma correção pode ter entrado depois da leitura
     try {
       const run = await acoes.comecar(t);
-      await env.DB.prepare('UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ?').bind(run, t.conv_id).run();
+      await env.DB.prepare('UPDATE hermes_trabalhos SET run_id = ?, retomar = NULL WHERE conv_id = ?').bind(run, t.conv_id).run();
     } catch (e) {
       await fechar(env, acoes, t, 'falhou', String(e && e.message || 'O Hermes não aceitou o trabalho.'), agora);
+      if (t.retomar == null) await env.DB.prepare("UPDATE hermes_trabalhos SET inicio = NULL WHERE conv_id = ? AND estado = 'falhou'").bind(t.conv_id).run(); // o Hermes não chegou a receber o pedido: ao retomar, ele vai inteiro
     }
   }
 }

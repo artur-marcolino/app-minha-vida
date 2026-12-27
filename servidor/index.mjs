@@ -47,6 +47,8 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
     DITADO: (caminho, o) => fetch(`http://127.0.0.1:${Number(segredos.MV_DITADO) || 8798}${caminho}`, o) }; // o reconhecedor de voz (servidor/ditado)
   // A ficha do dono (hub/ficha_rami.py monta a partir das skills perfil-*): lida na hora, para valer sem reiniciar.
   if (segredos.MV_FICHA) env.lerFicha = () => { try { return readFileSync(segredos.MV_FICHA, 'utf8'); } catch { return ''; } };
+  // Memória disponível no notebook, em MB: agente nenhum começa quando ela está baixa (src/una.js).
+  env.memoriaLivre ??= () => { try { return Math.floor(Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)[1]) / 1024); } catch { return NaN; } };
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles
