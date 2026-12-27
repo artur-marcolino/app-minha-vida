@@ -14,8 +14,8 @@ function Endereco($q) { $x = Get-Item "HKCU:\Software\Classes\$q\shell\open\comm
 function Cena { node "$PSScriptRoot\novo-cena.mjs" $BASE @args | Write-Host; Confere 'dados de exemplo no servidor' ($LASTEXITCODE -eq 0); [void](Invoke-RestMethod "$BASE/teste/agenda?v=1" -Method Post); Tecla '^r'; Start-Sleep 4 }
 function Tem($modulo, [scriptblock]$qual) { [bool](Espera { (Docs).docs.$modulo.items | Where-Object $qual } 20) }
 function Instalar($msi, $nome) { $i = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$Fotos\instalar-$nome.log`"" -Wait -PassThru; Confere "o instalador ($nome) termina sem erro" ($i.ExitCode -eq 0) "código $($i.ExitCode)" }
-function Entrar($nome) {
-  Abrir; Foto "$nome-entrar"; Clicar 683 409; $entrou = Espera { (Test-Path $sessaoNova) -and (Select-String -Quiet '^t=dpapi' $sessaoNova) } 45; Start-Sleep 3; Foto "$nome-depois-do-navegador"
+function Entrar($fase) {
+  Abrir; Foto "$fase-entrar"; Clicar 683 409; $entrou = Espera { (Test-Path $sessaoNova) -and (Select-String -Quiet '^t=dpapi' $sessaoNova) } 45; Start-Sleep 3; Foto "$fase-depois-do-navegador"
   Confere 'login: navegador abre, volta e o novo entra, com a sessão cifrada' ([bool]$entrou); Confere 'e a janela vem para a frente' (NaFrente); Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
   if (-not $entrou) { Arrumar; Clicar 683 520; Start-Sleep 4 }; Arrumar
 }
