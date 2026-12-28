@@ -1,0 +1,44 @@
+// Controle · chaves do Avançado que o app pode mudar, além das dos ajustes com nome simples (catalogo.js). Fora daqui, o app só mostra.
+// Gerado por ferramentas/controle/gerar-chaves.py e conferido à mão. Não há valor do dono aqui, só nomes.
+import { AJUSTES, DO_AJUSTE } from './catalogo.js';
+export const AVANCADAS = new Set(`
+agent.agent_cache.max_evictions_per_pass agent.agent_cache.max_size agent.agent_cache.protect_recent agent.api_max_retries agent.auto_recovery_cycles agent.bot_mode_protocol agent.build_wait_timeout agent.clarify_timeout
+agent.codex_request_compression agent.cron_drain_timeout agent.daybreak agent.empty_response_guard.enabled agent.fast_auto_seconds agent.gateway_auto_continue_freshness agent.gateway_notify_interval
+agent.gateway_startup_restore_drain_timeout agent.gateway_startup_warmup_timeout agent.gateway_timeout agent.gateway_timeout_warning agent.gateway_turn_lease_timeout agent.local_stream_stale_timeout agent.max_verify_nudges
+agent.offline_wait_minutes agent.parallel_tool_call_guidance agent.reasoning_echo agent.reconnect_attention_after agent.restart_after_turn_timeout agent.restart_drain_timeout agent.sanitizer_heal_escalation_threshold
+agent.session_stall_timeout agent.stall_guards agent.stream_drain_timeout agent.stream_max_lifetime agent.task_completion_guidance agent.turn_liveness.poll_s agent.turn_liveness.timeout_s agent.verify_guidance agent.verify_on_stop
+auxiliary.background_review.enabled auxiliary.background_review.timeout auxiliary.compression.timeout auxiliary.curator.timeout auxiliary.free_only auxiliary.goal_judge.timeout auxiliary.group_router.timeout
+auxiliary.kanban_decomposer.timeout auxiliary.mcp.timeout auxiliary.memory_query_rewrite.timeout auxiliary.moa_aggregator.timeout auxiliary.moa_reference.timeout auxiliary.monitor.timeout auxiliary.title_generation.enabled
+auxiliary.title_generation.timeout auxiliary.transient_retries auxiliary.triage_specifier.timeout auxiliary.tts_audio_tags.timeout auxiliary.vision.timeout auxiliary.voice_chat.timeout browser.dialog_timeout_s
+browser.inactivity_timeout checkpoints.enabled checkpoints.max_snapshots checkpoints.max_total_size_mb checkpoints.min_interval_hours compression.abort_on_summary_failure compression.checkpoint_required
+compression.codex_gpt55_autoraise compression.codex_gpt55_autoraise_notice compression.context_hard_ceiling_seconds compression.context_timeout_seconds compression.context_total_ceiling_seconds compression.enabled
+compression.hygiene_failure_cooldown_seconds compression.hygiene_hard_message_limit compression.hygiene_max_turn_hold_seconds compression.hygiene_timeout_seconds compression.hygiene_total_ceiling_seconds
+compression.idle_compact_after_seconds compression.in_place compression.max_attempts compression.micro_compact compression.micro_compact_every_n_turns compression.prepare_ahead compression.progress_notices
+compression.protect_first_n compression.protect_last_n compression.target_ratio compression.threshold context.engine context.memory_trim.cooldown_seconds context.memory_trim.enabled context.memory_trim.info_log_min_delta_mb
+context.memory_trim.log_every_n curator.backup.enabled curator.backup.keep curator.consolidate curator.enabled curator.interval_hours curator.min_idle_hours curator.stale_after_days delegation.child_timeout_seconds
+delegation.independent_completions delegation.inherit_mcp_toolsets delegation.max_concurrent_children delegation.max_resumable delegation.max_spawn_depth delegation.max_summary_chars delegation.oneshot_max_children
+delegation.orchestrator_enabled delegation.prefix_stagger_seconds delegation.reasoning_effort delegation.surface_child_process_notifications display.battery display.bell_on_complete display.busy_input_mode
+display.busy_steer_ack_enabled display.cli_multiline_shortcuts display.cli_rebuild_scrollback_on_redraw display.cli_refresh_interval display.compact display.credits_notices display.focus_view display.friendly_tool_labels
+display.inline_diffs display.interim_assistant_messages display.persistent_output display.persistent_output_max_lines display.pet.enabled display.pet.scale display.pet.unicode_cols display.platforms.discord.streaming
+display.platforms.slack.streaming display.platforms.telegram.streaming display.program_resume display.program_status display.reasoning_full display.resume_display display.resume_exchanges display.resume_last_session
+display.resume_max_assistant_chars display.resume_max_assistant_lines display.resume_skip_tool_only display.runtime_footer.enabled display.show_commentary display.show_reasoning display.skin display.streaming
+display.suppress_warning_notifications display.timestamps display.tool_preview_length display.tui_agents_nudge display.tui_native display.turn_completion_explainer display.turn_summary display.vim_mode goals.max_turns
+human_delay.max_ms human_delay.min_ms human_delay.mode kanban.auto_decompose kanban.auto_decompose_per_tick kanban.auto_subscribe_on_create kanban.dispatch_in_gateway kanban.dispatch_interval_seconds
+kanban.dispatch_stale_timeout_seconds kanban.failure_limit kanban.notify_in_gateway kanban.reconcile_orphans kanban.review_dispatch kanban.worker_log_backup_count kanban.worker_log_rotate_bytes logging.backup_count logging.level
+logging.max_size_mb loops.max_ticks loops.min_interval_seconds loops.self_paced_ceiling_seconds loops.self_paced_floor_seconds max_live_sessions memory.memory_char_limit memory.memory_enabled memory.nudge_interval
+memory.prefetch_spill_enabled session.terminal_continue sessions.max_resume_messages sessions.min_interval_hours sessions.min_vacuum_interval_days sessions.orphan_end_grace_s sessions.search_slow_ms sessions.show_subagents
+skills.index_desc_limit skills.ledger skills.ledger_max_bytes skills.project_discovery skills.template_vars skills.tier1_advisory streaming.buffer_threshold streaming.edit_interval streaming.enabled
+streaming.fresh_final_after_seconds stt.cloud_trim_keep_ms stt.cloud_trim_silence stt.cloud_trim_threshold_db stt.elevenlabs.diarize stt.elevenlabs.tag_audio_events stt.enabled stt.gemini.mode stt.local.logprob_threshold
+stt.local.no_speech_prob_threshold stt.local.unload_after_idle_seconds stt.local.vad stt.local.vad_min_silence_ms stt.openai.max_retries stt.openai.timeout stt.streaming terminal.auto_source_bashrc terminal.container_cpu
+terminal.container_disk terminal.container_memory terminal.container_persistent terminal.daemon_term_grace_seconds terminal.docker_snap_compat terminal.modal_mode terminal.oneshot_completion_wait_seconds
+terminal.process_wait_auto_notify terminal.sync_back_max_bytes terminal.timeout terminal.vercel_runtime timezone tool_loop_guardrails.hard_stop_after.exact_failure tool_loop_guardrails.hard_stop_after.idempotent_no_progress
+tool_loop_guardrails.hard_stop_after.same_tool_failure tool_loop_guardrails.hard_stop_enabled tool_loop_guardrails.loop_caps.max_subagents tool_loop_guardrails.loop_caps.max_web_searches
+tool_loop_guardrails.non_interactive_hard_stop_enabled tool_loop_guardrails.warn_after.exact_failure tool_loop_guardrails.warn_after.idempotent_no_progress tool_loop_guardrails.warn_after.same_tool_failure
+tool_loop_guardrails.warnings_enabled tool_output.max_bytes tool_output.max_line_length tool_output.max_lines tools.connectors.enabled tools.tool_search.max_search_limit tools.tool_search.search_default_limit
+tools.tool_search.threshold_pct tts.gemini.audio_tags tts.keep_warm_seconds tts.openai.pcm_sample_rate tts.streaming.min_len tts.xai.auto_speech_tags tts.xai.bit_rate tts.xai.optimize_streaming_latency tts.xai.sample_rate
+tts.xai.speed voice.auto_tts voice.barge_in voice.barge_in_grace_seconds voice.barge_in_threshold_multiplier voice.beep_enabled voice.concise_responses voice.gemini_live.google_search voice.gemini_live.turn_detection
+voice.gpt_live.auth voice.greeting voice.grok_live.auth voice.grok_live.discord voice.grok_live.discord_text_mirror voice.grok_live.full_duplex voice.grok_live.idle_pause_seconds voice.max_recording_seconds voice.silence_duration
+voice.silence_threshold voice.thinking_sound voice.voice_chat_mode web.cache_enabled web.extract_char_limit worktrees.max_total_gb x_search.retries x_search.timeout_seconds
+`.trim().split(/\s+/));
+/** Pode ser gravada pelo app? Vale no servidor e, de novo, na mão. */
+export const permitida = k => typeof k === 'string' && (DO_AJUSTE.has(k) ? !AJUSTES.get(DO_AJUSTE.get(k)).fixo : AVANCADAS.has(k));

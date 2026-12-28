@@ -110,6 +110,8 @@ class Tocador(private val cs: Conversas) {
 /** Lê a resposta em voz alta com a voz do aparelho, em português. */
 class Leitor(private val cs: Conversas) {
     var lendo by mutableStateOf<String?>(null); private set
+    /** O pedaço que a voz diz agora, para a tela marcar o parágrafo. */
+    var falando by mutableStateOf(""); private set
     private var tts: TextToSpeech? = null; private var pronto = false; private var aFalar: List<String> = emptyList()
     private val som = cs.app.getSystemService(AudioManager::class.java)
     private val foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS) parar() }.build()
@@ -125,14 +127,13 @@ class Leitor(private val cs: Conversas) {
         val t = tts
         if (!ok || t == null) { tts = null; if (lendo != null) cs.quemLe(lendo)?.recado = Recado("Este aparelho não lê textos em voz alta."); lendo = null; return }
         if (t.setLanguage(PT) < 0) t.setLanguage(java.util.Locale.forLanguageTag("pt-PT"))
-        t.setSpeechRate(1.05f)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(u: String) {}
+            override fun onStart(u: String) { cs.mv.escopo.launch { if (lendo != null && u.startsWith(lendo!!)) falando = u.substringAfterLast('|').let { n -> if (n == "fim") aFalar.lastOrNull() else n.toIntOrNull()?.let(aFalar::getOrNull) }.orEmpty() } }
             override fun onDone(u: String) { if (u.endsWith("|fim")) cs.mv.escopo.launch { if (lendo == u.removeSuffix("|fim")) parar() } }
             @Deprecated("exigido pela classe") override fun onError(u: String) { cs.mv.escopo.launch { if (u.startsWith(lendo ?: "\u0000")) parar() } }
         })
         pronto = true; if (lendo != null) falar()
     }
-    private fun falar() { som.requestAudioFocus(foco); aFalar.forEachIndexed { i, p -> tts?.speak(p, TextToSpeech.QUEUE_ADD, null, "$lendo|" + if (i == aFalar.lastIndex) "fim" else "$i") } }
-    fun parar() { if (lendo == null) return; lendo = null; tts?.stop(); som.abandonAudioFocusRequest(foco) }
+    private fun falar() { som.requestAudioFocus(foco); tts?.setSpeechRate(cs.ritmoDaVoz); aFalar.forEachIndexed { i, p -> tts?.speak(p, TextToSpeech.QUEUE_ADD, null, "$lendo|" + if (i == aFalar.lastIndex) "fim" else "$i") } }
+    fun parar() { if (lendo == null) return; lendo = null; falando = ""; tts?.stop(); som.abandonAudioFocusRequest(foco) }
 }

@@ -1,14 +1,14 @@
 # Prova do app de computador num Windows de verdade (a máquina do GitHub): instala, abre, entra, usa, atualiza e desinstala, com fotos.
-#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <instalador mais novo> [-Antigo <instalador já entregue>] -Fotos <pasta>      completa
-#        -Parte usar      só instalar, abrir, entrar e os roteiros;  -Parte atualizar      só o usuário comum, atualizar, desinstalar e partir do instalador antigo. As duas metades, juntas, são a completa
-#   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma tarefa e roda só os roteiros de ferramentas/roteiros/ATUAL
+#   pwsh ferramentas/prova-windows.ps1 -Msi <instalador> -Novo <um mais novo> -Volta <o app de sempre, com número maior> -Fotos <pasta>      completa
+#        -Parte usar      só instalar, abrir, entrar e os roteiros;  -Parte atualizar      só o usuário comum, atualizar e desinstalar. As duas metades, juntas, são a completa
+#   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma nota e roda só os roteiros de ferramentas/roteiros/ATUAL ("atualizar" pede também -Novo e -Volta)
 # O roteiro de uma função é ferramentas/roteiros/<função>.ps1: usa as peças daqui (Confere, Espera, Foto, Clicar, Tecla, Api, ...), com o app aberto e dentro da conta. A completa roda todos.
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Volta, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
 $comRoteiros = $Parte -ne 'atualizar'; $comAtualizar = -not $Rapido -and $Parte -ne 'usar'
 $ErrorActionPreference = 'Stop'
-if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }
+if (-not ($Novo -and $Volta) -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Faltam -Novo e -Volta, os instaladores para onde atualizar.' }
 if (-not $env:GITHUB_ACTIONS) { throw 'Esta prova é só para a máquina do GitHub.' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
@@ -29,6 +29,7 @@ public static class Tela {
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 }
@@ -37,29 +38,35 @@ public static class Tela {
 New-Item -ItemType Directory -Force $Fotos | Out-Null
 $RAIZ = Split-Path $PSScriptRoot; $PORTA = 8790; $BASE = "http://127.0.0.1:$PORTA"
 $PROGRAMA = Join-Path $env:LOCALAPPDATA 'Minha Vida\Minha Vida.exe'; $DADOS = Join-Path $env:LOCALAPPDATA 'Minha Vida Dados-teste'
-$script:falhas = 0; $script:n = 0
+$script:falhas = 0; $script:n = 0; $NOME = 'Minha Vida'; $ESQUEMA = 'app.minhavida.pc'; $sessao = Join-Path $DADOS 'dados\sessao.properties'; $latin1 = [Text.Encoding]::GetEncoding(28591)
 $ROTEIROS = Join-Path $PSScriptRoot 'roteiros'; $nomes = if ($Rapido) { @(Get-Content (Join-Path $ROTEIROS 'ATUAL') -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace '#.*').Trim() } | Where-Object { $_ } | Sort-Object { $_ -eq 'atualizar' }) } else { @(Get-ChildItem $ROTEIROS -Filter *.ps1 | Sort-Object Name | ForEach-Object BaseName | Where-Object { $_ -ne 'atualizar' -and $comRoteiros }) } # atualizar é o último: muda a versão instalada
 
 function Confere($nome, $ok, $detalhe = '') { if ($ok) { Write-Host "OK     $nome" } else { $script:falhas++; Write-Host "FALHA  $nome  $detalhe" } }
 function Espera([scriptblock]$f, $s = 30) { $fim = (Get-Date).AddSeconds($s); while ((Get-Date) -lt $fim) { try { $r = & $f; if ($r) { return $r } } catch {}; Start-Sleep -Milliseconds 400 }; return $null }
+function TelaToda { [System.Drawing.Rectangle]::new(0, 0, [Tela]::GetSystemMetrics(0), [Tela]::GetSystemMetrics(1)) } # o PrimaryScreen guarda o tamanho de antes quando a resolução muda
 function Foto($nome) {
-  $script:n++; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $script:n++; $b = TelaToda; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $g.Dispose()
   $i.Save((Join-Path $Fotos ('{0:d2}-{1}.png' -f $script:n, $nome))); $i.Dispose()
 }
-function Janela { (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'Minha Vida' } | Select-Object -First 1) }
+function Janela { (Get-Process $NOME -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq $NOME } | Select-Object -First 1) }
 function Arrumar {
   $h = (Janela).MainWindowHandle; $w = New-Object Tela+R; $c = New-Object Tela+R
   [void][Tela]::GetWindowRect($h, [ref]$w); [void][Tela]::GetClientRect($h, [ref]$c)
   [void][Tela]::MoveWindow($h, 0, 0, 1366 + ($w.r - $w.l) - $c.r, 820 + ($w.b - $w.t) - $c.b, $true); [void][Tela]::SetForegroundWindow($h); Start-Sleep 2
 }
 function Clicar($x, $y) { $p = New-Object Tela+P; $p.x = $x; $p.y = $y; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y); Start-Sleep -Milliseconds 200; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-function ClicarNaTela($daDireita, $deBaixo) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; [void][Tela]::SetCursorPos($b.Width - $daDireita, $b.Height - $deBaixo); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+function ClicarNaTela($daDireita, $deBaixo) { $b = TelaToda; [void][Tela]::SetCursorPos($b.Width - $daDireita, $b.Height - $deBaixo); Start-Sleep -Milliseconds 300; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300; [void][Tela]::SetCursorPos($b.Width - 3, 300) } # e sai de cima: o aviso seguinte nasce no mesmo lugar, e o Windows escurece o botão sob o mouse, que AvisoDeBaixo não reconheceria
 function Tecla($t) { [System.Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
-function Abrir { Start-Process $PROGRAMA; $j = Espera { Janela } 60; if (-not $j) { Foto 'nao-abriu'; Registro; throw 'a janela não apareceu' }; Start-Sleep 5; Arrumar }
-function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process 'Minha Vida' -ErrorAction SilentlyContinue)) }
+function SemJanela($foto, $motivo) {
+  Foto $foto; Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "       na tela: $($_.ProcessName) «$($_.MainWindowTitle)»" }; Get-Process 'Minha Vida*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "       processo: $($_.ProcessName) $($_.Id), desde $($_.StartTime.ToString('HH:mm:ss')), agora $((Get-Date).ToString('HH:mm:ss'))" }
+  Registro; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-3) } -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "       Windows: $($_.ProviderName): $(($_.Message -split "`n")[0..3] -join ' ')" }; throw $motivo
+}
+function Abrir { $b = TelaToda; [void][Tela]::SetCursorPos($b.Width - 3, [int]($b.Height / 2)); Start-Process $PROGRAMA; # mouse fora do caminho: parado no botão de minimizar, a dica do Windows passa por janela do programa
+  $j = Espera { Janela } 60; if (-not $j) { SemJanela 'nao-abriu' 'a janela não apareceu' }; Start-Sleep 5; if (-not (Janela)) { SemJanela 'janela-sumiu' 'a janela apareceu e sumiu' }; Arrumar }
+function Fechar { $j = Janela; if ($j) { [void]$j.CloseMainWindow(); [void](Espera { -not (Get-Process $NOME -ErrorAction SilentlyContinue) } 20) }; Confere 'fecha pelo X e o processo termina' (-not (Get-Process $NOME -ErrorAction SilentlyContinue)) }
 function Registro { Get-ChildItem $env:LOCALAPPDATA -Filter 'Minha Vida*' -Directory | ForEach-Object { $r = Join-Path $_.FullName 'cache\registro.txt'; if (Test-Path $r) { Write-Host "--- $r"; Get-Content $r -TotalCount 60 } } }
-function Instalado { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Minha Vida' } } }
+function Instalado($nome = 'Minha Vida') { foreach ($k in 'HKCU:\Software', 'HKLM:\Software', 'HKLM:\Software\WOW6432Node') { Get-ChildItem "$k\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq $nome } } }
 function Docs { Invoke-RestMethod "$BASE/api/docs" -Headers @{ Cookie = $script:cookie } }
 
 # avisos: conversa e pedido pela API do servidor de demonstração, botão clicado pela acessibilidade do Windows, no próprio aviso
@@ -69,7 +76,7 @@ function PedirAgente($t) { $c = Api POST '/api/hermes/conversas' @{}; [void](Api
 # A acessibilidade do Windows não enxerga os avisos nesta máquina: o de baixo é reconhecido pelos pontos da tela. Cartão liso = mensagem; cartão com dois retângulos claros = pedido com botões.
 # Sem isso, uma mensagem que caísse por baixo do pedido levaria o clique no lugar do botão (1 em cada 10 provas).
 function AvisoDeBaixo {
-  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap 400, 1; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Width - 400, $b.Height - 94, 0, 0, $i.Size); $g.Dispose()
+  $b = TelaToda; $i = New-Object System.Drawing.Bitmap 400, 1; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Width - 400, $b.Height - 94, 0, 0, $i.Size); $g.Dispose()
   $c = @{}; foreach ($x in 366, 330, 240, 202, 160, 30) { $c[$x] = $i.GetPixel(400 - $x, 0) }; $i.Dispose()
   if ($c.Values | Where-Object { $_.R -ne $_.G -or $_.G -ne $_.B -or $_.R -lt 200 }) { return 'nenhum' }
   $fundo = $c[202].R; if ($c[366].R -ne $fundo -or $c[30].R -ne $fundo -or $fundo -gt 250) { return 'nenhum' }
@@ -83,7 +90,23 @@ function NaFrente { [Tela]::GetForegroundWindow() -eq (Janela).MainWindowHandle 
 function PresaNaFrente { ([Tela]::GetWindowLong((Janela).MainWindowHandle, -20) -band 8) -ne 0 }
 # O que fica à vista no meio da janela do app: serve para saber quem está por cima de quem
 function PorCima { $p = New-Object Tela+P; $p.x = 700; $p.y = 400; [Tela]::GetAncestor([Tela]::WindowFromPoint($p), 2) }
-function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.minhavida.pc') | ForEach-Object { `$_.Content.GetXml() }") }
+function Historico { @(powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('$ESQUEMA') | ForEach-Object { `$_.Content.GetXml() }") }
+
+# o que os roteiros usam do app. Cuidado: maiúscula e minúscula são a mesma coisa, e um parâmetro $nome esconderia o $NOME do programa
+function Pref($k) { [regex]::Match([IO.File]::ReadAllText((Join-Path $DADOS 'dados\prefs.properties'), $latin1), "(?m)^$([regex]::Escape($k))=(.*?)\r?$").Groups[1].Value -replace '\\(.)', '$1' }
+function Chegou($t) { [bool](Espera { (Invoke-RestMethod "$BASE/teste/hermes" -Method Post | ConvertTo-Json -Depth 20 -Compress) -match $t } 20) }
+function Ajuste($id) { (Api GET "/api/controle/ajuste/$id").ajuste.valor }
+function Vale($id, $v) { [bool](Espera { (Ajuste $id) -eq $v } 15) }
+function Buscar($t) { Tecla '^k'; Tecla $t; Start-Sleep 1 }
+function SemErros($quando) { $r = Get-Content (Join-Path $DADOS 'cache\registro.txt') -ErrorAction SilentlyContinue; Confere "sem erros no registro, $quando" (-not ($r -match '^E/|Exception')) (($r -match '^E/|Exception') -join ' ; ') }
+function Endereco($q) { $x = Get-Item "HKCU:\Software\Classes\$q\shell\open\command" -ErrorAction SilentlyContinue; if ($x) { [string]$x.GetValue('') } else { '' } }
+function Cena { node "$ROTEIROS\novo-cena.mjs" $BASE @args | Write-Host; Confere 'dados de exemplo no servidor' ($LASTEXITCODE -eq 0); [void](Invoke-RestMethod "$BASE/teste/agenda?v=1" -Method Post); Tecla '^r'; Start-Sleep 4 }
+function Tem($modulo, [scriptblock]$qual) { [bool](Espera { (Docs).docs.$modulo.items | Where-Object $qual } 20) }
+function Entrar($fase) {
+  Abrir; Foto "$fase-entrar"; Clicar 683 409; $entrou = Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=dpapi' $sessao) } 45; Start-Sleep 3; Foto "$fase-depois-do-navegador"
+  Confere 'login: navegador abre, volta pelo endereço local e o app entra, com a sessão cifrada pelo Windows' ([bool]$entrou); Confere 'e a janela vem para a frente, sem ficar presa lá' ((NaFrente) -and -not (PresaNaFrente)); Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+  if (-not $entrou) { Arrumar; Clicar 683 520; Start-Sleep 4 }; Arrumar
+}
 
 # tela maior que a janela, e o navegador sem as telas de boas-vindas
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1600 -Height 900 -Force' | Out-Null; Start-Sleep 2
@@ -131,18 +154,11 @@ $script:cookie = [regex]::Match((curl.exe -s -o NUL -D - "$BASE/auth/dev" | Out-
 $env:MV_TESTE = $BASE
 
 Write-Host '== entrar pelo navegador'
-Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'
-$ok = Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=' $sessao) } 45
-Start-Sleep 3; Foto 'depois-do-navegador'; Confere 'depois do login a janela vem para a frente, sem ficar presa lá' ((NaFrente) -and -not (PresaNaFrente)); Confere 'login: navegador abre, volta pelo endereço local e o app entra' ([bool]$ok)
-Confere 'sessão guardada cifrada pelo Windows' ((Get-Content $sessao -Raw -ErrorAction SilentlyContinue) -match '(?m)^t=dpapi')
-Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
-if (-not $ok) { Arrumar; Clicar 683 688; Start-Sleep 4 }
-Arrumar; Tecla '^1'; Start-Sleep 2; Foto 'hoje'
+Confere 'a prova começa sem sessão nenhuma guardada' (-not (Test-Path $sessao)); Entrar 'primeira'
 
 Write-Host '== usar'
-Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Prova no Windows'; Tecla '{ENTER}'
-Confere 'tarefa criada chega ao servidor' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Prova no Windows' } 20)); Foto 'tarefas'
-Tecla '^3'; Start-Sleep 1; Foto 'agenda'; Tecla '^9'; Start-Sleep 3; Foto 'zzz'
+Tecla '^4'; Start-Sleep 2; Tecla 'n'; Start-Sleep 1; Tecla 'Prova no Windows'; Tecla '{ENTER}'; Tecla 'escrita no computador'
+Confere 'nota nova chega ao servidor' (Tem 'notes' { $_.title -eq 'Prova no Windows' -and $_.body -eq 'escrita no computador' }); Foto 'nota'; Tecla '{ESC}'; Tecla '^1'; Start-Sleep 1
 
 foreach ($roteiroDaVez in $nomes) { if (-not (Test-Path (Join-Path $ROTEIROS "$roteiroDaVez.ps1"))) { Write-Host "       $roteiroDaVez não tem roteiro de Windows"; continue }; . (Join-Path $ROTEIROS "$roteiroDaVez.ps1")
   if (Janela) { Confere "depois de ${roteiroDaVez}: a janela não ficou presa na frente das outras" (-not (PresaNaFrente)) } }
@@ -155,26 +171,5 @@ Write-Host '== desinstalar'
 $id = (Instalado).PSChildName; $u = Start-Process msiexec -ArgumentList '/x', $id, '/qn', '/norestart' -Wait -PassThru
 Confere 'desinstala sem erro' ($u.ExitCode -eq 0) "código $($u.ExitCode)"; Confere 'não sobra programa nem atalho' (-not (Test-Path $PROGRAMA) -and -not (Test-Path $menu[0].FullName) -and -not ($mesa -and (Test-Path $mesa[0].FullName)))
 Confere 'os dados ficam' (Test-Path $sessao)
-
-if ($Antigo) {
-  Write-Host '== partindo do instalador que o dono já tem'
-  Remove-Item -Recurse -Force $DADOS; Remove-Item -Force "$apl\*"
-  $i = Start-Process msiexec -ArgumentList '/i', "`"$Antigo`"", '/qn', '/norestart' -Wait -PassThru; $v0 = (Instalado).DisplayVersion
-  Confere "instalada a $v0" ($i.ExitCode -eq 0 -and $v0 -eq '1.3.0')
-  Abrir; Clicar 683 688; Confere 'entrou' ([bool](Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=dpapi' $sessao) } 20)); Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Arrumar
-  Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Criada na versao antiga'; Tecla '{ENTER}'; Confere 'tarefa criada na versão antiga' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Criada na versao antiga' } 20)); Foto 'antiga'; Fechar
-  $t0 = (Select-String '^t=' $sessao).Line; $marca = Join-Path $DADOS 'dados\marca-da-prova.txt'; Set-Content $marca 'fica'
-  # publica com a mesma ferramenta e os mesmos campos do servidor do dono: o instalador novo de verdade
-  $gradle = Get-Content "$RAIZ\android\desktop\build.gradle.kts" -Raw; $cod = [int][regex]::Match($gradle, 'mv\.codigo"\)\.getOrElse\("(\d+)"').Groups[1].Value; $nome = [regex]::Match($gradle, 'mv\.versao"\)\.getOrElse\("([\d.]+)"').Groups[1].Value
-  Copy-Item $Msi "$apl\minha-vida-$cod.msi"; @{ codigo = $cod; nome = $nome; arquivo = "minha-vida-$cod.msi"; tamanho = (Get-Item $Msi).Length; sha256 = (Get-FileHash $Msi).Hash.ToLower() } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$apl\versao-windows.json"
-  Abrir; Tecla '^,'; Start-Sleep 3; Foto 'antiga-ajustes'; Clicar 640 510; Start-Sleep 2; Foto 'antiga-atualizando'
-  Confere "a $v0 se atualiza para $nome pelo botão de Ajustes" ([bool](Espera { (Instalado).DisplayVersion -eq $nome } 150)) "ficou $((Instalado).DisplayVersion)"
-  Confere 'uma instalação só' (@(Instalado).Count -eq 1); Confere 'abre sozinho depois' ([bool](Espera { Janela } 60)); Start-Sleep 6; if (Janela) { Arrumar }
-  Confere 'o login é o mesmo, sem entrar de novo' ((Select-String '^t=' $sessao).Line -eq $t0); Confere 'os dados do aparelho ficaram' ((Get-Content $marca) -eq 'fica')
-  Tecla '^4'; Start-Sleep 2; Foto 'nova-com-a-tarefa-antiga'; Tecla '^,'; Start-Sleep 2; Foto 'nova-ajustes'
-  Confere 'e a tarefa antiga está na conta' ((Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Criada na versao antiga')
-  [void](PedirAgente 'trabalho aprovar cinco'); $nota = Start-Process notepad -PassThru; $antes = Decisoes; [void](Pedido); Apertar 'Aprovar'; Confere 'e já aprova pelo aviso' ([bool](Espera { (Decisoes) -eq "$antes once".Trim() } 20)) (Decisoes)
-  Stop-Process -Id $nota.Id -Force -ErrorAction SilentlyContinue; Registro; Fechar; Start-Process msiexec -ArgumentList '/x', (Instalado).PSChildName, '/qn', '/norestart' -Wait
-}
 Stop-Process -Id $sv.Id -Force -ErrorAction SilentlyContinue
 Write-Host "== $($script:falhas) falha(s)"; exit [int]($script:falhas -gt 0)

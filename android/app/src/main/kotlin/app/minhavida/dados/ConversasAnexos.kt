@@ -77,12 +77,12 @@ class Anexador(private val cs: Conversas) {
         val tipo = r.getType(u) ?: "application/octet-stream"; val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(tipo)
         if (nome.isEmpty()) nome = "arquivo" + (ext?.let { ".$it" } ?: "")
         val foto = tipo == "image/jpeg" || tipo == "image/png" || tipo == "image/webp"
-        if (!foto && tam > MAX_BYTES) throw IOException("ArquivoConversa grande demais (máximo 20 MB): $nome")
+        if (!foto && tam > MAX_BYTES) throw IOException("Arquivo grande demais (máximo 20 MB): $nome")
         val f = novoArquivo(nome.substringAfterLast('.', ext ?: "bin").take(8).filter { it.isLetterOrDigit() })
         r.openInputStream(u)?.use { e -> f.outputStream().use { e.copyTo(it) } } ?: throw IOException("Não consegui abrir $nome.")
         if (foto) diminuir(f)?.let { f.delete(); return Anexo(novoId(), nome.substringBeforeLast('.') + ".jpg", "image/jpeg", it.length(), it) }
-        if (f.length() == 0L) { f.delete(); throw IOException("ArquivoConversa vazio: $nome") }
-        if (f.length() > MAX_BYTES) { f.delete(); throw IOException("ArquivoConversa grande demais (máximo 20 MB): $nome") }
+        if (f.length() == 0L) { f.delete(); throw IOException("Arquivo vazio: $nome") }
+        if (f.length() > MAX_BYTES) { f.delete(); throw IOException("Arquivo grande demais (máximo 20 MB): $nome") }
         return Anexo(novoId(), nome, tipo, f.length(), f)
     }
     /** Foto com mais de 2560 pontos ou 2,5 MB vira um JPEG de até 2048. null = não precisa. */

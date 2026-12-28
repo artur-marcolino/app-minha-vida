@@ -54,7 +54,8 @@ public class Leitor {
         MotionEvent.PointerProperties p = new MotionEvent.PointerProperties(); p.id = 0; p.toolType = MotionEvent.TOOL_TYPE_FINGER;
         MotionEvent.PointerCoords c = new MotionEvent.PointerCoords(); c.x = x; c.y = y; c.pressure = acao == MotionEvent.ACTION_UP ? 0f : 1f; c.size = 1f;
         MotionEvent e = MotionEvent.obtain(desceu, SystemClock.uptimeMillis(), acao, 1, new MotionEvent.PointerProperties[] { p }, new MotionEvent.PointerCoords[] { c }, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-        u.injectInputEvent(e, true); e.recycle();
+        // mover não espera o app: dedo de verdade não espera, e um quadro lento zeraria a velocidade do arremesso
+        u.injectInputEvent(e, acao != MotionEvent.ACTION_MOVE); e.recycle();
     }
     static String atender(String[] p) throws Exception {
         float[] f = new float[p.length]; if (!p[0].equals("ler") && !p[0].equals("texto")) for (int i = 1; i < p.length; i++) f[i] = Float.parseFloat(p[i]);

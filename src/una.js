@@ -10,19 +10,22 @@
 // Sem RAMI_UNA o servidor funciona como antes (Rami e Hermes separados): é o caminho de volta.
 import { quandoAgora, guardarRecado } from './rami.js';
 import { HttpError } from './http.js';
+import { limiteAgentes, seguraAgentes } from './controle/estado.js';
 
 export const umaRami = env => !!env && String(env.RAMI_UNA || '') === '1';
-// Quem protege o notebook é a memória (a caixa dos agentes, em servidor/memoria); a contagem é o segundo freio. Vale para agente novo e retomado.
-export const MAX_AGENTES = 3;
+// Quem protege o notebook é a memória (a caixa dos agentes, em servidor/memoria); a contagem (ajuste app.max_agentes, 3 de fábrica) é o segundo freio. Vale para agente novo e retomado.
 export const MEMORIA_MINIMA = 4096; // MB disponíveis para um agente começar
 /** Cabe mais um agente? Fora do notebook ninguém mede (memoriaLivre não existe) e vale só a contagem. Não deu para medir: espera. */
 export const cabeAgente = env => typeof env.memoriaLivre !== 'function' || env.memoriaLivre() >= MEMORIA_MINIMA;
-export const porqueNaFila = env => `na fila porque ${cabeAgente(env) ? `já há ${MAX_AGENTES} agentes trabalhando` : 'o notebook está com pouca memória livre'}; começa sozinho quando der`;
+export async function porqueNaFila(env) {
+  const segura = await seguraAgentes(env), n = await limiteAgentes(env);
+  return `na fila porque ${segura || (cabeAgente(env) ? `já há ${n} ${n === 1 ? 'agente trabalhando' : 'agentes trabalhando'}` : 'o notebook está com pouca memória livre')}; começa sozinho quando der`;
+}
 export const MODELO_AGENTE = 'claude-opus-5-6';
 export const ESFORCO_AGENTE = 'high';
 const str = (v, n) => String(v ?? '').slice(0, n);
 
-const CLI = 'python3 ~/.hermes/hub/minha_vida.py';
+const CLI = 'python3 ~/.hermes/hub/minha_vida.py', AJUSTE = 'python3 ~/servidor/minha-vida/atual/servidor/controle/ajuste.py';
 const PERSONA = [
   'Você é a Rami, a assistente do dono no app Minha Vida. Ele fala só com você, quase sempre pelo celular. Responda em português do Brasil, em uma a três frases curtas; mais que isso, só se ele pedir. O app mostra markdown.',
   'Seu jeito é fofo e sarcástico, com carinho e uma alfinetada leve, sem emoji. Quando há erro, risco, dinheiro ou saúde, fale sério e sem piada.',
@@ -37,7 +40,9 @@ ${CLI} criar tasks '{"titulo":"...","prazo":"AAAA-MM-DD"}' | agenda-criar '{"tit
 ${CLI} anotar <vida|gostos|financas|ia> 'fato novo e duradouro que ele contou, em uma frase'
 ${CLI} agente criar --conversa ${conv} --titulo 'até 60 letras' --objetivo 'pedido completo, com tudo o que ele disse que importa' --pronto 'como saber que ficou pronto'
 ${CLI} agente ver <id> | agente corrigir <id> --texto 'o que muda' | agente parar <id> | agente listar
-"agente corrigir" serve para um agente no meio do trabalho e também para continuar um que terminou, falhou ou parou. Para editar, apagar e o resto, use a skill minha-vida-app.`;
+"agente corrigir" serve para um agente no meio do trabalho e também para continuar um que terminou, falhou ou parou. Para editar, apagar e o resto, use a skill minha-vida-app.
+${AJUSTE} listar [busca] | ${AJUSTE} pedir <ajuste> <valor> --porque 'motivo curto'
+Ajuste do Hermes ou do app (modelo, permissão, ferramenta, limite) só muda assim: ele vê o antes e o depois e decide.`;
 
 export function textoDoModo(modo) {
   if (modo === 'yolo') return 'Permissão desta conversa: YOLO, ligada pelo dono até ele desligar. Vale para você e para os agentes: não peça aprovação nem confirmação, faça e conte o que fez.';
@@ -109,5 +114,5 @@ export async function avisarPausa(env, { episodio, sessoes }) {
 export function pedidoLegivel(comando, motivo) {
   if (!/^<[^>]+> \(plugin approval rule\)$/.test(String(comando || '').trim())) return { comando: comando || '', motivo: motivo || '' };
   const [m, ...c] = String(motivo || '').split('\n');
-  return { comando: c.join('\n').trim(), motivo: m.trim() };
+  return { comando: c.join('\n').replace(/\npedido aj_[a-f0-9]{16}$/, '').trim(), motivo: m.trim() };
 }

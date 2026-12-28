@@ -16,6 +16,7 @@ import { abrirArquivos } from './arquivos.mjs';
 import { abrirEstaticos } from './estaticos.mjs';
 import { agendar } from './agenda.mjs';
 import { abrirAplicativo } from './aplicativo.mjs';
+import { ligarControle } from './controle/ligar.mjs';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const MAX_CORPO = 24 * 1024 * 1024; // o maior pedido válido é um anexo de 20 MB
@@ -48,7 +49,9 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   // A ficha do dono (hub/ficha_rami.py monta a partir das skills perfil-*): lida na hora, para valer sem reiniciar.
   if (segredos.MV_FICHA) env.lerFicha = () => { try { return readFileSync(segredos.MV_FICHA, 'utf8'); } catch { return ''; } };
   // Memória disponível no notebook, em MB: agente nenhum começa quando ela está baixa (src/una.js).
+  env.memoriaTotal ??= () => { try { return Math.floor(Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemTotal:\s+(\d+)/m)[1]) / 1024); } catch { return null; } };
   env.memoriaLivre ??= () => { try { return Math.floor(Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)[1]) / 1024); } catch { return NaN; } };
+  ligarControle(env, segredos); // Controle: o que este servidor enxerga do Hermes e o soquete da mão (servidor/controle)
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles

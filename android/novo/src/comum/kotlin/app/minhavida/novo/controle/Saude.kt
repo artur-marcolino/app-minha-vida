@@ -1,0 +1,90 @@
+package app.minhavida.novo.controle
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.minhavida.novo.base.*
+import app.minhavida.novo.base.Letra.coluna
+import app.minhavida.novo.chat.*
+import app.minhavida.nucleo.*
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.*
+
+/* Saúde do sistema: pausa, reinício, computador, cópia, versão, o que há por dentro e onde o plano é gasto. */
+
+private fun EstadoDoControle.saude() = parte("saude")?.get("saude").obj()
+private fun EstadoDoControle.uso() = parte("saude")?.get("uso").obj()
+
+/** Enquanto um reinício espera ou acontece, pergunta a cada 2 s. O servidor do app continua de pé: quem some é o Hermes. */
+@Composable internal fun VigiaDoReinicio(k: EstadoDoControle) { val vida = LocalLifecycleOwner.current.lifecycle; val v = vibrador(); val anda = k.fase in setOf("esperando", "reiniciando"); val passos = k.fase == "reiniciando"
+    LaunchedEffect(anda, passos) { if (anda) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(2000); k.andar(); if (passos) k.lerParte("saude") } } }
+    var era by remember { mutableStateOf(k.fase) }; LaunchedEffect(k.fase) { if (era == "reiniciando" && k.fase == "voltou") { v(Vibra.PRONTO); k.lerParte("saude") }; era = k.fase } }
+
+@Composable internal fun CartaoDaPausa(k: EstadoDoControle) { val c = LocalCasca.current; val v = vibrador(); val n = k.saude()?.get("trabalhando").obj()?.get("agentes").lista()?.size ?: 0; val on = k.pausa > 0
+    Cartao { Column(Modifier.animateContentSize(muda())) { Rola(if (on) "Tudo pausado desde ${horaDe(k.pausa)}." else "Pausar tudo", estilo = Letra.t1, linhas = 2); T(if (!on) "Nada novo começa: nem conversa, nem agendada. Quem já trabalha termina." else if (n > 0) "Nada novo começa. Quem já trabalhava está terminando." else "Nada novo começa. Ninguém está trabalhando.", Modifier.padding(top = 4.dp, bottom = 14.dp), cor = Cor.t2)
+        Botao(if (on) "Soltar" else "Pausar", { v(if (on) Vibra.PRONTO else Vibra.MEDIO); k.pausar(c, !on) }, tom = Tom.PRINCIPAL, icone = if (on) Icone.play else Icone.pause) } } }
+
+/** animateContentSize corta o que passa da borda, e a sombra do cartão passa: a caixa fica 16 maior de cada lado, sem ocupar mais lugar. Peça com padding(16.dp) depois dela. */
+private fun Modifier.comSombra() = layout { m, k -> val f = 16.dp.roundToPx(); val l = k.maxWidth + 2 * f; val p = m.measure(k.copy(minWidth = l, maxWidth = l, minHeight = 0)); layout(k.maxWidth, (p.height - 2 * f).coerceAtLeast(0)) { p.place(-f, -f) } }
+private val FASES = listOf("Desligando", "Ligando", "Conferindo as conexões")
+@Composable internal fun Reiniciar(k: EstadoDoControle) { val c = LocalCasca.current; val pc = LocalPc.current; val v = vibrador(); val fase = k.fase; val r = k.reinicio
+    fun ja() { v(Vibra.MEDIO); k.reiniciar(c, "agora") { p -> c.janela("Reiniciar agora", 580.dp) { f -> T("Reiniciar agora corta quem está trabalhando.", Modifier.padding(end = 30.dp), Letra.h.copy(fontSize = 30.sp, lineHeight = 37.sp)); T(p.texto, Modifier.padding(vertical = 10.dp), cor = Cor.t2); S("A Rami volta em cerca de 1 minuto. As conversas não mudam.", Modifier.padding(bottom = 18.dp))
+        Botao("Esperar todos terminarem", { f.fechar(); k.reiniciar(c, "livre") }, Modifier.fillMaxWidth(), Tom.PRINCIPAL); Row(Modifier.padding(top = 6.dp)) { Botao("Cancelar", { f.fechar() }, Modifier.weight(1f), Tom.TEXTO); Botao("Reiniciar agora", { v(Vibra.MEDIO); f.fechar(); k.reiniciar(c, "agora", true) }, Modifier.weight(1f), Tom.TEXTO) } } } }
+    Box(Modifier.comSombra().animateContentSize(muda(260)).padding(16.dp)) { when (fase) {
+        "esperando" -> Cartao { val f = r["faltam"].obj(); val l = f?.get("agentes").lista().orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }; val outros = (f?.longo("respostas") ?: 0) + (f?.longo("hermes") ?: 0); val n = l.size
+            T("Vou reiniciar quando todos terminarem.", estilo = Letra.t1); Rola(if (n == 0 && outros == 0L) "Ninguém trabalhando. Já vai." else if (n == 0) "Falta uma resposta terminar." else if (n == 1) "Falta um agente." else "Faltam $n agentes.", Modifier.padding(top = 4.dp, bottom = 10.dp), cor = Cor.t2)
+            Nasce(l, { it }) { x -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Gira(22.dp); T(x, Modifier.weight(1f), linhas = 2) } }
+            Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) { Acao("Desistir") { k.desistirReinicio(c) }; Acao("Reiniciar agora", Tom.TEXTO) { ja() } } }
+        "reiniciando" -> Cartao { val noAr = k.saude()?.get("hermes").obj()?.sim("no_ar") ?: true; var caiu by remember { mutableStateOf(false) }; if (!noAr) SideEffect { caiu = true }; val i = if (!noAr) 1 else if (caiu) 2 else 0
+            T("Reiniciando", estilo = Letra.t1); T("Leva perto de 1 minuto. Pode sair desta tela.", Modifier.padding(top = 4.dp, bottom = 12.dp), cor = Cor.t2)
+            FASES.forEachIndexed { j, t -> Row(Modifier.heightIn(min = 42.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { if (j == i) Gira(24.dp) else Marca(j < i); T(t, estilo = if (j == i) Letra.forte else Letra.texto, cor = if (j < i) Cor.t2 else Cor.tx) } } }
+        "voltou" -> Cartao { Row(Modifier.surge(), Arrangement.spacedBy(12.dp)) { Marca(true, Modifier.padding(top = 2.dp)); Column { T("De volta em ${r.longo("seg")} s.", estilo = Letra.t1); T("As conversas estão como você deixou. O que esperava reiniciar já vale.", Modifier.padding(top = 4.dp), cor = Cor.t2) } }; Acao("Pronto", modifier = Modifier.padding(top = 14.dp)) { k.fecharReinicio() } }
+        "falhou" -> Cartao { T("Não consegui reiniciar.", estilo = Letra.t1); T(r.txt("porque").ifEmpty { "O Hermes não voltou no tempo esperado." }, Modifier.padding(top = 4.dp, bottom = 14.dp), cor = Cor.t2); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Acao("Tentar de novo") { k.reiniciar(c, "agora", true) }; Acao("Fechar", Tom.TEXTO) { k.fecharReinicio() } } }
+        else -> Column { Linha(if (pc) "Quando todos terminarem" else "Quando terminarem", "Ninguém perde nada. Pode demorar", fim = { Acao("Pedir") { v(Vibra.MEDIO); k.reiniciar(c, "livre") } }); val n = k.saude()?.get("trabalhando").obj()?.get("agentes").lista()?.size ?: 0
+            Linha("Agora", if (n == 0) "Ninguém está trabalhando" else if (n == 1) "Corta um agente" else "Corta $n agentes", fim = { Acao("Reiniciar") { ja() } })
+            val l by remember { derivedStateOf { k.todos().filter { it.espera?.vale == "R" }.map { it.nome } } }; AbreEFecha(l.isNotEmpty()) { S((if (l.size == 1) "Uma mudança espera" else "${l.size} mudanças esperam") + " reiniciar: ${l.joinToString(", ") { minuscula(it) }}.", Modifier.padding(top = 4.dp)) } }
+    } }
+}
+@Composable internal fun Computador(k: EstadoDoControle) { val s = k.saude(); val livre = s?.longo("memoria_livre") ?: 0; val total = s?.longo("memoria_total") ?: 0; val d = s?.get("hermes").obj()?.get("disco").obj(); fun gb(mb: Long) = "%.1f".format(mb / 1024.0).replace('.', ',')
+    if (s == null) Falta(k, 2) else Column { if (total > 0) Medida("Memória", "${gb(total - livre)} de ${gb(total)} GB", (total - livre).toFloat() / total); if (d != null) Medida("Disco", "${(d.num("usado_pct") ?: 0.0).toInt()}%", ((d.num("usado_pct") ?: 0.0) / 100).toFloat()) } }
+@Composable internal fun Copias(k: EstadoDoControle) { val c = LocalCasca.current; val hoje = hojeAgora(); val x = k.saude()?.get("copias").obj(); val anda = k.copia == "copiando"; val ultima = x?.longo("ultima") ?: 0; val l = x?.get("lista").lista().orEmpty().mapNotNull { it.obj() }
+    Linha("Última cópia", if (anda) "copiando, leva uns minutos" else if (x == null) "" else if (ultima == 0L) "nenhuma ainda" else "${quandoFoi(ultima, hoje)}, ${tamanhoCurto(l.firstOrNull()?.longo("tamanho") ?: 0)}" + if (x.sim("atrasada")) ", atrasada" else "", corDoApoio = if (x?.sim("atrasada") == true) Cor.ac else Cor.t2, fim = { if (anda) Gira(22.dp) else Acao(if (LocalPc.current) "Copiar agora" else "Copiar") { k.copiar(c) } })
+    LinhaAj(k, "copia.fora", semVolta = true)
+    if (l.isNotEmpty()) Linha("Cópias guardadas", "${x?.longo("quantas")} dias, ${tamanhoCurto(x?.longo("bytes") ?: 0)}") { c.janela("Cópias guardadas") { f -> Titulo("Cópias guardadas"); T("Cada uma traz os ajustes, a memória, as skills e os dados do app naquele dia.", Modifier.padding(bottom = 8.dp), cor = Cor.t2)
+        for (y in l) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { T(quandoFoi(y.longo("em"), hoje), Modifier.weight(1f)); S(tamanhoCurto(y.longo("tamanho"))) }
+        S("Voltar a um dia para tudo e troca o que mudou depois. Por isso não tem botão: quem faz é a Rami, conferindo com você.", Modifier.padding(top = 10.dp, bottom = 14.dp)); Acao("Pedir à Rami") { f.fechar(); c.pedeARami("Quero voltar o sistema a uma cópia de segurança. Me mostre os dias e o que eu perderia em cada um, e só faça depois do meu OK.") } } } }
+@Composable internal fun Versao(k: EstadoDoControle) { val c = LocalCasca.current; val o = k.parte("versao"); var olha by remember { mutableStateOf(false) }; val agora = k.saude()?.get("hermes").obj()?.txt("versao").orEmpty().ifEmpty { o?.txt("versao").orEmpty() }; val nova = o?.txt("nova").orEmpty(); val pc = LocalPc.current; val e = rememberCoroutineScope()
+    if (olha) LaunchedEffect(Unit) { if (!k.lerParte("versao")) c.aviso("Não consegui procurar agora."); olha = false }
+    Linha(if (agora.isEmpty()) "Hermes" else "Hermes $agora", if (olha) "procurando" else if (nova.isNotEmpty() && nova != agora) "Há a $nova" else if (o != null) "É a mais nova" else "Não procurei versão nova", fim = { if (olha) Gira(22.dp) else if (nova.isNotEmpty() && nova != agora) Acao(if (pc) "Ver o que fazer" else "Ver") { c.janela("Versão $nova") { f -> Titulo("Hermes $nova"); T("Você está na $agora. Atualizar troca o programa que o app usa e pode quebrar alguma coisa. Quem faz é a Rami: copia antes, testa na bancada e reinicia.", Modifier.padding(bottom = 16.dp), cor = Cor.t2); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Botao("Pedir à Rami", { f.fechar(); c.pedeARami("Veja o que muda do Hermes $agora para o $nova, teste na bancada e me diga se vale atualizar. Não atualize sem o meu OK.") }, tom = Tom.PRINCIPAL); Botao("Agora não", { f.fechar() }, tom = Tom.TEXTO) } } } else Acao("Procurar") { olha = true } }) }
+@Composable internal fun PorDentro(k: EstadoDoControle) { val c = LocalCasca.current; val hoje = hojeAgora(); var seg by remember { mutableStateOf(false) }; val s = k.parte("seguranca"); val n = s?.get("resultado").obj()?.longo("finding_count") ?: 0
+    if (seg) LaunchedEffect(Unit) { if (!k.lerParte("seguranca")) c.aviso("A checagem não respondeu. Ela precisa de internet."); seg = false }
+    Linha("Diagnóstico", "Confere peça por peça. Até 1 minuto e meio", fim = { Acao("Rodar") { diagnostico(k, c) } })
+    Linha("Checagem de segurança", if (seg) "procurando falha conhecida" else if (s == null) "Falhas conhecidas nas peças do Hermes" else "${quandoFoi(s.longo("em"), hoje)}, ${if (n == 0L) "nenhuma falha conhecida" else if (n == 1L) "1 aviso" else "$n avisos"}", fim = { if (seg) Gira(22.dp) else { if (n > 0) Ic(Icone.caretRight, 16.dp, Cor.t2); Acao("Rodar") { seg = true } } }, aoTocar = if (n > 0) ({ c.janela("Checagem de segurança", 600.dp) { Titulo("Avisos nas peças"); S("Vêm da lista pública de falhas, em inglês. As mais graves: critical e high.", Modifier.padding(bottom = 8.dp)); for (x in s?.get("resultado").obj()?.get("findings").lista().orEmpty().mapNotNull { it.obj() }) Column(Modifier.padding(vertical = 8.dp)) { T("${x.txt("package")} ${x.txt("version")}, ${x.txt("severity").lowercase()}", estilo = Letra.forte); T(x.txt("summary")) } } }) else null)
+    Linha("Registros", "O que aconteceu por dentro") { registros(k, c) }; LinhaAj(k, "logging.level"); LinhaAj(k, "checkpoints.enabled") }
+@Composable internal fun ConversasEUso(k: EstadoDoControle) { val c = LocalCasca.current; val u = k.uso(); if (u != null) Linha("Conversas guardadas no Hermes", "${u.longo("conversas")}, ${tamanhoCurto(u.longo("bytes"))}", fim = null); LinhaAj(k, "sessions.auto_prune"); Linha("Onde o plano é gasto", "Por modelo e por ferramenta") { ondeGasta(k, c) } }
+
+/* ---------- janelas ---------- */
+private class Peca(val nome: String, val ok: Boolean, val detalhe: String)
+/** O relatório do Hermes em grupos: cada título, com o que não está em ordem embaixo. */
+private fun lerDiagnostico(t: String): List<Peca> { val l = ArrayList<Peca>(); var nome = ""; val mal = ArrayList<String>(); var n = 0; fun fecha() { if (nome.isNotEmpty() && n > 0) l += Peca(nome, mal.isEmpty(), mal.joinToString("\n")); mal.clear(); n = 0 }
+    for (x in t.lines()) { val s = x.trim(); if (s.startsWith("◆")) { fecha(); nome = s.removePrefix("◆").trim() } else if (s.startsWith("✓")) n++ else if (s.startsWith("✗") || s.startsWith("⚠") && "optional" !in s) { n++; mal += s.drop(1).trim() } else if (s.startsWith("⚠")) n++ }; fecha(); return l }
+private fun diagnostico(k: EstadoDoControle, c: Casca) = c.janela("Diagnóstico", 600.dp) { var o by remember { mutableStateOf<JsonObject?>(null) }; var erro by remember { mutableStateOf("") }; val v = vibrador(); LaunchedEffect(Unit) { try { o = k.chamar("GET", "/diagnostico"); v(Vibra.PRONTO) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { erro = k.diz(x) } }
+    val r = o; val l = remember(r) { r?.let { lerDiagnostico(it.txt("texto")) }.orEmpty() }; val mal = l.filter { !it.ok }
+    if (r == null) { Row(Modifier.heightIn(min = 64.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { if (erro.isEmpty()) Gira(24.dp) else Ic(Icone.warningCircle, 24.dp, Cor.ac); Column { T(if (erro.isEmpty()) "Olhando tudo" else "Não terminou", estilo = Letra.t1); S(erro.ifEmpty { "Pode levar 1 minuto e meio." }) } } }
+    else { T(if (mal.isEmpty()) "Sem defeito." else if (r.sim("ok")) "Sem defeito grave." else "Há o que olhar.", Modifier.padding(bottom = 8.dp), Letra.t1); (mal + l.filter { it.ok }).forEachIndexed { i, x -> Row(Modifier.cascata(i).fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) { if (x.ok) Marca(true) else Ic(Icone.warningCircle, 24.dp, Cor.ac); Column(Modifier.weight(1f)) { T(x.nome); if (x.detalhe.isNotEmpty()) S(x.detalhe) } } }; S("Os nomes vêm do próprio Hermes, em inglês.", Modifier.padding(top = 8.dp)) } }
+private fun registros(k: EstadoDoControle, c: Casca) = c.janela("Registros", 760.dp) { var so by remember { mutableIntStateOf(0) }; var l by remember { mutableStateOf<List<String>?>(null) }; var erro by remember { mutableStateOf("") }; LaunchedEffect(so) { l = null; erro = ""; try { l = k.chamar("GET", "/registros?linhas=300&qual=${if (so == 1) "erros" else "agente"}")["linhas"].lista().orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.filter { "aiohttp.access" !in it }.reversed() } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { erro = k.diz(x) } }
+    Titulo("Registros"); Abas(listOf("Tudo", "Só avisos"), so, Modifier.padding(vertical = 12.dp)) { so = it }; val x = l
+    Column(Modifier.heightIn(min = 216.dp)) { if (erro.isNotEmpty()) T(erro, cor = Cor.t2) else if (x == null) Demorando { Esqueleto(5, altura = 40.dp) } else if (x.isEmpty()) T("Nada por aqui.", cor = Cor.t2) else for (y in x) { val m = Regex("^\\S+ (\\d\\d:\\d\\d):\\S+ (\\w+) (.*)$").find(y); Row(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp)) { S(m?.groupValues?.get(1) ?: "", Modifier.width(46.dp), estilo = Letra.s.coluna()); S(m?.groupValues?.get(3) ?: y, Modifier.weight(1f), cor = Cor.tx, linhas = 4, estilo = if (m?.groupValues?.get(2) in setOf("WARNING", "ERROR", "CRITICAL")) Letra.sForte else Letra.s) } } }
+    S("Podem ter dado pessoal. Senhas saem tapadas.", Modifier.padding(top = 10.dp)) }
+private fun nomeDoModelo(k: EstadoDoControle, id: String): String { val x = id.substringBefore('['); return k.aj("model.default")?.opcoes?.find { (it.v as? JsonPrimitive)?.content == x }?.nome ?: bonito(x) }
+private fun ondeGasta(k: EstadoDoControle, c: Casca) = c.janela("Onde o plano é gasto") { var q by remember { mutableIntStateOf(0) }; val u = k.uso(); Titulo("Onde o plano é gasto"); S("Nos últimos ${u?.longo("dias") ?: 7} dias, em parte do total.", Modifier.padding(bottom = 14.dp)); Abas(listOf("Modelo", "Ferramenta"), q) { q = it }
+    val l = remember(u, q) { if (q == 0) u?.get("modelos").lista().orEmpty().mapNotNull { it.obj() }.map { nomeDoModelo(k, it.txt("modelo")) to it.longo("tokens") }.filter { it.first.isNotEmpty() }.groupBy { it.first }.map { (n, x) -> n to x.sumOf { it.second } } else u?.get("grupos").obj()?.entries?.map { (n, x) -> (k.aj("fer.$n")?.nome ?: bonito(n)) to ((x as? JsonPrimitive)?.longOrNull ?: 0) }.orEmpty() }.filter { it.second > 0 }.sortedByDescending { it.second }.let { x -> x.take(6) + if (x.size > 6) listOf("Outros" to x.drop(6).sumOf { it.second }) else emptyList() }; val total = l.sumOf { it.second }.coerceAtLeast(1)
+    Column(Modifier.padding(top = 14.dp).heightIn(min = 240.dp)) { if (l.isEmpty()) T("Ainda sem uso para mostrar.", cor = Cor.t2) else key(q) { l.forEachIndexed { i, (n, x) -> val g = cresceEm(i * 30); val p = x.toFloat() / total; val tr = Cor.tr; val pl = Cor.pl; Column(Modifier.padding(vertical = 10.dp)) { Row { T(n, Modifier.weight(1f)); T(if (p < .005f) "menos de 1%" else "${Math.round(p * 100)}%", estilo = Letra.texto.coluna()) }; Barra({ p * g.value }, tr, pl) } } } }
+    if (q == 0) S("Conta os textos lidos e escritos. O gasto do plano pesa mais nos modelos grandes.", Modifier.padding(top = 6.dp)) }

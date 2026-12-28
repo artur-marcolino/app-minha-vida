@@ -184,7 +184,7 @@ export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
  * cron ao mesmo tempo: cada passagem de estado é um UPDATE com condição, e só quem conseguiu mudar segue adiante.
  * @param {any} env
  * @param {{max?:number, estado:(run:string)=>Promise<any>, continuar:(conv:string)=>Promise<{abertas:string[],run_id:string|null,nascendo?:boolean,falhou?:boolean}>,
- *   comecar:(t:any)=>Promise<string>, cabe?:()=>boolean, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
+ *   comecar:(t:any)=>Promise<string>, cabe?:()=>boolean|Promise<boolean>, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
  */
 export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
   const { results } = await env.DB.prepare("SELECT t.*, r.fim AS parou FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.estado = 'rodando' ORDER BY t.inicio LIMIT 10").all();
@@ -216,7 +216,7 @@ async function andarFila(env, acoes, agora) {
   for (let i = 0; i < max; i++) {
     // retomado: inicio guarda quando ele entrou na fila
     let t = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'fila' ORDER BY COALESCE(inicio, criado) LIMIT 1").first();
-    if (!t || (acoes.cabe && !acoes.cabe())) return;
+    if (!t || (acoes.cabe && !await acoes.cabe())) return;
     const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1, resultado = NULL WHERE conv_id = ?2 AND estado = 'fila'
       AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max}`).bind(agora, t.conv_id).run();
     if (!vez.meta.changes) return;

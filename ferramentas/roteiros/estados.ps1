@@ -23,12 +23,12 @@ Write-Host '== fechada com um pedido na tela'
 Start-Process 'app.minhavida.pc://aviso/0000000000000000000000000000000000000000/sim'; Confere 'endereço de aviso com o programa fechado abre o programa' ([bool](Espera { Janela } 60)); Start-Sleep 5; Arrumar; Foto 'aberto-pelo-endereco'; Confere 'e não aprova nada' ((Decisoes) -eq $antes)
 
 Write-Host '== fechada sem conexão'
-Clicar 45 58; Tecla '^4'; Start-Sleep 1; Cair 20000; Clicar 444 142; Tecla 'Guardada sem rede'; Tecla '{ENTER}'; Start-Sleep 1; Fechar; Start-Sleep 14; Cair 0
+Tecla '^4'; Start-Sleep 1; Cair 20000; Tecla 'n'; Start-Sleep 1; Tecla 'Guardada sem rede'; Tecla '{ENTER}'; Tecla 'texto'; Start-Sleep 1; Fechar; Start-Sleep 14; Cair 0
 Confere 'não subiu enquanto estava sem rede' (-not ((Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Guardada sem rede')); Abrir; Confere 'e sobe quando o programa abre de novo' ([bool](Espera { (Docs | ConvertTo-Json -Depth 20 -Compress) -match 'Guardada sem rede' } 25))
 
 Write-Host '== o que fica neste usuário'
 $k = 'HKCU:\Software\Classes'; $c = (Get-Item "$k\app.minhavida.pc\shell\open\command").GetValue(''); Confere 'o endereço dos avisos chama este programa' ($c.StartsWith("`"$PROGRAMA`" ") -and $c.EndsWith(' "%1"')) $c; Confere 'e é um protocolo' ((Get-Item "$k\app.minhavida.pc").GetValueNames() -contains 'URL Protocol')
 $i = Get-ItemProperty "$k\AppUserModelId\app.minhavida.pc"; Confere 'os avisos saem com o nome do app' ($i.DisplayName -eq 'Minha Vida')
-$reg = Get-Content (Join-Path $DADOS 'cache\registro.txt'); Confere 'sem erros no registro do programa' (-not ($reg -match '^E/|Exception|^W/(?!Avisos: não consegui perguntar)')) (($reg -match '^E/|Exception|^W/') -join ' ; ')
+SemErros 'nos outros estados'
 Confere 'os certificados do Windows foram somados' (Test-Path (Join-Path $DADOS 'cache\certificados.p12'))
 Stop-Process -Id $bloco.Id -Force -ErrorAction SilentlyContinue; [void][Tela]::SetForegroundWindow((Janela).MainWindowHandle)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A bateria completa, de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e Windows (enviar.sh completo). Não publica nada.
+# A bateria completa do app que está no ar (o novo, android/novo, 2.x), de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e Windows (enviar.sh completo). Não publica nada.
 #   ferramentas/madrugada.sh            o que o minha-vida-madrugada.timer chama de 20 em 20 min, das 4h40 às 8h (o backup é às 4h). Roda uma vez por noite, na primeira hora em que dá
 #   ferramentas/madrugada.sh instalar   põe o timer no lugar e o liga
 #   ferramentas/madrugada.sh ver        as últimas noites
@@ -40,8 +40,10 @@ bateria() { # a completa numa sessão só dela. Um agente pediu a bancada? Para 
 }
 falhas() { sed -nE 's/^FALHOU +([0-9]+ s +)?//p' "$1" | sed -E 's/  \(.*//; s/^rapido:.*/testes pequenos (rapido)/' | sort -u; } # só as linhas do placar final
 windows() {
-  ferramentas/enviar.sh completo >"$E/envio.log" 2>&1 || { anota "Windows não rodou: $(tail -1 "$E/envio.log" | cut -c1-160)"; return 2; }
-  esperar_windows; local s=$? r; [ $s = 1 ] || return $s
+  local s r; ferramentas/enviar.sh completo >"$E/envio.log" 2>&1; s=$?
+  if [ $s = 4 ]; then echo "   falhou em envio barrado: $(tail -1 "$E/envio.log" | cut -c1-200)" >"$E/windows.log"; return 1; fi # esperar não resolve: alguém tem de tirar o que não pode ser público
+  [ $s = 0 ] || { anota "Windows não rodou: $(tail -1 "$E/envio.log" | cut -c1-160)"; return 2; }
+  esperar_windows; s=$?; [ $s = 1 ] || return $s
   r=$(sed -nE 's#.*/actions/runs/([0-9]+)$#\1#p' "$E/windows.log" | head -1)
   gh run rerun "$r" --failed -R artur-marcolino/app-minha-vida && sleep 30 || return 2 # só a parte que falhou, com o mesmo instalador
   esperar_windows
@@ -85,8 +87,9 @@ A bateria completa da madrugada de $(date +%d/%m/%Y) falhou duas vezes seguidas,
 $certas
 
 Registros: $E/1.log, $E/2.log e, do Windows, $E/windows.log. Fotos: $FILAS/fotos/$(git rev-parse --short HEAD). O que mudou desde a última noite: git -C $CASA log --oneline ${velho:-$novo~10}..$novo
+O app testado é o que está no ar, o novo (telas em android/novo, dados e avisos nas pastas dados e avisos de android/app, que os dois dividem). Só "a volta" e o atualizar do Windows usam o app de sempre (android/app).
 1. Leia a skill minha-vida-hermes (testes) e descubra a causa: defeito do app ou erro do teste. Abra a foto da falha antes de concluir.
-2. Conserte em ramo próprio a partir de nativo, prove com ferramentas/bancada.sh mudanca e junte em nativo. NÃO publique app nem servidor.
+2. Conserte em ramo próprio a partir de nativo, prove com ferramentas/bancada.sh mudanca e junte em nativo. NÃO publique app nem servidor. NÃO mande ramo nenhum ao GitHub: o repositório é público e o histórico tem dado pessoal dele. Para o Windows, só ferramentas/enviar.sh, que manda uma foto sem histórico.
 3. Termine dizendo ao dono, sem termo técnico e em até cinco linhas: o que quebrou e em que tela, se isso já está no celular dele ou só no código novo, se já está consertado, e se falta o OK dele para publicar. Se era só erro do teste, diga em uma linha que o app está bom.
 TXT
   elif [ $w = 2 ]; then cor=''; else cor=verde; fi

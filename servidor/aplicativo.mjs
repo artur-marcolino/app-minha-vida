@@ -11,6 +11,7 @@ export function abrirAplicativo(pasta) {
     const c = join(pasta, v.arquivo), s = await stat(c).catch(() => null);
     return s && { corpo: Readable.toWeb(createReadStream(c)), tamanho: s.size, nome: `minha-vida-${v.nome}${tipo}` };
   };
-  const versao = () => ler('versao.json'), versaoWindows = () => ler('versao-windows.json');
-  return { versao, versaoWindows, apk: async () => arquivo(await versao(), '.apk'), instalador: async () => arquivo(await versaoWindows(), '.msi') };
+  // novo = o app novo instalado ao lado do atual (app.minhavida.novo), com publicação só dele
+  const versao = novo => ler(novo ? 'versao-novo.json' : 'versao.json'), versaoWindows = () => ler('versao-windows.json');
+  return { versao, versaoWindows, apk: async novo => arquivo(await versao(novo), '.apk'), instalador: async () => arquivo(await versaoWindows(), '.msi') };
 }

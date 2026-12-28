@@ -22,7 +22,9 @@ class LadoALadoTest : ProvaPc() {
     private fun ComposeUiTest.escrito() = onAllNodesWithContentDescription(CAIXA).fetchSemanticsNodes().map { it.config[SemanticsProperties.EditableText].text }
     private fun ComposeUiTest.caixa(i: Int) = onAllNodesWithContentDescription(CAIXA)[i]
     private fun ComposeUiTest.comFoco() = onAllNodesWithContentDescription(CAIXA).fetchSemanticsNodes().indexOfFirst { it.config[SemanticsProperties.Focused] }
-    private fun ComposeUiTest.aoLado(titulo: String) { val n = caixas(); onNodeWithContentDescription("Abrir mais uma conversa ao lado").performClick(); ate("mais uma conversa na tela") { caixas() == n + 1 && ha("CONVERSAS RECENTES") }; onNode(hasText(titulo) and hasText(">")).performClick() }
+    private fun ComposeUiTest.aoLado(titulo: String) { val n = caixas(); onNodeWithContentDescription("Abrir mais uma conversa ao lado").performClick(); ate("mais uma conversa na tela") { caixas() == n + 1 && ha("CONVERSAS RECENTES") }
+        // a coluna nova ainda se ajeita quando a lista aparece: o clique tem de achar a linha parada, senão aperta numa e solta fora (falhava 1 vez em 8)
+        val linha = onNode(hasText(titulo) and hasText(">")); var antes: androidx.compose.ui.unit.DpRect? = null; var quieta = 0; ate("a linha parou") { val r = linha.getBoundsInRoot(); if (r == antes) quieta++ else { if (antes != null) System.err.println("a linha andou: $antes -> $r"); quieta = 0 }; antes = r; quieta >= 3 }; linha.performClick() }
     private fun DesktopComposeUiTest.duas(nav: Navegador) { ate("Alfa") { ha("Resposta de alfa") }; aoLado("Beta"); ate("Beta ao lado") { ha("Resposta de alfa") && ha("Resposta de beta") } }
     private val ALFA = listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:a"))
 

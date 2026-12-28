@@ -165,6 +165,11 @@ test('login do app: código vale uma vez, só com o verificador certo, e vence',
   assert.equal((await trocar(await pegarCodigo('&porta=41234', /^http:\/\/127\.0\.0\.1:41234\/entrar\?codigo=/))).status, 200);
   for (const p of ['80', '99999', '41234.x.com', '1@x.com', '']) assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&porta=' + encodeURIComponent(p), { headers: porta, redirect: 'manual' })).status, 400, p);
   assert.equal((await fetchReal(base + '/auth/login?porta=41234', { headers: porta, redirect: 'manual' })).status, 400);
+  // app novo, instalado ao lado do atual: a volta abre ele, e só nomes conhecidos valem
+  assert.equal((await trocar(await pegarCodigo('&app=novo', /^app\.minhavida\.novo:\/entrar\?codigo=/))).status, 200);
+  for (const a of ['outro', 'constructor', 'https://x.com', '']) assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&app=' + encodeURIComponent(a), { headers: porta, redirect: 'manual' })).status, 400, a);
+  assert.equal((await fetchReal(base + '/auth/login?app=novo', { headers: porta, redirect: 'manual' })).status, 400);
+  assert.equal((await fetchReal(base + '/auth/login?desafio=' + desafioDe(verificador) + '&app=novo&porta=41234', { headers: porta, redirect: 'manual' })).status, 400);
   globalThis.fetch = fetchReal;
 });
 
@@ -210,6 +215,18 @@ test('app publicado: só com sessão, e a versão bate com o arquivo', async () 
   assert.equal(createHash('sha256').update(Buffer.from(await (await pede('/api/app/instalador')).arrayBuffer())).digest('hex'), vw.sha256);
   writeFileSync(join(pasta, 'versao-windows.json'), JSON.stringify({ codigo: 8, nome: 'x', tamanho: 1, sha256: '', arquivo: 'a-1.apk' }));
   assert.equal((await pede('/api/app/instalador')).status, 404);
+  // o app novo, instalado ao lado: sem publicação dele, 404, e nunca o arquivo do atual
+  const n = '/api/app/versao?para=novo', na = '/api/app/apk?para=novo';
+  assert.equal((await pede(n)).status, 404); assert.equal((await pede(na)).status, 404);
+  const novo = randomBytes(7000);
+  writeFileSync(join(pasta, 'novo-3.apk'), novo);
+  writeFileSync(join(pasta, 'versao-novo.json'), JSON.stringify({ codigo: 3, nome: '2.0.0-teste.3', tamanho: 7000, sha256: createHash('sha256').update(novo).digest('hex'), arquivo: 'novo-3.apk' }));
+  assert.equal((await fetchReal(base + na)).status, 401);
+  const vn = await (await pede(n)).json(); assert.equal(vn.para, 'novo'); assert.equal(vn.codigo, 3);
+  assert.equal(createHash('sha256').update(Buffer.from(await (await pede(na)).arrayBuffer())).digest('hex'), vn.sha256);
+  // e o atual continua recebendo o dele
+  assert.equal((await (await pede('/api/app/versao')).json()).codigo, 2);
+  assert.equal(createHash('sha256').update(Buffer.from(await (await pede('/api/app/apk')).arrayBuffer())).digest('hex'), v.sha256);
 });
 
 test('cópia de segurança: com o servidor ligado, abre sozinha, leva anexos e guarda só as mais novas', async () => {

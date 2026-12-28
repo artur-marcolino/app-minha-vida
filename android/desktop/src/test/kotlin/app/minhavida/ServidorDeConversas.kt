@@ -15,10 +15,14 @@ object ServidorDeConversas {
     class Conv(val id: String, @Volatile var titulo: String, @Volatile var em: Long) {
         val mensagens = CopyOnWriteArrayList<JsonObject>(); val recebidas = CopyOnWriteArrayList<String>(); val arquivos = CopyOnWriteArrayList<JsonObject>(); val orientacoes = CopyOnWriteArrayList<String>(); @Volatile var interno = false
         /** Execução da Rami aberta: os eventos que ainda não saíram. */
-        @Volatile var run: String? = null; val eventos = LinkedBlockingQueue<String>(); @Volatile var modo = "smart"
+        @Volatile var run: String? = null; val eventos = LinkedBlockingDeque<String>(); /** A última ligação aberta para ouvir esta conversa. */ @Volatile var ouvinte: Any? = null; @Volatile var modo = "smart"
     }
     class Ag(val id: String, val pai: String, val titulo: String, @Volatile var estado: String, @Volatile var pede: Boolean = false)
     val convs = ConcurrentHashMap<String, Conv>(); val agentes = CopyOnWriteArrayList<Ag>(); val pedidos = CopyOnWriteArrayList<String>(); private var n = 0
+    /** Leitura dos planos, preferências e opções de modelo: vazias, a não ser que o teste as ponha. */
+    @Volatile var uso: JsonObject? = null; @Volatile var pref: JsonObject = objeto(); @Volatile var opcoes: JsonObject = objeto()
+    @Volatile var controle: app.minhavida.novo.controle.CenaDoControle? = null
+    @Volatile var filaDeVerdade = false
     /** O corpo de cada mensagem enviada. */
     val corpos = CopyOnWriteArrayList<JsonObject>()
     /** Servidor fora do ar: toda conexão cai. perderResposta = os próximos N envios chegam, mas a resposta não volta. */
@@ -45,11 +49,11 @@ object ServidorDeConversas {
     private fun responder(m: String, p: String, corpo: JsonObject?, e: HttpExchange): JsonObject? {
         val c = Regex("^/api/hermes/conversas/([^/]+)").find(p)?.groupValues?.get(1)?.let { convs[it] }; val resto = p.substringAfter("/api/hermes/conversas/", "").substringAfter('/', "")
         return when {
-            p == "/api/hermes/status" -> objeto("online" to true, "rami" to true, "una" to true)
+            p == "/api/hermes/status" -> objeto(mapOf("online" to true, "rami" to true, "una" to true) + (uso?.let { mapOf("uso" to it) } ?: emptyMap()))
             p == "/api/hermes/conversas" && m == "GET" -> objeto("conversas" to convs.values.sortedByDescending { it.em }.map { objeto(mapOf("id" to it.id, "titulo" to it.titulo, "criada" to it.em, "atualizada" to it.em, "trabalhando" to (it.run != null)) + vivos(it.id)) })
             p == "/api/hermes/conversas" -> { val nova = conversa("nova${++n}", "Nova conversa", 0); objeto("id" to nova.id, "titulo" to nova.titulo) }
             p == "/api/hermes/alteracoes" -> objeto("mudancas" to emptyList<Any>())
-            p == "/api/hermes/preferencias" -> objeto("preferencias" to objeto(), "opcoes" to objeto())
+            p == "/api/hermes/preferencias" -> { corpo?.takeIf { m != "GET" }?.let { c -> pref = JsonObject(pref + c.filterValues { it is JsonObject }.mapValues { (k, v) -> JsonObject(pref[k].obj().orEmpty() + v.jsonObject) }) }; objeto("preferencias" to pref, "opcoes" to opcoes) }
             p == "/api/hermes/avisos" -> objeto("mensagens" to emptyList<Any>(), "pedidos" to emptyList<Any>(), "agora" to System.currentTimeMillis())
             p == "/api/hermes/agentes" -> objeto("agentes" to agentes.map(::ficha))
             p.startsWith("/api/hermes/agentes/") -> { val a = agentes.find { it.id == p.split('/')[4] } ?: return null; if (p.endsWith("/parar")) { a.estado = "parado"; a.pede = false }; objeto("agente" to ficha(a), "ok" to true) }
@@ -60,6 +64,8 @@ object ServidorDeConversas {
             resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
             resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
+            // já responde: entra na fila, como no servidor de verdade
+            resto == "enviar" && c.run != null && filaDeVerdade -> { corpos += corpo!!; c.recebidas += corpo.txt("texto"); objeto("run_id" to "fila_${c.id}_${c.recebidas.size}", "status" to "queued", "com" to "rami") }
             resto == "enviar" -> { corpos += corpo!!; c.interno = false; val t = corpo.txt("texto") + corpo["anexos"].lista().orEmpty().joinToString("") { "[[arquivo:${it.jsonPrimitive.content}]]" }; c.recebidas += t; fala(c, "dono", t); c.em = System.currentTimeMillis(); val r = "run_${c.id}_${c.recebidas.size}"; c.eventos.clear(); c.run = r; objeto("run_id" to r, "status" to "started", "com" to "rami") }
             resto == "arquivos" && m == "POST" -> objeto("id" to "arq_" + "x".repeat(18) + "%02d".format(++n), "nome" to java.net.URLDecoder.decode(e.requestHeaders.getFirst("x-nome"), "UTF-8"), "tipo" to "text/plain", "tamanho" to 3, "origem" to "dono", "criado" to 1).also { c.arquivos += it }
             resto == "arquivos" -> objeto("arquivos" to c.arquivos.toList())
@@ -72,7 +78,8 @@ object ServidorDeConversas {
     }
     private fun aoVivo(e: HttpExchange, run: String) {
         val c = convs.values.firstOrNull { it.run == run }; e.responseHeaders.add("content-type", "text/event-stream"); e.sendResponseHeaders(200, 0)
-        runCatching { e.responseBody.use { s -> while (c != null) { val x = c.eventos.poll(200, TimeUnit.MILLISECONDS) ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
+        val eu = Any(); c?.ouvinte = eu // o app religou: a ligação antiga não pode engolir o que é da nova
+        runCatching { e.responseBody.use { s -> while (c != null) { val y = c.eventos.poll(200, TimeUnit.MILLISECONDS); if (c.ouvinte !== eu) { y?.let(c.eventos::addFirst); break }; val x = y ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
     }
     val servidor: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
@@ -80,6 +87,7 @@ object ServidorDeConversas {
             val p = e.requestURI.path; val m = e.requestMethod; pedidos += "$m $p"; val b = e.requestBody.readBytes(); if (fora) return@createContext e.close()
             if (p.endsWith("/orientar")) { convs.values.first { it.run == p.split('/')[4] }.orientacoes += lerJson(b.decodeToString()).obj()!!.txt("texto") }
             Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
+            controle?.takeIf { p.startsWith("/api/controle") }?.let { c -> val (s, o) = c.responder(m, p + (e.requestURI.rawQuery?.let { q -> "?$q" } ?: ""), runCatching { lerJson(b.decodeToString()).obj() }.getOrNull()); val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }
                 else runCatching { responder(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull(), e) }.onFailure { it.printStackTrace() }.getOrNull()
             if (r == null && p.startsWith("/api/hermes/")) desconhecidos += "$m $p"

@@ -57,7 +57,7 @@ fun formatarLinha(v: String, pos: Int, f: Formato): Pair<String, Int> {
     return v.replaceRange(ini, fim, n) to maxOf(ini, pos + n.length - l.length)
 }
 
-class Juncao(val texto: String, /** o mesmo trecho mudou dos dois lados: ficaram as duas versões */ val conflito: Boolean)
+class Juncao(val texto: String, /** o mesmo trecho mudou dos dois lados: ficaram as duas versões */ val conflito: Boolean, /** as duas versões de cada trecho desses: a daqui e a de lá */ val trechos: List<Pair<String, String>> = emptyList())
 
 /** Junta duas edições do mesmo texto, linha por linha, a partir de como ele era. Nada do que foi escrito some. */
 fun juntarTexto(base: String, meu: String, deles: String): Juncao {
@@ -65,10 +65,10 @@ fun juntarTexto(base: String, meu: String, deles: String): Juncao {
     if (meu == base) return Juncao(deles, false)
     val b = base.split('\n'); val m = meu.split('\n'); val d = deles.split('\n')
     val bm = pares(b, m); val bd = pares(b, d)
-    val out = ArrayList<String>(); var conflito = false; var i = 0; var j = 0; var k = 0
+    val out = ArrayList<String>(); val trechos = ArrayList<Pair<String, String>>(); var i = 0; var j = 0; var k = 0
     fun trecho(fi: Int, fj: Int, fk: Int) {
         val x = b.subList(i, fi); val y = m.subList(j, fj); val z = d.subList(k, fk)
-        when { y == z || z == x -> out += y; y == x -> out += z; else -> { conflito = true; out += y; out += z } }
+        when { y == z || z == x -> out += y; y == x -> out += z; else -> { trechos += y.joinToString("\n") to z.joinToString("\n"); out += y; out += z } }
     }
     for (l in b.indices) {
         val y = bm[l]; val z = bd[l]
@@ -76,7 +76,7 @@ fun juntarTexto(base: String, meu: String, deles: String): Juncao {
         trecho(l, y, z); out += b[l]; i = l + 1; j = y + 1; k = z + 1
     }
     trecho(b.size, m.size, d.size)
-    return Juncao(out.joinToString("\n"), conflito)
+    return Juncao(out.joinToString("\n"), trechos.isNotEmpty(), trechos)
 }
 /** Para cada linha de a, a linha igual de b na maior sequência comum; -1 se não ficou. */
 private fun pares(a: List<String>, b: List<String>): IntArray {
@@ -110,7 +110,7 @@ fun gravarNota(itens: List<JsonObject>, id: String, baseTitulo: String, baseCorp
     val j = juntarTexto(baseCorpo, corpo, c0)
     val conflito = j.conflito || (titulo != baseTitulo && t0 != baseTitulo && t0 != titulo)
     if (t == t0 && j.texto == c0) return Gravada(itens, t, j.texto, conflito)
-    val novo = n.com(*listOfNotNull(("title" to t).takeIf { t != t0 }, ("body" to j.texto).takeIf { j.texto != c0 }).toTypedArray(), "updated" to agora, "ex" to null)
+    val novo = n.com(*listOfNotNull(("title" to t).takeIf { t != t0 }, ("body" to j.texto).takeIf { j.texto != c0 }).toTypedArray(), "updated" to agora, "ex" to null).let { comConflitos(it, j, n.longo("updated"), agora) }
     return Gravada(itens.map { if (it === n) novo else it }, t, j.texto, conflito)
 }
 

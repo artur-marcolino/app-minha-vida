@@ -1,0 +1,17 @@
+<resources>
+    <!-- rosa: o selo dos avisos -->
+    <color name="rosa">#D4176A</color>
+    <color name="fundo">#FBF6F8</color>
+    <color name="icone_fundo">#FBF6F8</color>
+    <bool name="barras_claras">true</bool>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:colorBackground">@color/fundo</item>
+        <item name="android:windowLightStatusBar">@bool/barras_claras</item>
+    </style>
+    <style name="Tema.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fundo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_rami</item>
+        <item name="postSplashScreenTheme">@style/Tema</item>
+    </style>
+</resources>

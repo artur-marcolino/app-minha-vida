@@ -5,6 +5,8 @@ o agente herda o modo e a troca vale na ação seguinte, também para quem já e
   yolo    liga o /yolo da própria sessão, pelo contrato oficial (approval.gate), e nada é perguntado
   smart   o que apaga, publica ou mexe em dinheiro registrado pede o OK; o resto segue o modo inteligente do Hermes
   manual  tudo o que muda algo pede o OK
+Ajuste do Hermes ou do app: a Rami e os agentes nunca mudam direto, nem em YOLO. Pedem pelo servidor (servidor/controle/ajuste.py) e ele decide.
+As regras "sempre pede" (apagar, publicar, dinheiro e comandos escritos por ele) vêm do servidor junto com o modo.
 Sessão que não é do app: não interfere. App numa versão sem Rami única (404): não interfere, vale o modo do Hermes. App fora do ar: nunca liga o YOLO, e o que apaga ou publica pede o OK.
 """
 from __future__ import annotations
@@ -12,7 +14,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import fnmatch
 import re
+import shlex
 import tempfile
 import threading
 import urllib.error
@@ -35,7 +39,8 @@ APP_APAGA = re.compile(r"minha_vida\.py['\"]?\s+(?:apagar|desfazer)\b", re.I)
 APP_DINHEIRO = re.compile(r"minha_vida\.py['\"]?\s+editar\s+(?:tx|bills)\b", re.I)
 LEITURA = re.compile(r"""^\s*(?:ls|cat|head|tail|wc|grep|rg|file|stat|du|df|date|pwd|which|ps|uname|echo|git\s+(?:status|log|diff|show|branch\s*$|worktree\s+list)
     |systemctl\s+(?:--user\s+)?(?:status|is-active|list-units)|journalctl
-    |python3?\s+\S*minha_vida\.py\s+(?:resumo|listar|agenda|historico|agente|anotar|arquivo)\b)(?![^|;&]*>)[^|;&`$]*$""", re.I | re.X)
+    |python3?\s+\S*minha_vida\.py\s+(?:resumo|listar|agenda|historico|agente|anotar|arquivo)\b
+    |python3?\s+\S*/ajuste\.py\s+listar\b)(?![^|;&]*>)[^|;&`$]*$""", re.I | re.X)
 MUDAM = {"terminal", "execute_code", "write_file", "patch", "browser_exec", "skill_manage", "memory", "cronjob_manage", "manage_connections", "delegate_task"}
 
 
@@ -51,12 +56,19 @@ def _token() -> str:
     return ""
 
 
+_regras = {"regras": ["apagar", "publicar", "dinheiro"], "comandos": [], "ajustes": "pede"}  # as últimas que o servidor mandou; valem se ele cair
+
+
 def modo_da(sessao: str):
     """'smart' | 'manual' | 'yolo'; None = a sessão não é do app; 'fora' = o app não respondeu."""
+    global _regras
     try:
         req = urllib.request.Request(f"{URL}/api/agente/permissao?" + urllib.parse.urlencode({"sessao": sessao}), headers={"authorization": "Bearer " + _token()})
         with urllib.request.urlopen(req, timeout=2) as r:
-            return json.loads(r.read()).get("modo")
+            o = json.loads(r.read())
+        if isinstance(o.get("regras"), list):  # servidor sem o Controle não manda: ficam as de sempre
+            _regras = {"regras": o["regras"], "comandos": o.get("comandos") or [], "ajustes": o.get("ajustes") or "pede"}
+        return o.get("modo")
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -90,6 +102,80 @@ def _so_texto(cmd: str) -> bool:
     return bool(_CONVERSA.match(_CITADO.sub("", cmd).strip()))
 
 
+# ---------- ajuste do Hermes: quem muda é ele, pelo app ----------
+_CASA = os.path.join(os.path.expanduser("~"), ".hermes")
+# Só o que o Controle do app cobre, mais o que roda comando sozinho (ganchos, avisos de fora) e este próprio plugin. Conta, MCP e outros plugins seguem as regras de sempre.
+_MUDA_AJUSTE = re.compile(r"""(?:config\s+(?:set|unset|edit|restore|migrate)|tools\s+(?:enable|disable)|tools\s*$|pause|resume|setup|model|fallback\s+(?:add|remove|clear|set)|approvals\s+suggest\b.*--apply
+    |hooks\s+(?!list|test|doctor)\w+|webhook\s+(?!list|test)\w+|gateway\s+(?:restart|stop|uninstall|setup)|plugins\s+(?:disable|remove|rm|uninstall|update)\b.*minha-vida[\w-]*)(?![\w-])""", re.I | re.X)
+_HERMES = re.compile(r"(?:^|[\s;&|(`'\"/])hermes['\"]?\s+((?:(?:-p|--profile)[ =]\S+\s+|--?[a-z]\S*\s+)*)([^;&|\n]*)", re.I)
+_RODA_TEXTO = re.compile(r"\b(?:bash|sh|zsh|dash|eval|xargs|python3?|node|perl|ruby|su|sudo|ssh|script|expect|systemd-run)\b|<<")  # aqui o que está entre aspas também roda
+_ALVO = r"['\"]?[^\s'\"|;&<>]*(?:\.hermes|HERMES_HOME\}?)/+(?:config\.ya?ml|\.env|auth\.json|ESTOP|plugins/minha-vida-permissao[^\s'\"|;&]*)['\"]?(?=$|[\s|;&)])"
+_GRAVA = re.compile("|".join((rf">{{1,2}}\|?\s*{_ALVO}", rf"\btee\b[^|;&\n]*{_ALVO}", rf"\b(?:sed|perl|ruby|yq)\b(?=[^|;&\n]*\s-(?:[a-zA-Z.]*i|-in-?place))[^|;&\n]*{_ALVO}", rf"\b(?:cp|install|ln|rsync)\b[^|;&\n]*\s{_ALVO}\s*(?:$|[|;&\n)])",
+    rf"\b(?:mv|rm|unlink|truncate|touch|shred|nano|vim?|ed|patch|chmod|chown)\b[^|;&\n]*{_ALVO}", rf"\bdd\b[^|;&\n]*of={_ALVO}")), re.I)
+_ARQUIVO = re.compile(r"\.hermes\b[\s\S]{0,200}?(?:config\.ya?ml|ESTOP|minha-vida-permissao)|(?:config\.ya?ml|ESTOP)[\s\S]{0,200}\.hermes\b", re.I)
+_ESCREVE = re.compile(r"open\([^)]*['\"][rb]*[wax+]|write_text|write_bytes|writeFile|\bdump\([^)]*,|os\.(?:remove|unlink|rename|replace)|\.unlink\(|shutil\.(?:copy|move)", re.I)
+_PORTA_DA_MAO = re.compile(r"minha-vida-controle\.sock|controle_(?:app|pedidos|hist|visto)\b[\s\S]*(?:banco\.sqlite|servidor/minha-vida/dados)|(?:banco\.sqlite|servidor/minha-vida/dados)[\s\S]*controle_(?:app|pedidos|hist|visto)\b", re.I)
+_PEDE = re.compile(r"^\s*(?:python3?\s+)?\S*/ajuste\.py\s+(pedir)\b[^;|&`$<>\n]*$")
+AJUSTE_NAO = ("Ajuste não se muda por aqui, em nenhum modo de permissão: quem decide é o dono. Para pedir a ele, rode: "
+              "python3 ~/servidor/minha-vida/atual/servidor/controle/ajuste.py pedir <ajuste> <valor> --porque 'motivo curto' (a lista: ajuste.py listar [busca]). Não tente por outro caminho.")
+
+
+def _da_bancada(cmd: str, opcoes: str) -> bool:
+    """O comando é de outra pasta ou perfil do Hermes (bancada, teste)? Aí não é o Hermes dele."""
+    p = re.search(r"(?:-p|--profile)[ =](\S+)", opcoes or "")
+    if p:
+        return p.group(1).strip("'\"").lower() not in ("default", "padrao", "")
+    casas = re.findall(r"HERMES_HOME=(\S+)", cmd)
+    return bool(casas) and all(os.path.realpath(os.path.expanduser(os.path.expandvars(x.strip("'\";")))) != os.path.realpath(_CASA) and "$(" not in x and "`" not in x for x in casas)
+
+
+def mexe_em_ajuste(nome: str, args: dict) -> bool:
+    """Muda a configuração do Hermes dele por fora do app? Ler pode."""
+    if nome in ("write_file", "patch"):
+        alvo = os.path.realpath(os.path.expanduser(str(args.get("path") or "")))
+        casa = os.path.realpath(_CASA)
+        return alvo in {casa + "/" + x for x in ("config.yaml", ".env", "auth.json", "ESTOP", "shell-hooks-allowlist.json")} or alvo.startswith(casa + "/plugins/minha-vida-permissao/")
+    cmd = str(args.get("command") or args.get("code") or "") if nome in ("terminal", "execute_code") else ""
+    if not cmd:
+        return False
+    if _PORTA_DA_MAO.search(cmd):
+        return True
+    codigo = nome == "execute_code" or bool(_RODA_TEXTO.search(cmd))
+    if nome == "terminal":
+        if re.search(r"\.hermes/?$", str(args.get("workdir") or "")) or re.search(r"\bcd\s+['\"]?\S*\.hermes/?['\"]?\s*(?:&&|;|\n)", cmd):
+            cmd = re.sub(r"(?<![\w/.-])(config\.ya?ml|\.env|auth\.json|ESTOP)\b", r"~/.hermes/\1", cmd)
+        if _GRAVA.search(cmd) and not _da_bancada(cmd, ""):
+            return True
+    # entre aspas é texto (uma busca, a mensagem de um commit), a não ser que alguém vá rodar as aspas
+    texto = re.sub(r"['\",\[\]()]+\s*,?\s*", " ", cmd) if codigo else _CITADO.sub(" ", cmd)
+    for m in _HERMES.finditer(texto):
+        if _MUDA_AJUSTE.match(m.group(2)) and not re.search(r"\s(?:--help|-h)(?:\s|$)", " " + m.group(2)) and not _da_bancada(cmd, m.group(1)):
+            return True
+    return bool(codigo and _ARQUIVO.search(cmd) and _ESCREVE.search(cmd) and not _da_bancada(cmd, ""))
+
+
+def _pedido(cmd: str, sessao: str):
+    """'ajuste.py pedir ...': o servidor confere e diz a frase do cartão. Devolve (frase, id) ou None, se não há o que perguntar."""
+    try:
+        p = shlex.split(cmd)
+        p = p[p.index("pedir") + 1:]
+        porque = p[p.index("--porque") + 1] if "--porque" in p else ""
+        corpo = {"ajuste": p[0], "valor": ler_valor(p[1]), "porque": porque, "sessao": sessao, "previa": True}
+        req = urllib.request.Request(f"{URL}/api/agente/controle/pedir", data=json.dumps(corpo).encode(), headers={"authorization": "Bearer " + _token(), "content-type": "application/json"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            o = json.loads(r.read())
+        return (o["frase"], o["pedido"]) if o.get("estado") == "pede" else None
+    except Exception:  # noqa: BLE001  (o próprio comando roda e explica o erro; sem o OK dele, o servidor não muda nada)
+        return None
+
+
+def ler_valor(t: str):
+    try:
+        return json.loads(t)
+    except ValueError:
+        return t
+
+
 def motivo(nome: str, args: dict, modo: str):
     """Frase curta do que precisa do OK, ou None."""
     cmd = str(args.get("command") or "") if nome == "terminal" else str(args.get("code") or "") if nome == "execute_code" else ""
@@ -98,17 +184,21 @@ def motivo(nome: str, args: dict, modo: str):
             return "Fazer uma mudança"
         return None
     if cmd:
-        if APP_DINHEIRO.search(cmd):
+        vale = lambda r: modo == "manual" or r in _regras["regras"]  # noqa: E731  (no Perguntar, tudo pede)
+        if vale("dinheiro") and APP_DINHEIRO.search(cmd):
             return "Mudar um lançamento ou uma conta já registrados"
-        if APP_APAGA.search(cmd):
+        if vale("apagar") and APP_APAGA.search(cmd):
             return "Apagar um item do app"
-        if PUBLICA.search(cmd):
+        if vale("publicar") and PUBLICA.search(cmd):
             return "Publicar"
-        if (APAGA.search(cmd) and not _so_temporario(cmd)) or (nome == "execute_code" and APAGA_CODIGO.search(cmd)):
+        if any(fnmatch.fnmatch(t.strip(), c) for c in _regras["comandos"] for t in [cmd, *re.split(r"\|\||&&|[;|&\n]", cmd)]):
+            return "Você pediu para sempre perguntar"
+        if vale("apagar") and ((APAGA.search(cmd) and not _so_temporario(cmd)) or (nome == "execute_code" and APAGA_CODIGO.search(cmd))):
             return "Apagar"
-    if nome == "memory" and any(isinstance(o, dict) and o.get("action") == "remove" for o in args.get("operations") or []):
+    apaga = modo == "manual" or "apagar" in _regras["regras"]
+    if apaga and nome == "memory" and any(isinstance(o, dict) and o.get("action") == "remove" for o in args.get("operations") or []):
         return "Apagar da memória"
-    if nome == "skill_manage" and any(isinstance(o, dict) and o.get("action") in ("delete", "remove_file") for o in args.get("operations") or []):
+    if apaga and nome == "skill_manage" and any(isinstance(o, dict) and o.get("action") in ("delete", "remove_file") for o in args.get("operations") or []):
         return "Apagar uma skill"
     if modo == "manual" and nome in MUDAM and not (nome == "terminal" and LEITURA.match(cmd)):
         return "Fazer uma mudança"
@@ -129,6 +219,8 @@ def _antes(tool_name: str = "", args=None, session_id: str = "", **_):
             _donos[chave] = session_id
     if modo is None:
         return None
+    if mexe_em_ajuste(tool_name, args):  # antes do YOLO: quem é regulado não solta a própria regra
+        return {"action": "block", "message": AJUSTE_NAO}
     if modo == "yolo":
         if chave and not is_session_yolo_enabled(chave):
             enable_session_yolo(chave)
@@ -139,6 +231,10 @@ def _antes(tool_name: str = "", args=None, session_id: str = "", **_):
         disable_session_yolo(chave)
         with _trava:
             _ligadas.pop(chave, None)
+    if tool_name == "terminal" and _PEDE.match(_CITADO.sub("", str(args.get("command") or ""))):
+        p = _pedido(args["command"], _donos.get(chave) or session_id)
+        # a última linha liga o cartão ao pedido no servidor (src/controle/nucleo.js, antesDoCartao); o app não a mostra
+        return {"action": "approve", "message": f"Mudar um ajuste\n{p[0]}\npedido {p[1]}", "rule_key": f"minha-vida:ajuste:{p[1]}"} if p else None
     porque = motivo(tool_name, args, modo)
     if not porque:
         return None
