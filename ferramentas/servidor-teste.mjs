@@ -29,7 +29,8 @@ const pedidos = []; // o que o Google recebeu, para POST /teste/google
 const real = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === 'string' || u instanceof URL ? u : u.url);
-  if (url.hostname === '127.0.0.1' || (avisosDeVerdade && url.hostname === 'fcm.googleapis.com')) return real(u, o);
+  if (url.hostname === '127.0.0.1') return real(u, o);
+  if (avisosDeVerdade && url.hostname === 'fcm.googleapis.com') { const r = await real(u, o); if (!r.ok) console.error(new Date().toLocaleTimeString('pt-BR'), 'o Google recusou o aviso:', r.status, url.pathname.slice(10, 21)); return r; }
   if (url.hostname === 'www.googleapis.com' && url.pathname.includes('/calendar/')) {
     pedidos.push((o.method || 'GET') + ' ' + url.pathname.split('/events')[1] + ' ' + ['sendUpdates', 'timeMin', 'timeMax'].map(k => url.searchParams.get(k)).filter(Boolean).join(' ') + ' ' + (o.body || ''));
     if (googleFora) return Response.json({ error: { message: 'fora' } }, { status: 503 });

@@ -38,6 +38,8 @@ const JANELA_PUSH = 60 * 60 * 1000; // notifica execuções concluídas na últi
 const RETENCAO_ENTREGAS = 7 * 864e5;
 const PUSH_TIMEOUT = 8000;
 const RETRY_DELAYS = [60_000, 180_000, 600_000];
+// O Google às vezes responde 410 ("inscrição expirada") para o endereço que acabou de criar. Tirar o aparelho da lista por isso o deixaria sem aviso nenhum até o dono abrir o app de novo.
+const RECEM = 2 * 60_000, RETRY_RECEM = [10_000, 30_000];
 const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const MAX_CONTEUDO = 3000; // o serviço de push recusa acima de 4096 bytes já cifrados
 
@@ -385,7 +387,7 @@ export async function processarPushPendentes(env, opts = {}) {
   }
 
   // aparelho com sessão viva, e entrega ainda não feita (ou que pode ser tentada de novo)
-  const APARELHO = 'p.id AS sub_id, p.endpoint, p.p256dh, p.auth, p.expiration_time, p.versao';
+  const APARELHO = 'p.id AS sub_id, p.created AS sub_criado, p.endpoint, p.p256dh, p.auth, p.expiration_time, p.versao';
   const PARA = 'INNER JOIN sessions s ON s.hash = p.session_hash AND s.expires > ?1';
   const FALTA = `(p.expiration_time IS NULL OR p.expiration_time > ?1)
        AND (d.run_id IS NULL OR (d.status = 'retry' AND d.attempts < ?2 AND d.next_try <= ?1) OR (d.status = 'claiming' AND d.claimed_at < ?3 AND d.attempts < ?2))`;
@@ -507,6 +509,9 @@ export async function processarPushPendentes(env, opts = {}) {
          WHERE run_id = ? AND sub_id = ? AND status = 'claiming' AND claimed_at = ?`
       ).bind(st, now, item.run_id, item.sub_id, now).run();
       res.enviadas++;
+    } else if ((st === 404 || st === 410) && now - item.sub_criado < RECEM) {
+      await marcarFalhaRetentavel(env.DB, item.run_id, item.sub_id, now, now + RETRY_RECEM[Math.min(claim.attempt, RETRY_RECEM.length) - 1], st);
+      res.falhas++;
     } else if (st === 404 || st === 410) {
       removidosAgora.add(item.sub_id);
       await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(item.sub_id).run();

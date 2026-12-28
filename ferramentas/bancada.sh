@@ -98,7 +98,8 @@ certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem ch
 }
 # Aprovar com o celular bloqueado depende do Android: a prova roda também no 11, onde o defeito apareceu (o ensaio de atualização a faz no 12)
 antigo() { # android [roteiro] [pedaços]. O de voz usa o reconhecedor de verdade do notebook, que não guarda nada
-  [ "$1" != voz ] || export MV_DITADO="${MV_DITADO:-8798}"; MV_ANDROID="$1" roteiro "ferramentas/roteiros/${2:-trancado.py}" "${3:-}"; local r=$?; [ "$1" != voz ] || unset MV_DITADO; return $r; }
+  local r apk="${MV_APK-}"; [ "$1" != voz ] || { export MV_DITADO="${MV_DITADO:-8798}"; unset MV_APK; } # a fala entra por dentro do app de teste, o que o encolhido do completo não deixa
+  MV_ANDROID="$1" roteiro "ferramentas/roteiros/${2:-trancado.py}" "${3:-}"; r=$?; [ "$1" != voz ] || { unset MV_DITADO; [ -z "$apk" ] || export MV_APK="$apk"; }; return $r; }
 desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
 folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4900000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
@@ -156,6 +157,8 @@ usar)
   if ! "$ADB" -s emulator-5580 shell true 2>/dev/null; then
     setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- &
     for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sossego "$ADB"
+    # cada "abrir limpo" registra o app de novo no Google para receber avisos, e limpar os dados não cancela o registro velho: um dia o Google recusa (TOO_MANY_REGISTRATIONS). Desinstalar cancela todos
+    "$ADB" -s emulator-5580 uninstall app.minhavida.teste >/dev/null 2>&1
   fi
   # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
   "$ADB" -s emulator-5580 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
