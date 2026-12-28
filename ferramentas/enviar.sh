@@ -12,6 +12,7 @@ AQUI="$(cd "$(dirname "$0")/.." && pwd)"; cd "$AQUI" || exit 1
 RAMO=$(git rev-parse --abbrev-ref HEAD); COMMIT=$(git rev-parse HEAD); MEDIDAS="$HOME/Android/filas/medidas.jsonl"; REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##;s#\.git$##')
 FORA=(tools/prova/web.mjs tools/prova/web-mais.mjs tools/prova/semente.mjs tools/prova/ensaio-publicar.mjs 'tools/prova/*.sh' 'tools/prova/*.kt' tools/prova/mudou-170.json 'tools/prova/google-[cd]*.mjs' servidor/rami/SKILL-novo.md servidor/rami/instalar.sh servidor/rami/base.sha256 ferramentas/ensaio 'ferramentas/roteiros/*.py' 'ferramentas/roteiros/*.sh')
 fotografar() { # rapido|completo -> escreve o commit da foto. O pai é o último envio deste ramo, ou o da madrugada
+  git rev-parse -q --verify "refs/enviado/$COMMIT" && return # este commit já foi: a mesma foto, e o GitHub não roda de novo
   local pai i t; pai=$(git rev-parse -q --verify "refs/remotes/origin/$1/$RAMO" || git rev-parse -q --verify refs/remotes/origin/completo/madrugada || git rev-parse origin/nativo) || return 1
   i=$(mktemp -u); export GIT_INDEX_FILE="$i"; git read-tree "$COMMIT" && git rm -rq --cached --ignore-unmatch -- docs "${FORA[@]}" && git read-tree --prefix=docs/ "$pai:docs" && t=$(git write-tree); unset GIT_INDEX_FILE; rm -f "$i"; [ -n "${t:-}" ] || return 1
   git commit-tree "$t" -p "$pai" -m "Prova no Windows: $1/$RAMO" -m 'Co-authored-by: Rami <372470536+rami-dan10@users.noreply.github.com>'

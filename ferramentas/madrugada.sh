@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A bateria completa do app que está no ar (o novo, android/novo, 2.x), de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e Windows (enviar.sh completo). Não publica nada.
+# A bateria completa do app que está no ar (o novo, android/novo, 2.x), de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e, ao mesmo tempo, Windows (enviar.sh completo). Não publica nada.
 #   ferramentas/madrugada.sh            o que o minha-vida-madrugada.timer chama de 20 em 20 min, das 4h40 às 8h (o backup é às 4h). Roda uma vez por noite, na primeira hora em que dá
 #   ferramentas/madrugada.sh instalar   põe o timer no lugar e o liga
 #   ferramentas/madrugada.sh ver        as últimas noites
@@ -77,10 +77,11 @@ noite() {
   # um "bancada.sh ligar" esquecido prenderia o emulador num processo apertado de memória: a noite começa com um novo
   kill "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null; desligar
   pgrep -x adb >/dev/null || systemd-run --user --scope -q "$HOME/Android/Sdk/platform-tools/adb" start-server >/dev/null 2>&1 # nascido aqui dentro, ele morreria com a noite, no meio do trabalho de um agente
+  rm -f "$E/1.log"; ( for _ in $(seq 360); do grep '^rapido: ' "$E/1.log" >/dev/null 2>&1 && break; sleep 5; done; $WINDOWS ) 7>&- & w=$! # na máquina do GitHub, enquanto o celular simulado trabalha aqui: só precisa dos testes pequenos deste commit
   bateria "$E/1.log"; f1=$(falhas "$E/1.log"); certas=''
   if [ -n "$f1" ]; then bateria "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
   grep '^CONFERIR' "$E/1.log" | while read -r l; do anota "tropeço: $l"; done
-  $WINDOWS; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
+  wait $w; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
   if [ -n "$certas" ]; then cor=vermelha
     cat >"$E/avisar.txt" <<TXT
 A bateria completa da madrugada de $(date +%d/%m/%Y) falhou duas vezes seguidas, no ramo nativo, commit ${novo:0:10}. Falhou em:
