@@ -22,7 +22,8 @@ def corrigir_e_parar():
     tocar('Parar este agente'); ok('tela: parado', espera('PARADO', 8)); ok('servidor: parado', ate(lambda: agentes()[G]['estado'] == 'parado', 8)); foto('03-parado')
 @bloco
 def continuar():
-    tocar('Pedir mais a este agente'); escrever('Continua (demorado)'); tocar('Enviar'); ok('volta a trabalhar', espera('ele voltou a trabalhar', 8)); ok('servidor: rodando de novo', ate(lambda: agentes()[G]['estado'] == 'rodando', 8))
+    # com as três vagas ocupadas o retomado espera a vez, e o app diz isso; quando uma abre, ele começa sozinho
+    tocar('Pedir mais a este agente'); escrever('Continua (demorado)'); tocar('Enviar'); ok('volta a trabalhar, ou diz que espera a vez', ate(lambda: re.search('ele voltou a trabalhar|ele está na fila.*começa sozinho', ver()), 8)); ok('servidor: rodando de novo, sem outro toque', ate(lambda: agentes()[G]['estado'] == 'rodando', 25))
     fechar_teclado()
     if tem('AGENTE.EXE'): voltar()
 @bloco
