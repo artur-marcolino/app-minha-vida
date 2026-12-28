@@ -22,4 +22,4 @@ $l = $l | ForEach-Object { $_.Replace($v1, 'V').Replace($env:LOCALAPPDATA, '%LOC
 $l | Set-Content -Encoding utf8NoBOM (Join-Path $Fotos 'contrato.txt')
 $certo = Get-Content (Join-Path $PSScriptRoot 'contrato-windows.txt') -ErrorAction SilentlyContinue; $dif = @(Compare-Object @($certo | Where-Object { $_ }) @($l | Where-Object { $_ }))
 $dif | ForEach-Object { Write-Host "       $(if ($_.SideIndicator -eq '=>') { 'agora ' } else { 'antes ' }) $($_.InputObject)" }; Confere 'o contrato do instalador com o Windows é o de sempre' ($dif.Count -eq 0)
-$cel = [regex]::Match((Get-Content "$RAIZ\android\app\build.gradle.kts" -Raw), 'versionCode = (\d+)').Groups[1].Value; if ($codigo -ne '99') { Confere 'o código da versão é o do celular' ($codigo -eq $cel) "$codigo e $cel" }
+$cel = [regex]::Match((Get-Content "$RAIZ\android\app\build.gradle.kts" -Raw), 'versionCode = \D*(\d+)').Groups[1].Value; if ($codigo -ne '99') { Confere 'o código da versão é o do celular' ($codigo -eq $cel) "$codigo e $cel" }

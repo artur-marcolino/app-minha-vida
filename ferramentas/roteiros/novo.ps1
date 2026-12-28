@@ -72,7 +72,7 @@ Confere 'sem rede nada muda no servidor' (-not (Ajuste 'memory.write_approval'))
 
 Write-Host '== Agenda'
 Cena 'sem-vr'; Tecla '^2'; Start-Sleep 4; Foto 'novo-agenda'; Clicar 780 768; Tecla 'dentista novo amanha 15h'; Start-Sleep 1; Foto 'novo-agenda-previa'; Tecla '{ENTER}'
-Confere 'o que ele escreve vira compromisso no Google, na hora certa' ([bool](Espera { (Invoke-WebRequest "$BASE/teste/google" -Method Post).Content -match '"Dentista novo","start":\{"dateTime":"[^"]*T15:00:00' } 20)); Tecla '{ESC}'
+Confere 'o que ele escreve vira compromisso no Google, na hora certa' ([bool](Espera { [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$BASE/teste/google" -Method Post).RawContentStream.ToArray()) -match '"Dentista novo","start":\{"dateTime":"[^"]*T15:00:00' } 20)); Tecla '{ESC}'
 Clicar 1012 49; Foto 'novo-agenda-mes'; Clicar 874 49; Foto 'novo-agenda-dia'; Clicar 941 49; Foto 'novo-agenda-semana'
 
 Write-Host '== Notas'
