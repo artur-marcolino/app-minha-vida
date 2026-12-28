@@ -1,7 +1,7 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
 // (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
-// Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
+// Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N[&menos=instalador]|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,7 +97,7 @@ const { cronEstela } = await import('../src/push.js'), { noticiasAbertas } = awa
 const ronda = () => cronEstela(app.env).catch(e => console.error('ronda', e.message));
 setInterval(ronda, 1500).unref(); // na produção, de 8 em 8 s: aqui ninguém precisa esperar
 
-let cairAte = 0, recusados = 0;
+let cairAte = 0, recusados = 0, menosOInstalador = false;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
 app.servidor.on('request', async (q, r) => {
@@ -128,7 +128,7 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-dono') { const e = G.lista('primary').find(e => e.id === u.searchParams.get('id')); if (e) e.organizer = { self: u.searchParams.get('eu') === '1' }; } // ?id=gaula: outra pessoa passa a ser quem organizou, e o Google recusa a mudança que o app já fez na tela; &eu=1 volta
     else if (u.pathname === '/teste/google-permissao') G.escopos = escopos = ['calendar.events', ...(u.searchParams.get('lista') === '0' ? [] : ['calendar.calendarlist.readonly'])]; // ?lista=0: a conta ainda sem a permissão nova
     else if (u.pathname === '/teste/taxas') { let b = ''; for await (const x of q) b += x; db.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(b, Date.now()); } // CDI, IPCA e previsões inventadas no corpo: o Banco Central não é chamado daqui
-    else if (u.pathname === '/teste/cair') { recusados = 0; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
+    else if (u.pathname === '/teste/cair') { recusados = 0; menosOInstalador = u.searchParams.get('menos') === 'instalador'; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos: G.lista('primary').filter(e => e.status !== 'cancelled'), agendas: Object.fromEntries(G.eventos), pedidos: G.pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
@@ -145,7 +145,7 @@ app.servidor.on('request', async (q, r) => {
     else { r.writeHead(404); return r.end(); }
     r.writeHead(200); return r.end('ok');
   }
-  if (Date.now() < cairAte) { recusados++; return q.socket.destroy(); } // rede caída
+  if (Date.now() < cairAte && !(menosOInstalador && q.url.startsWith('/api/app/'))) { recusados++; return q.socket.destroy(); } // rede caída
   // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
   if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);

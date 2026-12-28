@@ -1,5 +1,5 @@
 # O que o instalador entrega ao Windows, comparado com contrato-windows.txt: para quem instala, por qual código se atualiza, atalhos, opções do programa e partes do Java.
-# Mudou de propósito? Confira a diferença e atualize o .txt no mesmo commit. Chamado por prova-windows.ps1, logo depois de instalar. A versão sai como V.
+# Mudou de propósito? Confira a diferença e atualize o .txt no mesmo commit. Chamado por prova-windows.ps1, logo depois de instalar, e por troca.ps1, com $aMaisNoContrato e $codigoCerto. A versão sai como V.
 function Com($o, $nome, $como, $valores) { [object[]]$v = foreach ($x in $valores) { if ($x -is [int]) { [int]$x } else { [string]$x } }; if ($null -eq $valores) { $v = $null }; [System.__ComObject].InvokeMember($nome, [System.Reflection.BindingFlags]$como, $null, $o, $v) }
 $instalador = New-Object -ComObject WindowsInstaller.Installer; $banco = Com $instalador 'OpenDatabase' 'InvokeMethod' @([string]$Msi, [int]0)
 function Tabela($consulta, $n) {
@@ -20,6 +20,6 @@ $l += 'java ' + (((Get-Content (Join-Path (Split-Path $PROGRAMA) 'runtime\releas
 $codigo = [regex]::Match(($l -join "`n"), 'mv\.codigo=(\d+)').Groups[1].Value
 $l = $l | ForEach-Object { $_.Replace($v1, 'V').Replace($env:LOCALAPPDATA, '%LOCALAPPDATA%') -replace 'mv\.codigo=\d+', 'mv.codigo=N' }
 $l | Set-Content -Encoding utf8NoBOM (Join-Path $Fotos 'contrato.txt')
-$certo = Get-Content (Join-Path $PSScriptRoot 'contrato-windows.txt') -ErrorAction SilentlyContinue; $dif = @(Compare-Object @($certo | Where-Object { $_ }) @($l | Where-Object { $_ }))
+$certo = Get-Content (Join-Path $PSScriptRoot 'contrato-windows.txt') -ErrorAction SilentlyContinue; $dif = @(Compare-Object @(@($certo) + @($aMaisNoContrato) | Where-Object { $_ }) @($l | Where-Object { $_ }))
 $dif | ForEach-Object { Write-Host "       $(if ($_.SideIndicator -eq '=>') { 'agora ' } else { 'antes ' }) $($_.InputObject)" }; Confere 'o contrato do instalador com o Windows é o de sempre' ($dif.Count -eq 0)
-$cel = [regex]::Match((Get-Content "$RAIZ\android\app\build.gradle.kts" -Raw), 'versionCode = \D*(\d+)').Groups[1].Value; if ($codigo -ne '99') { Confere 'o código da versão é o do celular' ($codigo -eq $cel) "$codigo e $cel" }
+$cel = [regex]::Match((Get-Content "$RAIZ\android\app\build.gradle.kts" -Raw), 'versionCode = \D*(\d+)').Groups[1].Value; if ($codigoCerto) { $cel = $codigoCerto }; if ($codigo -ne '99') { Confere 'o código da versão é o do celular' ($codigo -eq $cel) "$codigo e $cel" }

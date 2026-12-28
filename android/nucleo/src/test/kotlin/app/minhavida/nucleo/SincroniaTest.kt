@@ -56,6 +56,15 @@ class SincroniaTest {
         val b = novo(); assertEquals(1, b.pendentes.value)
         assertTrue(b.sincronizar()); assertEquals(1, noServidor().size)
     }
+    /** O programa recém-instalado mostra o teto de partida até o servidor responder. Mexer noutro ajuste nesse meio tempo não pode levar esse número para a conta. */
+    @Test fun `o teto da conta vence o de partida, mesmo mexendo noutro ajuste antes de ele chegar`() = runTest {
+        sv.docs["ajustes"] = 5L to objeto("items" to listOf(objeto("id" to "financas", "teto" to 4100, "renda" to 5000)), "at" to 1)
+        val a = novo(Memoria()); assertEquals(TETO_PADRAO, ajustesFinancas(a.itens("ajustes")).teto)
+        a.mudarItens("ajustes") { ajustar(it, "financas", "meta" to 60000.0) }; assertNull(a.itens("ajustes").single()["teto"], "o de partida nunca é gravado")
+        assertTrue(a.sincronizar()); val s = ajustesFinancas(noServidor("ajustes")); assertEquals(listOf(4100.0, 60000.0, 5000.0), listOf(s.teto, s.meta, s.renda))
+        assertEquals(4100.0, ajustesFinancas(a.itens("ajustes")).teto)
+        val b = novo(Memoria()); b.sincronizar(); val rev = sv.docs["ajustes"]!!.first; b.sincronizar(); assertEquals(rev, sv.docs["ajustes"]!!.first, "só abrir não grava"); assertEquals(4100.0, ajustesFinancas(b.itens("ajustes")).teto)
+    }
     @Test fun `diz quais itens o servidor ainda nao tem, tambem depois de reabrir`() = runTest {
         sv.docs["tasks"] = 3L to objeto("items" to listOf(t("1"), t("2"), t("3")), "at" to 1)
         val a = novo(); a.sincronizar(); assertEquals(emptySet(), a.porSubir("tasks")); assertEquals(emptySet(), a.porSubir("notes")); sv.fora = true

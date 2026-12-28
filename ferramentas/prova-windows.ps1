@@ -4,10 +4,11 @@
 #   pwsh ferramentas/prova-windows.ps1 -Rapido -Msi <instalador> -Fotos <pasta>      instala, abre, entra, grava uma tarefa e roda só os roteiros de ferramentas/roteiros/ATUAL
 #        -Lado <instalador do app novo, feito com -Pmv.novo=1>      o roteiro "novo" instala este ao lado do de sempre e prova os dois
 #        -Anterior <o último instalador do app novo que o dono recebeu>      o mesmo roteiro parte dele e põe o -Lado por cima
+#        -Antigo <o publicado hoje> -Troca <2.0.0, com -Pmv.troca=1> -Volta <o de sempre com número maior> -Lado <o de teste>      o roteiro "troca": pelo botão de Ajustes, ida e volta
 # O roteiro de uma função é ferramentas/roteiros/<função>.ps1: usa as peças daqui (Confere, Espera, Foto, Clicar, Tecla, Api, ...), com o app aberto e dentro da conta. A completa roda todos.
 # Usa só o servidor de demonstração (ferramentas/servidor-teste.mjs). Os cliques são em pontos da janela de 1366x820, a mesma medida de ferramentas/tela-pc.sh.
 # NÃO rode no seu computador: ele instala, atualiza e remove o Minha Vida, mexe no mouse e muda a resolução da tela.
-param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [string]$Lado, [string]$Anterior, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
+param([Parameter(Mandatory)][string]$Msi, [string]$Novo, [string]$Antigo, [string]$Lado, [string]$Anterior, [string]$Troca, [string]$Volta, [switch]$Rapido, [ValidateSet('tudo', 'usar', 'atualizar')][string]$Parte = 'tudo', [Parameter(Mandatory)][string]$Fotos)
 $comRoteiros = $Parte -ne 'atualizar'; $comAtualizar = -not $Rapido -and $Parte -ne 'usar'
 $ErrorActionPreference = 'Stop'
 if (-not $Novo -and (-not $Rapido -or (Select-String -Quiet '^atualizar\s*$' (Join-Path $PSScriptRoot 'roteiros\ATUAL')))) { throw 'Falta -Novo, o instalador para onde atualizar.' }

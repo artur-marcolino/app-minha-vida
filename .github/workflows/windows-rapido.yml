@@ -48,12 +48,24 @@ jobs:
           ./gradlew :desktop:packageMsi -Pmv.novo=1
           mkdir -p ../lado && cp desktop/build/compose/binaries/main/msi/*Novo*.msi ../lado/MinhaVidaNovo.msi
           cd .. && ferramentas/confere-instalador.sh && sha256sum lado/MinhaVidaNovo.msi
-      - name: Instalador da troca, com as telas novas no lugar das de sempre, se o ATUAL pedir
+      - name: Os instaladores da troca e da volta, se o ATUAL pedir
         working-directory: android
         run: |
           grep -qE '^troca\s*$' ../ferramentas/roteiros/ATUAL || exit 0
-          ./gradlew :desktop:packageMsi -Pmv.troca=1
-          mkdir -p ../troca && cp desktop/build/compose/binaries/main/msi/*2.0.0.msi ../troca/MinhaVida-2.0.0.msi && sha256sum ../troca/*.msi
+          mkdir -p ../troca ../volta; M=desktop/build/compose/binaries/main/msi
+          ./gradlew :desktop:packageMsi -Pmv.troca=1 && cp $M/*2.0.0.msi ../troca/MinhaVida-2.0.0.msi && ../ferramentas/confere-instalador.sh
+          ./gradlew :desktop:packageMsi -Pmv.versao=2.0.1 -Pmv.codigo=12 && cp $M/*2.0.1.msi ../volta/MinhaVida-2.0.1.msi && ../ferramentas/confere-instalador.sh
+          cd .. && sha256sum troca/*.msi volta/*.msi
+      - name: O publicado para Windows (1.6.0) e o de teste que o dono já tem, para provar a troca
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          PUBLICADO: 320c1e1bdab1ae198cdaa9a755bf3b9910b968760cb74f1aa5e284af7efb949f
+          DE_TESTE: c6170e84b04591109dee392b4dac8610231ea1f631ab1b7b00530358dcf78900
+        run: |
+          grep -qE '^troca\s*$' ferramentas/roteiros/ATUAL || exit 0
+          gh run download 51922137722 -R "$GITHUB_REPOSITORY" -n instalador -D antigo && mv antigo/*.msi antigo/MinhaVida-1.6.0.msi
+          gh run download 52193312784 -R "$GITHUB_REPOSITORY" -n instalador-novo -D lado
+          printf '%s  %s\n' "$PUBLICADO" antigo/MinhaVida-1.6.0.msi "$DE_TESTE" lado/MinhaVidaNovo.msi | sha256sum -c
       - name: O instalador do app novo que o dono já tem, para provar a atualização por cima
         env: { GH_TOKEN: '${{ github.token }}', RODADA: '52122246957', SOMA: 68cca2d4c9e66192b7372895b858a13c162e94dd0795e550b152272a8f61b15c }
         run: |
@@ -64,13 +76,13 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Lado (Get-Item lado/*.msi -ErrorAction SilentlyContinue).FullName -Anterior (Get-Item anterior/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Lado (Get-Item lado/*.msi -ErrorAction SilentlyContinue).FullName -Anterior (Get-Item anterior/*.msi -ErrorAction SilentlyContinue).FullName -Antigo (Get-Item antigo/*.msi -ErrorAction SilentlyContinue).FullName -Troca (Get-Item troca/*.msi -ErrorAction SilentlyContinue).FullName -Volta (Get-Item volta/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7 # o instalador que passou aqui é o que vai para o dono (publicar-windows.sh)
         with: { name: instalador, path: 'saida/*.msi', retention-days: 3 }
       - uses: actions/upload-artifact@v7
         with: { name: instalador-novo, path: 'lado/*.msi', if-no-files-found: ignore, retention-days: 3 }
       - uses: actions/upload-artifact@v7
-        with: { name: instalador-troca, path: 'troca/*.msi', if-no-files-found: ignore, retention-days: 3 }
+        with: { name: instalador-troca, path: "troca/*.msi\nvolta/*.msi", if-no-files-found: ignore, retention-days: 7 }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

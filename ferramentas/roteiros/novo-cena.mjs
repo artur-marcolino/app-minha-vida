@@ -1,6 +1,6 @@
-// Dados inventados de Finanças no servidor de demonstração, para ver as telas novas cheias: node ferramentas/roteiros/novo-cena.mjs http://127.0.0.1:8790 [sem-vr]
-// Quatro meses de banco até hoje, contas que se repetem e o VR com o dia da recarga (sem-vr: ele ainda não disse nada). Serve ao roteiro do Windows (novo.ps1) e ao mesmo percurso no Linux.
-const [B, semVr] = process.argv.slice(2), iso = d => d.toISOString().slice(0, 10), agora = new Date(Date.now() - 3 * 36e5), hoje = iso(agora);
+// Dados inventados de Finanças no servidor de demonstração, para ver as telas novas cheias: node ferramentas/roteiros/novo-cena.mjs http://127.0.0.1:8790 [sem-vr] [teto=4100] [nota]
+// Quatro meses de banco até hoje, contas que se repetem e o VR com o dia da recarga (sem-vr: ele ainda não disse nada); teto: o que a conta já guarda; nota: mais uma, antiga. Serve ao roteiro do Windows (novo.ps1) e ao mesmo percurso no Linux.
+const [B, ...quer] = process.argv.slice(2), semVr = quer.includes('sem-vr'), teto = Number(quer.find(x => x.startsWith('teto='))?.slice(5)), iso = d => d.toISOString().slice(0, 10), agora = new Date(Date.now() - 3 * 36e5), hoje = iso(agora);
 const dia = (m, d) => { const x = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + m + 1, 0)); return iso(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), Math.min(d, x.getUTCDate())))); };
 const somar = (d, n) => iso(new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5));
 const cookie = (await fetch(B + '/auth/dev', { redirect: 'manual' })).headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith('mv_s='));
@@ -18,12 +18,13 @@ for (let m = -3; m <= 0; m++) {
 const chave = s => s.toLowerCase().replace(/[^a-z]+/g, ''), inicio = dia(-1, 31), vr = [];
 if (!semVr) { vr.push({ id: 'ajustes', valor: 1800, recarga: 'util', acumula: true, inicio, saldoEm: inicio }); for (let k = 0, d = inicio; d <= hoje; d = somar(d, 1), k++) { vr.push({ id: 'v' + k, dia: d, desc: 'Almoço', valor: 33 + k * 7 % 9, origem: 'app' }); if (k % 7 === 3) vr.push({ id: 'm' + k, dia: d, desc: 'Mercado', valor: 141.5, origem: 'app' }); } }
 const DOCS = {
-  tx: { items: tx }, bills: { items: FIXOS.map(([id, name, desc, amount, day, cat]) => ({ id, name, amount, day, cat, paid: {}, chaves: { [chave(desc)]: 1 } })) }, fixos: { items: [] }, vr: { items: vr }, ajustes: { items: [] },
+  tx: { items: tx }, bills: { items: FIXOS.map(([id, name, desc, amount, day, cat]) => ({ id, name, amount, day, cat, paid: {}, chaves: { [chave(desc)]: 1 } })) }, fixos: { items: [] }, vr: { items: vr }, ajustes: { items: teto ? [{ id: 'financas', teto }] : [] },
   bank: { con: [{ banco: 'Banco Teste', status: 'UPDATED', atualizadoEm: new Date().toISOString() }], items: [{ id: 'c1', nome: 'Conta Banco Teste', tipo: 'conta', final: '0001', saldo: 1286.4 }, { id: 'k1', nome: 'Cartão Banco Teste', tipo: 'cartao', final: '0002', saldo: 934.7, vencimento: somar(hoje, 9) }], inv: [{ id: 'i1', nome: 'CDB Banco Teste', tipo: 'Renda fixa', sub: 'CDB', taxa: '105% do CDI', idx: 'CDI', pct: 105, valor: 6240.35, bruto: 6318.2, aplicado: 5900, ir: 77.85, iof: 0, compra: somar(hoje, -253), venc: somar(hoje, 473), em: hoje, liq: hoje }] },
 };
-for (const [mod, corpo] of Object.entries(DOCS)) {
-  const { revs = {} } = await (await fetch(B + '/api/docs', { headers: { cookie } })).json();
-  const r = await fetch(`${B}/api/docs/${mod}`, { method: 'PUT', headers: { cookie, origin: B, 'content-type': 'application/json', 'x-base-rev': String(revs[mod] || 0) }, body: JSON.stringify({ ...corpo, at: Date.now() }) });
+if (quer.includes('nota')) DOCS.notes = d => ({ ...d, items: [{ id: 'nvelha', title: 'Nota de antes da troca', body: 'fica igual', pinned: false, grp: null, updated: Date.now() }, ...(d?.items || [])] });
+for (const [mod, novo] of Object.entries(DOCS)) {
+  const { revs = {}, docs = {} } = await (await fetch(B + '/api/docs', { headers: { cookie } })).json();
+  const r = await fetch(`${B}/api/docs/${mod}`, { method: 'PUT', headers: { cookie, origin: B, 'content-type': 'application/json', 'x-base-rev': String(revs[mod] || 0) }, body: JSON.stringify({ ...(typeof novo === 'function' ? novo(docs[mod]) : novo), at: Date.now() }) });
   if (!r.ok) { console.error(mod, r.status, (await r.text()).slice(0, 200)); process.exit(1); }
 }
 const ano = agora.getUTCFullYear(), anos = v => ({ data: hoje, anos: Object.fromEntries(v.map((x, i) => [ano + 1 + i, x])) });
