@@ -12,7 +12,7 @@ function SoOInstalador { [void](Invoke-RestMethod "$BASE/teste/cair?ms=1800000&m
 function RedeDeVolta { [void](Invoke-RestMethod "$BASE/teste/cair?ms=0" -Method Post) }
 function Quantas($modulo, $titulo) { @((Docs).docs.$modulo.items | Where-Object { $_.title -eq $titulo }).Count }
 function SobeUmaVez($modulo, $titulo) { $veio = [bool](Espera { (Quantas $modulo $titulo) -ge 1 } 100); Start-Sleep 3; $veio -and (Quantas $modulo $titulo) -eq 1 }
-function NoDisco($texto) { [bool](Get-ChildItem $DADOS -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 5MB } | Select-String -SimpleMatch -Quiet $texto) }
+function NoDisco($modulo, $texto) { [bool](Select-String -SimpleMatch -Quiet $texto (Join-Path $DADOS "dados\docs\$modulo.json") -ErrorAction SilentlyContinue) }
 function Conta { (Select-String '^t=' (Join-Path $DADOS 'dados\sessao.properties')).Line }
 function Ajustados { (Docs).docs.ajustes.items | ConvertTo-Json -Compress -Depth 9 }
 function Cfg { Get-Content (Join-Path (Split-Path $PROGRAMA) 'app\Minha Vida.cfg') -Raw }
@@ -24,6 +24,7 @@ function Virou($de, $para, $cod) {
   Confere "é mesmo o código $cod" ((Cfg) -match "mv\.codigo=$cod\s"); Confere 'o instalador baixado não fica no disco' ([bool](Espera { -not (Test-Path (Join-Path $DADOS 'cache\atualizacao\*.msi')) } 30))
 }
 
+Set-TimeZone -Id 'E. South America Standard Time' # o fuso dele: a Agenda e o VR contam os dias daqui
 Write-Host '== o de teste ao lado, com a conta, aberto e minimizado'
 if (Janela) { Fechar }; $u = Start-Process msiexec -ArgumentList '/x', (Instalado).PSChildName, '/qn', '/norestart' -Wait -PassThru; Remove-Item $DADOS -Recurse -Force -ErrorAction SilentlyContinue; Confere 'a prova começa sem o programa e sem dados' ($u.ExitCode -eq 0 -and -not (Test-Path $PROGRAMA) -and -not (Test-Path $DADOS))
 Instalar $Lado 'de-teste'; Trocar $deTeste; $sessaoNova = Join-Path $DADOS 'dados\sessao.properties'; Entrar 'de-teste'; Tecla 'conversa no de teste'; Tecla '{ENTER}'; Confere 'o de teste conversa' (Chegou 'conversa no de teste')
@@ -33,13 +34,13 @@ Write-Host '== o que o dono tem hoje'
 Instalar $Antigo 'publicado'; $v0 = (Instalado).DisplayVersion; Confere "instalado o publicado para Windows, a $v0" ($v0 -eq '1.6.0' -and (Cfg) -match 'mv\.codigo=9\s')
 Abrir; Clicar 683 630; $sessao = Join-Path $DADOS 'dados\sessao.properties'; Confere 'entra na conta pelo navegador' ([bool](Espera { (Test-Path $sessao) -and (Select-String -Quiet '^t=dpapi' $sessao) } 45)); Start-Sleep 3
 Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1; Arrumar
-Cena 'teto=4100' 'nota'; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Criada na 1.6.0'; Tecla '{ENTER}'; Confere 'uma tarefa chega ao servidor' (SobeUmaVez 'tasks' 'Criada na 1.6.0'); Foto 'hoje-tarefas'; Tecla '^5'; Start-Sleep 2; Foto 'hoje-notas'
+Cena 'teto=4100' 'nota'; Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Criada na 1.6.0'; Tecla '{ENTER}'; Confere 'uma tarefa chega ao servidor' (SobeUmaVez 'tasks' 'Criada na 1.6.0'); Foto 'hoje-tarefas'; Tecla '^5'; Start-Sleep 2; Foto 'hoje-notas'
 $conta0 = Conta; $guardado = Ajustados; Set-Content (Join-Path $DADOS 'dados\marca-da-prova.txt') 'fica'; Confere 'a conta já guarda um teto e a regra do VR' ($guardado -match '4100' -and (Tem 'vr' { $_.id -eq 'ajustes' -and $_.valor -eq 1800 }))
 
 Write-Host '== a troca, pelo botão, com uma tarefa por enviar'
 Publicar $Troca 11 '2.0.0'; SoOInstalador; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Presa na troca'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'presa'
 Tecla '^,'; Start-Sleep 4; Foto 'hoje-ajustes'; Clicar 640 510; Start-Sleep 2; Foto 'atualizando'; Virou $v0 '2.0.0' 11; Foto 'troca-sem-rede'
-Confere 'abre na mesma conta, sem entrar de novo' ((Conta) -eq $conta0); Confere 'com os dados que estavam no computador' ((Get-Content (Join-Path $DADOS 'dados\marca-da-prova.txt')) -eq 'fica'); Confere 'e a tarefa presa guardada no disco' (NoDisco 'Presa na troca'); Confere 'é o app novo, no lugar do de sempre' ((Cfg) -match 'mv\.troca=1'); DeTesteIgual 'depois da troca'
+Confere 'abre na mesma conta, sem entrar de novo' ((Conta) -eq $conta0); Confere 'com os dados que estavam no computador' ((Get-Content (Join-Path $DADOS 'dados\marca-da-prova.txt')) -eq 'fica'); Confere 'e a tarefa presa guardada no disco' (NoDisco 'tasks' 'Presa na troca'); Confere 'é o app novo, no lugar do de sempre' ((Cfg) -match 'mv\.troca=1'); DeTesteIgual 'depois da troca'
 RedeDeVolta; Confere 'a tarefa que faltava enviar sobe, uma vez' (SobeUmaVez 'tasks' 'Presa na troca'); Confere 'e a de antes continua lá' ((Quantas 'tasks' 'Criada na 1.6.0') -eq 1)
 
 Write-Host '== o que o instalador da troca entrega ao Windows'
@@ -59,7 +60,7 @@ Write-Host '== conta sem teto guardado: só abrir não grava o de partida'
 Abrir; Cena 'sem-vr'; Tecla '^3'; Start-Sleep 4; Foto 'sem-teto'; Clicar 459 33; Start-Sleep 2; Clicar 517 33; Start-Sleep 2; Foto 'sem-vr'; Tecla '^r'; Start-Sleep 4; Fechar; Confere 'nem teto nem VR foram gravados sozinhos' (@((Docs).docs.ajustes.items).Count -eq 0 -and @((Docs).docs.vr.items).Count -eq 0) "$(Ajustados)"
 
 Write-Host '== entrar do zero no app da troca'
-$aLado = "$DADOS-guardado"; Rename-Item $DADOS $aLado; $sessaoNova = Join-Path $DADOS 'dados\sessao.properties'; Entrar 'troca'; Foto 'troca-do-zero'; Fechar; Remove-Item $DADOS -Recurse -Force; Rename-Item $aLado $DADOS
+$aLado = "$DADOS-guardado"; [void](Espera { Move-Item $DADOS $aLado -ErrorAction Stop; $true } 20); $sessaoNova = Join-Path $DADOS 'dados\sessao.properties'; Entrar 'troca'; Foto 'troca-do-zero'; Fechar; [void](Espera { Remove-Item $DADOS -Recurse -Force -ErrorAction Stop; $true } 20); Move-Item $aLado $DADOS
 Abrir; Cena 'teto=4100'; Confere 'de volta à conta de antes, sem entrar' ((Conta) -eq $conta0)
 
 Write-Host '== a volta, pelo botão do app novo'
@@ -67,7 +68,7 @@ Publicar $Volta 12 '2.0.1' -estragado; Tecla '^,'; Start-Sleep 4; Foto 'troca-aj
 Publicar $Volta 12 '2.0.1'; Abrir; SoOInstalador; Tecla '^4'; Start-Sleep 1; Tecla 'n'; Start-Sleep 1; Tecla 'Presa na volta'; Tecla '{ENTER}'; Tecla 'escrita sem rede'; Start-Sleep 2; Tecla '{ESC}'
 Tecla '^,'; Start-Sleep 4; Foto 'troca-ajustes-certo'; Clicar 744 672; Start-Sleep 2; Foto 'voltando'; Virou '2.0.0' '2.0.1' 12; Foto 'volta-sem-rede'
 Confere 'a volta abre na mesma conta' ((Conta) -eq $conta0); Confere 'e é o programa de sempre' (-not ((Cfg) -match 'mv\.troca')); Confere 'com os dados que estavam no computador' ((Get-Content (Join-Path $DADOS 'dados\marca-da-prova.txt')) -eq 'fica'); DeTesteIgual 'depois da volta'
-RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na volta'); Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Depois da volta'; Tecla '{ENTER}'; Confere 'e grava normalmente' (SobeUmaVez 'tasks' 'Depois da volta'); Foto 'volta-tarefas'; Tecla '^5'; Start-Sleep 2; Foto 'volta-notas'
+RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na volta'); Clicar 760 600; Tecla '^4'; Start-Sleep 1; Clicar 444 142; Tecla 'Depois da volta'; Tecla '{ENTER}'; Confere 'e grava normalmente' (SobeUmaVez 'tasks' 'Depois da volta'); Foto 'volta-tarefas'; Tecla '^5'; Start-Sleep 2; Foto 'volta-notas'
 Confere 'nada se perdeu nem repetiu' (-not (@('tasks', 'Criada na 1.6.0'), @('tasks', 'Presa na troca'), @('notes', 'Nota de antes da troca'), @('notes', 'Nota depois da troca') | Where-Object { (Quantas $_[0] $_[1]) -ne 1 })); Confere 'o teto e o VR da conta continuam guardados' ((Ajustados) -eq $guardado -and (Tem 'vr' { $_.id -eq 'ajustes' -and $_.valor -eq 1800 })) (Ajustados)
 Tecla '^,'; Start-Sleep 3; Foto 'volta-ajustes'; Fechar; SemErros 'depois da volta'
 
