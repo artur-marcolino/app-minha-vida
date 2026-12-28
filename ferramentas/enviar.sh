@@ -41,7 +41,7 @@ PY
 }
 pessoais() { # compara com o banco do app, as memórias e os perfis; o detalhe fica só no notebook
   local v="$HOME/.hermes/skills/software-development/minha-vida-hermes/scripts/varre_pessoais.py" r="$HOME/Android/filas/envio-pessoais.txt" l
-  python3 -I "$v" "$AQUI" "$1" >"$r" 2>&1 || { echo "NÃO ENVIEI: a varredura de dados pessoais não rodou (veja $r)"; return 1; }
+  python3 -I "$v" "$AQUI" "$1" >"$r" 2>&1 || { echo "NÃO ENVIEI: a varredura de dados pessoais não rodou (veja $r)"; return 3; }
   l=$(grep -E '^NOVO |\| NOVO \||^(mensagem dele|~/|recado|doc )' "$r")
   [ -z "$l" ] || { echo "NÃO ENVIEI. Dado pessoal no que ia para o GitHub: $(grep -c . <<<"$l") achado(s), em $r"; return 1; }
   echo 'nenhum dado pessoal novo no que vai'
@@ -59,7 +59,7 @@ rapido|completo)
   [ -z "$(git status --porcelain)" ] || { echo 'há mudanças fora do commit'; exit 1; }
   case "$RAMO" in HEAD|main|nativo|hermes) echo "não envio daqui: ramo $RAMO"; exit 1 ;; esac
   passou || { echo "rode ferramentas/bancada.sh rapido neste commit antes de enviar"; exit 1; }
-  F=$(fotografar "$1") || { echo 'a foto do código não saiu'; exit 1; }; revisar "$F" || exit 4
+  F=$(fotografar "$1") || { echo 'a foto do código não saiu'; exit 1; }; revisar "$F" || { [ $? = 3 ] && exit 1; exit 4; }
   git update-ref "refs/heads/$1/$RAMO" "$F" && git update-ref "refs/enviado/$COMMIT" "$F" && enviar-github "$AQUI" "$1/$RAMO" ;;
 revisar) F=$(fotografar completo) && revisar "$F" ;;
 ver) gh run list -R "$REPO" -L "${2:-10}" --json databaseId,workflowName,headBranch,headSha,status,conclusion,createdAt -q ".[]|select(.headBranch|endswith(\"/$RAMO\"))|[.databaseId,.workflowName,.headBranch,.headSha[0:7],.status,.conclusion,.createdAt]|@tsv" ;;

@@ -94,7 +94,7 @@ fun main(args: Array<String>) {
                 Context.aoIr = if (BuildConfig.NOVO) ({ d -> destino.value = d }) else ({ d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } })
                 Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
                 window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
-                mv.apareceu(); aviso?.let { Avisos.tocado(app, it) }
+                mv.apareceu(); aviso?.let { java.awt.EventQueue.invokeLater { Avisos.tocado(app, it) } } // depois deste desenho: mostrar a janela no meio dele a derruba, e o programa fica vivo sem janela
             }
             CompositionLocalProvider(LocalContext provides app) {
                 if (BuildConfig.NOVO) AppNovo(app, destino) { if (!abrirLogin(app, mv)) mv.recadoLogin.value = "Não consegui abrir o navegador." }
