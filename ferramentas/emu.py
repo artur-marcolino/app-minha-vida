@@ -31,7 +31,13 @@ def leitor():
         with tempfile.TemporaryDirectory() as t:
             subprocess.run([jdk + '/bin/javac', '-nowarn', '--release', '17', '-cp', base, '-d', t, LEITOR], check=True, capture_output=True); subprocess.run([sorted(glob.glob(sdk + '/build-tools/*/d8'))[-1], '--release', '--min-api', '29', '--lib', base, '--output', t + '/l.jar', *glob.glob(t + '/*.class')], check=True, env=amb); os.replace(t + '/l.jar', aqui) if os.stat(t).st_dev == os.stat(os.path.dirname(aqui)).st_dev else __import__('shutil').copy(t + '/l.jar', aqui)
     return aqui, la
-LIGADO = False; PORTA = 8791 + int(SERIE.split('-')[-1]) - 5580 if SERIE.startswith('emulator-') else 8791
+LIGADO = False; PORTA = None
+def porta_do_leitor(nome, abrir=False):
+    """A porta do computador que o adb já ligou a este leitor. Com abrir, liga uma, livre, que o adb escolhe: num número fixo, qualquer outro programa que o ocupe cega todos os roteiros."""
+    for l in adb('forward', '--list').splitlines():
+        c = l.split()
+        if len(c) == 3 and c[0] == SERIE and c[2] == 'localabstract:' + nome: return int(c[1].removeprefix('tcp:'))
+    return int(adb('forward', 'tcp:0', 'localabstract:' + nome)) if abrir else None
 def _pedir(linha):
     with socket.create_connection(('127.0.0.1', PORTA), timeout=20) as s:
         s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
@@ -39,14 +45,14 @@ def _pedir(linha):
     return b.decode(errors='replace')
 def leitor_diz(linha):
     """Fala com o Leitor que fica ligado no emulador; se ele não está lá (emulador novo, código mudou), põe e liga. Um só por vez: o Android não aceita dois."""
-    global LIGADO
-    aqui, la = leitor() if not LIGADO else (0, 0)
+    global LIGADO, PORTA
     try:
-        if LIGADO or os.path.basename(la)[:-4] in adb('forward', '--list'): r = _pedir(linha); LIGADO = True; return r # o que atende é deste código, e não o de antes
+        if not LIGADO: PORTA = porta_do_leitor(os.path.basename(leitor()[1])[:-4])
+        if PORTA: r = _pedir(linha); LIGADO = True; return r # o que atende é deste código, e não o de antes
     except (OSError, ConnectionError): pass
     aqui, la = leitor(); nome = os.path.basename(la)[:-4]
     if 'No such' in adb('shell', f'ls {la} 2>&1', ok=False): adb('push', aqui, la)
-    adb('shell', "pkill -f '[L]eitor leitor-'", ok=False); adb('forward', f'tcp:{PORTA}', 'localabstract:' + nome); adb('shell', f'CLASSPATH={la} setsid app_process / Leitor {nome} >/data/local/tmp/leitor.log 2>&1 &')
+    adb('shell', "pkill -f '[L]eitor leitor-'", ok=False); PORTA = porta_do_leitor(nome, abrir=True); adb('shell', f'CLASSPATH={la} setsid app_process / Leitor {nome} >/data/local/tmp/leitor.log 2>&1 &')
     for _ in range(60):
         try: return _pedir(linha)
         except (OSError, ConnectionError): time.sleep(.1)

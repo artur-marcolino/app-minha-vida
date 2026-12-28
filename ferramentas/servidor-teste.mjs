@@ -54,6 +54,7 @@ const VAPID_PUBLIC_KEY = Buffer.from(await crypto.subtle.exportKey('raw', par.pu
 const { processarPushPendentes } = await import('../src/push.js');
 
 const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890' } });
+app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória da máquina, no Windows (sem /proc/meminfo) ou no notebook cheio nenhum agente sairia da fila
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
