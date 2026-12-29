@@ -56,6 +56,21 @@ class SincroniaTest {
         val b = novo(); assertEquals(1, b.pendentes.value)
         assertTrue(b.sincronizar()); assertEquals(1, noServidor().size)
     }
+    /** O programa recém-instalado mostra o teto de partida até o servidor responder. Mexer noutro ajuste nesse meio tempo não pode levar esse número para a conta. */
+    @Test fun `o teto da conta vence o de partida, mesmo mexendo noutro ajuste antes de ele chegar`() = runTest {
+        sv.docs["ajustes"] = 5L to objeto("items" to listOf(objeto("id" to "financas", "teto" to 4100, "renda" to 5000)), "at" to 1)
+        val a = novo(Memoria()); assertEquals(TETO_PADRAO, ajustesFinancas(a.itens("ajustes")).teto)
+        a.mudarItens("ajustes") { ajustar(it, "financas", "meta" to 60000.0) }; assertNull(a.itens("ajustes").single()["teto"], "o de partida nunca é gravado")
+        assertTrue(a.sincronizar()); val s = ajustesFinancas(noServidor("ajustes")); assertEquals(listOf(4100.0, 60000.0, 5000.0), listOf(s.teto, s.meta, s.renda))
+        assertEquals(4100.0, ajustesFinancas(a.itens("ajustes")).teto)
+        val b = novo(Memoria()); b.sincronizar(); val rev = sv.docs["ajustes"]!!.first; b.sincronizar(); assertEquals(rev, sv.docs["ajustes"]!!.first, "só abrir não grava"); assertEquals(4100.0, ajustesFinancas(b.itens("ajustes")).teto)
+    }
+    @Test fun `diz quais itens o servidor ainda nao tem, tambem depois de reabrir`() = runTest {
+        sv.docs["tasks"] = 3L to objeto("items" to listOf(t("1"), t("2"), t("3")), "at" to 1)
+        val a = novo(); a.sincronizar(); assertEquals(emptySet(), a.porSubir("tasks")); assertEquals(emptySet(), a.porSubir("notes")); sv.fora = true
+        a.mudarItens("tasks") { l -> l.filter { it.id != "3" }.map { if (it.id == "2") t("2", "outro") else it } + t("4") }; assertFalse(a.sincronizar()); assertEquals(setOf("2", "4"), a.porSubir("tasks"))
+        assertEquals(setOf("2", "4"), novo().porSubir("tasks")); sv.fora = false; assertTrue(a.sincronizar()); assertEquals(emptySet(), a.porSubir("tasks"))
+    }
     @Test fun `aparelho novo nunca apaga o que já está na conta`() = runTest {
         sv.docs["tasks"] = 7L to objeto("items" to listOf(t("velha")), "at" to 1)
         val a = novo(); a.mudarItens("tasks") { it + t("nova") }
@@ -124,5 +139,19 @@ class SincroniaTest {
         sv.docs["tasks"] = 1L to objeto("items" to listOf(t("1")), "at" to 1)
         disco.m["tasks"] = "{\"rev\":1,\"ba"
         val a = novo(); assertTrue(a.sincronizar()); assertEquals(1, a.itens().size)
+    }
+
+    @Test fun `VR sem internet em dois aparelhos, nada se perde e o ajuste de um vale no outro`() = runTest {
+        val a = novo(); val b = novo(Memoria()); a.sincronizar(); b.sincronizar(); fun Sincronia.vr() = itens("vr")
+        a.mudarItens("vr") { ajustarVr(it, "2027-01-08", valor = 1800.0, recarga = 5) + registroVr("r1", 32.0, "2027-01-08", "Almoço") }; b.mudarItens("vr") { it + registroVr("r2", 18.5, "2027-01-08", "Padaria") }
+        val fechado = novo(); assertEquals(1768.0, vale(fechado.vr(), emptyList(), "2027-01-08")!!.saldo) // o app fechou e abriu sem rede
+        fechado.sincronizar(); b.sincronizar(); fechado.sincronizar()
+        for (x in listOf(fechado, b)) assertEquals(1749.5, vale(x.vr(), emptyList(), "2027-01-08")!!.saldo)
+    }
+    @Test fun `conta que muda de casa sem rede chega inteira ao outro aparelho`() = runTest {
+        val a = novo(); val b = novo(Memoria()); a.mudarItens("bills") { listOf(objeto("id" to "net", "name" to "Internet", "amount" to 100, "day" to 13)) }; a.sincronizar(); b.sincronizar()
+        val c = gravarConta(a.itens("bills"), a.itens("fixos"), cancelarConta(a.itens("bills")[0], "2027-01-12")); a.mudarItens("fixos") { c.fixos }; a.mudarItens("bills") { c.bills }
+        b.mudarItens("bills") { l -> l.map { it.com("amount" to 120) } }; b.sincronizar(); a.sincronizar(); b.sincronizar(); a.sincronizar()
+        for (x in listOf(a, b)) assertEquals(listOf("2026-12"), contasFixas(x.itens("bills"), x.itens("fixos")).map { it.txt("ate") })
     }
 }

@@ -6,12 +6,13 @@ on:
     branches: ['rapido/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: rapido-${{ github.run_id }}
 jobs:
   rapido:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -34,17 +35,18 @@ jobs:
         run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
       - name: O que vai dentro
         run: ferramentas/confere-instalador.sh
-      - name: Instalador mais novo, se o roteiro da função é atualizar
+      - name: O app de sempre (a volta) e um mais novo, se o roteiro da função é atualizar
         working-directory: android
         run: |
           grep -qE '^atualizar\s*$' ../ferramentas/roteiros/ATUAL || exit 0
-          ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
-          mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
+          M=desktop/build/compose/binaries/main/msi; mkdir -p ../novo ../volta
+          ./gradlew :desktop:packageMsi -Pmv.troca=0 -Pmv.versao=2.98.0 -Pmv.codigo=98 && cp $M/*2.98.0.msi ../volta/MinhaVida-2.98.0.msi
+          ./gradlew :desktop:packageMsi -Pmv.versao=2.99.0 -Pmv.codigo=99 && cp $M/*2.99.0.msi ../novo/MinhaVida-2.99.0.msi
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Volta (Get-Item volta/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7 # o instalador que passou aqui é o que vai para o dono (publicar-windows.sh)
         with: { name: instalador, path: 'saida/*.msi', retention-days: 3 }
       - uses: actions/upload-artifact@v7

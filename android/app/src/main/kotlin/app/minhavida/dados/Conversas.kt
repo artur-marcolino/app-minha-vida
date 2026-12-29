@@ -73,6 +73,8 @@ class ConversaAberta(val id: String, private val cs: Conversas, gaveta: String =
     /** Detalhes que o dono abriu ou fechou, por bloco: sobrevivem aos redesenhos. */
     val abertos = mutableStateMapOf<String, Boolean>()
     internal val mudancas = HashMap<String, List<String>>()
+    /** Como cada resposta acabou neste aparelho. O histórico do servidor não guarda o pedido aprovado, o erro nem o "você parou aqui", e às vezes nem o texto que já tinha chegado. */
+    internal val vistas = ArrayList<Pair<Execucao, Turno>>()
     internal var otimista: Turno? = null; internal var incerto: Pair<String, Long>? = null
     internal var mudandoModo = false
     internal var subsVisto = ""; internal var arquivosEm = 0L; internal var conferindo = false; internal var pedidos = 0; internal var aplicado = 0
@@ -155,7 +157,7 @@ class Conversas private constructor(internal val app: App) {
     suspend fun carregarLista() {
         try {
             val todas = http.api("GET", "/api/hermes/conversas")["conversas"].lista().orEmpty().mapNotNull { it.obj() }.map(::conversaDe)
-            lista = todas.filter { it.pai == null }.map { x -> if (!x.trabalhando && abertas[x.id]?.execucao != null) x.copy(trabalhando = true) else x }; erroLista = "" // a resposta que acabou de começar aqui pode não estar na leitura
+            lista = todas.filter { it.pai == null && it.id !in escondidas }.map { x -> if (!x.trabalhando && abertas[x.id]?.execucao != null) x.copy(trabalhando = true) else x }; erroLista = "" // a resposta que acabou de começar aqui pode não estar na leitura
             for (t in todas) abertas[t.id]?.let { it.titulo = t.titulo; it.pai = t.pai }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { erroLista = e.message ?: "Não consegui carregar as conversas." }
         finally { listaEm = System.nanoTime() / 1_000_000 }
@@ -183,6 +185,10 @@ class Conversas private constructor(internal val app: App) {
     fun lembrarAberta(id: String?) { jaRetomou = true; prefs.edit { if (id == null) remove("conversa.aberta") else putString("conversa.aberta", id) } }
     suspend fun lerStatus() { try { status = http.api("GET", "/api/hermes/status").also { prefs.edit { putString("conversa.status", it.toString()) } } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
 
+    /** Conversas que saíram da lista e ainda podem voltar: só vão ao servidor quando o prazo do Desfazer passa. */
+    private val escondidas = HashSet<String>()
+    fun esconder(id: String) { escondidas += id; lista = lista?.filter { it.id != id } }
+    fun mostrarDeNovo(id: String) { if (escondidas.remove(id)) escopo.launch { carregarLista() } }
     suspend fun renomear(id: String, titulo: String) {
         http.api("PATCH", "/api/hermes/conversas/$id", objeto("titulo" to titulo))
         lista = lista?.map { if (it.id == id) it.copy(titulo = titulo) else it }; abertas[id]?.titulo = titulo
@@ -218,6 +224,9 @@ class Conversas private constructor(internal val app: App) {
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (vez == prefVez) pref = antes; e.message ?: "Não consegui salvar a preferência." }
     }
     var lerAuto by mutableStateOf(prefs.getBoolean("conversa.lerVoz", true)); private set
+    /** A velocidade da voz do aparelho, na leitura e na conversa por voz. */
+    var ritmoDaVoz by mutableFloatStateOf(prefs.getFloat("voz.ritmo", 1.05f)); private set
+    fun mudarRitmoDaVoz(v: Float) { ritmoDaVoz = v; prefs.edit { putFloat("voz.ritmo", v) } }
     fun mudarLerAuto(v: Boolean) { lerAuto = v; prefs.edit { putBoolean("conversa.lerVoz", v) } }
     /** Com uma resposta andando: "agora" orienta o que ela faz; "depois" espera na fila. */
     var noMeio by mutableStateOf(prefs.getString("conversa.noMeio", "agora")!!); private set
@@ -235,7 +244,7 @@ class Conversas private constructor(internal val app: App) {
             c.aplicado = vez
             val run = nova ?: c.execucao
             if (run != null) l = antesDaExecucao(l, run.com, run.inicio, run.desde, run.interno)
-            c.turnos = comOtimista(c, juntarTurnos(l)).map { t -> c.mudancas[t.id]?.let { t.copy(mudancas = it) } ?: t }
+            c.turnos = comVistas(c, comOtimista(c, juntarTurnos(l)), run).map { t -> c.mudancas[t.id]?.let { t.copy(mudancas = it) } ?: t }
             if (run == null) c.viva = null
             c.custoTotal = r.num("custoTotal") ?: 0.0; c.novidade = r["conversa"].obj()?.longo("novidade") ?: 0
             c.arquivos = r["arquivos"].lista().orEmpty().mapNotNull { it.obj() }.map(::arquivoDe).associateBy { it.id }
@@ -251,6 +260,19 @@ class Conversas private constructor(internal val app: App) {
     private fun comOtimista(c: ConversaAberta, l: List<Turno>): List<Turno> {
         val u = c.otimista ?: return l
         return if (l.any { it.dono && (it.em ?: Long.MAX_VALUE) >= u.em!! - 120_000 && mesmoInicio(it.texto, u.texto) }) l else l + u
+    }
+    /** Devolve ao histórico o que só este aparelho viu do fim de cada resposta. */
+    private fun comVistas(c: ConversaAberta, l: List<Turno>, run: Execucao?): List<Turno> {
+        if (c.vistas.isEmpty()) return l
+        val out = l.toMutableList()
+        for ((r, v) in c.vistas) {
+            if (r === run || r.interno) continue
+            val i = out.indexOfLast { it.dono && mesmoInicio(it.texto, r.inicio) && kotlin.math.abs((it.em ?: r.desde) - r.desde) < 120_000 }; if (i < 0) continue
+            val x = out.getOrNull(i + 1)
+            if (x == null || x.dono) { if (v.blocos.isNotEmpty() || v.erro.isNotEmpty() || v.aviso.isNotEmpty()) out.add(i + 1, v.copy(viva = false)) }
+            else out[i + 1] = x.copy(blocos = if (v.blocos.any { it is BlocoConversa.Aprovar } || v.erro.isNotEmpty() || v.aviso.isNotEmpty()) fundir(x.blocos, v.blocos) else x.blocos, texto = if (v.texto.length > x.texto.length && (v.erro.isNotEmpty() || v.aviso.isNotEmpty())) v.texto else x.texto, erro = v.erro, aviso = v.aviso, podeRepetir = v.podeRepetir)
+        }
+        return out
     }
     private fun titular(c: ConversaAberta, t: String) { if (t.isEmpty()) return; c.titulo = t; lista = lista?.map { if (it.id == c.id && it.titulo != t) it.copy(titulo = t) else it } }
 
@@ -445,7 +467,7 @@ class Conversas private constructor(internal val app: App) {
         c.arquivos = c.arquivos + prontos.mapNotNull { it.meta }.associateBy { it.id }
         if (!ocupado) {
             assentar(c)
-            if (repetida) c.turnos = c.turnos.filter { !(it.erro.isNotEmpty() && it.podeRepetir) }
+            if (repetida) { c.turnos = c.turnos.filter { !(it.erro.isNotEmpty() && it.podeRepetir) }; c.vistas.removeAll { it.second.podeRepetir } }
             c.otimista = Turno("u-$desde", "dono", if (temRami) para else null, completo, em = desde); c.turnos = c.turnos + c.otimista!!
         }
         val r = try {
@@ -480,6 +502,19 @@ class Conversas private constructor(internal val app: App) {
                 c.recado = Recado("Mensagem tirada da fila.", false)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { c.fila = c.fila.map { if (it.run == x.run) it.copy(saindo = false) else it }; c.recado = Recado(e.message ?: "Não consegui tirar da fila.") }
+        }
+    }
+    /** Tira da fila e entrega agora, no meio da resposta em andamento. Se ela acabou nesse instante, sai como mensagem comum. */
+    fun mandarJa(c: ConversaAberta, x: NaFila) {
+        val run = c.execucao; if (x.saindo || run == null || run.parando) return
+        c.fila = c.fila.map { if (it.run == x.run) it.copy(saindo = true) else it }
+        escopo.launch {
+            try {
+                http.api("POST", "/api/hermes/execucoes/${x.run}/parar", objeto()); c.fila = c.fila.filter { it.run != x.run }; val texto = semMarcadores(x.texto)
+                try { http.api("POST", "/api/hermes/execucoes/${run.id}/orientar", objeto("texto" to texto)); run.blocos = run.blocos + BlocoConversa.Voce(texto); publicar(c, run) }
+                catch (e: CancellationException) { throw e } catch (e: Exception) { if (c.texto.isEmpty()) { c.escrever(texto); if (e is ErroServidor && e.codigo == "nao_orientavel") enviar(c) else throw e } else enviar(c, repetir = texto) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { c.fila = c.fila.map { if (it.run == x.run) it.copy(saindo = false) else it }; c.recado = Recado(e.message ?: "Não consegui mandar agora.") }
         }
     }
     fun parar(c: ConversaAberta) {
@@ -636,6 +671,7 @@ class Conversas private constructor(internal val app: App) {
         b = b.map { if (it is BlocoConversa.Etapa && it.fim == 0L) it.copy(fim = System.currentTimeMillis()) else if (it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE) it.copy(estado = BlocoConversa.FECHADO) else it }
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
+        c.viva?.let { v -> if (erro.isNotEmpty() || aviso.isNotEmpty() || b.any { it is BlocoConversa.Aprovar }) { c.vistas += run to v; if (c.vistas.size > 40) c.vistas.removeAt(0) } }
         c.otimista = null; marcar(c)
         if (!semFluxo && !recarregar) porVoz?.acabou(c, run, if (completa) textoDosBlocos(b) else null, erro)
         if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)

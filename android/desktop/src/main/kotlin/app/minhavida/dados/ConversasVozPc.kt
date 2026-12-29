@@ -112,6 +112,8 @@ class Tocador(private val cs: Conversas) {
 /** Lê a resposta com a voz do computador. */
 class Leitor(private val cs: Conversas) {
     var lendo by mutableStateOf<String?>(null); private set
+    /** O pedaço que a voz diz agora, para a tela marcar o parágrafo. */
+    var falando by mutableStateOf(""); private set
     private var tts: TextToSpeech? = null; private var pronto = false; private var aFalar: List<String> = emptyList()
     fun ler(id: String, md: String) {
         if (lendo == id) { parar(); return }
@@ -123,14 +125,14 @@ class Leitor(private val cs: Conversas) {
     private fun iniciou(ok: Boolean) {
         val t = tts
         if (!ok || t == null) { tts = null; if (lendo != null) cs.quemLe(lendo)?.recado = Recado(if (Sistema.WINDOWS) "Falta a voz em português do Windows: Configurações, Hora e idioma, Fala, Adicionar vozes." else "Este computador não lê textos em voz alta."); lendo = null; return }
-        t.setLanguage(PT); t.setSpeechRate(1.05f)
+        t.setLanguage(PT); t.setSpeechRate(cs.ritmoDaVoz)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(u: String) {}
+            override fun onStart(u: String) { cs.mv.escopo.launch { if (lendo != null && u.startsWith(lendo!!)) falando = u.substringAfterLast('|').let { n -> if (n == "fim") aFalar.lastOrNull() else n.toIntOrNull()?.let(aFalar::getOrNull) }.orEmpty() } }
             override fun onDone(u: String) { if (u.endsWith("|fim")) cs.mv.escopo.launch { if (lendo == u.removeSuffix("|fim")) parar() } }
             override fun onError(u: String) { cs.mv.escopo.launch { if (u.startsWith(lendo ?: "\u0000")) parar() } }
         })
         pronto = true; if (lendo != null) falar()
     }
     private fun falar() { aFalar.forEachIndexed { i, p -> tts?.speak(p, TextToSpeech.QUEUE_ADD, null, "$lendo|" + if (i == aFalar.lastIndex) "fim" else "$i") } }
-    fun parar() { if (lendo == null) return; lendo = null; tts?.stop() }
+    fun parar() { if (lendo == null) return; lendo = null; falando = ""; tts?.stop() }
 }

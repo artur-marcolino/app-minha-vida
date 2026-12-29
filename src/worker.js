@@ -4,11 +4,14 @@
 //                      com o segredo OWNER_EMAIL, só esse e-mail pode virar dono). Sair é POST (/auth/logout, /auth/logout-all)
 //   /api/me            quem está logado e o que está conectado
 //   /api/docs[/:mod]   seus dados (tarefas, notas, finanças...) no banco D1
-//   /api/tool/gcal/*   Google Agenda (listar, criar, editar, excluir eventos)
+//   /api/tool/gcal/*   Google Agenda da 1.7.0 e da web (só a principal)
+//   /api/agenda/*      Agenda do app novo: várias agendas, repetição, aviso (src/agenda.js)
+//   /api/notas/*       imagem dentro da nota e a proposta da Rami (src/notas.js)
 //   /api/bank/sync     Open Finance pela Pluggy (somente leitura): busca, categoriza e grava no D1
 //   /api/rates         CDI, Selic, IPCA e projeções do mercado (Banco Central), para a previsão dos investimentos
 //   /api/local/*       chat simples com um modelo no Ollama do computador (src/local.js)
 //   /api/hermes/*      conversa com o Hermes, o agente no computador do dono (src/hermes.js)
+//   /api/controle/*    ajustes do Hermes e do app: ver, mudar, histórico, pausa e reinício (src/controle)
 //   /api/agente/*      o computador do dono manda dados ao servidor (segredo AGENT_TOKEN), ex.: uso dos planos de IA
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
@@ -20,18 +23,24 @@ import { SERVER_MODS } from './shared/mods.ts';
 import { isSplitMod, putDoc, readDocsDelta } from './store.js';
 import { hermesRoute, agenteRoute, hermesConfigured } from './hermes.js';
 import { localRoute } from './local.js';
+import { agenda } from './agenda.js';
+import { notasRoute } from './notas.js';
 import { pushRoute, rondaEstela, processarPushPendentes } from './push.js';
+import { controleRoute, lerSaude } from './controle/rotas.js';
+import { rondaControle } from './controle/nucleo.js';
 
 // Gatilho de cron só do ZZZ (wrangler.jsonc): roda numa execução separada da do banco, com orçamento próprio de subrequests
 const ZZZ_CRON = '47 */4 * * *';
 // Gatilho de cron só da Estela (acompanhar execuções + enviar Web Push)
 const ESTELA_CRON = '* * * * *';
 
-const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events';
+// calendar.events lê e muda os compromissos de todas as agendas; calendarlist.readonly só diz quais agendas existem (nome e cor)
+const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const TZ = 'America/Sao_Paulo';
 const MODS = SERVER_MODS;
 const SESSION_DAYS = 180;
 const APP_ENTRAR = 'app.minhavida:/entrar'; // endereço que abre o app Android depois do login
+const APPS_ENTRAR = new Map([['novo', 'app.minhavida.novo:/entrar']]); // o app novo, instalado ao lado: diz quem é em ?app=
 const DESAFIO = /^[A-Za-z0-9_-]{43}$/;     // SHA-256 em base64url
 const PORTA_APP = /^(?:10[2-9]\d|1[1-9]\d\d|[2-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3})$/; // app de computador: a volta é em 127.0.0.1:<porta> (RFC 8252)
 const EXT_TIMEOUT = 15000; // nenhuma chamada a serviço externo segura a execução mais que isso
@@ -46,7 +55,7 @@ export default {
       if (url.pathname.startsWith('/hooks/')) return await hook(req, env, url, ctx);
       return env.ASSETS.fetch(req);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message } }, e.status);
+      if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message, ...e.extra } }, e.status);
       console.error('erro', e && e.stack || e);
       return json({ error: { code: 'server_error', message: 'Erro no servidor. Tente de novo.' } }, 500);
     }
@@ -54,6 +63,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === ESTELA_CRON) {
       ctx.waitUntil(rondaEstela(env).then(r => console.log('estela (agendado)', JSON.stringify(r)), e => console.error('estela (agendado)', e && (e.code || e.name) || 'erro')));
+      ctx.waitUntil(rondaControle(env, () => lerSaude(env)).catch(e => console.error('controle (agendado)', e && (e.code || e.name) || 'erro')));
       return;
     }
     if (event.cron === ZZZ_CRON) {
@@ -164,7 +174,10 @@ async function auth(req, env, url) {
     if (desafio != null && !DESAFIO.test(desafio)) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
     const porta = url.searchParams.get('porta');
     if (porta != null && (!desafio || !PORTA_APP.test(porta))) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio ? desafio + (porta ? '.' + porta : '') : '', desafio ? 600 : 0, '/auth')]);
+    const app = url.searchParams.get('app');
+    if (app != null && (!desafio || porta != null || !APPS_ENTRAR.has(app))) throw new HttpError(400, 'bad_request', 'Pedido de login inválido.');
+    const volta = porta || app;
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, [cookie('mv_oa', state + '.' + verifier, 600, '/auth'), cookie('mv_app', desafio ? desafio + (volta ? '.' + volta : '') : '', desafio ? 600 : 0, '/auth')]);
   }
 
   // O app troca o código de uso único pela sessão. Só quem criou o desafio tem o verificador (PKCE).
@@ -181,8 +194,8 @@ async function auth(req, env, url) {
 
   if (p === '/auth/callback') {
     const clear = cookie('mv_oa', '', 0, '/auth');
-    const [desafio, porta] = (cookies(req).mv_app || '').split('.');
-    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear, PORTA_APP.test(porta || '') ? `http://127.0.0.1:${porta}/entrar` : APP_ENTRAR);
+    const [desafio, volta] = (cookies(req).mv_app || '').split('.'); // volta: a porta do computador ou o nome do app
+    if (DESAFIO.test(desafio)) return await voltarAoApp(await concluirGoogle(req, env, url, redirectUri), env, desafio, clear, PORTA_APP.test(volta || '') ? `http://127.0.0.1:${volta}/entrar` : APPS_ENTRAR.get(volta) || APP_ENTRAR);
     return await concluirGoogle(req, env, url, redirectUri);
   }
 
@@ -235,7 +248,7 @@ async function concluirGoogle(req, env, url, redirectUri) {
     owner = { email };
   }
   if (owner.email !== email) return redirect('/?erro=acesso', [clear]);
-  const cal = String(tok.scope || '').includes('calendar.events') ? 1 : 0;
+  const cal = String(tok.scope || '').includes('calendar.events') ? String(tok.scope).includes('calendar.calendarlist.readonly') ? 2 : 1 : 0; // 2 = também a lista de agendas
   await env.DB.prepare('UPDATE owner SET name = ?, access_token = ?, access_exp = ?, refresh_token = COALESCE(?, refresh_token), calendar = ? WHERE id = 1')
     .bind(str(id.name, 120), await sealToken(env, tok.access_token || null), Date.now() + ((tok.expires_in || 3600) - 120) * 1000, await sealToken(env, tok.refresh_token || null), cal).run();
   return redirect('/', [clear, await newSession(env, req)]);
@@ -288,7 +301,7 @@ function sameOrigin(req, url) {
 
 async function api(req, env, url, ctx) {
   // O computador do dono (Hermes) fala com o servidor com o segredo AGENT_TOKEN, sem sessão de navegador
-  if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url, { gcalTool });
+  if (url.pathname.startsWith('/api/agente/')) return await agenteRoute(req, env, url, { gcalTool, agendaNova });
   if (req.method !== 'GET' && req.method !== 'HEAD') sameOrigin(req, url);
   const sess = await session(req, env);
   if (!sess) throw new HttpError(401, 'unauthorized', 'Entre de novo na sua conta.');
@@ -303,7 +316,7 @@ async function apiRoute(req, env, url, sessHash, ctx) {
 
   if (p === '/api/me' && m === 'GET') {
     const o = await env.DB.prepare('SELECT email, name, calendar, refresh_token IS NOT NULL AS rt FROM owner WHERE id = 1').first();
-    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env), hermes: hermesConfigured(env) });
+    return json({ email: o?.email || '', name: o?.name || '', calendar: !!(o && o.calendar && o.rt), agendas: !!(o && o.calendar === 2 && o.rt), bank: !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_IDS), zzz: zzzConfigured(env), hermes: hermesConfigured(env) });
   }
 
   if (p === '/api/hermes/push') return await pushRoute(req, env, url, sessHash);
@@ -313,6 +326,7 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     if (m === 'POST' && p.endsWith('/aprovacao')) ctx?.waitUntil?.(processarPushPendentes(env).catch(e => console.error('push (aprovação)', e && (e.code || e.name) || 'erro')));
     return r;
   }
+  if (p === '/api/controle' || p.startsWith('/api/controle/')) return await controleRoute(req, env, url);
   if (p.startsWith('/api/local/')) return await localRoute(req, env, url, ctx);
   if (p.startsWith('/api/ditado/')) return await ditadoRoute(req, env, url);
 
@@ -343,10 +357,10 @@ async function apiRoute(req, env, url, sessHash, ctx) {
 
   // Apps: versão publicada e o arquivo de instalação, do Android ou do Windows (só existe no servidor do notebook)
   if (p === '/api/app/versao' && m === 'GET') {
-    const windows = url.searchParams.get('para') === 'windows';
-    const v = await (windows ? env.APLICATIVO?.versaoWindows() : env.APLICATIVO?.versao());
+    const para = ['windows', 'novo'].find(x => x === url.searchParams.get('para')); // a resposta diz para quem é: o app confere
+    const v = await (para === 'windows' ? env.APLICATIVO?.versaoWindows() : env.APLICATIVO?.versao(para === 'novo'));
     if (!v) throw new HttpError(404, 'not_found', 'Nenhuma versão do app publicada.');
-    return json({ codigo: v.codigo, nome: v.nome, tamanho: v.tamanho, sha256: v.sha256, ...(windows ? { para: 'windows' } : {}) });
+    return json({ codigo: v.codigo, nome: v.nome, tamanho: v.tamanho, sha256: v.sha256, ...(para ? { para } : {}) });
   }
   if (p === '/api/app/instalador' && m === 'GET') {
     const a = await env.APLICATIVO?.instalador();
@@ -354,7 +368,7 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     return new Response(a.corpo, { headers: [['content-type', 'application/x-msi'], ['content-length', String(a.tamanho)], ['content-disposition', `attachment; filename="${a.nome}"`], ['cache-control', 'no-store'], ...SEC_HEADERS] });
   }
   if (p === '/api/app/apk' && m === 'GET') {
-    const a = await env.APLICATIVO?.apk();
+    const a = await env.APLICATIVO?.apk(url.searchParams.get('para') === 'novo');
     if (!a) throw new HttpError(404, 'not_found', 'Nenhuma versão do app publicada.');
     return new Response(a.corpo, { headers: [['content-type', 'application/vnd.android.package-archive'], ['content-length', String(a.tamanho)], ['content-disposition', `attachment; filename="${a.nome}"`], ['cache-control', 'no-store'], ...SEC_HEADERS] });
   }
@@ -393,10 +407,16 @@ async function apiRoute(req, env, url, sessHash, ctx) {
     return json(await gcalTool(env, t[1], args));
   }
 
+  if (p.startsWith('/api/notas/')) return await notasRoute(req, env, url);
+
+  const ag = p.match(/^\/api\/agenda\/([a-z]+)$/);
+  if (ag && (m === 'POST' || (m === 'GET' && ag[1] === 'agendas'))) return json(await agendaNova(env, ag[1], m === 'POST' ? await req.json().catch(() => ({})) || {} : {}));
+
   throw new HttpError(404, 'not_found', 'Rota desconhecida.');
 }
 
 /* ---------- Google Agenda ---------- */
+const agendaNova = (env, acao, a) => agenda(env, (...x) => gapi(env, ...x), acao, a); // o app novo (src/agenda.js); o resto daqui é da 1.7.0 e da web
 async function googleToken(env, params) {
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(EXT_TIMEOUT),
@@ -427,20 +447,21 @@ async function gAccess(env) {
   return tok.access_token;
 }
 
-async function gcal(env, method, path, body, query, retried) {
+const gcal = (env, method, path, body, query) => gapi(env, method, '/calendars/primary/events' + path, body, query);
+async function gapi(env, method, caminho, body, query, retried) {
   const token = await gAccess(env);
-  const u = new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events' + path);
+  const u = new URL('https://www.googleapis.com/calendar/v3' + caminho);
   for (const [k, v] of Object.entries(query || {})) if (v != null && v !== '') u.searchParams.set(k, v);
   const r = await fetch(u, { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(EXT_TIMEOUT) });
   if (r.status === 204) return {};
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) {
     await env.DB.prepare('UPDATE owner SET access_token = NULL WHERE id = 1').run();
-    if (!retried) return gcal(env, method, path, body, query, true); // o refresh token pode estar bom: tenta 1 vez com um access novo
+    if (!retried) return gapi(env, method, caminho, body, query, true); // o refresh token pode estar bom: tenta 1 vez com um access novo
     throw new HttpError(403, 'needs_reauth', 'O Google pediu para conectar a agenda de novo.');
   }
   if (r.status === 403 && /insufficient|scope/i.test(JSON.stringify(j))) throw new HttpError(403, 'needs_reauth', 'Falta permissão para a agenda. Conecte de novo e marque a agenda.');
-  if (!r.ok) throw new HttpError(400, 'tool_error', str(j.error?.message || ('O Google respondeu ' + r.status), 200));
+  if (!r.ok) throw Object.assign(new HttpError(400, 'tool_error', str(j.error?.message || ('O Google respondeu ' + r.status), 200)), { google: r.status });
   return j;
 }
 

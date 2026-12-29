@@ -11,7 +11,14 @@ data class Evento(
     val id: String, val titulo: String, val dia: String, val hora: String = "", val fim: String = "", val nota: String = "",
     val google: Boolean = false, val gid: String = "", val local: String = "", val link: String = "", val video: String = "",
     val podeEditar: Boolean = true, val convidados: Int = 0, val repetido: Boolean = false, val diaInicio: String = dia, val diaFim: String = dia,
-) { val diaTodo: Boolean get() = hora.isEmpty() }
+    // o app novo (Compromissos.kt)
+    /** "app" = só no app; "primary" = a principal do Google. */ val agenda: String = "", val serie: String = "", /** a ocorrência da série, como nasceu */ val original: String = "", val repete: Repeticao? = null,
+    /** minutos antes; null = o padrão da agenda */ val avisos: List<Int>? = null, val organizador: String = "", /** ainda não chegou ao Google */ val pendente: Boolean = false,
+) {
+    val diaTodo: Boolean get() = hora.isEmpty()
+    /** "dia 2 de 3"; zero quando é de um dia só. */ val diaN: Int get() = if (diaFim > diaInicio) diasEntre(diaInicio, dia) + 1 else 0
+    val diaT: Int get() = if (diaFim > diaInicio) diasEntre(diaInicio, diaFim) + 1 else 0
+}
 
 fun eventoLocal(o: JsonObject) = Evento(o.id, o.txt("title"), o.txt("date"), o.txt("time"), nota = o.txt("note"))
 

@@ -1,6 +1,7 @@
 // Lista de modelos da Rami, montada a partir do que o Hermes do computador diz que a conta do dono pode usar
 // (GET /api/model/options). Modelo novo na assinatura aparece no app sem publicar de novo.
 // Só entram provedores de plano (assinatura). Os cobrados por uso, como a chave de API da Anthropic, ficam de fora de propósito.
+// Exceção única, pedida pelo dono em 28/12/2026: a PagoPorUso (PAGOPORUSO, mais abaixo). É só uma opção: nada a escolhe sozinho.
 const PLANOS = {
   'claude-subscription-directsdk-experimental': { prov: 'anthropic', grupo: 'Claude' },
   'openai-codex': { prov: 'openai-codex', grupo: 'GPT' },
@@ -33,13 +34,43 @@ export function lerModelo(id) {
     const resto = m[2] ? ' ' + m[2].split('-').map(maiuscula).join(' ') : '';
     return { familia: m[2] || 'gpt', versao: m[1].split('.').map(Number), nome: `GPT-${m[1]}${resto}` };
   }
+  m = id.match(/^pagoporuso-([a-z0-9-]+)$/);
+  if (m) return { familia: id, versao: [], nome: 'PagoPorUso ' + m[1].split('-').map(maiuscula).join(' ') };
   return { familia: id, versao: [], nome: id };
+}
+
+/* ---------- PagoPorUso: paga por uso, com o crédito do dono ----------
+   O provedor é cadastrado no Hermes por ele (servidor/pagoporuso/ligar.sh); sem esse cadastro, o grupo não aparece.
+   Nome, preço e raciocínio vêm do catálogo público dela (GET /v1/models), que não pede chave. Nada de lista fixa aqui. */
+export const PAGOPORUSO = 'pagoporuso';
+const NIVEL_PAGOPORUSO = { off: ['none', 'Sem raciocínio', 'O mais rápido.'], low: ['low', 'Baixo'], medium: ['medium', 'Médio'], high: ['high', 'Alto'], xhigh: ['xhigh', 'Muito alto'], max: ['max', 'Máximo'] };
+const dolar = v => v.toFixed(3).replace(/0$/, '').replace('.', ','); // 0,14 e 0,145: sem arredondar para menos
+/** O Hermes tem a PagoPorUso cadastrada? */
+export const temPagoPorUso = o => (o && Array.isArray(o.providers) ? o.providers : []).some(p => p && p.slug === PAGOPORUSO && p.authenticated === true);
+/** Catálogo dela -> modelos do app. Fora: o que ela aposentou, o que não usa ferramenta e o que veio sem preço. O padrão dela abre o grupo. */
+export function lerPagoPorUso(o) {
+  const l = [];
+  for (const m of (o && Array.isArray(o.data) ? o.data : []).slice(0, 60)) {
+    if (!m || typeof m.id !== 'string' || !/^pagoporuso-[a-z0-9.-]{1,60}$/.test(m.id) || m.status !== 'active' || m.capabilities?.tools !== true) continue;
+    const [e, s, cl] = [m.pricing?.input, m.pricing?.output, m.pricing?.cached_input].map(v => (typeof v === 'string' && v ? Number(v) : NaN));
+    if (!(e >= 0 && s >= 0) || m.pricing.currency !== 'USD') continue;
+    const dela = String(m.name || lerModelo(m.id).nome).slice(0, 60), base = String(m.base_model || '').replace(/\s+Extra$/i, '').replace(/\s+\d{4}$/, '').slice(0, 60);
+    l.push({ id: m.id, rota: m.id, nome: base || dela, nota: `${base ? dela : 'PagoPorUso'}, paga por uso: US$ ${dolar(e)} por milhão de tokens lidos e ${dolar(s)} escritos`, prov: PAGOPORUSO, grupo: 'PagoPorUso · paga por uso', principal: m.default === true,
+      niveis: (Array.isArray(m.capabilities.reasoning_efforts) ? m.capabilities.reasoning_efforts : []).filter(n => NIVEL_PAGOPORUSO[n]), preco: { e, s, cl: cl >= 0 ? cl : e, ce: e } });
+  }
+  l.sort((a, b) => b.principal - a.principal); // o resto na ordem dela
+  if (l.length && !l[0].principal) l[0].principal = true;
+  return l;
 }
 
 // O raciocínio que cada modelo aceita, do mais rápido ao mais lento, como o Hermes manda adiante para o plano (plugin do plano Claude
 // e agent/reasoning_effort.py). "none" é o padrão da Rami. Do Claude 5.5 em diante, e em toda a família Fable, o raciocínio não desliga:
 // "none" sai como o nível mais baixo, igual a "low", que por isso não aparece. Modelo novo segue os mais novos da família.
-export function raciocinioDe({ id, prov, raciocina }) {
+export function raciocinioDe({ id, prov, raciocina, niveis: dela }) {
+  if (prov === PAGOPORUSO) {
+    const nota = 'Mais raciocínio demora mais e gasta mais crédito.', l = Object.keys(NIVEL_PAGOPORUSO).filter(n => (dela || []).includes(n)).map(n => { const [v, nome, antes] = NIVEL_PAGOPORUSO[n]; return { id: v, nome, nota: antes ? antes + ' ' + nota : nota }; });
+    return l.length ? l : [{ id: 'none', nome: 'Padrão do modelo', nota: 'Este modelo não tem níveis de raciocínio.' }];
+  }
   const { familia, versao } = lerModelo(idModelo(id)), v = (versao[0] || 99) * 100 + (versao[1] || 0), claude = prov === 'anthropic';
   const sempre = claude && (v >= 505 || familia === 'fable' || familia === 'mythos');
   const lenta = 'Mais raciocínio deixa a resposta mais lenta.';
@@ -50,10 +81,10 @@ export function raciocinioDe({ id, prov, raciocina }) {
   return [primeiro, ...niveis.map(([n, nome]) => ({ id: n, nome, nota: lenta }))];
 }
 export const NIVEIS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
-// O nível pedido ou, se o modelo não o tem, o mais próximo abaixo dele.
+// O nível pedido ou, se o modelo não o tem, o mais próximo abaixo dele; sem nenhum abaixo, o mais baixo que ele tem.
 export function ajustarRaciocinio(modelo, nivel) {
   const tem = raciocinioDe(modelo).map(x => x.id);
-  return tem.findLast(n => NIVEIS.indexOf(n) <= NIVEIS.indexOf(nivel)) || 'none';
+  return tem.findLast(n => NIVEIS.indexOf(n) <= NIVEIS.indexOf(nivel)) || tem[0];
 }
 
 function maisNovo(a, b) {

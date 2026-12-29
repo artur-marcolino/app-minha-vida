@@ -1,0 +1,4 @@
+<!-- selo da barra de status: o Android usa só a silhueta -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FFFFFF" android:pathData="M12 5h8v1h-8zM11 6h1v2h-1zM20 6h1v2h-1zM12 8h8v1h-8zM10 11h12v1h1v1h1v8h7v1h1v3h-2v1h-2v1h-4v-1h-2v1h-12v-1h-2v1H4v-1H2v-1H0v-3h1v-1h7v-8h1v-1h1zM12 18v3h2v-3zM18 18v3h2v-3z" android:fillType="evenOdd" />
+</vector>

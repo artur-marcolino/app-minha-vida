@@ -157,7 +157,7 @@ function rfc5987(n) {
 
 // Resposta com o conteúdo. Nada vindo de arquivo roda como página do app: HTML/SVG/JS vão como texto ou com
 // CSP "sandbox" (sem scripts, sem acesso a cookies da origem), e o resto que o navegador não mostra vai como download.
-async function servir(env, a, baixar) {
+export async function servir(env, a, baixar) {
   const obj = await kv(env).get(a.id, 'stream');
   if (!obj) throw new HttpError(404, 'not_found', 'O conteúdo do arquivo sumiu.');
   let tipo, inline;

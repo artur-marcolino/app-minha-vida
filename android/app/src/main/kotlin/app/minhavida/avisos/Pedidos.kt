@@ -25,6 +25,18 @@ data class PedidoNoAviso(val id: String, val run: String, val conversa: String, 
     }
 }
 
+/** Um aviso do próprio app: o VR que não chega à recarga, um lembrete, um compromisso que só existe aqui (src/avisos-app.js). destino: para onde o toque leva; vazio = só abre o app. */
+data class AvisoDoApp(val id: String, val titulo: String, val texto: String, val destino: String) {
+    companion object {
+        private val DIA = Regex("^dia:\\d{4}-\\d{2}-\\d{2}$")
+        fun de(o: JsonObject): AvisoDoApp? {
+            val id = o.txt("id"); if (id.isEmpty() || id.length > 300 || id.any { it.isISOControl() }) return null
+            val abrir = o.txt("abrir")
+            return AvisoDoApp(id, PedidoNoAviso.limpar(o.txt("titulo").replace('\n', ' '), 120).ifEmpty { "Minha Vida" }, PedidoNoAviso.limpar(o.txt("texto"), 700), when { abrir == "vr" -> "FINANCAS|vr"; DIA.matches(abrir) -> "AGENDA|$abrir"; else -> "" })
+        }
+    }
+}
+
 enum class Volta { FOI, ACABOU, NAO_FOI, REPETIDO }
 
 /** Resposta dada pelo botão da notificação. Vale para aquele pedido, uma vez, com a sessão deste aparelho; quem decide se ele ainda está aberto é o servidor. */

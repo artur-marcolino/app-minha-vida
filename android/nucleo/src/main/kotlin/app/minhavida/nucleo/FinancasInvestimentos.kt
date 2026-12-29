@@ -27,6 +27,7 @@ class Investimento(o: JsonObject) {
     val venc = data(o.txt("venc")); val compra = data(o.txt("compra")); val em = data(o.txt("em")); val liquidez = data(o.txt("liq"))
     val r1 = o.num("r1"); val r6 = o.num("r6"); val r12 = o.num("r12")
     val brutoHoje get() = bruto ?: valor
+    val noCdi get() = idx in CDI
     /** Não informa a taxa: a conta supõe 100% do CDI. */
     val taxaEstimada get() = !(idx in CDI || idx == "IPCA" || fixa != null)
     val emissorFora get() = emissor.takeIf { it.isNotEmpty() && !norm(nome).contains(norm(it)) }
@@ -62,12 +63,12 @@ class Previsao(private val t: Taxas, private val mercado: Boolean, private val h
         add(hoje to t.cdi)
         if (mercado) for ((y, v) in t.selicFocus) LocalDate.of(y, 12, 31).let { if (it > hoje) add(it to v - .1) }
     }
-    private fun cdiEm(d: LocalDate): Double {
+    internal fun cdiEm(d: LocalDate): Double {
         if (d <= hoje) return t.cdi
         for (i in 1 until pontosCdi.size) if (d <= pontosCdi[i].first) { val (a, va) = pontosCdi[i - 1]; val (b, vb) = pontosCdi[i]; return va + (vb - va) * dias(a, d) / max(1, dias(a, b)) }
         return pontosCdi.last().second
     }
-    private fun ipcaEm(d: LocalDate): Double {
+    internal fun ipcaEm(d: LocalDate): Double {
         val f = t.ipcaFocus; if (!mercado || f.isEmpty()) return t.ipca
         return (f.firstOrNull { it.first == d.year } ?: if (d.year < f[0].first) f[0] else f.last()).second
     }

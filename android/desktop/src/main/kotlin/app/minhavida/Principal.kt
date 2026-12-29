@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
+import app.minhavida.novo.AppNovo
+import app.minhavida.novo.pc.TecladoDaMesa
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.*
 import app.minhavida.ui.telas.TelaEntrar
@@ -42,6 +45,7 @@ private fun unica(app: App, aviso: String?): Boolean {
 fun main(args: Array<String>) {
     // na prova, o Windows chama o programa sem o nosso ambiente. Só vale no primeiro lugar, que o registro do botão preenche: o endereço do clique vem depois
     args.firstOrNull()?.takeIf { it.startsWith("--teste=") }?.let { System.setProperty("mv.teste", it.substringAfter("=")) }
+    if ("--novo" in args) System.setProperty("mv.novo", "1")
     val aviso = args.lastOrNull()?.takeIf { Avisos.ehToque(it) } // clique numa notificação do Windows
     // nome da janela para o GNOME ligar ao ícone do instalador
     runCatching { val t = java.awt.Toolkit.getDefaultToolkit(); t.javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(t, "minha-vida-app-minhavida-PrincipalKt") }
@@ -65,8 +69,9 @@ fun main(args: Array<String>) {
             // o que falta enviar tem alguns segundos; o resto já está no disco e sobe na próxima abertura
             mv.escopo.launch { mv.sumiu(); if (mv.sincronia.pendentes.value > 0) withTimeoutOrNull(6000) { withContext(Dispatchers.IO) { mv.rodarSincronia() } }; withContext(Dispatchers.IO) { SharedPreferences.descarregar() }; exitApplication() }
         }
-        val nav = remember { Navegador() }; var esc by remember { mutableStateOf(false) }
-        Window(::sair, janela, title = "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
+        val nav = remember { Navegador() }; val destino = remember { MutableStateFlow<String?>(null) }; var esc by remember { mutableStateOf(false) }
+        Window(::sair, janela, title = if (BuildConfig.AO_LADO) "Minha Vida Novo" else "Minha Vida", icon = painterResource("icone.png"), onPreviewKeyEvent = { e ->
+            if (BuildConfig.NOVO) mv.logado.value && TecladoDaMesa.antes(e) else
             // o Java manda também a letra do atalho (Ctrl+4 escreveria "4" no campo aberto)
             if (e.type == KeyEventType.Unknown && e.isCtrlPressed && !e.isAltPressed) true
             else if (e.type != KeyEventType.KeyDown || !mv.logado.value || caixasAbertas > 0) false
@@ -78,20 +83,22 @@ fun main(args: Array<String>) {
                 else -> listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine).indexOf(e.key).takeIf { it in AREAS_PC.indices }?.let { nav.ir(AREAS_PC[it]); true } ?: false
             } else false
         }, onKeyEvent = { e ->
+            if (BuildConfig.NOVO) mv.logado.value && TecladoDaMesa.depois(e)
             // segurar o Esc repete a tecla: vale só a primeira
-            if (e.key != Key.Escape) false else if (e.type == KeyEventType.KeyUp) { esc = false; true } else if (esc) true else { esc = true; Voltar.voltar() }
+            else if (e.key != Key.Escape) false else if (e.type == KeyEventType.KeyUp) { esc = false; true } else if (esc) true else { esc = true; Voltar.voltar() }
         }) {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(760, 560)
                 trazerParaFrente = { janela.isMinimized = false; window.isVisible = true; if (Sistema.WINDOWS) { window.isAlwaysOnTop = true; window.toFront(); window.isAlwaysOnTop = false } else window.toFront(); window.requestFocus() }
                 fecharPrograma = ::sair
-                Context.aoIr = { d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } }
+                Context.aoIr = if (BuildConfig.NOVO) ({ d -> destino.value = d }) else ({ d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } })
                 Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
                 window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
-                mv.apareceu(); aviso?.let { Avisos.tocado(app, it) }
+                mv.apareceu(); aviso?.let { java.awt.EventQueue.invokeLater { Avisos.tocado(app, it) } } // depois deste desenho: mostrar a janela no meio dele a derruba, e o programa fica vivo sem janela
             }
             CompositionLocalProvider(LocalContext provides app) {
-                Kobo {
+                if (BuildConfig.NOVO) AppNovo(app, destino) { if (!abrirLogin(app, mv)) mv.recadoLogin.value = "Não consegui abrir o navegador." }
+                else Kobo {
                     val logado by mv.logado.collectAsState()
                     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { if (it.button == PointerButton.Back) Voltar.voltar() }) {
                         if (logado) CascaPc(nav) else TelaEntrar(aoEntrar = { if (!abrirLogin(app, mv)) mv.recadoLogin.value = "Não consegui abrir o navegador." })

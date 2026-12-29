@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# A bateria completa, de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e Windows (enviar.sh completo). Não publica nada.
+# A bateria completa do app que está no ar (o novo, android/novo, 2.x), de madrugada e sem ninguém esperando: notebook (bancada.sh completo) e, ao mesmo tempo, Windows (enviar.sh completo). Não publica nada.
 #   ferramentas/madrugada.sh            o que o minha-vida-madrugada.timer chama de 20 em 20 min, das 4h40 às 8h (o backup é às 4h). Roda uma vez por noite, na primeira hora em que dá
 #   ferramentas/madrugada.sh instalar   põe o timer no lugar e o liga
 #   ferramentas/madrugada.sh ver        as últimas noites
 # Só roda se o código de "nativo" mudou desde a última noite, na tomada e com internet. Usa uma pasta só dela, ~/Android/oficinas/madrugada.
 # Agentes mudando o app: espera 40 min sem ninguém mexer no código (às 8h, a última chance, basta a bancada livre). Se um agente pedir a bancada no meio, ela sai da frente; o que já passou fica anotado e não repete.
-# Falhou? Roda de novo só o que falhou. Falhou outra vez: vira um agente da Rami, que conserta sem publicar e conta ao dono na conversa. Não se repetiu: fica só no registro.
+# Falhou? Roda de novo só o que falhou: o que passou na primeira volta, com os mesmos arquivos, a segunda não repete, nem os testes pequenos. Falhou outra vez: vira um agente da Rami, que conserta sem publicar e conta ao dono na conversa. Não se repetiu: fica só no registro.
 set -uo pipefail
 CASA="$(cd "$(dirname "$0")/.." && pwd)"; FILAS="$HOME/Android/filas"
 E="${ESTADO:-$FILAS/madrugada}"; REG="$E/registro.log"; PASTA="${PASTA:-$HOME/Android/oficinas/madrugada}"
@@ -40,8 +40,10 @@ bateria() { # a completa numa sessão só dela. Um agente pediu a bancada? Para 
 }
 falhas() { sed -nE 's/^FALHOU +([0-9]+ s +)?//p' "$1" | sed -E 's/  \(.*//; s/^rapido:.*/testes pequenos (rapido)/' | sort -u; } # só as linhas do placar final
 windows() {
-  ferramentas/enviar.sh completo >"$E/envio.log" 2>&1 || { anota "Windows não rodou: $(tail -1 "$E/envio.log" | cut -c1-160)"; return 2; }
-  esperar_windows; local s=$? r; [ $s = 1 ] || return $s
+  local s r; ferramentas/enviar.sh completo >"$E/envio.log" 2>&1; s=$?
+  if [ $s = 4 ]; then echo "   falhou em envio barrado: $(tail -1 "$E/envio.log" | cut -c1-200)" >"$E/windows.log"; return 1; fi # esperar não resolve: alguém tem de tirar o que não pode ser público
+  [ $s = 0 ] || { anota "Windows não rodou: $(tail -1 "$E/envio.log" | cut -c1-160)"; return 2; }
+  esperar_windows; s=$?; [ $s = 1 ] || return $s
   r=$(sed -nE 's#.*/actions/runs/([0-9]+)$#\1#p' "$E/windows.log" | head -1)
   gh run rerun "$r" --failed -R artur-marcolino/app-minha-vida && sleep 30 || return 2 # só a parte que falhou, com o mesmo instalador
   esperar_windows
@@ -75,18 +77,20 @@ noite() {
   # um "bancada.sh ligar" esquecido prenderia o emulador num processo apertado de memória: a noite começa com um novo
   kill "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null; desligar
   pgrep -x adb >/dev/null || systemd-run --user --scope -q "$HOME/Android/Sdk/platform-tools/adb" start-server >/dev/null 2>&1 # nascido aqui dentro, ele morreria com a noite, no meio do trabalho de um agente
+  rm -f "$E/1.log"; ( for _ in $(seq 360); do grep '^rapido: ' "$E/1.log" >/dev/null 2>&1 && break; sleep 5; done; $WINDOWS ) 7>&- & w=$! # na máquina do GitHub, enquanto o celular simulado trabalha aqui: só precisa dos testes pequenos deste commit
   bateria "$E/1.log"; f1=$(falhas "$E/1.log"); certas=''
-  if [ -n "$f1" ]; then bateria "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
+  if [ -n "$f1" ]; then MV_DESDE=$t0 bateria "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
   grep '^CONFERIR' "$E/1.log" | while read -r l; do anota "tropeço: $l"; done
-  $WINDOWS; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
+  wait $w; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
   if [ -n "$certas" ]; then cor=vermelha
     cat >"$E/avisar.txt" <<TXT
 A bateria completa da madrugada de $(date +%d/%m/%Y) falhou duas vezes seguidas, no ramo nativo, commit ${novo:0:10}. Falhou em:
 $certas
 
 Registros: $E/1.log, $E/2.log e, do Windows, $E/windows.log. Fotos: $FILAS/fotos/$(git rev-parse --short HEAD). O que mudou desde a última noite: git -C $CASA log --oneline ${velho:-$novo~10}..$novo
+O app testado é o que está no ar, o novo (telas em android/novo, dados e avisos nas pastas dados e avisos de android/app, que os dois dividem). Só "a volta" e o atualizar do Windows usam o app de sempre (android/app).
 1. Leia a skill minha-vida-hermes (testes) e descubra a causa: defeito do app ou erro do teste. Abra a foto da falha antes de concluir.
-2. Conserte em ramo próprio a partir de nativo, prove com ferramentas/bancada.sh mudanca e junte em nativo. NÃO publique app nem servidor.
+2. Conserte em ramo próprio a partir de nativo, prove com ferramentas/bancada.sh mudanca e junte em nativo. NÃO publique app nem servidor. NÃO mande ramo nenhum ao GitHub: o repositório é público e o histórico tem dado pessoal dele. Para o Windows, só ferramentas/enviar.sh, que manda uma foto sem histórico.
 3. Termine dizendo ao dono, sem termo técnico e em até cinco linhas: o que quebrou e em que tela, se isso já está no celular dele ou só no código novo, se já está consertado, e se falta o OK dele para publicar. Se era só erro do teste, diga em uma linha que o app está bom.
 TXT
   elif [ $w = 2 ]; then cor=''; else cor=verde; fi

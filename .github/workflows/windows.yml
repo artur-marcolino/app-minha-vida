@@ -10,7 +10,7 @@ on:
   workflow_call: # windows-completo.yml
 permissions:
   contents: read
-  actions: read # baixar o instalador publicado de uma execução anterior
+  actions: read
 concurrency:
   group: computador-${{ github.ref }}
   cancel-in-progress: true
@@ -41,11 +41,12 @@ jobs:
         run: cat android/desktop/build/compose/logs/packageMsi/*.txt || true
       - name: O que vai dentro
         run: ferramentas/confere-instalador.sh
-      - name: Instalador mais novo, só para provar a atualização
+      - name: O app de sempre (a volta) e um mais novo, só para provar a atualização
         working-directory: android
         run: |
-          ./gradlew :desktop:packageMsi -Pmv.versao=1.99.0 -Pmv.codigo=99
-          mkdir -p ../novo && cp desktop/build/compose/binaries/main/msi/*1.99.0.msi ../novo/MinhaVida-1.99.0.msi
+          M=desktop/build/compose/binaries/main/msi; mkdir -p ../novo ../volta
+          ./gradlew :desktop:packageMsi -Pmv.troca=0 -Pmv.versao=2.98.0 -Pmv.codigo=98 && cp $M/*2.98.0.msi ../volta/MinhaVida-2.98.0.msi
+          ./gradlew :desktop:packageMsi -Pmv.versao=2.99.0 -Pmv.codigo=99 && cp $M/*2.99.0.msi ../novo/MinhaVida-2.99.0.msi
       - uses: actions/upload-artifact@v7
         with: { path: saida/*.msi, archive: false, retention-days: 90, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
@@ -54,6 +55,7 @@ jobs:
           path: |
             saida/*.msi
             novo/*.msi
+            volta/*.msi
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
@@ -90,16 +92,9 @@ jobs:
         with: { name: instaladores }
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
-      - name: O instalador que o dono tem hoje (1.3.0), para provar a atualização a partir dele
-        if: matrix.parte == 'atualizar'
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          mkdir -p antigo && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17688928392/zip" > antigo/baixado
-          if [ "$(head -c2 antigo/baixado)" = PK ]; then unzip -p antigo/baixado '*.msi' > antigo/MinhaVida-1.3.0.msi; else mv antigo/baixado antigo/MinhaVida-1.3.0.msi; fi
-          echo '8db33deddd2aba7d067863d77ac700bda14411260e92b31211824c17564162af  antigo/MinhaVida-1.3.0.msi' | sha256sum -c
       - name: Instalar, abrir e ${{ matrix.parte }}
         shell: pwsh
-        run: ./ferramentas/prova-windows.ps1 -Parte ${{ matrix.parte }} -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Antigo (Get-Item antigo/MinhaVida-1.3.0.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
+        run: ./ferramentas/prova-windows.ps1 -Parte ${{ matrix.parte }} -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi).FullName -Volta (Get-Item volta/*.msi).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'fotos-${{ matrix.parte }}', path: fotos, retention-days: 7 }
@@ -113,5 +108,5 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :nucleo:test :desktop:test :app:assembleDebug :desktop:packageDeb
+      - run: ./gradlew :nucleo:test :desktop:test :novo:assembleDebug :desktop:packageDeb
         working-directory: android

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Roda um programa pesado (navegador, ffmpeg) dentro da caixa de memória dos agentes (agentes.slice).
+# Estourou a caixa, morre só o que está nela. Uso: com-trava google-chrome --headless=new ... | com-trava ffmpeg ...
+# Navegador: espera a vez do programa pesado antes de abrir, no máximo VAGAS ao mesmo tempo (o próximo espera) e fecha sozinho em MINUTOS.
+VAGAS=${TRAVA_VAGAS:-4}; MINUTOS=${TRAVA_MINUTOS:-10}
+[ $# -gt 0 ] || { echo "uso: com-trava <programa> [args]" >&2; exit 2; }
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+# sem teto na caixa não roda: a trava some quando o notebook reinicia
+teto=$(systemctl --user show agentes.slice -p MemoryMax --value 2>/dev/null)
+case "$teto" in ''|infinity|0) systemctl --user set-property --runtime agentes.slice MemoryMax=10G MemorySwapMax=512M || { echo "com-trava: sem teto de memória, não vou abrir" >&2; exit 3; };; esac
+FATIA=${TRAVA_FATIA:-agentes.slice}  # outra fatia pede também TRAVA_NOME: escopo sem nome (run-*) o systemd põe sempre em agentes.slice
+ESTADO=${MINHA_VIDA_MEMORIA:-$XDG_RUNTIME_DIR/minha-vida-memoria.json}
+vez() { # um programa pesado por vez no notebook. Quem decide é o vigia (vigia.py), que vê este processo esperando e põe o número dele em "pode". Vigia parado ou antigo: não prende ninguém
+  local sem=0 c
+  while ((sem < 5)); do
+    sleep 1; c=$(cat "$ESTADO" 2>/dev/null) || c=
+    [[ $c =~ \"pode\":\ \[([0-9,\ ]*)\] ]] && [[ ", ${BASH_REMATCH[1]}," == *" $$,"* ]] && return
+    if [[ $c == *'"vez"'* ]] && [ $(($(date +%s) - $(stat -c %Y "$ESTADO" 2>/dev/null || echo 0))) -lt 5 ]; then sem=0; else sem=$((sem + 1)); fi
+  done
+}
+limite=()
+case "$(basename "$1")" in
+  *chrome*|*chromium*)
+    limite=(-p "RuntimeMaxSec=${MINUTOS}min")
+    vez
+    dir=$XDG_RUNTIME_DIR/trava; mkdir -p "$dir"; vaga=
+    while [ -z "$vaga" ]; do
+      for ((i = 1; i <= VAGAS; i++)); do
+        exec 9>"$dir/vaga$i"
+        if flock -n 9; then vaga=$i; break; fi
+      done
+      [ -n "$vaga" ] || sleep 1
+    done;;
+esac
+# Sem o barramento da sessão, o Chrome não consegue sair da caixa para um escopo próprio.
+exec systemd-run --user --scope --quiet --collect --expand-environment=no --slice="$FATIA" ${TRAVA_NOME:+"--unit=$TRAVA_NOME"} "${limite[@]}" -- \
+  env DBUS_SESSION_BUS_ADDRESS=/dev/null "$@"

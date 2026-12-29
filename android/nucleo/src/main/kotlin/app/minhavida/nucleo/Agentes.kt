@@ -11,6 +11,8 @@ data class Agente(
     val id: String, val titulo: String, val estado: String, val criado: Long, val inicio: Long, val fim: Long, val ultima: Long, val resultado: String,
     val conversaId: String, val conversa: String, val modelo: String, val esforco: String, val modo: String, val etapa: BlocoConversa.Etapa?,
     val run: String, val pedidos: List<PedidoDeOk>, val pedido: String = "", val tarefas: List<ItemDaConversa> = emptyList(), val completo: Boolean = false,
+    /** Por que ele não anda agora, nas palavras do servidor: a fila, ou a vez do programa pesado. Vazio = nada o segura (ou servidor antigo). */
+    val espera: String = "",
 ) {
     val rodando get() = estado == "rodando"
     val vivo get() = rodando || estado == "fila"
@@ -23,7 +25,7 @@ fun pedidosDeOk(o: JsonObject): List<PedidoDeOk> = o["pedidos"].lista().orEmpty(
 fun agenteDe(o: JsonObject, completo: Boolean = false): Agente = o["conversa"].obj().let { c ->
     Agente(o.id, o.txt("titulo"), o.txt("estado"), o.longo("criado"), o.longo("inicio"), o.longo("fim"), o.longo("ultima"), o.txt("resultado"), c?.txt("id").orEmpty(), c?.txt("titulo").orEmpty(),
         o.txt("modelo"), o.txt("esforco"), o.txt("modo"), etapaDoAgente(o["etapa"].obj()), o.txt("run"), pedidosDeOk(o), o.txt("pedido"),
-        o["tarefas"].lista().orEmpty().mapNotNull { it.obj() }.map { ItemDaConversa(it.txt("texto"), it.txt("estado")) }, completo)
+        o["tarefas"].lista().orEmpty().mapNotNull { it.obj() }.map { ItemDaConversa(it.txt("texto"), it.txt("estado")) }, completo, o.txt("espera"))
 }
 
 /* ---------- a lista ---------- */
@@ -73,7 +75,7 @@ fun pedidoNaLista(p: PedidoDeOk): String = querFazer(p).replaceFirstChar { it.up
 private fun primeiraLinha(t: String) = t.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().take(200)
 
 /** O que ele faz agora. */
-fun agoraDoAgente(a: Agente): String = when { a.estado == "fila" -> "Espera uma vaga"; a.etapa != null -> frase(a.etapa); else -> "Começando" }
+fun agoraDoAgente(a: Agente): String = when { a.espera.isNotEmpty() -> a.espera.replaceFirstChar { it.uppercase() }; a.estado == "fila" -> "Espera uma vaga"; a.etapa != null -> frase(a.etapa); else -> "Começando" }
 /** A segunda linha dele na lista. */
 fun linhaDoAgente(a: Agente): String = when (a.estado) {
     "fila", "rodando" -> agoraDoAgente(a)

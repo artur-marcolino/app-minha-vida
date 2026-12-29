@@ -3,7 +3,9 @@
 
 export const CORE_MODS = ['notes', 'events', 'tasks', 'tx', 'bills', 'habits'] as const;
 export const CLIENT_MODS = [...CORE_MODS, 'decks', 'cards', 'revlog', 'hist', 'zzz'] as const;
-export const ALL_MODS = [...CLIENT_MODS, 'bank', 'prefs'] as const;
+// Só o app novo conhece estes: a 1.7.0 e a web não os abrem nem os regravam (docs/nativo/DADOS-NOVOS.md).
+export const NOVOS_MODS = ['fixos', 'vr', 'lembretes', 'propostas', 'ajustes'] as const;
+export const ALL_MODS = [...CLIENT_MODS, 'bank', 'prefs', ...NOVOS_MODS] as const;
 // Módulos que crescem sem limite e moram em tabelas próprias no D1 (linha por item).
 export const SPLIT_MODS = ['tx', 'cards', 'hist'] as const;
 

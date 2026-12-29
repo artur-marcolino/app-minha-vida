@@ -16,6 +16,7 @@ programa java-options=-Dcompose.application.configure.swing.globals=true
 programa java-options=-Dcompose.application.resources.dir=$APPDIR\resources
 programa java-options=-Djpackage.app-version=V
 programa java-options=-Dmv.codigo=N
+programa java-options=-Dmv.troca=1
 programa java-options=-Dmv.versao=V
 programa java-options=-Dskiko.library.path=$APPDIR
 programa java-options=-Xmx512m

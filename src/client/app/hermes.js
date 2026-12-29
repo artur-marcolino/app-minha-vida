@@ -1444,7 +1444,7 @@ function modelChipParts(quem = prefDeQuemResponde()) {
   const c = { esforco: 'padrao', ...((hm.pref && hm.pref[quem]) || DEFAULT_PREF[quem]) };
   const modelos = modelosDe(quem);
   const mObj = modelos.find(x => x.id === c.modelo);
-  const esforcos = quem === 'rami' ? raciocinioDaRami(c.modelo) : (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
+  const esforcos = quem === 'rami' ? raciocinioDaRami(c.modelo) : mObj?.raciocinio || (hm.opcoes && hm.opcoes.claude && hm.opcoes.claude.esforcos) || DEFAULT_OPCOES.claude.esforcos;
   const eObj = esforcos.find(x => x.id === c.esforco);
   const eDef = c.esforco === 'padrao' || c.esforco === 'none';
   const mod = c.modelo === 'padrao' && mObj?.atual ? shortChatModelName('', mObj.atual) : shortChatModelName(c.modelo, mObj && mObj.nome);
@@ -1751,8 +1751,8 @@ function modelsBodyHTML() {
   const quem = hm.modelsQuem === 'rami' && temRami() ? 'rami' : 'claude';
   const cl = (hm.pref && hm.pref[quem]) || DEFAULT_PREF[quem];
   const clMods = modelosDe(quem);
-  const clEsfs = op.claude.esforcos;
   const clAtual = clMods.find(m => m.id === cl.modelo);
+  const clEsfs = clAtual?.raciocinio || op.claude.esforcos;
   const clProv = (clAtual && clAtual.prov) || 'anthropic';
   const visiveis = hm.modelsExpanded
     ? clMods
@@ -1786,7 +1786,7 @@ function modelsBodyHTML() {
       </button>
     </div>
 
-    ${quem === 'rami' ? raciocinioRamiHTML(cl) : `<h3 class="sec" id="hm-ms-esf">Esforço${clProv !== 'anthropic' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
+    ${quem === 'rami' ? raciocinioRamiHTML(cl) : `<h3 class="sec" id="hm-ms-esf">Esforço${clProv === 'openai-codex' ? '<span class="mut hm-sec-nota">GPT vai até Muito alto</span>' : ''}</h3>
     <div class="hm-esf-chips" data-n="${validEsfs.length}" role="radiogroup" aria-labelledby="hm-ms-esf">
       ${validEsfs.map(e => {
         const on = cl.esforco === e.id;
@@ -1932,7 +1932,7 @@ export async function hmSetPref(prov, field, val) {
     const mods = (opcoesOk(hm.opcoes) ? hm.opcoes : DEFAULT_OPCOES).claude.modelos;
     const id = field === 'modelo' ? val : hm.pref.claude.modelo;
     const m = mods.find(x => x.id === id);
-    const gpt = !!(m && m.prov && m.prov !== 'anthropic');
+    const gpt = !!(m && m.prov === 'openai-codex');
     if (field === 'esforco' && gpt && val === 'max') return;
     if (field === 'modelo' && gpt && hm.pref.claude.esforco === 'max') {
       return hmSetPrefPatch('claude', { modelo: val, esforco: 'xhigh' });
@@ -2881,7 +2881,7 @@ export function hmOpenConvMenu(id) {
       <button type="button" class="mi" data-act="hmfiles">${px('disk', 16)}<span>Arquivos da conversa</span>${filesCount ? `<span class="tag hm-menu-cnt">${filesCount}</span>` : ''}</button>
       <button type="button" class="mi hm-mi-apagar" data-act="hmdel" data-id="${esc(c.id)}">${px('trash', 16)}<span>Apagar conversa</span></button>
     </div>
-    ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É só referência: você usa o plano.</p>` : ''}
+    ${hm.custoTotal[c.id] ? `<p class="meta hm-custo-total">Esta conversa custaria ${esc(fmtCusto(hm.custoTotal[c.id]).replace('≈ ', '~'))} pela API. É referência: o que respondeu pelo plano não é cobrado; o que respondeu pela PagoPorUso sai do seu crédito.</p>` : ''}
     <details class="es-segredo">
       <summary><span class="es-segredo-ic" aria-hidden="true">${marca(16)}</span><span class="es-segredo-nm">Rami</span><span class="es-segredo-chev" aria-hidden="true">${setaBaixo()}</span></summary>
       <div class="es-segredo-body">
@@ -4109,7 +4109,7 @@ export function hmOpenCusto(mid) {
   const total = hm.custoTotal[cid] || 0;
   const linha = (rot, val) => `<div class="hm-custo-l"><span>${rot}</span><b>${val}</b></div>`;
   $('#layer').innerHTML = sheet(`
-    <h2>Custo de referência</h2>
+    <h2>${c.pago ? 'Quanto custou' : 'Custo de referência'}</h2>
     <p class="hm-custo-big">${esc(fmtCusto(c.usd))}</p>
     <div class="hm-custo-tab">
       ${linha('Modelo', esc(c.modelo || ''))}
@@ -4119,7 +4119,7 @@ export function hmOpenCusto(mid) {
       ${linha('Saída', esc(fmtTokens(c.saida)) + ' tokens')}
       ${total ? linha('Total desta conversa', esc(fmtCusto(total))) : ''}
     </div>
-    <p class="meta">Quanto esta resposta custaria pagando a API do provedor, pelo preço de tabela. Não é cobrança: você usa o seu plano.</p>
+    <p class="meta">${c.pago ? 'Estimativa pelo preço da PagoPorUso no dia. Sai do seu crédito lá.' : 'Quanto esta resposta custaria pagando a API do provedor, pelo preço de tabela. Não é cobrança: você usa o seu plano.'}</p>
     <div class="btns"><span class="sp"></span><button type="button" class="btn" data-act="close">Fechar</button></div>
   `, 'Custo de referência na API');
 }

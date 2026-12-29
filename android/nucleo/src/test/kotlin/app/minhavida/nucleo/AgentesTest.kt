@@ -35,6 +35,11 @@ class AgentesTest {
     }
     @Test fun segundaLinha() {
         assertEquals("Espera uma vaga", linhaDoAgente(ag("a", "fila")))
+        // o servidor diz por que ele espera: na fila, ou no meio do trabalho, pausado até chegar a vez do programa pesado
+        val motivo = "na fila porque só cabe um trabalho pesado por vez, e agora é a vez de \"App\"; começa sozinho quando der"
+        assertEquals(motivo.replaceFirstChar { it.uppercase() }, linhaDoAgente(ag("a", "fila", mais = arrayOf("espera" to motivo))))
+        assertEquals("Pausado até chegar a vez dele", linhaDoAgente(ag("a", "rodando", mais = arrayOf("espera" to "pausado até chegar a vez dele", "etapa" to objeto("tool" to "terminal", "previa" to "npm test", "fim" to 0)))))
+        assertEquals("Pronto", linhaDoAgente(ag("a", "pronto", mais = arrayOf("espera" to ""))))
         assertEquals("Começando", linhaDoAgente(ag("a", "rodando")))
         assertEquals("Lendo Agenda.kt", linhaDoAgente(ag("a", "rodando", mais = arrayOf("etapa" to objeto("tool" to "read_file", "previa" to "Agenda.kt", "fim" to 0)))))
         assertEquals("Falhou: o site pediu login", linhaDoAgente(ag("a", "falhou", mais = arrayOf("resultado" to "\n**O site pediu login**\n\nDetalhes"))))

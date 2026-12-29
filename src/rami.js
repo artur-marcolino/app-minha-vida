@@ -76,6 +76,7 @@ export function linhaDoTrabalho(t, d, agora = Date.now(), aqui = true) {
   const quando = t.estado === 'rodando' && t.inicio != null ? ` há ${haQuanto(agora - t.inicio)}` : t.fim ? ` há ${haQuanto(agora - t.fim)}` : '';
   const partes = [`"${t.titulo}" (${ROTULO[t.estado] || t.estado}${quando})${aqui ? '' : ', pedido em outra conversa'}`];
   if (t.aprovar) partes.push('Parado esperando a aprovação do dono: ele abre "Ver pedido" no cartão do trabalho.');
+  if (t.espera) partes.push(t.espera[0].toUpperCase() + t.espera.slice(1));
   if (!d) return partes.join('. ');
   if (d.tarefas.length) {
     const de = e => d.tarefas.filter(x => x.estado === e).slice(0, 12).map(x => curta(x.texto, 90)).join(', ');
@@ -148,7 +149,7 @@ export function juntarHistoricos(hermes, rami) {
 
 export function pedidoDoTrabalho(b) {
   const t = {
-    titulo: str(b.titulo, 80).replace(/\s+/g, ' ').trim(), nivel: b.nivel === 'simples' ? 'simples' : 'dificil',
+    titulo: str(b.titulo, 80).replace(/\s+/g, ' ').trim(), nivel: b.nivel === 'simples' ? 'simples' : 'dificil', peso: b.peso === 'pesado' ? 'pesado' : null,
     pedido: [
       str(b.objetivo, 12000).trim(),
       b.projeto && `Projeto: ${str(b.projeto, 400)}`,
@@ -175,7 +176,7 @@ export async function trabalhosDaConversa(env, convId) {
 export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
   await env.DB.batch([
     env.DB.prepare('INSERT INTO hermes_conv (id, title, created, updated, title_auto) VALUES (?, ?, ?, ?, 0)').bind(id, t.titulo, agora, agora),
-    env.DB.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, nivel, estado, criado) VALUES (?, ?, ?, ?, ?, 'fila', ?)").bind(id, pai, t.titulo, t.pedido, t.nivel, agora),
+    env.DB.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, nivel, peso, estado, criado) VALUES (?, ?, ?, ?, ?, ?, 'fila', ?)").bind(id, pai, t.titulo, t.pedido, t.nivel, t.peso, agora),
   ]);
 }
 
@@ -184,7 +185,7 @@ export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
  * cron ao mesmo tempo: cada passagem de estado é um UPDATE com condição, e só quem conseguiu mudar segue adiante.
  * @param {any} env
  * @param {{max?:number, estado:(run:string)=>Promise<any>, continuar:(conv:string)=>Promise<{abertas:string[],run_id:string|null,nascendo?:boolean,falhou?:boolean}>,
- *   comecar:(t:any)=>Promise<string>, cabe?:()=>boolean, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
+ *   comecar:(t:any)=>Promise<string>, cabe?:()=>boolean|Promise<boolean>, avisar:(t:any)=>Promise<string|null>, parar?:(run:string)=>Promise<any>}} acoes  avisar devolve a execução em que a Rami escreve
  */
 export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
   const { results } = await env.DB.prepare("SELECT t.*, r.fim AS parou FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.estado = 'rodando' ORDER BY t.inicio LIMIT 10").all();
@@ -211,14 +212,16 @@ export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
   await darNoticias(env, acoes, agora);
 }
 
+// Um pesado por vez. Enquanto um trabalha, os outros pesados ficam na fila e os leves passam na frente; acabou, a vez é do que chegou primeiro, então nenhum é esquecido.
+const VEZ_DO_PESO = "(peso IS NOT 'pesado' OR NOT EXISTS (SELECT 1 FROM hermes_trabalhos p WHERE p.estado = 'rodando' AND p.peso = 'pesado'))";
 async function andarFila(env, acoes, agora) {
   const max = acoes.max || MAX_RODANDO;
   for (let i = 0; i < max; i++) {
     // retomado: inicio guarda quando ele entrou na fila
-    let t = await env.DB.prepare("SELECT * FROM hermes_trabalhos WHERE estado = 'fila' ORDER BY COALESCE(inicio, criado) LIMIT 1").first();
-    if (!t || (acoes.cabe && !acoes.cabe())) return;
+    let t = await env.DB.prepare(`SELECT * FROM hermes_trabalhos WHERE estado = 'fila' AND ${VEZ_DO_PESO} ORDER BY COALESCE(inicio, criado) LIMIT 1`).first();
+    if (!t || (acoes.cabe && !await acoes.cabe())) return;
     const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1, resultado = NULL WHERE conv_id = ?2 AND estado = 'fila'
-      AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max}`).bind(agora, t.conv_id).run();
+      AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max} AND ${VEZ_DO_PESO}`).bind(agora, t.conv_id).run();
     if (!vez.meta.changes) return;
     t = await env.DB.prepare('SELECT * FROM hermes_trabalhos WHERE conv_id = ?').bind(t.conv_id).first(); // uma correção pode ter entrado depois da leitura
     try {
