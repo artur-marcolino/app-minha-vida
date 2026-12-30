@@ -24,7 +24,7 @@ abstract class ProvaPc {
     protected val cs get() = Conversas.de(app)
 
     /** larg e alt em dp. Meia escala: as medidas são as mesmas, com um quarto dos pontos para desenhar. */
-    protected fun janela(inicio: List<Rota>, larg: Int = 1366, alt: Int = 820, escala: Float = .5f, f: DesktopComposeUiTest.(Navegador) -> Unit) = runDesktopComposeUiTest((larg * escala).toInt(), (alt * escala).toInt()) {
+    protected fun janela(inicio: List<Rota>, larg: Int = 1366, alt: Int = 820, escala: Float = .5f, f: DesktopComposeUiTest.(Navegador) -> Unit) = runDesktopComposeUiTest((larg * escala).toInt(), (alt * escala).toInt()) { naoPintar()
         lateinit var nav: Navegador
         setContent { CompositionLocalProvider(LocalContext provides app, LocalDensity provides Density(escala)) { Kobo { nav = remember { Navegador(inicio) }; CascaPc(nav) } } }
         f(nav)

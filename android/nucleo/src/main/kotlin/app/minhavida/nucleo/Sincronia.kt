@@ -8,8 +8,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 
-/** Módulos de dados, os mesmos de src/shared/mods.ts. */
-val MODULOS = listOf("notes", "events", "tasks", "tx", "bills", "habits", "decks", "cards", "revlog", "hist", "zzz", "bank", "prefs")
+/** Módulos de dados, os mesmos de src/shared/mods.ts. A ordem é a do envio: fixos sobe antes de bills, para a conta que muda de lugar nunca faltar nos dois. */
+val MODULOS = listOf("notes", "events", "tasks", "tx", "fixos", "bills", "habits", "decks", "cards", "revlog", "hist", "zzz", "bank", "prefs", "vr", "lembretes", "propostas", "ajustes")
 
 class Resposta(val status: Int, val corpo: JsonObject?)
 class SemRede(causa: Throwable? = null) : Exception("Sem conexão com o servidor.", causa)
@@ -67,6 +67,12 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
     val docs: StateFlow<Map<String, JsonObject>> = _docs.asStateFlow()
     val situacao: StateFlow<Situacao> = _situacao.asStateFlow()
     val pendentes: StateFlow<Int> = _pendentes.asStateFlow()
+    /** Itens que mudaram aqui e o servidor ainda não tem. */
+    fun porSubir(mod: String): Set<String> = synchronized(trava) {
+        val g = mods[mod]?.takeIf { it.pendente } ?: return emptySet()
+        val porId = { d: JsonObject? -> d?.get("items").lista().orEmpty().mapNotNull { it.obj() }.associateBy { it.id } }
+        val b = porId(g.base); porId(g.atual).filter { (k, v) -> b[k] != v }.keys
+    }
     fun recusas(): Map<String, String> = synchronized(trava) { mods.mapNotNull { (k, v) -> v.recusa?.let { k to it } }.toMap() }
 
     /** Lê tudo do disco. Arquivo estragado não derruba o app: o módulo volta do servidor. */
@@ -145,7 +151,7 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
         if (!g.pendente || g.atual == null) return Guardado(rev, de, de)
         // O que está lá é um envio nosso, cuja resposta se perdeu: a base passa a ser ele (senão os contadores somariam em dobro).
         val base = if (g.enviados.any { igual(de, it) }) de else g.base
-        val junto = merge3(base, g.atual, de, null, Contexto(mod, semBase = base == null)).obj() ?: g.atual
+        val junto = (merge3(base, g.atual, de, null, Contexto(mod, semBase = base == null)).obj() ?: g.atual).let { if (mod == "notes" && base != null) juntarNotas(base, g.atual, de, it) else it }
         return if (igual(junto, de)) Guardado(rev, de, de) else Guardado(rev, de, junto, pendente = true)
     }
 

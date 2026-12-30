@@ -37,16 +37,20 @@
 //   POST   /api/agente/uso                            o computador manda o % de uso dos planos a cada poucos minutos
 //   POST   /api/agente/orquestra                      o computador manda o que as IAs fazem fora do chat (src/orquestra.js)
 //   /api/agente/arquivos[...]                          o Hermes manda arquivos para a conversa e baixa os anexos (src/arquivos.js)
-import { montarCatalogo, lerModelo, idModelo, raciocinioDe, ajustarRaciocinio, NIVEIS, CATALOGO_RESERVA } from './modelos.js';
+import { montarCatalogo, lerModelo, idModelo, raciocinioDe, ajustarRaciocinio, NIVEIS, CATALOGO_RESERVA, PAGOPORUSO, temPagoPorUso, lerPagoPorUso } from './modelos.js';
 import { HttpError } from './http.js';
 import { caminhoHermes, ehRami, falaDaRami, sessaoRami, ramiLigada, PREFIXO_RAMI, instrucoesRami, resumoDaOutra, historicoParaEnvio, juntarHistoricos, pedidoDoTrabalho, INSTRUCAO_TRABALHO,
   trabalhosDaConversa, guardarTrabalho, tocarTrabalhos, textoDoAviso, textoDoPedido, guardarRecado, noticiasAbertas, detalheDoTrabalho, linhaDoTrabalho } from './rami.js';
 export { noticiasAbertas };
-import { umaRami, MAX_AGENTES, cabeAgente, porqueNaFila, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
+import { controleAgente } from './controle/rotas.js';
+import { anotarPreferencias, antesDoCartao } from './controle/nucleo.js';
+import { limiteAgentes, modoDeNascenca, podeComecar, regrasDoPlugin, seguraAgentes } from './controle/estado.js';
+import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
+import { notasAgente } from './notas.js';
 import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apagarOrfaos, listarArquivos } from './arquivos.js';
 
 // Contexto mandado ao Hermes em toda mensagem que vem do app.
@@ -191,14 +195,26 @@ function json(obj, status = 200) {
 // A lista de modelos vem do computador (src/modelos.js) e fica guardada em kv.hermes_modelos.
 // "prov" é a família (o app usa para saber quais esforços existem). O provedor que vai para o Hermes sai daqui:
 // Claude sempre pela assinatura do dono, nunca pela chave de API ('anthropic'), que é cobrada à parte.
+// A PagoPorUso ('pagoporuso') é a única paga por uso, só quando ele a escolhe; o nome já é o do provedor no Hermes.
 const PROVEDOR = { anthropic: 'claude-subscription-directsdk-experimental' };
 const CATALOGO_TTL = 10 * 60e3;
 
-async function pedirCatalogo(env, agente = '') {
+async function pedirCatalogo(env, agente = '', guardado = null) {
   try {
     const r = await hfetch(env, '/api/model/options?include_unconfigured=false&refresh=true', {}, 12000, agente);
-    return r.ok ? montarCatalogo(await r.json()) : null;
+    if (!r.ok) return null;
+    const o = await r.json(), cat = montarCatalogo(o);
+    if (cat && temPagoPorUso(o)) cat.modelos.push(...await pedirPagoPorUso(env, guardado));
+    return cat;
   } catch { return null; }
+}
+// O catálogo público da PagoPorUso, sem chave. Fora do ar ou com resposta estranha, vale o último que ela mandou: a escolha dele não some.
+async function pedirPagoPorUso(env, guardado) {
+  try {
+    const r = await fetch((env.PAGOPORUSO_URL || 'https://pago.invalid/v1') + '/models', { signal: AbortSignal.timeout(6000), redirect: 'error' }), l = r.ok ? lerPagoPorUso(await r.json()) : [];
+    if (l.length) return l;
+  } catch { }
+  return (guardado?.modelos || []).filter(m => m.prov === PAGOPORUSO);
 }
 
 // atualizar = pergunta ao computador se a lista guardada passou de 10 min; desligado ou com erro, vale a guardada.
@@ -211,7 +227,7 @@ export async function lerCatalogo(env, atualizar = false) {
   const una = umaRami(env), comRami = ramiLigada(env) && !una, pronto = c => (una ? { ...c, una } : c);
   if (atualizar && !(guardado && Date.now() - row.at < CATALOGO_TTL && (guardado.rami || !comRami))) {
     try {
-      const [novo, dela] = await Promise.all([pedirCatalogo(env), comRami ? pedirCatalogo(env, 'rami') : null]);
+      const [novo, dela] = await Promise.all([pedirCatalogo(env, '', guardado), comRami ? pedirCatalogo(env, 'rami') : null]);
       if (novo) {
         if (dela || guardado?.rami) novo.rami = dela || guardado.rami;
         await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_modelos', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
@@ -252,30 +268,34 @@ function idPreco(modelo) {
 }
 const inteiro = v => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
 // uso do Hermes -> {entrada, saida, cacheLido, cacheGravado, modelo, usd}; null se não houver tokens
+// A PagoPorUso cobra de verdade: o preço é o do dia, guardado com o uso (guardarUso). Sem ele, melhor não mostrar valor do que mostrar o de outro modelo.
 export function custoUSD(modelo, uso) {
   if (!uso || typeof uso !== 'object') return null;
   const entrada = inteiro(uso.input_tokens), saida = inteiro(uso.output_tokens);
   const cacheLido = inteiro(uso.cache_read_tokens), cacheGravado = inteiro(uso.cache_write_tokens);
   if (!entrada && !saida) return null;
   const id = idModelo(modelo) || MODELO_PADRAO;
-  const p = PRECOS[idPreco(id)];
+  const pago = id.startsWith(PAGOPORUSO + '-'), p = pago ? uso.preco : PRECOS[idPreco(id)];
+  if (!p) return null;
   // o Hermes conta o cache dentro da entrada: só o resto paga o preço cheio
   const cheia = Math.max(0, entrada - cacheLido - cacheGravado);
   const usd = (cheia * p.e + cacheLido * p.cl + cacheGravado * p.ce + saida * p.s) / 1e6;
-  return { entrada, saida, cacheLido, cacheGravado, modelo: id, usd: Math.round(usd * 10000) / 10000 };
+  return { entrada, saida, cacheLido, cacheGravado, modelo: id, usd: Math.round(usd * 10000) / 10000, ...(pago ? { pago } : {}) };
 }
 
 // "Padrão" diz qual é o modelo de hoje em `atual`, para o botão do chat mostrar o nome de verdade.
 const listaModelos = (cat, nome) => {
   const atual = cat.padrao ? lerModelo(cat.padrao).nome : '';
-  return [{ id: 'padrao', nome, nota: atual ? 'Hoje: ' + atual : '', atual }, ...cat.modelos.map(({ rota, ...m }) => m)];
+  return [{ id: 'padrao', nome, nota: atual ? 'Hoje: ' + atual : '', atual }, ...cat.modelos.map(({ rota, niveis, preco, ...m }) => m)];
 };
 // o modelo que responde quando a escolha é "Padrão da Rami" (ou saiu da conta)
 const modeloRami = (id, cat) => modeloChat(id, catalogoRami(cat)) || modeloChat(idModelo(MODELO_SIMPLES), cat) || { id: idModelo(MODELO_SIMPLES), prov: 'anthropic' };
 export const opcoesDe = cat => ({
   rami: { modelos: listaModelos(catalogoRami(cat), 'Padrão da Rami').map(m => (cat.una ? { ...m, raciocinio: raciocinioDe(modeloRami(m.id, cat)) } : m)) },
   claude: {
-    modelos: cat.una ? listaModelos({ ...cat, padrao: MODELO_AGENTE }, 'Padrão dos agentes') : listaModelos(cat, 'Padrão do computador'),
+    // o app usa "raciocinio" quando o modelo traz o dele; os outros seguem a lista "esforcos"
+    modelos: (cat.una ? listaModelos({ ...cat, padrao: MODELO_AGENTE }, 'Padrão dos agentes') : listaModelos(cat, 'Padrão do computador'))
+      .map(m => (m.prov === PAGOPORUSO ? { ...m, raciocinio: [{ id: 'padrao', nome: 'Padrão', nota: cat.una ? 'Hoje: Alto' : '' }, ...raciocinioDe(modeloChat(m.id, cat))] } : m)),
     esforcos: [
       { id: 'padrao', nome: 'Padrão', ...(cat.una ? { nota: 'Hoje: Alto' } : {}) },
       { id: 'low', nome: 'Baixo' },
@@ -304,7 +324,7 @@ export const opcoesDe = cat => ({
       { id: 'planejar', nome: 'Planejar', nota: 'Entende o pedido e monta o plano' },
       { id: 'revisar', nome: 'Revisar', nota: 'Confere o que o Gemini construiu' },
     ],
-    modelos: [{ id: 'auto', nome: 'Automático' }, ...cat.modelos.map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
+    modelos: [{ id: 'auto', nome: 'Automático' }, ...cat.modelos.filter(m => m.prov !== PAGOPORUSO).map(({ id, nome, grupo }) => ({ id, nome, grupo }))],
   },
 });
 export const PREF_PADRAO = {
@@ -327,7 +347,7 @@ export function validarPref(o, cat = CATALOGO_RESERVA) {
       out[k].modelo = v.modelo;
     }
     if (v.esforco != null && OPCOES[k].esforcos) {
-      if (!tem(OPCOES[k].esforcos, v.esforco)) throw new HttpError(400, 'bad_request', 'Esforço inválido.');
+      if (!tem(OPCOES[k].esforcos, v.esforco) && !(k === 'claude' && v.esforco === 'none')) throw new HttpError(400, 'bad_request', 'Esforço inválido.');
       out[k].esforco = v.esforco;
     }
   }
@@ -339,7 +359,9 @@ export function validarPref(o, cat = CATALOGO_RESERVA) {
   out.rami.esforco = ajustarRaciocinio(modeloRami(out.rami.modelo, cat), out.rami.esforco);
   // GPT não tem "Máximo": vira "Muito alto"
   const mc = modeloChat(out.claude.modelo, cat);
-  if (mc && mc.prov !== 'anthropic' && out.claude.esforco === 'max') out.claude.esforco = 'xhigh';
+  if (mc?.prov === PAGOPORUSO) { if (out.claude.esforco !== 'padrao') out.claude.esforco = ajustarRaciocinio(mc, out.claude.esforco); }
+  else if (out.claude.esforco === 'none') out.claude.esforco = 'low'; // só a PagoPorUso desliga o raciocínio dos agentes
+  else if (mc && mc.prov !== 'anthropic' && out.claude.esforco === 'max') out.claude.esforco = 'xhigh';
   const p = b.papeis && typeof b.papeis === 'object' ? b.papeis : {};
   for (const f of OPCOES.papeis.funcoes) {
     if (p[f.id] == null) continue;
@@ -375,7 +397,8 @@ export function aplicarPref(pref, cat = CATALOGO_RESERVA) {
   const mc = modeloChat(pref.claude.modelo === 'padrao' && cat.una ? MODELO_AGENTE : pref.claude.modelo, cat);
   const corpo = rotaDe(mc);
   let esf = pref.claude.esforco === 'padrao' && cat.una ? ESFORCO_AGENTE : pref.claude.esforco;
-  if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
+  if (mc?.prov === PAGOPORUSO) esf = ajustarRaciocinio(mc, esf === 'padrao' ? 'high' : esf);
+  else if (mc && mc.prov !== 'anthropic' && esf === 'max') esf = 'xhigh';
   if (esf !== 'padrao') corpo.model_options = { reasoning: { effort: esf } };
   return { corpo };
 }
@@ -387,7 +410,7 @@ export function hermesConfigured(env) {
 }
 
 // Em produção vai pelo binding VPC. No computador (wrangler dev), HERMES_URL no .dev.vars aponta direto para o Hermes.
-async function hfetch(env, caminho, init = {}, timeout = TIMEOUT_API, agente = '') {
+export async function hfetch(env, caminho, init = {}, timeout = TIMEOUT_API, agente = '') {
   if (!hermesConfigured(env)) throw new HttpError(503, 'hermes_off', 'O Hermes ainda não foi configurado no servidor.');
   const { path, chave } = caminhoHermes(env, caminho, agente);
   const headers = new Headers(init.headers || {});
@@ -461,6 +484,8 @@ export async function agenteRoute(req, env, url, extras = {}) {
     if (ra) return ra;
     throw new HttpError(404, 'not_found', 'Rota desconhecida.');
   }
+  const nota = await notasAgente(req, env, url);
+  if (nota) return nota;
   if (url.pathname === '/api/agente/orquestra' && req.method === 'POST') return json(await receberOrquestra(req, env));
   if (url.pathname === '/api/agente/uso' && req.method === 'POST') {
     if (Number(req.headers.get('content-length')) > 32 * 1024) throw new HttpError(413, 'too_large', 'Grande demais.');
@@ -485,15 +510,18 @@ export async function agenteRoute(req, env, url, extras = {}) {
     if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou o trabalho.');
     await guardarTrabalho(env, id, pai.id, t);
     await tocarFila(env);
-    const eu = await env.DB.prepare('SELECT estado FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
-    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? porqueNaFila(env) : 'em andamento' }, 201);
+    const eu = await env.DB.prepare('SELECT estado, peso FROM hermes_trabalhos WHERE conv_id = ?').bind(id).first();
+    return json({ ok: true, trabalho: id, titulo: t.titulo, estado: eu?.estado === 'fila' ? await porqueNaFila(env, eu) : 'em andamento' }, 201);
   }
   if (umaRami(env)) {
     // O plugin do Hermes pergunta antes de cada ação. Sessão que não é do app: null, e o Hermes segue as regras dele.
-    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)) });
+    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)), ...(await regrasDoPlugin(env)) });
     // O vigia da memória (servidor/memoria) pausou agentes: uma mensagem por episódio, que vira a notificação do celular.
     if (url.pathname === '/api/agente/memoria' && req.method === 'POST') return json(await avisarPausa(env, await corpo(req)));
+    // E pergunta quem ainda trabalha: programa pesado que um agente já encerrado deixou aberto não segura a vez dos outros.
+    if (url.pathname === '/api/agente/memoria' && req.method === 'GET') return json({ estados: await estadosDe(env, url.searchParams.get('sessoes')) });
     if (url.pathname === '/api/agente/trabalhos' && req.method === 'GET') return json({ agentes: await listarAgentes(env, str(url.searchParams.get('conversa'), 80)) });
+    if (url.pathname.startsWith('/api/agente/controle/')) return controleAgente(req, env, url);
     const a = url.pathname.match(/^\/api\/agente\/trabalhos\/([^/]+)(?:\/(corrigir|parar))?$/);
     if (a) return json(await acaoNoAgente(env, a[1], a[2], req));
   }
@@ -515,7 +543,7 @@ async function execucao(env, run) {
   return r;
 }
 
-async function corpo(req, max = 64 * 1024) {
+export async function corpo(req, max = 64 * 1024) {
   if (Number(req.headers.get('content-length')) > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
   const t = await req.text();
   if (enc.encode(t).byteLength > max) throw new HttpError(413, 'too_large', 'Mensagem grande demais.');
@@ -547,10 +575,33 @@ export function anexarCustos(msgs, runs) {
   return Math.round(total * 10000) / 10000;
 }
 
+/* Execução paga por uso (PagoPorUso): guarda junto o preço do dia e quanto da entrada veio do cache, que custa bem menos.
+   O Hermes não diz o cache de cada execução, só o total da sessão: o desta é a diferença entre o total no fim e o do começo (anotado em marcarPago). */
+const cacheDaSessao = async (env, id) => { const r = await hfetch(env, '/api/sessions/' + encodeURIComponent(id), {}, 6000); return r.ok ? inteiro((await r.json())?.session?.cache_read_tokens) : r.status === 404 ? 0 : null; };
+const chavePago = run => 'pago_' + run;
+async function marcarPago(env, runId, antes) {
+  await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'pago\\_%' ESCAPE '\\' AND at < ?").bind(Date.now() - 7 * 864e5).run(); // sobras de execuções que sumiram
+  await env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(chavePago(runId), JSON.stringify({ antes }), Date.now()).run();
+}
+async function usoPago(env, runId, u) {
+  try {
+    const r = await env.DB.prepare('SELECT modelo, conv_id, uso FROM hermes_runs WHERE run_id = ?').bind(runId).first();
+    if (!r || r.uso != null || !String(r.modelo || '').startsWith(PAGOPORUSO + '-')) return {};
+    const preco = (await lerCatalogo(env)).modelos.find(m => m.id === r.modelo)?.preco, out = preco ? { preco } : {};
+    const k = await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(chavePago(runId)).first(), antes = k ? JSON.parse(k.v).antes : null, ate = await cacheDaSessao(env, r.conv_id).catch(() => null);
+    if (antes == null || ate == null) return out; // sem os dois lados, conta tudo pelo preço cheio: nunca mostra menos do que custou
+    // a anterior pode ter acabado depois de esta entrar na fila: vale o total mais adiantado que já se viu
+    const { results } = await env.DB.prepare('SELECT uso FROM hermes_runs WHERE conv_id = ? AND uso IS NOT NULL ORDER BY created DESC LIMIT 1').bind(r.conv_id).all();
+    let visto = 0; try { visto = inteiro(JSON.parse(results?.[0]?.uso || '{}').cache_ate); } catch { }
+    await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(chavePago(runId)).run();
+    return { ...out, cache_read_tokens: Math.min(inteiro(u.input_tokens), Math.max(0, ate - Math.max(antes, visto))), cache_ate: ate };
+  } catch (e) { console.error('uso pago', e && (e.code || e.name)); return {}; }
+}
+
 // Guarda os tokens de uma execução que terminou (para o custo aparecer depois, mesmo com o app fechado)
 async function guardarUso(env, runId, s) {
   const u = s && s.usage && typeof s.usage === 'object' ? s.usage : null;
-  const uso = u ? JSON.stringify({ input_tokens: inteiro(u.input_tokens), output_tokens: inteiro(u.output_tokens), cache_read_tokens: inteiro(u.cache_read_tokens), cache_write_tokens: inteiro(u.cache_write_tokens) }) : '{}';
+  const uso = u ? JSON.stringify({ input_tokens: inteiro(u.input_tokens), output_tokens: inteiro(u.output_tokens), cache_read_tokens: inteiro(u.cache_read_tokens), cache_write_tokens: inteiro(u.cache_write_tokens), ...await usoPago(env, runId, u) }) : '{}';
   await env.DB.prepare('UPDATE hermes_runs SET uso = ? WHERE run_id = ? AND uso IS NULL').bind(uso, runId).run();
   // o começo da resposta fica guardado para a notificação dela
   await env.DB.prepare('UPDATE hermes_runs SET saida = ? WHERE run_id = ? AND saida IS NULL').bind(textoParaAviso(s && s.output), runId).run();
@@ -1119,6 +1170,7 @@ async function criarRun(env, { convId, input, rami = false, instructions, histor
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
     if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
   }
+  const pago = opcoes.provider === PAGOPORUSO, antes = pago ? await cacheDaSessao(env, sessao).catch(() => null) : null;
   const run = await hjson(env, '/v1/runs', { method: 'POST', headers: chave ? { 'idempotency-key': chave } : {}, body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
   const original = String(run && run.run_id || '');
   const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
@@ -1127,6 +1179,7 @@ async function criarRun(env, { convId, input, rami = false, instructions, histor
   // A retomada usa o texto da fila enquanto a mensagem não entrou no histórico.
   const resumo = input.length > 200 ? input : input.replace(/\s+/g, ' ');
   await env.DB.prepare('INSERT INTO hermes_runs (run_id, conv_id, created, texto, status, modelo, modo) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(runId, convId, now, resumo, str(run.status || 'started', 30), modelo, modo).run();
+  if (antes != null) await marcarPago(env, runId, antes);
   return { run_id: runId, status: run.status || 'started', now };
 }
 
@@ -1147,6 +1200,32 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, voz, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
   return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
+
+/**
+ * Uma pergunta solta à Rami, fora de qualquer conversa (src/notas.js): sessão só dela, com o modelo que ele escolheu para a conversa, apagada no fim.
+ * Devolve { run, sessao }. ver = { estado: pensando | pronta | falhou, texto, motivo }; largar apaga a sessão (e para, se ainda pensa).
+ */
+export async function perguntarRami(env, { instructions, input, chave }) {
+  await limiteOk(env);
+  const cat = await lerCatalogo(env), pref = await lerPref(env, cat), mc = modeloChat(pref.rami.modelo, cat);
+  const sessao = (await hjson(env, '/api/sessions', { method: 'POST', body: '{}' }))?.session?.id;
+  if (!sessao || !ID_CONVERSA.test(sessao)) throw new HttpError(502, 'hermes_error', 'O Hermes não respondeu direito.');
+  const r = await hjson(env, '/v1/runs', { method: 'POST', headers: { 'idempotency-key': chave }, body: JSON.stringify({ input, session_id: sessao, instructions, ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } }) });
+  if (!ID_RUN.test(String(r?.run_id))) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou o pedido.');
+  return { run: r.run_id, sessao };
+}
+perguntarRami.ver = async (env, { run }) => {
+  const r = await hfetch(env, '/v1/runs/' + run, {}, 8000), s = await r.json().catch(() => ({}));
+  if (r.status === 404) return { estado: 'falhou', motivo: 'O computador reiniciou no meio. Peça de novo.' };
+  if (!r.ok || /^(running|queued|started)$/.test(s.status)) return { estado: 'pensando' };
+  if (s.status === 'completed') return { estado: 'pronta', texto: String(s.output || '') };
+  if (s.status === 'waiting_for_approval') await hfetch(env, '/v1/runs/' + run + '/stop', { method: 'POST', body: '{}' }).catch(() => null); // aqui não há cartão para ele responder
+  return { estado: 'falhou', motivo: 'A Rami não conseguiu montar a mudança.' };
+};
+perguntarRami.largar = async (env, { run, sessao }, parar) => {
+  if (parar && run) await hfetch(env, '/v1/runs/' + run + '/stop', { method: 'POST', body: '{}' }).catch(() => null);
+  if (sessao) await hfetch(env, '/api/sessions/' + sessao, { method: 'DELETE' }).catch(() => null);
+};
 
 // O que a Rami disse no perfil antigo, antes da unificação, não está na sessão de agora. Não muda mais: lê uma vez por conversa.
 const antigos = new Map();
@@ -1185,15 +1264,25 @@ async function enviarParaRami(env, o) {
   return iniciarExecucao(env, o);
 }
 
-export const tocarFila = env => tocarTrabalhos(env, {
-  max: umaRami(env) ? MAX_AGENTES : undefined,
-  cabe: () => cabeAgente(env),
+const REINICIOU = 'O computador reiniciou no meio deste trabalho. O que ele já fez está guardado; peça para continuar.';
+/** O notebook caiu e o Hermes voltou sem saber o que houve com a execução: ela fica "unknown" para sempre, e o agente ocuparia a vaga e a vez do pesado.
+ *  Espera um quarto de hora do Hermes ligado: antes disso a guarda da obra (~/servidor/guarda-obra) pode levantar o agente sozinha. */
+const perdida = env => { const l = env.hermesLigado?.(); return !!l?.desde && Date.now() - l.desde > 15 * 60e3; };
+export const tocarFila = async env => tocarTrabalhos(env, {
+  max: umaRami(env) ? await limiteAgentes(env) : undefined,
+  cabe: async () => cabeAgente(env) && !await seguraAgentes(env),
   estado: async run => {
     const r = await hfetch(env, '/v1/runs/' + run, {}, 8000);
-    if (r.status === 404) return { fim: true, status: 'expired', erro: umaRami(env) ? 'O computador reiniciou no meio deste trabalho. O que ele já fez está guardado; peça para continuar.' : 'O Hermes foi reiniciado no meio deste trabalho.' };
+    if (r.status === 404) return { fim: true, status: 'expired', erro: umaRami(env) ? REINICIOU : 'O Hermes foi reiniciado no meio deste trabalho.' };
     if (!r.ok) throw new HttpError(502, 'hermes_error', 'Estado indisponível.');
     const s = await r.json();
     const st = str(s.status, 30).toLowerCase();
+    if (st === 'unknown' && perdida(env)) {
+      // sem a baixa, o Hermes segura tudo o que vier depois nesta conversa, e o agente retomado nunca andaria
+      await hfetch(env, '/v1/runs/' + run + '/resolve-unknown', { method: 'POST', body: JSON.stringify({ admission_id: s.admission_id, execution_generation: s.execution_generation }) }, 8000).catch(() => null);
+      await env.DB.prepare("UPDATE hermes_runs SET status = 'expired', fim = ? WHERE run_id = ? AND fim IS NULL").bind(Date.now(), run).run();
+      return { fim: true, status: 'expired', erro: REINICIOU };
+    }
     if (!TERMINAIS.has(st)) return { fim: false, status: st };
     await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), run).run();
     await guardarUso(env, run, s);
@@ -1223,7 +1312,7 @@ async function andamento(env, convId, comEtapas) {
   const { results } = await env.DB.prepare("SELECT t.*, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai <> ? AND t.estado IN ('fila', 'rodando') ORDER BY t.criado LIMIT 6").bind(convId).all();
   const daqui = (await trabalhosDaConversa(env, convId)).slice(-8);
   return Promise.all([...daqui, ...(results || [])].map(async t => {
-    const id = umaRami(env) ? `[${t.conv_id}] ` : '';
+    const id = umaRami(env) ? `[${t.conv_id}] ` : ''; if (id) t.espera = await esperaDe(env, t);
     if (t.estado !== 'rodando' || !comEtapas) return id + linhaDoTrabalho(t, null, Date.now(), t.pai === convId);
     let d = null;
     try {
@@ -1258,6 +1347,8 @@ const controlesDe = s => (Array.isArray(s?.pending_controls) ? s.pending_control
   const p = pedidoLegivel(x.command, x.description);
   return { id: x.prompt_id, comando: str(semSegredos(p.comando), 2000), motivo: str(semSegredos(p.motivo), 600) };
 });
+/** O que ele espera, em palavras: a hora de começar, ou a vez do programa pesado que abriu. */
+const esperaDe = async (env, t) => (t.estado === 'fila' ? porqueNaFila(env, t) : t.estado === 'rodando' ? porqueEspera(env, t.conv_id) : '');
 /** Lê o que o agente fez por último e guarda no banco: é isso que sobra se o computador reiniciar. */
 async function lerPassos(env, t, limite = 12) {
   const msgs = limparMensagens(await ultimasLinhas(env, t.conv_id, '', limite)), d = detalheDoTrabalho(msgs);
@@ -1268,7 +1359,7 @@ async function lerPassos(env, t, limite = 12) {
 }
 async function fichaDoAgente(env, t, completa = false) {
   const o = { id: t.conv_id, titulo: t.titulo, estado: t.estado, criado: t.criado, inicio: t.inicio, fim: t.fim, resultado: t.resultado || '', conversa: { id: t.pai, titulo: t.conversa || '' },
-    modelo: t.modelo ? lerModelo(t.modelo).nome : '', esforco: t.esforco || '', modo: t.modo || 'smart', etapa: etapaDe(t), ultima: t.ultima || t.fim || t.inicio || t.criado, ...(completa ? { pedido: t.pedido } : {}) };
+    modelo: t.modelo ? lerModelo(t.modelo).nome : '', esforco: t.esforco || '', modo: t.modo || 'smart', peso: t.peso || 'leve', espera: await esperaDe(env, t), etapa: etapaDe(t), ultima: t.ultima || t.fim || t.inicio || t.criado, ...(completa ? { pedido: t.pedido } : {}) };
   if (t.estado === 'rodando' && t.run_id) {
     const s = t.st === 'waiting_for_approval' || completa ? await hfetch(env, '/v1/runs/' + t.run_id, {}, 6000).then(r => (r.ok ? r.json() : null)).catch(() => null) : null;
     o.pedidos = String(s?.status).toLowerCase() === 'waiting_for_approval' ? controlesDe(s) : [];
@@ -1327,7 +1418,7 @@ async function corrigirAgente(env, t, texto) {
   if (!vez.meta.changes) throw new HttpError(409, 'agente_ocupado', 'O agente mudou de estado agora. Tente de novo.');
   await tocarFila(env); const eu = await umAgente(env, t.conv_id);
   if (eu.estado === 'falhou') throw new HttpError(502, 'hermes_error', eu.resultado || 'O Hermes não aceitou o trabalho.');
-  return { ok: true, como: eu.estado === 'fila' ? 'ele está ' + porqueNaFila(env) : 'ele voltou a trabalhar com a correção' };
+  return { ok: true, como: eu.estado === 'fila' ? 'ele está ' + await porqueNaFila(env, eu) : 'ele voltou a trabalhar com a correção' };
 }
 /** A cada ronda: guarda a etapa de quem está rodando, mesmo sem nenhuma tela aberta. */
 export async function registrarAgentes(env) {
@@ -1371,6 +1462,7 @@ export async function hermesRoute(req, env, url) {
     }, cat);
     await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_pref', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at")
       .bind(JSON.stringify(pref), Date.now()).run();
+    await anotarPreferencias(env, atual, pref, cat);
     return json({ preferencias: pref });
   }
 
@@ -1398,6 +1490,7 @@ export async function hermesRoute(req, env, url) {
     if (!id || !ID_CONVERSA.test(id)) throw new HttpError(502, 'hermes_error', 'O Hermes não criou a conversa.');
     const now = Date.now();
     await env.DB.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, ?, ?)').bind(id, titulo, now, now).run();
+    if (umaRami(env)) { const modo = await modoDeNascenca(env); if (modo !== 'smart') await mudarModo(env, id, modo); } // ajuste conversa.modo
     // guarda só as mais recentes
     await env.DB.prepare('DELETE FROM hermes_conv WHERE id NOT IN (SELECT id FROM hermes_conv ORDER BY updated DESC LIMIT ?)').bind(MAX_CONVERSAS).run();
     await apagarOrfaos(env);
@@ -1506,6 +1599,7 @@ export async function hermesRoute(req, env, url) {
     const anexos = await anexosDaConversa(env, c.id, b.anexos);
     if (!texto && !anexos.length) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
     if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
+    await podeComecar(env); // pausa geral ou reinício em andamento
     await limiteOk(env);
     // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
     const input = [texto, anexos.map(a => `[[arquivo:${a.id}]]`).join('\n')].filter(Boolean).join('\n\n');
@@ -1528,8 +1622,9 @@ export async function hermesRoute(req, env, url) {
     if (TERMINAIS.has(st)) {
       await env.DB.prepare('UPDATE hermes_runs SET status = ?, fim = ? WHERE run_id = ? AND fim IS NULL').bind(st, Date.now(), e.run_id).run();
       await guardarUso(env, e.run_id, s);
-      const mod = await env.DB.prepare('SELECT modelo FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
-      custo = custoUSD((mod && mod.modelo) || MODELO_PADRAO, s.usage);
+      const mod = await env.DB.prepare('SELECT modelo, uso FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
+      let guardado = null; try { guardado = JSON.parse(mod?.uso || 'null'); } catch { }
+      custo = custoUSD((mod && mod.modelo) || MODELO_PADRAO, guardado?.preco ? guardado : s.usage);
     }
     const pedidos = Array.isArray(s.pending_controls)
       ? s.pending_controls.filter(x => x?.kind === 'approval' && promptIdValido(x.prompt_id)).map(x => x.prompt_id)
@@ -1575,6 +1670,7 @@ export async function hermesRoute(req, env, url) {
     if (!ehRami(e.run_id)) throw new HttpError(400, 'bad_request', 'Essa resposta já é do Hermes.');
     const row = await env.DB.prepare('SELECT texto FROM hermes_runs WHERE run_id = ?').bind(e.run_id).first();
     if (String(row?.texto || '').startsWith(MARCA_APP)) throw new HttpError(400, 'bad_request', 'Aviso não se repassa.');
+    await podeComecar(env);
     // duas telas podem pedir ao mesmo tempo: só a primeira repassa
     const vez = await env.DB.prepare("UPDATE hermes_runs SET status = 'cancelled', fim = ? WHERE run_id = ? AND (fim IS NULL OR status IN ('failed', 'expired')) AND status <> 'cancelled'").bind(Date.now(), e.run_id).run();
     if (!vez.meta.changes) throw new HttpError(409, 'ja_respondida', 'Essa mensagem já foi respondida ou repassada.');
@@ -1649,6 +1745,7 @@ export async function hermesRoute(req, env, url) {
       throw new HttpError(409, 'approval_in_progress', 'Já existe uma decisão em andamento para esta execução. Aguarde um instante e atualize a conversa.');
     }
 
+    let ajuste = null; // o cartão é de um pedido de ajuste da Rami (src/controle/nucleo.js)
     try {
       // O Hermes atual (session authority) só aceita {request_id, execution_generation, choice}, com o
       // request_id = prompt_id do pedido pendente na execução. Busca os dois na própria execução.
@@ -1678,6 +1775,7 @@ export async function hermesRoute(req, env, url) {
           throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
         }
         body = { request_id: alvo.prompt_id, execution_generation: ger, choice: b.escolha };
+        ajuste = await antesDoCartao(env, alvo, e.conv_id, b.escolha); // antes de avisar o Hermes: o comando dela roda no mesmo instante
       } else if (pedido) body.request_id = pedido;
       const vigente = await env.DB.prepare(
         'SELECT fim, escolha_claim, escolha_ate FROM hermes_runs WHERE run_id = ? AND conv_id = ?'
@@ -1687,6 +1785,7 @@ export async function hermesRoute(req, env, url) {
         throw new HttpError(409, 'approval_in_progress', 'A decisão expirou ou foi substituída por outra em andamento. Atualize a conversa.');
       }
       const ra = await hfetch(env, '/v1/runs/' + e.run_id + '/approval', { method: 'POST', body: JSON.stringify(body) });
+      if (!ra.ok) await ajuste?.voltar();
       if (ra.status === 404 || ra.status === 409) throw new HttpError(409, 'approval_not_pending', 'Esse pedido já expirou ou já foi respondido.');
       if (!ra.ok) {
         const det = await ra.json().catch(() => ({}));

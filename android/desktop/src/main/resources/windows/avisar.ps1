@@ -3,18 +3,18 @@ $ErrorActionPreference = 'Stop'
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 [void][Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]
 [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
-$quem = 'app.minhavida.pc'
+$quem = $env:MV_ESQUEMA # app.minhavida.pc, ou .novo no app novo
 if ($env:MV_ACAO -eq 'limpar') { [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($quem); exit 0 }
 if ($env:MV_ACAO -eq 'tirar') { [Windows.UI.Notifications.ToastNotificationManager]::History.Remove($env:MV_MARCA, 'mv', $quem); exit 0 }
 # nome e icone do aviso, e o endereco que os botoes abrem: tudo so deste usuario
 $k = 'HKCU:\Software\Classes\AppUserModelId\' + $quem
 if (-not (Test-Path -LiteralPath $k)) { [void](New-Item -Path $k -Force) }
-Set-ItemProperty -LiteralPath $k -Name DisplayName -Value 'Minha Vida'
+Set-ItemProperty -LiteralPath $k -Name DisplayName -Value $env:MV_NOME
 Set-ItemProperty -LiteralPath $k -Name IconUri -Value $env:MV_ICONE
 if ($env:MV_PROGRAMA) {
   $e = 'HKCU:\Software\Classes\' + $env:MV_ESQUEMA
   if (-not (Test-Path -LiteralPath ($e + '\shell\open\command'))) { [void](New-Item -Path ($e + '\shell\open\command') -Force) }
-  Set-ItemProperty -LiteralPath $e -Name '(default)' -Value 'URL:Minha Vida'
+  Set-ItemProperty -LiteralPath $e -Name '(default)' -Value ('URL:' + $env:MV_NOME)
   Set-ItemProperty -LiteralPath $e -Name 'URL Protocol' -Value ''
   Set-ItemProperty -LiteralPath ($e + '\shell\open\command') -Name '(default)' -Value ([char]34 + $env:MV_PROGRAMA + [char]34 + ' ' + $env:MV_ANTES + ' ' + [char]34 + '%1' + [char]34)
 }

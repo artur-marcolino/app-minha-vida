@@ -5,20 +5,35 @@
 #   ferramentas/enviar.sh revisar      só a revisão do que iria para o GitHub
 #   ferramentas/enviar.sh ver [n]      as últimas rodadas deste ramo
 #   ferramentas/enviar.sh esperar [commit]   espera as rodadas do Windows do commit (padrão: o atual), diz o passo que falhou e anota os tempos
-# O ramo vai como rapido/<ramo> ou completo/<ramo>. O repositório é público: antes de sair, mostra o que vai e barra segredo e arte proibida.
+# O repositório é público, e o histórico de "nativo" tem dado pessoal do dono desde o app novo: o ramo NUNCA vai. Vai uma foto dos arquivos deste commit, sem histórico, como rapido/<ramo> ou completo/<ramo>:
+# docs/ é a que já era pública, saem os arquivos de FORA e os nomes de ANONIMO são trocados. Antes de sair, a foto é varrida: segredo, arte proibida ou dado pessoal barra o envio (saída 4).
 set -uo pipefail
 AQUI="$(cd "$(dirname "$0")/.." && pwd)"; cd "$AQUI" || exit 1
 RAMO=$(git rev-parse --abbrev-ref HEAD); COMMIT=$(git rev-parse HEAD); MEDIDAS="$HOME/Android/filas/medidas.jsonl"; REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##;s#\.git$##')
-revisar() { # o que ainda não está no GitHub
-  python3 -I - <<'PY'
+FORA=(tools/prova/web.mjs tools/prova/web-mais.mjs tools/prova/semente.mjs tools/prova/ensaio-publicar.mjs 'tools/prova/*.sh' 'tools/prova/*.kt' tools/prova/mudou-170.json 'tools/prova/google-[cd]*.mjs' servidor/rami/SKILL-novo.md servidor/rami/instalar.sh servidor/rami/base.sha256 ferramentas/ensaio 'ferramentas/roteiros/*.py' 'ferramentas/roteiros/*.sh'
+  servidor/pagoporuso ferramentas/pagoporuso-falsa.mjs ferramentas/controle/prova-pagoporuso.mjs tools/test/pagoporuso.test.mjs)
+# Serviço que não precisa ser público (o motivo está em docs/nativo/ESTADO.md): os arquivos só dele ficam em FORA; no resto o nome vira outro, igual em todo lugar, e o código roda do mesmo jeito. No Windows ele nunca é chamado.
+SERVICO='pagoporuso|Extra'; ANONIMO='s/api\.pagoporuso\.com/pago.invalid/g; s/PAGOPORUSO/PAGOPORUSO/g; s/PagoPorUso/PagoPorUso/g; s/pagoporuso/pagoporuso/g; s/Extra/Extra/gI'
+fotografar() { # rapido|completo -> escreve o commit da foto. O pai é o último envio deste ramo, ou o da madrugada
+  git rev-parse -q --verify "refs/enviado/$COMMIT" && return # este commit já foi: a mesma foto, e o GitHub não roda de novo
+  local pai i t; pai=$(git rev-parse -q --verify "refs/remotes/origin/$1/$RAMO" || git rev-parse -q --verify refs/remotes/origin/completo/madrugada || git rev-parse origin/nativo) || return 1
+  i=$(mktemp -u); export GIT_INDEX_FILE="$i"; git read-tree "$COMMIT" && git rm -rq --cached --ignore-unmatch -- docs "${FORA[@]}" && { anonimizar || { rm -f "$i"; return 4; }; } && git read-tree --prefix=docs/ "$pai:docs" && t=$(git write-tree); unset GIT_INDEX_FILE; rm -f "$i"; [ -n "${t:-}" ] || return 1
+  git commit-tree "$t" -p "$pai" -m "Prova no Windows: $1/$RAMO" -m 'Co-authored-by: Rami <372470536+rami-dan10@users.noreply.github.com>'
+}
+anonimizar() { # no índice da foto. Sobrou o nome em algum lugar, no texto ou no caminho? A foto não sai
+  local f h; while IFS= read -r f; do
+    h=$(git cat-file blob ":$f" | sed "$ANONIMO" | git hash-object -w --stdin) && git update-index --cacheinfo "$(git ls-files -s -- "$f" | cut -c1-6),$h,$f" || return 1; done < <(git -c core.quotePath=false grep --cached -lIiE "$SERVICO")
+  f=$({ git grep --cached -liE "$SERVICO"; git ls-files | grep -iE "$SERVICO"; } | sort -u | paste -sd' '); [ -z "$f" ] || { echo "NÃO ENVIEI. Nome que não é público, numa grafia ou num arquivo que ANONIMO e FORA não conhecem: $f" >&2; return 1; }
+}
+revisar() { # <commit da foto>: o que ainda não está no GitHub
+  python3 -I - "$1" <<'PY' && pessoais "$1"
 import os, re, subprocess, sys
 g = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True, errors='replace').stdout
-novos = g('rev-list', 'HEAD', '--not', '--remotes').split(); print(g('log', '--oneline', '--stat=120', 'HEAD', '--not', '--remotes')[-6000:] or 'nada novo para o GitHub: só o nome do ramo')
-if not novos: sys.exit(0)
+F = sys.argv[1]; print(g('log', '--oneline', '--stat=120', F, '--not', '--remotes')[-6000:])
 ruim = []
-for f in set(g('log', '--name-only', '--format=', 'HEAD', '--not', '--remotes').split('\n')):
+for f in set(g('log', '--name-only', '--format=', F, '--not', '--remotes').split('\n')):
     if re.search(r'estela-arte|eldreda|\.env$|\.jks$|\.keystore$|assinatura\.|dev\.vars|\.pem$|\.p12$|\.sqlite', f, re.I): ruim.append('arquivo ' + f)
-d = '\n'.join(l for l in g('log', '-p', '--format=%B', 'HEAD', '--not', '--remotes').splitlines() if not l.startswith('-'))
+d = '\n'.join(l for l in g('log', '-p', '--format=%B', F, '--not', '--remotes').splitlines() if not l.startswith('-'))
 for nome, e in {'chave privada': r'-----BEGIN [A-Z ]*PRIVATE KEY', 'token do GitHub': r'\bgh[opsu]_[A-Za-z0-9]{30,}|github_pat_\w{30,}', 'chave da Anthropic ou OpenAI': r'\bsk-[A-Za-z0-9_-]{24,}', 'chave do Google': r'\bAIza[\w-]{35}|\bGOCSPX-[\w-]{20,}', 'chave da AWS': r'\bAKIA[0-9A-Z]{16}'}.items():
     if re.search(e, d): ruim.append(nome)
 # os valores de verdade que ficam neste computador: compara, e diz só o nome
@@ -31,6 +46,13 @@ for arq in ('.dev.vars', '~/.hermes/.env', '~/servidor/minha-vida/ambiente.env',
 if ruim: sys.exit('NÃO ENVIEI. Achei no que ia para o GitHub: ' + '; '.join(sorted(set(ruim))))
 print('nenhum segredo nem arte proibida no que vai')
 PY
+}
+pessoais() { # compara com o banco do app, as memórias e os perfis; o detalhe fica só no notebook
+  local v="$HOME/.hermes/skills/software-development/minha-vida-hermes/scripts/varre_pessoais.py" r="$HOME/Android/filas/envio-pessoais.txt" l
+  python3 -I "$v" "$AQUI" "$1" >"$r" 2>&1 || { echo "NÃO ENVIEI: a varredura de dados pessoais não rodou (veja $r)"; return 3; }
+  l=$(grep -E '^NOVO |\| NOVO \||^(mensagem dele|~/|recado|doc )' "$r" | grep -vE '^[^|]+\| [0-9.,]+ \| público \|') # valor de "doc" que já era público não é achado
+  [ -z "$l" ] || { echo "NÃO ENVIEI. Dado pessoal no que ia para o GitHub: $(grep -c . <<<"$l") achado(s), em $r"; return 1; }
+  echo 'nenhum dado pessoal novo no que vai'
 }
 passou() { python3 -I - "$MEDIDAS" "${COMMIT:0:10}" <<'PY'
 import json, sys
@@ -45,13 +67,13 @@ rapido|completo)
   [ -z "$(git status --porcelain)" ] || { echo 'há mudanças fora do commit'; exit 1; }
   case "$RAMO" in HEAD|main|nativo|hermes) echo "não envio daqui: ramo $RAMO"; exit 1 ;; esac
   passou || { echo "rode ferramentas/bancada.sh rapido neste commit antes de enviar"; exit 1; }
-  revisar || exit 1
-  git update-ref "refs/heads/$1/$RAMO" "$COMMIT" && enviar-github "$AQUI" "$1/$RAMO" ;;
-revisar) revisar ;;
-ver) gh run list -R "$REPO" -L "${2:-10}" --json databaseId,workflowName,headBranch,headSha,status,conclusion,createdAt -q ".[]|select(.headBranch|endswith(\"$RAMO\"))|[.databaseId,.workflowName,.headBranch,.headSha[0:7],.status,.conclusion,.createdAt]|@tsv" ;;
-esperar) python3 -I - "$REPO" "$(git rev-parse "${2:-HEAD}")" "$MEDIDAS" "$AQUI" "$RAMO" "${MV_NOTA:-}" <<'PY'
+  F=$(fotografar "$1") || { [ $? = 4 ] && exit 4; echo 'a foto do código não saiu'; exit 1; }; revisar "$F" || { [ $? = 3 ] && exit 1; exit 4; }
+  git update-ref "refs/heads/$1/$RAMO" "$F" && git update-ref "refs/enviado/$COMMIT" "$F" && enviar-github "$AQUI" "$1/$RAMO" ;;
+revisar) F=$(fotografar completo) && revisar "$F" ;;
+ver) gh run list -R "$REPO" -L "${2:-10}" --json databaseId,workflowName,headBranch,headSha,status,conclusion,createdAt -q ".[]|select(.headBranch|endswith(\"/$RAMO\"))|[.databaseId,.workflowName,.headBranch,.headSha[0:7],.status,.conclusion,.createdAt]|@tsv" ;;
+esperar) C=$(git rev-parse "${2:-HEAD}"); python3 -I - "$REPO" "$(git rev-parse -q --verify "refs/enviado/$C" || echo "$C")" "$MEDIDAS" "$AQUI" "$RAMO" "${MV_NOTA:-}" "$C" <<'PY'
 import datetime, json, subprocess, sys, time
-repo, sha, arq, pasta, ramo, nota = sys.argv[1:]; comeco = time.time(); T = lambda s: datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+repo, sha, arq, pasta, ramo, nota, daqui = sys.argv[1:]; comeco = time.time(); T = lambda s: datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
 def api(p):
     for _ in range(5):
         r = subprocess.run(['gh', 'api', f'repos/{repo}/{p}'], capture_output=True, text=True)
@@ -71,7 +93,7 @@ for r in l:
     print(f"{r['name']} {r['id']}: {r['conclusion']}, {(b - a).total_seconds() / 60:.1f} min" + ''.join('\n   falhou em ' + m for m in mal)); print(f"   https://github.com/{repo}/actions/runs/{r['id']}")
     if not ok: print(f"   ver: gh run view {r['id']} -R {repo} --log-failed | grep -E 'FALHA|FAILED|e: |Error' | cut -c1-240")
     h = lambda t: t.astimezone().isoformat(timespec='seconds')
-    if r['id'] not in velhas: open(arq, 'a').write(json.dumps(dict(modo=r['name'], estacao='; '.join(mal) or 'Windows', inicio=h(a), fim=h(b), s=round((b - a).total_seconds(), 1), fila=0, resultado='passou' if ok else r['conclusion'], saida=int(not ok), commit=sha[:10], sujo=False, ramo=ramo, pasta=pasta, nota=nota, rodada=r['id']), ensure_ascii=False) + '\n')
+    if r['id'] not in velhas: open(arq, 'a').write(json.dumps(dict(modo=r['name'], estacao='; '.join(mal) or 'Windows', inicio=h(a), fim=h(b), s=round((b - a).total_seconds(), 1), fila=0, resultado='passou' if ok else r['conclusion'], saida=int(not ok), commit=daqui[:10], sujo=False, ramo=ramo, pasta=pasta, nota=nota, rodada=r['id']), ensure_ascii=False) + '\n')
 print(f'esperei {time.time() - comeco:.0f} s'); sys.exit(1 if ruim else 0)
 PY
 ;;

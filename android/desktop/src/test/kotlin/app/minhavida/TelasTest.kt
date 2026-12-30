@@ -22,10 +22,10 @@ class TelasTest {
         val ruins = CenaTelas.TODAS.filter { it.area != Area.ZZZ }.mapNotNull { r -> runCatching { foto(app, r) }.exceptionOrNull()?.let { "${CenaTelas.nome(r)}: ${it.message}" } }
         kotlin.test.assertEquals(emptyList(), ruins)
     }
-    private fun foto(app: App, r: Rota) = runDesktopComposeUiTest(1274, 900) {
+    private fun foto(app: App, r: Rota) = runDesktopComposeUiTest(1274, 900) { naoPintar()
         mainClock.autoAdvance = false
         setContent { CompositionLocalProvider(LocalContext provides app) { CenaTelas.Computador(r) } }
         repeat(25) { mainClock.advanceTimeByFrame(); Thread.sleep(12) }
-        onAllNodes(isRoot()).onLast().captureRoboImage("src/test/fotos/pc-${CenaTelas.nome(r)}.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f)))
+        pintando { onAllNodes(isRoot()).onLast().captureRoboImage("src/test/fotos/pc-${CenaTelas.nome(r)}.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) }
     }
 }

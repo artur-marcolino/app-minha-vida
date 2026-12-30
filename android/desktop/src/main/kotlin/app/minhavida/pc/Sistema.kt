@@ -11,8 +11,8 @@ object Sistema {
      * Pasta dos dados ou do cache deste usuário. No Windows, %LOCALAPPDATA%\Minha Vida Dados (o programa em si fica ao lado, em ...\Minha Vida,
      * e desinstalar não apaga os dados). No Linux, as pastas XDG de sempre. MV_PASTA põe tudo noutro lugar, para os testes.
      */
-    fun pasta(cache: Boolean, teste: Boolean, windows: Boolean = WINDOWS, casa: String = System.getProperty("user.home"), env: (String) -> String? = System::getenv): File {
-        val padrao = if (cache) ".cache" else ".local/share"; val fim = if (teste) "-teste" else ""
+    fun pasta(cache: Boolean, teste: Boolean, windows: Boolean = WINDOWS, casa: String = System.getProperty("user.home"), env: (String) -> String? = System::getenv, novo: Boolean = false): File {
+        val padrao = if (cache) ".cache" else ".local/share"; val fim = (if (novo) "-novo" else "") + if (teste) "-teste" else ""
         env("MV_PASTA")?.takeIf { it.isNotEmpty() }?.let { return File(it, padrao) }
         if (windows) return File(File(env("LOCALAPPDATA")?.takeIf { it.isNotEmpty() } ?: "$casa/AppData/Local", "Minha Vida Dados$fim"), if (cache) "cache" else "dados")
         return File(env(if (cache) "XDG_CACHE_HOME" else "XDG_DATA_HOME")?.takeIf { it.startsWith("/") } ?: "$casa/$padrao", "minha-vida$fim")

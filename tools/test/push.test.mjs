@@ -32,6 +32,7 @@ const sql18 = readFileSync(new URL('../../migrations/0018_rami_una.sql', import.
 const sql19 = readFileSync(new URL('../../migrations/0019_noticias.sql', import.meta.url), 'utf8');
 
 const sql20 = readFileSync(new URL('../../migrations/0020_avisos.sql', import.meta.url), 'utf8');
+const sql22 = readFileSync(new URL('../../migrations/0022_avisos_app.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -54,6 +55,7 @@ function makeD1() {
   db.exec(sql18);
   db.exec(sql19);
   db.exec(sql20);
+  db.exec(sql22);
   // nos testes a resposta já veio: sem isto o aviso esperaria PRAZO_SAIDA
   db.exec("CREATE TRIGGER saida_padrao AFTER INSERT ON hermes_runs WHEN NEW.saida IS NULL BEGIN UPDATE hermes_runs SET saida = 'Resposta **pronta**.' WHERE run_id = NEW.run_id; END");
 
@@ -485,7 +487,7 @@ test('Dedup, claim atômico sob concorrência, retentativa limitada, remoção 4
   for (const sub of [subOk, subGone]) {
     DB.raw.prepare(
       'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
-    ).run(await sha256Hex(sub.json.endpoint), sess.hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0, t0);
+    ).run(await sha256Hex(sub.json.endpoint), sess.hash, sub.json.endpoint, sub.json.keys.p256dh, sub.json.keys.auth, t0 - 864e5, t0 - 864e5); // antigo: o recém-registrado tem outra regra (5b)
   }
   inserirConversaERun(DB, { convId: 'conv_d1', runId: 'run_dedup0000001', status: 'completed', created: t0, fim: t0 + 100 });
 
@@ -540,7 +542,7 @@ test('Dedup, claim atômico sob concorrência, retentativa limitada, remoção 4
   const sub404 = await gerarInscricao('https://updates.push.services.mozilla.com/wpush/v2/notfound404');
   DB.raw.prepare(
     'INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
-  ).run(await sha256Hex(sub404.json.endpoint), sess.hash, sub404.json.endpoint, sub404.json.keys.p256dh, sub404.json.keys.auth, t0 + 1_100_000, t0 + 1_100_000);
+  ).run(await sha256Hex(sub404.json.endpoint), sess.hash, sub404.json.endpoint, sub404.json.keys.p256dh, sub404.json.keys.auth, t0 + 900_000, t0 + 900_000);
   inserirConversaERun(DB, { convId: 'conv_404', runId: 'run_404a00000001', status: 'completed', created: t0 + 1_100_100, fim: t0 + 1_100_100 });
   inserirConversaERun(DB, { convId: 'conv_404', runId: 'run_404b00000002', status: 'completed', created: t0 + 1_100_200, fim: t0 + 1_100_200 });
   let hits404 = 0;
@@ -572,6 +574,26 @@ test('Dedup, claim atômico sob concorrência, retentativa limitada, remoção 4
   });
   assert.equal(hitsLote, MAX_PUSHES_POR_CRON);
   assert.equal(rLote.enviadas, MAX_PUSHES_POR_CRON);
+});
+
+/* ---------- 5b. O Google às vezes nega o endereço que acabou de criar (visto em 28/12/2026: 410 dez segundos depois do registro) ---------- */
+test('aparelho recém-registrado que o Google nega não sai da lista: a mensagem chega na nova tentativa; o antigo continua saindo', async () => {
+  const DB = makeD1(), vapid = await gerarVapid(), t0 = Date.UTC(2026, 11, 28, 10, 38, 0);
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey }, sess = await criarSessao(DB, 'sess-recem', t0 + 864e5);
+  const por = async (nome, criado) => { const s = await gerarInscricao('https://fcm.googleapis.com/fcm/send/' + nome); DB.raw.prepare('INSERT INTO push_subs (id, session_hash, endpoint, p256dh, auth, expiration_time, created, updated) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)').run(await sha256Hex(s.json.endpoint), sess.hash, s.json.endpoint, s.json.keys.p256dh, s.json.keys.auth, criado, criado); };
+  const lista = () => DB.raw.prepare('SELECT endpoint FROM push_subs ORDER BY endpoint').all().map(x => x.endpoint.split('/').pop());
+  await por('antigo', t0 - 864e5); await por('novo', t0);
+  inserirConversaERun(DB, { convId: 'conv_recem', runId: 'run_recem0000001', status: 'completed', created: t0 + 1000, fim: t0 + 9000 });
+  let nega = true; const foi = [], google = async url => { const n = url.split('/').pop(); foi.push(n); return new Response(null, { status: nega ? 410 : 201 }); };
+  await processarPushPendentes(env, { now: t0 + 10_000, fetch: google });
+  assert.deepEqual([foi.sort(), lista()], [['antigo', 'novo'], ['novo']]);
+  // o Google passa a reconhecer o endereço: a mesma mensagem chega, uma vez só
+  nega = false; foi.length = 0;
+  for (const s of [12, 18, 26, 34, 42]) await processarPushPendentes(env, { now: t0 + s * 1000, fetch: google });
+  assert.deepEqual(foi, ['novo']);
+  // passou o começo e o Google ainda nega: aí o endereço morreu mesmo
+  nega = true; inserirConversaERun(DB, { convId: 'conv_recem', runId: 'run_recem0000002', status: 'completed', created: t0 + 400_000, fim: t0 + 400_000 });
+  await processarPushPendentes(env, { now: t0 + 401_000, fetch: google }); assert.deepEqual(lista(), []);
 });
 
 /* ---------- 6. Cron * * * * *: chama acompanharEstela antes e não interfere nos outros crons ---------- */
@@ -803,4 +825,18 @@ test('avisos para o computador: só depois de "desde", com sessão, e a notícia
   assert.equal((await pedir('')).status, 401);
   const r = await (await pedir('mv_s=' + sess.token)).json();
   assert.deepEqual(r.mensagens, [{ id: 'run_b', conversa: 'conversa1', titulo: 'Papo', texto: 'nova', em: agora - 1000 }]);
+});
+
+test('aviso do próprio app: só vai para quem entende (versão 3), uma vez, e vencido não vai', async () => {
+  const DB = makeD1(), vapid = await gerarVapid(), sess = await criarSessao(DB, 'tok-app');
+  const env = { DB, VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey };
+  const subs = await Promise.all(['novo', 'velho'].map(n => gerarInscricao('https://fcm.googleapis.com/fcm/send/' + n)));
+  await worker.fetch(reqPush('PUT', { token: sess.token, body: { ...subs[0].json, versao: 3 } }), env, {});
+  await worker.fetch(reqPush('PUT', { token: sess.token, body: { ...subs[1].json, versao: 2 } }), env, {});
+  const agora = Date.now(), saidas = [];
+  const fetch = async (u, i) => { saidas.push([u.split('/').pop(), JSON.parse(await decifrarAes128Gcm(i.body, subs.find(s => s.json.endpoint === u)))]); return new Response(null, { status: 201 }); };
+  const por = (id, ate) => DB.raw.prepare("INSERT INTO avisos_app (id, em, titulo, texto, abrir, ate) VALUES (?, ?, 'VR', 'Neste ritmo, acaba.', 'vr', ?)").run(id, agora, ate);
+  por('vr-1', agora + 3600e3); por('vr-0', agora + 500);
+  for (const k of [1000, 9000, 17000]) await processarPushPendentes(env, { now: agora + k, fetch });
+  assert.deepEqual(saidas, [['novo', { aviso: { id: 'vr-1', titulo: 'VR', texto: 'Neste ritmo, acaba.', abrir: 'vr' } }]]);
 });

@@ -181,7 +181,7 @@ private class VozDoAparelho(private val app: App, private val tela: Handler, pri
             // com o aparelho cheio, o serviço da voz às vezes não sobe na primeira
             if (s != TextToSpeech.SUCCESS) { runCatching { t.shutdown() }; if (vez < 3) tela.postDelayed({ if (tts === t) ligar(pronta, vez + 1) }, 1500L * (vez + 1)) else { tts = null; pronta("A voz do Android não respondeu. Toque em Continuar para tentar de novo.") }; return@post }
             if (t.setLanguage(PT) < 0 && t.setLanguage(java.util.Locale.forLanguageTag("pt-PT")) < 0) return@post pronta("Falta a voz em português do Android. Instale em Configurações, Sistema, Idiomas, Conversão de texto em voz.")
-            t.setSpeechRate(1.05f); t.setAudioAttributes(VOZ)
+            t.setSpeechRate(Conversas.de(app).ritmoDaVoz); t.setAudioAttributes(VOZ)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(u: String) { tela.post { u.toIntOrNull()?.let(comecou) } }
                 override fun onDone(u: String) { tela.post { u.toIntOrNull()?.let(acabou) } }

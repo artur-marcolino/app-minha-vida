@@ -1,6 +1,6 @@
 # Avisos do Windows: o texto da Rami, aprovar e recusar pelos botões, outro aparelho, vencido e endereço inventado. As peças vêm de prova-windows.ps1.
 Write-Host '== a mensagem da Rami como aviso'
-Tecla '^2'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
+Tecla '^1'; Tecla '^n'; Start-Sleep 1; Tecla 'lento, por favor'; Tecla '{ENTER}'; Start-Sleep 2; Foto 'rami-respondendo'
 $nota = Start-Process notepad -PassThru; Start-Sleep 3; try { [void][Tela]::SetForegroundWindow($nota.MainWindowHandle) } catch {}
 Confere 'outro programa na frente' ([Tela]::GetForegroundWindow() -ne (Janela).MainWindowHandle)
 Confere 'a resposta da Rami vira aviso do Windows, com o texto dela' ([bool](Espera { (Historico) -match 'Linha 1 de 60' } 60)); Foto 'aviso-mensagem'

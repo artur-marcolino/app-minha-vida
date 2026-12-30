@@ -13,6 +13,7 @@ por "$AQUI/agentes.slice" "$U/agentes.slice"
 for x in $ESCOPOS; do por "$AQUI/caixa-escopo.conf" "$U/$x.scope.d/50-caixa.conf"; done
 for x in $SERVICOS; do por "$AQUI/caixa-servico.conf" "$U/$x.service.d/50-caixa.conf"; done
 por "$AQUI/$P.service" "$U/$P.service"; por "$AQUI/vigia.py" "$HOME/servidor/memoria/vigia.py"
+por "$AQUI/com-trava" "$HOME/servidor/trava/com-trava"      # por onde os agentes abrem navegador e vídeo: espera a vez antes de abrir
 [ -z "$mudou" ] || systemctl --user daemon-reload
 systemctl --user enable -q $P.service
 if [ -n "$mudou" ] || ! systemctl --user -q is-active $P.service; then systemctl --user restart $P.service; fi

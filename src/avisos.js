@@ -64,13 +64,15 @@ export const SQL_PEDIDOS = `
 /** Para o programa de computador: o que chegou depois de `desde` e os pedidos abertos agora. */
 export async function lerAvisos(env, desde = 0, agora = Date.now()) {
   const de = Math.max(Number(desde) || 0, agora - 3600e3);
-  const [m, p] = await Promise.all([
+  const [m, p, a] = await Promise.all([
     env.DB.prepare(`SELECT r.*, c.title FROM (${SQL_MENSAGENS}) r JOIN hermes_conv c ON c.id = r.conv_id WHERE r.fim > ?1 AND (r.saida IS NOT NULL OR r.fim < ?2) ORDER BY r.fim DESC LIMIT 20`).bind(de, agora - PRAZO_SAIDA).all(),
     env.DB.prepare(`SELECT r.*, c.title FROM (${SQL_PEDIDOS}) r JOIN hermes_conv c ON c.id = r.conv_id ORDER BY r.created LIMIT 10`).all(),
+    env.DB.prepare('SELECT id, em, titulo, texto, abrir FROM avisos_app WHERE em > ? AND em <= ? AND ate > ? ORDER BY em LIMIT 20').bind(de, agora, agora).all(),
   ]);
   return {
     agora,
     mensagens: (m.results || []).reverse().map(r => ({ id: r.run_id, conversa: r.conv_id, titulo: tituloDoAviso(r.title), texto: textoDoAviso(r.saida), em: r.fim })),
     pedidos: (p.results || []).map(r => ({ ...pedidoDe(r), conversa: r.conv_id, titulo: tituloDoAviso(r.title) })),
+    avisos: a.results || [], // do próprio app (src/avisos-app.js); o programa antigo ignora
   };
 }

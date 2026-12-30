@@ -2,8 +2,11 @@
    Só o relógio de parede: o que conta tempo (monotônico, processador) continua de verdade. A libfaketime mexe em todos, e as threads do Java giram em falso: 3 min em vez de segundos. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <time.h>
+#include <unistd.h>
 #define PARADO 1798030800L
 static int (*de_verdade)(clockid_t, struct timespec *);
 int clock_gettime(clockid_t c, struct timespec *t) {
@@ -12,3 +15,9 @@ int clock_gettime(clockid_t c, struct timespec *t) {
   return de_verdade(c, t);
 }
 int gettimeofday(struct timeval *t, void *z) { if (t) { t->tv_sec = PARADO; t->tv_usec = 0; } return 0; }
+/* Os testes do computador rodam várias classes ao mesmo tempo, cada uma num processo: antes de o Java nascer, a pasta de dados (MV_PASTA) vira uma só dele. O filho herda a marca e não abre outra. */
+__attribute__((constructor)) static void pasta_so_minha(void) {
+  const char *p = getenv("MV_PASTA"); char d[4096];
+  if (!p || !*p || getenv("MV_PASTA_DE_TODOS")) return;
+  snprintf(d, sizeof d, "%s/%d", p, (int)getpid()); setenv("MV_PASTA_DE_TODOS", p, 1); setenv("MV_PASTA", d, 1);
+}

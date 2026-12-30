@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Bancada única (o notebook não aguenta duas): compila e testa um de cada vez, na ordem de chegada.
+# O app é o novo (android/novo), que está no ar desde a 2.0.0; o de sempre (android/app) só aparece onde protege a volta.
 #   ferramentas/bancada.sh rapido [--de-novo]    enquanto escreve: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), sem emulador; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
+#   ferramentas/bancada.sh um <Classe...>         a volta curta, enquanto escreve: só estas provas (ex.: um MesaTest ChatFotosTest), no módulo em que cada uma mora. Não vale como "passou": antes de juntar, rode o mudanca
+#   ferramentas/bancada.sh prova <roteiro> [pedaços]  a mesma ideia no emulador, enquanto escreve a prova da função: lê o roteiro antes de ligar qualquer coisa, compila se o código mudou e,
+#                                                se a última volta falhou longe do começo, vai primeiro só ao pedaço que falhou. No fim, a volta inteira, uma vez. O mudanca aproveita essa volta se nenhum arquivo mudar depois
 #   ferramentas/bancada.sh mudanca [base]        toda mudança, desde a base (padrão: onde este ramo saiu de nativo): o rapido e a prova da própria função. Tocou em aprovação, login, dados
 #                                                ou atualização? Ele vê sozinho e soma os roteiros gerais dessa área (roteiros/escolher.py). Passou, pode publicar
 #   ferramentas/bancada.sh completo [--do-zero]  tudo: é o que roda sozinho de madrugada (ferramentas/madrugada.sh). Com alguém esperando, não rode
 #                                                estação que já passou com exatamente os mesmos arquivos (código, roteiro e peças) não roda de novo; --do-zero roda tudo
+#                                                o rapido só deixa de rodar na segunda volta da mesma noite, se passou na primeira
 # Peças dos três acima, para quem escreve roteiro:
 #   ferramentas/bancada.sh compilar [tarefas]    núcleo e computador (testes) + APK de teste desta pasta, ou outras tarefas do Gradle (ex.: :desktop:createDistributable); mostra só erros
 #   ferramentas/bancada.sh usar <comando...>     com o emulador só para você: sobe o servidor de teste DESTA pasta na 8790 e roda o comando
@@ -31,13 +36,13 @@ PY
 }
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
 rapido() { # os argumentos extras vão para o Gradle
-  local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:assembleDebug :app:testDebugUnitTest)
-  [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:assembleDebug :app:testDebugUnitTest --rerun); }
+  local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:testDebugUnitTest :novo:assembleDebug :novo:testDebugUnitTest) # os testes de :app são os do que os dois apps dividem (dados e avisos)
+  [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:testDebugUnitTest --rerun :novo:assembleDebug :novo:testDebugUnitTest --rerun); }
   t0=$(agora); exec 9>"$FILAS/compilar"; flock 9; t1=$(agora)
-  cd "$AQUI/android" || return 1; rm -rf app/build/fotos desktop/build/fotos
+  cd "$AQUI/android" || return 1; rm -rf app/build/fotos desktop/build/fotos novo/build/fotos
   saida=$(./gradlew --continue "${tarefas[@]}" "$@" 2>&1 9>&-); r=$?; exec 9>&-; t2=$(agora); cd "$AQUI"
   printf '%s\n' "$saida" | mostrar
-  for f in "$AQUI"/android/{app,desktop}/build/fotos/*_compare.png; do [ -e "$f" ] && echo "foto diferente (referência, diferença, agora): $f"; done
+  for f in "$AQUI"/android/{app,desktop,novo}/build/fotos/*_compare.png; do [ -e "$f" ] && echo "foto diferente (referência, diferença, agora): $f"; done
   # a estação que parou, pelo nome da tarefa do Gradle
   FALHOU=$(printf '%s\n' "$saida" | sed -nE 's/^> Task (:[^ ]+) FAILED.*/\1/p' | sort -u | tr '\n' ' '); FALHOU=${FALHOU% }
   [ $r = 0 ] || FALHOU=${FALHOU:-gradle}
@@ -46,13 +51,28 @@ rapido() { # os argumentos extras vão para o Gradle
 }
 RESUMO=(); RUIM=0; NOTA=''
 veredito() { case "$RUIM $(printf '%s\n' "${RESUMO[@]}")" in 0*) echo passou ;; *FALHOU*) echo FALHOU ;; *) echo CONFERIR ;; esac; }
-# Um roteiro do emulador. Falhou? Os mesmos pedaços, na mesma ordem, rodam mais duas vezes: defeito falha de novo; rede ou Google lento, não.
-# A ordem importa: recusar logo depois de aprovar pode falhar e, sozinho, passar. Passou nas duas, a estação sai como CONFERIR, nunca como passou: daqui não dá para separar tropeço da bancada de defeito que só aparece às vezes. Abra a foto da falha antes de seguir.
+# Um roteiro do emulador. Falhou? Primeiro roda de novo só o pedaço que falhou: a mesma conferência falhou outra vez, é defeito (do app ou da prova) e já se sabe, sem repetir o resto.
+# Passou sozinho? A ordem importa (recusar logo depois de aprovar pode falhar e, sozinho, passar): rodam os pedaços do começo até ele, na mesma ordem. Passou de novo, a estação sai como CONFERIR, nunca como passou:
+# daqui não dá para separar tropeço da bancada de defeito que só aparece às vezes. Abra a foto da falha antes de seguir.
+pedacos_ruins() { # saída de um roteiro -> "ruins<tab>do começo até o último ruim", com os nomes que MV_SO aceita. O cabeçalho de cada pedaço é "== nome", "-- nome 12:34:56" ou "--- nome"
+  awk '/^(==|---?) [^ ]/ { p = $0; sub(/^[=-]+ /, "", p); sub(/ [0-9:]+$/, "", p); gsub(/ /, "_", p); todos = todos (todos ? "," : "") p; next } /^REPETIR/ { exit }
+    /^FALHA |^Traceback / { if (!p) fora = 1; else if (!(p in r)) { r[p] = 1; ruins = ruins (ruins ? "," : "") p }; ate = todos } END { if (ruins && !fora) printf "%s\t%s\n", ruins, ate }' "$1"; }
+com_hora() { : >"$1"; : >"$1.t"; local l; while IFS= read -r l; do printf '%s\n' "$l"; printf '%s\n' "$l" >>"$1"; printf '%s\t%s\n' "$EPOCHSECONDS" "$l" >>"$1.t"; done; } # como o tee, e com a hora de cada linha ao lado
+por_ele() { # saída com hora, pedaços ruins -> "sim" se vale começar por eles na próxima vez: juntos levam menos da metade do tempo até o fim do primeiro. Cerca de metade das voltas ainda falha; quando passa, o pedaço à parte foi tempo a mais
+  awk -F'\t' -v r=",$2," 'function fecha() { if (p != "") { u += $1 - t; if (index(r, "," p ",")) { e += $1 - t; if (!ate) ate = u } } } $2 ~ /^(==|---?) [^ ]/ || $2 ~ /^REPETIR/ { fecha(); p = $2; if (p ~ /^REPETIR/) p = ""; else { sub(/^[=-]+ /, "", p); sub(/ [0-9:]+$/, "", p); gsub(/ /, "_", p) }; t = $1 } END { print (ate && 2 * e < ate) ? "sim" : "nao" }' "$1"; }
+mesmas() { # a segunda saída repete alguma falha da primeira? Números mudam de uma vez para outra e não contam
+  local -x LC_ALL=C; comm -12 <(sed -n 's/^FALHA *//p' "$1" | sed 's/  \[.*//; s/[0-9][0-9]*/N/g' | sort -u) <(sed -n 's/^FALHA *//p' "$2" | sed 's/  \[.*//; s/[0-9][0-9]*/N/g' | sort -u) | grep . >/dev/null; } # LC_ALL=C: com acentos, sort e comm discordam da ordem
+lido() { python3 -I "$AQUI/ferramentas/roteiros/conferir.py" "$1" || { echo "roteiro com erro de escrita: nada foi ligado ($(basename "$1"))"; return 1; }; }
 roteiro() { # caminho, pedaços (vazio = todos)
+  lido "$1" || { NOTA='erro de escrita no roteiro'; return 1; }
   [ -n "${MV_ANDROID:-}" ] || folga
-  local r="$1" so="${2:-}" s _; NOTA=''; s=$(mktemp); MV_SO="$so" "$0" usar python3 "$r" | tee "$s"; [ "${PIPESTATUS[0]}" = 0 ] && { rm -f "$s"; return 0; }
-  NOTA=$(sed -n 's/^FALHA //p' "$s" | cut -c1-90 | paste -sd'|'); grep -q '^REPETIR' "$s" || { rm -f "$s"; return 1; }; rm -f "$s" # caiu sem dizer onde, ou houve queda do app
-  for _ in 1 2; do echo '== de novo, na mesma ordem'; MV_SO="$so" "$0" usar python3 "$r" || return 1; done
+  local r="$1" so="${2:-}" s s2 _ ruins ate; NOTA=''; s=$(mktemp); MV_SO="$so" "$0" usar python3 "$r" | tee "$s"; [ "${PIPESTATUS[0]}" = 0 ] && { rm -f "$s"; return 0; }
+  NOTA=$(sed -n 's/^FALHA //p' "$s" | cut -c1-90 | paste -sd'|'); grep -q '^REPETIR' "$s" || { rm -f "$s"; return 1; } # caiu sem dizer onde, ou houve queda do app
+  if sed '1,/^REPETIR/d' "$s" | grep '^FALHA' >/dev/null; then rm -f "$s"; return 1; fi # falhou e ainda caiu: queda já é defeito
+  IFS=$'\t' read -r ruins ate <<<"$(pedacos_ruins "$s")"
+  if [ -z "$ruins" ]; then rm -f "$s"; for _ in 1 2; do echo '== de novo, na mesma ordem'; MV_SO="$so" "$0" usar python3 "$r" || return 1; done; NOTA="falhou 1 vez em 3: $NOTA"; return 3; fi
+  s2=$(mktemp); echo "== de novo, só o que falhou: $ruins"; MV_SO="$ruins" "$0" usar python3 "$r" | tee "$s2"; [ "${PIPESTATUS[0]}" = 0 ] || ! mesmas "$s" "$s2" || { rm -f "$s" "$s2"; return 1; }
+  rm -f "$s" "$s2"; echo "== de novo, na mesma ordem, até ele: $ate"; MV_SO="$ate" "$0" usar python3 "$r" || return 1
   NOTA="falhou 1 vez em 3: $NOTA"; return 3
 }
 MODO=completo
@@ -64,12 +84,21 @@ servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error &
 # O que uma estação usa, em um número só: mudou qualquer byte, ela roda de novo. Caminhos demais só custam tempo; de menos, escondem defeito: na dúvida, ponha.
 CODIGO=(android ':!android/*/src/test' ':!android/fotos' public/zzz servidor src package-lock.json ferramentas/servidor-teste.mjs ferramentas/hermes-falso.mjs ferramentas/bancada.sh)
 # O número da versão fica de fora: trocá-lo não muda o que o app faz, e o ensaio de atualização confere o número.
-sem_versao() { sed -E 's/^( *versionCode = )[0-9]+$/\1N/; s/^( *versionName = )"[0-9.]+"$/\1N/; s/^(val (versao|codigo) = .*getOrElse\()"[0-9.]+"/\1N/' "$1"; }
-digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] || continue; case "$f" in android/app/build.gradle.kts|android/desktop/build.gradle.kts) echo "$(sem_versao "$f" | sha256sum) $f" ;; *) sha256sum "$f" ;; esac; done | sha256sum | cut -c1-24); }
+sem_versao() { sed -E 's/^( *versionCode = )[0-9]+$/\1N/; s/^( *versionName = )"[0-9.]+"$/\1N/; s/^( *version(Code|Name) = .*getOrElse\()"[0-9.]+"/\1N/; s/^(val (versao|codigo) = .*getOrElse\()"[0-9.]+"/\1N/' "$1"; }
+digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] || continue; case "$f" in android/app/build.gradle.kts|android/novo/build.gradle.kts|android/desktop/build.gradle.kts) echo "$(sem_versao "$f" | sha256sum) $f" ;; *) sha256sum "$f" ;; esac; done | sha256sum | cut -c1-24); }
 PROVAS="$FILAS/provas.txt"; DO_ZERO=''
+P=(ferramentas/emu.py ferramentas/leitor ferramentas/controle ferramentas/roteiros/comum.py ferramentas/roteiros/novo_comum.py ferramentas/roteiros/financas_cena.py) # as peças que os roteiros usam
+# Todo roteiro novo entra na noite sozinho, menos estes: peças, medidas de velocidade (mudam com o notebook, não com o app) e entregas de um arquivo só, que pedem argumento. novo_voz tem emulador próprio
+FORA="comum conferir novo_comum financas_cena escolher novo_fluidez novo_fluidez_an novo_financas_fluidez novo_entrega novo_no_antigo novo_por_cima"
+# O que não roda de noite num roteiro: fotos (as sem emulador já conferem) e velocidade
+pedacos_da_noite() { case "$1" in novo_inteiro) echo vaivem,tirado,semrede,avisos ;; novo_financas) echo custo,futuro,vr,detalhes,semrede,primeira ;; esac; }
+ja_passou() { # digital, nome, desde (segundos): quando passou com estes mesmos arquivos; calado, não passou
+  awk -v d="$1" -v n="$2" -v t="$3" -F'\t' '$1 == d && $2 == n && $3 >= t { q = strftime("%d/%m ", $3) $4 } END { print q }' "$PROVAS" 2>/dev/null; }
+# O rapido olha tudo, testes e fotos também: vale qualquer arquivo da pasta, com o número da versão, que aparece nas fotos
+digital_de_tudo() { (cd "$AQUI" && git ls-files -co --exclude-standard -z | LC_ALL=C sort -zu | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-24); }
 provar() { # nome, comando, --, o que esta estação usa além do código
   local n="$1" d r cmd=() quando; shift; while [ "$1" != -- ]; do cmd+=("$1"); shift; done; shift; d=$(digital "$@")
-  quando=$(awk -v d="$d" -v n="$n" -F'\t' '$1 == d && $2 == n { q = strftime("%d/%m ", $3) $4 } END { print q }' "$PROVAS" 2>/dev/null)
+  quando=$(ja_passou "$d" "$n" 0)
   if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== $n: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  $n (às $quando, mesmos arquivos)" >>"$PLACAR"; return 0; fi
   estacao "$n" "${cmd[@]}"; r=$?; [ $r = 0 ] && printf '%s\t%s\t%s\t%s\n' "$d" "$n" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; return $r
 }
@@ -86,7 +115,7 @@ sossego() { # recém-ligado, o Android ainda arruma a casa e repete teclas ("PPr
 AVD="minhavida${MV_ANDROID:+-$MV_ANDROID}"
 # Memória: cada processo da Rami tem 4 GB, e o emulador passa disso com o uso (medido: 5 GB em 4 min). Aí fica lento e é morto no meio.
 # "-qemu -m", sempre no fim, dá 3 GB ao Android ("-memory" é ignorado no 17; com 2,5 ele trava; o 12 roda com 2,5, e o ensaio inteiro coube, no limite), e folga() religa entre um roteiro e outro.
-# Sem som: o emulador nunca abre o microfone nem toca na caixa do notebook. MV_ANDROID=voz: um 17 com o português do reconhecedor local, em que o som entra e sai só pela porta de controle do emulador (ferramentas/voz/som.py, roteiro voz.py).
+# Sem som: o emulador nunca abre o microfone nem toca na caixa do notebook. MV_ANDROID=voz: um 17 com o português do reconhecedor local, em que o som entra e sai só pela porta de controle do emulador (ferramentas/voz/som.py, roteiro novo_voz.py).
 PORTA=(); [ "${MV_ANDROID:-}" != voz ] || PORTA=(-grpc 8580 -grpc-use-token)
 EMULADOR=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" "${PORTA[@]}" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -no-metrics -port 5580 -qemu -m "$([ "${MV_ANDROID:-}" = 12 ] && echo 2560 || echo 3072)")
 certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem chama segura a trava
@@ -98,35 +127,77 @@ certo() { # o emulador ligado é o que se quer? Outro no lugar: desliga. Quem ch
 }
 # Aprovar com o celular bloqueado depende do Android: a prova roda também no 11, onde o defeito apareceu (o ensaio de atualização a faz no 12)
 antigo() { # android [roteiro] [pedaços]. O de voz usa o reconhecedor de verdade do notebook, que não guarda nada
-  [ "$1" != voz ] || export MV_DITADO="${MV_DITADO:-8798}"; MV_ANDROID="$1" roteiro "ferramentas/roteiros/${2:-trancado.py}" "${3:-}"; local r=$?; [ "$1" != voz ] || unset MV_DITADO; return $r; }
+  local r apk="${MV_APK-}"; [ "$1" != voz ] || { export MV_DITADO="${MV_DITADO:-8798}"; unset MV_APK; } # a fala entra por dentro do app de teste, o que o encolhido do completo não deixa
+  MV_ANDROID="$1" roteiro "ferramentas/roteiros/${2:-trancado.py}" "${3:-}"; r=$?; [ "$1" != voz ] || { unset MV_DITADO; [ -z "$apk" ] || export MV_APK="$apk"; }; return $r; }
 desligar_antigo() { local a="$ANDROID_HOME/platform-tools/adb"; case "$("$a" -s emulator-5580 emu avd name 2>/dev/null | head -1 | tr -d '\r')" in minhavida-*) "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4 ;; esac; }
 folga() { local q; q=$(pgrep -o qemu-system) && [ "$(awk '/^Vm(RSS|Swap)/{s += $2} END{print s + 0}' "/proc/$q/status" 2>/dev/null)" -gt 4900000 ] && { echo '      emulador inchado: religando'; emulador_novo; }; return 0; }
+# Às vezes o emulador trava ao ligar: aparece no "adb devices", gasta processador e nunca responde (28/12: 15 min perdidos antes de alguém notar). Toda pergunta a ele tem prazo; não ficou pronto em 150 s (o normal é 20 a 60), desliga e liga de novo.
+pronto() { local x; x=$(timeout 8 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null); MUDO=$?; [ "${x//$'\r'/}" = 1 ]; } # MUDO=124: não respondeu em 8 s
+aberto() { local p; for p in $(pgrep -x qemu-system-x86); do tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -e '-port 5580 ' >/dev/null && { echo "$p"; return; }; done; }
+liga() { # quem chama segura a trava 8
+  local a="$ANDROID_HOME/platform-tools/adb" i gasto t q mudas; for i in 1 2 3; do
+    if [ -z "$(aberto)" ]; then setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- & fi # num "if": com "||", o & deixaria uma cópia deste script viva, segurando a trava e a saída enquanto o emulador estiver ligado
+    # em dez ligadas a frio (20 a 25 s) nenhuma pergunta ficou sem resposta; travado, todas ficam. Três seguidas já bastam para religar; na última tentativa, espera o prazo todo
+    gasto=0; mudas=0; while [ $gasto -lt "${MV_PRAZO_LIGAR:-150}" ]; do t=$SECONDS; pronto && return 0; if [ $MUDO = 124 ]; then mudas=$((mudas + 1)); else mudas=0; fi; [ $mudas -lt 3 ] || [ $i = 3 ] || break; sleep 2; t=$((SECONDS - t)); gasto=$((gasto + (t > 12 ? 12 : t))); done # uma volta leva no máximo uns 10 s: mais que isso é tempo congelado na fila do programa pesado, com o emulador junto, e não conta
+    echo "      o emulador travou ao ligar ($i de 3): desligo e ligo de novo"; q=$(aberto); timeout 10 "$a" -s emulator-5580 emu kill >/dev/null 2>&1; sleep 4; [ -z "$q" ] || kill -9 "$q" 2>/dev/null; sleep 2
+  done; echo 'o emulador não ligou em 3 tentativas: nada foi testado'; return 1
+}
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
+um) # classe de teste, ou classe.pedaço. Resto que começa com "-" vai para o Gradle (ex.: -Pmv.fotos=gravar)
+  shift; tarefas=(); extras=(); T0=$(agora)
+  for c in "$@"; do case "$c" in -*) extras+=("$c"); continue ;; esac
+    f=$(find "$AQUI"/android/*/src/test -name "${c%%.*}.kt" | head -1); [ -n "$f" ] || { echo "não achei a prova ${c%%.*} em android/*/src/test"; exit 2; }
+    m=${f#"$AQUI/android/"}; m=${m%%/*}; case "$m" in app|novo) t=":$m:testDebugUnitTest" ;; *) t=":$m:test" ;; esac
+    case " ${tarefas[*]} " in *" $t "*) ;; *) tarefas+=("$t") ;; esac; tarefas+=(--tests "$(sed -nE 's/^package ([A-Za-z0-9_.]+).*/\1/p' "$f" | head -1).$c"); done # o nome inteiro: com "*Classe" o Gradle abre um processo para cada classe do módulo só para ver que não é ela (34 s viraram 4)
+  [ ${#tarefas[@]} -gt 0 ] || { echo 'diga a prova: bancada.sh um MesaTest'; exit 2; }
+  exec 9>"$FILAS/compilar"; flock 9; cd "$AQUI/android" || exit 1; saida=$(./gradlew "${tarefas[@]}" "${extras[@]}" 2>&1 9>&-); r=$?; exec 9>&-
+  printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|AssertionError|Exception:|não aconteceu|BUILD|went wrong|No tests found' | sed "s#file://$AQUI/android/##" | cut -c1-420 | head -40
+  for f in "$AQUI"/android/{app,desktop,novo}/build/fotos/*_compare.png; do [ -e "$f" ] && [ "$(stat -c %Y "$f")" -ge "${T0%.*}" ] && echo "foto diferente (referência, diferença, agora): $f"; done
+  echo "um: $([ $r = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s"; exit $r ;;
+prova)
+  cd "$AQUI" || exit 1; T0=$(agora); r="ferramentas/roteiros/$(basename "${2:-}" .py).py"; [ -f "$r" ] || { echo "não achei $r"; exit 2; }; n=$(basename "$r" .py); lido "$r" || exit 2
+  G="$FILAS/prova/$(git rev-parse --abbrev-ref HEAD | tr / -)"; mkdir -p "$G"; G="$G/$n${MV_ANDROID:+-$MV_ANDROID}"; s=$(mktemp); trap 'rm -f "$s" "$s.t"' EXIT
+  apk=android/novo/build/outputs/apk/debug/novo-debug.apk
+  if [ -z "${MV_APK:-}" ] && { [ ! -f "$apk" ] || [ -n "$(find android/novo/src/main android/novo/src/comum android/app/src/main android/nucleo/src/main android/*.kts android/novo/*.kts android/nucleo/*.kts android/gradle -newer "$apk" -type f -print -quit)" ]; }; then "$0" compilar :novo:assembleDebug || exit 1; fi
+  volta() { MV_SO="$1" MV_DESISTIR="$2" "$0" usar python3 "$r" 2>&1 | com_hora "$s"; return "${PIPESTATUS[0]}"; } # pedaços (vazio = todos), quantos podem falhar antes de parar
+  acaba() { local ruins; if [ "$1" = 0 ]; then rm -f "$G"; else IFS=$'\t' read -r ruins _ <<<"$(pedacos_ruins "$s")"; if [ -n "$ruins" ]; then printf '%s\t%s\n' "$ruins" "$(por_ele "$s.t" "$ruins")" >"$G"; elif [ -z "$2" ]; then rm -f "$G"; fi; fi
+    echo "prova: $3, $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s$([ -s "$G" ] && echo ". Falhou em: $(cut -f1 "$G"). Conserte e rode o mesmo comando")"; exit "$1"; }
+  if [ -n "${3:-}" ]; then volta "$3" '' && { echo "prova: $3 passou, $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s (só isso; falta a volta inteira)"; exit 0; }; acaba 1 "$3" 'FALHOU'; fi
+  so=''; ele=''; [ ! -s "$G" ] || IFS=$'\t' read -r so ele <"$G"
+  if [ "$ele" = sim ]; then echo "== primeiro, só o que falhou da última vez: $so"; volta "$so" 1 || acaba 1 "$so" 'FALHOU ainda'; echo '== agora a volta inteira'; fi
+  d=$(digital "${P[@]}" "$r"); volta '' 2 || acaba 1 '' 'FALHOU'
+  if [ -z "${MV_APK:-}${MV_ANDROID:-}" ] && [ "$d" = "$(digital "${P[@]}" "$r")" ]; then printf '%s\tprova: %s\t%s\t%s\n' "$d" "$n" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; fi
+  acaba 0 '' 'passou, a volta inteira' ;;
 mudanca)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/mudanca}"; mkdir -p "$MV_FOTOS"; base=$(git rev-parse --verify "${2:-$(git merge-base HEAD nativo 2>/dev/null || echo HEAD)}^{commit}") || exit 1
   git add -N android src servidor ferramentas; l=$(python3 -I ferramentas/roteiros/escolher.py "$base") || exit 1
   MODO=mudanca; echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi
   [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   if [ -n "$l" ]; then unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo; fi # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
-  while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" "${r%@*}" "$([ "$p" = '*' ] || echo "$p")" </dev/null; desligar_antigo ;; *) estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
-  if git diff --name-only "$base" | grep -E '^android/(app|nucleo|desktop)/(src/main|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
+  while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" "${r%@*}" "$([ "$p" = '*' ] || echo "$p")" </dev/null; desligar_antigo ;; *) quando=$(ja_passou "$(digital "${P[@]}" "ferramentas/roteiros/$r")" "prova: ${r%.py}" 0); if [ -n "$quando" ]; then echo "== emulador: ${r%.py}: já passou inteiro às $quando, com estes mesmos arquivos"; RESUMO+=("passou      0 s  emulador: ${r%.py} (inteiro às $quando, mesmos arquivos)"); continue; fi
+    estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
+  if git diff --name-only "$base" | grep -E '^android/(app|novo|nucleo|desktop)/(src/(main|comum)|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
   [ "${2:-}" = --do-zero ] && DO_ZERO=1; MODO=completo; PLACAR=$(mktemp); export PLACAR
-  echo '== rapido'; if rapido --de-novo; then echo 'passou          rapido' >>"$PLACAR"; else echo "FALHOU          rapido: $FALHOU" >>"$PLACAR"; fi
+  # o rapido roda inteiro, menos na segunda volta da mesma noite (MV_DESDE, de madrugada.sh: quando a noite começou), se passou na primeira com estes mesmos arquivos
+  d=$(digital_de_tudo); quando=''; [ -z "${MV_DESDE:-}" ] || quando=$(ja_passou "$d" rapido "$MV_DESDE")
+  if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== rapido: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  rapido (às $quando, mesmos arquivos)" >>"$PLACAR"
+  else echo '== rapido'; if rapido --de-novo; then echo 'passou          rapido' >>"$PLACAR"; printf '%s\trapido\t%s\n' "$d" "$(date +%s$'\t'%H:%M)" >>"$PROVAS"; else echo "FALHOU          rapido: $FALHOU" >>"$PLACAR"; fi; fi
   estacao servidor servidor
-  if estacao 'APK encolhido e programa do Linux' "$0" compilar :app:assembleProva :desktop:createDistributable; then
-    export MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk"
-    ( for r in ferramentas/roteiros/*.pc.sh; do provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
+  if estacao 'APK encolhido e programa do Linux' "$0" compilar :novo:assembleProva :app:assembleProva :desktop:createDistributable; then
+    export MV_APK="$AQUI/android/novo/build/outputs/apk/prova/novo-prova.apk"
+    ( for r in ferramentas/roteiros/*.pc.sh; do [ "$r" != ferramentas/roteiros/volta.pc.sh ] || [ -d "$HOME/.local/opt/minha-vida-antes" ] || continue # sem a cópia guardada, não há volta a provar
+        provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
       for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!
     soltar_memoria; emulador_novo
-    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case "$n" in comum|escolher|voz) continue ;; esac; so=''; [ "$n" = trancado ] && so=aprovar_por_fora,sem_pin # o resto, no 17, já está em estados.py
-      provar "emulador: $n" roteiro "$r" "$so" -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py "$r"; done
-    provar 'Android 11: trancado' antigo 11 -- ferramentas/emu.py ferramentas/leitor ferramentas/roteiros/comum.py ferramentas/roteiros/trancado.py; desligar_antigo
-    [ ! -d "$HOME/Android/voz/grpc" ] || { provar 'Android 17, conversa por voz' antigo voz voz.py -- ferramentas/emu.py ferramentas/leitor ferramentas/voz ferramentas/roteiros/comum.py ferramentas/roteiros/voz.py; desligar_antigo; }
+    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case " $FORA essencial novo_voz " in *" $n "*) continue ;; esac; provar "emulador: $n" roteiro "$r" "$(pedacos_da_noite "$n")" -- "${P[@]}" "$r"; done
+    r=ferramentas/roteiros/essencial.py; MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk" provar 'emulador: a volta (o app de sempre)' roteiro "$r" '' -- "${P[@]}" "$r"
+    provar 'Android 11: trancado' antigo 11 -- "${P[@]}" ferramentas/roteiros/trancado.py; desligar_antigo
+    [ ! -d "$HOME/Android/voz/grpc" ] || { provar 'Android 17, conversa por voz' antigo voz novo_voz.py -- "${P[@]}" ferramentas/voz ferramentas/roteiros/novo_voz.py; desligar_antigo; }
     wait $linux; cat "$PLACAR.linux"
   fi
   mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"
@@ -137,7 +208,7 @@ ligar)
   echo $$ >"$FILAS/ligar.pid"; trap 'rm -f "$FILAS/ligar.pid" "$FILAS/religar"' EXIT; while :; do "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1; [ -e "$FILAS/religar" ] || break; rm -f "$FILAS/religar"; done ;;
 compilar)
   exec 9>"$FILAS/compilar"; flock 9
-  shift; [ $# -gt 0 ] || set -- :nucleo:test :desktop:test :app:assembleDebug
+  shift; [ $# -gt 0 ] || set -- :nucleo:test :desktop:test :novo:assembleDebug
   cd "$AQUI/android" || exit 1
   saida=$(./gradlew "$@" 2>&1 9>&-); r=$?
   printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40
@@ -153,9 +224,15 @@ usar)
   done
   ADB="$ANDROID_HOME/platform-tools/adb"; "$ADB" start-server >/dev/null 2>&1 # antes da trava: o servidor do adb fica vivo e a seguraria para sempre
   exec 8>"$FILAS/emulador"; flock 8; certo || exit 3
-  if ! "$ADB" -s emulator-5580 shell true 2>/dev/null; then
-    setsid "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1 8>&- &
-    for _ in $(seq 90); do [ "$("$ADB" -s emulator-5580 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sossego "$ADB"
+  # sobra de uma rodada que morreu no meio: PIN posto, rede desligada, ligação tocando, letra grande. E o certificado de mentira do ensaio, que só sai religando
+  if pronto; then
+    case "$(timeout 20 "$ADB" -s emulator-5580 shell 'grep -q workers.dev /system/etc/hosts && echo CERTIFICADO; locksettings verify 2>&1 | grep -qi successfully || { input keyevent 224; input keyevent 82; sleep .5; input text 1234; input keyevent 66; sleep .5; locksettings clear --old 1234; }; wm dismiss-keyguard; svc wifi enable; svc data enable; cmd statusbar collapse; wm size reset; wm density reset; settings put system font_scale 1.0; cmd uimode night no >/dev/null' 2>/dev/null)" in *CERTIFICADO*) echo '      sobrou o certificado do ensaio: religando'; "$ADB" -s emulator-5580 emu kill >/dev/null 2>&1; for _ in $(seq 30); do [ -n "$(aberto)" ] || break; sleep 1; done; sleep 2 ;; esac
+    for f in $(timeout 8 "$ADB" -s emulator-5580 emu gsm list 2>/dev/null | sed -nE 's/^(inbound from|outbound to) +([0-9]+).*/\2/p'); do "$ADB" -s emulator-5580 emu gsm cancel "$f" >/dev/null 2>&1; done
+  fi
+  if ! pronto; then
+    liga || exit 3; sossego "$ADB"
+    # cada "abrir limpo" registra o app de novo no Google para receber avisos, e limpar os dados não cancela o registro velho: um dia o Google recusa (TOO_MANY_REGISTRATIONS). Desinstalar cancela todos
+    "$ADB" -s emulator-5580 uninstall app.minhavida.teste >/dev/null 2>&1
   fi
   # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
   "$ADB" -s emulator-5580 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1

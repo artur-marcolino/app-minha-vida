@@ -225,7 +225,7 @@ private val TIPOS = mapOf(
     "audio/mpeg" to "MP3", "audio/mp4" to "M4A", "audio/ogg" to "OGG", "audio/wav" to "WAV", "audio/webm" to "Áudio", "video/mp4" to "MP4", "video/webm" to "WebM",
 )
 private val EXTENSAO = Regex("\\.([A-Za-z0-9]{1,8})$")
-fun nomeDoTipo(tipo: String, nome: String): String = TIPOS[tipo.lowercase()] ?: when (tipo.lowercase().substringBefore('/')) { "audio" -> "Áudio"; "video" -> "Vídeo"; "image" -> "Imagem"; "text" -> "Texto"; else -> EXTENSAO.find(nome)?.groupValues?.get(1)?.uppercase() ?: "ArquivoConversa" }
+fun nomeDoTipo(tipo: String, nome: String): String = TIPOS[tipo.lowercase()] ?: when (tipo.lowercase().substringBefore('/')) { "audio" -> "Áudio"; "video" -> "Vídeo"; "image" -> "Imagem"; "text" -> "Texto"; else -> EXTENSAO.find(nome)?.groupValues?.get(1)?.uppercase() ?: "Arquivo" }
 fun tamanho(n: Long): String = if (n < 1024) "$n B" else if (n < 1024 * 1024) "${Math.round(n / 1024.0)} KB" else "%.1f MB".format(java.util.Locale.ROOT, n / 1048576.0).replace('.', ',')
 
 /** CSV e TSV com aspas (RFC 4180); no Brasil o separador costuma ser ";". A primeira linha é o cabeçalho; guarda até `max` linhas. */

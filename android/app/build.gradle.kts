@@ -15,12 +15,15 @@ android {
         applicationId = "app.minhavida"
         minSdk = 29
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.7.0"
+        // -Pmv.codigo e -Pmv.versao: a volta da troca. O Android não aceita versão menor por cima, então este mesmo app sai com número maior que o do novo (docs/nativo/PUBLICAR-NOVO.md)
+        versionCode = providers.gradleProperty("mv.codigo").getOrElse("10").toInt()
+        versionName = providers.gradleProperty("mv.versao").getOrElse("1.7.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         manifestPlaceholders["servidorLocal"] = "false"
         buildConfigField("boolean", "TESTE", "false")
+        buildConfigField("String", "APP", "\"\"") // quem é, para a volta do login e a atualização; o app novo é "novo"
+        buildConfigField("int", "AVISOS", "2") // o que ele sabe mostrar em notificação; 3 = também lembrete, compromisso e VR (só o app novo)
     }
     signingConfigs {
         if (!assinatura.isEmpty) create("dono") {

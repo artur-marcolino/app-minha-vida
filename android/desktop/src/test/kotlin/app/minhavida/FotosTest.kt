@@ -24,12 +24,12 @@ class FotosTest {
         assumeTrue(!Sistema.WINDOWS && System.getenv("CI") == null, "só no notebook")
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
         val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = cena(cs)
-        runDesktopComposeUiTest(1366, 820) {
+        runDesktopComposeUiTest(1366, 820) { naoPintar()
             mainClock.autoAdvance = false
             setContent { CompositionLocalProvider(LocalContext provides app) { Kobo { CascaPc(remember { Navegador(listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:${c.id}"))) }) } } }
             repeat(40) { if (cs.agentes.lista == null) { mainClock.advanceTimeByFrame(); Thread.sleep(50) } }; assertNotNull(cs.agentes.lista, "a coluna dos agentes não chegou: ${cs.agentes.erro}")
             repeat(4) { mainClock.advanceTimeByFrame() }
-            onRoot().captureRoboImage("src/test/fotos/$nome.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f)))
+            pintando { onRoot().captureRoboImage("src/test/fotos/$nome.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) }
         }
     }
     @Test fun `a Rami pede, no computador`() = foto("pc-rami", false)

@@ -1,12 +1,13 @@
 // Servidor do app com dados de demonstração, para testar o app Android no emulador. Nada aqui toca em dados, contas ou no Hermes de verdade.
 // (única saída para a internet: o aviso de POST /teste/avisar, que vai pelo Google ao emulador).
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
-// Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
+// Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N[&menos=instalador]|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { montar } from '../servidor/index.mjs';
+import { criarGoogle } from './google-falso.mjs';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.matchMedia ??= () => ({ matches: false });
@@ -16,35 +17,40 @@ const { addDays, today } = await import('../src/client/app/base.js');
 const porta = Number(process.argv[2] || 8790);
 const pasta = process.argv[3] || mkdtempSync(join(tmpdir(), 'mv-teste-'));
 
-/* ---------- Google Agenda simulado ---------- */
-let googleFora = false, eventos = [], avisosDeVerdade = false; // o aviso só sai para o emulador, e só em /teste/avisar
-const novoGoogle = () => { const t = today(); eventos = [
-  { id: 'gaula', status: 'confirmed', summary: 'Aula de Inferência', location: 'IME, sala 5', start: { dateTime: `${t}T19:00:00-03:00` }, end: { dateTime: `${t}T21:00:00-03:00` }, organizer: { self: true } },
-  { id: 'gferias', status: 'confirmed', summary: 'Viagem', start: { date: addDays(t, 3) }, end: { date: addDays(t, 6) }, organizer: { self: true } },
-  { id: 'greuniao', status: 'confirmed', summary: 'Reunião de planejamento', description: 'Pauta:<br>1. metas', hangoutLink: 'https://meet.google.com/abc', start: { dateTime: `${addDays(t, 1)}T10:00:00-03:00` }, end: { dateTime: `${addDays(t, 1)}T11:00:00-03:00` }, organizer: { self: false }, attendees: [{ self: true }, {}, {}] },
-  { id: 'gsem', status: 'confirmed', summary: 'Orientação semanal com o grupo de estatística aplicada do departamento', description: '<b>Levar</b> notas<br>e café', htmlLink: 'https://calendar.google.com/x', recurringEventId: 'gs', start: { dateTime: `${addDays(t, 4)}T21:00:00-03:00` }, end: { dateTime: `${addDays(t, 4)}T22:00:00-03:00` }, organizer: { self: true }, attendees: [{ self: true }, {}, {}] },
-  { id: 'glonge', status: 'confirmed', summary: 'Congresso longe', start: { date: addDays(t, 150) }, end: { date: addDays(t, 152) }, organizer: { self: true } },
-]; };
-const pedidos = []; // o que o Google recebeu, para POST /teste/google
+/* ---------- Google Agenda simulado (ferramentas/google-falso.mjs) ---------- */
+let G = null, escopos = ['calendar.events', 'calendar.calendarlist.readonly'], avisosDeVerdade = false; // o aviso só sai para o emulador, e só em /teste/avisar
+// A principal tem os mesmos compromissos de sempre; o que repete está nas outras, que a 1.7.0 e a web não veem.
+const novoGoogle = () => { const t = today(), seg = addDays(t, -((new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7) - 28), eu = { self: true }, timeZone = 'America/Sao_Paulo', FERIADOS = 'pt.brazilian#holiday@group.v.calendar.google.com';
+  G = criarGoogle({ escopos, agendas: [
+    { id: 'teste@local', summary: 'teste@local', primary: true, accessRole: 'owner', backgroundColor: '#9fe1e7', defaultReminders: [{ method: 'popup', minutes: 30 }] },
+    { id: 'trabalho@group', summary: 'Trabalho', accessRole: 'owner', backgroundColor: '#4285f4', defaultReminders: [{ method: 'popup', minutes: 10 }] },
+    { id: 'curso@group', summary: 'Curso', accessRole: 'writer', backgroundColor: '#a479e2', defaultReminders: [] },
+    { id: FERIADOS, summary: 'Feriados no Brasil', accessRole: 'reader', backgroundColor: '#d06b64' }] });
+  G.lista('primary').push(
+    { id: 'gaula', status: 'confirmed', summary: 'Aula de desenho', location: 'Sala 5', start: { dateTime: `${t}T19:00:00-03:00` }, end: { dateTime: `${t}T21:00:00-03:00` }, organizer: { self: true } },
+    { id: 'gferias', status: 'confirmed', summary: 'Viagem', start: { date: addDays(t, 3) }, end: { date: addDays(t, 6) }, organizer: { self: true } },
+    { id: 'greuniao', status: 'confirmed', summary: 'Reunião de planejamento', description: 'Pauta:<br>1. metas', hangoutLink: 'https://meet.google.com/abc', start: { dateTime: `${addDays(t, 1)}T10:00:00-03:00` }, end: { dateTime: `${addDays(t, 1)}T11:00:00-03:00` }, organizer: { self: false }, attendees: [{ self: true }, {}, {}] },
+    { id: 'gsem', status: 'confirmed', summary: 'Orientação semanal com o grupo de fotografia da associação do bairro', description: '<b>Levar</b> notas<br>e café', htmlLink: 'https://calendar.google.com/x', recurringEventId: 'gs', start: { dateTime: `${addDays(t, 4)}T21:00:00-03:00` }, end: { dateTime: `${addDays(t, 4)}T22:00:00-03:00` }, organizer: { self: true }, attendees: [{ self: true }, {}, {}] },
+    { id: 'glonge', status: 'confirmed', summary: 'Congresso longe', start: { date: addDays(t, 150) }, end: { date: addDays(t, 152) }, organizer: { self: true } },
+  );
+  const ev = (id, summary, d, a, b, mais = {}) => ({ id, status: 'confirmed', summary, organizer: eu, reminders: { useDefault: true }, start: { dateTime: `${d}T${a}:00-03:00`, timeZone }, end: { dateTime: `${d}T${b}:00-03:00`, timeZone }, ...mais });
+  G.lista('trabalho@group').push(
+    ev('tproj', 'Reunião do projeto', seg, '10:00', '11:00', { recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'], hangoutLink: 'https://meet.google.com/abc-defg-hij', attendees: [{ self: true, email: 'teste@local' }, { email: 'b@exemplo' }, { email: 'c@exemplo' }] }),
+    ev('tnata', 'Natação', seg, '07:30', '08:20', { recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO,TU,FR'], location: 'Clube da praça', reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }] } }),
+    ev('talmoco', 'Almoço com a equipe', addDays(t, 1), '12:30', '13:30', { organizer: { self: false, displayName: 'Bia' }, attendees: [{ self: true, email: 'teste@local' }, { email: 'b@exemplo' }] }));
+  G.lista('curso@group').push(ev('fviolao', 'Aula de violão', seg, '19:00', '20:40', { recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO'], location: 'Sala 3' }));
+  G.lista(FERIADOS).push({ id: 'ffer1', status: 'confirmed', summary: 'Feriado de exemplo', start: { date: addDays(t, 8) }, end: { date: addDays(t, 9) }, organizer: { self: false } });
+};
 const real = globalThis.fetch;
+let inventado = null; // a saúde e as agendadas do Hermes, para o Controle (controle/hermes-inventado.mjs)
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === 'string' || u instanceof URL ? u : u.url);
-  if (url.hostname === '127.0.0.1' || (avisosDeVerdade && url.hostname === 'fcm.googleapis.com')) return real(u, o);
-  if (url.hostname === 'www.googleapis.com' && url.pathname.includes('/calendar/')) {
-    pedidos.push((o.method || 'GET') + ' ' + url.pathname.split('/events')[1] + ' ' + ['sendUpdates', 'timeMin', 'timeMax'].map(k => url.searchParams.get(k)).filter(Boolean).join(' ') + ' ' + (o.body || ''));
-    if (googleFora) return Response.json({ error: { message: 'fora' } }, { status: 503 });
-    const id = decodeURIComponent(url.pathname.split('/events/')[1] || ''), m = o.method || 'GET', b = o.body ? JSON.parse(o.body) : {};
-    const limpo = x => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null));
-    if (m === 'GET') return Response.json({ items: eventos.filter(e => { const i = (e.start.dateTime || e.start.date).slice(0, 10), f = (e.end.dateTime || e.end.date).slice(0, 10); return f >= url.searchParams.get('timeMin').slice(0, 10) && i < url.searchParams.get('timeMax').slice(0, 10); }) });
-    if (m === 'POST') { const e = { id: 'g' + Date.now().toString(36), status: 'confirmed', organizer: { self: true }, ...b }; if (e.start.dateTime) { e.start.dateTime += '-03:00'; e.end.dateTime += '-03:00'; } eventos.push(e); return Response.json(e); }
-    const e = eventos.find(x => x.id === id); if (!e) return Response.json({ error: { message: 'Not Found' } }, { status: 404 });
-    if (m === 'DELETE') { eventos = eventos.filter(x => x !== e); return new Response(null, { status: 204 }); }
-    for (const [k, v] of Object.entries(b)) e[k] = k === 'start' || k === 'end' ? limpo(v) : v;
-    for (const k of ['start', 'end']) if (e[k].dateTime && !/-03:00$/.test(e[k].dateTime)) e[k].dateTime += '-03:00';
-    return Response.json(e);
-  }
+  { const r = inventado && app.env.HERMES_URL && url.href.startsWith(app.env.HERMES_URL) && inventado(url, o); if (r) return r; }
+  if (url.hostname === '127.0.0.1') return real(u, o);
+  if (avisosDeVerdade && url.hostname === 'fcm.googleapis.com') { const r = await real(u, o); if (!r.ok) console.error(new Date().toLocaleTimeString('pt-BR'), 'o Google recusou o aviso:', r.status, url.pathname.slice(10, 21)); return r; }
+  if (url.hostname === 'www.googleapis.com' && url.pathname.startsWith('/calendar/')) return G.atender(url, o);
   // a conta que "entrou" pelo Google de mentira (ver /auth/login embaixo)
-  if (url.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'x', refresh_token: 'x', expires_in: 3600, scope: 'openid https://www.googleapis.com/auth/calendar.events',
+  if (url.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'x', refresh_token: 'x', expires_in: 3600, scope: 'openid ' + escopos.map(e => 'https://www.googleapis.com/auth/' + e).join(' '),
     id_token: 'x.' + Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'x', exp: Date.now() / 1000 + 600, email: 'teste@local', email_verified: true, name: 'Artur Teste' })).toString('base64url') + '.x' });
   return new Response('{}', { status: 503 }); // nenhum serviço de verdade é chamado
 };
@@ -54,9 +60,12 @@ const VAPID_PUBLIC_KEY = Buffer.from(await crypto.subtle.exportKey('raw', par.pu
 const { processarPushPendentes } = await import('../src/push.js');
 
 const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890' } });
+app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória da máquina, no Windows (sem /proc/meminfo) ou no notebook cheio nenhum agente sairia da fila
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
+app.env.memoriaLivre = () => 9000; app.env.memoriaTotal = () => 16000; // igual em todo computador: no Windows não há /proc/meminfo, e sem medida nenhum agente começa
 
 // O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
 const FALA = 'um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis dezessete dezoito dezenove vinte'.split(' ');
@@ -75,22 +84,22 @@ else app.env.DITADO = async (caminho, o) => {
 };
 
 function semear() {
-  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log']) db.exec(`DELETE FROM ${t}`);
-  db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 1)");
+  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img']) db.exec(`DELETE FROM ${t}`);
+  db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 2)");
   const s = samples();
   for (const [mod, items] of Object.entries(s)) {
     if (!Array.isArray(items)) continue;
     db.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1)').run(mod, JSON.stringify({ items, ...(mod === 'notes' && s.ngroups ? { groups: s.ngroups } : {}), at: Date.now() }), Date.now());
   }
-  novoGoogle(); googleFora = false; hermesFalso?.zerar?.(app);
+  novoGoogle(); hermesFalso?.zerar?.(app);
 }
-semear();
+if (!process.env.MV_SEM_SEMEAR) semear(); // a mesma pasta de dados de outro servidor (roteiros/novo_no_antigo.py)
 // o mesmo trabalho da ronda da produção: descobre pedidos de aprovação, fecha agentes, faz a Rami contar e notifica
 const { cronEstela } = await import('../src/push.js'), { noticiasAbertas } = await import('../src/hermes.js');
 const ronda = () => cronEstela(app.env).catch(e => console.error('ronda', e.message));
 setInterval(ronda, 1500).unref(); // na produção, de 8 em 8 s: aqui ninguém precisa esperar
 
-let cairAte = 0, recusados = 0;
+let cairAte = 0, recusados = 0, menosOInstalador = false;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
 app.servidor.on('request', async (q, r) => {
@@ -115,10 +124,14 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
     else if (u.pathname === '/teste/demora') hermesFalso.demorar(Number(u.searchParams.get('ms') || 700)); // quanto a Rami de mentira pensa antes de falar
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
-    else if (u.pathname === '/teste/google-fora') googleFora = true;
-    else if (u.pathname === '/teste/google-ok') googleFora = false;
-    else if (u.pathname === '/teste/cair') { recusados = 0; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
-    else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos, pedidos: pedidos.splice(0) })); }
+    else if (u.pathname === '/teste/push') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ versoes: db.prepare('SELECT DISTINCT versao FROM push_subs ORDER BY versao').all().map(x => x.versao), entregas: db.prepare('SELECT run_id, status, last_status FROM push_deliveries ORDER BY updated').all() })); } // quem se registrou e o que saiu
+    else if (u.pathname === '/teste/google-fora') G.fora = true;
+    else if (u.pathname === '/teste/google-ok') G.fora = false;
+    else if (u.pathname === '/teste/google-dono') { const e = G.lista('primary').find(e => e.id === u.searchParams.get('id')); if (e) e.organizer = { self: u.searchParams.get('eu') === '1' }; } // ?id=gaula: outra pessoa passa a ser quem organizou, e o Google recusa a mudança que o app já fez na tela; &eu=1 volta
+    else if (u.pathname === '/teste/google-permissao') G.escopos = escopos = ['calendar.events', ...(u.searchParams.get('lista') === '0' ? [] : ['calendar.calendarlist.readonly'])]; // ?lista=0: a conta ainda sem a permissão nova
+    else if (u.pathname === '/teste/taxas') { let b = ''; for await (const x of q) b += x; db.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(b, Date.now()); } // CDI, IPCA e previsões inventadas no corpo: o Banco Central não é chamado daqui
+    else if (u.pathname === '/teste/cair') { recusados = 0; menosOInstalador = u.searchParams.get('menos') === 'instalador'; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
+    else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos: G.lista('primary').filter(e => e.status !== 'cancelled'), agendas: Object.fromEntries(G.eventos), pedidos: G.pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
     else if (u.pathname === '/teste/recusados') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(String(recusados)); } // pedidos que bateram na porta desde o último cair
@@ -130,11 +143,11 @@ app.servidor.on('request', async (q, r) => {
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...e, livre: !e.vivos && !e.trabalhos && !e.noticias }));
     }
     else if (u.pathname === '/teste/uso') hermesFalso.uso(app, u.searchParams.get('cena') || 'bom');
-    else if (u.pathname === '/teste/agenda') db.exec('UPDATE owner SET calendar = ' + (u.searchParams.get('v') === '1' ? 1 : 0));
+    else if (u.pathname === '/teste/agenda') db.exec('UPDATE owner SET calendar = ' + (u.searchParams.get('v') === '1' ? 2 : 0));
     else { r.writeHead(404); return r.end(); }
     r.writeHead(200); return r.end('ok');
   }
-  if (Date.now() < cairAte) { recusados++; return q.socket.destroy(); } // rede caída
+  if (Date.now() < cairAte && !(menosOInstalador && q.url.startsWith('/api/app/'))) { recusados++; return q.socket.destroy(); } // rede caída
   // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
   if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);

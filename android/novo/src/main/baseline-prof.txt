@@ -1,0 +1,3 @@
+# O que o Android já deve compilar antes do primeiro uso pesado (o encolhedor traduz os nomes). O Compose traz o dele; este é o do código do app.
+HSPLapp/minhavida/**->**(**)**
+Lapp/minhavida/**;
