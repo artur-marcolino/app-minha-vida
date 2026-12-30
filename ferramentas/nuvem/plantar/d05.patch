@@ -1,0 +1,11 @@
+--- dados/ConversaPorVoz.kt
++++ dados/ConversaPorVoz.kt
+@@ -198,7 +198,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
+         }
+     }
+     private fun comecarVez(ja: String, continua: Boolean = false) {
+-        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f
++        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; respirou = false; segunda = false; espera = 0f
+         ignorando = false; continuando = continua; if (!continua) detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
+     }
+     private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f } }

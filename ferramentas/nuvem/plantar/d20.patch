@@ -1,0 +1,11 @@
+--- agenda/AparelhoAgenda.kt
++++ agenda/AparelhoAgenda.kt
+@@ -10,7 +10,7 @@ import app.minhavida.App
+ /* O que muda de um sistema para o outro na Agenda. O par do computador: desktop/.../novo/agenda/AparelhoAgendaPc.kt. */
+ 
+ /** O app saiu da frente com mudanças na fila do Google: o Android manda mesmo com ele fechado, inclusive o que esperava o Desfazer. */
+-internal fun mandarTudoDepois(c: Context, naFila: Int) { if (naFila > 0) WorkManager.getInstance(c).enqueueUniqueWork("agenda", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<EnviarAgenda>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build()) }
++internal fun mandarTudoDepois(c: Context, naFila: Int) { if (naFila > 0) WorkManager.getInstance(c).enqueueUniqueWork("agenda", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<EnviarAgenda>().setConstraints(Constraints(requiredNetworkType = NetworkType.UNMETERED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build()) }
+ class EnviarAgenda(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+     override suspend fun doWork(): Result { val mv = (applicationContext as App).mv; return if (AgendaViva.de(mv, applicationContext).mandarTudo()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure() }
+ }
