@@ -4,7 +4,7 @@ L, A = tamanho()
 abrir_vitrine(); ok(espera('Finanças', 20), 'a vitrine abre'); time.sleep(1.2); foto('v1')
 # menu pelo botão, e fechar pelos três caminhos
 toca('Menu'); ok(espera('Nova conversa'), 'o menu abre pelo botão'); time.sleep(.5); foto('v2-menu'); toca('Fechar'); ok(espera('Nova conversa', some=True), 'fecha pelo x')
-for n in range(4): arrasta(L * .3, A * (.2 + .15 * n), L * .8, A * (.2 + .15 * n), 180); ok(espera('Nova conversa', 3), f'o menu abre puxando da esquerda ({n + 1})'); arrasta(L * .7, A * .5, L * .2, A * .5, 180); ok(espera('Nova conversa', 3, some=True), f'e fecha puxando de volta ({n + 1})')
+for n in range(4): arrasta(L * .3, A * (.2 + .15 * n), L * .8, A * (.2 + .15 * n), 180); ok(espera('Nova conversa', 3), f'o menu abre puxando da esquerda ({n + 1})'); tela(300, 2000); arrasta(L * .7, A * .5, L * .2, A * .5, 180); ok(espera('Nova conversa', 3, some=True), f'e fecha puxando de volta ({n + 1})')
 toca('Menu'); espera('Nova conversa'); toca_em(L * .95, A * .6); ok(espera('Nova conversa', some=True), 'fecha tocando fora')
 toca('Menu'); espera('Nova conversa'); voltar(); ok(espera('Nova conversa', some=True), 'fecha pelo voltar do Android')
 arrasta(L * .3, A * .5, L * .4, A * .5, 700); time.sleep(.6); ok(not achar('Nova conversa'), 'puxar pouco e devagar não abre')
