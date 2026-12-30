@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Bancada única (o notebook não aguenta duas): compila e testa um de cada vez, na ordem de chegada.
+# Bancada: compila e testa um de cada vez em cada máquina, na ordem de chegada. São duas: este notebook e, quando o Artur não está jogando, o PC Windows dele (ferramentas/pc/pc.py).
+# rapido, mudanca, um e compilar vão ao PC sozinhos quando ele pode, com o mesmo resultado; o que só vale aqui (foto do computador, emulador, assinado, programa do Linux) fica aqui.
+# PC desligado, ocupado ou que parou no meio não é falha: roda aqui. MV_SO_AQUI=1 na frente obriga o notebook; ferramentas/pc/pc.py desligar | ligar | estado.
 # O app é o novo (android/novo), que está no ar desde a 2.0.0; o de sempre (android/app) só aparece onde protege a volta.
 #   ferramentas/bancada.sh rapido [--de-novo]    enquanto escreve: núcleo, computador, Android compilado e as fotos de tela (docs/nativo/FOTOS.md), sem emulador; diz qual estação falhou
 #                                                --de-novo roda os testes outra vez mesmo sem mudança (para medir)
@@ -27,28 +29,52 @@ FILAS="$HOME/Android/filas"; mkdir -p "$FILAS"
 MEDIDAS="$FILAS/medidas.jsonl"; agora() { date +%s.%N; }
 anotar() { # modo estação começo fim fila saída
   python3 -I - "$MEDIDAS" "$AQUI" "${MV_NOTA:-}" "$@" <<'PY'
-import datetime, json, subprocess, sys
+import datetime, json, os, subprocess, sys
 arq, pasta, nota, modo, estacao, a, b, fila, saida = sys.argv[1:]; a, b = float(a), float(b)
 git = lambda *x: subprocess.run(['git', '-C', pasta, *x], capture_output=True, text=True).stdout.strip()
 hora = lambda t: datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
-d = dict(modo=modo, estacao=estacao, inicio=hora(a), fim=hora(b), s=round(b - a, 1), fila=round(float(fila), 1), resultado='passou' if saida == '0' else 'falhou', saida=int(saida), commit=git('rev-parse', '--short=10', 'HEAD'), sujo=bool(git('status', '--porcelain')), ramo=git('rev-parse', '--abbrev-ref', 'HEAD'), pasta=pasta, nota=nota)
+d = dict(modo=modo, estacao=estacao, inicio=hora(a), fim=hora(b), s=round(b - a, 1), fila=round(float(fila), 1), resultado='passou' if saida == '0' else 'falhou', saida=int(saida), onde=os.environ.get('MV_ONDE', 'notebook'), commit=git('rev-parse', '--short=10', 'HEAD'), sujo=bool(git('status', '--porcelain')), ramo=git('rev-parse', '--abbrev-ref', 'HEAD'), pasta=pasta, nota=nota)
 open(arq, 'a').write(json.dumps(d, ensure_ascii=False) + '\n')
 PY
+}
+# As mesmas tarefas do Gradle, na máquina que puder. Deixa em $saida o que ele escreveu, em $r a saída, em ONDE onde foi e em T_VEZ quando a espera acabou
+gradlear() {
+  local d m k resto=() v r0 duvida; ONDE=notebook; T_VEZ=$(agora); d=$(mktemp -d "$FILAS/pc-volta-XXXXXX")
+  if [ "${MV_SO_AQUI:-}" = 1 ]; then r=75; else python3 -I "$AQUI/ferramentas/pc/pc.py" bateria "$d" "$@"; r=$?; fi
+  case $r in 0|1) ;; *) rm -rf "$d"; T_VEZ=$(agora); exec 9>"$FILAS/compilar"; flock 9; T_VEZ=$(agora); cd "$AQUI/android" || return 1; saida=$(./gradlew "$@" 2>&1 9>&-); r=$?; exec 9>&-; cd "$AQUI"; return $r ;; esac
+  ONDE=pc; saida=$(cat "$d/saida.txt"); duvida=$(cat "$d/conferir.txt"); while read -r m k; do [ -n "$m" ] || continue; case "$m" in app|novo) v=":$m:testDebugUnitTest" ;; *) v=":$m:test" ;; esac; case " ${resto[*]} " in *" $v "*) ;; *) resto+=("$v") ;; esac; resto+=(--tests "$k"); done < <(sort -u "$d/falta.txt"); rm -rf "$d"
+  [ ${#resto[@]} -gt 0 ] || return $r
+  ONDE=pc+notebook; exec 9>"$FILAS/compilar"; flock 9; cd "$AQUI/android" || return 1; v=$(./gradlew --continue "${resto[@]}" 2>&1 9>&-); r0=$?; exec 9>&-; cd "$AQUI"
+  [ $r0 != 0 ] || [ -z "$duvida" ] || { echo 'CONFERIR: falhou uma vez no Windows e passou na repetição e aqui. Prazo curto numa máquina ocupada, ou defeito que só aparece às vezes:'; printf '%s\n' "$duvida"; }
+  if [ $r = 0 ]; then saida=$v; r=$r0; else saida+=$'\n'$v; fi; return $r
+}
+# A nuvem: máquinas do GitHub, de graça, uma para cada parte (ferramentas/nuvem/nuvem.py). Não rodou, ou rodou só um pedaço? O que faltou roda aqui
+NUVEM=(python3 -I "$AQUI/ferramentas/nuvem/nuvem.py")
+nuvem_pode() { [ "${MV_SO_AQUI:-}" != 1 ] && "${NUVEM[@]}" pode; }
+fotos_da_nuvem() { local m f; for m in app novo desktop; do for f in "$1"/app-*/"$m"/build/fotos/*_compare.png; do [ -e "$f" ] && mkdir -p "$AQUI/android/$m/build/fotos" && cp "$f" "$AQUI/android/$m/build/fotos/"; done; done; }
+mudanca_na_nuvem() { # lê e reescreve $l: sai com o que ainda tem de rodar aqui. FALTA_RAPIDO e FALTA_SERVIDOR dizem se as outras duas partes faltaram
+  local r p alvo=() fica='' d="$FILAS/nuvem-$$" q x dig=() ja=(); while read -r r p; do case "$r" in '') ;; *@11) alvo+=("${r/.py/}$([ "$p" = '*' ] || echo ":$p")") ;; *@*) fica+="$r $p"$'\n' ;; *) x=$(ja_passou "$(digital "${P[@]}" "ferramentas/roteiros/$r")" "prova: ${r%.py}" 0); if [ -n "$x" ]; then ja+=("passou      0 s  emulador: ${r%.py} (inteiro às $x, mesmos arquivos)")
+    else [ "$p" != '*' ] || dig+=("${r%.py} $(digital "${P[@]}" "ferramentas/roteiros/$r")"); alvo+=("${r%.py}$([ "$p" = '*' ] || echo ":$p")"); fi ;; esac; done <<<"$l"
+  [ ${#alvo[@]} -gt 0 ] && nuvem_pode || return 75
+  "${NUVEM[@]}" rodar "$d" servidor app celular "${alvo[@]}"; q=$?; case $q in 0|1) ;; *) rm -rf "$d"; return 75 ;; esac
+  RESUMO+=("${ja[@]}"); mapfile -t -O ${#RESUMO[@]} RESUMO < <(grep -v '^NÃO RODOU' "$d/placar.txt" | sed 's/^\(passou  \|FALHOU  \|CONFERIR\) \(.*\)$/\1 \2 (nuvem)/'); [ $q = 0 ] || RUIM=1; fotos_da_nuvem "$d"; rm -rf "$MV_FOTOS/nuvem"; cp -r "$d" "$MV_FOTOS/nuvem"
+  while read -r x; do case "$x" in '') ;; servidor) FALTA_SERVIDOR=1 ;; app) FALTA_RAPIDO=1 ;; *) p='*'; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac; case "$x" in *@*) fica+="${x%@*}.py@${x#*@} $p"$'\n' ;; *) fica+="$x.py $p"$'\n' ;; esac ;; esac; done <"$d/falta.txt"
+  for x in "${dig[@]}"; do r=${x% *}; grep -qE "^passou .* celular $r\$" "$d/placar.txt" && [ "${x#* }" = "$(digital "${P[@]}" "ferramentas/roteiros/$r.py")" ] && printf '%s\tprova: %s\t%s\t%s\n' "${x#* }" "$r" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; done
+  rm -rf "$d"; l=$fica; return 0
 }
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
 rapido() { # os argumentos extras vão para o Gradle
   local t0 t1 t2 r saida tarefas=(:nucleo:test :desktop:test :app:testDebugUnitTest :novo:assembleDebug :novo:testDebugUnitTest) # os testes de :app são os do que os dois apps dividem (dados e avisos)
   [ "${1:-}" = --de-novo ] && { shift; tarefas=(:nucleo:test --rerun :desktop:test --rerun :app:testDebugUnitTest --rerun :novo:assembleDebug :novo:testDebugUnitTest --rerun); }
-  t0=$(agora); exec 9>"$FILAS/compilar"; flock 9; t1=$(agora)
-  cd "$AQUI/android" || return 1; rm -rf app/build/fotos desktop/build/fotos novo/build/fotos
-  saida=$(./gradlew --continue "${tarefas[@]}" "$@" 2>&1 9>&-); r=$?; exec 9>&-; t2=$(agora); cd "$AQUI"
+  t0=$(agora); cd "$AQUI/android" || return 1; rm -rf app/build/fotos desktop/build/fotos novo/build/fotos; cd "$AQUI"
+  gradlear --continue "${tarefas[@]}" "$@"; t1=$T_VEZ; t2=$(agora)
   printf '%s\n' "$saida" | mostrar
   for f in "$AQUI"/android/{app,desktop,novo}/build/fotos/*_compare.png; do [ -e "$f" ] && echo "foto diferente (referência, diferença, agora): $f"; done
   # a estação que parou, pelo nome da tarefa do Gradle
   FALHOU=$(printf '%s\n' "$saida" | sed -nE 's/^> Task (:[^ ]+) FAILED.*/\1/p' | sort -u | tr '\n' ' '); FALHOU=${FALHOU% }
   [ $r = 0 ] || FALHOU=${FALHOU:-gradle}
-  anotar "${MODO:-rapido}" "${FALHOU:-rapido}" "$t1" "$t2" "$(echo "$t1 - $t0" | bc)" $r
-  echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em $FALHOU"), $(printf %.0f "$(echo "$t2 - $t1" | bc)") s"; return $r
+  MV_ONDE=$ONDE anotar "${MODO:-rapido}" "${FALHOU:-rapido}" "$t1" "$t2" "$(echo "$t1 - $t0" | bc)" $r
+  echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em $FALHOU"), $(printf %.0f "$(echo "$t2 - $t1" | bc)") s$([ "$ONDE" = notebook ] || echo " ($ONDE)")"; return $r
 }
 RESUMO=(); RUIM=0; NOTA=''
 veredito() { case "$RUIM $(printf '%s\n' "${RESUMO[@]}")" in 0*) echo passou ;; *FALHOU*) echo FALHOU ;; *) echo CONFERIR ;; esac; }
@@ -153,7 +179,7 @@ um) # classe de teste, ou classe.pedaço. Resto que começa com "-" vai para o G
     m=${f#"$AQUI/android/"}; m=${m%%/*}; case "$m" in app|novo) t=":$m:testDebugUnitTest" ;; *) t=":$m:test" ;; esac
     case " ${tarefas[*]} " in *" $t "*) ;; *) tarefas+=("$t") ;; esac; tarefas+=(--tests "$(sed -nE 's/^package ([A-Za-z0-9_.]+).*/\1/p' "$f" | head -1).$c"); done # o nome inteiro: com "*Classe" o Gradle abre um processo para cada classe do módulo só para ver que não é ela (34 s viraram 4)
   [ ${#tarefas[@]} -gt 0 ] || { echo 'diga a prova: bancada.sh um MesaTest'; exit 2; }
-  exec 9>"$FILAS/compilar"; flock 9; cd "$AQUI/android" || exit 1; saida=$(./gradlew "${tarefas[@]}" "${extras[@]}" 2>&1 9>&-); r=$?; exec 9>&-
+  MV_PC_SE_FILA=1 gradlear "${tarefas[@]}" "${extras[@]}" # rápido demais para viajar: só vai ao PC se o notebook estiver ocupado
   printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|AssertionError|Exception:|não aconteceu|BUILD|went wrong|No tests found' | sed "s#file://$AQUI/android/##" | cut -c1-420 | head -40
   for f in "$AQUI"/android/{app,desktop,novo}/build/fotos/*_compare.png; do [ -e "$f" ] && [ "$(stat -c %Y "$f")" -ge "${T0%.*}" ] && echo "foto diferente (referência, diferença, agora): $f"; done
   echo "um: $([ $r = 0 ] && echo passou || echo FALHOU), $(printf %.0f "$(echo "$(agora) - $T0" | bc)") s"; exit $r ;;
@@ -174,15 +200,18 @@ prova)
 mudanca)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/mudanca}"; mkdir -p "$MV_FOTOS"; base=$(git rev-parse --verify "${2:-$(git merge-base HEAD nativo 2>/dev/null || echo HEAD)}^{commit}") || exit 1
   git add -N android src servidor ferramentas; l=$(python3 -I ferramentas/roteiros/escolher.py "$base") || exit 1
-  MODO=mudanca; echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi
-  [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
+  MODO=mudanca; FALTA_RAPIDO=1; FALTA_SERVIDOR=1 # com roteiro do celular, a mudança inteira vai para a nuvem, cada parte numa máquina. Sem ele, o rapido sozinho é mais curto no PC ou aqui
+  if [ -n "$l" ]; then echo '== nuvem'; FALTA_RAPIDO=''; FALTA_SERVIDOR=''; mudanca_na_nuvem || { FALTA_RAPIDO=1; FALTA_SERVIDOR=1; }; [ -z "$l" ] || FALTA_RAPIDO=1; fi # sobrou roteiro para cá: o rapido monta o app que ele testa
+  if [ -z "$FALTA_RAPIDO" ]; then :; else echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi; fi
+  [ -z "$FALTA_SERVIDOR" ] || [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   if [ -n "$l" ]; then unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo; fi # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques
   while read -r r p; do case "$r" in '') ;; *@*) estacao "Android ${r#*@}: ${r%%.*}" antigo "${r#*@}" "${r%@*}" "$([ "$p" = '*' ] || echo "$p")" </dev/null; desligar_antigo ;; *) quando=$(ja_passou "$(digital "${P[@]}" "ferramentas/roteiros/$r")" "prova: ${r%.py}" 0); if [ -n "$quando" ]; then echo "== emulador: ${r%.py}: já passou inteiro às $quando, com estes mesmos arquivos"; RESUMO+=("passou      0 s  emulador: ${r%.py} (inteiro às $quando, mesmos arquivos)"); continue; fi
     estacao "emulador: ${r%.py}" roteiro "ferramentas/roteiros/$r" "$([ "$p" = '*' ] || echo "$p")" </dev/null ;; esac; done <<<"$l"
   if git diff --name-only "$base" | grep -E '^android/(app|novo|nucleo|desktop)/(src/(main|comum)|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
-  cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
+  cd "$AQUI" || exit 1; T0=$(agora); export MV_SO_AQUI=1 # a noite é a régua: tudo no notebook, para uma diferença entre as duas máquinas não durar mais que um dia
+  export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
   [ "${2:-}" = --do-zero ] && DO_ZERO=1; MODO=completo; PLACAR=$(mktemp); export PLACAR
   # o rapido roda inteiro, menos na segunda volta da mesma noite (MV_DESDE, de madrugada.sh: quando a noite começou), se passou na primeira com estes mesmos arquivos
   d=$(digital_de_tudo); quando=''; [ -z "${MV_DESDE:-}" ] || quando=$(ja_passou "$d" rapido "$MV_DESDE")
@@ -212,10 +241,8 @@ ligar)
   "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell true 2>/dev/null && { echo 'o emulador já está ligado'; exit 0; }
   echo $$ >"$FILAS/ligar.pid"; trap 'rm -f "$FILAS/ligar.pid" "$FILAS/religar"' EXIT; while :; do "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1; [ -e "$FILAS/religar" ] || break; rm -f "$FILAS/religar"; done ;;
 compilar)
-  exec 9>"$FILAS/compilar"; flock 9
   shift; [ $# -gt 0 ] || set -- :nucleo:test :desktop:test :novo:assembleDebug
-  cd "$AQUI/android" || exit 1
-  saida=$(./gradlew "$@" 2>&1 9>&-); r=$?
+  gradlear "$@"
   printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40
   exit $r ;;
 usar)

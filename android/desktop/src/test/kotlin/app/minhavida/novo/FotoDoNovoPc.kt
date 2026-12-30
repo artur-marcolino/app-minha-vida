@@ -1,5 +1,6 @@
 package app.minhavida.novo
 
+import app.minhavida.soComFotos
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
@@ -10,16 +11,14 @@ import app.minhavida.pintando
 import app.minhavida.sossega
 import app.minhavida.dados.Http
 import app.minhavida.novo.base.*
-import app.minhavida.pc.Sistema
 import com.github.takahirom.roborazzi.*
 import io.github.takahirom.roborazzi.captureRoboImage
-import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /** Foto de tela do app novo no computador. A área herda e escreve uma linha por foto (veja VitrinePcTest). Só no notebook: a letra sai um pouco diferente em cada sistema. */
 @OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
 abstract class FotoDoNovoPc {
     fun foto(nome: String, inicio: String, vararg p: Pair<String, Any?>, dados: String? = null, areas: List<Area> = AREAS, escuro: Boolean = false, larg: Int = 1366, alt: Int = 820, antes: (Casca) -> Unit = {}) {
-        assumeTrue(!Sistema.WINDOWS && System.getenv("CI") == null, "só no notebook")
+        soComFotos()
         val app = App(); app.getSharedPreferences("prefs", 0).edit().putString("novo.tema", if (escuro) "ESCURO" else "CLARO").commit(); if (dados != null) semear(app, app.mv, dados); lateinit var c: Casca
         val mudo = okhttp3.OkHttpClient.Builder().addInterceptor { throw java.io.IOException("foto não usa a rede") }.build(); for (n in listOf("cliente", "aoVivo")) Http::class.java.getDeclaredField(n).apply { isAccessible = true }.set(app.mv.http, mudo)
         runDesktopComposeUiTest(larg, alt) { naoPintar()

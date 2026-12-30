@@ -1,5 +1,7 @@
 package app.minhavida.novo.notas
 
+import app.minhavida.FOTOS_AQUI
+import app.minhavida.FALTOU_FOTO
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +20,6 @@ import app.minhavida.App
 import app.minhavida.naoPintar
 import app.minhavida.pintando
 import app.minhavida.novo.base.*
-import app.minhavida.pc.Sistema
 import com.github.takahirom.roborazzi.*
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
@@ -39,7 +40,7 @@ class TextoDaNotaTest {
         fun toca(o: Offset, vezes: Int = 1) { u.mainClock.advanceTimeBy(700); campo.performMouseInput { moveTo(o); repeat(vezes) { press(); release(); advanceEventTime(60) } }; anda(20) }
         val cur get() = StringBuilder(e.corpo.texto).insert(e.sel.end, "|").toString().split("\n").first { "|" in it }
         /** Comparar ponto a ponto só vale no notebook: o Windows desenha a letra de outro jeito. As medidas de cada linha são conferidas nos dois. */
-        fun foto(n: String) { if (!Sistema.WINDOWS && System.getenv("CI") == null) u.pintando { u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) } }
+        fun foto(n: String) { if (!FOTOS_AQUI) println(FALTOU_FOTO) else u.pintando { u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) } }
     }
     private var aperta by mutableStateOf(0.dp); private var minimo = 0.dp
     private fun mesa(md: String = NOTA, larg: Int = 390, alt: Int = 900, foca: Boolean = true, f: Mesa.() -> Unit) = runDesktopComposeUiTest(larg, alt) { naoPintar(); mainClock.autoAdvance = false; val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().putString("novo.tema", "CLARO").commit(); val e = Escrita(lerCorpo(md)) { mainClock.currentTime }; val memoria = object : Clipboard { override val nativeClipboard = java.awt.datatransfer.Clipboard("teste"); var x: ClipEntry? = null; override suspend fun getClipEntry() = x; override suspend fun setClipEntry(clipEntry: ClipEntry?) { x = clipEntry } }

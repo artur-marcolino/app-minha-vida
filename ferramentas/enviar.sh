@@ -12,7 +12,7 @@ set -uo pipefail
 AQUI="$(cd "$(dirname "$0")/.." && pwd)"; cd "$AQUI" || exit 1
 RAMO=$(git rev-parse --abbrev-ref HEAD); COMMIT=$(git rev-parse HEAD); MEDIDAS="$HOME/Android/filas/medidas.jsonl"; REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##;s#\.git$##')
 FORA=(tools/prova/web.mjs tools/prova/web-mais.mjs tools/prova/semente.mjs tools/prova/ensaio-publicar.mjs 'tools/prova/*.sh' 'tools/prova/*.kt' tools/prova/mudou-170.json 'tools/prova/google-[cd]*.mjs' servidor/rami/SKILL-novo.md servidor/rami/instalar.sh servidor/rami/base.sha256 ferramentas/ensaio 'ferramentas/roteiros/*.py' 'ferramentas/roteiros/*.sh'
-  servidor/pagoporuso ferramentas/pagoporuso-falsa.mjs ferramentas/controle/prova-pagoporuso.mjs tools/test/pagoporuso.test.mjs)
+  ferramentas/pc servidor/pagoporuso ferramentas/pagoporuso-falsa.mjs ferramentas/controle/prova-pagoporuso.mjs tools/test/pagoporuso.test.mjs)
 # Nome que não precisa ser público: um serviço (o motivo está em docs/nativo/ESTADO.md; os arquivos só dele ficam em FORA) e a conversa que o próprio servidor abre para o motor da oficina, cujo título é também o de uma conversa do dono.
 # O texto do título está nos gatilhos do banco em uso, então não muda aqui dentro: na foto o nome vira outro, igual em todo lugar, e o código roda do mesmo jeito.
 SERVICO='pagoporuso|Extra|oficina noturna'; ANONIMO='s/oficina noturna/oficina noturna/g; s/Oficina noturna/Oficina noturna/g; s/api\.pagoporuso\.com/pago.invalid/g; s/PAGOPORUSO/PAGOPORUSO/g; s/PagoPorUso/PagoPorUso/g; s/pagoporuso/pagoporuso/g; s/Extra/Extra/gI'
@@ -57,7 +57,7 @@ print('nenhum segredo nem arte proibida no que vai')
 PY
 }
 pessoais() { # compara com o banco do app, as memórias e os perfis; o detalhe fica só no notebook
-  local v="$HOME/.hermes/skills/software-development/minha-vida-hermes/scripts/varre_pessoais.py" r="$HOME/Android/filas/envio-pessoais.txt" l
+  local v="$AQUI/ferramentas/varre_pessoais.py" r="$HOME/Android/filas/envio-pessoais.txt" l
   python3 -I "$v" "$AQUI" "$1" >"$r" 2>&1 || { echo "NÃO ENVIEI: a varredura de dados pessoais não rodou (veja $r)"; return 3; }
   l=$(grep -E '^NOVO |\| NOVO \||^(mensagem dele|~/|recado|doc )' "$r" | grep -vE '^[^|]+\| [0-9.,]+ \| público \|') # valor de "doc" que já era público não é achado
   [ -z "$l" ] || { echo "NÃO ENVIEI. Dado pessoal no que ia para o GitHub: $(grep -c . <<<"$l") achado(s), em $r"; return 1; }

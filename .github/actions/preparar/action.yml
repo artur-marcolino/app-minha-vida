@@ -19,6 +19,7 @@ runs:
         case "$API" in 11) N=30 ;; 17) N=37.0 ;; *) echo "Android $API não previsto"; exit 1 ;; esac
         S="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-$N;google_apis;x86_64"
         (yes 2>/dev/null || true) | "$S/sdkmanager" "$I" emulator platform-tools 'platforms;android-37.0' 'build-tools;37.0.0' >/tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+        export ANDROID_AVD_HOME=~/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV" # o padrão das ferramentas novas é ~/.config; a bancada usa este
         A=minhavida; [ "$API" = 17 ] || A="minhavida-$API"
         echo no | "$S/avdmanager" create avd -n "$A" -k "$I" -d pixel_7 >/dev/null; C=~/.android/avd/$A.avd/config.ini
         sed -i '/^hw.ramSize\|^disk.dataPartition.size/d' "$C"; printf 'hw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$C"; "$ANDROID_HOME/emulator/emulator" -version | head -1; grep -E 'ncore|lcd.density' "$C"

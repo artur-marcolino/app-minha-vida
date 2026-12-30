@@ -10,7 +10,7 @@ def ate(f, s=10):
         if v or time.time() > fim_: return v
         time.sleep(.15)
 def hermes(): return [{**r, 'input': str(r['input'])[:1].lower() + str(r['input'])[1:]} for r in teste('hermes')]
-def entradas(): return [str(r['input']).lower() for r in hermes()] # o teclado põe maiúscula no começo: compare em minúsculas
+def entradas(): return [re.sub(r'\s*\[\[app:estado\]\].*?\[\[/app:estado\]\]', '', str(r['input']).lower(), flags=re.S) for r in hermes()] # sem o bloco que o servidor põe no fim (src/historico.js, comEstado); # o teclado põe maiúscula no começo: compare em minúsculas
 def conversas(): return http('GET', '/api/hermes/conversas')['conversas']
 def mensagens(i): return http('GET', f'/api/hermes/conversas/{i}/mensagens')
 def cair(): teste('cair?ms=900000')

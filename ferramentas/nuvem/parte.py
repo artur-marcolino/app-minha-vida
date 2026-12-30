@@ -12,7 +12,11 @@ def roda(cmd, log, **amb):
         for l in p.stdout: sys.stdout.write(l); sys.stdout.flush(); f.write(l)
     return p.wait()
 def gradle(tarefas):
-    os.makedirs('saida', exist_ok=True); return roda(['./android/gradlew', '-p', 'android', '--continue', *tarefas], 'saida/saida.txt', JAVA_HOME=os.environ['JAVA_HOME'])
+    os.makedirs('saida', exist_ok=True)
+    for i in range(6): # baixar o Gradle, na primeira vez, às vezes responde erro
+        if subprocess.run(['./android/gradlew', '-p', 'android', '--version'], env=CASA, stdout=subprocess.DEVNULL).returncode == 0: break
+        time.sleep(10 * (i + 1))
+    return roda(['./android/gradlew', '-p', 'android', '--continue', *tarefas], 'saida/saida.txt', JAVA_HOME=os.environ['JAVA_HOME'])
 def parte(tipo, nome): return next(x for x in P[tipo] if x['nome'] == nome)
 o = sys.argv[1]
 if o == 'plano':

@@ -152,7 +152,7 @@ export function autorDaMensagem(m) {
 // Mensagens que o próprio app manda para a conversa continuar (não foram escritas pelo dono).
 export const MARCA_APP = '[[app]]';
 // Destas, a que conta o fim de um agente (textoDoAviso, em rami.js) ou pede o crivo dela (servidor/oficina/crivo.mjs): a resposta é uma mensagem nova da Rami, não a continuação da anterior.
-const NOTICIA = /^\[\[app\]\] O(?: (?:agente|trabalho) "|ficina da noite: )/;
+const NOTICIA = /^\[\[app\]\] (?:O (?:agente|trabalho) "|Oficina noturna: )/;
 export const ehNoticia = texto => NOTICIA.test(String(texto || ''));
 
 // O que só vale para uma mensagem (hora, agentes, anexos, voz) vai no fim dela, neste bloco, e nunca nas instruções: elas vêm antes da conversa, e uma letra
