@@ -130,6 +130,10 @@ def main(a):
     elif o == 'tocar':
         e = parado(a[1]) or sys.exit(f'não achei «{a[1]}»'); tocar(e, '--segurar' in a); time.sleep(.15)
     elif o == 'escrever':
+        # digitar antes de o teclado estar de pé perde a primeira letra ("rabalho aprovar"): espera por ele, até 4 s. Campo sem teclado segue assim mesmo
+        for _ in range(20):
+            if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method', ok=False): break
+            time.sleep(.2)
         # o teclado virtual não tem acento; o colar aceita
         # e nos Androids antigos ele corrige sozinho: "aprovar" virava "approval"
         if a[1].isascii() and int(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 31:

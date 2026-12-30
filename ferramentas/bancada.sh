@@ -275,7 +275,7 @@ usar)
     "$ADB" -s emulator-5580 uninstall app.minhavida.teste >/dev/null 2>&1
   fi
   # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
-  "$ADB" -s emulator-5580 shell 'settings put global hide_error_dialogs 1; settings put system notification_cooldown_enabled 0' >/dev/null 2>&1 # o Android 17 põe sozinho o aviso "Notification cooldown" no meio da barra, e o toque que ia no botão cai em outro lugar
+  "$ADB" -s emulator-5580 shell 'settings put global hide_error_dialogs 1; settings put system notification_cooldown_enabled 0; settings put secure key_repeat_enabled 0' >/dev/null 2>&1 # o Android 17 põe sozinho o aviso "Notification cooldown" no meio da barra, e o toque que ia no botão cai em outro lugar. Tecla que demora a subir numa máquina ocupada repetia a letra ("PProva"): sem repetição
   cd "$AQUI" || exit 1; export MV_DADOS_TESTE="$FILAS/servidor-dados"; rm -rf "$MV_DADOS_TESTE"; mkdir -p "$MV_DADOS_TESTE"
   TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs 8790 "$MV_DADOS_TESTE" >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
   trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; "$ADB" -s emulator-5580 shell "pkill -f \"[L]eitor leitor\"" 2>/dev/null; rm -f "$senha"' EXIT # o Android só aceita um leitor de tela por vez: ligado, ele cegaria os roteiros dos ramos antigos

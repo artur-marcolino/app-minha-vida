@@ -142,11 +142,17 @@ def botao(nome, de=''):
     return (l[0] + l[2]) // 2, (l[1] + l[3]) // 2
 def apertar(nome, vezes=1, de=''):
     """Toca uma vez só, e só com o botão parado: outro aviso que chega empurra a lista, e o toque cairia em outro lugar."""
-    p = botao(nome, de)
-    for _ in range(6):
-        quieta(400); q, p = p, botao(nome, de)
-        if q == p: break
-    if isinstance(p, tuple): _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
+    for _ in range(3):
+        n = len(avisos()); p = botao(nome, de)
+        for _ in range(6):
+            quieta(400); q, p = p, botao(nome, de)
+            if q == p: break
+        if not isinstance(p, tuple): return
+        _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
+        # chegou outro aviso bem na hora do toque (o fim da resposta que pediu o agente)? O botão andou e o toque caiu fora: de novo, no lugar novo. Botão parado e aviso ainda lá é defeito, e não se repete
+        time.sleep(1.2); x = aviso(de) if de else []
+        if not x or len(avisos()) <= n: return
+        cortina()
 vistos = set()
 def outro_aparelho(sim):
     p = ate(lambda: [x for x in http('GET', '/api/hermes/avisos?desde=1')['pedidos'] if x['id'] not in vistos], 20)[-1]; vistos.add(p['id']); http('POST', f"/api/hermes/execucoes/{p['run']}/aprovacao", {'request_id': p['id'], 'escolha': 'once' if sim else 'deny'})
