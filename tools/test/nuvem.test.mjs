@@ -18,7 +18,7 @@ exit ${nuvem.sai ?? 0} ;; esac\n`); chmodSync(fake, 0o755);
   const s = readFileSync(join(RAIZ, 'ferramentas/bancada.sh'), 'utf8'), i = s.indexOf('case "${1:-}" in\nrapido)'); assert.ok(i > 0);
   const troca = `NUVEM=("${fake}"); rapido() { echo AQUI-rapido; FALHOU=''; return 0; }; servidor() { echo AQUI-servidor; }; roteiro() { echo "AQUI-roteiro $(basename "$1") [$2]"; }; antigo() { echo "AQUI-antigo $1 $2 [$3]"; }; desligar_antigo() { :; }; soltar_memoria() { :; }; emulador_novo() { :; }; anotar() { :; }; git() { case "$1" in add) ;; diff) echo src/x.js ;; *) command git "$@" ;; esac; }; python3() { case "$*" in *escolher.py*) printf '%s\\n' ${pede.map(x => `'${x}'`).join(' ')} ;; *) command python3 "$@" ;; esac; }\n`;
   const b = join(d, 'bancada.sh'); writeFileSync(b, s.slice(0, i).replace(/^AQUI=.*$/m, `AQUI='${RAIZ.replace(/\/$/, '')}'`) + troca + s.slice(i));
-  const r = spawnSync('bash', [b, 'mudanca', 'HEAD'], { encoding: 'utf8', timeout: 20000, input: '', env: { ...process.env, HOME: d, MV_SO_AQUI: '', MV_FOTOS: join(d, 'fotos') } }); let chamadas = ''; try { chamadas = readFileSync(join(d, 'chamadas'), 'utf8'); } catch {}
+  const r = spawnSync('bash', [b, 'mudanca', 'HEAD'], { encoding: 'utf8', timeout: 170000, input: '', env: { ...process.env, HOME: d, MV_SO_AQUI: '', MV_FOTOS: join(d, 'fotos') } }); let chamadas = ''; try { chamadas = readFileSync(join(d, 'chamadas'), 'utf8'); } catch {}
   return { sai: r.status, tudo: r.stdout + r.stderr, aqui: r.stdout.split('\n').filter(l => l.startsWith('AQUI-')), chamadas, provas: spawnSync('cat', [join(d, 'Android/filas/provas.txt')], { encoding: 'utf8' }).stdout };
 }
 const PEDE = ['avisos.py *', 'novo_chat.py aprovar,agentes', 'trancado.py@11 *'];

@@ -169,7 +169,10 @@ def sobe_sozinha(titulo):
     def chegou():
         if any(x['title'] == titulo for x in itens('notes')): return True
         if j and time.time() - t > 32: adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}"); time.sleep(1)
-    return ate(chegou, 70)
+    r = ate(chegou, 70)
+    if not r: # por que o Android não soltou o envio
+        d = adb('shell', 'dumpsys', 'jobscheduler', PACOTE); print('      agendador: ' + ' | '.join(dict.fromkeys(x.strip() for x in d.splitlines() if re.search(r'(Required|Satisfied|Unsatisfied) constraints|Standby bucket|Run time|Ready:|Network:|failures|isReady|Base heartbeat', x)))[:900] + '\n      rede: ' + rede_ativa() + ' ' + rede_em_uso() + ' ' + str('VALIDATED' in adb('shell', 'dumpsys', 'connectivity')), flush=True)
+    return r
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
     adb('shell', f"svc wifi {'enable' if wifi else 'disable'}; svc data {'enable' if dados else 'disable'}")

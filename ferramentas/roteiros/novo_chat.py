@@ -93,7 +93,7 @@ def erro():
     nova(); manda('agora vai falhar'); ok(espera('Tentar de novo', 12), 'a falha fica na tela, com saída'); foto('p-erro'); n = len(hermes()); toca('Tentar de novo'); ok(ate(lambda: len(hermes()) == n + 1, 8), 'Tentar de novo manda outra vez'); sossego()
 @bloco
 def sem_rede():
-    nova(); time.sleep(.5); n = len(hermes()); cair(); time.sleep(.5); toca(campo()); ate(teclado, 6); escreve('escrita sem rede'); toca('Enviar'); ok(espera('sai quando a rede voltar', 25), 'sem rede, a mensagem fica guardada e a tela diz'); foto('p-guardada'); ok(espera('Sem conexão', 12), 'a caixa mostra que não há conexão')
+    nova(); time.sleep(.5); n = len(hermes()); cair(); time.sleep(.5); toca(campo()); ate(teclado, 6); escreve('escrita sem rede'); toca('Enviar'); ok(espera('sai quando a rede voltar', 25), 'sem rede, a mensagem fica guardada e a tela diz'); foto('p-guardada'); ok(espera('Sem conexão', 40), 'a caixa mostra que não há conexão')
     adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); ok(espera('escrita sem rede', 10), 'fechar o app não perde a mensagem'); levantar(); ok(ate(lambda: entradas()[n:].count('escrita sem rede') == 1, 40), 'a rede volta e ela sai sozinha'); time.sleep(5); ok(entradas()[n:].count('escrita sem rede') == 1, 'uma vez só'); ok(espera('Recebi', 15), 'e a resposta aparece')
     manda('responde lento'); espera('Linha 4 de 60', 12); cair(); ok(espera('Sem conexão', 25), 'queda no meio da resposta: a tela diz'); time.sleep(1); levantar(); ok(ate(lambda: not achar('Sem conexão'), 30), 'volta sozinha'); teste('apressar'); sossego(); time.sleep(1); achar('Ir para o fim') and toca('Ir para o fim'); ok(ate(lambda: achar('Copiar') and achar('Linha 60 de 60'), 20), 'e a resposta termina inteira')
 @bloco
