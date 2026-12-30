@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Bancada: compila e testa um de cada vez em cada máquina, na ordem de chegada. São duas: este notebook e, quando o Artur não está jogando, o PC Windows dele (ferramentas/pc/pc.py).
+# Bancada: compila e testa um de cada vez em cada máquina, na ordem de chegada. São três lugares, e quem escolhe é este programa: a nuvem (GitHub, de graça; ferramentas/nuvem/nuvem.py) roda a mudança com roteiro do celular,
+# cada parte numa máquina; o PC Windows do Artur, quando ele não está jogando (ferramentas/pc/pc.py), roda as provas do app; e este notebook, o resto e tudo o que os outros dois não puderem.
 # rapido, mudanca, um e compilar vão ao PC sozinhos quando ele pode, com o mesmo resultado; o que só vale aqui (foto do computador, emulador, assinado, programa do Linux) fica aqui.
 # PC desligado, ocupado ou que parou no meio não é falha: roda aqui. MV_SO_AQUI=1 na frente obriga o notebook; ferramentas/pc/pc.py desligar | ligar | estado.
 # O app é o novo (android/novo), que está no ar desde a 2.0.0; o de sempre (android/app) só aparece onde protege a volta.
@@ -41,6 +42,7 @@ PY
 gradlear() {
   local d m k resto=() v r0 duvida; ONDE=notebook; T_VEZ=$(agora); d=$(mktemp -d "$FILAS/pc-volta-XXXXXX")
   if [ "${MV_SO_AQUI:-}" = 1 ]; then r=75; else python3 -I "$AQUI/ferramentas/pc/pc.py" bateria "$d" "$@"; r=$?; fi
+  if [ $r = 75 ] && [ "$*" = "$PROVAS_DO_APP" ] && [ -z "${l:-}" ] && nuvem_pode && "${NUVEM[@]}" ocupado; then rapido_na_nuvem "$d" && { rm -rf "$d"; T_VEZ=$T0N; return $r; }; r=75; fi # o PC não pode e o notebook está com outro agente: em vez de esperar a vez, vai para a nuvem
   case $r in 0|1) ;; *) rm -rf "$d"; T_VEZ=$(agora); exec 9>"$FILAS/compilar"; flock 9; T_VEZ=$(agora); cd "$AQUI/android" || return 1; saida=$(./gradlew "$@" 2>&1 9>&-); r=$?; exec 9>&-; cd "$AQUI"; return $r ;; esac
   ONDE=pc; saida=$(cat "$d/saida.txt"); duvida=$(cat "$d/conferir.txt"); while read -r m k; do [ -n "$m" ] || continue; case "$m" in app|novo) v=":$m:testDebugUnitTest" ;; *) v=":$m:test" ;; esac; case " ${resto[*]} " in *" $v "*) ;; *) resto+=("$v") ;; esac; resto+=(--tests "$k"); done < <(sort -u "$d/falta.txt"); rm -rf "$d"
   [ ${#resto[@]} -gt 0 ] || return $r
@@ -61,6 +63,11 @@ mudanca_na_nuvem() { # lê e reescreve $l: sai com o que ainda tem de rodar aqui
   while read -r x; do case "$x" in '') ;; servidor) FALTA_SERVIDOR=1 ;; app) FALTA_RAPIDO=1 ;; *) p='*'; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac; case "$x" in *@*) fica+="${x%@*}.py@${x#*@} $p"$'\n' ;; *) fica+="$x.py $p"$'\n' ;; esac ;; esac; done <"$d/falta.txt"
   for x in "${dig[@]}"; do r=${x% *}; grep -qxF "$r" "$d/passou.txt" && [ "${x#* }" = "$(digital "${P[@]}" "ferramentas/roteiros/$r.py")" ] && printf '%s\tprova: %s\t%s\t%s\n' "${x#* }" "$r" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; done
   rm -rf "$d"; l=$fica; return 0
+}
+PROVAS_DO_APP='--continue :nucleo:test :desktop:test :app:testDebugUnitTest :novo:assembleDebug :novo:testDebugUnitTest' # o rapido, sem opção nenhuma
+rapido_na_nuvem() { # <pasta>: deixa $saida, $r e ONDE como o gradlear. Sai com 1 se a nuvem não rodou tudo
+  local q; T0N=$(agora); "${NUVEM[@]}" rodar "$1/n" app; q=$?; case $q in 0|1) ;; *) return 1 ;; esac; [ ! -s "$1/n/falta.txt" ] || return 1
+  ONDE=nuvem; r=$q; saida=$(cat "$1"/n/app-*/saida.txt); fotos_da_nuvem "$1/n"; rm -f "$AQUI/android/novo/build/outputs/apk/debug/novo-debug.apk" # o app de teste não volta de lá: sem isto, um roteiro testaria o de antes
 }
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
 rapido() { # os argumentos extras vão para o Gradle

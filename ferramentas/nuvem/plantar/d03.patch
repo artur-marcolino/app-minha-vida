@@ -1,0 +1,11 @@
+--- dados/Conversas.kt
++++ dados/Conversas.kt
+@@ -613,7 +613,7 @@ class Conversas private constructor(internal val app: App) {
+         try { for (e in eventos) { if (e == null) run.reconectando = false else tratar(c, run, e); if (run.fechada) break } } finally { call.cancel() }
+     }
+     private fun tratar(c: ConversaAberta, run: Execucao, e: EventoVivo) {
+-        e.id?.let { n -> if (run.ultimo.let { it != null && n <= it }) return; run.ultimo = n } // repetido numa reconexão
++        e.id?.let { n -> if (run.ultimo.let { it != null && n <= it }) return } // repetido numa reconexão
+         run.tentativas = 0; run.reconectando = false
+         val d = runCatching { lerJson(e.dados).obj() }.getOrNull() ?: return
+         when (val ev = d.txt("event").ifEmpty { e.nome }) {
