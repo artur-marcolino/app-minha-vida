@@ -49,9 +49,9 @@ def maquinas(roteiros):
         partes = [ps[:meio], ps[meio:]] if base in LONGOS and len(ps) > 3 else [p.split(',') if p else []]
         for k, x in enumerate(partes): l.append((r, dict(nome=n.replace('@', '-') + (f'-{k + 1}' if len(partes) > 1 else ''), android=a or '17', roteiros=[n + (':' + ','.join(x) if x else '')])))
     return l
-def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_celular=(), nota=''):
+def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_celular=(), nota='', de_novo=False):
     pode(); t0 = time.time(); divisao = maquinas(roteiros); shutil.rmtree(pasta, ignore_errors=True); os.makedirs(pasta)
-    pedido = dict(servidor=servidor, app=APP if app else [], celular=[m for _, m in divisao], defeitos=list(defeitos), defeitos_celular=list(defeitos_celular), em=round(t0))
+    pedido = dict(servidor=servidor, app=[] if not app else [{**x, 'tarefas': [y for t in x['tarefas'] for y in (t, '--rerun')]} for x in APP] if de_novo else APP, celular=[m for _, m in divisao], defeitos=list(defeitos), defeitos_celular=list(defeitos_celular), em=round(t0))
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f: json.dump(pedido, f, ensure_ascii=False)
     remendos = tempfile.mkdtemp()
     for d in dict.fromkeys([*defeitos, *defeitos_celular]): # só pasta/arquivo: o caminho inteiro quem acha é a máquina de lá (parte.py)
@@ -99,6 +99,7 @@ if __name__ == '__main__':
             k = {}; o = a[2:]
             for x in ('defeitos', 'defeitos-celular', 'nota'):
                 for y in [y for y in o if y.startswith(f'--{x}=')]: o.remove(y); v = y.split('=', 1)[1]; k[x.replace('-', '_')] = v if x == 'nota' else v.split(',')
+            if '--de-novo' in o: o.remove('--de-novo'); k['de_novo'] = True # as provas do app rodam mesmo sem mudança: para medir
             i = o.index('celular') if 'celular' in o else len(o)
             try: sys.exit(rodar(a[1], 'servidor' in o[:i], 'app' in o[:i], o[i + 1:], **k))
             except Nao: raise
