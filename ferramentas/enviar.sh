@@ -20,7 +20,7 @@ fotografar_nuvem() { # <pedido.json>: a foto que vai aos testes na nuvem. É a p
   local F=() x i t pai; for x in "${FORA[@]}"; do case "$x" in ferramentas/roteiros/*) ;; *) F+=("$x") ;; esac; done; FORA=("${F[@]}")
   pai=$(git rev-parse -q --verify refs/remotes/origin/nuvem/prova || git rev-parse -q --verify refs/remotes/origin/completo/madrugada || git rev-parse origin/nativo) || return 1
   i=$(mktemp -u); export GIT_INDEX_FILE="$i"; git read-tree HEAD && git add -A && git rm -rq --cached --ignore-unmatch -- docs "${FORA[@]}" && { anonimizar || { rm -f "$i"; return 4; }; } && git read-tree --prefix=docs/ "$pai:docs" &&
-    git update-index --add --cacheinfo "100644,$(git hash-object -w "$1"),ferramentas/nuvem/pedido.json" && t=$(git write-tree); unset GIT_INDEX_FILE; rm -f "$i"; [ -n "${t:-}" ] || return 1
+    git update-index --add --cacheinfo "100644,$(git hash-object -w "$1"),ferramentas/nuvem/pedido.json" && for x in "${@:2}"; do git update-index --add --cacheinfo "100644,$(git hash-object -w "$x"),ferramentas/nuvem/plantar/$(basename "$x")" || return 1; done && t=$(git write-tree); unset GIT_INDEX_FILE; rm -f "$i"; [ -n "${t:-}" ] || return 1
   git commit-tree "$t" -p "$pai" -m 'Testes na nuvem' -m 'Co-authored-by: Rami <372470536+rami-dan10@users.noreply.github.com>'
 }
 fotografar() { # rapido|completo -> escreve o commit da foto. O pai é o último envio deste ramo, ou o da madrugada
@@ -79,8 +79,8 @@ rapido|completo)
   F=$(fotografar "$1") || { [ $? = 4 ] && exit 4; echo 'a foto do código não saiu'; exit 1; }; revisar "$F" || { [ $? = 3 ] && exit 1; exit 4; }
   git update-ref "refs/heads/$1/$RAMO" "$F" && git update-ref "refs/enviado/$COMMIT" "$F" && enviar-github "$AQUI" "$1/$RAMO" ;;
 revisar) F=$(fotografar completo) && revisar "$F" ;;
-nuvem) # <pedido.json>: quem chama é ferramentas/nuvem/nuvem.py. Todos os agentes usam o mesmo ramo, nuvem/prova, para um aproveitar o que o outro já baixou e compilou; as rodadas não se cancelam
-  F=$(fotografar_nuvem "$2") || { [ $? = 4 ] && exit 4; echo 'a foto do código não saiu'; exit 1; }; revisar "$F" >"$2.revisao" || { r=$?; tail -2 "$2.revisao"; [ $r = 3 ] && exit 1; exit 4; }
+nuvem) # <pedido.json> [remendos com defeito, que a máquina aplica lá: o código com defeito não vai]: quem chama é ferramentas/nuvem/nuvem.py. Todos os agentes usam o mesmo ramo, nuvem/prova, para um aproveitar o que o outro já baixou e compilou; as rodadas não se cancelam
+  F=$(fotografar_nuvem "${@:2}") || { [ $? = 4 ] && exit 4; echo 'a foto do código não saiu'; exit 1; }; revisar "$F" >"$2.revisao" || { r=$?; tail -2 "$2.revisao"; [ $r = 3 ] && exit 1; exit 4; }
   exec 7>"$HOME/Android/filas/nuvem-envio"; flock 7; pai=$(git rev-parse -q --verify refs/remotes/origin/nuvem/prova) || pai=$(git rev-parse "$F^") # outro agente pode ter enviado durante a revisão: os mesmos arquivos, por cima do último envio
   [ "$(git rev-parse "$F^")" = "$pai" ] || F=$(git log -1 --format=%B "$F" | git commit-tree "$F^{tree}" -p "$pai")
   git update-ref refs/heads/nuvem/prova "$F" && enviar-github "$AQUI" nuvem/prova >&2 && echo "enviado $F" ;;

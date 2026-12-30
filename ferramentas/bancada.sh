@@ -59,7 +59,7 @@ mudanca_na_nuvem() { # lê e reescreve $l: sai com o que ainda tem de rodar aqui
   "${NUVEM[@]}" rodar "$d" servidor app celular "${alvo[@]}"; q=$?; case $q in 0|1) ;; *) rm -rf "$d"; return 75 ;; esac
   RESUMO+=("${ja[@]}"); mapfile -t -O ${#RESUMO[@]} RESUMO < <(grep -v '^NÃO RODOU' "$d/placar.txt" | sed 's/^\(passou  \|FALHOU  \|CONFERIR\) \(.*\)$/\1 \2 (nuvem)/'); [ $q = 0 ] || RUIM=1; fotos_da_nuvem "$d"; rm -rf "$MV_FOTOS/nuvem"; cp -r "$d" "$MV_FOTOS/nuvem"
   while read -r x; do case "$x" in '') ;; servidor) FALTA_SERVIDOR=1 ;; app) FALTA_RAPIDO=1 ;; *) p='*'; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac; case "$x" in *@*) fica+="${x%@*}.py@${x#*@} $p"$'\n' ;; *) fica+="$x.py $p"$'\n' ;; esac ;; esac; done <"$d/falta.txt"
-  for x in "${dig[@]}"; do r=${x% *}; grep -qE "^passou .* celular $r\$" "$d/placar.txt" && [ "${x#* }" = "$(digital "${P[@]}" "ferramentas/roteiros/$r.py")" ] && printf '%s\tprova: %s\t%s\t%s\n' "${x#* }" "$r" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; done
+  for x in "${dig[@]}"; do r=${x% *}; grep -qxF "$r" "$d/passou.txt" && [ "${x#* }" = "$(digital "${P[@]}" "ferramentas/roteiros/$r.py")" ] && printf '%s\tprova: %s\t%s\t%s\n' "${x#* }" "$r" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; done
   rm -rf "$d"; l=$fica; return 0
 }
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }

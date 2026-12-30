@@ -1,0 +1,11 @@
+--- financas/Pecas.kt
++++ financas/Pecas.kt
+@@ -90,7 +90,7 @@ internal val LETRA_LINHA = Letra.texto.copy(lineHeight = 22.sp); internal val LE
+     Box(modifier.toque(ligado = !ocupado, aoTocar = aoTocar).heightIn(min = 48.dp), Alignment.Center) { Row(Modifier.background(fundo, CircleShape).heightIn(min = 40.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { if (ocupado) Gira(18.dp) else if (icone != null) Ic(icone, 18.dp); T(texto, estilo = Letra.sForte, linhas = 1) } }
+ /** Pílula de escolher com um número ao lado: "No teto 834". */
+ @Composable internal fun FichaComValor(texto: String, valor: String, marcada: Boolean, modifier: Modifier = Modifier, papel: Role = Role.Button, aoTocar: () -> Unit) {
+-    val f by animateColorAsState(if (marcada) Cor.tx else Cor.bu, some(), label = "fundo"); val c by animateColorAsState(if (marcada) Cor.bg else Cor.tx, some(), label = "tinta"); val c2 by animateColorAsState(if (marcada) Cor.mistura(Cor.bg, Cor.tx, .8f) else Cor.t2, some(), label = "valor")
++    val f by animateColorAsState(if (marcada) Cor.tx else Cor.bu, some(), label = "fundo"); val c by animateColorAsState(Cor.tx, some(), label = "tinta"); val c2 by animateColorAsState(if (marcada) Cor.mistura(Cor.bg, Cor.tx, .8f) else Cor.t2, some(), label = "valor")
+     Row(modifier.toque(papel = papel, aoTocar = aoTocar).semantics { selected = marcada }.heightIn(min = 48.dp).drawBehind { drawRoundRect(f, cornerRadius = CornerRadius(size.height / 2)) }.padding(horizontal = 17.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { T(texto, estilo = if (marcada) Letra.botao else Letra.texto, cor = c, linhas = 1); if (valor.isNotEmpty()) T(valor, estilo = Letra.texto.coluna(), cor = c2, linhas = 1) }
+ }
+ /** Fila que rola de lado e sai das margens da tela. margem: a da página. */

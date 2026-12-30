@@ -23,7 +23,11 @@ if o == 'plano':
     for k in ('app', 'celular'): print(f"{k}={json.dumps(P.get(k) or [], ensure_ascii=False)}")
     print('servidor=' + ('true' if P.get('servidor') else 'false'))
 elif o == 'defeitos': # o código com defeito nunca vai ao repositório: nasce aqui, nesta máquina, e some com ela
-    for d in P.get(sys.argv[2] if len(sys.argv) > 2 else 'defeitos') or []: print('plantando', d, flush=True); subprocess.run(['git', 'apply', f'{AQUI}/plantar/{d}.patch'], check=True)
+    for d in P.get(sys.argv[2] if len(sys.argv) > 2 else 'defeitos') or []: 
+        s = open(f'{AQUI}/plantar/{d}.patch').read(); fim = re.search(r'^--- (.+)$', s, re.M)[1]; onde = [x for x in subprocess.run(['git', 'ls-files', 'android'], capture_output=True, text=True).stdout.split('\n') if x.endswith('/' + fim)]
+        como = {x: re.sub(r'^(---|\+\+\+) .+$', lambda m: f"{m[1]} {'a' if m[1] == '---' else 'b'}/{x}", s, flags=re.M) for x in onde}; servem = [t for t in como.values() if subprocess.run(['git', 'apply', '--check'], input=t, text=True, capture_output=True).returncode == 0]
+        if len(servem) != 1: sys.exit(f'{d}: {fim} serve em {len(servem)} lugares')
+        print('plantando', d, flush=True); subprocess.run(['git', 'apply'], input=servem[0], text=True, check=True)
 elif o == 'gradle': sys.exit(gradle(sys.argv[2:]))
 elif o == 'app':
     r = gradle(parte('app', sys.argv[2])['tarefas'])

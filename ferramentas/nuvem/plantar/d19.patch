@@ -1,0 +1,11 @@
+--- dados/Aparelho.kt
++++ dados/Aparelho.kt
+@@ -35,7 +35,7 @@ fun enviarDepois(app: App) {
+         OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
+ }
+ class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+-    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
++    override suspend fun doWork(): Result { (applicationContext as App).mv.rodarSincronia(); return Result.success() }
+ }
+ 
+ /** Aviso do sistema com o app fora da frente. No Android quem avisa é o push do servidor (avisos/Avisos.kt), que chega até com o app fechado. */
