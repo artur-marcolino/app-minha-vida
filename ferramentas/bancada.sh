@@ -119,7 +119,8 @@ servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error &
 CODIGO=(android ':!android/*/src/test' ':!android/fotos' public/zzz servidor src package-lock.json ferramentas/servidor-teste.mjs ferramentas/hermes-falso.mjs ferramentas/bancada.sh)
 # O número da versão fica de fora: trocá-lo não muda o que o app faz, e o ensaio de atualização confere o número.
 sem_versao() { sed -E 's/^( *versionCode = )[0-9]+$/\1N/; s/^( *versionName = )"[0-9.]+"$/\1N/; s/^( *version(Code|Name) = .*getOrElse\()"[0-9.]+"/\1N/; s/^(val (versao|codigo) = .*getOrElse\()"[0-9.]+"/\1N/' "$1"; }
-digital() { (cd "$AQUI" || exit; l=$(git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ ! -f "$f" ] || printf '%s\n' "$f"; done); s=$(xargs -d '\n' sha256sum <<<"$l") # de uma vez: um programa por arquivo levava 17 s com o notebook ocupado
+digital() { (cd "$AQUI" || exit; l=$(git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ ! -f "$f" ] || printf '%s\n' "$f"; done); s=$(python3 -Ic 'import sys, hashlib
+for f in sys.stdin.read().splitlines(): print(hashlib.sha256(open(f, "rb").read()).hexdigest() + "  " + f)' <<<"$l") # de uma vez: um programa por arquivo levava 17 s com o notebook ocupado. E sem a lista no comando: nela há gradle-wrapper.jar, e o vigia do notebook tomava isto por compilação e punha na fila
   for f in android/{app,novo,desktop}/build.gradle.kts; do grep -qxF "$f" <<<"$l" && s=$(awk -v f="$f" -v n="$(sem_versao "$f" | sha256sum) $f" 'substr($0, 67) == f { print n; next } { print }' <<<"$s"); done; printf '%s\n' "$s" | sha256sum | cut -c1-24); }
 PROVAS="$FILAS/provas.txt"; DO_ZERO=''
 P=(ferramentas/emu.py ferramentas/leitor ferramentas/controle ferramentas/roteiros/comum.py ferramentas/roteiros/novo_comum.py ferramentas/roteiros/financas_cena.py) # as peças que os roteiros usam
