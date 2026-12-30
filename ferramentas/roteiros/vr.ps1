@@ -5,7 +5,7 @@ function RegraDoVr { (Docs).docs.vr.items | Where-Object { $_.id -eq 'ajustes' }
 function CaiuEm { $d = (RegraDoVr).datas; if ($d -and @($d.PSObject.Properties).Count) { [string]@($d.PSObject.Properties)[0].Value } else { 'nenhum' } }
 function AbrirRecarga { Tecla '^3'; Start-Sleep 2; Clicar 517 33; Start-Sleep 1; $p = New-Object Tela+P; $p.x = 683; $p.y = 500; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y)
   foreach ($i in 1..40) { [Tela]::mouse_event(0x0800, 0, 0, 4294967176, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }; Start-Sleep 1; Clicar 820 560; Start-Sleep 1 } # até o fim da página, onde a linha da próxima recarga fica sempre no mesmo lugar
-function Marcar($vezes, $nome) { AbrirRecarga; foreach ($i in 1..$vezes) { Clicar 533 483 }; Foto "vr-$nome"; Clicar 683 557; Start-Sleep 2 }
+function Marcar($vezes, $retrato) { AbrirRecarga; Clicar 533 483; for ($i = 2; $i -le $vezes; $i++) { Clicar 533 460 }; Foto "vr-$retrato"; Clicar 683 534; Start-Sleep 2 } # com o dia mudado a folha ganha "Voltar ao dia da regra" e sobe 23 pontos
 
 Write-Host '== VR: a recarga que caiu antes do dia da regra'
 Cena 'vespera'; $regra = (RegraDoVr).recarga; Confere 'a prova começa sem nenhum dia corrigido' ((CaiuEm) -eq 'nenhum') (CaiuEm)
