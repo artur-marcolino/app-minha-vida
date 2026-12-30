@@ -1,0 +1,24 @@
+# Deixa a máquina do GitHub com os mesmos caminhos do notebook, para as ferramentas daqui rodarem lá sem mudar nada.
+name: preparar
+description: Java, Android e, se pedido, o emulador
+inputs:
+  emulador: { description: versão do Android do emulador, default: '' }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { API: '${{ inputs.emulador }}' }
+      run: |
+        mkdir -p ~/Android/filas && ln -sfn "$ANDROID_HOME" ~/Android/Sdk && ln -sfn "$JAVA_HOME_21_X64" ~/Android/jdk
+        echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+        sudo timedatectl set-timezone America/Sao_Paulo
+        [ -n "$API" ] || exit 0
+        command -v bc >/dev/null || sudo apt-get install -y -q bc >/dev/null
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+        sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm; nproc; free -g | sed -n 2p
+        case "$API" in 11) N=30 ;; 17) N=37.0 ;; *) echo "Android $API não previsto"; exit 1 ;; esac
+        S="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-$N;google_apis;x86_64"
+        (yes 2>/dev/null || true) | "$S/sdkmanager" "$I" emulator platform-tools 'platforms;android-37.0' 'build-tools;37.0.0' >/tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+        A=minhavida; [ "$API" = 17 ] || A="minhavida-$API"
+        echo no | "$S/avdmanager" create avd -n "$A" -k "$I" -d pixel_7 >/dev/null; C=~/.android/avd/$A.avd/config.ini
+        sed -i '/^hw.ramSize\|^disk.dataPartition.size/d' "$C"; printf 'hw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$C"; "$ANDROID_HOME/emulator/emulator" -version | head -1; grep -E 'ncore|lcd.density' "$C"

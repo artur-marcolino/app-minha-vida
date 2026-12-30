@@ -25,8 +25,15 @@
 #   minha_vida.py arquivo listar --conversa ID
 #   minha_vida.py arquivo transcrever <arq_id>                             (mensagem de voz -> texto; também mostra no app)
 #   minha_vida.py anotar <tema> '<fato>'                                   (fato novo sobre o dono, na skill perfil-<tema>)
-#   minha_vida.py agente criar --conversa ID --titulo T --objetivo O [--pronto P] [--projeto DIR] [--nao-mexer X] [--pesado]   (pesado: quase todo o tempo com emulador, compilação, vídeo ou navegador sem tela; só um por vez)
-#   minha_vida.py agente listar [--conversa ID] | ver <id> | corrigir <id> --texto T | parar <id>
+#   minha_vida.py agente criar --conversa ID --titulo T --objetivo O [--pronto P] [--projeto DIR] [--nao-mexer X] [--modelo opus|sonnet] [--raciocinio muito-alto --porque MOTIVO] [--pesado]   (modelo: sem dizer, vale o ajuste "Modelo dos agentes". pesado: quase todo o tempo com emulador, compilação, vídeo ou navegador sem tela; só um por vez)
+#   minha_vida.py agente listar [--conversa ID] | ver <id> | corrigir <id> --texto T [--modelo opus|sonnet] [--raciocinio muito-alto --porque MOTIVO] | parar <id>   (corrigir: ele segue com o modelo dele; --modelo troca dali em diante)
+#      (raciocínio: Alto sempre. muito-alto só pede: quem libera é o dono, no cartão do Controle, e o agente espera a resposta)
+#   minha_vida.py ideia guardar --titulo T --objetivo O [--porque P] [--conversa ID] | ideia listar   (fica na coluna Ideias do Quadro; nada trabalha até ele começar)
+#   minha_vida.py oficina [ver <id>]                                        (a oficina noturna: ligada?, ideias, placar; uma ideia inteira, com os crivos)
+#   minha_vida.py oficina ligar | desligar
+#   minha_vida.py oficina direcao [economia | problemas --porque T]          (o que o motor procura primeiro; sem nada, mostra a que vale e o histórico. Só a Rami muda, respondendo ao dono)
+#   minha_vida.py oficina no-ar <id> | medir <id> --resultado N --como T | desfeita <id> --porque T
+#   (nem o crivo da Rami nem o sim dele têm comando: vale o que é dito na conversa Oficina noturna. no-ar só registra, depois de publicado)
 # Módulos: tasks, notes, events, habits, bills, tx, lembretes
 import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
@@ -182,7 +189,7 @@ def agente(a):
     acao = a.pop(0) if a else ""
     if acao == "criar":
         corpo = {"conversa": opt(a, "--conversa"), "titulo": opt(a, "--titulo"), "objetivo": opt(a, "--objetivo"), "pronto_quando": opt(a, "--pronto"),
-                 "projeto": opt(a, "--projeto"), "nao_mexer": opt(a, "--nao-mexer"), "peso": "pesado" if opt(a, "--pesado", flag=True) else None}
+                 "projeto": opt(a, "--projeto"), "nao_mexer": opt(a, "--nao-mexer"), "modelo": opt(a, "--modelo"), "raciocinio": opt(a, "--raciocinio"), "porque": opt(a, "--porque"), "peso": "pesado" if opt(a, "--pesado", flag=True) else None}
         faltam = [k for k in ("conversa", "titulo", "objetivo") if not corpo[k]]
         if faltam:
             return {"erro": "Falta --" + ", --".join(faltam)}
@@ -195,8 +202,51 @@ def agente(a):
         caminho = "/trabalhos/" + urllib.parse.quote(a.pop(0), safe="")
         if acao == "ver":
             return chamar("GET", caminho)
-        return chamar("POST", f"{caminho}/{acao}", {"texto": opt(a, "--texto") or ""} if acao == "corrigir" else {})
+        return chamar("POST", f"{caminho}/{acao}", {k: v for k, v in (("texto", opt(a, "--texto") or ""), ("modelo", opt(a, "--modelo")), ("raciocinio", opt(a, "--raciocinio")), ("porque", opt(a, "--porque"))) if v is not None} if acao == "corrigir" else {})
     return {"erro": "Uso: agente criar|listar|ver|corrigir|parar ... Rode com --help."}
+
+
+def ideia(a):
+    acao = a.pop(0) if a else ""
+    if acao == "listar":
+        return chamar("GET", "/ideias")
+    if acao == "guardar":
+        corpo = {"titulo": opt(a, "--titulo"), "objetivo": opt(a, "--objetivo"), "porque": opt(a, "--porque"), "conversa": opt(a, "--conversa"), "pronto_quando": opt(a, "--pronto"), "peso": "pesado" if opt(a, "--pesado", flag=True) else None}
+        faltam = [k for k in ("titulo", "objetivo") if not corpo[k]]
+        if faltam:
+            return {"erro": "Falta --" + ", --".join(faltam)}
+        return chamar("POST", "/ideias", {k: v for k, v in corpo.items() if v})
+    return {"erro": "Uso: ideia guardar|listar ... Rode com --help."}
+
+
+def oficina(a):
+    uso = {"erro": "Uso: oficina [ver <id>] | ligar | desligar | direcao [economia|problemas --porque T] | no-ar | medir | desfeita. Rode com --help."}
+    acao = a.pop(0) if a else "ver"
+    if acao == "ver":
+        return chamar("GET", "/oficina" + ("/" + urllib.parse.quote(a[0], safe="") if a else ""))
+    # daqui para baixo muda alguma coisa: palavra que o comando não conhece não é ignorada, e nada é pedido ao servidor
+    if acao in ("ligar", "desligar"):
+        return uso if a else chamar("POST", "/oficina/chave", {"ligada": acao == "ligar"})
+    if acao == "direcao":
+        if not a:
+            r = chamar("GET", "/oficina")
+            return {k: r.get(k) for k in ("direcao", "direcoes")} if "direcoes" in r else r
+        corpo = {"direcao": a.pop(0), "porque": opt(a, "--porque") or "", "conversa": os.environ.get("HERMES_SESSION_ID") or ""}
+        return uso if a else chamar("POST", "/oficina/direcao", corpo)
+    if acao == "historia" and a:
+        return uso if len(a) > 1 else chamar("POST", "/oficina/historia", {"arquivo": a[0]})
+    if acao == "primeira":
+        corpo = {"mudanca": opt(a, "--mudanca") or ""}
+        return uso if a else chamar("POST", "/oficina/primeira", corpo)
+    campos = {"no-ar": [], "medir": ["resultado", "como"], "desfeita": ["porque"]}
+    if acao not in campos or not a:
+        return uso
+    corpo = {"id": a.pop(0), **{c: opt(a, "--" + c) for c in campos[acao]}}
+    if a:
+        return uso
+    if acao == "medir":
+        corpo["resultado"] = float(corpo["resultado"] or "nan")
+    return chamar("POST", "/oficina/" + acao, {k: v for k, v in corpo.items() if v is not None})
 
 
 USO_VR = "Uso: vr | vr registrar <valor> [--desc T] [--dia D] | vr saldo <valor> | vr editar <id> [--valor N] [--desc T] [--dia D] | vr apagar <id> | vr ajustes [--dia-da-recarga N|ultimo-util] [--valor N] [--acumula sim|nao] | vr recarga <AAAA-MM-DD>"
@@ -259,8 +309,9 @@ def js(texto):
 
 def main():
     a = sys.argv[1:]
-    if not a or a[0] in ("-h", "--help", "ajuda"):
-        print(__doc__ or open(__file__, encoding="utf-8").read().split("import")[0])
+    if not a or a[0] == "ajuda" or "-h" in a or "--help" in a:  # em qualquer posição: pedir ajuda nunca executa o comando
+        ajuda = open(__file__, encoding="utf-8").read().split("import")[0]
+        print("\n".join(l for l in ajuda.split("\n") if "oficina" in l.lower()) if a[:1] == ["oficina"] else ajuda)
         return
     cmd = a.pop(0)
     if cmd == "resumo":
@@ -297,6 +348,10 @@ def main():
         out = arquivo(a)
     elif cmd == "agente":
         out = agente(a)
+    elif cmd == "ideia":
+        out = ideia(a)
+    elif cmd == "oficina":
+        out = oficina(a)
     elif cmd == "anotar":
         from anotar_dono import anotar
         out = anotar(a[0], a[1]) if len(a) == 2 else {"erro": "Uso: anotar <tema> '<fato>'"}

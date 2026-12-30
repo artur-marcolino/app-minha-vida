@@ -15,6 +15,7 @@
 #   ferramentas/bancada.sh compilar [tarefas]    núcleo e computador (testes) + APK de teste desta pasta, ou outras tarefas do Gradle (ex.: :desktop:createDistributable); mostra só erros
 #   ferramentas/bancada.sh usar <comando...>     com o emulador só para você: sobe o servidor de teste DESTA pasta na 8790 e roda o comando
 #                                                MV_ANDROID=10|11|12 antes dele: o mesmo num Android antigo (troca de emulador sozinho, e destroca no próximo "usar"). O padrão é o 17
+#   ferramentas/bancada.sh roteiros <nome[@android][:pedaços]>...   vários roteiros do emulador, com placar no fim
 #   ferramentas/bancada.sh ligar                 só o emulador, até ele ser desligado. Rode num processo de segundo plano só dele antes de uma série: cada processo da Rami tem 4 GB, e emulador com compilador não cabem no mesmo
 # rapido e completo anotam cada estação (começo, fim, fila, resultado, commit) em ~/Android/filas/medidas.jsonl; MV_NOTA vai junto.
 # O Windows não roda aqui: ferramentas/enviar.sh (docs/nativo/WINDOWS.md).
@@ -203,6 +204,10 @@ completo)
   mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"
   anotar completo TOTAL "$T0" "$(agora)" 0 $RUIM
   echo; printf '%s\n' "${RESUMO[@]}"; echo "completo: $(veredito), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo ' COM MUDANÇAS FORA DO COMMIT')"; exit $RUIM ;;
+roteiros) # <nome[@android][:pedaços]>...  os do emulador, com o APK de MV_APK ou o já compilado, com a mesma regra de repetir só o que falhou. É o que a nuvem roda em cada máquina
+  shift; cd "$AQUI" || exit 1; MODO=roteiros; T0=$(agora); for x in "$@"; do p=''; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac
+    case "$x" in *@*) estacao "Android ${x#*@}: ${x%@*}" antigo "${x#*@}" "${x%@*}.py" "$p" </dev/null; desligar_antigo ;; *) estacao "emulador: $x" roteiro "ferramentas/roteiros/$x.py" "$p" </dev/null ;; esac; done
+  echo; printf '%s\n' "${RESUMO[@]}"; echo "roteiros: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 ligar)
   "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 shell true 2>/dev/null && { echo 'o emulador já está ligado'; exit 0; }
   echo $$ >"$FILAS/ligar.pid"; trap 'rm -f "$FILAS/ligar.pid" "$FILAS/religar"' EXIT; while :; do "${EMULADOR[@]}" >"$FILAS/emulador.log" 2>&1; [ -e "$FILAS/religar" ] || break; rm -f "$FILAS/religar"; done ;;

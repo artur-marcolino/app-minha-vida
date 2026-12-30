@@ -17,6 +17,9 @@ import { abrirEstaticos } from './estaticos.mjs';
 import { agendar } from './agenda.mjs';
 import { abrirAplicativo } from './aplicativo.mjs';
 import { ligarControle } from './controle/ligar.mjs';
+import { ligarOficina } from './oficina/ligar.mjs';
+import { ligarFora } from './fora.mjs';
+import { ligarLimpeza } from './limpeza.mjs';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const MAX_CORPO = 24 * 1024 * 1024; // o maior pedido válido é um anexo de 20 MB
@@ -54,6 +57,9 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   // De quem é a vez do programa pesado e quem está pausado esperando (o vigia escreve a cada segundo: servidor/memoria/vigia.py). Velho = o vigia parou: não vale.
   env.vezDoPesado ??= () => { try { const o = JSON.parse(readFileSync(segredos.MV_VIGIA || `/run/user/${process.getuid()}/minha-vida-memoria.json`, 'utf8')); return Date.now() / 1000 - o.em < 15 ? o.vez || null : null; } catch { return null; } };
   ligarControle(env, segredos); // Controle: o que este servidor enxerga do Hermes e o soquete da mão (servidor/controle)
+  if (segredos.MV_FORA !== 'nao') ligarFora(env, { pasta: join(dados, 'fora'), programa: segredos.MV_FORA || join(homedir(), '.local/bin/pedir-fora') }); // agente de código no GPT quando a cota do Claude acaba
+  ligarOficina(env, segredos, versao); // Oficina noturna: a ideia que o motor deixou na pasta, o crivo da Rami e o que vem depois dele (servidor/oficina)
+  ligarLimpeza(env, segredos, { dados }); // conversa de agente sai do Hermes 7 dias depois do fim (servidor/limpeza.mjs)
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles
@@ -101,9 +107,13 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   const servidor = http.createServer({ requestTimeout: 120_000, headersTimeout: 20_000 }, atender);
   return {
     servidor, env, worker, ctx,
-    rodarAgendado: cron => worker.scheduled({ cron, scheduledTime: Date.now() }, env, ctx),
+    rodarAgendado: cron => {
+      if (cron === '* * * * *') { ctx.waitUntil(env.oficina.tocar()); ctx.waitUntil(env.limpeza.tocar()); }
+      return worker.scheduled({ cron, scheduledTime: Date.now() }, env, ctx);
+    },
     async esperar() { while (pendentes.size) await Promise.all(pendentes); },
     async fechar(prazo = 20_000) {
+      env.limpeza.parada = true; // a rodada em andamento não começa outra conversa
       servidor.close(); servidor.closeIdleConnections();
       await Promise.race([Promise.all(pendentes), new Promise(r => setTimeout(r, prazo).unref())]);
       servidor.closeAllConnections();

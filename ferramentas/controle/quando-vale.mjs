@@ -4,8 +4,9 @@
 //   C  só numa conversa nova                                   R  só depois de reiniciar o Hermes
 //   node ferramentas/controle/quando-vale.mjs [chave ...]      escreve ~/Android/bancada-controle/quando-vale.json
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { CASA, CHAVE, HERMES, PASTA, UNIDADE, ate, dorme, ligar, modelo, resultado } from './bancada.mjs';
 
@@ -57,6 +58,11 @@ s('auxiliary.approval.model', { v: 'falso-3', passos: [T(PERIGO), ok], apoio: 'A
 s('auxiliary.compression.model', { v: 'falso-3', base: [['compression.protect_last_n', 2], ['compression.protect_first_n', 1]], enche: 150000, passos: [ok], viu: r => r.apoios.some(p => p.corpo.model === 'falso-3') });
 s('compression.enabled', { v: false, base: [['compression.protect_last_n', 2], ['compression.protect_first_n', 1]], enche: 150000, passos: [ok], viu: r => !r.apoios.some(p => /summar|compact/i.test(JSON.stringify(p.corpo.messages))) });
 s('compression.threshold', { v: 0.9, base: [['compression.protect_last_n', 2], ['compression.protect_first_n', 1]], enche: 155000, passos: [ok], viu: r => !r.apoios.some(p => /summar|compact/i.test(JSON.stringify(p.corpo.messages))) });
+// a pausa: a conversa fica parada (para) e a mensagem seguinte tem de pedir a nota ao motor
+cpSync(fileURLToPath(new URL('../../servidor/fala-guardada', import.meta.url)), join(CASA, 'plugins', 'fala-guardada'), { recursive: true });
+const PARADA = { enche: 60000, para: 5000, passos: [ok], apoio: 'nota da bancada '.repeat(20), viu: r => r.apoios.some(p => /guardada ao pé da letra/.test(JSON.stringify(p.corpo.messages))) };
+s('compression.idle_compact_after_seconds', { v: 3, base: [['context.engine', 'fala-guardada']], ...PARADA });
+s('context.engine', { v: 'fala-guardada', base: [['compression.idle_compact_after_seconds', 3]], ...PARADA });
 s('approvals.mode', { v: 'manual', passos: [T(PERIGO), ok], apoio: 'APPROVE', viu: r => r.pediu });
 s('command_allowlist', { v: [PERIGO], base: [['approvals.mode', 'manual']], passos: [T(PERIGO), ok], viu: r => !r.pediu && /exit_code": 0/.test(r.lido) });
 s('approvals.deny', { v: ['*marca-proibida*'], passos: [T('echo marca-proibida'), ok], viu: r => /den(y|ied)|block/i.test(r.lido) });
@@ -91,6 +97,7 @@ const passosDe = x => (typeof x.passos === 'function' ? x.passos() : x.passos);
 async function sondar(x, sess, durante) {
   if (x.cron) { x.conta?.antes(); const r = await agendada({ ...x, passos: passosDe(x) }); return { r, viu: x.viu(r, x) }; }
   if (x.enche && !durante) await mandar(sess, { passos: [T('true'), T('true'), { texto: 'cheio', tokens: x.enche }] }); // deixa a conversa cheia para o resumo ter motivo
+  if (x.para && !durante) await dorme(x.para);
   x.conta?.antes(); const passos = passosDe(x), r = await mandar(sess, { ...x, passos: x.enche && durante ? [{ ...T('true'), tokens: x.enche }, T('true'), ok] : passos }, durante); return { r, viu: x.viu(r, x) };
 }
 async function medir(x) {

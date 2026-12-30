@@ -1,7 +1,7 @@
 // Minha Vida · o que um aviso diz: a mensagem da Rami em texto corrido e o pedido de aprovação aberto.
 // Uma fonte só para as notificações do celular e do navegador (src/push.js) e para os programas de computador, que perguntam
 // por GET /api/hermes/avisos enquanto estão abertos. Nada sai daqui sem passar por semSegredos.
-import { semSegredos } from './historico.js';
+import { semSegredos, semEstado } from './historico.js';
 
 export const MAX_TEXTO = 600;
 export const MAX_TITULO = 40;
@@ -16,7 +16,7 @@ const cortar = (t, max) => {
 
 /** Markdown e marcadores virados texto que se lê numa notificação. Os parágrafos ficam: o Android mostra tudo ao expandir. */
 export function textoDoAviso(md, max = MAX_TEXTO) {
-  const bruto = String(md || '');
+  const bruto = semEstado(md);
   const arquivos = (bruto.match(/\[\[arquivo:[^\]\n]*\]\]/g) || []).length;
   let t = bruto.replace(/\r\n?/g, '\n')
     .replace(/\[\[\s*(?:t[íi]tulo|arquivo)\s*:[^\]\n]*\]\]/gi, '')
@@ -46,20 +46,25 @@ export function pedidoDe(r) {
   return { id: r.pedido, run: r.run_id, quem: r.agente ? tituloDoAviso(r.agente) : '', motivo: d.motivo || '', comando: d.comando || '' };
 }
 
-/** Execuções que terminaram e viram aviso. As de um agente não: quem conta é a Rami, e só depois de conferido que saiu texto (rami.js). */
+/** Execuções que terminaram e viram aviso. As de um agente não: quem conta é a Rami, e só depois de conferido que saiu texto (rami.js). O crivo dela na oficina noturna
+ *  também não: ele é avisado pelo que ela decide mostrar (hermes_recados), de dia. */
 export const SQL_MENSAGENS = `
   SELECT run_id, conv_id, created, fim, saida, (texto LIKE '[[app]] O agente "%' OR texto LIKE '[[app]] O trabalho "%') AS noticia
   FROM hermes_runs
   WHERE status = 'completed'
     AND conv_id NOT IN (SELECT conv_id FROM hermes_trabalhos)
+    AND COALESCE(texto, '') NOT LIKE '[[app]] Oficina noturna%'
     AND ((COALESCE(texto, '') NOT LIKE '[[app]] O agente "%' AND COALESCE(texto, '') NOT LIKE '[[app]] O trabalho "%')
       OR run_id IN (SELECT aviso_run FROM hermes_trabalhos WHERE aviso IS NOT 'escrevendo' AND aviso_run IS NOT NULL))
   UNION ALL
   SELECT 'rec_' || id, conv_id, em, em, texto, 1 FROM hermes_recados WHERE tipo = 'fim'`; // o pedido de aprovação tem aviso próprio
+/** Os agentes que a oficina noturna abriu, trabalhando agora para ela (ver DA_OFICINA, em rami.js). */
+export const AGENTES_DA_OFICINA = "SELECT p.agente FROM oficina_preparos p JOIN oficina_propostas o ON o.id = p.proposta JOIN hermes_trabalhos w ON w.conv_id = p.agente WHERE w.estado = 'rodando' AND o.aplicada IS NULL";
 export const SQL_PEDIDOS = `
   SELECT r.run_id, r.pedido, r.pedido_dados, r.created, COALESCE(t.pai, r.conv_id) AS conv_id, t.titulo AS agente
   FROM hermes_runs r LEFT JOIN hermes_trabalhos t ON t.conv_id = r.conv_id
-  WHERE r.pedido IS NOT NULL AND r.fim IS NULL AND r.modo <> 'yolo'`;
+  WHERE r.pedido IS NOT NULL AND r.fim IS NULL AND r.modo <> 'yolo' AND COALESCE(r.texto, '') NOT LIKE '[[app]] Oficina noturna%'
+    AND r.conv_id NOT IN (${AGENTES_DA_OFICINA})`; // o que o agente da oficina pede é negado pela própria oficina (crivo.mjs)
 
 /** Para o programa de computador: o que chegou depois de `desde` e os pedidos abertos agora. */
 export async function lerAvisos(env, desde = 0, agora = Date.now()) {

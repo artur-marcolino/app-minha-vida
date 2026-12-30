@@ -13,6 +13,12 @@ data class Agente(
     val run: String, val pedidos: List<PedidoDeOk>, val pedido: String = "", val tarefas: List<ItemDaConversa> = emptyList(), val completo: Boolean = false,
     /** Por que ele não anda agora, nas palavras do servidor: a fila, ou a vez do programa pesado. Vazio = nada o segura (ou servidor antigo). */
     val espera: String = "",
+    /** O robô dele, gravado ao nascer (Robo.kt). */
+    val cor: String = "", val oficio: String = "",
+    /** Na fila: por que ainda não começou, em poucas palavras. segura: acabou de entrar pelo Quadro, e ainda dá para desfazer. */
+    val motivo: String = "", val segura: Boolean = false,
+    /** Quando saiu do quadro; 0 = está nele. */
+    val fora: Long = 0, val pesado: Boolean = false, val ajudantes: List<Ajudante> = emptyList(),
 ) {
     val rodando get() = estado == "rodando"
     val vivo get() = rodando || estado == "fila"
@@ -25,7 +31,8 @@ fun pedidosDeOk(o: JsonObject): List<PedidoDeOk> = o["pedidos"].lista().orEmpty(
 fun agenteDe(o: JsonObject, completo: Boolean = false): Agente = o["conversa"].obj().let { c ->
     Agente(o.id, o.txt("titulo"), o.txt("estado"), o.longo("criado"), o.longo("inicio"), o.longo("fim"), o.longo("ultima"), o.txt("resultado"), c?.txt("id").orEmpty(), c?.txt("titulo").orEmpty(),
         o.txt("modelo"), o.txt("esforco"), o.txt("modo"), etapaDoAgente(o["etapa"].obj()), o.txt("run"), pedidosDeOk(o), o.txt("pedido"),
-        o["tarefas"].lista().orEmpty().mapNotNull { it.obj() }.map { ItemDaConversa(it.txt("texto"), it.txt("estado")) }, completo, o.txt("espera"))
+        o["tarefas"].lista().orEmpty().mapNotNull { it.obj() }.map { ItemDaConversa(it.txt("texto"), it.txt("estado")) }, completo, o.txt("espera"),
+        o.txt("cor").ifEmpty { Robo.corDoId(o.id) }, o.txt("oficio").ifEmpty { Robo.oficioDe(o.txt("titulo"), o.txt("pedido")) }, o.txt("motivo"), o.sim("segura"), o.longo("fora"), o.txt("peso") == "pesado", ajudantesDe(o))
 }
 
 /* ---------- a lista ---------- */

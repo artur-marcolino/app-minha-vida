@@ -26,6 +26,7 @@ function makeD1() {
     CREATE TABLE sessions (hash TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, ua TEXT);
     CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE hermes_conv (id TEXT PRIMARY KEY, title TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE hermes_trabalhos (conv_id TEXT PRIMARY KEY, pai TEXT NOT NULL, limpando INTEGER, limpo INTEGER);
     CREATE TABLE hermes_runs (
       run_id  TEXT PRIMARY KEY,
       conv_id TEXT NOT NULL,

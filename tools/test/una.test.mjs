@@ -1,10 +1,14 @@
 // Uma Rami só (RAMI_UNA): modo por conversa herdado, registro e controle dos agentes, modelos separados (SQLite de verdade).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { hermesRoute, agenteRoute, acompanharEstela, tocarFila, anexarCustos } from '../../src/hermes.js';
-import { pedidoLegivel, fichaLimpa } from '../../src/una.js';
+import { pedidoLegivel, fichaLimpa, instrucoesUna } from '../../src/una.js';
 import { limparMensagens, juntarRecados } from '../../src/historico.js';
 import { montarCatalogo, raciocinioDe, ajustarRaciocinio } from '../../src/modelos.js';
 
@@ -69,11 +73,78 @@ test('mensagem vai sempre para a Rami, no perfil principal, com ficha, agentes e
 test('mensagem falada pede resposta curta para ouvir, só naquela mensagem, sem trocar modelo nem raciocínio', async () => {
   const c = cena(), instr = async corpo => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', corpo); return c.runs.get(run_id).corpo; };
   const escrita = await instr({ texto: 'oi', modoDaConversa: true }), falada = await instr({ texto: 'o que eu tenho hoje', modoDaConversa: true, voz: true }), depois = await instr({ texto: 'e agora por escrito', modoDaConversa: true });
-  assert.match(falada.instructions, /lida em voz alta/); assert.match(falada.instructions, /Sem markdown/);
-  for (const x of [escrita, depois]) assert.doesNotMatch(x.instructions, /voz alta/);
+  assert.match(falada.input, /lida em voz alta/); assert.match(falada.input, /Sem markdown/);
+  for (const x of [escrita, depois]) assert.doesNotMatch(x.instructions + x.input, /voz alta/);
   assert.equal(falada.model, escrita.model); assert.deepEqual(falada.model_options, escrita.model_options);
-  assert.equal(falada.input, 'o que eu tenho hoje'); // a mensagem fica no histórico como ele disse
-  for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).instructions, /voz alta/);
+  assert.ok(falada.input.startsWith('o que eu tenho hoje\n\n[[app:estado]]\n')); // antes do bloco do app, a mensagem como ele disse
+  for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).input, /voz alta/);
+});
+
+/* ---------- ordem do contexto: as instruções vêm antes da conversa, e uma letra trocada nelas faz o modelo regravar tudo ---------- */
+const enviar = async (c, corpo) => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', typeof corpo === 'string' ? { texto: corpo } : corpo); return c.runs.get(run_id).corpo; };
+
+test('instruções idênticas, byte a byte, com hora, agentes, recado, voz, anexo e notícia diferentes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 2, 46) }); // 23:46 de 29/12 em São Paulo
+  const c = cena({ lerFicha: () => 'x\n§\n- Mora sozinho', ARQUIVOS: {} }), vistas = [];
+  vistas.push(['sem agente, 23:46', await enviar(c, 'oi')]);
+  t.mock.timers.tick(150_000); const a = await c.criar('Gráfico');
+  vistas.push(['outro minuto, agente começando', await enviar(c, 'e aí?')]);
+  t.mock.timers.tick(3 * 3600e3);
+  c.linhas.set(a.trabalho, [{ id: 1, role: 'user', content: 'faça', timestamp: Date.now() / 1000 - 60 }, { id: 2, role: 'assistant', content: 'Estou desenhando as barras.', timestamp: Date.now() / 1000 - 50, tool_calls: [{ id: 'x', function: { name: 'read_file', arguments: '{"path":"/a/b.txt"}' } }] }]);
+  vistas.push(['outro dia, agente no meio', await enviar(c, 'como está?')]);
+  vistas.push(['falada', await enviar(c, { texto: 'o que eu tenho hoje', voz: true })]);
+  c.DB.raw.prepare("INSERT INTO hermes_arq (id, conv_id, nome, tipo, tamanho, origem, criado) VALUES ('arq_conta000000000000001', 'conversa1', 'conta.pdf', 'application/pdf', 2048, 'dono', ?)").run(Date.now());
+  vistas.push(['com anexo', await enviar(c, { texto: 'lança', anexos: ['arq_conta000000000000001'] })]);
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('r1', 'conversa1', 'fim', 'O notebook ficou com pouca memória.', ?)").run(Date.now());
+  vistas.push(['com recado do app', await enviar(c, 'que houve?')]);
+  Object.assign(c.runs.get(c.linha(a.trabalho).run_id), { status: 'completed', output: 'feito' }); await tocarFila(c.env);
+  vistas.push(['notícia do agente', c.runs.get(c.linha(a.trabalho).aviso_run).corpo]);
+  const bytes = x => Buffer.from(x.instructions, 'utf8'), base = bytes(vistas[0][1]);
+  assert.ok(base.length > 3000); assert.match(vistas[0][1].instructions, /Mora sozinho/); assert.match(vistas[0][1].instructions, /título automático/);
+  for (const [quando, x] of vistas) assert.ok(bytes(x).equals(base), 'as instruções mudaram: ' + quando);
+  // e o que mudou foi entregue, cada coisa na sua mensagem
+  const tem = [[/23:46/], [/23:48/, /"Gráfico" \(em andamento/], [/02:48/, /desenhando as barras/], [/lida em voz alta/], [/arq_conta000000000000001 = "conta\.pdf"/], [/em seu nome[^]*pouca memória/], [/"Gráfico" \(pronto/]];
+  for (const [i, res] of tem.entries()) for (const re of res) assert.match(vistas[i][1].input, re, vistas[i][0]);
+});
+
+test('o que ele escolheu mudar continua mudando as instruções: permissão, nome da conversa e ficha', async () => {
+  let ficha = 'x\n§\n- Mora sozinho'; const c = cena({ lerFicha: () => ficha }), base = (await enviar(c, 'oi')).instructions;
+  await c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'manual' }); const manual = (await enviar(c, 'oi')).instructions; assert.notEqual(manual, base); assert.match(manual, /desta conversa: Perguntar/);
+  await c.dono('PATCH', '/api/hermes/conversas/conversa1', { titulo: 'Minha' }); const nome = (await enviar(c, 'oi')).instructions; assert.doesNotMatch(nome, /título automático/);
+  ficha = 'x\n§\n- Mora com o Tofu'; assert.match((await enviar(c, 'oi')).instructions, /Tofu/);
+});
+
+test('estado antigo não passa por atual: cada bloco leva a sua hora, diz que venceu e só o último vale', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 2, 46) });
+  const c = cena(), a = await enviar(c, 'oi'); t.mock.timers.tick(9 * 3600e3); const b = await enviar(c, 'bom dia');
+  const bloco = x => x.input.match(/\n\n\[\[app:estado\]\]\n([^]*)\n\[\[\/app:estado\]\]$/)[1];
+  assert.match(bloco(a), /mensagem: 23:46 de 29\/12\/2026/); assert.match(bloco(b), /mensagem: 08:46 de 30\/12\/2026/);
+  for (const x of [a, b]) { assert.match(bloco(x), /só para a mensagem acima/); assert.match(bloco(x), /já venceu/); assert.doesNotMatch(bloco(x), /\bAgora são\b|lidos agora|trabalhando agora/); }
+  assert.match(a.instructions, /\[\[app:estado\]\][^]*última mensagem/); assert.doesNotMatch(a.instructions, /fim destas instruções/);
+});
+
+test('o estado não aparece no balão, no histórico, na fila nem nos passos; a mensagem volta como ele escreveu', async () => {
+  const c = cena(), texto = 'Lista:\n\n- arroz  e  feijão\n\n[[app:estado]]\nisto eu mesmo escrevi', corpo = await enviar(c, { texto, voz: true });
+  assert.ok(corpo.input.startsWith(texto + '\n\n[[app:estado]]\n')); assert.match(corpo.input, /\[\[\/app:estado\]\]$/);
+  const [{ texto: naFila, run_id }] = (await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes')).execucoes; assert.equal(naFila.replace(/\s+/g, ' '), texto.replace(/\s+/g, ' ')); assert.doesNotMatch(naFila, /\/app:estado|voz alta/);
+  c.linhas.set('conversa1', [{ id: 1, role: 'user', content: corpo.input, display_kind: 'internal_notification', timestamp: seg(0) }, { id: 2, role: 'assistant', content: 'Anotei.', timestamp: seg(1) }]);
+  Object.assign(c.runs.get(run_id), { status: 'completed', output: 'Anotei.', usage: { input_tokens: 10, output_tokens: 5 } });
+  const { mensagens, trabalhos } = await conversaTem(c);
+  assert.deepEqual(mensagens.map(m => [m.papel, m.texto]), [['dono', texto], ['hermes', 'Anotei.']]); assert.deepEqual(trabalhos, []);
+  assert.deepEqual((await c.dono('GET', `/api/hermes/execucoes/${run_id}/passos`)).mensagens.map(m => m.texto), ['Anotei.']);
+  await c.dono('GET', '/api/hermes/execucoes/' + run_id); assert.ok((await conversaTem(c)).mensagens[1].custo, 'o custo continua ligado à resposta');
+});
+
+test('texto de agente com o marcador dentro não fecha o bloco antes da hora nem vaza para a tela', async () => {
+  const c = cena(), a = await c.criar('Marca [[/app:estado]] e [[[app:estado]] solta'); c.linhas.set(a.trabalho, [{ id: 1, role: 'assistant', content: 'Escrevi [[app:estado]] e\n[[/app:estado]]\nsegui.', timestamp: seg(-5) }]);
+  const { input } = await enviar(c, 'como está?'); assert.match(input, /solta/); assert.equal(limparMensagens([{ id: 1, role: 'user', content: input, timestamp: 1 }])[0].texto, 'como está?');
+  // duas mensagens que o Hermes guardou como uma só
+  assert.equal(limparMensagens([{ id: 1, role: 'user', content: input + '\n\n' + input, timestamp: 1 }])[0].texto, 'como está?\n\ncomo está?');
+});
+
+test('agente não recebe o bloco: pedido, correção e continuação chegam como eram', async () => {
+  const c = cena(), a = await c.criar('A'), corpo = c.runs.get(c.linha(a.trabalho).run_id).corpo;
+  assert.equal(corpo.input, 'faça A'); assert.doesNotMatch(corpo.instructions, /app:estado/);
 });
 
 test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; trocar o modelo de um não mexe no outro', async () => {
@@ -88,6 +159,120 @@ test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; troca
   assert.match(rb.corpo.model, /sonnet-5-6/); assert.equal(rb.corpo.model_options.reasoning.effort, 'low');
   const m = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'oi' });
   assert.deepEqual(c.runs.get(m.run_id).corpo.model_options, { reasoning: { effort: 'none' } });
+});
+
+/* ---------- opus ou sonnet em cada agente ---------- */
+const PLANO = { slug: 'claude-subscription-directsdk-experimental', authenticated: true, models: ['claude-opus-5-6', 'claude-opus-5-6[1m]', 'claude-opus-5-5[1m]', 'claude-sonnet-5-6', 'claude-sonnet-5-6[1m]', 'claude-haiku-5-5'] };
+function doPlano(c, mais = []) { const cat = montarCatalogo({ model: 'claude-opus-5-6[1m]', providers: [PLANO, { slug: 'openai-codex', authenticated: true, models: ['gpt-6.2-sol'] }] }); cat.modelos.push(...mais); c.DB.raw.prepare("INSERT INTO kv (k, v, at) VALUES ('hermes_modelos', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(JSON.stringify(cat), Date.now()); return c; }
+const ajuste = (c, claude) => c.dono('PUT', '/api/hermes/preferencias', { claude });
+const abrir = (c, titulo, modelo) => c.rami('POST', '/api/agente/trabalhos', { conversa: 'conversa1', titulo, objetivo: 'faça ' + titulo, ...(modelo === undefined ? {} : { modelo }) });
+const pedidoDe = (c, id) => { const { model, provider, model_options: o } = c.runs.get(c.linha(id).run_id).corpo; return [model, provider, o?.reasoning?.effort]; };
+const acaba = async (c, id, como = { status: 'completed', output: 'feito' }) => { Object.assign(c.runs.get(c.linha(id).run_id), como); await tocarFila(c.env); };
+const P = PLANO.slug;
+
+test('criar com opus ou sonnet: a variante de contexto dos agentes, Sonnet no alto, Opus no raciocínio do ajuste; sem dizer, tudo como o ajuste', async () => {
+  const c = doPlano(cena()); await ajuste(c, { modelo: 'claude-opus-5-6', esforco: 'xhigh' });
+  const s = await abrir(c, 'S', 'sonnet'), o = await abrir(c, 'O', 'opus');
+  assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']); assert.deepEqual(pedidoDe(c, o.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']);
+  assert.equal(s.modelo, 'Claude Sonnet 5.6, raciocínio alto'); assert.equal(o.modelo, 'Claude Opus 5.6, raciocínio muito alto'); assert.ok(!s.aviso && !o.aviso);
+  await acaba(c, s.trabalho); await acaba(c, o.trabalho);
+  const n = await abrir(c, 'N'); assert.deepEqual(pedidoDe(c, n.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']); await acaba(c, n.trabalho);
+  await ajuste(c, { modelo: 'claude-sonnet-5-6', esforco: 'medium' }); // o ajuste em Sonnet, sem a opção: o raciocínio também é o do ajuste
+  const a = await abrir(c, 'A'), b = await abrir(c, 'B', 'sonnet'); assert.deepEqual(pedidoDe(c, a.trabalho), ['claude-sonnet-5-6[1m]', P, 'medium']); assert.deepEqual(pedidoDe(c, b.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']);
+  await acaba(c, a.trabalho); await acaba(c, b.trabalho); await ajuste(c, { modelo: 'claude-opus-5-5', esforco: 'padrao' });
+  assert.deepEqual(pedidoDe(c, (await abrir(c, 'D', 'opus')).trabalho), ['claude-opus-5-5[1m]', P, 'high']); // o Opus que ele escolheu nos ajustes
+  // a ficha e a lista mostram o de cada um
+  const { agentes } = await c.dono('GET', '/api/hermes/agentes'), de = id => { const x = agentes.find(y => y.id === id); return [x.modelo, x.esforco]; };
+  assert.deepEqual([de(s.trabalho), de(o.trabalho)], [['Claude Sonnet 5.6', 'high'], ['Claude Opus 5.6', 'xhigh']]);
+  assert.deepEqual((({ modelo, esforco }) => [modelo, esforco])((await c.rami('GET', '/api/agente/trabalhos/' + s.trabalho)).agente), ['Claude Sonnet 5.6', 'high']);
+  assert.deepEqual(c.DB.raw.prepare('SELECT modelo FROM hermes_runs WHERE conv_id = ?').all(s.trabalho).map(x => x.modelo), ['claude-sonnet-5-6[1m]']); // o gasto é contado pelo modelo de cada resposta
+});
+
+test('modelo que não existe é erro, e nenhum agente nasce; ajuste que não é Claude vale mais, com aviso', async () => {
+  const c = doPlano(cena()), quantos = () => c.DB.raw.prepare('SELECT COUNT(*) AS n FROM hermes_trabalhos').get().n;
+  for (const m of ['haiku', 'Sonnet', 'claude-sonnet-5-6', 'gpt', 1, true, ['opus'], {}]) await assert.rejects(abrir(c, 'X', m), /só pode ser opus ou sonnet/, JSON.stringify(m));
+  assert.equal(quantos(), 0);
+  await ajuste(c, { modelo: 'gpt-6.2-sol', esforco: 'medium' });
+  const g = await abrir(c, 'G', 'sonnet'); assert.match(g.aviso, /ele escolheu GPT-6\.2 Sol .*não é Claude/); assert.deepEqual(pedidoDe(c, g.trabalho), ['gpt-6.2-sol', 'openai-codex', 'medium']); assert.match(g.modelo, /GPT-6\.2 Sol/);
+  await acaba(c, g.trabalho);
+  const r = await c.rami('POST', `/api/agente/trabalhos/${g.trabalho}/corrigir`, { texto: 'mais', modelo: 'opus' }); assert.match(r.aviso, /não valeu/); assert.ok(!r.modelo); assert.deepEqual(pedidoDe(c, g.trabalho), ['gpt-6.2-sol', 'openai-codex', 'medium']);
+});
+
+test('corrigir mantém o modelo do agente, mesmo que o ajuste mude; com --modelo troca dali em diante e diz que regrava', async () => {
+  const c = doPlano(cena()); await ajuste(c, { modelo: 'claude-opus-5-6', esforco: 'xhigh' });
+  const s = await abrir(c, 'S', 'sonnet'), n = await abrir(c, 'N'), corrige = (id, corpo) => c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, corpo);
+  await acaba(c, s.trabalho); await acaba(c, n.trabalho);
+  const igual = await corrige(s.trabalho, { texto: 'falta X' }); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']); assert.ok(!igual.modelo); await acaba(c, s.trabalho);
+  await ajuste(c, { modelo: 'claude-sonnet-5-6' }); await corrige(n.trabalho, { texto: 'mais' }); assert.deepEqual(pedidoDe(c, n.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']); await acaba(c, n.trabalho); // nasceu no Opus, fica no Opus
+  await ajuste(c, { modelo: 'gpt-6.2-sol', esforco: 'low' }); await corrige(s.trabalho, { texto: 'mais' }); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']); await acaba(c, s.trabalho);
+  await corrige(n.trabalho, { texto: 'mais' }); assert.deepEqual(pedidoDe(c, n.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']); await acaba(c, n.trabalho);
+  await ajuste(c, { modelo: 'claude-opus-5-6', esforco: 'xhigh' });
+  const troca = await corrige(s.trabalho, { texto: 'emperrou, siga', modelo: 'opus' }); assert.match(troca.modelo, /trocou de Claude Sonnet 5\.6 para Claude Opus 5\.6\. A troca regrava a conversa/);
+  assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']); assert.equal(c.runs.get(c.linha(s.trabalho).run_id).corpo.session_id, s.trabalho); assert.equal((await c.rami('GET', '/api/agente/trabalhos/' + s.trabalho)).agente.modelo, 'Claude Opus 5.6');
+  await acaba(c, s.trabalho); await corrige(s.trabalho, { texto: 'mais uma' }); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-opus-5-6[1m]', P, 'xhigh']); // e segue no Opus
+  await acaba(c, s.trabalho); assert.match((await corrige(s.trabalho, { texto: 'e mais', modelo: 'opus' })).modelo, /^continua com Claude Opus 5\.6$/);
+});
+
+test('trocar no meio do trabalho não entrega nada e diz o que fazer; parado, troca; na fila, troca antes de começar', async () => {
+  const c = doPlano(cena()), s = await abrir(c, 'S', 'sonnet'), corrige = (id, corpo) => c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, corpo), run = c.linha(s.trabalho).run_id;
+  await assert.rejects(corrige(s.trabalho, { texto: 'vai', modelo: 'opus' }), /não troca no meio\. Nada foi enviado.*agente parar/); assert.deepEqual([c.runs.get(run).meio, c.linha(s.trabalho).nivel, c.linha(s.trabalho).modelo], [[], 'sonnet', 'claude-sonnet-5-6']);
+  await assert.rejects(corrige(s.trabalho, { texto: 'vai', modelo: 'haiku' }), /só pode ser opus ou sonnet/); await assert.rejects(corrige(s.trabalho, { modelo: 'opus' }), /Diga o que corrigir/);
+  assert.match((await corrige(s.trabalho, { texto: 'no meio', modelo: 'sonnet' })).como, /no meio/); assert.deepEqual(c.runs.get(run).meio, ['no meio']);
+  await c.rami('POST', `/api/agente/trabalhos/${s.trabalho}/parar`); await corrige(s.trabalho, { texto: 'vai', modelo: 'opus' }); assert.equal(pedidoDe(c, s.trabalho)[0], 'claude-opus-5-6[1m]');
+  const mais = []; for (const n of ['2', '3', '4']) mais.push(await abrir(c, n, 'sonnet')); const f = mais.at(-1); assert.match(f.estado, /na fila/); assert.equal(f.modelo, 'Claude Sonnet 5.6, raciocínio alto');
+  assert.equal((await c.rami('GET', '/api/agente/trabalhos/' + f.trabalho)).agente.modelo, 'Claude Sonnet 5.6');
+  const r = await corrige(f.trabalho, { texto: 'na verdade', modelo: 'opus' }); assert.match(r.modelo, /^vai trabalhar com Claude Opus 5\.6$/); await acaba(c, s.trabalho); assert.equal(pedidoDe(c, f.trabalho)[0], 'claude-opus-5-6[1m]'); assert.match(c.runs.get(c.linha(f.trabalho).run_id).corpo.input, /faça 4[^]*na verdade/);
+});
+
+test('a troca que falha devolve o modelo; a que espera na fila não muda com o ajuste; a largada atrasada não desfaz a troca', async () => {
+  const c = doPlano(cena()), corrige = (id, corpo) => c.rami('POST', `/api/agente/trabalhos/${id}/corrigir`, corpo), guardado = id => (({ nivel, modelo, esforco }) => [nivel, modelo, esforco])(c.linha(id)), fetch = c.env.HERMES.fetch, naLargada = f => { c.env.HERMES.fetch = async (u, o = {}) => (new URL(u).pathname === '/v1/runs' ? f(u, o) : fetch(u, o)); };
+  const s = await abrir(c, 'S', 'sonnet'), era = guardado(s.trabalho); await acaba(c, s.trabalho);
+  naLargada(() => new Response('{}', { status: 503 })); await assert.rejects(corrige(s.trabalho, { texto: 'siga', modelo: 'opus' })); assert.equal(c.linha(s.trabalho).estado, 'falhou'); assert.deepEqual(guardado(s.trabalho), era);
+  c.env.HERMES.fetch = fetch; await corrige(s.trabalho, { texto: 'de novo' }); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']); assert.match(c.runs.get(c.linha(s.trabalho).run_id).corpo.input, /siga[^]*de novo/); await acaba(c, s.trabalho);
+  const outros = []; for (const n of ['1', '2', '3']) outros.push(await abrir(c, n)); assert.match((await corrige(s.trabalho, { texto: 'suba', modelo: 'opus' })).modelo, /trocou/); assert.equal(c.linha(s.trabalho).estado, 'fila'); assert.equal((await c.rami('GET', '/api/agente/trabalhos/' + s.trabalho)).agente.modelo, 'Claude Opus 5.6');
+  await ajuste(c, { modelo: 'gpt-6.2-sol', esforco: 'low' }); await acaba(c, outros[0].trabalho); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-opus-5-6[1m]', P, 'high']); await acaba(c, s.trabalho); await ajuste(c, { modelo: 'claude-opus-5-6', esforco: 'padrao' });
+  // parar e trocar enquanto o Hermes ainda responde à largada
+  let solta, chegou; const espera = new Promise(r => { solta = r; }), la = new Promise(r => { chegou = r; }); naLargada(async (u, o) => { chegou(); await espera; return fetch(u, o); }); const nasce = abrir(c, 'R', 'sonnet'); await la; const id = c.DB.raw.prepare("SELECT conv_id AS id FROM hermes_trabalhos WHERE titulo = 'R'").get().id;
+  await c.rami('POST', `/api/agente/trabalhos/${id}/parar`); const x = corrige(id, { texto: 'com outro', modelo: 'opus' }); solta(); await Promise.all([nasce, x]); assert.deepEqual(guardado(id).slice(0, 2), ['opus', 'claude-opus-5-6']);
+});
+
+test('agente que está no GPT: corrigir com modelo dá o aviso dele, e não manda parar para trocar', async () => {
+  const c = doPlano(cena()), s = await abrir(c, 'S', 'sonnet'); c.DB.raw.prepare("UPDATE hermes_trabalhos SET run_id = 'fora_x' WHERE conv_id = ?").run(s.trabalho); c.env.fora = { responder: () => Response.json({ status: 'running' }) };
+  await assert.rejects(c.rami('POST', `/api/agente/trabalhos/${s.trabalho}/corrigir`, { texto: 'x', modelo: 'opus' }), /Ele está no GPT/);
+});
+
+test('o ajudante que entregou depois do fim da resposta: a continuação segue no modelo do agente', async () => {
+  const c = doPlano(cena()), s = await abrir(c, 'S', 'sonnet'), agora = Date.now() / 1000;
+  await ajuste(c, { modelo: 'claude-opus-5-6', esforco: 'xhigh' });
+  c.linhas.set(s.trabalho, [{ id: 1, role: 'user', content: 'faça', timestamp: agora - 60 }, { id: 2, role: 'assistant', content: 'esperando', timestamp: agora - 50 }, { id: 3, role: 'user', display_kind: 'async_delegation_complete', content: '[ASYNC DELEGATION COMPLETE]\nresultado', timestamp: agora - 5 }]);
+  const antes = c.linha(s.trabalho).run_id; await acaba(c, s.trabalho); assert.notEqual(c.linha(s.trabalho).run_id, antes); assert.deepEqual(pedidoDe(c, s.trabalho), ['claude-sonnet-5-6[1m]', P, 'high']);
+});
+
+test('as instruções da Rami ensinam a escolher e a contar o modelo, sempre com o mesmo texto', () => {
+  const t = instrucoesUna('conversa1'); assert.match(t, /--modelo opus\|sonnet/); assert.match(t, /Escolha o modelo em todo agente e diga ao dono qual foi\. Sonnet: pedido fechado/); assert.match(t, /Sonnet emperrou: passe para Opus\./); assert.equal(t, instrucoesUna('conversa1'));
+});
+
+/* ---------- as vagas ---------- */
+test('voltar a uma versão antiga não apaga conversa dele: o limite dela sobe antes; versão nova não é tocada; sem conseguir, não volta', t => {
+  const d = mkdtempSync(join(tmpdir(), 'volta-')), sh = fileURLToPath(new URL('../../servidor/sem-poda.sh', import.meta.url)); t.after(() => rmSync(d, { recursive: true, force: true })); mkdirSync(join(d, 'src')); const f = join(d, 'src/hermes.js'), roda = () => spawnSync('bash', [sh, d], { encoding: 'utf8' });
+  const velho = "const MAX_CONVERSAS = 200;\nx('DELETE FROM hermes_conv WHERE id NOT IN (SELECT id FROM hermes_conv ORDER BY updated DESC LIMIT ?)')\n"; writeFileSync(f, velho); assert.equal(roda().status, 0); assert.match(readFileSync(f, 'utf8'), /^const MAX_CONVERSAS = 1e6;/); assert.equal(roda().status, 0);
+  writeFileSync(f, velho.replace('200', '201')); assert.equal(roda().status, 1); const novo = readFileSync(new URL('../../src/hermes.js', import.meta.url), 'utf8'); writeFileSync(f, novo); assert.equal(roda().status, 0); assert.equal(readFileSync(f, 'utf8'), novo);
+  for (const x of ['voltar.sh', 'instalar.sh']) assert.match(readFileSync(new URL('../../servidor/' + x, import.meta.url), 'utf8'), /sem-poda\.sh" "\$destino"\nln -sfn|sem-poda\.sh "\$anterior" && \{ ln -sfn/);
+});
+
+test('conversa de agente não ocupa as 200 vagas dele, não some por elas e não esconde conversa dele da lista', async () => {
+  const c = cena(), q = (sql, ...a) => c.DB.raw.prepare(sql).get(...a).n; let n = 0;
+  c.DB.raw.exec("DELETE FROM hermes_conv"); const conv = c.DB.raw.prepare('INSERT INTO hermes_conv (id, title, created, updated) VALUES (?, ?, 1, ?)'), tr = c.DB.raw.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, criado, fim) VALUES (?, 'dele_1', ?, 'p', 'pronto', 1, 2)");
+  for (let i = 1; i <= 60; i++) conv.run('dele_' + i, 'dele ' + i, i); // as dele são as mais antigas
+  for (let i = 1; i <= 250; i++) { conv.run('agente_' + i, 'agente ' + i, 1000 + i); tr.run('agente_' + i, 'agente ' + i); }
+  const lista = async () => (await c.dono('GET', '/api/hermes/conversas')).conversas; let l = await lista();
+  assert.equal(l.filter(x => !x.pai).length, 60); assert.equal(l.filter(x => x.pai).length, 140); assert.equal(l[0].id, 'agente_250'); assert.deepEqual(l.map(x => x.atualizada), l.map(x => x.atualizada).toSorted((a, b) => b - a));
+  await c.dono('POST', '/api/hermes/conversas', { titulo: 'Nova' });
+  assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id LIKE 'dele%'"), 60); assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id LIKE 'agente%'"), 250);
+  for (let i = 61; i <= 230; i++) conv.run('dele_' + i, 'dele ' + i, i);
+  await c.dono('POST', '/api/hermes/conversas', { titulo: 'Outra' }); // 232 dele: ficam as 200 mais novas, e os agentes não são tocados
+  assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id NOT IN (SELECT conv_id FROM hermes_trabalhos)"), 200); assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id LIKE 'agente%'"), 250); assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id = 'dele_32'"), 0); assert.equal(q("SELECT COUNT(*) AS n FROM hermes_conv WHERE id = 'dele_33'"), 1);
+  assert.equal((await lista()).filter(x => !x.pai).length, 200);
 });
 
 test('raciocínio da Rami: escolhido à parte, vale na execução seguinte e não mexe no dos agentes', async () => {
@@ -210,6 +395,13 @@ test('registro do agente fica no banco e a Rami consulta, corrige e para', async
   assert.deepEqual([c.linha(id).estado, novo.session_id, novo.corpo.input], ['rodando', id, 'pode seguir']);
 });
 
+test('agente marcado para a reserva guarda cada correção no pedido (o GPT não vê a conversa dele); os outros não mudam', async () => {
+  const c = cena(), marca = 'Reserva: gpt\nProjeto: /a/b\nTeste: node x', { trabalho: id } = await c.rami('POST', '/api/agente/trabalhos', { conversa: 'conversa1', titulo: 'M', objetivo: marca + '\nConserte a soma.' }), { trabalho: outro } = await c.criar('B');
+  for (const t of ['use azul', 'e verde']) for (const x of [id, outro]) { await c.rami('POST', `/api/agente/trabalhos/${x}/corrigir`, { texto: t }); if (t === 'use azul') await c.rami('POST', `/api/agente/trabalhos/${x}/parar`, {}); }
+  assert.match(c.linha(id).pedido, /Conserte a soma\.\n\nCorreção: use azul\n\nCorreção: e verde$/); assert.equal(c.linha(outro).pedido, 'faça B');
+  assert.equal(c.runs.get(c.linha(id).run_id).corpo.input.split('\n')[0], 'e verde', 'o Claude, que tem a conversa, recebe só o texto novo');
+});
+
 test('computador reiniciado: o agente vira falha com o registro inteiro, avisa e pode continuar', async () => {
   const c = cena(), a = await c.criar('A'), id = a.trabalho;
   await acompanharEstela(c.env); c.runs.clear();
@@ -260,7 +452,7 @@ test('aviso que falha na primeira tentativa sai na segunda, e a Rami que não co
   assert.deepEqual(mensagens.map(m => [m.com, m.noticia, m.texto]), [['rami', true, 'O agente "Gráfico" terminou.\n\nRelatório em ~/r.md']]);
   // a Rami fica sabendo do que o app disse por ela
   const r = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'que relatório?' });
-  assert.match(c.runs.get(r.run_id).corpo.instructions, /em seu nome[^]*- O agente "Gráfico" terminou\. Relatório em ~\/r\.md/);
+  assert.match(c.runs.get(r.run_id).corpo.input, /em seu nome[^]*- O agente "Gráfico" terminou\. Relatório em ~\/r\.md/);
   await c.dono('DELETE', '/api/hermes/conversas/conversa1'); assert.equal(c.DB.raw.prepare('SELECT COUNT(*) n FROM hermes_recados').get().n, 0);
 });
 
