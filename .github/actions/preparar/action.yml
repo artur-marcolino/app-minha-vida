@@ -13,7 +13,7 @@ runs:
         echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
         sudo timedatectl set-timezone America/Sao_Paulo
         [ -n "$API" ] || exit 0
-        command -v bc >/dev/null || sudo apt-get install -y -q bc >/dev/null
+        P='bc libpulse0'; sudo apt-get install -y -q $P >/dev/null 2>&1 || { sudo apt-get update -q >/dev/null; sudo apt-get install -y -q $P >/dev/null; }
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
         sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm; nproc; free -g | sed -n 2p
         case "$API" in 11) N=30 ;; 17) N=37.0 ;; *) echo "Android $API não previsto"; exit 1 ;; esac
@@ -22,4 +22,4 @@ runs:
         export ANDROID_AVD_HOME=~/.android/avd; mkdir -p "$ANDROID_AVD_HOME"; echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV" # o padrão das ferramentas novas é ~/.config; a bancada usa este
         A=minhavida; [ "$API" = 17 ] || A="minhavida-$API"
         echo no | "$S/avdmanager" create avd -n "$A" -k "$I" -d pixel_7 >/dev/null; C=~/.android/avd/$A.avd/config.ini
-        sed -i '/^hw.ramSize\|^disk.dataPartition.size/d' "$C"; printf 'hw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$C"; "$ANDROID_HOME/emulator/emulator" -version | head -1; grep -E 'ncore|lcd.density' "$C"
+        sed -i '/^hw.ramSize\|^disk.dataPartition.size/d' "$C"; printf 'hw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$C"; grep -E 'ncore|lcd.density' "$C"
