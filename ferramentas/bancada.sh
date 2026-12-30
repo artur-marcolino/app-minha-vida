@@ -55,7 +55,7 @@ NUVEM=(python3 -I "$AQUI/ferramentas/nuvem/nuvem.py")
 nuvem_pode() { [ "${MV_SO_AQUI:-}" != 1 ] && "${NUVEM[@]}" pode; }
 fotos_da_nuvem() { local m f; for m in app novo desktop; do for f in "$1"/app-*/"$m"/build/fotos/*_compare.png; do [ -e "$f" ] && mkdir -p "$AQUI/android/$m/build/fotos" && cp "$f" "$AQUI/android/$m/build/fotos/"; done; done; }
 mudanca_na_nuvem() { # lê e reescreve $l: sai com o que ainda tem de rodar aqui. FALTA_RAPIDO e FALTA_SERVIDOR dizem se as outras duas partes faltaram
-  local r p alvo=() fica='' d="$FILAS/nuvem-$$" q x dig=() ja=(); while read -r r p; do case "$r" in '') ;; *@11) alvo+=("${r/.py/}$([ "$p" = '*' ] || echo ":$p")") ;; *@*) fica+="$r $p"$'\n' ;; *) x=$(ja_passou "$(digital "${P[@]}" "ferramentas/roteiros/$r")" "prova: ${r%.py}" 0); if [ -n "$x" ]; then ja+=("passou      0 s  emulador: ${r%.py} (inteiro às $x, mesmos arquivos)")
+  local r p alvo=() fica='' d="$FILAS/nuvem-$$" q x dig=() ja=(); while read -r r p; do case "$r" in '') ;; novo_pecas.py) fica+="$r $p"$'\n' ;; *@11) alvo+=("${r/.py/}$([ "$p" = '*' ] || echo ":$p")") ;; *@*) fica+="$r $p"$'\n' ;; *) x=$(ja_passou "$(digital "${P[@]}" "ferramentas/roteiros/$r")" "prova: ${r%.py}" 0); if [ -n "$x" ]; then ja+=("passou      0 s  emulador: ${r%.py} (inteiro às $x, mesmos arquivos)")
     else [ "$p" != '*' ] || dig+=("${r%.py} $(digital "${P[@]}" "ferramentas/roteiros/$r")"); alvo+=("${r%.py}$([ "$p" = '*' ] || echo ":$p")"); fi ;; esac; done <<<"$l"
   [ ${#alvo[@]} -gt 0 ] && nuvem_pode || return 75
   "${NUVEM[@]}" rodar "$d" servidor app celular "${alvo[@]}"; q=$?; case $q in 0|1) ;; *) rm -rf "$d"; return 75 ;; esac
@@ -119,7 +119,8 @@ servidor() { cd "$AQUI" && npx tsc --noEmit && npx vite build --logLevel error &
 CODIGO=(android ':!android/*/src/test' ':!android/fotos' public/zzz servidor src package-lock.json ferramentas/servidor-teste.mjs ferramentas/hermes-falso.mjs ferramentas/bancada.sh)
 # O número da versão fica de fora: trocá-lo não muda o que o app faz, e o ensaio de atualização confere o número.
 sem_versao() { sed -E 's/^( *versionCode = )[0-9]+$/\1N/; s/^( *versionName = )"[0-9.]+"$/\1N/; s/^( *version(Code|Name) = .*getOrElse\()"[0-9.]+"/\1N/; s/^(val (versao|codigo) = .*getOrElse\()"[0-9.]+"/\1N/' "$1"; }
-digital() { (cd "$AQUI" && git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ -f "$f" ] || continue; case "$f" in android/app/build.gradle.kts|android/novo/build.gradle.kts|android/desktop/build.gradle.kts) echo "$(sem_versao "$f" | sha256sum) $f" ;; *) sha256sum "$f" ;; esac; done | sha256sum | cut -c1-24); }
+digital() { (cd "$AQUI" || exit; l=$(git ls-files -co --exclude-standard -- "${CODIGO[@]}" "$@" | LC_ALL=C sort -u | while read -r f; do [ ! -f "$f" ] || printf '%s\n' "$f"; done); s=$(xargs -d '\n' sha256sum <<<"$l") # de uma vez: um programa por arquivo levava 17 s com o notebook ocupado
+  for f in android/{app,novo,desktop}/build.gradle.kts; do grep -qxF "$f" <<<"$l" && s=$(awk -v f="$f" -v n="$(sem_versao "$f" | sha256sum) $f" 'substr($0, 67) == f { print n; next } { print }' <<<"$s"); done; printf '%s\n' "$s" | sha256sum | cut -c1-24); }
 PROVAS="$FILAS/provas.txt"; DO_ZERO=''
 P=(ferramentas/emu.py ferramentas/leitor ferramentas/controle ferramentas/roteiros/comum.py ferramentas/roteiros/novo_comum.py ferramentas/roteiros/financas_cena.py) # as peças que os roteiros usam
 # Todo roteiro novo entra na noite sozinho, menos estes: peças, medidas de velocidade (mudam com o notebook, não com o app) e entregas de um arquivo só, que pedem argumento. novo_voz tem emulador próprio
@@ -274,7 +275,7 @@ usar)
     "$ADB" -s emulator-5580 uninstall app.minhavida.teste >/dev/null 2>&1
   fi
   # recém-ligado, o emulador às vezes abre "Pixel Launcher isn't responding" por cima do app e engole os toques. Travamento do nosso app continua sendo falha: emu.py erros lê no registro
-  "$ADB" -s emulator-5580 shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+  "$ADB" -s emulator-5580 shell 'settings put global hide_error_dialogs 1; settings put system notification_cooldown_enabled 0' >/dev/null 2>&1 # o Android 17 põe sozinho o aviso "Notification cooldown" no meio da barra, e o toque que ia no botão cai em outro lugar
   cd "$AQUI" || exit 1; export MV_DADOS_TESTE="$FILAS/servidor-dados"; rm -rf "$MV_DADOS_TESTE"; mkdir -p "$MV_DADOS_TESTE"
   TZ=America/Sao_Paulo node ferramentas/servidor-teste.mjs 8790 "$MV_DADOS_TESTE" >"$FILAS/servidor.log" 2>&1 8>&- & sv=$!
   trap 'kill $sv 2>/dev/null; wait $sv 2>/dev/null; "$ADB" -s emulator-5580 shell "pkill -f \"[L]eitor leitor\"" 2>/dev/null; rm -f "$senha"' EXIT # o Android só aceita um leitor de tela por vez: ligado, ele cegaria os roteiros dos ramos antigos
