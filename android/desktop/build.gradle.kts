@@ -11,8 +11,8 @@ plugins {
 // -Pmv.novo=1: o de teste, "Minha Vida Novo", num instalador só dele, que fica AO LADO: outro nome, outra pasta, outro atalho e outro código de troca.
 val novo = providers.gradleProperty("mv.novo").orNull == "1"
 val troca = !novo && providers.gradleProperty("mv.troca").orNull != "0"
-val versao = if (novo) "2.0.0-teste.2" else if (troca) providers.gradleProperty("mv.versao").getOrElse("2.0.0") else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
-val codigo = if (novo) "2" else if (troca) providers.gradleProperty("mv.codigo").getOrElse("11") else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+val versao = if (novo) "2.0.0-teste.2" else if (troca) providers.gradleProperty("mv.versao").getOrElse("2.0.1") else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
+val codigo = if (novo) "2" else if (troca) providers.gradleProperty("mv.codigo").getOrElse("12") else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
 val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {

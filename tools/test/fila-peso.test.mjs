@@ -95,7 +95,7 @@ test('na lista: quem espera diz o motivo dele, e o leve que abriu algo pesado no
   assert.deepEqual(['Dono', 'Outro', 'Leve'].map(n => l[n].peso), ['pesado', 'pesado', 'leve']);
   const ver = (await f.c.agente('GET', '/trabalhos/' + f.linha('Leve').conv_id)).j.agente; assert.match(ver.espera, /vez de "Dono"/);
   // a Rami lê o mesmo antes de responder ao dono
-  await f.c.api('POST', `/hermes/conversas/${f.conv}/enviar`, { texto: 'como está?' }); const i = [...f.c.h.runs.values()].findLast(r => r.session_id === f.conv).corpo.instructions;
+  await f.c.api('POST', `/hermes/conversas/${f.conv}/enviar`, { texto: 'como está?' }); const i = [...f.c.h.runs.values()].findLast(r => r.session_id === f.conv).corpo.input;
   assert.match(i, /"Outro" \(na fila\)\. Na fila porque só cabe um trabalho pesado/); assert.match(i, /"Leve" \(em andamento[^)]*\)\. Pausado até chegar a vez dele/);
   // a vez com quem não é agente (a bateria da madrugada, a própria Rami): sem inventar nome
   f.c.env.vezDoPesado = () => ({ dono: 'minha-vida-madrugada.service', esperando: { [f.linha('Leve').conv_id]: 1 } }); assert.match((await f.c.agente('GET', '/trabalhos/' + f.linha('Leve').conv_id)).j.agente.espera, /^pausado até chegar a vez dele: só um trabalho pesado roda por vez\. Continua sozinho$/);

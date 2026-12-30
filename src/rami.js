@@ -11,7 +11,7 @@
 // hermes_trabalhos. Dois rodam ao mesmo tempo; os outros esperam na fila.
 // Andamento: cada mensagem para a Rami leva as etapas lidas na hora (linhaDoTrabalho). Fim ou falha: darNoticias.
 
-import { MARCA_APP, semSegredos, delegacoesAbertas } from './historico.js';
+import { MARCA_APP, semSegredos, semEstado, delegacoesAbertas } from './historico.js';
 
 export const MAX_RODANDO = 2;
 const ESPERA_SUBAGENTE = 6 * 3600e3; // desde que o agente encerrou a resposta para esperar
@@ -30,11 +30,16 @@ export function caminhoHermes(env, path, agente) {
 }
 
 const FUSO = 'America/Sao_Paulo';
-export function quandoAgora(agora = Date.now()) {
+/** A hora e os próximos oito dias, em São Paulo. */
+export function relogio(agora = Date.now()) {
   const f = (d, o) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, ...o }).format(d);
   const iso = d => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(d);
   const dias = Array.from({ length: 8 }, (_, i) => new Date(agora + i * 864e5)).map((d, i) => `${i === 0 ? 'hoje, ' : i === 1 ? 'amanhã, ' : ''}${f(d, { weekday: 'long' })} = ${iso(d)}`);
-  return `Agora são ${f(agora, { hour: '2-digit', minute: '2-digit' })} em São Paulo. Dias: ${dias.join('; ')}.`;
+  return { hora: f(agora, { hour: '2-digit', minute: '2-digit' }), data: f(agora, { day: '2-digit', month: '2-digit', year: 'numeric' }), dias: `Dias: ${dias.join('; ')}.` };
+}
+export function quandoAgora(agora) {
+  const { hora, dias } = relogio(agora);
+  return `Agora são ${hora} em São Paulo. ${dias}`;
 }
 
 const PERSONA = [
@@ -110,7 +115,7 @@ export function historicoParaEnvio(linhas, max = 60000) {
   const out = [];
   let n = 0;
   for (const m of [...linhas].reverse()) {
-    const texto = typeof m?.content === 'string' ? m.content.trim() : '';
+    const texto = typeof m?.content === 'string' ? semEstado(m.content).trim() : '';
     if (!texto || (m.role !== 'user' && m.role !== 'assistant')) continue;
     if (out.length && n + texto.length > max) break;
     n += texto.length;

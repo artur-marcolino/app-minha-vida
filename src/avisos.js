@@ -1,7 +1,7 @@
 // Minha Vida · o que um aviso diz: a mensagem da Rami em texto corrido e o pedido de aprovação aberto.
 // Uma fonte só para as notificações do celular e do navegador (src/push.js) e para os programas de computador, que perguntam
 // por GET /api/hermes/avisos enquanto estão abertos. Nada sai daqui sem passar por semSegredos.
-import { semSegredos } from './historico.js';
+import { semSegredos, semEstado } from './historico.js';
 
 export const MAX_TEXTO = 600;
 export const MAX_TITULO = 40;
@@ -16,7 +16,7 @@ const cortar = (t, max) => {
 
 /** Markdown e marcadores virados texto que se lê numa notificação. Os parágrafos ficam: o Android mostra tudo ao expandir. */
 export function textoDoAviso(md, max = MAX_TEXTO) {
-  const bruto = String(md || '');
+  const bruto = semEstado(md);
   const arquivos = (bruto.match(/\[\[arquivo:[^\]\n]*\]\]/g) || []).length;
   let t = bruto.replace(/\r\n?/g, '\n')
     .replace(/\[\[\s*(?:t[íi]tulo|arquivo)\s*:[^\]\n]*\]\]/gi, '')

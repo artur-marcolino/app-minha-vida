@@ -42,13 +42,25 @@ jobs:
           M=desktop/build/compose/binaries/main/msi; mkdir -p ../novo ../volta
           ./gradlew :desktop:packageMsi -Pmv.troca=0 -Pmv.versao=2.98.0 -Pmv.codigo=98 && cp $M/*2.98.0.msi ../volta/MinhaVida-2.98.0.msi
           ./gradlew :desktop:packageMsi -Pmv.versao=2.99.0 -Pmv.codigo=99 && cp $M/*2.99.0.msi ../novo/MinhaVida-2.99.0.msi
+      - name: O instalador publicado e o da saída (a versão anterior com número maior), se o roteiro é o caminho do dono
+        # Numa versão nova, troque aqui: de que rodada saiu o publicado, a soma dele (versao-windows.json), o commit público que o gerou e o número da saída
+        env: { GH_TOKEN: '${{ github.token }}', RODADA: '52201224593', ARTEFATO: instalador-troca, ARQUIVO: troca/MinhaVida-2.0.0.msi, SOMA: 80d8201cef4a3e5a69ab2c24e62c73bae16b247e6c7bded9fd38f78a41403d77, FONTE: 69fc8f4aca6dda96890a6fe55a0a6dbbf3175e74, OPCOES: '-Pmv.troca=1', NOME: 2.0.2, CODIGO: '13' }
+        run: |
+          grep -qE '^publicado\s*$' ferramentas/roteiros/ATUAL || exit 0
+          gh run download "$RODADA" -R "$GITHUB_REPOSITORY" -n "$ARTEFATO" -D publicado && echo "$SOMA  publicado/$ARQUIVO" | sha256sum -c
+          (cd android && ./gradlew --stop >/dev/null); git fetch -q --depth 1 origin "$FONTE" && git worktree add -q ../fonte FETCH_HEAD && mkdir -p volta-pronta
+          (cd ../fonte/android && ./gradlew :desktop:packageMsi $OPCOES "-Pmv.versao=$NOME" "-Pmv.codigo=$CODIGO") && (cd ../fonte && ferramentas/confere-instalador.sh) && cp ../fonte/android/desktop/build/compose/binaries/main/msi/*"$NOME.msi" "volta-pronta/MinhaVida-$NOME.msi"
+          sha256sum saida/*.msi volta-pronta/*.msi | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'MV_PUBLICADO=%s\nMV_SAIDA=%s\nMV_SAIDA_NOME=%s\nMV_SAIDA_CODIGO=%s\n' "$(cygpath -w "$PWD/publicado/$ARQUIVO")" "$(cygpath -w "$PWD/volta-pronta/MinhaVida-$NOME.msi")" "$NOME" "$CODIGO" >> "$GITHUB_ENV"
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função
         shell: pwsh
         run: ./ferramentas/prova-windows.ps1 -Rapido -Msi (Get-Item saida/*.msi).FullName -Novo (Get-Item novo/*.msi -ErrorAction SilentlyContinue).FullName -Volta (Get-Item volta/*.msi -ErrorAction SilentlyContinue).FullName -Fotos "$PWD\fotos"
       - uses: actions/upload-artifact@v7 # o instalador que passou aqui é o que vai para o dono (publicar-windows.sh)
-        with: { name: instalador, path: 'saida/*.msi', retention-days: 3 }
+        with: { name: instalador, path: 'saida/*.msi', retention-days: 90 } # a próxima versão é provada por cima deste
+      - uses: actions/upload-artifact@v7
+        with: { name: instalador-saida, path: 'volta-pronta/*.msi', if-no-files-found: ignore, retention-days: 90 }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: fotos, path: fotos, retention-days: 7 }

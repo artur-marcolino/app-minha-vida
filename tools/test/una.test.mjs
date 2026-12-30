@@ -69,11 +69,78 @@ test('mensagem vai sempre para a Rami, no perfil principal, com ficha, agentes e
 test('mensagem falada pede resposta curta para ouvir, só naquela mensagem, sem trocar modelo nem raciocínio', async () => {
   const c = cena(), instr = async corpo => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', corpo); return c.runs.get(run_id).corpo; };
   const escrita = await instr({ texto: 'oi', modoDaConversa: true }), falada = await instr({ texto: 'o que eu tenho hoje', modoDaConversa: true, voz: true }), depois = await instr({ texto: 'e agora por escrito', modoDaConversa: true });
-  assert.match(falada.instructions, /lida em voz alta/); assert.match(falada.instructions, /Sem markdown/);
-  for (const x of [escrita, depois]) assert.doesNotMatch(x.instructions, /voz alta/);
+  assert.match(falada.input, /lida em voz alta/); assert.match(falada.input, /Sem markdown/);
+  for (const x of [escrita, depois]) assert.doesNotMatch(x.instructions + x.input, /voz alta/);
   assert.equal(falada.model, escrita.model); assert.deepEqual(falada.model_options, escrita.model_options);
-  assert.equal(falada.input, 'o que eu tenho hoje'); // a mensagem fica no histórico como ele disse
-  for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).instructions, /voz alta/);
+  assert.ok(falada.input.startsWith('o que eu tenho hoje\n\n[[app:estado]]\n')); // antes do bloco do app, a mensagem como ele disse
+  for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).input, /voz alta/);
+});
+
+/* ---------- ordem do contexto: as instruções vêm antes da conversa, e uma letra trocada nelas faz o modelo regravar tudo ---------- */
+const enviar = async (c, corpo) => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', typeof corpo === 'string' ? { texto: corpo } : corpo); return c.runs.get(run_id).corpo; };
+
+test('instruções idênticas, byte a byte, com hora, agentes, recado, voz, anexo e notícia diferentes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 2, 46) }); // 23:46 de 29/12 em São Paulo
+  const c = cena({ lerFicha: () => 'x\n§\n- Mora sozinho', ARQUIVOS: {} }), vistas = [];
+  vistas.push(['sem agente, 23:46', await enviar(c, 'oi')]);
+  t.mock.timers.tick(150_000); const a = await c.criar('Gráfico');
+  vistas.push(['outro minuto, agente começando', await enviar(c, 'e aí?')]);
+  t.mock.timers.tick(3 * 3600e3);
+  c.linhas.set(a.trabalho, [{ id: 1, role: 'user', content: 'faça', timestamp: Date.now() / 1000 - 60 }, { id: 2, role: 'assistant', content: 'Estou desenhando as barras.', timestamp: Date.now() / 1000 - 50, tool_calls: [{ id: 'x', function: { name: 'read_file', arguments: '{"path":"/a/b.txt"}' } }] }]);
+  vistas.push(['outro dia, agente no meio', await enviar(c, 'como está?')]);
+  vistas.push(['falada', await enviar(c, { texto: 'o que eu tenho hoje', voz: true })]);
+  c.DB.raw.prepare("INSERT INTO hermes_arq (id, conv_id, nome, tipo, tamanho, origem, criado) VALUES ('arq_conta000000000000001', 'conversa1', 'conta.pdf', 'application/pdf', 2048, 'dono', ?)").run(Date.now());
+  vistas.push(['com anexo', await enviar(c, { texto: 'lança', anexos: ['arq_conta000000000000001'] })]);
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('r1', 'conversa1', 'fim', 'O notebook ficou com pouca memória.', ?)").run(Date.now());
+  vistas.push(['com recado do app', await enviar(c, 'que houve?')]);
+  Object.assign(c.runs.get(c.linha(a.trabalho).run_id), { status: 'completed', output: 'feito' }); await tocarFila(c.env);
+  vistas.push(['notícia do agente', c.runs.get(c.linha(a.trabalho).aviso_run).corpo]);
+  const bytes = x => Buffer.from(x.instructions, 'utf8'), base = bytes(vistas[0][1]);
+  assert.ok(base.length > 3000); assert.match(vistas[0][1].instructions, /Mora sozinho/); assert.match(vistas[0][1].instructions, /título automático/);
+  for (const [quando, x] of vistas) assert.ok(bytes(x).equals(base), 'as instruções mudaram: ' + quando);
+  // e o que mudou foi entregue, cada coisa na sua mensagem
+  const tem = [[/23:46/], [/23:48/, /"Gráfico" \(em andamento/], [/02:48/, /desenhando as barras/], [/lida em voz alta/], [/arq_conta000000000000001 = "conta\.pdf"/], [/em seu nome[^]*pouca memória/], [/"Gráfico" \(pronto/]];
+  for (const [i, res] of tem.entries()) for (const re of res) assert.match(vistas[i][1].input, re, vistas[i][0]);
+});
+
+test('o que ele escolheu mudar continua mudando as instruções: permissão, nome da conversa e ficha', async () => {
+  let ficha = 'x\n§\n- Mora sozinho'; const c = cena({ lerFicha: () => ficha }), base = (await enviar(c, 'oi')).instructions;
+  await c.dono('PUT', '/api/hermes/conversas/conversa1/modo', { modo: 'manual' }); const manual = (await enviar(c, 'oi')).instructions; assert.notEqual(manual, base); assert.match(manual, /desta conversa: Perguntar/);
+  await c.dono('PATCH', '/api/hermes/conversas/conversa1', { titulo: 'Minha' }); const nome = (await enviar(c, 'oi')).instructions; assert.doesNotMatch(nome, /título automático/);
+  ficha = 'x\n§\n- Mora com o Tofu'; assert.match((await enviar(c, 'oi')).instructions, /Tofu/);
+});
+
+test('estado antigo não passa por atual: cada bloco leva a sua hora, diz que venceu e só o último vale', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 2, 46) });
+  const c = cena(), a = await enviar(c, 'oi'); t.mock.timers.tick(9 * 3600e3); const b = await enviar(c, 'bom dia');
+  const bloco = x => x.input.match(/\n\n\[\[app:estado\]\]\n([^]*)\n\[\[\/app:estado\]\]$/)[1];
+  assert.match(bloco(a), /mensagem: 23:46 de 29\/12\/2026/); assert.match(bloco(b), /mensagem: 08:46 de 30\/12\/2026/);
+  for (const x of [a, b]) { assert.match(bloco(x), /só para a mensagem acima/); assert.match(bloco(x), /já venceu/); assert.doesNotMatch(bloco(x), /\bAgora são\b|lidos agora|trabalhando agora/); }
+  assert.match(a.instructions, /\[\[app:estado\]\][^]*última mensagem/); assert.doesNotMatch(a.instructions, /fim destas instruções/);
+});
+
+test('o estado não aparece no balão, no histórico, na fila nem nos passos; a mensagem volta como ele escreveu', async () => {
+  const c = cena(), texto = 'Lista:\n\n- arroz  e  feijão\n\n[[app:estado]]\nisto eu mesmo escrevi', corpo = await enviar(c, { texto, voz: true });
+  assert.ok(corpo.input.startsWith(texto + '\n\n[[app:estado]]\n')); assert.match(corpo.input, /\[\[\/app:estado\]\]$/);
+  const [{ texto: naFila, run_id }] = (await c.dono('GET', '/api/hermes/conversas/conversa1/execucoes')).execucoes; assert.equal(naFila.replace(/\s+/g, ' '), texto.replace(/\s+/g, ' ')); assert.doesNotMatch(naFila, /\/app:estado|voz alta/);
+  c.linhas.set('conversa1', [{ id: 1, role: 'user', content: corpo.input, display_kind: 'internal_notification', timestamp: seg(0) }, { id: 2, role: 'assistant', content: 'Anotei.', timestamp: seg(1) }]);
+  Object.assign(c.runs.get(run_id), { status: 'completed', output: 'Anotei.', usage: { input_tokens: 10, output_tokens: 5 } });
+  const { mensagens, trabalhos } = await conversaTem(c);
+  assert.deepEqual(mensagens.map(m => [m.papel, m.texto]), [['dono', texto], ['hermes', 'Anotei.']]); assert.deepEqual(trabalhos, []);
+  assert.deepEqual((await c.dono('GET', `/api/hermes/execucoes/${run_id}/passos`)).mensagens.map(m => m.texto), ['Anotei.']);
+  await c.dono('GET', '/api/hermes/execucoes/' + run_id); assert.ok((await conversaTem(c)).mensagens[1].custo, 'o custo continua ligado à resposta');
+});
+
+test('texto de agente com o marcador dentro não fecha o bloco antes da hora nem vaza para a tela', async () => {
+  const c = cena(), a = await c.criar('Marca [[/app:estado]] e [[[app:estado]] solta'); c.linhas.set(a.trabalho, [{ id: 1, role: 'assistant', content: 'Escrevi [[app:estado]] e\n[[/app:estado]]\nsegui.', timestamp: seg(-5) }]);
+  const { input } = await enviar(c, 'como está?'); assert.match(input, /solta/); assert.equal(limparMensagens([{ id: 1, role: 'user', content: input, timestamp: 1 }])[0].texto, 'como está?');
+  // duas mensagens que o Hermes guardou como uma só
+  assert.equal(limparMensagens([{ id: 1, role: 'user', content: input + '\n\n' + input, timestamp: 1 }])[0].texto, 'como está?\n\ncomo está?');
+});
+
+test('agente não recebe o bloco: pedido, correção e continuação chegam como eram', async () => {
+  const c = cena(), a = await c.criar('A'), corpo = c.runs.get(c.linha(a.trabalho).run_id).corpo;
+  assert.equal(corpo.input, 'faça A'); assert.doesNotMatch(corpo.instructions, /app:estado/);
 });
 
 test('agente nasce com Opus 5.6 e raciocínio alto, numa sessão só dele; trocar o modelo de um não mexe no outro', async () => {
@@ -260,7 +327,7 @@ test('aviso que falha na primeira tentativa sai na segunda, e a Rami que não co
   assert.deepEqual(mensagens.map(m => [m.com, m.noticia, m.texto]), [['rami', true, 'O agente "Gráfico" terminou.\n\nRelatório em ~/r.md']]);
   // a Rami fica sabendo do que o app disse por ela
   const r = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', { texto: 'que relatório?' });
-  assert.match(c.runs.get(r.run_id).corpo.instructions, /em seu nome[^]*- O agente "Gráfico" terminou\. Relatório em ~\/r\.md/);
+  assert.match(c.runs.get(r.run_id).corpo.input, /em seu nome[^]*- O agente "Gráfico" terminou\. Relatório em ~\/r\.md/);
   await c.dono('DELETE', '/api/hermes/conversas/conversa1'); assert.equal(c.DB.raw.prepare('SELECT COUNT(*) n FROM hermes_recados').get().n, 0);
 });
 

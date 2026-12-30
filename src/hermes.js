@@ -45,8 +45,8 @@ export { noticiasAbertas };
 import { controleAgente } from './controle/rotas.js';
 import { anotarPreferencias, antesDoCartao } from './controle/nucleo.js';
 import { limiteAgentes, modoDeNascenca, podeComecar, regrasDoPlugin, seguraAgentes } from './controle/estado.js';
-import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
-import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
+import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, estadoUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
+import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, comEstado, semEstado, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
 import { textoDoAviso as textoParaAviso, dadosDoPedido, lerAvisos } from './avisos.js';
 import { receberOrquestra, lerOrquestra } from './orquestra.js';
@@ -97,7 +97,7 @@ export function tituloDoTexto(texto) {
   return tituloCurto(t);
 }
 export function semMarcadorTitulo(texto) {
-  return String(texto || '').replace(/[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi, '').replace(/\s+$/, '');
+  return semEstado(texto).replace(/[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi, '').replace(/\s+$/, '');
 }
 async function aplicarTitulo(env, convId, texto) {
   const titulo = tituloDoTexto(texto);
@@ -139,13 +139,19 @@ const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB
 export function instrucoes(convId, anexos = [], extra = '', modo = 'smart', comRami = false) {
   return [INSTRUCOES.replace('{quem}', comRami ? QUEM_HERMES : QUEM_RAMI), instrucaoModo(modo), extra, parteArquivos(convId, anexos)].filter(Boolean).join(' ');
 }
-function parteArquivos(convId, anexos = []) {
-  const partes = [`ID desta conversa no app: ${convId}.`,
+const parteArquivos = (convId, anexos = []) => [...comoMandar(convId), ...parteAnexos(anexos)].filter(Boolean).join(' ');
+/** Como mandar um arquivo nesta conversa: igual em toda mensagem. */
+function comoMandar(convId) {
+  return [`ID desta conversa no app: ${convId}.`,
     'Para mandar ao dono um arquivo que você gerou ou achou (imagem, .md, PDF, planilha, código etc.), rode',
     `\`minha_vida.py arquivo enviar <caminho> --conversa ${convId}\` (skill minha-vida-app) e ponha na resposta o marcador que ele devolver,`,
     'ex. [[arquivo:arq_...]], no ponto onde o arquivo deve aparecer; o app troca o marcador por um cartão que abre o arquivo.',
     'Para textos longos que o dono vai querer guardar ou ler com calma (relatórios, resumos, planos), prefira gerar um .md e mandar assim.',
   ];
+}
+/** Os anexos que vieram nesta mensagem. */
+function parteAnexos(anexos = []) {
+  const partes = [];
   if (anexos.length) {
     partes.push('O dono anexou a esta mensagem (os marcadores [[arquivo:...]] no texto dele são estes arquivos):',
       anexos.map(a => `${a.id} = "${a.nome}" (${a.tipo}, ${kb(a.tamanho)})`).join('; ') + '.',
@@ -157,7 +163,7 @@ function parteArquivos(convId, anexos = []) {
         'Responda curto e em frases faladas, sem tabelas nem listas longas, porque o app pode ler a resposta em voz alta.');
     }
   }
-  return partes.filter(Boolean).join(' ');
+  return partes;
 }
 
 const HERMES_ORIGIN = 'http://127.0.0.1:8642';
@@ -1164,14 +1170,15 @@ async function iniciarSeparada(env, { convId, input, anexos = [], modo = 'smart'
 }
 
 // chave: repetir o pedido com a mesma devolve a execução que o Hermes já tinha aceitado (Idempotency-Key, guardada por 24 h).
-async function criarRun(env, { convId, input, rami = false, instructions, historico = [], opcoes, modelo, modo, chave = '' }) {
+// estado: vai no fim da mensagem, só para o modelo. No banco do app fica a mensagem sem ele.
+async function criarRun(env, { convId, input, estado = '', rami = false, instructions, historico = [], opcoes, modelo, modo, chave = '' }) {
   const sessao = rami ? sessaoRami(convId) : convId;
   if (rami) { // 409 = já existe
     const s = await hfetch(env, '/api/sessions', { method: 'POST', body: JSON.stringify({ id: sessao }) }, TIMEOUT_RAMI, 'rami');
     if (!s.ok && s.status !== 409) throw new HttpError(502, 'rami_off', 'A Rami não respondeu.');
   }
   const pago = opcoes.provider === PAGOPORUSO, antes = pago ? await cacheDaSessao(env, sessao).catch(() => null) : null;
-  const run = await hjson(env, '/v1/runs', { method: 'POST', headers: chave ? { 'idempotency-key': chave } : {}, body: JSON.stringify({ input, session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
+  const run = await hjson(env, '/v1/runs', { method: 'POST', headers: chave ? { 'idempotency-key': chave } : {}, body: JSON.stringify({ input: comEstado(input, estado), session_id: sessao, instructions, ...(historico.length ? { conversation_history: historico } : {}), ...opcoes }) }, rami ? 'rami' : '');
   const original = String(run && run.run_id || '');
   const runId = rami ? original.replace(/^run_/, PREFIXO_RAMI) : original;
   if (!ID_RUN.test(runId)) throw new HttpError(502, 'hermes_error', 'O Hermes não aceitou a mensagem.');
@@ -1197,8 +1204,10 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const [agentes, contexto, historico, ta, rec] = await Promise.all([andamento(env, convId, !noticia), contextoAntigo(env, convId), historicoTrocado(env, convId),
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first(), env.DB.prepare('SELECT texto FROM hermes_recados WHERE conv_id = ? AND em > ? ORDER BY em DESC LIMIT 5').bind(convId, Date.now() - 864e5).all()]);
   const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
-  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId, anexos), titulo: ta?.title_auto !== 0 && !noticia ? INSTRUCAO_TITULO : '', modo, voz, agentes, contexto, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')) });
-  return criarRun(env, { convId, input, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
+  const titulo = ta?.title_auto !== 0 ? INSTRUCAO_TITULO : '';
+  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId), titulo, modo, contexto });
+  const estado = estadoUna({ agentes, recados: (rec.results || []).reverse().map(x => str(x.texto, 400).replace(/\s+/g, ' ')), anexos: parteAnexos(anexos).join(' '), semTitulo: noticia && !!titulo, voz });
+  return criarRun(env, { convId, input, estado, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
 }
 
 /**
