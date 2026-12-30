@@ -30,9 +30,17 @@ elif o == 'defeitos': # o código com defeito nunca vai ao repositório: nasce a
         print('plantando', d, flush=True); subprocess.run(['git', 'apply'], input=servem[0], text=True, check=True)
 elif o == 'gradle': sys.exit(gradle(sys.argv[2:]))
 elif o == 'app':
-    r = gradle(parte('app', sys.argv[2])['tarefas'])
-    for f in glob.glob('android/*/build/test-results/*/*.xml') + glob.glob('android/*/build/fotos/*_compare.png'):
-        d = 'saida/' + f.removeprefix('android/'); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(f, d)
+    def guardar(d): # os relatórios e as fotos que saíram diferentes. Devolve (módulo, classe) do que falhou
+        ruins = set()
+        for f in glob.glob('android/*/build/test-results/*/*.xml') + glob.glob('android/*/build/fotos/*_compare.png'):
+            p = f'{d}/' + f.removeprefix('android/'); os.makedirs(os.path.dirname(p), exist_ok=True); shutil.copy(f, p)
+            if f.endswith('.xml') and re.search(r'<(failure|error)\b', s := open(f, errors='replace').read()): ruins.add((f.split('/')[1], re.search(r'<testsuite name="([^"]+)"', s)[1]))
+        return ruins
+    tarefas = parte('app', sys.argv[2])['tarefas']; r = gradle(tarefas); ruins = guardar('saida')
+    if r and ruins: # como no PC Windows (pc.py): falhou outra vez, é defeito; passou sozinho, é prazo curto ou animação fora do lugar numa máquina ocupada, e fica escrito
+        with open('saida/saida.txt', 'a') as f: f.write('== de novo, só o que falhou\n')
+        r = gradle([x for t in dict.fromkeys(t for t in tarefas if t.startswith(':')) for x in ([t, '--rerun', *(y for m, k in sorted(ruins) if m == t.split(':')[1] for y in ('--tests', k))] if any(m == t.split(':')[1] for m, _ in ruins) else [])]); guardar('saida/de-novo')
+        if not r: open('saida/conferir.txt', 'w').write('\n'.join(k for _, k in sorted(ruins)) + '\n')
     sys.exit(r)
 elif o == 'ligar': # o "usar" da bancada liga, espera sossegar e deixa ligado
     amb = {} if sys.argv[2] == '17' else {'MV_ANDROID': sys.argv[2]}; os.makedirs('saida', exist_ok=True); t = time.time()

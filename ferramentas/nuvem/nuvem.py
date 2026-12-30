@@ -75,8 +75,9 @@ def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_c
     subprocess.run(['gh', 'run', 'download', str(run['id']), '-R', REPO, '-D', pasta], capture_output=True, timeout=300); placar, ruim, sem = [], 0, 0
     for j in js:
         if j['name'] in ('plano',): continue
-        s = T(j['completed_at']) - T(j['started_at']) if j.get('completed_at') and j.get('started_at') else 0; saida = f"{pasta}/{j['name'].replace(' ', '-')}/saida.txt"; txt = open(saida, errors='replace').read() if os.path.exists(saida) else ''
-        if j['conclusion'] == 'success': placar.append(f"passou   {s:4.0f} s  {j['name']}"); continue
+        s = T(j['completed_at']) - T(j['started_at']) if j.get('completed_at') and j.get('started_at') else 0; saida = f"{pasta}/{j['name'].replace(' ', '-')}/saida.txt"; txt = (open(saida, errors='replace').read() if os.path.exists(saida) else ''); txt = txt.split('== de novo, só o que falhou\n')[-1] if j['name'].startswith('app ') else txt
+        if j['conclusion'] == 'success':
+            c = os.path.dirname(saida) + '/conferir.txt'; placar.append(f"passou   {s:4.0f} s  {j['name']}" + (' (falhou uma vez e passou na repetição: ' + ', '.join(x.rsplit('.', 1)[-1] for x in open(c).read().split()) + ')' if os.path.exists(c) else '')); continue
         if j['conclusion'] == 'skipped': continue
         passo = next((p['name'] for p in j['steps'] if p['conclusion'] == 'failure'), '')
         # só conta como falha do app o que chegou a testar: placar do roteiro, prova do Gradle com nome, ou os testes do servidor. Máquina que não montou é 75
