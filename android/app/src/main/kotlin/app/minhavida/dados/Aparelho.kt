@@ -21,10 +21,14 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.work.*
 import app.minhavida.App
+import app.minhavida.BuildConfig
 
 /* O que muda de um sistema para o outro. A versão de computador tem o par em desktop/.../AparelhoPc.kt. */
 
 const val NO_COMPUTADOR = false
+/** Como o app se apresenta ao servidor, que conta os pedidos por aparelho (servidor/pedidos.mjs). */
+val QUEM_PEDE = "minha-vida/${BuildConfig.VERSION_NAME} (celular)"
+val SERVIDOR_PERTO: Perto? = null
 
 /** Chama f sempre que a internet volta. */
 fun aoVoltarARede(ctx: Context, f: () -> Unit) = ctx.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) = f() })

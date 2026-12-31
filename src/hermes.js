@@ -55,8 +55,7 @@ import { receberOrquestra, lerOrquestra } from './orquestra.js';
 import { notasAgente } from './notas.js';
 import { roboDe } from './robo.js';
 import { ESPERA_DESFAZER, comecarIdeia, contextoDaFila, descartarIdeia, fichaDosAjudantes, fotoParaVoltar, guardarIdeia, guardarNasIdeias, juntarAjudantes, listarIdeias, motivoNaFila, ordenarFila, tirarDoQuadro, voltarAgente } from './quadro.js';
-import { contarMesa, guardarResposta, lembrarApontadas, lerMesa, mesaLigada, mesaRota } from './pecas.js';
-import { INSTRUCAO_DESTAQUE, lerDestaque, semDestaque } from './frentes.js';
+import { contarMesa, guardarResposta, lembrarApontadas, lerMesa, mesaRota } from './pecas.js';
 import { CHAVE_VALE, conversaUmaVez, entregarUmaVez, enviosRota, noHistorico, orientarUmaVez, pedidoAceito, pedidoComChave, pedidoRecusado } from './envios.js';
 import { avisosDaPorta, avisosDitos, comTrocas, concluirTrocas, esquecerConversa, portaRota, trechoDaResposta, umaPorVez } from './porta.js';
 import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apagarOrfaos, listarArquivos } from './arquivos.js';
@@ -105,7 +104,7 @@ export function tituloDoTexto(texto) {
   return tituloCurto(t);
 }
 export function semMarcadorTitulo(texto) {
-  return semDestaque(semEstado(texto).replace(/[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi, ''));
+  return semEstado(texto).replace(/[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi, '').replace(/\s+$/, '');
 }
 async function aplicarTitulo(env, convId, texto) {
   const titulo = tituloDoTexto(texto);
@@ -688,7 +687,7 @@ async function guardarUso(env, runId, s) {
   await env.DB.prepare('UPDATE hermes_runs SET uso = ? WHERE run_id = ? AND uso IS NULL').bind(uso, runId).run();
   // o começo da resposta fica guardado para a notificação dela
   await env.DB.prepare('UPDATE hermes_runs SET saida = COALESCE(saida, ?), trecho = COALESCE(trecho, ?) WHERE run_id = ?').bind(textoParaAviso(s && s.output), trechoDaResposta(semSegredos(semMarcadorTitulo(String(s?.output || '')))), runId).run();
-  if (umaRami(env) && typeof s?.output === 'string') await guardarResposta(env, runId, semMarcadorTitulo(s.output), lerDestaque(s.output)).catch(e => console.error('mesa (resposta)', e && (e.code || e.name)));
+  if (umaRami(env) && typeof s?.output === 'string') await guardarResposta(env, runId, semMarcadorTitulo(s.output)).catch(e => console.error('mesa (resposta)', e && (e.code || e.name)));
   // a resposta final traz o título automático da conversa
   if (s && typeof s.output === 'string' && s.session_id) await aplicarTitulo(env, s.session_id, s.output);
 }
@@ -1296,7 +1295,7 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
     env.DB.prepare('SELECT title_auto FROM hermes_conv WHERE id = ?').bind(convId).first(), recadosPara(env, convId, desde)]);
   const mc = modeloChat(pref.rami.modelo, cat), opcoes = { ...(mc ? rotaDe(mc) : { model: MODELO_SIMPLES, provider: PROVEDOR_SIMPLES }), model_options: { reasoning: { effort: pref.rami.esforco } } };
   const titulo = ta?.title_auto !== 0 ? INSTRUCAO_TITULO : '';
-  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: [parteArquivos(convId), await mesaLigada(env) && INSTRUCAO_DESTAQUE].filter(Boolean).join('\n'), titulo, modo, contexto });
+  const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: parteArquivos(convId), titulo, modo, contexto });
   const estado = estadoUna({ agentes, recados, anexos: parteAnexos(anexos).join(' '), oficina: noticia ? '' : env.oficina?.estadoPara(convId), semTitulo: noticia && !!titulo, voz, trocas: avisos.map(a => a.texto), mesa: await contarMesa(env, mesa, convId) });
   const run = await criarRun(env, { convId, input, estado, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
   await lembrarApontadas(env, run.run_id, mesa);

@@ -182,7 +182,7 @@ class Conversas private constructor(internal val app: App) {
         fun passou() = System.nanoTime() / 1_000_000 - listaEm
         if (passou() > 1000) carregarLista()
         while (true) {
-            val passo = if (erroLista.isEmpty() && lista.orEmpty().any { it.ativa }) passos.first else passos.second
+            val passo = if (Ritmo.semUso.value) Ritmo.DEVAGAR else if (erroLista.isEmpty() && lista.orEmpty().any { it.ativa }) passos.first else passos.second
             val falta = passo - passou(); if (falta <= 0) carregarLista() else delay(minOf(falta, 1000)) // duas telas olhando, uma leitura só
         }
     }
@@ -302,7 +302,7 @@ class Conversas private constructor(internal val app: App) {
     private suspend fun acompanharTela(c: ConversaAberta) {
         var falhas = 0; var volta = 0
         while (true) {
-            delay(if (falhas == 0) 2500 else esperaDe(falhas + 1)); volta++
+            Ritmo.pausa(if (falhas == 0) 2500 else esperaDe(falhas + 1)); volta++
             try {
                 if (!c.carregada) { carregar(c, true); conferir(c); if (!c.carregada) throw SemRede(null) }
                 if (c.trabalhosVivos().isNotEmpty()) olharTrabalhos(c)

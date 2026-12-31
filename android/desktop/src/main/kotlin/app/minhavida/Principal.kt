@@ -55,7 +55,10 @@ fun main(args: Array<String>) {
         runCatching { System.setErr(java.io.PrintStream(app.cacheDir.resolve("registro.txt").outputStream(), true, "UTF-8")) }
         Windows.certificados(app.cacheDir)
     }
+    if (!BuildConfig.TESTE) Casa.vigiar()
+    java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ Ritmo.mexeu() }, java.awt.AWTEvent.MOUSE_EVENT_MASK or java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK or java.awt.AWTEvent.MOUSE_WHEEL_EVENT_MASK or java.awt.AWTEvent.KEY_EVENT_MASK)
     ligarImagens(); val mv = app.mv; val p = mv.prefs
+    Ritmo.mexeu(); mv.escopo.launch { while (true) { delay(15_000); Ritmo.conferir() } }
     application {
         val salvo = remember { if (p.contains("pc.x")) Lugar(p.getInt("pc.x", 0), p.getInt("pc.y", 0), p.getInt("pc.l", 1366), p.getInt("pc.a", 820)) else null }
         val lugar = remember { val t = telasLigadas(); ondeAbrir(salvo, t) ?: t.firstOrNull()?.noMeio(p.getInt("pc.l", 1366), p.getInt("pc.a", 820)) }
@@ -93,7 +96,7 @@ fun main(args: Array<String>) {
                 fecharPrograma = ::sair
                 Context.aoIr = if (BuildConfig.NOVO) ({ d -> destino.value = d }) else ({ d -> runCatching { nav.ir(Area.valueOf(d.substringBefore('|')), d.substringAfter('|', "")) } })
                 Context.avisoCopiado = { mv.avisar("Copiado. É só colar onde quiser.") }
-                window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
+                window.addWindowFocusListener(object : WindowFocusListener { override fun windowGainedFocus(e: WindowEvent) { janelaNaFrente = true; Ritmo.mexeu(); mv.apareceu() }; override fun windowLostFocus(e: WindowEvent) { janelaNaFrente = e.oppositeWindow != null } })
                 mv.apareceu(); aviso?.let { java.awt.EventQueue.invokeLater { Avisos.tocado(app, it) } } // depois deste desenho: mostrar a janela no meio dele a derruba, e o programa fica vivo sem janela
             }
             CompositionLocalProvider(LocalContext provides app) {

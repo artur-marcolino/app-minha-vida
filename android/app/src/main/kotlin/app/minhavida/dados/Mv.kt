@@ -24,7 +24,7 @@ class Mv(private val app: App) {
 
     val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val sessao = Sessao(app)
-    val http = Http(BuildConfig.SERVIDOR, sessao)
+    val http = Http(BuildConfig.SERVIDOR, sessao, SERVIDOR_PERTO)
     val prefs = app.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     private val armazem = ArmazemArquivos(File(app.filesDir, "docs"))
     val sincronia = Sincronia(http, armazem)
