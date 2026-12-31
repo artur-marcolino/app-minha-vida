@@ -33,10 +33,10 @@ abstract class ProvaDoNovoPc {
     init { Conversas.Companion::class.java.let { }; Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null) }
     protected fun cena() { sv.filaDeVerdade = true; semear(app, app.mv, "{}"); CenaPc.conversas(); for (i in listOf("", "c1", "c2", "c3")) cs.aberta(i).let { it.escrever(""); it.anexos = emptyList() }; sv.uso = USO; sv.opcoes = OPCOES; sv.pref = PREF }
 
-    protected fun janela(larg: Int = 1920, alt: Int = 1080, escuro: Boolean = false, limpa: Boolean = true, areas: List<Area> = AREAS, f: DesktopComposeUiTest.(MesaPc) -> Unit) {
+    protected fun janela(larg: Int = 1920, alt: Int = 1080, escuro: Boolean = false, limpa: Boolean = true, areas: List<Area> = AREAS, inicio: String = "chat/inicio", f: DesktopComposeUiTest.(MesaPc) -> Unit) {
         app.mv.prefs.edit().apply { if (limpa) { remove("novo.pc.mesa"); remove("novo.pc.menu"); remove("novo.pc.painel") }; putString("novo.tema", if (escuro) "ESCURO" else "CLARO") }.commit(); lateinit var c: Casca
         runDesktopComposeUiTest(larg, alt) { naoPintar(); val a = Aparencia(app, app.mv.prefs)
-            setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { c = rememberCasca(areas, "chat/inicio", true); CascaPc(c) } } }
+            setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { c = rememberCasca(areas, inicio, true); CascaPc(c) } } }
             waitForIdle(); f(c.mesa!!) }
     }
     protected fun ComposeUiTest.ha(t: String) = onAllNodes(hasText(t, true, true) or hasContentDescription(t, true, true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

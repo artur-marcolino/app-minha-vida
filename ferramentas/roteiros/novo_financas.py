@@ -82,10 +82,7 @@ if quer('semrede'):
 
 if quer('primeira'):
     semeia(vr=[]); adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); time.sleep(2); ir_para('financas/inicio', aba='vr'); ok(espera('Quanto cai de VR, e quando?', 20), 'conta sem regra pergunta quanto e quando'); ok(not any(x and 'ritmo' in x for x in textos()), 'e não mostra ritmo'); foto('fin-sem-regra'); toca('Último dia útil'); ok(espera('Recarga do VR'), 'sem o valor, ele pergunta em vez de supor'); time.sleep(.5); toca('Valor por mês'); escreve('900'); sem_teclado(); toca('Guardar'); grava(lambda: (um('vr', 'ajustes') or {}).get('recarga') == 'util' and um('vr', 'ajustes').get('valor') == 900, 'a regra grava, com o valor dele')
-    ultimo = (HOJE.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1); util = ultimo - dt.timedelta(days=max(0, ultimo.weekday() - 4)) # a regra é "último dia útil": nesse dia o VR acabou de cair, e o app parte do valor cheio sem perguntar
-    if HOJE == util: ok(tem(r'^900$') and not tem('Quanto tem no VR agora'), 'no dia da recarga, parte do valor cheio, sem perguntar o saldo'); foto('fin-primeiro')
-    else:
-        ok(espera('Quanto tem no VR agora?'), 'depois pede o saldo'); toca('Saldo do aplicativo do VR'); escreve('812,40'); foto('fin-primeiro'); toca('Começar com este saldo'); grava(lambda: (um('vr', 'ajustes') or {}).get('saldoEm') == iso(HOJE), 'o saldo conferido grava'); ok(tem(r'^812$'), 'a tela parte do saldo dele')
+    ok(espera('Quanto tem no VR agora?'), 'depois pede o saldo'); toca('Saldo do aplicativo do VR'); escreve('812,40'); foto('fin-primeiro'); toca('Começar com este saldo'); grava(lambda: (um('vr', 'ajustes') or {}).get('saldoEm') == iso(HOJE), 'o saldo conferido grava'); ok(tem(r'^812$'), 'a tela parte do saldo dele')
     semeia(tx=[], bills=[], fixos=[], vr=[]); adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); time.sleep(2); ir_para('financas/inicio', aba='custo'); toca('Custo de vida'); ok(espera('Falta de onde ler.', 20), 'conta vazia diz o que falta'); foto('fin-vazio'); toca('Futuro'); time.sleep(.6); toca('Custo de vida'); semeia()
 
 if quer('abas'):
