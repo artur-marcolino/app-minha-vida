@@ -148,7 +148,7 @@ internal enum class Sinal { FEITO, VAI, FALTA, ERRO }
 @Composable internal fun LinhaIc(titulo: String, icone: Ph, fim: (@Composable RowScope.() -> Unit)? = null, aoTocar: () -> Unit) = LinhaLista(titulo, comeco = { Ic(icone, 22.dp) }, fim = fim, aoTocar = aoTocar)
 
 /* ---------- arquivos ---------- */
-internal fun iconeDoArquivo(q: ArquivoConversa) = when { q.imagem -> Icone.image; q.audio -> Icone.waveform; q.pagina -> Icone.browser; q.tipo == "application/pdf" -> Icone.filePdf; q.tipo.startsWith("video/") -> Icone.filmStrip; q.tipo == "text/csv" || q.tipo.contains("spreadsheet") || q.tipo.contains("tab-separated") -> Icone.columns; else -> Icone.fileText }
+internal fun iconeDoArquivo(q: ArquivoConversa) = when { q.imagem -> Icone.image; q.audio -> Icone.waveform; q.tipo == "application/pdf" -> Icone.filePdf; q.tipo.startsWith("video/") -> Icone.filmStrip; q.tipo == "text/csv" || q.tipo.contains("spreadsheet") || q.tipo.contains("tab-separated") -> Icone.columns; else -> Icone.fileText }
 @Composable private fun ArquivoDaConversa(id: String, dele: Boolean = false) {
     val a = LocalAcoes.current; val q = a.cv.arquivos[id]
     if (q == null) { LaunchedEffect(id) { a.cs.lerArquivos(a.cv) }; S(if (a.cv.carregada && a.cv.execucao == null) "Este arquivo não está mais disponível." else "O arquivo está chegando.", Modifier.padding(vertical = 8.dp)); return }

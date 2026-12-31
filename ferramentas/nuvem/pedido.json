@@ -1,1 +1,1 @@
-{"servidor": false, "app": [], "celular": [{"nome": "novo_pagina-1", "android": "17", "roteiros": ["novo_pagina:nua,ataque,link"]}, {"nome": "novo_pagina-2", "android": "17", "roteiros": ["novo_pagina:internet,trava,semrede"]}], "defeitos": [], "defeitos_celular": [], "em": 1798690439}
+{"servidor": false, "app": [], "celular": [{"nome": "novo_colar", "android": "17", "roteiros": ["novo_colar:outros"]}], "defeitos": [], "defeitos_celular": [], "em": 1798690444}

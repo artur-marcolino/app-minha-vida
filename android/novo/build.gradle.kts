@@ -99,7 +99,6 @@ dependencies {
     implementation(libs.lifecycle)
     implementation(libs.work)
     implementation(libs.browser)
-    implementation(libs.webkit) // as travas da página HTML da conversa (PaginaNoCelular.kt)
     implementation(libs.okhttp)
     implementation(libs.coil)
     implementation(libs.coil.okhttp)

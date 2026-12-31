@@ -1,7 +1,4 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import java.net.URI
-import java.security.MessageDigest
-import java.util.zip.ZipFile
 
 // Versão de computador. Compila as MESMAS telas do app Android (../app/src/main/kotlin); a pasta "par" imita o pouco do Android que elas usam.
 plugins {
@@ -67,28 +64,10 @@ tasks.test {
 // a arte do ZZZ é copiada para os assets pelo módulo do Android
 tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
-// O programa que mostra uma página HTML com o WebView2 do Windows (src/main/pagina/Pagina.cs). O compilador é o que vem em todo Windows; as duas peças da Microsoft vêm do NuGet, conferidas pela soma.
-val WEBVIEW2 = "1.0.4443.33"; val SOMA_WEBVIEW2 = "a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b"
-val montarPagina = tasks.register("montarPagina") {
-    val cs = file("src/main/pagina/Pagina.cs"); val sai = layout.buildDirectory.dir("pagina"); val guarda = File(gradle.gradleUserHomeDir, "webview2/$WEBVIEW2.nupkg"); val versaoDele = WEBVIEW2; val somaDele = SOMA_WEBVIEW2; val vale = noWindows; val icone = file("icone.ico")
-    inputs.files(cs, icone); inputs.property("webview2", versaoDele); outputs.dir(sai)
-    doLast {
-        val d = sai.get().asFile.resolve("windows"); d.deleteRecursively(); d.mkdirs(); if (!vale) return@doLast
-        fun soma(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
-        if (!guarda.exists() || soma(guarda) != somaDele) { guarda.parentFile.mkdirs(); URI("https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$versaoDele/microsoft.web.webview2.$versaoDele.nupkg").toURL().openStream().use { i -> guarda.outputStream().use { i.copyTo(it) } } }
-        check(soma(guarda) == somaDele) { "o WebView2 baixado não é o esperado" }
-        ZipFile(guarda).use { z -> for ((de, para) in listOf("lib/net462/Microsoft.Web.WebView2.Core.dll" to "Microsoft.Web.WebView2.Core.dll", "runtimes/win-x64/native/WebView2Loader.dll" to "WebView2Loader.dll", "LICENSE.txt" to "WebView2-LICENSE.txt")) z.getInputStream(z.getEntry(de)).use { i -> d.resolve(para).outputStream().use { i.copyTo(it) } } }
-        val p = ProcessBuilder(System.getenv("SystemRoot") + "\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe", "/nologo", "/optimize", "/platform:x64", "/target:winexe", "/codepage:65001", "/win32icon:${icone.path}", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:${d.resolve("Microsoft.Web.WebView2.Core.dll")}", "/out:${d.resolve("pagina.exe")}", cs.path).redirectErrorStream(true).start()
-        val t = p.inputStream.bufferedReader().readText(); check(p.waitFor() == 0) { t }
-    }
-}
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(montarPagina) }
-
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
     jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else if (troca) "-Dmv.troca=1" else null)
     nativeDistributions {
-        appResourcesRootDir.set(layout.buildDirectory.dir("pagina"))
         targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
         packageName = (if (noWindows) "Minha Vida" else "minha-vida") + if (!novo) "" else if (noWindows) " Novo" else "-novo"
         packageVersion = if (novo) "2.0.2" else versao // o instalador só aceita números: 2.0.N é o 2.0.0-teste.N, e precisa subir a cada entrega
