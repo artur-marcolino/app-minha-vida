@@ -13,13 +13,14 @@ const RAIZ = fileURLToPath(new URL('../../', import.meta.url)), temGit = spawnSy
 function mudanca(t, nuvem, pede) {
   const d = mkdtempSync(join(tmpdir(), 'nuvem-')); t.after(() => rmSync(d, { recursive: true, force: true })); mkdirSync(join(d, 'Android/filas'), { recursive: true });
   const fake = join(d, 'fake.sh'); writeFileSync(fake, `#!/bin/bash
+case "$1" in aceita) exec python3 -I "${RAIZ}ferramentas/nuvem/nuvem.py" "$@" ;; esac
 echo "$@" >>"${d}/chamadas"; case "$1" in pode) exit ${nuvem.pode ?? 0} ;; rodar) mkdir -p "$2"; ${['placar', 'falta', 'passou'].map(k => `cat >"$2/${k}.txt" <<'X'\n${nuvem[k] ? nuvem[k] + '\n' : ''}X`).join('\n')}
 exit ${nuvem.sai ?? 0} ;; esac\n`); chmodSync(fake, 0o755);
   const s = readFileSync(join(RAIZ, 'ferramentas/bancada.sh'), 'utf8'), i = s.indexOf('case "${1:-}" in\nrapido)'); assert.ok(i > 0);
-  const troca = `NUVEM=("${fake}"); rapido() { echo AQUI-rapido; FALHOU=''; return 0; }; montar() { echo AQUI-montar; }; servidor() { echo AQUI-servidor; }; roteiro() { echo "AQUI-roteiro $(basename "$1") [$2]"; }; antigo() { echo "AQUI-antigo $1 $2 [$3]"; }; desligar_antigo() { :; }; soltar_memoria() { :; }; emulador_novo() { :; }; anotar() { :; }; git() { case "$1" in add) ;; diff) echo src/x.js ;; *) command git "$@" ;; esac; }; python3() { case "$*" in *escolher.py*) printf '%s\\n' ${pede.map(x => `'${x}'`).join(' ')} ;; *) command python3 "$@" ;; esac; }\n`;
+  const troca = `NUVEM=("${fake}"); apagar() { echo AQUI-apagar; }; rapido() { echo "AQUI-rapido$([ $# = 0 ] || echo " $*")"; FALHOU=''; return 0; }; montar() { echo AQUI-montar; }; servidor() { echo AQUI-servidor; }; roteiro() { echo "AQUI-roteiro $(basename "$1") [$2]"; }; antigo() { echo "AQUI-antigo $1 $2 [$3]"; }; desligar_antigo() { :; }; soltar_memoria() { :; }; emulador_novo() { :; }; anotar() { :; }; git() { case "$1" in add) ;; diff) echo src/x.js ;; *) command git "$@" ;; esac; }; python3() { case "$*" in *escolher.py*) printf '%s\\n' ${pede.map(x => `'${x}'`).join(' ')} ;; *) command python3 "$@" ;; esac; }\n`;
   const b = join(d, 'bancada.sh'); writeFileSync(b, s.slice(0, i).replace(/^AQUI=.*$/m, `AQUI='${RAIZ.replace(/\/$/, '')}'`) + troca + s.slice(i));
   const r = spawnSync('bash', [b, 'mudanca', 'HEAD'], { encoding: 'utf8', timeout: 170000, input: '', env: { ...process.env, HOME: d, MV_SO_AQUI: '', MV_FOTOS: join(d, 'fotos') } }); let chamadas = ''; try { chamadas = readFileSync(join(d, 'chamadas'), 'utf8'); } catch {}
-  return { sai: r.status, tudo: r.stdout + r.stderr, aqui: r.stdout.split('\n').filter(l => l.startsWith('AQUI-')), chamadas, provas: spawnSync('cat', [join(d, 'Android/filas/provas.txt')], { encoding: 'utf8' }).stdout };
+  return { sai: r.status, tudo: r.stdout + r.stderr, aqui: r.stdout.split('\n').filter(l => l.startsWith('AQUI-') && l !== 'AQUI-apagar'), apagou: r.stdout.includes('AQUI-apagar'), chamadas, provas: spawnSync('cat', [join(d, 'Android/filas/provas.txt')], { encoding: 'utf8' }).stdout };
 }
 const PEDE = ['avisos.py *', 'novo_chat.py aprovar,agentes', 'trancado.py@11 *'];
 const so = temGit ? test : test.skip;
@@ -38,13 +39,13 @@ so('o que só se repetiu uma vez sai como CONFERIR', t => { const r = mudanca(t,
 so('uma máquina não chegou a testar: só a parte dela roda aqui, com o app montado aqui', t => {
   const r = mudanca(t, { placar: 'passou     59 s  servidor\nNÃO RODOU  70 s  celular avisos-2: parou em «preparar»', falta: 'avisos:vencido,sem_rede\ntrancado@11' }, PEDE); assert.equal(r.sai, 0, r.tudo); assert.deepEqual(r.aqui, ['AQUI-montar', 'AQUI-roteiro avisos.py [vencido,sem_rede]', 'AQUI-antigo 11 trancado.py []']); assert.doesNotMatch(r.tudo.split('\nmudanca:')[0].split('AQUI-antigo')[1], /NÃO RODOU/);
   const s = mudanca(t, { placar: 'passou 300 s  celular avisos', falta: 'servidor' }, PEDE); assert.deepEqual(s.aqui, ['AQUI-servidor']);
-  const u = mudanca(t, { placar: 'passou 59 s  servidor', falta: 'app\ntrancado@11' }, PEDE); assert.deepEqual(u.aqui, ['AQUI-rapido', 'AQUI-antigo 11 trancado.py []']);
+  const u = mudanca(t, { placar: 'passou 59 s  servidor', falta: 'app :novo:testDebugUnitTest\ntrancado@11' }, PEDE); assert.deepEqual(u.aqui, ['AQUI-montar', 'AQUI-rapido --so :novo:testDebugUnitTest', 'AQUI-antigo 11 trancado.py []']); assert.match(u.tudo, /o resto roda neste notebook: provas do app/);
 });
 so('o que a nuvem não roda fica aqui: gestos e voz', t => {
   const r = mudanca(t, { placar: 'passou 300 s  celular avisos' }, ['avisos.py *', 'novo_pecas.py *', 'novo_voz.py@voz *']); assert.match(r.chamadas, /celular avisos$/m); assert.deepEqual(r.aqui, ['AQUI-montar', 'AQUI-roteiro novo_pecas.py []', 'AQUI-antigo voz novo_voz.py []']);
-  const s = mudanca(t, {}, ['novo_pecas.py *']); assert.doesNotMatch(s.chamadas, /rodar/); assert.equal(s.aqui.length, 3);
+  const s = mudanca(t, { placar: 'passou 60 s  servidor' }, ['novo_pecas.py *']); assert.match(s.chamadas, /rodar \S+ servidor app celular$/m); assert.deepEqual(s.aqui, ['AQUI-montar', 'AQUI-roteiro novo_pecas.py []']); assert.ok(s.apagou, 'o celular simulado daqui desliga no fim');
 });
-so('sem roteiro do celular, a mudança não vai para a nuvem', t => { const r = mudanca(t, {}, ['']); assert.equal(r.chamadas, ''); assert.deepEqual(r.aqui, ['AQUI-rapido', 'AQUI-servidor']); });
+so('sem roteiro do celular também vai: nada roda no notebook', t => { const r = mudanca(t, { placar: 'passou 60 s  servidor' }, ['']); assert.match(r.chamadas, /rodar \S+ servidor app celular$/m); assert.deepEqual(r.aqui, []); });
 test('nuvem.py separa o que vai do que fica, e divide roteiro longo em duas máquinas', () => {
   const r = spawnSync('python3', ['-Ic', `import sys, json; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import nuvem as n
 v, f = n.separar(['sistema', 'avisos', 'sistema:enviar_com_o_app_fechado', 'sistema:restaurar', 'trancado@11'])
@@ -55,4 +56,22 @@ for ruim in ('novo_pecas', 'nao_existe', 'avisos:a;b'):
   assert.equal(r.stderr, ''); assert.doesNotMatch(r.stdout, /ACEITOU/); const [vai, fica, nomes, todos] = JSON.parse(r.stdout);
   assert.match(vai[0], /^sistema:/); assert.doesNotMatch(vai[0], /enviar_com_o_app_fechado/); assert.deepEqual(vai.slice(1), ['avisos', 'sistema:restaurar', 'trancado@11']); assert.deepEqual(fica, ['sistema:enviar_com_o_app_fechado', 'sistema:enviar_com_o_app_fechado']);
   assert.deepEqual(nomes, ['avisos-1', 'avisos-2', 'trancado-11', 'sistema']); assert.ok(todos, 'as duas metades somam o roteiro inteiro');
+});
+
+/** Uma função da bancada, com nuvem, PC e Gradle de mentira: por onde tenta, e em que ordem. */
+function gradlear(t, { nuvem = 0, pc = 75, falta = '', ordem = 'nuvem pc', aqui = '' }, ...args) {
+  const d = mkdtempSync(join(tmpdir(), 'nuvem-')); t.after(() => rmSync(d, { recursive: true, force: true })); for (const p of ['Android/filas', 'r/android', 'r/ferramentas/pc']) mkdirSync(join(d, p), { recursive: true });
+  const exe = (p, s) => { writeFileSync(join(d, p), s); chmodSync(join(d, p), 0o755); };
+  exe('nuvem', `#!/bin/bash\n[ "$1" = pode ] && exit 0; echo "NUVEM \${*:3}" >>${d}/ordem; [ ${nuvem} = 75 ] && exit 75; mkdir -p "$2/app-celular"; echo da-nuvem >"$2/app-celular/saida.txt"; echo x >"$2/placar.txt"; printf '%s' '${falta}' >"$2/falta.txt"; exit ${nuvem}\n`);
+  writeFileSync(join(d, 'r/ferramentas/pc/pc.py'), `import sys\nopen('${d}/ordem', 'a').write('PC ' + ' '.join(sys.argv[3:]) + '\\n')\nfor f, x in (('saida.txt', 'do-pc'), ('conferir.txt', ''), ('falta.txt', '')): open(sys.argv[2] + '/' + f, 'w').write(x)\nsys.exit(${pc})\n`);
+  exe('r/android/gradlew', `#!/bin/bash\necho "AQUI $*" >>${d}/ordem; echo daqui\n`);
+  const s = readFileSync(join(RAIZ, 'ferramentas/bancada.sh'), 'utf8'), i = s.indexOf('case "${1:-}" in\nrapido)'); exe('b.sh', s.slice(0, i).replace(/^AQUI=.*$/m, `AQUI='${d}/r'`) + `NUVEM=(${d}/nuvem); ORDEM='${ordem}' gradlear ${args.map(a => `'${a}'`).join(' ')}; echo "r=$r onde=$ONDE saida=$(tr '\\n' ' ' <<<"$saida")"\n`);
+  const r = spawnSync('bash', [join(d, 'b.sh')], { encoding: 'utf8', timeout: 60000, input: '', env: { ...process.env, HOME: d, MV_SO_AQUI: aqui } }); return { fim: r.stdout.trim().split('\n').at(-1).trim(), erro: r.stderr, ordem: readFileSync(join(d, 'ordem'), 'utf8').trim().split('\n') };
+}
+test('provas do app: nuvem primeiro, mesmo com o notebook livre; ela não rodou, PC; ele não pode, notebook', t => {
+  const x = ['--continue', ':desktop:test']; let r = gradlear(t, {}, ...x); assert.equal(r.fim, 'r=0 onde=nuvem saida=da-nuvem', r.erro); assert.equal(r.ordem.length, 1); assert.match(r.ordem[0], /^NUVEM app --tarefas=\[":desktop:test"\]$/);
+  r = gradlear(t, { nuvem: 1 }, ...x); assert.equal(r.fim, 'r=1 onde=nuvem saida=da-nuvem'); assert.equal(r.ordem.length, 1, 'falhou lá: não se refaz aqui');
+  r = gradlear(t, { nuvem: 75, pc: 0 }, ...x); assert.equal(r.fim, 'r=0 onde=pc saida=do-pc'); r = gradlear(t, { nuvem: 75 }, ...x); assert.equal(r.fim, 'r=0 onde=notebook saida=daqui'); assert.deepEqual(r.ordem.map(l => l.split(' ')[0]), ['NUVEM', 'PC', 'AQUI']);
+  r = gradlear(t, { falta: 'app :novo:testDebugUnitTest\n' }, ...x); assert.equal(r.fim, 'r=0 onde=nuvem+notebook saida=da-nuvem daqui'); assert.equal(r.ordem.at(-1), 'AQUI --continue :novo:testDebugUnitTest', 'só a parte que faltou');
+  r = gradlear(t, { ordem: 'pc nuvem', pc: 0 }, ...x); assert.deepEqual(r.ordem.length, 1); assert.match(r.fim, /onde=pc/); r = gradlear(t, { aqui: '1' }, ...x); assert.deepEqual(r.ordem, ['AQUI --continue :desktop:test']);
 });
