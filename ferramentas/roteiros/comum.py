@@ -150,7 +150,7 @@ def apertar(nome, vezes=1, de=''):
         if not isinstance(p, tuple): return
         _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
         # chegou outro aviso bem na hora do toque (o fim da resposta que pediu o agente)? O botão andou e o toque caiu fora: de novo, no lugar novo. Botão parado e aviso ainda lá é defeito, e não se repete
-        time.sleep(1.2); x = aviso(de) if de else []
+        time.sleep(1.2); x = aviso('OK: ' + de) if de else []
         if not x or len(avisos()) <= n: return
         cortina()
 vistos = set()
@@ -171,15 +171,14 @@ def tirar_pin():
 def sobe_sozinha(titulo):
     """A nota que ficou por enviar chega ao servidor com o app fechado. O app deixa o envio agendado no Android, com 30 s de espera depois de uma tentativa que falhou.
     O Android do emulador às vezes esquece o despertador interno do agendador, sem culpa do app: passada a espera, peço que ele confira. "-s" só roda se TODAS as exigências do app (rede, espera) estão cumpridas."""
-    j = ate(lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)), 5); ok(f'«{titulo}»: o envio fica agendado no Android', j); t = time.time()
+    # o número é procurado a cada vez: rodado um instante antes da hora, o WorkManager não envia e agenda de novo com outro número ("executed before schedule")
+    agendado = lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)); j = ate(agendado, 5); ok(f'«{titulo}»: o envio fica agendado no Android', j); t = time.time()
     disse = []
     def chegou():
         if any(x['title'] == titulo for x in itens('notes')): return True
-        if j and time.time() - t > 32: disse.append(adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
+        if time.time() - t > 32 and (j := agendado()): disse.append(j[2] + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
     r = ate(chegou, 70)
-    if not r: # a espera do Android dobra a cada tentativa que falhou (30, 60, 120 s), e numa máquina lenta cabe uma tentativa a mais com o servidor fora: diz o que ele está esperando e dá o tempo dela
-        d = adb('shell', 'dumpsys', 'jobscheduler', PACOTE); d = d[d.find(j[0]) if j else 0:]; print('      agendador, aos 70 s: ' + ' | '.join(dict.fromkeys(x.strip() for x in d.splitlines()[:70] if re.search(r'(?i)(required|satisfied) constraints|backoff|failures|bucket|run time|ready|latency|deadline', x)))[:1200] + f'\n      ao pedir: {list(dict.fromkeys(disse))}; rede {rede_ativa()} {rede_em_uso()}', flush=True)
-        r = ate(chegou, 90); print(f'      chegou aos {time.time() - t:.0f} s' if r else '      não chegou nem aos 160 s', flush=True)
+    if not r: print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}', flush=True)
     return r
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
