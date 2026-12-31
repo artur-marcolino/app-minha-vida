@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.*
@@ -59,15 +60,16 @@ import kotlin.math.roundToInt
     if (forma != chave?.chave) { forma = chave?.chave; if (medida[0] > 0 && mesa?.calmo != true) anda = Animatable(anda?.value ?: medida[0].toFloat()) }
     LaunchedEffect(anda) { val a = anda ?: return@LaunchedEffect; withFrameNanos { }; a.animateTo(medida[1].toFloat(), muda(200)); anda = null }
 
-    @Composable fun Texto(m: Modifier) = Box(m.onPlaced { t.campo = it }) {
+    val prancheta = pranchetaDaCaixa { t.aoColar() }; if (mesa != null) DisposableEffect(t, prancheta) { t.cola = { t.focaCaixa(); prancheta.getClipEntry() }; onDispose { t.cola = null } }
+    @Composable fun Texto(m: Modifier) = Box(m.onPlaced { t.campo = it }) { CompositionLocalProvider(LocalClipboard provides prancheta) {
         BasicTextField(campo, Modifier.fillMaxWidth().focusRequester(t.foco).onFocusChanged { if (it.isFocused) mesa?.caixaComFoco = t }.semantics { contentDescription = c.texto }
-            .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> if (e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) false else { envia(); true }; Key.Escape -> esc(); Key.V -> e.isCtrlPressed && !e.isAltPressed && t.colou()
+            .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> if (e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) false else { envia(); true }; Key.Escape -> esc()
                 Key.Z -> campo.text.isEmpty() && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && mesa?.desfaz() == true // vazia: é do aviso na tela, e não do texto que já foi
                 else -> false } },
             textStyle = Letra.texto.copy(color = Cor.tx), cursorBrush = SolidColor(Cor.ac), interactionSource = inter, enabled = c.modo == null, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             lineLimits = if (c.simples) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, if (aberta) 8 else 5),
             decorator = { dentro -> if (campo.text.isEmpty() && t.casca.porCima == null) T(c.texto, cor = Cor.t2, linhas = 1); dentro() })
-    }
+    } }
     val oMais = rememberOrigem(); val oPlano = rememberOrigem()
     @Composable fun Esquerda() { if (c.mais != null) BotaoPc(Icone.plus, "Anexar", Modifier.origem(oMais)) { mesa?.botao = oMais.agora(); c.mais() }; c.plano?.let { p -> ControlePc("Modelo, permissão e plano: ${p.texto}", Modifier.origem(oPlano), aoTocar = { mesa?.botao = oPlano.agora(); p.acao() }) { Anel(p.porcento, 20.dp, cor = Cor.tx); S(p.texto, linhas = 1); Ic(Icone.caretDown, 14.dp) } } }
     @Composable fun Direita() {
@@ -100,8 +102,9 @@ import kotlin.math.roundToInt
         }
     }
 }
-/** Ctrl V com imagem ou arquivo copiado: vai para quem recebe arquivo nesta tela. Texto segue o caminho normal. */
-private fun TelaViva.colou(): Boolean { val r = casca.mesa?.recebeEm(this) ?: return false; val l = arquivosCopiados(); if (l.isEmpty()) return false; r.fn(l); return true }
+/** Quem recebe imagem ou arquivo colado nesta tela: o mesmo que recebe o arquivo solto em cima dela. */
+private fun TelaViva.aoColar(): ((List<android.net.Uri>) -> Unit)? { val r = casca.mesa?.recebeEm(this) ?: return null; return { l -> if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else r.fn(l) } }
+internal const val NAO_LEU_A_COPIADA = "Não consegui ler a imagem copiada. Copie de novo e cole."
 
 @Composable private fun BotaoDeEnviar(c: Caixa, tem: Boolean, parar: Boolean, aoTocar: () -> Unit) {
     val fundo by animateColorAsState(if (parar) Cor.tx else if (tem) Cor.ac else Cor.bu, some(), label = "fundo"); val tinta by animateColorAsState(if (parar) Cor.bg else if (tem) Cor.on else Cor.t2, some(), label = "tinta")

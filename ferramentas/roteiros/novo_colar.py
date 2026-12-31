@@ -54,12 +54,56 @@ def manda():
     n = len(hermes()); toca('Enviar', s=15); return ate(lambda: len(hermes()) > n and str(hermes()[-1]['input']), 25) or ''
 
 @bloco
+def menu():
+    """O menu de anexar só oferece colar quando há imagem copiada."""
+    nova(); outro('texto'); toca('Anexar'); ok(espera('Fotos e vídeos') and not achar('Colar imagem'), 'com texto copiado, o menu não oferece colar imagem'); voltar(); time.sleep(.4)
+    outro('foto'); toca('Anexar'); time.sleep(.6); foto('c-menu'); ok(achar('Colar imagem'), 'com imagem copiada, oferece'); toca('Colar imagem'); ok(espera_anexos(1), 'a imagem vira anexo'); foto('c-colada')
+    m = manda(); ok(quantos(m) == 1, 'e chega ao servidor, numa conversa nova')
+@bloco
+def segurar():
+    """Toque longo: na caixa vazia, com texto escrito, duas de uma vez."""
+    nova(); outro('foto'); ok(cola_segurando(), 'segurar a caixa vazia mostra Colar, só com imagem copiada'); ok(espera_anexos(1), 'a imagem entra'); ok(escrito() == '', 'e nada de endereço no texto'); foto('c-segurar'); fecha_teclado()
+    nova(); toca('Fale com a Rami'); time.sleep(.8); escreve('olha isto'); outro('duas'); ok(cola_segurando(), 'com texto escrito também'); ok(espera_anexos(2), 'duas imagens de uma vez'); ok(escrito().lower() == 'olha isto', f'o texto continua lá («{escrito()}»)'); foto('c-com-texto'); m = manda(); ok(quantos(m) == 2 and 'olha isto' in m.lower(), 'os dois anexos e o texto chegam juntos')
+    toca('Responder'); outro('foto'); ok(cola_segurando() and espera_anexos(1), 'na conversa já aberta também'); fecha_teclado()
+@bloco
 def outros():
-    """So texto, no app de antes."""
-    for k in range(5):
-        nova(); toca('Fale com a Rami'); time.sleep(.6); escreve('oi'); manda(); toca('Responder'); outro('texto'); a = cola_segurando(); time.sleep(1); x = escrito(); fecha_teclado()
-        nova(); outro('texto'); b = cola_segurando(); e = ate(lambda: escrito() == 'so texto', 5); print('VOLTA', k, bool(a), repr(x), bool(b), repr(escrito()), flush=True)
-        nova(); outro('texto'); cola_segurando(); time.sleep(1); print('   outra', repr(escrito()), flush=True)
+    """O que os outros apps copiam: navegador, foto com legenda, texto, PDF, foto enorme."""
+    nova(); outro('navegador'); cola_segurando(); ok(espera_anexos(1) and escrito() == '', 'imagem do navegador: entra a imagem, sem o endereço')
+    nova(); outro('legenda'); cola_segurando(); ok(espera_anexos(1), 'foto com legenda: a foto vai'); ok(ate(lambda: escrito().lower() == 'olha a foto', 4), f'e a legenda também («{escrito()}»)')
+    nova(); outro('texto'); cola_segurando(); ok(ate(lambda: escrito() == 'so texto', 4) and anexos() == 0, 'texto continua texto')
+    nova(); outro('pdf'); cola_segurando(); ok(espera('Tirar conta.pdf', 10), 'arquivo copiado entra como arquivo')
+    nova(); outro('grande'); cola_segurando(); ok(espera_anexos(1, 25), 'foto de 19 megapixels entra'); m = manda(); ok(quantos(m) == 1, 'e sobe'); fecha_teclado()
+@bloco
+def teclado():
+    """Um teclado que manda a imagem direto, como a sugestão do Gboard."""
+    antes = adb('shell', 'settings', 'get', 'secure', 'default_input_method').strip(); adb('shell', 'ime', 'enable', OUTRO + '/.Teclado'); adb('shell', 'ime', 'set', OUTRO + '/.Teclado')
+    try:
+        nova(); toca('Fale com a Rami'); ok(ate(lambda: 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'), 6), 'o teclado da prova abre'); r = outro('teclado', foto='foto.png', tipo='image/png'); ok('true' in r, f'a caixa diz ao teclado que aceita imagem ({r})'); ok(espera_anexos(1), 'a imagem do teclado vira anexo')
+        escreve('com texto'); outro('teclado', foto='outra.jpg', tipo='image/jpeg'); ok(espera_anexos(2) and escrito().lower() == 'com texto', 'outra, com texto escrito: o texto fica'); foto('c-teclado'); m = manda(); ok(quantos(m) == 2, 'e as duas chegam')
+    finally: adb('shell', 'ime', 'set', antes); adb('shell', 'ime', 'disable', OUTRO + '/.Teclado')
+@bloco
+def previa():
+    """A sugestão que o teclado do Google mostra logo depois de uma cópia."""
+    if 'com.google.android.inputmethod.latin' not in adb('shell', 'settings', 'get', 'secure', 'default_input_method'): print('      sem o Gboard neste aparelho: nada a provar aqui'); return
+    nova(); outro('foto'); toca('Fale com a Rami'); b = ate(lambda: no_teclado('copied image') or no_teclado('imagem copiada'), 8); foto('c-previa')
+    if ok(b, 'o Gboard oferece a imagem copiada'): toca_em(*b); ok(espera_anexos(1), 'tocar na prévia põe a imagem na caixa'); fecha_teclado()
+@bloco
+def semrede():
+    """Sem rede é igual ao anexo comum: fica na caixa e sobe depois."""
+    teste('cair?ms=900000'); nova(); outro('foto'); ok(cola_segurando() and espera_anexos(1), 'sem rede a imagem entra na caixa'); fecha_teclado(); toca('Enviar'); time.sleep(2); ok(anexos() == 1, 'mandar sem rede não a perde')
+    adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); ok(ate(lambda: anexos() == 1, 15), 'nem fechar o app'); teste('cair?ms=0'); time.sleep(2); m = manda(); ok(quantos(m) == 1, 'a rede volta e ela vai')
+@bloco
+def intrusos():
+    """Um app de fora não faz este ler um arquivo dele mesmo; e imagem que sumiu avisa."""
+    adb('logcat', '-c')
+    for c in ('dele', 'dele2'):
+        nova(); outro('nada'); r = outro(c, quem=PAC)
+        if 'recusado' in r: ok(True, f'o Android já não deixa outro app copiar isso ({c})'); continue
+        toca('Anexar'); time.sleep(.6)
+        if achar('Colar imagem'): toca('Colar imagem'); time.sleep(1.2)
+        else: voltar()
+        ok(anexos() == 0, f'endereço de arquivo do próprio app não entra pelo menu ({c})'); cola_segurando(); time.sleep(1); ok(anexos() == 0 and 'prefs' not in escrito(), 'nem pelo toque longo'); fecha_teclado()
+    nova(); outro('sumiu'); toca('Fale com a Rami'); time.sleep(.6); escreve('fica'); cola_segurando(); ok(espera('Não consegui abrir', 6), 'imagem que não existe mais: diz que não deu'); ok(escrito().lower() == 'fica', 'e o texto fica')
 
 apk = subprocess.run([os.path.join(RAIZ, 'ferramentas/outro-app/montar.sh')], capture_output=True, text=True, check=True).stdout.strip(); adb('install', '-r', '-t', apk)
 abrir_app(limpo=True); teste('zerar') if not SO else None
