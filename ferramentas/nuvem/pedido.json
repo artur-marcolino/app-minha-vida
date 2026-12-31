@@ -1,1 +1,1 @@
-{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":desktop:test", "--tests", "app.minhavida.pc.MemoriaDeImagemTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "em": 1798706061}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":desktop:test", "--tests", "app.minhavida.pc.MemoriaDeImagemTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "em": 1798706199}
