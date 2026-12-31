@@ -35,7 +35,9 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
 
     suspend fun mandar(metodo: String, caminho: String, corpo: RequestBody?, cabecalhos: Map<String, String> = emptyMap(), com: OkHttpClient = cliente): Resposta = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url(caminho)).method(metodo, corpo).apply { cabecalhos.forEach { (k, v) -> header(k, v) } }.build()
+        if (metodo == "PUT" && forca("antes")) { android.util.Log.i("WM-MVD", "FORCADO: parado antes do envio"); kotlinx.coroutines.delay(20000) }
         val r = try { com.newCall(req).esperar() } catch (e: IOException) { throw SemRede(e) }
+        if (metodo == "PUT" && forca("depois")) { android.util.Log.i("WM-MVD", "FORCADO: parado depois do envio"); kotlinx.coroutines.delay(20000) }
         r.use {
             val txt = try { it.body.string() } catch (e: IOException) { throw SemRede(e) }
             Resposta(it.code, runCatching { lerJson(txt) }.getOrNull().obj())

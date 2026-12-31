@@ -16,7 +16,7 @@ class ArmazemArquivos(private val pasta: File) : Armazem {
     private val aGravar = LinkedHashMap<String, String>()
     init { pasta.mkdirs() }
 
-    override fun ler(mod: String): String? = synchronized(aGravar) { aGravar[mod] } ?: AtomicFile(File(pasta, "$mod.json")).let { if (it.baseFile.exists()) it.readFully().decodeToString() else null }
+    override fun ler(mod: String): String? = if (mod == "notes" && forca("arquivo")) { android.util.Log.e("WM-MVD", "FORCADO: o arquivo nao abre"); throw java.io.IOException("forcado") } else synchronized(aGravar) { aGravar[mod] } ?: AtomicFile(File(pasta, "$mod.json")).let { if (it.baseFile.exists()) it.readFully().decodeToString() else null }
     override fun gravar(mod: String, texto: String) {
         synchronized(aGravar) { aGravar[mod] = texto }
         fila.execute {
