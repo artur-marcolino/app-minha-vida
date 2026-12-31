@@ -36,10 +36,16 @@ class PertoTest {
     @Test fun `sem ele por perto vai pelo publico, como sempre`() {
         assertEquals("publico", de()); assertEquals("GET /api/me?x=1 ${publico.base} mv_s=abc $QUEM_PEDE ", publico.vistos.single())
     }
-    @Test fun `o servidor de perto saiu do ar, e o mesmo pedido chega uma vez pelo publico`() {
-        caminho.endereco = casa.base; assertEquals("casa", de()); casa.s.stop(0)
-        assertEquals("publico", de("POST", "/api/docs/tasks")); assertEquals(1, publico.vistos.size); assertEquals(1, caminho.quedas); assertEquals("publico", de())
+    @Test fun `o servidor de perto nao esta la, e o pedido segue pelo publico na mesma hora, uma vez`() {
+        caminho.endereco = casa.base; casa.s.stop(0)
+        assertEquals("publico", de("POST", "/api/docs/tasks")); assertEquals(1, publico.vistos.size); assertEquals(1, caminho.quedas); assertEquals("publico", de()); assertEquals(1, caminho.quedas)
     }
+    /** Ele caiu com a conversa aberta: não dá para saber se o que muda dado chegou. Leitura segue pelo público; escrita falha como falta de rede, e quem a mandou confere e repete, como já faz. */
+    @Test fun `caiu no meio, a leitura troca de caminho sozinha e a escrita nao se repete`() {
+        caminho.endereco = casa.base; assertEquals("casa", de()); casa.s.stop(0)
+        assertFailsWith<SemRede> { de("POST", "/api/docs/tasks") }; assertEquals(0, publico.vistos.size); assertEquals("publico", de("POST", "/api/docs/tasks")); assertEquals(1, publico.vistos.size)
+    }
+    @Test fun `caiu no meio, a leitura segue`() { caminho.endereco = casa.base; assertEquals("casa", de()); casa.s.stop(0); assertEquals("publico", de()) }
     @Test fun `a sessao nao vai a outro endereco`() {
         caminho.endereco = casa.base; val outro = Sv("outro")
         try { http.cliente.newCall(okhttp3.Request.Builder().url(outro.base + "/x").build()).execute().close(); assertTrue(" null null " in outro.vistos.single(), outro.vistos.single()) } finally { outro.s.stop(0) }
