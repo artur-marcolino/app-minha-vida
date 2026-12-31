@@ -101,7 +101,7 @@ class Mv(private val app: App) {
     private var procura: Job? = null
     private fun procurarAConta() {
         if (!semLer || procura?.isActive == true) return
-        recadoLogin.value = CONTA_FECHADA
+        recadoLogin.value = "Não consegui abrir a sua conta agora. O que você mudou está guardado aqui. Vou tentar de novo."
         procura = escopo.launch { for (s in listOf(1L, 2L, 5L, 10L, 30L)) { delay(s * 1000); if (withContext(Dispatchers.IO) { sessao.token } != null) { achouAConta(); sincronizarLogo(0); lerEu(); break } } }
     }
     suspend fun rodarSincronia(): Boolean {
@@ -168,9 +168,6 @@ class Mv(private val app: App) {
         if (sincronia.pendentes.value > 0) enviarDepois(app)
     }
 }
-
-/** Depois de umas tentativas ele pode entrar de novo pelo botão: o que falta mandar continua. */
-internal const val CONTA_FECHADA = "Não consegui abrir a sua conta agora. Vou tentar de novo. Se demorar, entre outra vez: o que você mudou está guardado aqui."
 
 class Aviso(val texto: String, val acao: String?, val aoTocar: (() -> Unit)?)
 

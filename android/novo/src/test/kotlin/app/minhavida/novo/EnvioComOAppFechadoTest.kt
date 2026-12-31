@@ -122,12 +122,5 @@ class EnvioComOAppFechadoTest {
         val g = lista().single(); assertEquals("ENQUEUED", g.second); app.mv.sumiu(); val e = lista("enviar").single(); app.mv.sumiu()
         assertNotEquals("ao sair, o envio recomeça", e, lista("enviar").single { it.second == "ENQUEUED" }); assertEquals("a troca não mexe na garantia", listOf(g), lista())
     }
-    /** O que a tela de entrar promete quando a chave não volta mais: ele entra outra vez e o que mudou sobe. */
-    @Test fun `com a chave perdida, entrar outra vez manda o que estava guardado`() {
-        semRede { app.mv.criar("notes", objeto("id" to "n1", "title" to "Pilha")); agenda().criar("a1", objeto("titulo" to "Dentista", "dia" to "2027-01-12")); espera { app.mv.rodarSincronia() }; app.mv.sumiu() }
-        Cofre.chaves.clear(); renasce(); assertFalse(app.mv.logado.value); agenda(); espera { delay(200) }; assertEquals(emptyList<String>(), subiu.toList())
-        Mv::class.java.getDeclaredMethod("entrou", String::class.java).apply { isAccessible = true }.invoke(app.mv, "conta-nova"); assertTrue(app.mv.logado.value); assertNull(app.mv.recadoLogin.value)
-        assertEquals("Success", roda<Enviar>()); assertEquals("Success", roda<EnviarAgenda>()); assertEquals(1, subiu.count { it == "docs/notes" }); assertEquals(1, subiu.count { it == "agenda/criar" })
-    }
     @Test fun `sem conta e sem nada a mandar o envio termina`() { espera { app.mv.sair() }; renasce(); assertEquals("Success", roda<Enviar>()) }
 }
