@@ -83,6 +83,29 @@ else app.env.DITADO = async (caminho, o) => {
   return Response.json({ tem: s.tem, base: fim ? s.tem : f * 8000, firmes, parcial: p.slice(f).join(' ') });
 };
 
+// A voz da Rami de mentira: um tom do tamanho da frase. MV_VOZ=1 usa a de verdade (servidor/voz/motor.py).
+const voz = { pedidos: 0, acordadas: 0, falhar: 0, demora: 60, cortar: 0, textos: [] }, vozDeVerdade = app.env.VOZ_DELA;
+app.env.VOZ_DELA = async (caminho, corpo, o) => {
+  if (caminho === '/acordar') voz.acordadas++; else { voz.pedidos++; voz.textos.push(corpo.texto); }
+  if (voz.falhar > 0) { voz.falhar--; throw new Error('fora'); }
+  if (voz.demora > 60) await new Promise(r => setTimeout(r, voz.demora));
+  if (process.env.MV_VOZ) return vozDeVerdade(caminho, corpo, o);
+  if (caminho === '/acordar') return Response.json({ ok: true });
+  const n = Math.round(corpo.texto.length * 65 * 24), som = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) som.writeInt16LE(Math.round(6000 * Math.sin(i / 24000 * 2 * Math.PI * 330)), i * 2);
+  const partes = [som.subarray(0, n & ~1), som.subarray(n & ~1)], cortar = voz.cortar > 0 && voz.cortar--;
+  return new Response(new ReadableStream({ start(c) { c.enqueue(partes[0]); if (cortar) return setTimeout(() => c.error(new Error('caiu')), 50); c.enqueue(partes[1]); c.close(); } }), { headers: { 'content-type': 'audio/L16;rate=24000;channels=1' } });
+};
+
+// O carteiro de mentira da caixa única: leva pela palavra do título que aparecer na fala; "caro" deixa em dúvida; "violão" é assunto novo; sem pista, o assunto mais recente.
+const caixa = { fora: false, demora: 300, pedidos: 0 }, semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+app.env.CARTEIRO = async ({ blocos }) => {
+  caixa.pedidos++; await new Promise(r => setTimeout(r, caixa.demora)); if (caixa.fora) throw new Error('cota');
+  const l = blocos.slice(0, -1).map(b => b.match(/\[#(\d+)\] (.*)/)).map(m => ({ n: m[1], titulo: semAcento(m[2]) })).reverse(), fala = semAcento(blocos.at(-1).split('FALA NOVA: ')[1]), outro = x => l.find(a => a !== x)?.n || 0;
+  if (/violao/.test(fala)) return { texto: `#0 90 #${l[0].n} 90` }; if (/caro/.test(fala)) return { texto: `#${l[0].n} 40 #${outro(l[0])} 10` };
+  const a = l.find(a => a.titulo.split(/\s+/).some(p => p.length > 3 && fala.includes(p))) || l[0]; return { texto: `#${a.n} 90 #${outro(a)} 3` };
+};
+app.env.portaLog = () => {};
+
 function semear() {
   for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img', 'quadro_ideias']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 2)");
@@ -92,6 +115,8 @@ function semear() {
     db.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1)').run(mod, JSON.stringify({ items, ...(mod === 'notes' && s.ngroups ? { groups: s.ngroups } : {}), at: Date.now() }), Date.now());
   }
   novoGoogle(); hermesFalso?.zerar?.(app);
+  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas', 'mesa_respostas']) db.exec(`DELETE FROM ${x}`);
+  db.prepare("INSERT INTO kv (k, v, at) VALUES ('controle_app', '{\"app.porta\":false,\"app.mesa\":false}', 1)").run(); Object.assign(caixa, { fora: false, demora: 300, pedidos: 0 }); // desligada: os outros roteiros contam com a conversa que nasce a cada começo
 }
 if (!process.env.MV_SEM_SEMEAR) semear(); // a mesma pasta de dados de outro servidor (roteiros/novo_no_antigo.py)
 // o mesmo trabalho da ronda da produção: descobre pedidos de aprovação, fecha agentes, faz a Rami contar e notifica
@@ -99,6 +124,7 @@ const { cronEstela } = await import('../src/push.js'), { noticiasAbertas } = awa
 const ronda = () => cronEstela(app.env).catch(e => console.error('ronda', e.message));
 setInterval(ronda, 1500).unref(); // na produção, de 8 em 8 s: aqui ninguém precisa esperar
 
+let trava = '', presos = 0; // /teste/travar
 let cairAte = 0, recusados = 0, menosOInstalador = false;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
@@ -116,13 +142,27 @@ app.servidor.on('request', async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
     else if (u.pathname === '/teste/decisoes') { r.writeHead(200, { 'content-type': 'text/plain' }); return r.end(hermesFalso.decisoes.join(' ')); } // aprovações que chegaram ao Hermes de mentira, na ordem
+    else if (u.pathname === '/teste/voz') { // ?falhar=N recusa os próximos N; ?cortar=N para no meio do som; ?demora=ms; ?zerar=1. Devolve o que foi pedido
+      for (const k of ['falhar', 'cortar', 'demora']) if (u.searchParams.has(k)) voz[k] = Number(u.searchParams.get(k)); if (u.searchParams.has('zerar')) Object.assign(voz, { pedidos: 0, acordadas: 0, falhar: 0, demora: 60, cortar: 0, textos: [] });
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(voz));
+    }
     else if (u.pathname === '/teste/ditado') { // ?falhar=N recusa os próximos N; ?esquecer=1 como se tivesse reiniciado; ?zerar=1. Devolve o que ouviu
       if (u.searchParams.get('falhar')) ditado.falhar = Number(u.searchParams.get('falhar')); if (u.searchParams.get('esquecer')) ditado.sessoes.clear();
       if (u.searchParams.get('zerar')) { ditado.sessoes.clear(); Object.assign(ditado, { firmadas: 0, falhar: 0, pedidos: 0, som: 0, apagadas: 0 }); }
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...ditado, sessoes: ditado.sessoes.size }));
     }
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
+    else if (u.pathname === '/teste/resposta') hermesFalso.dizer(u.searchParams.get('texto') || ''); // o que a Rami de mentira responde daqui em diante; vazio = o de sempre
     else if (u.pathname === '/teste/demora') hermesFalso.demorar(Number(u.searchParams.get('ms') || 700)); // quanto a Rami de mentira pensa antes de falar
+    else if (u.pathname === '/teste/porta') { // ?v=1 liga a caixa única; &fora=1 o carteiro não responde; &demora=ms. Devolve o que ela guardou
+      const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.porta\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
+      if (u.searchParams.has('fora')) caixa.fora = u.searchParams.get('fora') === '1'; if (u.searchParams.has('demora')) caixa.demora = Number(u.searchParams.get('demora'));
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...caixa, falas: db.prepare('SELECT * FROM porta_falas ORDER BY em').all(), levadas: db.prepare('SELECT run_id, de, para FROM porta_levadas').all() }));
+    }
+    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. Devolve o que ela guardou
+      const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.mesa\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all() }));
+    }
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/push') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ versoes: db.prepare('SELECT DISTINCT versao FROM push_subs ORDER BY versao').all().map(x => x.versao), entregas: db.prepare('SELECT run_id, status, last_status FROM push_deliveries ORDER BY updated').all() })); } // quem se registrou e o que saiu
     else if (u.pathname === '/teste/google-fora') G.fora = true;
@@ -131,6 +171,9 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-permissao') G.escopos = escopos = ['calendar.events', ...(u.searchParams.get('lista') === '0' ? [] : ['calendar.calendarlist.readonly'])]; // ?lista=0: a conta ainda sem a permissão nova
     else if (u.pathname === '/teste/taxas') { let b = ''; for await (const x of q) b += x; db.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(b, Date.now()); } // CDI, IPCA e previsões inventadas no corpo: o Banco Central não é chamado daqui
     else if (u.pathname === '/teste/cair') { recusados = 0; menosOInstalador = u.searchParams.get('menos') === 'instalador'; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
+    else if (u.pathname === '/teste/travar') { // ?v=antes a conexão é aceita e o pedido nem é lido; ?v=depois o servidor faz tudo e a resposta não volta; ?v= destrava. Só o que manda mensagem. Devolve quantos ficaram presos
+      if (u.searchParams.has('v')) { trava = u.searchParams.get('v'); presos = 0; } r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ trava, presos }));
+    }
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos: G.lista('primary').filter(e => e.status !== 'cancelled'), agendas: Object.fromEntries(G.eventos), pedidos: G.pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
@@ -148,6 +191,7 @@ app.servidor.on('request', async (q, r) => {
     r.writeHead(200); return r.end('ok');
   }
   if (Date.now() < cairAte && !(menosOInstalador && q.url.startsWith('/api/app/'))) { recusados++; return q.socket.destroy(); } // rede caída
+  if (trava && (/^\/api\/hermes\/envios\//.test(q.url) || q.method === 'POST' && /^\/api\/hermes\/(conversas(\/[^/]+\/enviar)?|execucoes\/[^/]+\/(orientar|ja)|porta)$/.test(q.url))) { presos++; if (trava === 'antes') return; r.writeHead = () => r; r.write = r.end = () => true; }
   // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
   if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);

@@ -66,6 +66,12 @@ class NotasNovasTest {
         s.arrumar(emptyList(), listOf(prop(b.linha()))); assertEquals(listOf(b.id), f.todos()); f.codigo = 413; val g = novaImagem(1, 1); s.guardar(g, byteArrayOf(3)); assertEquals(listOf(g.id), s.enviar()); assertTrue(s.esperando.isEmpty() && g.id in f.disco)
     }
 
+    @Test fun `foto que não abre desta vez, ou fila que não abre, não conta como enviada`() = runTest {
+        val f = Fotos(); val m = Memoria(); val a = novaImagem(1, 1); val b = novaImagem(1, 1); ImagensNotas(f, f, m).let { it.guardar(a, byteArrayOf(1)); it.guardar(b, byteArrayOf(2)) }; var presa = true; var fechada = true
+        val s = ImagensNotas(f, object : ArquivosImagem by f { override fun ler(id: String) = if (presa && id == a.id) throw java.io.IOException("não abriu") else f.ler(id) }, object : Armazem by m { override fun ler(mod: String) = if (fechada) throw java.io.IOException("não abriu") else m.ler(mod) })
+        assertEquals(emptyList(), s.enviar()); assertFalse(s.acabou, "a fila não foi lida"); fechada = false
+        assertEquals(emptyList(), s.enviar()); assertEquals(setOf(b.id), f.servidor.keys); assertFalse(s.acabou); assertEquals(setOf(a.id), s.esperando); presa = false; s.enviar(); assertEquals(setOf(a.id, b.id), f.servidor.keys); assertTrue(s.acabou)
+    }
     /* ---------- grupos e conflito ---------- */
     @Test fun ordemDosGrupos() { val d = objeto("items" to emptyList<String>(), "groups" to listOf("casa" to "Casa", "aula" to "Aula", "viag" to "Viagem").map { objeto("id" to it.first, "name" to it.second, "color" to "gold") })
         assertEquals(listOf("aula", "casa", "viag"), gruposEmOrdem(d).map { it.id }); val o = arrumarGrupos(d, listOf("viag", "aula", "casa")); assertEquals(listOf("viag", "aula", "casa"), gruposEmOrdem(o).map { it.id }); assertEquals("gold", gruposEmOrdem(o)[0].txt("color"))
