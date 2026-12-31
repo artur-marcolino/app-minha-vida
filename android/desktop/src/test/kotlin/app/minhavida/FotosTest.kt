@@ -1,5 +1,6 @@
 package app.minhavida
 
+import app.minhavida.dados.Sessao
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -21,7 +22,7 @@ class FotosTest {
     private fun foto(nome: String, cena: (Conversas) -> app.minhavida.dados.ConversaAberta) {
         soComFotos()
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
-        val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = cena(cs)
+        val app = App(); Cena.guardar(app); Sessao(app).token = "teste"; val cs = Conversas.de(app); val c = cena(cs)
         runDesktopComposeUiTest(1366, 820) { naoPintar()
             mainClock.autoAdvance = false
             setContent { CompositionLocalProvider(LocalContext provides app) { Kobo { CascaPc(remember { Navegador(listOf(Rota(Area.HOJE), Rota(Area.RAMI, "conversa:${c.id}"))) }) } } }
