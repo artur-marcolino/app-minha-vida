@@ -49,6 +49,12 @@ public class Leitor {
         if (raiz == null) return "sem janela";
         StringBuilder s = new StringBuilder("<?xml version='1.0'?><hierarchy>"); no(s, raiz, new Rect(0, 0, l, a)); return s.append("</hierarchy>").toString();
     }
+    /** As outras janelas, que ler não vê: o balão de copiar e colar e o teclado. A permissão de olhar todas só fica ligada enquanto isso, porque deixa a leitura comum mais lenta. */
+    static String balao(int l, int a) throws Exception {
+        AccessibilityServiceInfo i = u.getServiceInfo(); int antes = i.flags; i.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS; u.setServiceInfo(i); Thread.sleep(300);
+        try { esquecer(); StringBuilder s = new StringBuilder("<?xml version='1.0'?><hierarchy>"); for (AccessibilityWindowInfo w : u.getWindows()) { AccessibilityNodeInfo r = w.isActive() ? null : w.getRoot(); if (r != null) no(s, r, new Rect(0, 0, l, a)); } return s.append("</hierarchy>").toString(); }
+        finally { i.flags = antes; u.setServiceInfo(i); }
+    }
     static void dedo(long desceu, int acao, float x, float y) {
         // diz que é um dedo: o seletor de arquivos do Android ignora toque sem tipo
         MotionEvent.PointerProperties p = new MotionEvent.PointerProperties(); p.id = 0; p.toolType = MotionEvent.TOOL_TYPE_FINGER;
@@ -62,6 +68,7 @@ public class Leitor {
         long t = SystemClock.uptimeMillis();
         switch (p[0]) {
             case "ler": return ler(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Long.parseLong(p[3]), Long.parseLong(p[4]));
+            case "balao": return balao((int) f[1], (int) f[2]);
             case "tocar": for (int i = (int) f[3]; i > 0; i--) { t = SystemClock.uptimeMillis(); dedo(t, MotionEvent.ACTION_DOWN, f[1], f[2]); Thread.sleep((long) f[4]); dedo(t, MotionEvent.ACTION_UP, f[1], f[2]); if (i > 1) Thread.sleep(60); } return "ok";
             case "arrastar": dedo(t, MotionEvent.ACTION_DOWN, f[1], f[2]);
                 for (long d; (d = SystemClock.uptimeMillis() - t) < f[5]; Thread.sleep(8)) dedo(t, MotionEvent.ACTION_MOVE, f[1] + (f[3] - f[1]) * d / f[5], f[2] + (f[4] - f[2]) * d / f[5]);

@@ -4,5 +4,6 @@
         <receiver android:name=".Digitar" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- as peças comuns, sem conta nem servidor: adb shell am start -n app.minhavida.novo.teste/app.minhavida.novo.VitrineActivity [-e tela vitrine/graficos] -->
         <activity android:name=".novo.VitrineActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Tema" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale|density" />
+        <activity android:name=".novo.NuaActivity" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>
