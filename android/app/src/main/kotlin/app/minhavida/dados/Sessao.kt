@@ -38,7 +38,7 @@ class Sessao(ctx: Context) {
         runCatching {
             val (iv, ct) = g.split(".").map { Base64.decode(it, B64) }
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, chave(), GCMParameterSpec(128, iv)) }.doFinal(ct).decodeToString()
-        }.getOrNull() // chave perdida (restauração do aparelho): entra de novo
+        }.onFailure { android.util.Log.e("WM-MVD", "a chave nao abriu", it) }.getOrNull() // chave perdida (restauração do aparelho): entra de novo
     }
 
     /** Cria o par do login (PKCE). O verificador fica guardado porque o app pode ser fechado enquanto o navegador está aberto. */

@@ -31,11 +31,16 @@ fun aoVoltarARede(ctx: Context, f: () -> Unit) = ctx.getSystemService(Connectivi
 
 /** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. */
 fun enviarDepois(app: App) {
+    android.util.Log.i("WM-MVD", "enviarDepois")
     WorkManager.getInstance(app).enqueueUniqueWork("enviar", ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
 }
 class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
+    override suspend fun doWork(): Result {
+        val mv = (applicationContext as App).mv; val t0 = android.os.SystemClock.elapsedRealtime()
+        fun diz(q: String) = android.util.Log.i("WM-MVD", "$q id=$id tentativa=$runAttemptCount conta=${mv.sessao.token != null} pendentes=${mv.sincronia.pendentes.value} situacao=${mv.sincronia.situacao.value} recusas=${mv.sincronia.recusas()} em=${android.os.SystemClock.elapsedRealtime() - t0} vivo_ha=${android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()}")
+        diz("comecou"); try { val r = mv.rodarSincronia(); diz("rodarSincronia=$r"); return if (r) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure() } catch (e: Throwable) { diz("saiu com $e"); throw e }
+    }
 }
 
 /** Aviso do sistema com o app fora da frente. No Android quem avisa é o push do servidor (avisos/Avisos.kt), que chega até com o app fechado. */
