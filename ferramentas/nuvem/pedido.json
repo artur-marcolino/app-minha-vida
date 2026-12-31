@@ -1,1 +1,1 @@
-{"servidor": false, "app": [], "celular": [{"nome": "novo_chat", "android": "17", "roteiros": ["novo_chat:ajustes"]}], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798739574}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":desktop:test", "--rerun", "--tests", "app.minhavida.novo.mesa.MesaNoPcTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798739629}
