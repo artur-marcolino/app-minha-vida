@@ -73,14 +73,7 @@ function adiantar(env, texto) {
   const m = memoria(env); m.espera = texto; if (m.olhando) return;
   m.olhando = true;
   // o que cada olhada gastou entra no registro também, mesmo sem virar envio
-  (async () => { while (m.espera != null) { const t = m.espera; m.espera = null; const o = await olhar(env, t).catch(() => null); m.ultima = { texto: t, d: o?.d || null }; if (o) { anotar(env, { o: 'olhou', ms: o.d.ms, uso: o.d.uso }); o.d.contado = true; } } })().finally(() => { m.olhando = false; });
-}
-
-/** O que a olhada achou, para a caixa dizer antes de ele mandar. Vazio: não deu tempo, ou ele já escreveu outra coisa. */
-async function paraOnde(env, texto) {
-  const m = memoria(env); for (const ate = Date.now() + PRAZO; Date.now() < ate && m.ultima?.texto !== texto; await new Promise(r => setTimeout(r, 60))) if (!m.olhando || m.espera != null && m.espera !== texto) { if (m.ultima?.texto !== texto) return {}; }
-  const d = m.ultima?.texto === texto ? m.ultima.d : null; if (!d?.levar) return {};
-  const id = d.opcoes[0]; if (id === NOVO) return { para: { id: NOVO, titulo: 'Assunto novo' } }; const c = await env.DB.prepare('SELECT title FROM hermes_conv WHERE id = ?').bind(id).first(); return c ? { para: { id, titulo: c.title } } : {};
+  (async () => { while (m.espera != null) { const t = m.espera; m.espera = null; const o = await olhar(env, t).catch(() => null); if (o) { anotar(env, { o: 'olhou', ms: o.d.ms, uso: o.d.uso }); o.d.contado = true; } } })().finally(() => { m.olhando = false; });
 }
 
 /* ---------- destinos ---------- */
@@ -271,7 +264,7 @@ export async function portaRota(req, env, url, h) {
   if (m === 'POST' && (!id || id === 'olhar') && !acao) {
     const b = await h.corpo(req), fora = erro(409, 'porta_desligada', 'A caixa única está desligada em Ajustes.');
     if (!ligada && (id || !ID_FALA.test(String(b.id || '')) || !await lerFala(env, b.id))) throw fora; // a que já entrou termina o caminho dela
-    if (id) { const t = String(b.texto ?? '').trim(); if (t && t.length <= h.max) adiantar(env, t); return b.esperar === true && t ? { ok: true, ...await paraOnde(env, t) } : { ok: true }; }
+    if (id) { const t = String(b.texto ?? '').trim(); if (t && t.length <= h.max) adiantar(env, t); return { ok: true }; }
     return umaPorVez(env, String(b.id), async () => {
       if (await env.DB.prepare("SELECT 1 AS n FROM envios WHERE id = ? AND estado = 'desistiu'").bind(String(b.id)).first()) throw erro(409, 'desistiu', 'Você tirou esta mensagem antes de ela sair.');
       return entrar(env, h, b);
