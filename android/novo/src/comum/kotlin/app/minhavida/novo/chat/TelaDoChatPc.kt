@@ -31,7 +31,9 @@ import app.minhavida.novo.base.Letra.coluna
 import app.minhavida.novo.pc.*
 import app.minhavida.novo.pc.Coluna
 import app.minhavida.nucleo.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -48,7 +50,7 @@ private class Margem(val w: () -> Float, val topo: Dp) : PaddingValues {
 }
 
 @Composable internal fun ConversaNoPc(v: Vista) {
-    val t = v.t; val cs = v.cs; val cv = v.cv; val fio = v.fio; val casca = t.casca; val m = casca.mesa ?: return; val col = LocalColuna.current; val noPainel = col != null && m.painel?.coluna === col; val e = rememberCoroutineScope(); val tem = v.temConversa; val topo = if (noPainel) 0.dp else 56.dp
+    val ctx = LocalContext.current; val t = v.t; val cs = v.cs; val cv = v.cv; val fio = v.fio; val casca = t.casca; val m = casca.mesa ?: return; val col = LocalColuna.current; val noPainel = col != null && m.painel?.coluna === col; val e = rememberCoroutineScope(); val tem = v.temConversa; val topo = if (noPainel) 0.dp else 56.dp
     val larg = { if (noPainel) m.painel?.w ?: 400f else col?.w ?: t.largura.value }
 
     /* ---- a caixa ---- */
@@ -59,7 +61,7 @@ private class Margem(val w: () -> Float, val topo: Dp) : PaddingValues {
     val modo = if (voz != null) modoVozPc(cv, voz) else if (gravando) modoGravadorPc(cs) else if (ditado != null) modoDitadoPc(cs, cv, ditado) { vai(cv.texto.trim()) } else null
     t.AoVoltar(modo != null) { if (voz != null) voz.sair() else if (gravando) cs.gravador.parar(true) else cv.ditado?.let { if (it.fase == Ditado.Fase.FALHOU) it.soltar() else it.cancelar() }; true }
     var teve by remember { mutableStateOf(false) }; LaunchedEffect(modo == null) { if (modo != null) teve = true else if (teve) { teve = false; if (m.uso === col || noPainel) t.focaCaixa() } }
-    val anexar = { m.abreMenu(listOf(ItemDeMenu(Icone.image, "Fotos e arquivos", "Ctrl+U", acao = v.abrir.arquivos), ItemDeMenu(Icone.clipboardText, "Colar imagem", "Ctrl+V") { val l = arquivosCopiados(); if (l.isEmpty()) casca.aviso("Não há imagem nem arquivo copiado.") else e.launch { cs.anexador.juntar(cv, l) } }) + if (cv.anexos.any { it.voz }) emptyList() else listOf(ItemDeMenu(Icone.microphone, "Gravar áudio") { v.mic { cs.gravar(cv) } }), m.botao ?: Rect(m.ponteiro, 0f)) }
+    val anexar = { m.abreMenu(listOf(ItemDeMenu(Icone.image, "Fotos e arquivos", "Ctrl+U", acao = v.abrir.arquivos), ItemDeMenu(Icone.clipboardText, "Colar imagem", "Ctrl+V") { if (!temImagemCopiada(ctx)) casca.aviso("Não há imagem nem arquivo copiado.") else cs.mv.escopo.launch { val l = withContext(Dispatchers.IO) { imagensCopiadas(ctx) }; if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else cs.anexador.juntar(cv, l) } }) + if (cv.anexos.any { it.voz }) emptyList() else listOf(ItemDeMenu(Icone.microphone, "Gravar áudio") { v.mic { cs.gravar(cv) } }), m.botao ?: Rect(m.ponteiro, 0f)) }
     val caixa = Caixa(if (tem) "Responder" else "Fale com a Rami", v.enviar, mais = anexar, mic = { v.mic { cs.ditar(cv) } }, voz = ::ouvir, parar = v.parar, plano = planoDaCaixa(cs, cv) { balaoDoPlano(casca, cs, cv, m.botao) }, linha = v.linha,
         extra = if (cv.anexos.isEmpty()) null else ({ AnexosDaCaixa(cs, cv, true) }), pode = cv.anexos.isNotEmpty() && cv.anexos.none { it.estado == Anexo.Estado.ENVIANDO }, modo = modo)
     t.UsaCaixa(caixa); t.RecebeArquivos("Solte para anexar", if (tem && cv.titulo.isNotEmpty()) "Vai na próxima mensagem de ${cv.titulo}" else "Vai na primeira mensagem", Icone.paperclip) { l -> cs.mv.escopo.launch { cs.anexador.juntar(cv, l) }; t.focaCaixa() }
@@ -160,7 +162,7 @@ internal fun balaoDoPlano(c: Casca, cs: Conversas, cv: ConversaAberta, em: Rect?
 @Composable private fun modoGravadorPc(cs: Conversas) = ModoCaixa("gravando", 64.dp) { val g = cs.gravador
     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { CompositionLocalProvider(LocalTinta provides Cor.t2) { BotaoPc(Icone.trash, "Apagar", tecla = "Esc") { g.parar(true) } }; PontoVivo(); T(relogio(g.tempo), Modifier.width(46.dp).clearAndSetSemantics { }, Letra.texto.coluna(), linhas = 1); Ondas({ g.volume }, 56, true, "Gravando", Modifier.weight(1f)); Box(Modifier.dica("Concluir")) { Cheio(Icone.check, "Concluir", true) { g.parar() } } }
 }
-@Composable private fun modoDitadoPc(cs: Conversas, cv: ConversaAberta, d: Ditado, enviar: () -> Unit): ModoCaixa { var alto by remember(d) { mutableStateOf(26.dp) }
+@Composable internal fun modoDitadoPc(cs: Conversas, cv: ConversaAberta, d: Ditado, enviar: () -> Unit): ModoCaixa { var alto by remember(d) { mutableStateOf(26.dp) }
     return ModoCaixa("ditado", 22.dp + minOf(148.dp, maxOf(26.dp, alto)) + 60.dp) { val ouve = d.fase == Ditado.Fase.OUVINDO; val falhou = d.fase == Ditado.Fase.FALHOU
         Column(Modifier.fillMaxSize()) { Falado(cv.texto, if (ouve) 2 else 0, "Pode falar") { alto = it }
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -173,7 +175,7 @@ internal fun balaoDoPlano(c: Casca, cs: Conversas, cv: ConversaAberta, em: Rect?
     }
 }
 /** Os turnos entram na própria conversa; a caixa só mostra quem fala. */
-@Composable private fun modoVozPc(cv: ConversaAberta, v: ConversaPorVoz): ModoCaixa { var alto by remember(v) { mutableStateOf(26.dp) }; val F = ConversaPorVoz.Fase.entries.associateBy { it.name }
+@Composable internal fun modoVozPc(cv: ConversaAberta, v: ConversaPorVoz): ModoCaixa { var alto by remember(v) { mutableStateOf(26.dp) }; val F = ConversaPorVoz.Fase.entries.associateBy { it.name }
     return ModoCaixa("voz", 22.dp + minOf(148.dp, maxOf(26.dp, alto)) + 60.dp) { val fase = v.fase; val parada = fase == F["PAUSADA"] || fase == F["ERRO"]
         Column(Modifier.fillMaxSize()) { Falado(if (parada && v.motivo.isNotEmpty() || fase == F["FALANDO"]) "" else cv.texto, 0, if (parada) v.motivo.ifEmpty { "Pausada" } else if (fase == F["OUVINDO"]) "Pode falar" else if (fase == F["SEM_REDE"] && v.ouvindo) "Pode falar. Eu guardo e mando quando voltar." else " ") { alto = it }
             Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 26.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

@@ -16,6 +16,8 @@ import { abrirArquivos } from './arquivos.mjs';
 import { abrirEstaticos } from './estaticos.mjs';
 import { agendar } from './agenda.mjs';
 import { abrirAplicativo } from './aplicativo.mjs';
+import { ligarCarteiro } from './carteiro/ligar.mjs';
+import { ligarVoz } from './voz/ligar.mjs';
 import { ligarControle } from './controle/ligar.mjs';
 import { ligarOficina } from './oficina/ligar.mjs';
 import { ligarFora } from './fora.mjs';
@@ -56,6 +58,8 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   env.memoriaLivre ??= () => { try { return Math.floor(Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)[1]) / 1024); } catch { return NaN; } };
   // De quem é a vez do programa pesado e quem está pausado esperando (o vigia escreve a cada segundo: servidor/memoria/vigia.py). Velho = o vigia parou: não vale.
   env.vezDoPesado ??= () => { try { const o = JSON.parse(readFileSync(segredos.MV_VIGIA || `/run/user/${process.getuid()}/minha-vida-memoria.json`, 'utf8')); return Date.now() / 1000 - o.em < 15 ? o.vez || null : null; } catch { return null; } };
+  ligarVoz(env, segredos); // a voz da Rami na conversa por voz (servidor/voz)
+  ligarCarteiro(env, segredos, { dados }); // a caixa única: de qual assunto é cada fala (servidor/carteiro)
   ligarControle(env, segredos); // Controle: o que este servidor enxerga do Hermes e o soquete da mão (servidor/controle)
   if (segredos.MV_FORA !== 'nao') ligarFora(env, { pasta: join(dados, 'fora'), programa: segredos.MV_FORA || join(homedir(), '.local/bin/pedir-fora') }); // agente de código no GPT quando a cota do Claude acaba
   ligarOficina(env, segredos, versao); // Oficina noturna: a ideia que o motor deixou na pasta, o crivo da Rami e o que vem depois dele (servidor/oficina)

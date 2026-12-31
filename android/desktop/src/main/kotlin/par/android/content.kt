@@ -36,9 +36,12 @@ open class Context(val filesDir: File, val cacheDir: File) {
         /** A janela liga estes dois. */
         var aoIr: ((String) -> Unit)? = null
         var avisoCopiado: (() -> Unit)? = null
+        /** Só nas provas: anota o que abriria fora do programa, em vez de abrir. */
+        internal var aoAbrirFora: ((String) -> Unit)? = null
         fun abrirFora(u: Uri) {
             val s = u.toString()
             if (!Regex("^(https?|mailto|file):.*").matches(s)) throw ActivityNotFoundException(s)
+            aoAbrirFora?.let { return it(s) }
             if (Sistema.WINDOWS) return abrirNoWindows(u, s)
             // xdg-open primeiro: o Desktop do Java não funciona em todo ambiente Linux
             if (runCatching { ProcessBuilder("xdg-open", s).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }.isSuccess) return
