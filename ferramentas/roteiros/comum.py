@@ -187,11 +187,13 @@ def sobe_sozinha(n):
     O Android do emulador às vezes esquece o despertador interno do agendador, sem culpa do app: passada a espera, peço que ele confira. "-s" só roda se TODAS as exigências do app (rede, espera) estão cumpridas."""
     if not n: return False
     # o número é procurado a cada vez: rodado um instante antes da hora, o WorkManager não envia e agenda de novo com outro número ("executed before schedule")
-    agendado = lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)); j = ate(agendado, 5); ok('o envio fica agendado no Android', j); t = time.time()
+    agendado = lambda: list(dict.fromkeys(re.findall(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)))); ok('o envio fica agendado no Android', ate(agendado, 5)); t = time.time() # podem ser dois: o de agora e a garantia
     disse = []
     def chegou():
         if subiu_a(n): return True
-        if time.time() - t > 32 and (j := agendado()): disse.append(j[2] + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
+        if time.time() - t > 32:
+            for onde, num in agendado(): disse.append(num + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + onde if onde else ''} {PACOTE} {num}").strip()[:160])
+            time.sleep(1)
     r = ate(chegou, 70)
     if not r:
         print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}\n      no servidor: {[x["title"] for x in itens("notes")]}', flush=True)
