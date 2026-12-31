@@ -38,7 +38,7 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
 @Composable internal fun TelaAjustes(t: TelaViva, pc: Boolean = false) {
     val ctx = LocalContext.current; val app = ctx.applicationContext as App; val mv = LocalMv.current; val cs = Conversas.de(ctx); val c = t.casca; val a = LocalAparencia.current; val e = mv.escopo; val v = vibrador()
     val eu by mv.eu.collectAsState(); val sit by mv.sincronia.situacao.collectAsState(); val pend by mv.sincronia.pendentes.collectAsState(); val google by mv.google.estado.collectAsState(); val oculto by mv.oculto.collectAsState()
-    LaunchedEffect(Unit) { launch { cs.lerStatus() }; launch { cs.porta.ler() }; if (google == EstadoGoogle.CARREGANDO) mv.google.atualizar() }
+    LaunchedEffect(Unit) { launch { cs.lerStatus() }; if (google == EstadoGoogle.CARREGANDO) mv.google.atualizar() }
 
     /* avisos */
     var avisos by remember { mutableStateOf(mv.prefs.getBoolean("avisos", Avisos.DE_FABRICA) && Avisos.permitido(ctx)) }
@@ -65,7 +65,6 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
             LinhaChave("Esconder valores", oculto) { mv.ocultar(it) }
         }
         Bloco("Rami") {
-            CaixaUnica(c, cs)
             LinhaChave("Avisos", avisos, apoio = "Respostas, lembretes, agenda e VR, também com a janela minimizada") { mudarAvisos(it) }; LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
             LinhaDeAjuste("Voz", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }; LinhaChave("Bichinho na tela", a.bichinho, apoio = "Aparece em momentos") { a.mudarBichinho(it) }
             LinhaLista("Planos e uso", Modifier.abre("chat/planos"), fim = { if (planoAgora != null) { Anel(planoAgora, 20.dp); T("$planoAgora%", cor = Cor.t2, linhas = 1) }; Ic(Icone.caretRight, 16.dp, Cor.t2) }, aoTocar = null)
@@ -80,7 +79,6 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
         } }
         item("rami") { Column(Modifier.padding(top = 22.dp)) {
             c.areas.find { it.id == "controle" && it.construida }?.let { x -> LinhaDeAjuste("Controle", "modelos, skills") { c.ir(x.inicio) } }
-            CaixaUnica(c, cs)
             LinhaDeAjuste("Planos e uso", planoAgora?.let { "$it%" }.orEmpty(), modifier = Modifier.abre("chat/planos"), aoTocar = null)
             LinhaChave("Avisos", avisos, apoio = if (BuildConfig.APP.isEmpty() || avisos) "Respostas, lembretes, agenda e VR" else "O app de sempre já avisa. Ligue para lembretes e VR.") { mudarAvisos(it) }
             LinhaDeAjuste("Voz da leitura", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }
