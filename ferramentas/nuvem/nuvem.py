@@ -62,7 +62,7 @@ def separar(roteiros):
         if fora: fica.append(n + ':' + ','.join(fora))
     return vai, fica
 def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_celular=(), nota='', de_novo=False, tarefas=None):
-    pode(); t0 = time.time(); fica = []; divisao = [(r, dict(nome=f'{r.replace(":", "-")}-{i}'[:40].replace(',', '-'), android='17', roteiros=[r])) for r in roteiros for i in range(1, int(os.environ.get('CACA', '2')) + 1)]; shutil.rmtree(pasta, ignore_errors=True); os.makedirs(pasta)
+    pode(); t0 = time.time(); roteiros, fica = separar(roteiros); divisao = maquinas(roteiros); shutil.rmtree(pasta, ignore_errors=True); os.makedirs(pasta)
     provas = [dict(nome='avulso', tarefas=tarefas)] if tarefas else APP
     pedido = dict(servidor=servidor, app=[] if not app else [{**x, 'tarefas': [y for t in x['tarefas'] for y in (t, '--rerun')]} for x in APP] if de_novo and not tarefas else provas, celular=[m for _, m in divisao], defeitos=list(defeitos), defeitos_celular=list(defeitos_celular), em=round(t0))
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f: json.dump(pedido, f, ensure_ascii=False)
