@@ -14,8 +14,8 @@ plugins {
 // -Pmv.novo=1: o de teste, "Minha Vida Novo", num instalador só dele, que fica AO LADO: outro nome, outra pasta, outro atalho e outro código de troca.
 val novo = providers.gradleProperty("mv.novo").orNull == "1"
 val troca = !novo && providers.gradleProperty("mv.troca").orNull != "0"
-val versao = if (novo) "2.0.0-teste.2" else if (troca) providers.gradleProperty("mv.versao").getOrElse("2.4.0") else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
-val codigo = if (novo) "2" else if (troca) providers.gradleProperty("mv.codigo").getOrElse("18") else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
+val versao = if (novo) "2.0.0-teste.2" else if (troca) providers.gradleProperty("mv.versao").getOrElse("2.3.0") else providers.gradleProperty("mv.versao").getOrElse("1.7.0")
+val codigo = if (novo) "2" else if (troca) providers.gradleProperty("mv.codigo").getOrElse("16") else providers.gradleProperty("mv.codigo").getOrElse("10") // o mesmo versionCode do celular; precisa subir para o app oferecer a atualização
 val noWindows = System.getProperty("os.name").startsWith("Windows")
 
 kotlin {
@@ -86,9 +86,6 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(mo
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    // a placa guarda o que já desenhou, em blocos que dobram e não voltam: sem teto eram 256 MB de cache, e o programa chegou a 743 MB na placa. Medidas em docs/nativo/MEMORIA-PC.md; o limite, em roteiros/memoria.ps1
-    // o coletor do Java reservava 13 ajudantes num processador de 12 linhas, com 12 MB só para eles; com 4 + 1 as pausas são as mesmas
-    jvmArgs += listOf("-Dskiko.gpu.resourceCacheLimit=48M", "-XX:ParallelGCThreads=4", "-XX:ConcGCThreads=1")
     jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else if (troca) "-Dmv.troca=1" else null)
     nativeDistributions {
         appResourcesRootDir.set(layout.buildDirectory.dir("pagina"))

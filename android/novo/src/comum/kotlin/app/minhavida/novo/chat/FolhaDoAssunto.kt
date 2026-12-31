@@ -23,9 +23,8 @@ internal fun folhaDoAssunto(c: Casca, cs: Conversas, f: FalaDaPorta, aoIr: (Stri
     if (!f.duvida) S("A resposta vai junto. O que ela já fez não é feito de novo.", Modifier.padding(top = 12.dp))
 } }
 
-/** Os interruptores de Ajustes. Cada um some se o servidor ainda não o conhece. */
+/** O interruptor de Ajustes. Some se o servidor ainda não conhece a caixa única. */
 @Composable internal fun CaixaUnica(c: Casca, cs: Conversas) {
-    if (cs.mesa.existe && cs.una) { val e = cs.mv.escopo; LinhaChave("Mesa", cs.mesa.ligada, apoio = "O app abre nela. Desligada, volta a tela de conversa") { v -> e.launch { val erro = cs.mesa.mudar(v); if (erro != null) c.aviso(erro) } } }
     if (!cs.porta.existe || !cs.una) return; val e = rememberCoroutineScope()
     LinhaChave("Caixa única", cs.porta.ligada, apoio = "O que você escreve ao abrir vai para o assunto certo") { v -> e.launch { cs.porta.mudar(v)?.let { c.aviso(it) } } }
 }

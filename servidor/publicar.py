@@ -10,7 +10,7 @@ prova no ar (saúde, versão, arquivos iguais, nada sumiu do banco). No fim, uma
 Uma linha por passo; o resto vai para um arquivo. Leva uns 6 min: rode em segundo plano com aviso (ou timeout de 600 s), sem `timeout`
 por fora. O conferente fica fora daqui. Saída 0: publicado e conferido; 1: parou (as últimas linhas dizem o que fazer).
 """
-import argparse, datetime, fcntl, filecmp, hashlib, json, os, re, signal, sqlite3, subprocess, sys, tempfile, time, urllib.request
+import argparse, datetime, fcntl, filecmp, json, os, re, signal, sqlite3, subprocess, sys, tempfile, time, urllib.request
 
 CASA_DONO = os.path.expanduser('~')
 RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -25,9 +25,6 @@ SAUDE = 'http://127.0.0.1:8795/saude'
 PODA_ANTIGA = 'NOT IN (SELECT id FROM hermes_conv ORDER BY updated DESC LIMIT ?)'   # a mesma marca de servidor/sem-poda.sh
 # mudam sozinhas com o servidor ligado (sessão tem conta própria): linha que sai delas não é perda
 VOLATEIS = {'sessions', 'login_codes', 'kv', 'd1_migrations', 'agente_log', 'controle_hist', 'push_deliveries', 'avisos_app'}
-
-# Já aplicadas no banco do dono, e só o texto delas mudou depois, para a frase dele não ir ao repositório público (commit 43dedbd). Valem estes dois arquivos, com esta soma; qualquer outra edição continua recusada
-TEXTO_TROCADO = {'0033_crivo.sql': '074c1cad6c7b2c91809f1c69a08272fbb213ee30817c8cd249d65b660577627a', '0034_oficina_direcao.sql': 'f172cce0d1ec6de0b320b15f0759a7732bf4c7fe08bb32634ff7bf62dc67b662'}
 
 os.environ['PATH'] = f"{CASA_DONO}/servidor/node/bin:{os.environ.get('PATH', '/usr/bin:/bin')}"
 registro = None
@@ -257,7 +254,6 @@ def migracoes():
     if somem:
         raise Parou(f"o banco já tem migração que o seu ramo não tem: {', '.join(somem)}", 'junte o ramo que a publicou (git branch -a --contains <o que está no ar>) e rode de novo')
     mudou = [f for f in aqui if f in feitas and os.path.exists(f'{CASA}/atual/migrations/{f}') and not filecmp.cmp(f'{RAIZ}/migrations/{f}', f'{CASA}/atual/migrations/{f}', shallow=False)]
-    mudou = [f for f in mudou if TEXTO_TROCADO.get(f) != hashlib.sha256(open(f'{RAIZ}/migrations/{f}', 'rb').read()).hexdigest()]
     if mudou:
         raise Parou(f"migração já aplicada foi editada: {', '.join(mudou)}", 'devolva o arquivo ao que está no ar e ponha a mudança numa migração nova')
     novas = [f for f in aqui if f not in feitas]

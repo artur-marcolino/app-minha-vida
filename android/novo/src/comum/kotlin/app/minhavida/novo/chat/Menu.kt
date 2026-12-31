@@ -45,7 +45,6 @@ import app.minhavida.nucleo.*
         }
         Column(Modifier.padding(start = 24.dp, end = 16.dp)) {
             val areas = c.areas.filter { it.icone != null && it.id != "controle" }.sortedBy { it.ordem }
-            if (Conversas.de(ctx).mesa.ligada) LinhaDoMenu(Icone.squaresFour, "Mesa", "", Cor.t2) { if (c.topo.id == "chat/mesa") c.menu(false) else c.trocar("chat/mesa") }
             for (a in areas) LinhaDoMenu(a.icone!!, a.nome, if (a.construida) "" else "em construção", Cor.t2) { if (a.construida) c.trocar(a.inicio) else c.aviso("${a.nome} ainda está em construção.") }
             LinhaDoMenu(Icone.usersThree, "Agentes", if (pedem == 0) "" else if (pedem == 1) "1 pede você" else "$pedem pedem você", Cor.ac) { c.trocar("chat/agentes") }
             Row(Modifier.padding(top = 6.dp).offset(x = (-4).dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
