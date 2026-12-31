@@ -1,0 +1,11 @@
+--- notas/NotasViva.kt
++++ notas/NotasViva.kt
+@@ -142,7 +142,7 @@ internal fun abrirNota(c: Casca, id: String, q: String = "", de: Origem? = null)
+     fun tituloMudou() { if (titulo.text.toString() != baseT) mudou() }
+     /** Apagada em outro aparelho: volta, como estava aqui. */
+     fun mantem() { val n = ultima ?: return; mv.mudarItens("notes") { l -> if (l.any { it.id == id }) l else listOf(n.com("title" to titulo.text.toString().trim(), "body" to e.corpo.md(), "updated" to System.currentTimeMillis())) + l } }
+-    fun mudou() { if (apagada) return; estado = "escrevendo"; timer?.cancel(); timer = escopo.launch { delay(700); confere(); guarda() } }
++    fun mudou() { if (apagada) return; estado = "escrevendo"; if (timer?.isActive == true) return; timer = escopo.launch { delay(700); confere(); guarda() } }
+     private var visto = 0L
+     /** Antes de gravar, vê se a conta já tem outra versão: vista antes, a mudança é juntada linha por linha. Sem rede não espera mais que 1,5 s. */
+     private suspend fun confere() { if (viva.semRede || System.currentTimeMillis() - visto < 3000) return; val j = mv.escopo.launch(Dispatchers.IO) { mv.rodarSincronia() }; if (withTimeoutOrNull(1500) { j.join() } != null) visto = System.currentTimeMillis() }

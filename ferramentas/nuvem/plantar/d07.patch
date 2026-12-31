@@ -1,0 +1,11 @@
+--- controle/Pecas.kt
++++ controle/Pecas.kt
+@@ -99,7 +99,7 @@ private class Troca(var agora: String) { var velho = ""; var dir = 1; var vez =
+         a.tipo == "lig" -> Interruptor(a.ligado, a.nome) { k.mudar(c, a.id, JsonPrimitive(it)) }
+         a.tipo == "num" && (a.max <= 20 || passo) -> Contador(k, a, fundo = if (on) Cor.sf else Cor.bu)
+         a.tipo == "op" && seg && a.opcoes.size <= 4 -> AbasDoControle(a.opcoes.map { it.nome }, a.opcoes.indexOfFirst { it.v == a.valor }.coerceAtLeast(0), fundo = if (on) Cor.sf else Cor.bu) { k.mudar(c, a.id, a.opcoes[it].v) }
+-        else -> { Rola(a.naLinha, Modifier.widthIn(max = if (pc) 260.dp else 176.dp), dir = k.lado[a.id] ?: 1, fim = true); Ic(if (pc && a.tipo == "op") Icone.caretDown else Icone.caretRight, 16.dp, Cor.t2) }
++        else -> { Rola(a.naLinha, Modifier.widthIn(max = if (pc) 96.dp else 72.dp), dir = k.lado[a.id] ?: 1, fim = true); Ic(if (pc && a.tipo == "op") Icone.caretDown else Icone.caretRight, 16.dp, Cor.t2) }
+     }
+ }
+ /** O fundo que acende ao tocar (celular) ou ao passar o mouse, 14 para fora dos lados. on: marcada. */

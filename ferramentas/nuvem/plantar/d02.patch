@@ -1,0 +1,11 @@
+--- pc/MesaNaTela.kt
++++ pc/MesaNaTela.kt
+@@ -133,7 +133,7 @@ private val NO_AR = java.util.WeakHashMap<Coluna, NoAr>()
+     val a by animateFloatAsState(if (passa || puxa || foco) 1f else 0f, some(120), label = "fio"); val ln = Cor.ln; val pl = Cor.pl
+     Box(Modifier.offset { val x = if (i == 0) m.larg - (m.painel?.w ?: 0f) + (m.painel?.let { (1 - it.abre.value) * it.w } ?: 0f) else m.vistas.getOrNull(i)?.let { it.x + it.fora(Ancora.ESQ) } ?: 0f; IntOffset((x.dp - 8.dp).roundToPx(), 0) }.width(17.dp).fillMaxHeight()
+         .hoverable(inter).pointerHoverIcon(CURSOR_DE_LARGURA).pointerInput(i) { detectTapGestures(onDoubleTap = { m.iguala(i) }) }
+-        .pointerInput(i, d) { var de = emptyList<Float>(); var andou = 0f; detectHorizontalDragGestures({ de = m.larguraDe(i); andou = 0f; puxa = true }, { puxa = false; m.soltou() }, { puxa = false; m.soltou() }) { e, dx -> e.consume(); andou += dx / d; m.puxa(i, de, andou) } }
++        .pointerInput(i, d) { var de = emptyList<Float>(); var andou = 0f; detectHorizontalDragGestures({ de = m.larguraDe(i); andou = 0f; puxa = true }, { puxa = false; m.soltou() }, { puxa = false; m.soltou() }) { e, dx -> e.consume(); andou += dx / d; m.puxa(i, m.larguraDe(i), andou) } }
+         .onKeyEvent { e -> val dx = when (e.key) { Key.DirectionLeft -> -24f; Key.DirectionRight -> 24f; else -> 0f }; if (dx == 0f || e.type != KeyEventType.KeyDown || e.isAltPressed) false else { m.puxa(i, m.larguraDe(i), dx); m.soltou(); true } }.focusable(interactionSource = inter)
+         .semantics { contentDescription = "Mudar a largura" }
+         .drawBehind { val l = (1 + 2 * a) * density; drawRect(androidx.compose.ui.graphics.lerp(ln, pl, a), Offset(size.width / 2 - l / 2, 12.dp.toPx()), Size(l, size.height - 36.dp.toPx())) })
