@@ -104,7 +104,11 @@ def avisos():
 def aviso(t): return [a for a in avisos() if any(t in x for x in a)]
 def cortina(aberta=True): adb('shell', 'cmd', 'statusbar', 'expand-notifications' if aberta else 'collapse'); ate(lambda: ('NotificationShade' in foco()) == aberta, 3); quieta()
 
-def limpar(): cortina(); emu('tocar', 'Clear all', quieto=True); cortina(False)
+def limpar():
+    """Tira os avisos que sobraram. Com muitos na barra, o "Clear all" fica abaixo do que se vê: rola até ele, e confere."""
+    for i in range(4):
+        cortina(); [adb('shell', 'input swipe 540 1700 540 500 200') for _ in range(i)]; quieta(); emu('tocar', 'Clear all', quieto=True); time.sleep(.5); cortina(False)
+        if not avisos(): return
 def guardado(arquivo='prefs'):
     """As preferências do app, como estão no disco do aparelho (o emulador deixa ler também o APK encolhido)."""
     return adb('shell', 'su', '0', 'cat', f'/data/data/{PACOTE}/shared_prefs/{arquivo}.xml')
