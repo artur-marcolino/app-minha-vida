@@ -54,6 +54,8 @@ apoio('approval', 'Julgar um comando', 'No modo Inteligente, quem decide se prec
 /* ---------- permissões ---------- */
 a('conversa.modo', 'permissoes', 'Conversa nova começa em', 'Quando a Rami e os agentes pedem o seu OK.', { tipo: 'op', vale: 'C', origem: 'app', opcoes: () => MODO, padrao: 'smart', risco: 'alto em YOLO', tecnico: 'hermes_conv.modo',
   perigo: v => v === 'yolo' && ['Toda conversa nova começa em YOLO.', 'A Rami e os agentes vão apagar, publicar e mudar o que for preciso, sem perguntar.', 'Ligar YOLO'] });
+a('app.porta', 'permissoes', 'Caixa única', 'O que você escreve na tela que abre é entregue na conversa daquele assunto. A linha da caixa mostra qual foi e deixa mudar. Desligada, cada conversa que você começa ali é nova, como antes. Não muda a permissão de conversa nenhuma.', { tipo: 'lig', vale: 'H', origem: 'app', padrao: true, tecnico: 'src/porta.js' });
+a('app.mesa', 'permissoes', 'Mesa', 'O app abre na Mesa: você escreve num lugar só, e o que existe de verdade aparece em peças que você move, junta e edita. Desligada, volta a tela de conversa.', { tipo: 'lig', vale: 'H', origem: 'app', padrao: true, tecnico: 'src/pecas.js' });
 a('approvals.mode', 'permissoes', 'Terminal e outras entradas', 'O mesmo, para quem fala com o Hermes fora do app.', { tipo: 'op', vale: 'H', opcoes: () => MODO, padrao: 'smart', risco: 'alto em YOLO',
   ler: c => { const v = c('approvals.mode'); return v === 'off' || v === false ? 'yolo' : v; }, gravar: v => [['approvals.mode', v === 'yolo' ? 'off' : v]],
   perigo: v => v === 'yolo' && ['Fora do app, nada mais pede OK.', 'Vale para o terminal e para as agendadas, já no próximo comando.', 'Ligar YOLO'] });
