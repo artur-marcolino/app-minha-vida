@@ -16,7 +16,7 @@ for (let m = -3; m <= 0; m++) {
   banco(dia(m, 11), 'FARMACIA SAUDE', 42.6 * p, 'Saúde'); banco(dia(m, 18), 'CINEMA CENTRO', 58 * p, 'Lazer'); banco(dia(m, 19), 'TENIS ESPORTIVO', 189.9, 'Compras');
 }
 const chave = s => s.toLowerCase().replace(/[^a-z]+/g, ''), inicio = dia(-1, 31), vr = [], amanha = somar(hoje, 1), util = d => ![0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay());
-const ultimoUtil = util(amanha) && [1, 2, 3].map(n => somar(amanha, n)).every(d => d.slice(0, 7) !== hoje.slice(0, 7) || !util(d)), recarga = quer.includes('vespera') && !ultimoUtil ? Number(amanha.slice(8)) : 'util';
+const ultimoUtil = util(amanha) && [1, 2, 3].map(n => somar(amanha, n)).every(d => d.slice(0, 7) !== amanha.slice(0, 7) || !util(d)), recarga = quer.includes('vespera') && !ultimoUtil ? Number(amanha.slice(8)) : 'util';
 if (!semVr) { vr.push({ id: 'ajustes', valor: 1800, recarga, acumula: true, inicio, saldoEm: inicio }); for (let k = 0, d = inicio; d <= hoje; d = somar(d, 1), k++) { vr.push({ id: 'v' + k, dia: d, desc: 'Almoço', valor: 33 + k * 7 % 9, origem: 'app' }); if (k % 7 === 3) vr.push({ id: 'm' + k, dia: d, desc: 'Mercado', valor: 141.5, origem: 'app' }); } }
 const DOCS = {
   tx: { items: tx }, bills: { items: FIXOS.map(([id, name, desc, amount, day, cat]) => ({ id, name, amount, day, cat, paid: {}, chaves: { [chave(desc)]: 1 } })) }, fixos: { items: [] }, vr: { items: vr }, ajustes: { items: teto ? [{ id: 'financas', teto }] : [] },

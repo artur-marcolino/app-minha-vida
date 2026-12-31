@@ -5,7 +5,8 @@
 //   etapas ...... raciocínio, ferramentas (uma falha), lista de tarefas e texto     lento ....... 60 linhas numeradas, uns 25 s ("bem lento": 80 s)
 //   aprovar ..... pede aprovação e espera                                           falhar ...... a execução falha no meio
 //   subagentes .. dois subagentes que entregam depois da resposta                   trabalho .... a Rami passa um trabalho ao Hermes
-//   arquivo ..... manda imagem, .md e .csv                                          mudo ........ a Rami não responde
+//   arquivo ..... manda imagem ("grande": 2900x7200), .md e .csv                    mudo ........ a Rami não responde
+//   gastos ...... uma tabela de valores ("novembro" muda os números, "refaz" devolve outra versão)
 //   crie uma tarefa: X ... cria no app                                              markdown .... títulos, lista, tabela e código
 // Por padrão imita a Rami única (RAMI_UNA=1), como na produção: "trabalho" vira um agente. MV_UNA=0 volta às duas vozes.
 // O que o pedido do agente diz escolhe o roteiro dele: aprovar (pede o OK), falhar, demorado (fica horas numa etapa, com lista de tarefas).
@@ -82,7 +83,7 @@ export async function ligar() {
   const conversaDe = run => (run.instrucoes.match(/ID desta conversa(?: no app)?: ([\w-]+)\./) || [])[1] || run.sessao;
 
   async function roteiro(run) {
-    const t = semAcento(run.input), quem = run.perfil, conv = conversaDe(run);
+    const dito = run.input.split('[[app:estado]]')[0].trim(), t = semAcento(dito), quem = run.perfil, conv = conversaDe(run);
     if (/está com uma nota aberta/.test(run.instrucoes)) { // src/notas.js: "põe X e Y", "tira Z", "resume", "mude o título para T"; "enrolar" devolve o que não é JSON
       const [, pedido] = run.input.match(/Pedido dele: ([^\n]*)/), l = run.input.split('Linhas da nota:\n')[1].split('\n').map(x => x.replace(/^\d+\| /, '')), k = semAcento(pedido);
       if (/falhar/.test(k)) throw new Falha('O modelo recusou (teste).');
@@ -128,7 +129,7 @@ export async function ligar() {
       return passo(run, { fala: 'Passei para o Hermes. Aviso quando ficar pronto.' });
     }
     if (/crie uma tarefa:/.test(t)) {
-      const title = run.input.split(/tarefa:/i)[1].trim();
+      const title = dito.split(/tarefa:/i)[1].trim();
       await passo(run, { usa: [{ nome: 'mcp__app__criar_tarefa', args: { titulo: title }, ms: 500, saida: () => doApp('/api/agente/dados/tasks', { titulo: title }) }] });
       return passo(run, { fala: `Anotei: **${title}**.` });
     }
@@ -149,10 +150,11 @@ export async function ligar() {
     if (/arquivo/.test(t)) {
       const md = '# Resumo do mês\n\nGastos **dentro** do previsto.\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ 820 |\n| Luz | R$ 140 |\n\n- [x] conferir\n- [ ] guardar\n';
       const enc = new TextEncoder();
-      const [r] = await passo(run, { fala: 'Vou gerar o gráfico e o resumo.', usa: [{ nome: 'terminal', args: { command: 'minha_vida.py arquivo enviar grafico.png' }, ms: 800, saida: async () => ({ output: [await enviarArquivo(conv, 'grafico.png', png(900, 560), 'image/png'), await enviarArquivo(conv, 'resumo.md', enc.encode(md), 'text/markdown'), await enviarArquivo(conv, 'gastos.csv', enc.encode('item;valor\n"Pão; francês";12,50\nLuz;140\n'), 'text/csv')].join('\n'), exit_code: 0 }) }] });
+      const [r] = await passo(run, { fala: 'Vou gerar o gráfico e o resumo.', usa: [{ nome: 'terminal', args: { command: 'minha_vida.py arquivo enviar grafico.png' }, ms: 800, saida: async () => ({ output: [await enviarArquivo(conv, 'grafico.png', /grande/.test(t) ? png(2900, 7200) : png(900, 560), 'image/png'), await enviarArquivo(conv, 'resumo.md', enc.encode(md), 'text/markdown'), await enviarArquivo(conv, 'gastos.csv', enc.encode('item;valor\n"Pão; francês";12,50\nLuz;140\n'), 'text/csv')].join('\n'), exit_code: 0 }) }] });
       return passo(run, { fala: `Aqui está o gráfico:\n\n${r.output.split('\n')[0]}\n\nE os textos:\n\n${r.output.split('\n').slice(1).join('\n')}` });
     }
     if (/lento/.test(t)) return passo(run, { fala: Array.from({ length: 60 }, (_, i) => `Linha ${i + 1} de 60 desta resposta comprida.`).join('\n\n'), ritmo: /bem lento/.test(t) ? 420 : 130, tamanho: 14 });
+    if (/gastos/.test(t)) return passo(run, { fala: /refaz/.test(t) ? 'Refiz com a luz de dezembro.\n\n**Gastos do mês:**\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ 820,00 |\n| Luz | R$ 180,00 |\n| Internet | R$ 99,90 |' : `O mercado pesa mais.\n\n**${/novembro/.test(t) ? 'Gastos de novembro' : 'Gastos do mês'}:**\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ ${/novembro/.test(t) ? '760,00' : '820,00'} |\n| Luz | R$ 140,00 |\n| Internet | R$ 99,90 |` });
     if (/markdown/.test(t)) return passo(run, { fala: '## Plano\n\nTexto com **negrito**, _ênfase_, `código` e [um link](https://example.com).\n\n1. Primeiro\n2. Segundo\n   - dentro\n\n> Uma citação curta.\n\n| Dia | Aula |\n|---|---|\n| seg | Inferência |\n| qua | Amostragem |\n\n```python\nfor i in range(3):\n    print(i)\n```\n\nFim.' });
     if (/etapas|longo/.test(t)) {
       const passos = ['Ler o projeto', 'Rodar os testes', 'Resumir'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' })), todo = i => ({ nome: 'todo_list', args: { todos: lista(i) }, ms: 80, saida: { todos: lista(i) } });
@@ -161,7 +163,7 @@ export async function ligar() {
       await passo(run, { usa: [todo(3)] });
       return passo(run, { fala: 'Tudo certo: os **42 testes** passaram.' });
     }
-    return passo(run, { fala: rami ? `Oi! Recebi “${run.input.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
+    return passo(run, { fala: rami ? `Oi! Recebi “${dito.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
   }
 
   async function rodar(run) {
@@ -300,7 +302,7 @@ export async function ligar() {
     linha(l, 'assistant', { content: 'O gráfico já existe, agora ele está testando na tela. Falta juntar ao app. Calma, artista não se apressa.' });
     return novos;
   }
-  return { demorar: ms => { demora = ms; }, parar: () => { for (const r of runs.values()) { r.parar = true; if (r.status === 'queued') { r.status = 'cancelled'; evento(r, 'run.cancelled'); } } }, apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
+  return { demorar: ms => { demora = ms; }, parar: () => { for (const r of runs.values()) { r.parar = true; if (r.status === 'queued') { r.status = 'cancelled'; evento(r, 'run.cancelled'); } } }, apressar: () => { for (const r of runs.values()) r.pressa = true; }, noticias: n => { falharNoticias = n; }, decisoes, env: { HERMES_URL: url, HERMES_KEY: CHAVES.hermes, RAMI_KEY: CHAVES.rami, ...(UNA ? { RAMI_UNA: '1' } : {}) }, zerar, agentes, uso, estado: () => [...runs.values()].map(r => ({ id: r.id, sessao: r.sessao, status: r.status, input: r.input, doApp: String(r.bruto || '').slice(r.input.length), orientacoes: r.recebidas, modelo: r.modelo, esforco: r.esforco })), fechar() { limpar(); sv.closeAllConnections(); sv.close(); } };
 }
 
 /* um PNG de verdade: barras azuis e rosa sobre fundo escuro */
