@@ -45,6 +45,12 @@ carteiro() { # a caixa única: de qual assunto é cada fala (servidor/carteiro).
   cp servidor/carteiro/minha-vida-carteiro.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-carteiro.socket && systemctl --user stop minha-vida-carteiro.service && systemctl --user start minha-vida-carteiro.socket \
     && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X POST --unix-socket "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-carteiro.sock" http://carteiro/acordar)" = 204 ] && echo "carteiro: no ar" || echo "ATENÇÃO: o carteiro não subiu (journalctl --user -u minha-vida-carteiro)"
 }
+voz() { # a voz da Rami: a porta fica aberta e o modelo só carrega quando alguém conversa por voz. Falhar aqui não derruba o app: ele fala com a voz do aparelho
+  [ -f servidor/voz/motor.py ] || return 0
+  local s="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-voz.sock"
+  servidor/voz/preparar.sh && cp servidor/voz/{minha-vida-voz.socket,minha-vida-voz.service,voz.slice} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-voz.socket && systemctl --user stop minha-vida-voz.service 2>/dev/null && systemctl --user start minha-vida-voz.socket \
+    && [ "$(curl -s -m 20 --unix-socket "$s" -d '{"texto":"Oi."}' http://voz/falar | wc -c)" -gt 10000 ] && echo "voz: no ar" || echo "ATENÇÃO: a voz da Rami não subiu (journalctl --user -u minha-vida-voz)"
+}
 oficina() { # a rodada da noite: o relógio chama a versão no ar. Quem liga e desliga a oficina é o botão dela, no banco. Falhar aqui não derruba o app
   [ -f servidor/oficina/minha-vida-oficina.timer ] || return 0
   cp servidor/oficina/minha-vida-oficina.{timer,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-oficina.timer && echo "oficina: agendada" || echo "ATENÇÃO: a rodada da oficina não foi agendada"
@@ -54,7 +60,7 @@ ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; carteiro; oficina; motor; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; voz; controle; carteiro; oficina; motor; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"

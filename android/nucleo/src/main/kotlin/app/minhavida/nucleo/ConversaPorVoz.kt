@@ -29,6 +29,10 @@ class DetectorDeVoz {
     val mudoHa: Long get() = if (ultimaVoz < 0) 0 else (quadros - ultimaVoz) * 20
     /** Quanto de voz houve nesta vez, em ms. */
     var comVoz = 0L; private set
+    /** Com a Rami falando: o volume que o eco dela explica (EcoDela). Só o que passa disso é voz dele. */
+    var pisoDoEco = -90.0
+    /** Volume de cada quadro do último pedaço, em dB. */
+    val quadrosDb = ArrayList<Double>()
     /** Depois que a fala começa, devolve também o silêncio: o reconhecedor do celular espera ouvir como num microfone. */
     var comSilencio = false
 
@@ -38,7 +42,7 @@ class DetectorDeVoz {
     fun eraRuido() { piso = (forte + 3).coerceAtMost(-20.0); pisoAte = quadros + 6000 /* 2 min */; recomecar() }
 
     fun ouvir(b: ByteArray, n: Int = b.size): ByteArray {
-        val tudo = resto + b.copyOf(n); var i = 0; val fora = java.io.ByteArrayOutputStream(); var pico = 0.0
+        val tudo = resto + b.copyOf(n); var i = 0; quadrosDb.clear(); val fora = java.io.ByteArrayOutputStream(); var pico = 0.0
         while (i + QUADRO <= tudo.size) { val q = tudo.copyOfRange(i, i + QUADRO); pico = maxOf(pico, quadro(q, fora)); i += QUADRO }
         resto = tudo.copyOfRange(i, tudo.size); volume = sqrt(pico).toFloat().coerceIn(0f, 1f)
         return fora.toByteArray()
@@ -49,7 +53,7 @@ class DetectorDeVoz {
         for (k in 0 until QUADRO step 2) { val x = ((q[k + 1].toInt() shl 8) or (q[k].toInt() and 255)) / 32768.0; val y = .962 * (y1 + x - x1); x1 = x; y1 = y; soma += y * y; maior = maxOf(maior, kotlin.math.abs(y)) }
         val db = 10 * log10(soma / (QUADRO / 2) + 1e-10)
         menor = if (noBloco == 0) db else minOf(menor, db); if (++noBloco == 10) { fundo.removeFirst(); fundo.addLast(menor); noBloco = 0 }
-        val chao = fundo.min().coerceIn(-75.0, -38.0); val voz = db > maxOf(-52.0, chao + 10, if (quadros < pisoAte) piso else -90.0); forte = maxOf(db, forte - .05 /* 2,5 dB por segundo */)
+        val chao = fundo.min().coerceIn(-75.0, -38.0); val voz = db > maxOf(-52.0, chao + 10, if (quadros < pisoAte) piso else -90.0, pisoDoEco); quadrosDb += db; forte = maxOf(db, forte - .05 /* 2,5 dB por segundo */)
         quadros++; ultimos.addLast(voz); if (ultimos.size > 5) ultimos.removeFirst()
         if (ultimos.count { it } >= 3) { falando = true; ultimaVoz = quadros; if (voz) comVoz += 20 } else if (falando && mudoHa > 200) falando = false
         if (ultimaVoz >= 0 && (comSilencio || quadros - ultimaVoz <= DEPOIS)) { while (antes.isNotEmpty()) fora.write(antes.removeFirst()); fora.write(q) }
@@ -61,12 +65,12 @@ class DetectorDeVoz {
 
 /* ---------- ele terminou? ---------- */
 /** Depois destas ninguém para: a frase continua. */
-private val PENDENTES = ("e ou mas que de do da dos das em no na nos nas para pra pro pros pras por pelo pela com sem sobre até entre a o as os um uma uns umas ao aos à às se quando onde como porque porém então tipo " +
+internal val PENDENTES = ("e ou mas que de do da dos das em no na nos nas para pra pro pros pras por pelo pela com sem sobre até entre a o as os um uma uns umas ao aos à às se quando onde como porque porém então tipo " +
     "é eh ah hum hmm ééé ahn hã né meu minha meus minhas seu sua esse essa este esta aquele aquela cada qualquer quero queria preciso vou vai tenho poderia gostaria coloca cria marca vamos").split(' ').toSet()
 /** Estas tanto acabam uma frase ("faz isso", "eu também") quanto a deixam no ar ("eu queria que você"). */
-private val AMBIGUAS = "isso aí assim também mais menos muito só tão todo toda tudo ver fazer ser ter você eu ele ela acho lembra rami".split(' ').toSet()
-private val RESPOSTAS = "sim não nao pode claro isso certo beleza ok tá ta bom boa legal aham uhum valeu obrigado obrigada tchau exato perfeito para chega continua manda faz bora fechou positivo negativo".split(' ').toSet()
-private val PONTAS = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
+internal val AMBIGUAS = "isso aí assim também mais menos muito só tão todo toda tudo ver fazer ser ter você eu ele ela acho lembra rami".split(' ').toSet()
+internal val RESPOSTAS = "sim não nao pode claro isso certo beleza ok tá ta bom boa legal aham uhum valeu obrigado obrigada tchau exato perfeito para chega continua manda faz bora fechou positivo negativo".split(' ').toSet()
+internal val PONTAS = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
 /**
  * Quanto silêncio quer dizer "terminei", em ms, pelo que ele disse até aqui. Uma frase que ficou no ar espera bem mais: melhor demorar um pouco do que
  * cortar quem parou para pensar.
@@ -81,8 +85,8 @@ fun pacienciaDe(texto: String): Long {
     return if (t.endsWith('.')) 1600 else 2000
 }
 
-/** Decide o fim da vez dele com o silêncio (DetectorDeVoz) e com o texto que vai chegando. */
-class FimDaVez {
+/** Decide o fim da vez dele com o silêncio (DetectorDeVoz) e com o texto que vai chegando. paciencia: quanto silêncio pede cada frase, e a partir de quanto a pausa conta. */
+class FimDaVez(var respiro: Long = 500, var paciencia: (String) -> Long = ::pacienciaDe) {
     private var texto = ""; private var mudou = 0L; private var desde = 0L
     /** ja = o que ele tinha dito antes de uma pausa. */
     fun comecou(agora: Long, ja: String = "") { texto = ja; mudou = agora; desde = agora }
@@ -92,7 +96,7 @@ class FimDaVez {
         if (!d.falou) return if (texto.isBlank()) 0f else ((agora - desde) / 10_000f).coerceAtMost(1f)
         // lugar barulhento: o volume não baixa nunca, mas as palavras pararam de chegar
         if (d.falando) return if (texto.isNotBlank() && agora - mudou > BARULHO) 1f else 0f
-        return if (d.mudoHa < 500) 0f else (d.mudoHa.toFloat() / pacienciaDe(texto)).coerceAtMost(1f)
+        return if (d.mudoHa < respiro) 0f else (d.mudoHa.toFloat() / paciencia(texto)).coerceAtMost(1f)
     }
     /** Volume alto há muito tempo sem nenhuma palavra: é barulho. */
     fun soBarulho(d: DetectorDeVoz, agora: Long) = d.falando && texto.isBlank() && d.comVoz > 6000 && agora - desde > 9000
@@ -119,9 +123,9 @@ class FrasesDaResposta {
     private var lido = ""
     /** O que já estava na tela não é lido em voz alta. */
     fun pular(tudo: String) { lido = tudo }
-    /** tudo = a resposta inteira até agora, em markdown. fim = não vem mais nada. */
-    fun chegou(tudo: String, fim: Boolean = false): List<String> {
-        val de = posicao(tudo); val resto = tudo.substring(de); val ate = if (fim) resto.length else corte(resto)
+    /** tudo = a resposta inteira até agora, em markdown. fim = não vem mais nada. cedo = ela ainda não disse nada: serve o primeiro pedaço que dê para falar, sem esperar a frase acabar. */
+    fun chegou(tudo: String, fim: Boolean = false, cedo: Boolean = false): List<String> {
+        val de = posicao(tudo); val resto = tudo.substring(de); val ate = if (fim) resto.length else corte(resto).let { if (it == 0 && cedo) cortePrimeiro(resto) else it }
         lido = tudo.substring(0, de + ate); if (ate == 0) return emptyList()
         return frasesFaladas(resto.substring(0, ate))
     }
@@ -155,6 +159,13 @@ class FrasesDaResposta {
         }
         return bom
     }
+    /** A frase que acabou de chegar inteira, sem esperar a letra seguinte para saber; ou a primeira oração, até a vírgula. 0 = ainda não dá. */
+    private fun cortePrimeiro(s: String): Int {
+        if (s.any { it in "[`*#|<" } || s.trimStart().firstOrNull()?.let { it == '-' || it.isDigit() } == true) return 0
+        if (PRONTA.containsMatchIn(s) && s.trim().contains(' ') && !ABREVIADO.containsMatchIn(s.trimEnd())) return s.length
+        val m = ORACAO.find(s) ?: return 0
+        return if (m.range.first >= 12 && s.substring(0, m.range.first).trim().split(' ').size >= 3) m.range.last + 1 else 0
+    }
     /** Onde acaba "[texto](endereço)" ou "[[marcador]]"; -1 = ainda não chegou inteiro. */
     private fun fimDoColchete(s: String, i: Int): Int {
         if (s.startsWith("[[", i)) { val f = s.indexOf("]]", i); return if (f < 0) (if (s.indexOf('\n', i) >= 0) i + 2 else -1) else f + 2 }
@@ -165,6 +176,7 @@ class FrasesDaResposta {
         val g = s.indexOf(')', f); return if (g < 0) (if (s.length - f > 600) f + 2 else -1) else g + 1
     }
 }
+private val PRONTA = Regex("[\\p{Ll}]{2}[.!?]$"); private val ORACAO = Regex("(?<=[\\p{L}]{2})[,;:]\\s")
 private val FIM_DA_FRASE = Regex("(?<=[.!?…])[\"”’)]*\\s+|\\n+")
 /** Um trecho pronto, dividido em frases que a voz do aparelho aguenta. Frases curtas seguidas vão juntas. */
 fun frasesFaladas(md: String): List<String> {
@@ -184,3 +196,10 @@ fun fraseDeEspera(blocos: List<BlocoConversa>, vez: Int): String {
 }
 /** Quanto esperar em silêncio antes do aviso número vez: o primeiro logo, os outros cada vez mais raros. */
 fun esperaDoAviso(vez: Int): Long = when (vez) { 0 -> 10_000; 1 -> 30_000; else -> 60_000 }
+
+/* ---------- conversa fluida ---------- */
+/** O mesmo que esperaDoAviso, na conversa fluida: o primeiro sinal vem quando a espera passa do normal (medido em 31/12/2026: a primeira palavra leva de 2 a 6 s). Quem acabou de ganhar um só ganha outro mais tarde. */
+fun esperaDoSinal(vez: Int, seguido: Boolean): Long = when (vez) { 0 -> if (seguido) 7000 else 4000; 1 -> 12_000; 2 -> 30_000; else -> 60_000 }
+private val SINAIS = listOf("Deixa eu ver.", "Só um segundo.", "Peraí, já te digo.", "Hum, deixa eu pensar.", "Já vejo isso.")
+/** O sinal curto de que ela ouviu. Não repete o de antes; com uma ferramenta em uso, diz qual. */
+fun sinalDeEspera(blocos: List<BlocoConversa>, vez: Int, n: Int): String = fraseDeEspera(blocos, vez).let { if (vez == 0 && (it == "Só um instante." || it == "Estou vendo isso.")) SINAIS[n % SINAIS.size] else it }
