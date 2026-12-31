@@ -30,19 +30,12 @@ const val NO_COMPUTADOR = false
 fun aoVoltarARede(ctx: Context, f: () -> Unit) = ctx.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) = f() })
 
 /** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. */
-/** So na copia descartavel: o roteiro liga a falha por fora, com setprop debug.mv.<nome> 1. */
-fun forca(k: String): Boolean = runCatching { ProcessBuilder("getprop", "debug.mv.$k").start().inputStream.bufferedReader().readText().trim() == "1" }.getOrDefault(false)
 fun enviarDepois(app: App) {
     WorkManager.getInstance(app).enqueueUniqueWork("enviar", ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
 }
 class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result {
-        val mv = (applicationContext as App).mv
-        fun diz(q: String) = android.util.Log.i("WM-MVD", "$q tentativa=$runAttemptCount conta=${mv.sessao.token != null} pendentes=${mv.sincronia.pendentes.value} situacao=${mv.sincronia.situacao.value}")
-        diz("comecou"); try { val r = fazer(); diz("resultado=$r"); return r } catch (e: Throwable) { diz("saiu com $e"); throw e }
-    }
-    suspend fun fazer(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
+    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
 }
 
 /** Aviso do sistema com o app fora da frente. No Android quem avisa é o push do servidor (avisos/Avisos.kt), que chega até com o app fechado. */
