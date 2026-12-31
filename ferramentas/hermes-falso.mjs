@@ -166,7 +166,7 @@ export async function ligar() {
 
   async function rodar(run) {
     run.status = 'running';
-    linha(linhasDe(run), 'user', { content: run.input, display_kind: 'internal_notification' });
+    linha(linhasDe(run), 'user', { content: run.bruto, display_kind: 'internal_notification' });
     try {
       await espera(run, demora); await roteiro(run);
       if (/título automático/.test(run.instrucoes) && !run.input.startsWith('[[app]]')) {
@@ -211,7 +211,8 @@ export async function ligar() {
     }
     if (p === '/v1/runs' && m === 'POST') {
       if (!S.has(b.session_id)) S.set(b.session_id, []);
-      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, input: String(b.input), instrucoes: String(b.instructions || ''), modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
+      const [, dito, bloco = ''] = String(b.input).match(/^([^]*?)(\n\n\[\[app:estado\]\]\n[^]*\[\[\/app:estado\]\])?$/); // o que o app põe no fim da mensagem (src/historico.js) vale como instrução; na sessão fica como chegou, para provar que o app o esconde
+      const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, bruto: String(b.input), input: dito, instrucoes: String(b.instructions || '') + bloco, modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
