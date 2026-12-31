@@ -114,7 +114,7 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
     val temPresa = cv.saindo?.aparece == true; val fora = if (id.isEmpty()) cs.saindo.firstOrNull { !it.indo && it.conversa.isNotEmpty() } else null
     val pedido = if (id.isEmpty() && fio.local == null && !temPresa) cs.agentes.lista.orEmpty().firstNotNullOfOrNull { a -> a.pedidoAberto(cs.agentes.respondidos)?.let { a to it } } else null
     val ditado = cv.ditado; val gravando = cs.gravador.gravandoEm === cv; val temConversa = id.isNotEmpty() || fio.local != null || temPresa
-    val presa = cv.saindo?.takeIf { it.aparece && (cv.execucao != null || cv.fila.isNotEmpty()) } // com uma resposta comprida no meio, o balão dela fica longe da vista
+    val presa = cv.saindo?.takeIf { it.aparece && (cv.execucao != null || cv.fila.isNotEmpty() || fio.longe) } // o balão dela pode estar longe da vista
     val linha = when {
         presa != null -> LinhaCaixa((if (presa.parada) "Não enviada: " else if (presa.semRede) "Sai quando a rede voltar: " else "Enviando: ") + presa.texto.trim().ifEmpty { "anexos" }, if (presa.parada || presa.semRede) "Tentar" else null, cor = presa.parada, fechar = if (presa.parada) ({ cs.desistirDoEnvio(cv) }) else null) { cs.mandarDeNovo(cv) }
         cv.fila.isNotEmpty() -> cv.fila.first().let { x -> val so = semMarcadores(x.texto); LinhaCaixa("Depois: " + so.ifEmpty { "anexos" } + if (cv.fila.size > 1) " e mais ${cv.fila.size - 1}" else "", if (x.saindo || so.isEmpty() || arquivosDo(x.texto).isNotEmpty() || cv.execucao == null) null else "Mandar já", fechar = { cs.tirarDaFila(cv, x) }) { cs.mandarJa(cv, x) } }
