@@ -4,8 +4,7 @@ package app.minhavida.novo.notas
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.platform.ClipEntry
-import app.minhavida.novo.pc.Copiado
-import app.minhavida.nucleo.Colagem
+import app.minhavida.novo.pc.arquivosCopiados
 import kotlinx.coroutines.*
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -17,7 +16,7 @@ import java.io.File
 /* O par de novo/src/main/kotlin/.../notas/AparelhoNotas.kt. */
 internal fun ClipEntry.texto(): String? = (nativeClipEntry as? Transferable)?.let { t -> runCatching { if (t.isDataFlavorSupported(DataFlavor.stringFlavor)) t.getTransferData(DataFlavor.stringFlavor) as String else null }.getOrNull() }
 private val IMAGENS = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
-internal fun ClipEntry.imagem(c: Context): ByteArray? = (nativeClipEntry as? Transferable)?.let(::Copiado)?.takeIf { it.como == Colagem.IMAGEM }?.pega().orEmpty().firstNotNullOfOrNull { u -> u.arquivo?.takeIf { it.extension.lowercase() in IMAGENS && it.length() in 1L..30_000_000L }?.readBytes() }
+internal fun ClipEntry.imagem(c: Context): ByteArray? = arquivosCopiados().firstNotNullOfOrNull { u -> u.arquivo?.takeIf { it.extension.lowercase() in IMAGENS && it.length() in 1L..30_000_000L }?.readBytes() }
 
 /** A área de transferência vista pela nota: o que ele copia daqui sai como se lê e, colado de volta, traz a formatação. Colar uma imagem põe a foto na nota. */
 @androidx.compose.runtime.Composable internal fun pranchetaDaNota(e: Escrita, aoColarImagem: ((ByteArray) -> Unit)?): Pair<androidx.compose.ui.platform.Clipboard, androidx.compose.ui.Modifier> {
@@ -26,7 +25,7 @@ internal fun ClipEntry.imagem(c: Context): ByteArray? = (nativeClipEntry as? Tra
         // o menu do botão direito pergunta à do sistema se há o que colar; sem isto, ele derruba o app
         override val nativeClipboard get() = de.nativeClipboard
         override suspend fun setClipEntry(clipEntry: ClipEntry?) { val t = clipEntry?.texto(); de.setClipEntry(if (t == null) clipEntry else ClipEntry(StringSelection(e.copiou(t)))) }
-        override suspend fun getClipEntry(): ClipEntry? { val x = de.getClipEntry(); val t = x?.texto(); e.lido = t; val g = f.value; if (x != null && g != null) { val b = withContext(Dispatchers.IO) { x.imagem(ctx) }; if (b != null) { escopo.launch { g(b) }; return null } }; return x }
+        override suspend fun getClipEntry(): ClipEntry? { val x = de.getClipEntry(); val t = x?.texto(); e.lido = t; val g = f.value; if (x != null && t.isNullOrEmpty() && g != null) { val b = withContext(Dispatchers.IO) { x.imagem(ctx) }; if (b != null) { escopo.launch { g(b) }; return null } }; return x }
     } to androidx.compose.ui.Modifier } }
 
 /** Sem lista de apps no computador: o texto vai para a área de transferência, e o arquivo para Downloads, com a pasta aberta. */

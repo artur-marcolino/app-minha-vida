@@ -1,7 +1,6 @@
 package app.minhavida.novo.pc
 
 import androidx.compose.ui.input.key.*
-import kotlinx.coroutines.launch
 
 /** A janela entrega as teclas à mesa mesmo quando nada tem o foco (Principal do computador). */
 object TecladoDaMesa {
@@ -21,6 +20,7 @@ internal fun MesaPc.teclaAntes(e: KeyEvent): Boolean {
     if (e.nativeKeyEvent === ultimaTecla) return false; ultimaTecla = e.nativeKeyEvent
     if (e.type != KeyEventType.KeyDown) { if (e.key == Key.Escape) escPreso = false; return false }
     porTecla = true; dicaSai()
+    if (!temCamada && !escPreso && uso.tela.tecla?.invoke(e, true) == true) { if (e.key == Key.Escape) escPreso = true; return true }
     if (e.key == Key.Escape) { if (escPreso) return true; escPreso = true; return false } // segurar o Esc repete a tecla: vale só a primeira
     if (e.isAltPressed) { if (e.key == Key.DirectionLeft && !e.isCtrlPressed) { voltar(); return true }; return false }
     if (!e.isCtrlPressed && !e.isMetaPressed) return false
@@ -37,8 +37,8 @@ internal fun MesaPc.teclaAntes(e: KeyEvent): Boolean {
 /** Depois de quem tem o foco: um campo de texto usa o Ctrl Z e o Esc dele primeiro. */
 internal fun MesaPc.teclaDepois(e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
+    if (!temCamada && uso.tela.tecla?.invoke(e, false) == true) return true
     if (e.key == Key.Escape) { if (!voltar()) { if (painel != null) fechaPainel() else return false }; return true }
-    if (e.key == Key.V && e.isCtrlPressed && !e.isAltPressed && !temCamada) { val f = uso.tela.cola ?: return false; raiz.escopo.launch { f() }; return true }
     return e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && desfaz()
 }
 /** Ctrl 1: a conversa mais recente. Ctrl 2 em diante: as áreas, na ordem do menu. */
