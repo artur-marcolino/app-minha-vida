@@ -14,6 +14,8 @@ import java.util.concurrent.*
 object ServidorDeConversas {
     class Conv(val id: String, @Volatile var titulo: String, @Volatile var em: Long) {
         val mensagens = CopyOnWriteArrayList<JsonObject>(); val recebidas = CopyOnWriteArrayList<String>(); val arquivos = CopyOnWriteArrayList<JsonObject>(); val orientacoes = CopyOnWriteArrayList<String>(); @Volatile var interno = false
+        /** Conversa por voz: os começos de fala que chegaram, os que ele desfez continuando a frase, o que espera confirmação. agiu = ela já mexeu em algo; esqueceu = o servidor largou o rascunho antes. */
+        val rascunhos = CopyOnWriteArrayList<String>(); val largados = CopyOnWriteArrayList<String>(); @Volatile var aberto: JsonObject? = null; @Volatile var agiu = false; @Volatile var esqueceu = false; @Volatile var paradas = 0
         /** Execução da Rami aberta: os eventos que ainda não saíram. */
         @Volatile var run: String? = null; val eventos = LinkedBlockingDeque<String>(); /** A última ligação aberta para ouvir esta conversa. */ @Volatile var ouvinte: Any? = null; @Volatile var modo = "smart"
     }
@@ -68,6 +70,8 @@ object ServidorDeConversas {
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
             // já responde: entra na fila, como no servidor de verdade
             resto == "enviar" && c.run != null && filaDeVerdade -> { corpos += corpo!!; c.recebidas += corpo.txt("texto"); objeto("run_id" to "fila_${c.id}_${c.recebidas.size}", "status" to "queued", "com" to "rami") }
+            // conversa por voz: fica guardado, e só vira mensagem recebida quando ele confirma (src/rascunho.js)
+            resto == "enviar" && corpo!!.sim("rascunho") -> { val r = "run_${c.id}_r${++n}"; c.rascunhos += corpo.txt("texto"); c.aberto = corpo; c.eventos.clear(); c.run = r; objeto("run_id" to r, "status" to "started", "com" to "rami") }
             resto == "enviar" -> { corpos += corpo!!; c.interno = false; val t = corpo.txt("texto") + corpo["anexos"].lista().orEmpty().joinToString("") { "[[arquivo:${it.jsonPrimitive.content}]]" }; c.recebidas += t; fala(c, "dono", t); c.em = System.currentTimeMillis(); val r = "run_${c.id}_${c.recebidas.size}"; c.eventos.clear(); c.run = r; objeto("run_id" to r, "status" to "started", "com" to "rami") }
             resto == "arquivos" && m == "POST" -> objeto("id" to "arq_" + "x".repeat(18) + "%02d".format(++n), "nome" to java.net.URLDecoder.decode(e.requestHeaders.getFirst("x-nome"), "UTF-8"), "tipo" to "text/plain", "tamanho" to 3, "origem" to "dono", "criado" to 1).also { c.arquivos += it }
             resto == "arquivos" -> objeto("arquivos" to c.arquivos.toList())
@@ -81,7 +85,7 @@ object ServidorDeConversas {
     private fun aoVivo(e: HttpExchange, run: String) {
         val c = convs.values.firstOrNull { it.run == run }; e.responseHeaders.add("content-type", "text/event-stream"); e.sendResponseHeaders(200, 0)
         val eu = Any(); c?.ouvinte = eu // o app religou: a ligação antiga não pode engolir o que é da nova
-        runCatching { e.responseBody.use { s -> while (c != null) { val y = c.eventos.poll(200, TimeUnit.MILLISECONDS); if (c.ouvinte !== eu) { y?.let(c.eventos::addFirst); break }; val x = y ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
+        runCatching { e.responseBody.use { s -> while (c != null) { val y = c.eventos.poll(200, TimeUnit.MILLISECONDS); if (c.ouvinte !== eu) { y?.let(c.eventos::addFirst); break }; val x = y ?: ": oi\n\n"; val acabou = "run.completed" in x || "run.failed" in x || "run.cancelled" in x; if (acabou) c.run = null; s.write(x.toByteArray()); s.flush(); if (acabou) break } } }
     }
     val servidor: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
@@ -91,6 +95,15 @@ object ServidorDeConversas {
             Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
             controle?.takeIf { p.startsWith("/api/controle") }?.let { c -> val (s, o) = c.responder(m, p + (e.requestURI.rawQuery?.let { q -> "?$q" } ?: ""), runCatching { lerJson(b.decodeToString()).obj() }.getOrNull()); val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             quadro?.invoke(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull())?.let { (s, o) -> val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
+            if (p.startsWith("/api/hermes/execucoes/") && p.substringAfterLast('/') in listOf("firmar", "largar", "parar")) {
+                val c = convs.values.firstOrNull { it.run == p.split('/')[4] }; var s = 200
+                when (p.substringAfterLast('/')) {
+                    "firmar" -> { val a = c?.aberto; if (a == null || c.esqueceu) { s = 410; c?.run = null; c?.aberto = null } else { c.aberto = null; corpos += a; c.recebidas += a.txt("texto"); fala(c, "dono", a.txt("texto")) } }
+                    "largar" -> if (c != null) { if (c.aberto != null) { c.largados += c.aberto!!.txt("texto"); c.aberto = null; c.run = null } else if (c.agiu) s = 409 else { c.largados += c.recebidas.removeAt(c.recebidas.lastIndex); c.mensagens.removeAt(c.mensagens.lastIndex); c.run = null } }
+                    else -> if (c != null) { c.paradas++; if (c.run != null && c.id.startsWith("voz")) c.eventos.add(evento("run.cancelled")) }
+                }
+                val t = (if (s == 200) objeto("ok" to true) else objeto("error" to objeto("code" to (if (s == 409) "ja_agiu" else "rascunho_largado"), "message" to "não"))).toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) }
+            }
             val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }
                 else runCatching { responder(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull(), e) }.onFailure { it.printStackTrace() }.getOrNull()
             if (r == null && p.startsWith("/api/hermes/") && !p.startsWith("/api/hermes/mesa")) desconhecidos += "$m $p"

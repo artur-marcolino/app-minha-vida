@@ -8,7 +8,7 @@ package app.minhavida.nucleo
 
 /** Quanto do som dela volta pelo microfone, aprendido enquanto ela fala. O que passa bem disso é ele. */
 class EcoDela {
-    private val vistos = ArrayDeque<Double>(); private val espera = ArrayDeque<Double>(); private var calou = 0L; private var soando = false
+    private val vistos = ArrayDeque<Double>(); private val espera = ArrayDeque<Double>(); private var calou = Long.MIN_VALUE / 2; private var soando = false
     val aprendeu get() = vistos.size >= APRENDE
     /** quadros = volumes de 20 ms do microfone. duvida = parece que ele fala: isso não entra na conta. */
     fun ouviu(quadros: List<Double>, fala: Boolean, duvida: Boolean, agora: Long) {
@@ -49,13 +49,13 @@ fun ehFala(p: List<String>, soPortugues: Boolean): Boolean = when {
     else -> soPortugues || p.count { it.length > 1 && it in COMUNS || TEM_ACENTO.containsMatchIn(it) } * 4 >= p.size
 }
 private fun semAcento(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
-/** O microfone pegou a voz dela? O eco repete as palavras NA ORDEM. Vale quando mais da metade do que se ouviu está em sequências de 3 ou mais que ela disse seguidas; repetir palavras soltas dela não é eco. (A ideia é do OpenUltron, Apache 2.0, reescrita.) */
+/** O microfone pegou a voz dela? O eco repete as palavras NA ORDEM. Vale quando sete de cada dez palavras ouvidas estão em sequências de 3 ou mais que ela disse seguidas; repetir palavras soltas dela não é eco. (A ideia é do OpenUltron, Apache 2.0, reescrita.) */
 fun ehEco(ouvido: String, dela: String): Boolean {
     val o = palavrasDaFala(ouvido).map { semAcento(it).take(5) }; val d = palavrasDaFala(dela).map { semAcento(it).take(5) }
     if (o.isEmpty() || o.size == 1 && o[0].length < 4) return false
     val minimo = minOf(3, o.size); val dentro = BooleanArray(o.size)
     for (i in o.indices) for (j in d.indices) { var k = 0; while (i + k < o.size && j + k < d.size && o[i + k] == d[j + k]) k++; if (k >= minimo) for (x in i until i + k) dentro[x] = true }
-    return dentro.count { it } >= .55 * o.size
+    return dentro.count { it } >= .7 * o.size
 }
 
 /** ESPERA: ainda não sei (a voz dela fica baixa). NADA: tosse, eco, "aham"; ela segue. PARE: quer silêncio. FALA: tem algo a dizer. */
@@ -79,7 +79,7 @@ fun ouvidoAte(ditas: List<String>, atual: String, tocou: Long, dura: Long): Stri
     return (ditas + w.take(n).joinToString(" ")).filter { it.isNotBlank() }.joinToString(" ").let { if (it.length <= 400) it else "…" + it.takeLast(400) }
 }
 
-private val CONDICAO = Regex("^(?:então |e |mas )?(?:se|quando|enquanto|caso|depois que|assim que|já que|sobre|em relação) ")
+private val ABERTURA = Regex("^(?:(?:então|e|mas|olha|ó|rami|bom|ah),? )+"); private val CONDICAO = Regex("^(?:se|quando|enquanto|caso|depois que|assim que|já que|sobre|em relação) ")
 /**
  * Quanto silêncio quer dizer "terminei" na conversa fluida, em ms. Menos que pacienciaDe, porque errar aqui custa pouco: enquanto ela não abriu a boca, quem continua a frase é ouvido, e a resposta à metade some.
  * As frases que ficam no ar continuam esperando.
@@ -90,7 +90,7 @@ fun pacienciaFluida(texto: String): Long {
     if (p.size <= 2 && p.all { it in RESPOSTAS }) return 700
     if (t.endsWith(',') || t.endsWith("...") || t.endsWith('…') || t.endsWith(':') || p.last() in PENDENTES) return 3500
     if (t.endsWith('?')) return 600
-    if (p.last() in AMBIGUAS || ',' !in t && CONDICAO.containsMatchIn(t.lowercase(PT))) return 1800
+    val miolo = t.lowercase(PT).replace(ABERTURA, ""); if (p.last() in AMBIGUAS || ',' !in miolo && CONDICAO.containsMatchIn(miolo)) return 1800
     return if (t.endsWith('.') || t.endsWith('!')) 750 else 1200
 }
 /** Vale mandar o rascunho com o texto assim? Só se parece inteiro. */

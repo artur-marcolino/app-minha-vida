@@ -127,7 +127,7 @@ class FrasesDaResposta {
     fun chegou(tudo: String, fim: Boolean = false, cedo: Boolean = false): List<String> {
         val de = posicao(tudo); val resto = tudo.substring(de); val ate = if (fim) resto.length else corte(resto).let { if (it == 0 && cedo) cortePrimeiro(resto) else it }
         lido = tudo.substring(0, de + ate); if (ate == 0) return emptyList()
-        return frasesFaladas(resto.substring(0, ate))
+        val l = frasesFaladas(resto.substring(0, ate)); return if (cedo && l.isNotEmpty() && resto.substring(0, ate).trimEnd().endsWith(',')) l.dropLast(1) + (l.last() + ",") else l // a vírgula muda o tom: ela ainda vai continuar
     }
     /** Onde parei. O texto pode voltar arrumado do servidor (espaços, um passo gravado antes): acho o lugar pelas letras. */
     private fun posicao(tudo: String): Int {
