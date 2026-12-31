@@ -80,7 +80,7 @@ private fun emLinha(falas: List<FalaDaMesa>, ds: List<Destaque>, e: Enviada?): L
     // chegou ao fim: os ícones e a caixa voltam
     LaunchedEffect(lista) { snapshotFlow { lista.canScrollForward }.collect { if (!it && t.naFrente) casca.barras(true) } }
     // lida: o fim dela passou por cima do pé
-    val vida = LocalLifecycleOwner.current.lifecycle; LaunchedEffect(lista, est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { if (!posta || !t.naFrente || casca.folhaAtual != null || casca.menuAberto) emptyList() else { val i = lista.layoutInfo; val fim = i.viewportEndOffset - i.afterContentPadding + 40 * dens.density; i.visibleItemsInfo.filter { it.offset + it.size - 30 * dens.density <= fim }.map { it.key.toString() } } }.collectLatest { l -> if (l.isNotEmpty()) { delay(350); lei.leu(l.filter { k -> ehFala(k) && falas.any { it.peca == k && !it.andando && it.resposta.isNotEmpty() } }) } } } }
+    val vida = LocalLifecycleOwner.current.lifecycle; LaunchedEffect(lista, est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { if (!posta || !t.naFrente || casca.folhaAtual != null || casca.menuAberto) emptyList() else { val i = lista.layoutInfo; val fim = i.viewportEndOffset - i.afterContentPadding + 40 * dens.density; i.visibleItemsInfo.filter { it.offset + it.size - 30 * dens.density <= fim }.map { it.key.toString() } } }.collectLatest { l -> if (l.isNotEmpty()) { delay(350); lei.leu(l.filter { k -> ehFala(k) && lei.falas.any { it.peca == k && !it.andando && it.resposta.isNotEmpty() } }) } } } }
 
     if (linhas.isEmpty()) Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
         if (!est.pronta) { if (est.rede.semRede) S("Sem conexão. A mesa aparece quando ela voltar.") else Demorando { S("Abrindo a mesa") } } else { T("A mesa está livre.", estilo = Letra.h.copy(lineHeight = 44.sp)); S("${if (pede.isEmpty()) "Nada espera você. " else ""}Pergunte, e a resposta aparece aqui.") } }
@@ -92,8 +92,8 @@ private fun emLinha(falas: List<FalaDaMesa>, ds: List<Destaque>, e: Enviada?): L
         } } }
 
     /* o texto some por trás dos ícones; as fixadas moram embaixo deles e saem junto */
-    val vista by animateFloatAsState(if (casca.barraAlto || s > 0) 1f else 0f, some(200), label = "alto"); val bg = Cor.bg; val altoPx = topo + if (fixas.isEmpty()) 74.dp else 128.dp
-    Spacer(Modifier.fillMaxWidth().height(altoPx).graphicsLayer { translationY = -(1 - vista) * (size.height - topo.toPx()) }.drawBehind { drawRect(Brush.verticalGradient(0f to bg, .84f to bg, 1f to bg.copy(alpha = 0f))) })
+    val vista by animateFloatAsState(if (casca.barraAlto || s > 0) 1f else 0f, some(200), label = "alto"); val bg = Cor.bg; val altoPx = topo + if (fixas.isEmpty()) 74.dp else 138.dp; val solido = if (fixas.isEmpty()) .84f else .9f
+    Spacer(Modifier.fillMaxWidth().height(altoPx).graphicsLayer { translationY = -(1 - vista) * (size.height - topo.toPx()) }.drawBehind { drawRect(Brush.verticalGradient(0f to bg, solido to bg, 1f to bg.copy(alpha = 0f))) })
     if (fixas.isNotEmpty()) Row(Modifier.padding(top = topo + 62.dp).graphicsLayer { translationY = -(1 - vista) * 190 * density }.then(if (vista == 0f) Modifier.clearAndSetSemantics { } else Modifier).fillMaxWidth().naoPuxaMenu().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), Arrangement.spacedBy(8.dp)) { for (l in fixas) key(l.id) { Pastilha(est, m, l.id) { if (ehFala(l.id)) lei.donoDe(l.id)?.let { abreConversaDaMesa(t, it.id) } else t.ir("chat/peca", "id" to l.id) } } }
     NaMao(m) { id, _ -> DentroDaPastilha(est, id, Modifier.fillMaxWidth()) }
 }

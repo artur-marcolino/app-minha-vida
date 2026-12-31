@@ -30,9 +30,12 @@ def desce(n=1, forca=.45):
     for _ in range(n): arrasta(L // 2, A * .32, L // 2, A * (.32 + forca), 260); time.sleep(.45)
 def fala(conv, texto, resposta): teste('resposta?texto=' + urllib.parse.quote(resposta)); http('POST', f'/api/hermes/conversas/{conv}/enviar', {'texto': texto}); sossego(); teste('resposta')
 def na_mesa():
+    """Rolando para baixo os ícones se recolhem: puxa um pouco antes de achar que está noutra tela. Fora do app, abre de novo."""
     for _ in range(5):
-        if ve('Respostas', 1.5) and not achar('Consultar') and achar('Menu'): return True
-        voltar()
+        if not achar('Voltar') and not achar('Fechar'): desce(1, .08)
+        if achar('Menu') and com('Respostas') and not achar('Consultar'): return True
+        if achar('Voltar') or achar('Fechar') or achar('Consultar'): voltar()
+        elif not achar('Menu'): reabre()
     return False
 def reabre(): adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); espera('Menu', 12); time.sleep(1.2)
 PASSOS = """**Passos grandes gastam menos da metade dos passos pequenos.** Comparei os três jeitos na mesma tarefa.
@@ -65,7 +68,7 @@ def consultar():
     for i in range(40):
         novos = 0
         for e in tela():
-            m = re.search(r'^(.+, parte \d+), .*?(\d\d:\d\d)', e['d'] or e['t'] or '')
+            m = re.search(r'^(.+ parte \d+), .*?(\d\d:\d\d)', e['d'] or e['t'] or '')
             if m and m[1].lower() not in vistos: vistos[m[1].lower()] = m[2]; ordem.append(m[1].lower()); novos += 1
         if not novos and i > 2 and len(vistos) >= QUANTAS: break
         sobe()
@@ -81,11 +84,15 @@ def fixar():
 @bloco
 def levar():
     """Segurar escolhe; levar uma tabela em cima da outra compara."""
-    toca_com('Arquivos'); ve('parte 1'); sobe(1, .2, 500); time.sleep(.6); l = [e for e in tela() if re.search(r', parte \d+, .*\d\d:\d\d', e['d'] or '') and A * .22 < meio(e)[1] < A * .66]; ok(len(l) >= 3, 'há coisas na tela para levar')
+    toca_com('Arquivos'); ve('parte 1'); sobe(1, .2, 500); time.sleep(.6); l = [e for e in tela() if re.search(r' parte \d+, .*\d\d:\d\d', e['d'] or '') and A * .22 < meio(e)[1] < A * .66]; ok(len(l) >= 3, 'há coisas na tela para levar')
     a, b = l[0], l[2]; antes = fixas(); (x1, y1), (x2, y2) = meio(a), meio(b); leitor_diz(f'levar {x1} {y1} {x2} {y2} 520 700'); time.sleep(.5); ok(ate(lambda: any(i.startswith('jt_') for i in fixas()), 8), 'soltar uma em cima da outra junta as duas no alto'); foto('cel-juntas'); ok(ve('Desfazer', 3), 'com o desfazer na caixa'); toca('Desfazer'); ok(ate(lambda: fixas() == antes, 8), 'e ele devolve como estava'); na_mesa()
 @bloco
 def escolher():
-    desce(3); sobe(1, .1); e = ate(lambda: next((x for x in tela() if (x['t'] or '').startswith('Quase todas') or (x['t'] or '').startswith('O ganho vem') or (x['t'] or '').startswith('Comparei')), None), 6); ok(e, 'há uma resposta para segurar')
+    na_mesa(); desce(3); acha = lambda: next((x for x in tela() if (x['t'] or '').startswith(('Quase todas', 'O ganho vem', 'Comparei')) and A * .2 < meio(x)[1] < A * .65), None); e = acha()
+    for _ in range(8):
+        if e: break
+        sobe(1, .25, 400); time.sleep(.3); e = acha()
+    ok(e, 'há uma resposta para segurar')
     if not e: return
     emu.tocar(e, True); ok(espera('1 escolhida', 5), 'segurar a resposta escolhe'); time.sleep(.4); foto('cel-escolhida'); ok(all(achar(x) for x in ('Falar', 'Refazer', 'Copiar', 'Fixar', 'Guardar')), 'com as cinco ações'); n = len(fixas()); toca('Fixar'); ok(ate(lambda: len(fixas()) == n + 1, 6), 'fixa a resposta'); ok(not achar('1 escolhida'), 'e solta')
     emu.tocar(e, True); espera('1 escolhida', 5); voltar(); ok(ate(lambda: not achar('1 escolhida'), 4), 'voltar solta sem sair da Mesa')
