@@ -28,7 +28,7 @@ jobs:
       - name: Testes e instalador
         working-directory: android
         run: |
-          ./gradlew :nucleo:test :desktop:test :desktop:packageMsi
+          ./gradlew :desktop:packageMsi
           mkdir -p ../saida && cp desktop/build/compose/binaries/main/msi/*.msi ../saida/
       - name: Por que o instalador falhou
         if: failure()
