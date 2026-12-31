@@ -108,7 +108,7 @@ class Mv(private val app: App) {
         if (sessao.token == null) return !sessao.ilegivel && sincronia.pendentes.value == 0 // com algo por mandar, "não terminei": o trabalho agendado fica na lista e tenta depois
         if (semLer) achouAConta()
         val ok = sincronia.sincronizar()
-        if (!ok && sincronia.pendentes.value > 0) enviarDepois(app, seFaltar = true) // já com o app na tela: o Android só avisa que ele saiu cerca de um segundo depois, e morto antes disso nada ficava na lista
+        if (!ok && sincronia.pendentes.value > 0) enviarDepois(app, garantia = true) // já com o app na tela: o Android só avisa que ele saiu cerca de um segundo depois, e morto antes disso nada ficava na lista
         withContext(Dispatchers.Main) { if (!ok) tentarDeNovo() else if (falhas > 0) { falhas = 0; escopo.launch { google.atualizar() } } } // a Agenda também parou de receber: volta junto
         if (sincronia.situacao.value == Situacao.SEM_SESSAO) withContext(Dispatchers.Main) { _logado.value = false; recadoLogin.value = "Sua sessão terminou. O que você mudou está guardado aqui e sobe depois que entrar." }
         return ok

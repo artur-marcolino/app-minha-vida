@@ -29,9 +29,9 @@ const val NO_COMPUTADOR = false
 /** Chama f sempre que a internet volta. */
 fun aoVoltarARede(ctx: Context, f: () -> Unit) = ctx.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) = f() })
 
-/** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. Não desiste enquanto houver o que mandar: a espera dobra a cada falha até 5 horas, e desistir deixaria a mudança presa até ele abrir o app. seFaltar = só se ainda não há um envio na lista: ao sair do app ele recomeça, para tentar na hora. */
-fun enviarDepois(app: App, seFaltar: Boolean = false) {
-    WorkManager.getInstance(app).enqueueUniqueWork("enviar", if (seFaltar) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
+/** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. Não desiste enquanto houver o que mandar: a espera dobra a cada falha até 5 horas, e desistir deixaria a mudança presa até ele abrir o app. garantia = o envio posto na lista já na primeira tentativa que falha, com o app na tela. Tem nome próprio porque ao sair do app o outro é trocado por um novo, para tentar na hora, e o app morto no meio da troca ficava sem nenhum. */
+fun enviarDepois(app: App, garantia: Boolean = false) {
+    WorkManager.getInstance(app).enqueueUniqueWork(if (garantia) "enviar-garantia" else "enviar", if (garantia) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
 }
 class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {

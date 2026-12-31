@@ -117,9 +117,10 @@ class EnvioComOAppFechadoTest {
     }
     /** O Android só avisa que o app saiu da tela cerca de um segundo depois. Morto nesse meio-tempo, nada ficava agendado. */
     @Test fun `a tentativa que falha com o app na tela ja deixa o envio agendado`() {
-        fun lista() = androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWork("enviar").get().map { it.state.name }
-        semRede { assertFalse(espera { app.mv.rodarSincronia() }); assertEquals("nada por mandar, nada agendado", emptyList<String>(), lista()); app.mv.criar("notes", objeto("id" to "n1", "title" to "Pilha")); assertFalse(espera { app.mv.rodarSincronia() }); assertFalse(espera { app.mv.rodarSincronia() }) }
-        assertEquals(listOf("ENQUEUED"), lista())
+        fun lista(n: String = "enviar-garantia") = androidx.work.WorkManager.getInstance(app).getWorkInfosForUniqueWork(n).get().map { it.id to it.state.name }
+        semRede { assertFalse(espera { app.mv.rodarSincronia() }); assertEquals("nada por mandar, nada agendado", 0, lista().size); app.mv.criar("notes", objeto("id" to "n1", "title" to "Pilha")); assertFalse(espera { app.mv.rodarSincronia() }); assertFalse(espera { app.mv.rodarSincronia() }) }
+        val g = lista().single(); assertEquals("ENQUEUED", g.second); app.mv.sumiu(); val e = lista("enviar").single(); app.mv.sumiu()
+        assertNotEquals("ao sair, o envio recomeça", e, lista("enviar").single { it.second == "ENQUEUED" }); assertEquals("a troca não mexe na garantia", listOf(g), lista())
     }
     @Test fun `sem conta e sem nada a mandar o envio termina`() { espera { app.mv.sair() }; renasce(); assertEquals("Success", roda<Enviar>()) }
 }
