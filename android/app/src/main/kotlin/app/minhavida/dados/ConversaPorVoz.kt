@@ -103,6 +103,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     val usando get() = if (quem == QuemOuve.CELULAR && portugues == PortuguesLocal.PRONTO && celularFalhou.isEmpty()) QuemOuve.CELULAR else QuemOuve.NOTEBOOK
     /** A tela põe aqui o que fazer quando a conversa nova ganha endereço. */
     var aoCriar: (String) -> Unit = {}
+    /** Aberta na Mesa: o que ele apontou e fez com a mão, para "isso" valer também falando. */
+    internal var junto: (() -> kotlinx.serialization.json.JsonObject?)? = null
 
     private val escopo get() = cs.mv.escopo; private val aparelho = novoAparelhoDeVoz(cs.app)
     private val detector = DetectorDeVoz(); private val fim = FimDaVez()
@@ -267,7 +269,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     private fun enviar() {
         val texto = c.texto; avisos = 0; aparelho.marcar("enviado")
-        cs.enviar(c, voz = true, aoCriar = { aoCriar(it) }, depois = { nova, erro -> if (!saiu) enviou(nova, texto, erro) })
+        cs.enviar(c, voz = true, mesa = junto?.invoke(), aoCriar = { aoCriar(it) }, depois = { nova, erro -> if (!saiu) enviou(nova, texto, erro) })
     }
     private fun enviou(nova: ConversaAberta, texto: String, erro: Exception?) {
         if (erro == null) {

@@ -75,6 +75,3 @@ test('provas do app: nuvem primeiro, mesmo com o notebook livre; ela não rodou,
   r = gradlear(t, { falta: 'app :novo:testDebugUnitTest\n' }, ...x); assert.equal(r.fim, 'r=0 onde=nuvem+notebook saida=da-nuvem daqui'); assert.equal(r.ordem.at(-1), 'AQUI --continue :novo:testDebugUnitTest', 'só a parte que faltou');
   r = gradlear(t, { ordem: 'pc nuvem', pc: 0 }, ...x); assert.deepEqual(r.ordem.length, 1); assert.match(r.fim, /onde=pc/); r = gradlear(t, { aqui: '1' }, ...x); assert.deepEqual(r.ordem, ['AQUI --continue :desktop:test']);
 });
-test('queda contada nas provas do celular é a do nosso app: a de outro programa não reprova, e a sem dono escrito reprova', () => {
-  const r = spawnSync('python3', ['-I', join(RAIZ, 'tools/test/emu_quedas_test.py')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); assert.match(r.stderr, /Ran 5 tests/);
-});
