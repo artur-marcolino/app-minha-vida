@@ -34,10 +34,11 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
         mandar(metodo, caminho, corpo?.toRequestBody(JSON) ?: if (metodo == "GET") null else ByteArray(0).toRequestBody(), cabecalhos)
 
     suspend fun mandar(metodo: String, caminho: String, corpo: RequestBody?, cabecalhos: Map<String, String> = emptyMap(), com: OkHttpClient = cliente): Resposta = withContext(Dispatchers.IO) {
-        // sem ler a conta, o pedido iria sem dizer de onde vem: o servidor recusa com 403, e quem manda a fila toma a recusa por definitiva e joga a mudança fora
-        if (caminho.startsWith("/api/") && sessao.ilegivel) throw SemSessao()
         val req = Request.Builder().url(url(caminho)).method(metodo, corpo).apply { cabecalhos.forEach { (k, v) -> header(k, v) } }.build()
+        if (metodo == "POST" && caminho.endsWith("/enviar") && forca("mensagem")) { android.util.Log.i("WM-MVD", "FORCADO: mensagem pendurada"); kotlinx.coroutines.delay(20000) }
+        if (metodo == "PUT" && forca("antes")) { android.util.Log.i("WM-MVD", "FORCADO: parado antes do envio"); kotlinx.coroutines.delay(20000) }
         val r = try { com.newCall(req).esperar() } catch (e: IOException) { throw SemRede(e) }
+        if (metodo == "PUT" && forca("depois")) { android.util.Log.i("WM-MVD", "FORCADO: parado depois do envio"); kotlinx.coroutines.delay(20000) }
         r.use {
             val txt = try { it.body.string() } catch (e: IOException) { throw SemRede(e) }
             Resposta(it.code, runCatching { lerJson(txt) }.getOrNull().obj())
