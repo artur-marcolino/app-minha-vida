@@ -1,0 +1,11 @@
+--- avisos/Avisos.kt
++++ avisos/Avisos.kt
+@@ -137,7 +137,7 @@ object Avisos {
+     /** A conversa foi aberta: o aviso dela sai da barra. */
+     fun limpar(c: Context, conversa: String) = c.getSystemService(NotificationManager::class.java).cancel("conv-$conversa", 1)
+     /** O pedido foi respondido: o aviso dele também sai. */
+-    fun limparPedido(c: Context, pedido: String) = c.getSystemService(NotificationManager::class.java).cancel("ok-$pedido", 1)
++    fun limparPedido(c: Context, pedido: String) = c.getSystemService(NotificationManager::class.java).cancel(pedido, 1)
+ }
+ 
+ /** Os botões da notificação, inclusive com o app fechado. Só este app consegue chamar (exported=false). */

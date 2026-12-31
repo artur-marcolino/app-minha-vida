@@ -1,0 +1,11 @@
+--- nucleo/Sincronia.kt
++++ nucleo/Sincronia.kt
+@@ -130,7 +130,7 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
+                     r.status in 200..299 -> synchronized(trava) {
+                         val a = mods[mod]!!
+                         val rev = r.corpo?.num("rev")?.toLong() ?: throw SemRede()
+-                        por(mod, a.copy(rev = rev, base = corpo, enviados = emptyList(), recusa = null, pendente = a.atual !== corpo && !igual(a.atual, corpo)))
++                        por(mod, a.copy(rev = rev, base = corpo, enviados = emptyList(), recusa = null, pendente = false))
+                     }
+                     r.status == 409 && r.corpo != null -> {
+                         if (++conflitos > 6) throw SemRede()

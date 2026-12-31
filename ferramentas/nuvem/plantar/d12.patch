@@ -1,0 +1,11 @@
+--- nucleo/Compromissos.kt
++++ nucleo/Compromissos.kt
+@@ -67,7 +67,7 @@ fun mudarNoApp(events: List<JsonObject>, e: Evento, campos: JsonObject, alcance:
+ fun apagarNoApp(events: List<JsonObject>, e: Evento, alcance: Alcance): List<JsonObject> {
+     val id = e.serie.ifEmpty { e.id }; val x = events.find { it.id == id } ?: return events; val r = Repeticao.de(x["repete"].obj())
+     if (r == null || e.original.isEmpty() || alcance == Alcance.TODOS || (alcance == Alcance.SEGUINTES && e.original <= x.txt("date"))) return events.filter { it.id != id }
+-    return events.map { if (it.id != id) it else if (alcance == Alcance.ESTE) x.com("exc" to (x["exc"].obj() ?: JsonObject(emptyMap())).com(e.original to objeto("fora" to 1))) else x.com("repete" to r.copy(ate = somaDias(e.original, -1), vezes = 0).json()) }
++    return events.map { if (it.id != id) it else if (alcance == Alcance.ESTE) x.com("exc" to (x["exc"].obj() ?: JsonObject(emptyMap())).com(e.original to objeto("fora" to 1))) else x.com("repete" to r.copy(ate = e.original, vezes = 0).json()) }
+ }
+ /** Numa exceção, vazio tem de ficar escrito: "sem local neste dia" é diferente de "igual à série". */
+ private fun elemento(v: Any?): JsonElement = objeto("v" to (v ?: ""))["v"]!!
