@@ -22,7 +22,9 @@ anexos() { ultima | grep -o 'arquivo:arq_' | wc -l; }
 caso() { # caso, anexos esperados, texto esperado, nome
   nova; [ -z "${escrito:-}" ] || escrever "$escrito"; copia "$1"; tecla ctrl+v; sleep "${5:-1.2}"; foto "$F/$1${escrito:+-com-texto}.png" >/dev/null; manda; local u n; u=$(ultima); n=$(anexos); [ "$n" = "$2" ] && { [ -z "$3" ] || grep -qF "$3" <<<"$u"; } && { [ -n "$3" ] || ! grep -q "exemplo.com\|/foto.png" <<<"$u"; }; ok "$4 ($n anexo(s))" $?; curl -s -XPOST -H "cookie: $CK" -H "origin: $B" "$B/teste/sossego" >/dev/null; }
 
-curl -s -XPOST "$B/teste/zerar" >/dev/null; CK=$(sessao); abrir; clicar $((${TAM%x*} / 2)) $((${TAM#*x} / 2 + 110)) 1 5; ate 10 sessao_guardada; ok "entra" $?; sleep 2
+# com o notebook cheio, a janela aparece depois do prazo do abrir: espera por ela, e tenta de novo até entrar
+entrar_() { local n; for n in 1 2 3 4 5 6; do W=$("$X/bin/xdotool" search --name "^Minha Vida$" 2>/dev/null | tail -1); [ -n "$W" ] && "$X/bin/xdotool" windowmove "$W" 0 0 windowsize "$W" ${TAM/x/ } windowfocus "$W" 2>/dev/null; sleep 2; clicar $((${TAM%x*} / 2)) $((${TAM#*x} / 2 + 110)) 1 2; ate 8 sessao_guardada && { sleep 2; return 0; }; done; return 1; }
+curl -s -XPOST "$B/teste/zerar" >/dev/null; CK=$(sessao); abrir; entrar_; ok "entra" $?; sleep 2
 caso print 1 '' 'print da tela, na caixa vazia de uma conversa nova'
 escrito='olha isto'; caso print 1 'lha isto' 'print da tela, com texto já escrito: o texto fica'; escrito=
 caso chrome 1 '' 'imagem copiada no Chrome'

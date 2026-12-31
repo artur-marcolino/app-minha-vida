@@ -44,7 +44,7 @@ def balao():
     if l: x1, y1, x2, y2 = l[0]; return (x1 + d(50), (y1 + y2) / 2)
 def cola_segurando():
     """Toque longo no campo e Colar, como no dedo."""
-    if 'mInputShown=true' not in adb('shell', 'dumpsys', 'input_method'): y = campo()['b'][1]; emu.tocar(campo()); ate(lambda: (e := campo()) and e['b'][1] < y - 200, 8) # o teclado subiu e levou a caixa
+    if 'mInputShown=true' not in adb('shell', 'dumpsys', 'input_method'): emu.tocar(campo()); time.sleep(.5)
     emu.tocar(campo_parado(), True); time.sleep(.7); b = ate(balao, 4); time.sleep(.5); b = b and (balao() or b) # ele se ajeita depois de nascer
     if b: toca_em(*b); time.sleep(.4)
     return b
@@ -68,10 +68,11 @@ def segurar():
 @bloco
 def outros():
     """O que os outros apps copiam: navegador, foto com legenda, texto, PDF, foto enorme."""
-    for k in range(4):
-        adb('logcat', '-c'); nova(); outro('navegador'); cola_segurando(); n = espera_anexos(1); nova(); outro('legenda'); cola_segurando(); a = espera_anexos(1); e = ate(lambda: escrito().lower() == 'olha a foto', 4)
-        print('VOLTA', k, n, a, e, repr(escrito()), flush=True)
-        if not e: print('\n'.join(l[6:] for l in adb('logcat', '-d').split('\n') if any(x in l for x in ('XCOLA', 'Outro  ', 'mainactivity', 'BackInvoked'))), flush=True)
+    nova(); outro('navegador'); cola_segurando(); ok(espera_anexos(1) and escrito() == '', 'imagem do navegador: entra a imagem, sem o endereço')
+    nova(); outro('legenda'); cola_segurando(); ok(espera_anexos(1), 'foto com legenda: a foto vai'); ok(ate(lambda: escrito().lower() == 'olha a foto', 4), f'e a legenda também («{escrito()}»)')
+    nova(); outro('texto'); cola_segurando(); ok(ate(lambda: escrito() == 'so texto', 4) and anexos() == 0, 'texto continua texto')
+    nova(); outro('pdf'); cola_segurando(); ok(espera('Tirar conta.pdf', 10), 'arquivo copiado entra como arquivo')
+    nova(); outro('grande'); cola_segurando(); ok(espera_anexos(1, 25), 'foto de 19 megapixels entra'); m = manda(); ok(quantos(m) == 1, 'e sobe'); fecha_teclado()
 @bloco
 def teclado():
     """Um teclado que manda a imagem direto, como a sugestão do Gboard."""
