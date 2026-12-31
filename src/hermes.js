@@ -46,7 +46,7 @@ import { controleAgente } from './controle/rotas.js';
 import { anotarPreferencias, antesDoCartao, vencerPedidos } from './controle/nucleo.js';
 import { ehCota, marcaDaJanela, recadoDaConversa } from './reserva.js';
 import { limiteAgentes, reservaLigada, modoDeNascenca, podeComecar, regrasDoPlugin, seguraAgentes } from './controle/estado.js';
-import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, MODELO_SONNET, NOMES_DE_MODELO, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, estadoUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
+import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, MODELO_SONNET, NOMES_DE_MODELO, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, estadoUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel, soOuviu } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, comEstado, semEstado, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import * as muitoAlto from './muito-alto.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
@@ -1918,12 +1918,12 @@ export const hermesRoute = comMarca(async (req, env, url) => {
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/orientar$/);
   if (r && m === 'POST') {
     const e = await execucao(env, r[1]);
-    const texto = String((await corpo(req, 6 * MAX_TEXTO + 4096)).texto ?? '').trim();
+    const b = await corpo(req, 6 * MAX_TEXTO + 4096), texto = String(b.texto ?? '').trim(), ouviu = str(b.ouviu, 600);
     if (!texto) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
     if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
     // na conversa da oficina cada mensagem dele é guardada por inteiro, porque pode ser um sim (crivo.mjs); a orientação não fica guardada, então ela vira a próxima mensagem
     if (e.conv_id === env.oficina?.conversa()) throw new HttpError(409, 'nao_orientavel', 'Nesta conversa a mensagem espera a resposta terminar; ela vai para a fila.');
-    const hr = await hfetch(env, '/v1/runs/' + e.run_id + '/steer', { method: 'POST', body: JSON.stringify({ input: texto }) });
+    const hr = await hfetch(env, '/v1/runs/' + e.run_id + '/steer', { method: 'POST', body: JSON.stringify({ input: ouviu ? `${texto}\n\n(${soOuviu(ouviu)})` : texto }) });
     if (hr.status === 404 || hr.status === 409) throw new HttpError(409, 'nao_orientavel', 'Essa resposta não aceita mais orientação; a mensagem vai para a fila.');
     if (!hr.ok) throw new HttpError(502, 'hermes_error', 'O Hermes respondeu com erro (' + hr.status + ').');
     return json({ ok: true });

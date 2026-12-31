@@ -24,8 +24,8 @@ class EcoDela {
     private companion object { const val APRENDE = 40; const val JANELA = 200; const val ATRASO = 20; const val RABO = 400L; const val PRIMEIRO = -34.0 }
 }
 
-private val SO_LETRAS = Regex("[^\\p{L}\\p{N}\\s]"); private val ESPACOS = Regex("\\s+")
-fun palavrasDaFala(t: String): List<String> = t.lowercase(PT).replace(SO_LETRAS, " ").trim().split(ESPACOS).filter { it.isNotEmpty() }
+private val SO_LETRAS = Regex("[^\\p{L}\\p{N}\\s]"); private val BRANCOS = Regex("\\s+")
+fun palavrasDaFala(t: String): List<String> = t.lowercase(PT).replace(SO_LETRAS, " ").trim().split(BRANCOS).filter { it.isNotEmpty() }
 private val ORDEM = Regex("^(?:(?:rami|não|nao|ei|opa|ó) )*(?:para|pare|chega|espera|calma|silêncio|silencio|quieta|parou|peraí|pera aí|espera aí|para aí|calma aí|pode parar|cala a boca|já entendi|tá bom chega)(?: (?:rami|aí|por favor|um pouco))*$")
 /** "Para", "Chega, Rami", "Pode parar": quer silêncio, e não há pergunta para responder. */
 fun ehOrdemDeParar(t: String) = ORDEM.matches(palavrasDaFala(t).joinToString(" "))
@@ -85,7 +85,7 @@ private val CONDICAO = Regex("^(?:então |e |mas )?(?:se|quando|enquanto|caso|de
  * As frases que ficam no ar continuam esperando.
  */
 fun pacienciaFluida(texto: String): Long {
-    val t = texto.trim(); val p = t.lowercase(PT).split(' ', '\n').map { it.replace(PONTAS, "") }.filter { it.isNotEmpty() }
+    val t = texto.trim(); val p = t.lowercase(PT).split(' ', '\n').map { it.replace(PONTAS_DA_PALAVRA, "") }.filter { it.isNotEmpty() }
     if (p.isEmpty()) return 2000
     if (p.size <= 2 && p.all { it in RESPOSTAS }) return 700
     if (t.endsWith(',') || t.endsWith("...") || t.endsWith('…') || t.endsWith(':') || p.last() in PENDENTES) return 3500

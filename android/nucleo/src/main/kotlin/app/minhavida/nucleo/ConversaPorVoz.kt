@@ -70,13 +70,13 @@ internal val PENDENTES = ("e ou mas que de do da dos das em no na nos nas para p
 /** Estas tanto acabam uma frase ("faz isso", "eu também") quanto a deixam no ar ("eu queria que você"). */
 internal val AMBIGUAS = "isso aí assim também mais menos muito só tão todo toda tudo ver fazer ser ter você eu ele ela acho lembra rami".split(' ').toSet()
 internal val RESPOSTAS = "sim não nao pode claro isso certo beleza ok tá ta bom boa legal aham uhum valeu obrigado obrigada tchau exato perfeito para chega continua manda faz bora fechou positivo negativo".split(' ').toSet()
-internal val PONTAS = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
+internal val PONTAS_DA_PALAVRA = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
 /**
  * Quanto silêncio quer dizer "terminei", em ms, pelo que ele disse até aqui. Uma frase que ficou no ar espera bem mais: melhor demorar um pouco do que
  * cortar quem parou para pensar.
  */
 fun pacienciaDe(texto: String): Long {
-    val t = texto.trim(); val p = t.lowercase(PT).split(' ', '\n').map { it.replace(PONTAS, "") }.filter { it.isNotEmpty() }
+    val t = texto.trim(); val p = t.lowercase(PT).split(' ', '\n').map { it.replace(PONTAS_DA_PALAVRA, "") }.filter { it.isNotEmpty() }
     if (p.isEmpty()) return 2500
     if (p.size <= 2 && p.all { it in RESPOSTAS }) return 1100
     if (t.endsWith(',') || t.endsWith("...") || t.endsWith('…') || t.endsWith(':') || p.last() in PENDENTES) return 4000
