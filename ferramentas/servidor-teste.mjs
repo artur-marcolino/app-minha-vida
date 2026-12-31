@@ -83,6 +83,19 @@ else app.env.DITADO = async (caminho, o) => {
   return Response.json({ tem: s.tem, base: fim ? s.tem : f * 8000, firmes, parcial: p.slice(f).join(' ') });
 };
 
+// A voz da Rami de mentira: um tom do tamanho da frase. MV_VOZ=1 usa a de verdade (servidor/voz/motor.py).
+const voz = { pedidos: 0, acordadas: 0, falhar: 0, demora: 60, cortar: 0, textos: [] }, vozDeVerdade = app.env.VOZ_DELA;
+app.env.VOZ_DELA = async (caminho, corpo, o) => {
+  if (caminho === '/acordar') voz.acordadas++; else { voz.pedidos++; voz.textos.push(corpo.texto); }
+  if (voz.falhar > 0) { voz.falhar--; throw new Error('fora'); }
+  if (voz.demora > 60) await new Promise(r => setTimeout(r, voz.demora));
+  if (process.env.MV_VOZ) return vozDeVerdade(caminho, corpo, o);
+  if (caminho === '/acordar') return Response.json({ ok: true });
+  const n = Math.round(corpo.texto.length * 65 * 24), som = Buffer.alloc(n * 2); for (let i = 0; i < n; i++) som.writeInt16LE(Math.round(6000 * Math.sin(i / 24000 * 2 * Math.PI * 330)), i * 2);
+  const partes = [som.subarray(0, n & ~1), som.subarray(n & ~1)], cortar = voz.cortar > 0 && voz.cortar--;
+  return new Response(new ReadableStream({ start(c) { c.enqueue(partes[0]); if (cortar) return setTimeout(() => c.error(new Error('caiu')), 50); c.enqueue(partes[1]); c.close(); } }), { headers: { 'content-type': 'audio/L16;rate=24000;channels=1' } });
+};
+
 // O carteiro de mentira da caixa única: leva pela palavra do título que aparecer na fala; "caro" deixa em dúvida; "violão" é assunto novo; sem pista, o assunto mais recente.
 const caixa = { fora: false, demora: 300, pedidos: 0 }, semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 app.env.CARTEIRO = async ({ blocos }) => {
@@ -128,12 +141,17 @@ app.servidor.on('request', async (q, r) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
     else if (u.pathname === '/teste/decisoes') { r.writeHead(200, { 'content-type': 'text/plain' }); return r.end(hermesFalso.decisoes.join(' ')); } // aprovações que chegaram ao Hermes de mentira, na ordem
+    else if (u.pathname === '/teste/voz') { // ?falhar=N recusa os próximos N; ?cortar=N para no meio do som; ?demora=ms; ?zerar=1. Devolve o que foi pedido
+      for (const k of ['falhar', 'cortar', 'demora']) if (u.searchParams.has(k)) voz[k] = Number(u.searchParams.get(k)); if (u.searchParams.has('zerar')) Object.assign(voz, { pedidos: 0, acordadas: 0, falhar: 0, demora: 60, cortar: 0, textos: [] });
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(voz));
+    }
     else if (u.pathname === '/teste/ditado') { // ?falhar=N recusa os próximos N; ?esquecer=1 como se tivesse reiniciado; ?zerar=1. Devolve o que ouviu
       if (u.searchParams.get('falhar')) ditado.falhar = Number(u.searchParams.get('falhar')); if (u.searchParams.get('esquecer')) ditado.sessoes.clear();
       if (u.searchParams.get('zerar')) { ditado.sessoes.clear(); Object.assign(ditado, { firmadas: 0, falhar: 0, pedidos: 0, som: 0, apagadas: 0 }); }
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...ditado, sessoes: ditado.sessoes.size }));
     }
     else if (u.pathname === '/teste/noticias') hermesFalso.noticias(Number(u.searchParams.get('falhar') || 0));
+    else if (u.pathname === '/teste/resposta') hermesFalso.dizer(u.searchParams.get('texto') || ''); // o que a Rami de mentira responde daqui em diante; vazio = o de sempre
     else if (u.pathname === '/teste/demora') hermesFalso.demorar(Number(u.searchParams.get('ms') || 700)); // quanto a Rami de mentira pensa antes de falar
     else if (u.pathname === '/teste/porta') { // ?v=1 liga a caixa única; &fora=1 o carteiro não responde; &demora=ms. Devolve o que ela guardou
       const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.porta\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
