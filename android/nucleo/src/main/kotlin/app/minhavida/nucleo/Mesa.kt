@@ -88,9 +88,15 @@ class GradeDaMesa(val C: Int, val R: Int, val cel: Boolean = false, private val 
         if (p.on && (p.t != Tam.P || t == Tam.P)) return m
         fun tenta(t: Tam): Boolean { val (w, h) = dim(id, t); val vazia = na(m, id).isEmpty(); val v = vaga(w, h, na(m, id).map(::ret), if (p.on) p.c.toFloat() else (C - w) / 2f, if (p.on) p.r.toFloat() else if (vazia) (R - h) / 2f else 0f) ?: return false; m[id] = p.copy(on = true, t = t, c = v.c, r = v.r, o = if (p.on) p.o else (na(m, id).maxOfOrNull { it.o } ?: -1) + 1); return true }
         fun dela() = na(m, id).filter { !it.seu && !it.fix && it.id !in intocaveis }
-        if (tenta(t)) return m
-        for (l in dela().filter { it.t != Tam.P }.sortedByDescending { ret(it).let { r -> r.w * r.h } }) for (x in if (l.t == Tam.G) listOf(Tam.M, Tam.P) else listOf(Tam.P)) { m[l.id] = l.copy(t = x); if (tenta(t)) return m }
-        if (tenta(Tam.P)) return m
+        // numa mesa estreita a primeira, no meio, deixa dois lados em que nada cabe: antes de encolher, encosta o que ele não tocou
+        fun encosta(t: Tam): Boolean {
+            val suas = dela().sortedBy { it.o }; val ps = na(m, id).filter { it !in suas }.map(::ret).toMutableList(); val novo = ArrayList<LugarNaMesa>(); val eu = p.copy(on = true, o = if (p.on) p.o else (na(m, id).maxOfOrNull { it.o } ?: -1) + 1)
+            for (l in suas + eu.copy(t = t)) { val (w, h) = dim(l.id, l.t); val v = (0..C - w).firstNotNullOfOrNull { c -> (0..R - h).firstNotNullOfOrNull { r -> Ret(c, r, w, h, l.t).takeIf { q -> ps.none { it.bate(q) } } } } ?: return false; ps += v; novo += l.copy(c = v.c, r = v.r) }
+            for (l in novo) m[l.id] = l; return true
+        }
+        if (tenta(t) || encosta(t)) return m
+        for (l in dela().filter { it.t != Tam.P }.sortedByDescending { ret(it).let { r -> r.w * r.h } }) for (x in if (l.t == Tam.G) listOf(Tam.M, Tam.P) else listOf(Tam.P)) { m[l.id] = m.getValue(l.id).copy(t = x); if (tenta(t) || encosta(t)) return m }
+        if (tenta(Tam.P) || encosta(Tam.P)) return m
         for (l in dela()) { m.tira(l.id); if (tenta(t) || tenta(Tam.P)) return m }
         return m0
     }

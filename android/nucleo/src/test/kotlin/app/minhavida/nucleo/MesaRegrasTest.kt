@@ -14,6 +14,8 @@ class MesaRegrasTest {
 
     @Test fun `medidas da folha - 6 colunas em 1920 e 9 em 3440`() { assertEquals(6, colunasDaMesa(1920f - 72 - 300 - 330 - 72, false)); assertEquals(9, colunasDaMesa(3440f - 120 - 440 - 480 - 112, true)) }
     @Test fun `a primeira peca nasce no meio e as outras em vao livre`() { var m = g.poe(emptyMap(), "a", Tam.G); assertEquals(1, m["a"]!!.c); m = g.poe(m, "b"); g.valida(m); assertTrue(m["b"]!!.on) }
+    @Test fun `mesa estreita - em vez de empilhar no meio, usa os dois lados`() { val e = GradeDaMesa(4, 6) { i, t -> g.dim(i, t) }; var m: Arrumacao = emptyMap(); for (i in 1..5) m = e.poe(m, "n$i"); e.valida(m); assertTrue(m.values.all { it.on }); assertEquals(setOf(0, 2), m.values.map { it.c }.toSet()); assertTrue(m.values.count { it.t == Tam.M } >= 2, m.values.toString())
+        val dele = LugarNaMesa("a", c = 1, r = 0, t = Tam.M, seu = true); var k: Arrumacao = mesa(dele); for (i in 1..3) k = e.poe(k, "n$i"); e.valida(k); assertEquals(dele, k["a"], "a dele não anda") }
     @Test fun `ela nao mexe no que e dele, nem para caber`() {
         val seu = LugarNaMesa("a", c = 0, r = 0, t = Tam.G, seu = true); val fixa = LugarNaMesa("b", c = 4, r = 0, t = Tam.M, fix = true); var m: Arrumacao = mesa(seu, fixa)
         for (i in 1..12) m = g.poe(m, "n$i"); g.valida(m); assertEquals(seu, m["a"]); assertEquals(fixa, m["b"]); assertTrue(m["n12"]!!.on)
