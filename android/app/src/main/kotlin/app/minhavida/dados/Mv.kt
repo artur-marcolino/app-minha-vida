@@ -123,6 +123,8 @@ class Mv(private val app: App) {
     }
 
     val logadoAgora get() = _logado.value
+    /** Fora da conta porque ele saiu, e não porque a sessão venceu ou não abriu. Só aí as áreas apagam o que é deste aparelho. */
+    @Volatile var saiu = false; private set
 
     /* ---------- avisos (faixa no pé da tela) ---------- */
     fun avisar(texto: String, acao: String? = null, aoTocar: (() -> Unit)? = null) { _avisos.value = Aviso(texto, acao, aoTocar) }
@@ -149,13 +151,13 @@ class Mv(private val app: App) {
     }
     private fun entrou(token: String) {
         if (token.isEmpty()) { recadoLogin.value = "O servidor não devolveu a sessão."; return }
-        sessao.token = token; semLer = false; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true); Avisos.registrar(app) }
+        sessao.token = token; saiu = false; semLer = false; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true); Avisos.registrar(app) }
     }
     /** Sai e apaga os dados deste aparelho. Quem chama já confirmou, inclusive se há algo sem enviar. */
     suspend fun sair(todos: Boolean = false) {
         Avisos.desligar(app)
         runCatching { http.api("POST", if (todos) "/auth/logout-all" else "/auth/logout") }
-        envio?.cancel(); sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _oculto.value = false; _eu.value = null; _logado.value = false
+        envio?.cancel(); saiu = true; sessao.token = null; sincronia.limpar(); google.limpar(); prefs.edit { clear() }; _oculto.value = false; _eu.value = null; _logado.value = false
     }
 
     /* ---------- vida do app ---------- */
