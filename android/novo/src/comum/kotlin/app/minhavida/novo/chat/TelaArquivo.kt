@@ -2,23 +2,16 @@ package app.minhavida.novo.chat
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,7 +21,6 @@ import app.minhavida.dados.*
 import app.minhavida.novo.base.*
 import app.minhavida.novo.base.Letra.coluna
 import app.minhavida.nucleo.*
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.*
 
 /** Um arquivo da conversa em tela cheia. A imagem cresce de onde estava; toque duplo ou pinça aproximam. */
@@ -57,15 +49,21 @@ import kotlinx.coroutines.*
 }
 @Composable private fun Nome(q: ArquivoConversa) = T(q.nome, Modifier.semantics { heading() }, Letra.t1, linhas = 2)
 
-@Composable private fun ImagemComZoom(cs: Conversas, q: ArquivoConversa) {
-    val e = rememberCoroutineScope(); val z = remember { Animatable(1f) }; val dx = remember { Animatable(0f) }; val dy = remember { Animatable(0f) }; var t by remember { mutableStateOf(IntSize.Zero) }; var falhou by remember { mutableStateOf(false) }
-    fun prende(o: Offset, k: Float): Offset { val x = maxOf(0f, t.width * (k - 1) / 2); val y = maxOf(0f, t.height * (k - 1) / 2); return Offset(o.x.coerceIn(-x, x), o.y.coerceIn(-y, y)) }
-    fun vai(k: Float, p: Offset) { val f = prende(p, k); e.launch { z.animateTo(k, Mola.tela()) }; e.launch { dx.animateTo(f.x, Mola.tela()) }; e.launch { dy.animateTo(f.y, Mola.tela()) } }
-    if (falhou) { Vazio("Não consegui carregar a imagem.", "Confira a conexão e abra de novo.", Modifier.padding(start = 24.dp, end = 24.dp, top = topoDaTela() + 170.dp)); return }
-    AsyncImage(cs.anexador.endereco(q.id), q.nome, cs.anexador.imagens, Modifier.fillMaxSize().clipToBounds().naoPuxaMenu().onSizeChanged { t = it }
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { p -> if (z.targetValue > 1f) vai(1f, Offset.Zero) else vai(2.4f, Offset((t.width / 2f - p.x) * 1.4f, (t.height / 2f - p.y) * 1.4f)) }) }
-        .transformable(rememberTransformableState { k, p, _ -> e.launch { val n = (z.value * k).coerceIn(1f, 6f); val o = prende(Offset(dx.value, dy.value) * (n / z.value) + p, n); z.snapTo(n); dx.snapTo(o.x); dy.snapTo(o.y) } }, canPan = { z.value > 1f })
-        .graphicsLayer { scaleX = z.value; scaleY = z.value; translationX = dx.value; translationY = dy.value }, contentScale = ContentScale.Fit, onError = { falhou = true })
+/** As imagens de uma peça, uma por vez: de lado passa para a outra. l: a lista em JSON; i: por qual começa. */
+@Composable internal fun TelaImagens(t: TelaViva) {
+    val ctx = LocalContext.current; val cs = Conversas.de(ctx); val c = t.casca; val l = remember { lerJson(t.txt("l")).lista().orEmpty().mapNotNull { it.obj()?.let(::arquivoDe) } }; if (l.isEmpty()) return; val p = rememberPagerState(t.txt("i").toIntOrNull() ?: 0) { l.size }; val e = rememberCoroutineScope(); var ocupado by remember { mutableStateOf(false) }
+    t.UsaAlto(AltoDaTela(ponto = false)); val zooms = remember { l.map { ZoomDaImagem(e) } }; val q = l[p.currentPage]
+    fun fazer(f: suspend () -> Unit) { if (ocupado) return; ocupado = true; e.launch { try { f() } catch (x: CancellationException) { throw x } catch (x: Exception) { c.aviso(if (x is SemRede || x is ErroServidor) x.message!! else "Não consegui abrir o arquivo.") } finally { ocupado = false } } }
+    val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(q.tipo.ifEmpty { "application/octet-stream" })) { u -> if (u != null) fazer { cs.anexador.salvar(q, u); c.aviso("Arquivo salvo") } }
+    LaunchedEffect(p) { snapshotFlow { p.settledPage }.collect { n -> zooms.forEachIndexed { i, z -> if (i != n) z.volta() } } }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 76.dp, end = 24.dp, top = topoDaTela()).height(62.dp), verticalAlignment = Alignment.CenterVertically) { T(q.nome, Modifier.weight(1f).semantics { heading() }, Letra.forte, linhas = 1); if (l.size > 1) S("${p.currentPage + 1} de ${l.size}", Modifier.padding(start = 12.dp), linhas = 1) }
+        HorizontalPager(p, Modifier.weight(1f).fillMaxWidth().naoPuxaMenu(), key = { l[it].id }, pageSpacing = 16.dp, userScrollEnabled = zooms[p.currentPage].z <= 1.01f) { n -> ImagemComZoom(cs, l[n], aVista = n == p.settledPage, zoom = zooms[n]) }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = rodape()), Arrangement.spacedBy(8.dp)) {
+            Botao("Compartilhar", { fazer { ctx.startActivity(cs.anexador.compartilhar(q)) } }, Modifier.weight(1f), icone = Icone.shareNetwork, ligado = !ocupado, altura = 56.dp)
+            Botao("Salvar", { try { salvar.launch(q.nome) } catch (_: android.content.ActivityNotFoundException) { c.aviso("Este aparelho não tem onde salvar.") } }, Modifier.weight(1f), icone = Icone.downloadSimple, ligado = !ocupado, altura = 56.dp)
+        }
+    }
 }
 
 private sealed interface Lido { class Marcado(val e: Escrito) : Lido; class Tabela(val l: List<List<String>>, val larg: List<Dp>, val numero: List<Boolean>) : Lido; class Linhas(val l: List<String>) : Lido; class Erro(val m: String) : Lido }

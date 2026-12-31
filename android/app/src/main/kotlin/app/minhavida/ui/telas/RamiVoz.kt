@@ -76,7 +76,7 @@ private val Fase.nome get() = when (this) { Fase.OUVINDO -> "Ouvindo"; Fase.PENS
                     if (agentesPedem) PedidosDosAgentes(cs, c)
                     if (fase == Fase.FALANDO) Fala("RAMI>", v.fala, Cor.rosa)
                     else {
-                        val dele = c.texto.trim().ifEmpty { if (fase == Fase.PENSANDO) c.turnos.lastOrNull { it.dono }?.texto?.let(::semMarcadores).orEmpty() else "" }
+                        val dele = c.texto.trim().ifEmpty { c.saindo?.texto?.trim().orEmpty() }.ifEmpty { if (fase == Fase.PENSANDO) c.turnos.lastOrNull { it.dono }?.texto?.let(::semMarcadores).orEmpty() else "" }
                         if (dele.isNotEmpty()) Fala("C:\\HUB>", dele, Cor.ciano)
                     }
                     for (x in c.fila) T("[FILA] " + semMarcadores(x.texto), estilo = Vt, cor = Cor.ambar, linhas = 1)

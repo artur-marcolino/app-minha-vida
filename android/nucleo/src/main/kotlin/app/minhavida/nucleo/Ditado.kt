@@ -69,10 +69,7 @@ class FilaDitado(/** Amostras por pedido: menos pedidos, menos processador no se
     }
     @Synchronized fun parou() { parado = true }
     /** Pausa na fala: o que falta vai já, sem esperar encher um pedido. */
-    @Synchronized fun empurrar() { ja = total > enviado; ate = total }
-    private var ate = -1
-    /** Tudo o que havia no último empurrar() já virou texto. O que chegou depois é silêncio e não conta, nem se já houver outro pedido no ar: o do fim sai no mesmo instante em que este volta. */
-    val emDia: Boolean @Synchronized get() = ate >= 0 && enviado >= ate
+    @Synchronized fun empurrar() { ja = total > enviado }
     @Synchronized fun voltou() { parado = false; if (fechado) outra() }
 
     @Synchronized fun proximo(): PedidoDitado? {

@@ -23,8 +23,7 @@ var novaEscuta: (App) -> Escuta = { Microfone(it) }
  * Leva o som da fila ao servidor do dono e traz o texto. O mesmo caminho serve ao ditado e à conversa por voz.
  * Sem rede, espera e manda de novo: a fila só esquece o som depois que o texto dele está firme.
  */
-class FioDoDitado(private val cs: Conversas, minimo: Int = FilaDitado.HZ / 5, /** ele fala por cima da voz da Rami: o servidor também procura uma ordem curta ("chega") */ private val cima: Boolean = false) {
-    var ordem = false; private set
+class FioDoDitado(private val cs: Conversas, minimo: Int = FilaDitado.HZ / 5) {
     @Volatile private var sessao = "" // antes da fila, que a preenche ao nascer
     val fila = FilaDitado(minimo) { UUID.randomUUID().toString().also { sessao = it } }
     var semRede by mutableStateOf(false); internal set
@@ -39,9 +38,9 @@ class FioDoDitado(private val cs: Conversas, minimo: Int = FilaDitado.HZ / 5, /*
             while (!fila.terminou) {
                 val p = fila.proximo(); if (p == null) { delay(40); continue }
                 try {
-                    val r = cs.mv.http.mandar("POST", "/api/ditado/${p.id}?de=${p.de}" + (if (p.fim) "&fim=1" else "") + if (cima && !ordem) "&cima=1" else "", p.som.toRequestBody(SOM), com = rede); val o = r.corpo; val cod = o?.get("error").obj()?.txt("code")
+                    val r = cs.mv.http.mandar("POST", "/api/ditado/${p.id}?de=${p.de}" + if (p.fim) "&fim=1" else "", p.som.toRequestBody(SOM), com = rede); val o = r.corpo; val cod = o?.get("error").obj()?.txt("code")
                     when {
-                        r.status == 200 && o != null -> { if (o.txt("ordem").isNotEmpty()) ordem = true; fila.respondeu(p, o.longo("tem").toInt(), o.longo("base").toInt(), o["firmes"].lista().orEmpty().map { it.texto() }, o.txt("parcial")); semRede = false; ruins = 0; recusas = 0; mudou() }
+                        r.status == 200 && o != null -> { fila.respondeu(p, o.longo("tem").toInt(), o.longo("base").toInt(), o["firmes"].lista().orEmpty().map { it.texto() }, o.txt("parcial")); semRede = false; ruins = 0; recusas = 0; mudou() }
                         r.status == 409 && ++recusas < 6 -> fila.perdida(p)
                         r.status == 401 -> { fila.falhou(p); parou(falhou, "Entre de novo na sua conta."); return@launch }
                         cod == "ditado_fora" && ++ruins >= 5 || r.status in 400..499 -> { fila.falhou(p); parou(falhou, "O reconhecimento de voz não respondeu. O que falta não virou texto."); return@launch }

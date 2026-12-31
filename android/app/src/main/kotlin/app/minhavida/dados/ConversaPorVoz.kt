@@ -13,8 +13,8 @@ import java.util.UUID
  * Conversa por voz com a Rami: um toque abre, e daí os dois falam sem apertar nada. As regras (quando ele terminou, em que frases ela fala) estão em
  * nucleo/ConversaPorVoz.kt; o que é do Android (reconhecedor local, voz, foco do som), em dados/VozAndroid.kt; a tela, em ui/telas/RamiVoz.kt.
  *
- * As etapas andam juntas (docs/nativo/VOZ-FLUIDA.md). O microfone fica aberto do começo ao fim. Numa pausa curta a fala já segue como rascunho (src/rascunho.js), e a resposta vem vindo enquanto
- * o fim não se confirma. Som dele com ela pensando ou falando vira dúvida: a voz dela abaixa, e nucleo/PorCima.kt decide se é barulho, eco, "aham", ordem de parar, continuação ou outra fala.
+ * Um de cada vez: com a Rami falando o microfone fica fechado, para ela não se ouvir no viva-voz. Enquanto ela pensa, fica aberto por mais uns segundos: quem só
+ * tinha parado para respirar continua a frase, e a continuação vai para a mesma resposta.
  * O que ele diz mora no rascunho da conversa enquanto não é enviado: cair a rede, tocar o telefone ou o app morrer não perde a fala.
  */
 
@@ -28,10 +28,6 @@ enum class Sinal { SUA_VEZ, MANDEI }
 interface Ouvido {
     val dito: String
     val semRede: Boolean
-    /** Tudo o que ele disse até a última pausa já virou texto. */
-    val emDia: Boolean
-    /** Só o notebook, e só por cima da voz dela: reconheceu uma ordem curta de parar. */
-    val ordem: Boolean get() = false
     fun ouvir(som: ByteArray)
     /** Ele parou, talvez só para respirar: o que falta pode virar texto já. */
     fun respirou()
@@ -47,17 +43,12 @@ interface Boca {
     fun falar(n: Int, texto: String)
     fun calar()
     fun fechar()
-    /** De 0 a 1, já; vale para a fala inteira. A do aparelho não tem volume: na dúvida, ela segue igual. */
-    fun volume(v: Float) {}
-    /** Esta frase deve vir logo: pode ir gerando o som, sem tocar. */
-    fun adiantar(texto: String) {}
 }
 interface AparelhoDeVoz {
     /** Toma o som do aparelho. perdeu = ligação, outro app ou fone tirado; vem com o motivo pronto para a tela. */
     fun entrar(perdeu: (String) -> Unit): String?
     fun sair()
-    /** semEco: ele vai ouvir com ela falando, e o sistema tira a voz dela, se souber. */
-    fun microfone(semEco: Boolean): Escuta
+    fun microfone(): Escuta
     fun sinal(s: Sinal)
     /** A voz do próprio aparelho. */
     fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca
@@ -73,13 +64,11 @@ interface AparelhoDeVoz {
 /** Os testes trocam por um aparelho de mentira. */
 var novoAparelhoDeVoz: (App) -> AparelhoDeVoz = ::AparelhoDeVozDoSistema
 
-/** O notebook escuta, pelo mesmo caminho do ditado. Pedidos de 1 s: mais curtos, a pausa quase sempre achava um no meio e esperava por ele. Por cima da voz dela, de 0,25 s, porque ela só para quando houver palavra. */
-private class OuvidoDoNotebook(cs: Conversas, cima: Boolean, private val mudou: () -> Unit, private val falhou: (String) -> Unit) : Ouvido {
-    private val fio = FioDoDitado(cs, if (cima) FilaDitado.HZ / 4 else FilaDitado.HZ, cima); private var pronto: (() -> Unit)? = null
+/** O notebook escuta, pelo mesmo caminho do ditado. Pedidos de 1 s: metade do processador, e aqui o texto não precisa aparecer palavra a palavra. */
+private class OuvidoDoNotebook(cs: Conversas, private val mudou: () -> Unit, private val falhou: (String) -> Unit) : Ouvido {
+    private val fio = FioDoDitado(cs, FilaDitado.HZ); private var pronto: (() -> Unit)? = null
     override val dito get() = fio.fila.dito
     override val semRede get() = fio.semRede
-    override val emDia get() = fio.fila.emDia
-    override val ordem get() = fio.ordem
     private fun levar() = fio.levar(mudou, falhou) { mudou(); pronto?.let { pronto = null; it() } }
     override fun ouvir(som: ByteArray) { fio.fila.por(som, som.size); levar() }
     override fun respirou() { fio.fila.empurrar(); levar() }
@@ -121,27 +110,20 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     internal var junto: (() -> kotlinx.serialization.json.JsonObject?)? = null
 
     private val escopo get() = cs.mv.escopo; private val aparelho = novoAparelhoDeVoz(cs.app)
-    private val detector = DetectorDeVoz(); private val fim = FimDaVez(PAUSA, ::pacienciaFluida)
-    private var mic: Escuta? = null; private var vez = 0; private var abrindo: Job? = null; private var relogio: Job? = null; private var tentando: Job? = null
+    private val detector = DetectorDeVoz(); private val fim = FimDaVez()
+    private var mic: Escuta? = null; private var vez = 0; private var abrindo: Job? = null; private var relogio: Job? = null
     private var aberta = false; private var saiu = false
     private var guardado = "" // o rascunho que já existia: volta quando a conversa por voz acaba
     // a vez dele
-    private var base = ""; private var som = ByteArrayOutputStream(); private var terminando = false; private var pronto = false; private var fechou = false; private var respirou = false; private var local = false; private var segunda = false; private var falhas = 0; private var mandando = false; private var ignorando = false; private var falouPor = 0L
-    /** O que vai junto da próxima fala: até onde ele ouviu a resposta que interrompeu, e o que apontou na Mesa. */
-    private var ouviu = ""; private var apontado: kotlinx.serialization.json.JsonObject? = null
-    private var rasc: Conversas.Rascunho? = null; private var vozNoRascunho = 0L; private var mandouParar = false; private var rascunhos = 0; private var largado = ""
-    // som dele com ela pensando ou falando
-    private class PorCima(val ouvido: Ouvido) { val som = ByteArrayOutputStream(); val volumes = ArrayList<Double>(); var respirou = false }
-    private var cima: PorCima? = null; private val resto = ByteArrayOutputStream(); private val eco = EcoDela(); private var veioDeCima = false
-    private var perguntou = ""; private var disse = false // a última fala que foi, e se ela já abriu a boca depois dela
-    private val ditas = ArrayList<String>(); private var tocaDesde = 0L; private var dura = 0L
+    private var base = ""; private var som = ByteArrayOutputStream(); private var terminando = false; private var pronto = false; private var fechou = false; private var respirou = false; private var local = false; private var segunda = false; private var falhas = 0; private var mandando = false; private var ignorando = false; private var continuando = false; private var falouPor = 0L
+    private var pular = 0; private var depois = 0; private val resto = ByteArrayOutputStream() // o microfone enquanto ela pensa
     // a vez dela
-    private class Leitura { val frases = FrasesDaResposta(); var muda = false; val pedidos = HashSet<String>(); val guardadas = ArrayList<String>() }
+    private class Leitura { val frases = FrasesDaResposta(); var muda = false; val pedidos = HashSet<String>() }
     private class Frase(val n: Int, val texto: String)
     private val leituras = HashMap<String, Leitura>(); private val porFalar = ArrayDeque<String>(); private val naBoca = ArrayDeque<Frase>(); private var nFrase = 0; private var prazo = 0L
     private var religou = false
-    private val boca = novaBoca({ n -> religou = false; naBoca.find { it.n == n }?.let { fala = it.texto; tocaDesde = tempo(); dura = it.texto.length * 62L; aparelho.marcar("voz"); prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
-    private var pensaDesde = 0L; private var avisos = 0; private var sinais = 0; private var sinalSeguido = false; private var deuSinal = false; private var palavraAte = 0L; private var ouveDesde = 0L; private val pedidosDosAgentes = HashSet<String>(); private var erroDaResposta = ""
+    private val boca = novaBoca({ n -> religou = false; naBoca.find { it.n == n }?.let { fala = it.texto; aparelho.marcar("voz"); prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
+    private var pensaDesde = 0L; private var avisos = 0; private var palavraAte = 0L; private var ouveDesde = 0L; private val pedidosDosAgentes = HashSet<String>(); private var erroDaResposta = ""
 
     private fun tempo() = System.nanoTime() / 1_000_000
     private fun novaBoca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca { val s = aparelho.saida() ?: return aparelho.boca(comecou, acabou); var dela: VozDaRami? = null; return VozDaRami(cs, s, aparelho.boca(comecou) { n -> dela?.reservaAcabou(n) }, comecou, acabou, aparelho::marcar).also { dela = it } }
@@ -164,7 +146,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         aberta = true; motivo = ""; falhouResposta = false; ligarVoz()
         when {
             fechou && ouvido != null && !pronto -> { pensar(); adiantarFim() } // a fala dele ainda estava virando texto
-            fechou && disseAlgo -> { pensar(); if (c.incerto != null) { semRede = true; insistir() } else mandar() } // ele tinha terminado, e a pausa pegou o envio no meio
+            c.saindo != null && !disseAlgo -> { fechou = true; pensar(); semRede = !c.enviando; if (c.saindo?.parada == true) cs.mandarDeNovo(c) } // a pausa pegou o envio no meio: ele termina sozinho e avisa (saiu)
+            fechou && disseAlgo -> { pensar(); mandar() }
             porFalar.isNotEmpty() -> falarProxima()
             (c.execucao != null || c.fila.isNotEmpty()) && !disseAlgo -> pensar()
             else -> ouvir()
@@ -172,21 +155,21 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     fun pausar(porque: String = "") {
         if (saiu || agora == Fase.PAUSADA || agora == Fase.ERRO) return
-        fecharMic(); largarRascunho(); if (agora == Fase.OUVINDO) adiantarFim() // o que ele disse termina de virar texto e espera na tela
-        aparelho.marcar("pausou: $porque"); guardarFala(); tentando?.cancel(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
+        fecharMic(); if (agora == Fase.OUVINDO) adiantarFim() // o que ele disse termina de virar texto e espera na tela
+        aparelho.marcar("pausou: $porque"); guardarFala(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
     }
     /** Fecha tudo. O que ele disse e não foi enviado fica na caixa de escrever. */
     fun sair() {
         if (saiu) return
         val o = ouvido; val falta = o != null && !pronto && som.size() > 0
-        pausar(); saiu = true; relogio?.cancel(); tentando?.cancel(); boca.fechar(); aparelho.sair(); if (cs.porVoz === this) cs.porVoz = null
+        pausar(); saiu = true; relogio?.cancel(); boca.fechar(); aparelho.sair(); if (cs.porVoz === this) cs.porVoz = null
         devolverRascunho()
         if (!falta) largar() // senão, a última palavra ainda chega: escrever() a põe na caixa
     }
     /** Outra conversa por voz começou: esta não mexe mais no texto. */
     internal fun largar() { ouvido?.soltar(); ouvido = null }
     private fun devolverRascunho() { val t = juntar(guardado, c.texto); if (t != c.texto) c.escrever(t); base = juntar(guardado, base); cs.mv.prefs.edit { remove("voz.antes.${c.guarda}") } }
-    private fun falhar(m: String) { fecharMic(); largarRascunho(); guardarFala(); agora = Fase.ERRO; motivo = m; espera = 0f; aparelho.sair() }
+    private fun falhar(m: String) { fecharMic(); guardarFala(); agora = Fase.ERRO; motivo = m; espera = 0f; aparelho.sair() }
     /** A conversa que era nova passou a existir no servidor. */
     internal fun passarPara(nova: ConversaAberta) { cs.mv.prefs.edit { remove("voz.antes.${c.guarda}"); if (guardado.isNotBlank()) putString("voz.antes.${nova.guarda}", guardado) }; c = nova }
 
@@ -207,127 +190,42 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     fun baixarPortugues() { aparelho.baixarPortugues { portugues = it; if (it == PortuguesLocal.PRONTO) celularFalhou = "" } }
 
-    /** A vez dele. O microfone já está aberto: nada de espera nem de bipe. Só na primeira vez, e depois de uma pausa, ele abre com o sinal. */
-    private fun ouvir() {
+    private fun ouvir(quieto: Boolean = false) {
         if (saiu) return
         agora = Fase.OUVINDO; fala = ""; fechou = false; ouveDesde = tempo()
-        cima?.let { return tomar(it, "") } // ele já falava quando ela acabou
         val o = ouvido
         if (o != null && !pronto) { if (terminando) o.voltar(); terminando = false; respirou = false; espera = 0f; detector.recomecar(); fim.comecou(tempo(), c.texto) } else comecarVez(c.texto) // a mesma vez, depois de uma pausa
-        abrirMic(true)
-    }
-    private fun abrirMic(sinal: Boolean) {
         if (mic != null || abrindo?.isActive == true) return
         abrindo = escopo.launch {
-            if (sinal) { aparelho.sinal(Sinal.SUA_VEZ); delay(200) } // o sinal não pode ser ouvido
-            val n = ++vez; val m = aparelho.microfone(true)
+            // o som dela ainda sai da caixa por um instante depois de a frase acabar, e o sinal também não pode ser ouvido
+            if (!quieto) { delay(150); aparelho.sinal(Sinal.SUA_VEZ); delay(200) }
+            val n = ++vez; val m = aparelho.microfone()
             m.abrir({ b, q -> val x = b.copyOf(q); escopo.launch { if (n == vez) chegou(x) } }, { escopo.launch { if (n == vez) pausar("Outro app pegou o microfone.") } })?.let { falhar(it); return@launch }
             mic = m; aparelho.marcar("ouvindo")
         }
     }
-    private fun comecarVez(ja: String) {
-        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; rascunhos = 0; largado = ""; veioDeCima = false; mandouParar = false; vozNoRascunho = 0
-        ignorando = false; detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
+    private fun comecarVez(ja: String, continua: Boolean = false) {
+        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f
+        ignorando = false; continuando = continua; if (!continua) detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
     }
-    private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f }; nadaDele() }
+    private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f } }
 
     private fun chegou(b: ByteArray) {
-        if (tempo() < surdaAte) return // ele tocou em Mandar no meio da fala
-        if (agora == Fase.PENSANDO && fechou) return voltouAFalar(b)
-        if (agora != Fase.OUVINDO) return porCima(b)
-        val t = tempo(); detector.pisoDoEco = eco.piso(t); eco.ouviu(emptyList(), false, false, t) // o rabo do som dela ainda anda pela sala
+        if (agora == Fase.PENSANDO) return continuou(b)
         val util = detector.ouvir(b); if (ignorando) { if (!detector.falando && (!detector.falou || detector.mudoHa > 500)) comecarVez(""); return }
         if (util.isEmpty()) return
         if (terminando || fechou) { if (!detector.falando) return; ouvido?.voltar(); terminando = false; pronto = false } // respirou e continuou
         if (detector.falando) respirou = false
         if (som.size() < MAX_SOM) som.write(util)
         val o = ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it; aparelho.marcar("começou a falar, ouve o ${usando.id}") }
-        o.ouvir(util); andar(t)
+        o.ouvir(util)
     }
-
-    /* ---------- ele fala por cima ---------- */
-    /** Som com ela pensando ou falando. Um quarto de segundo de voz abre a dúvida: a voz dela abaixa, e um ouvido à parte procura palavra. */
-    private fun porCima(b: ByteArray) {
-        val t = tempo(); val soa = agora == Fase.FALANDO && fala.isNotEmpty() && tocaDesde > 0; detector.pisoDoEco = eco.piso(t); detector.comSilencio = usando == QuemOuve.CELULAR
-        val util = detector.ouvir(b); eco.ouviu(detector.quadrosDb, soa, cima != null || detector.falando, t); val x = cima
-        if (x == null) {
-            if (util.isNotEmpty() && resto.size() < 4 * 32_000) resto.write(util)
-            if (detector.comVoz < DUVIDA) { if (!detector.falando && detector.mudoHa > 400) { detector.recomecar(); resto.reset() }; return }
-            lateinit var o: Ouvido; val mudou = { if (cima?.ouvido === o) decidir() else if (ouvido === o) escrever() }
-            val falhou = { m: String -> if (cima?.ouvido === o) nadaDele() else if (ouvido === o) { if (local) celularNaoOuviu(m) else { terminando = false; falhar(m) } } }
-            o = if (usando == QuemOuve.CELULAR) aparelho.ouvido(mudou, falhou) else OuvidoDoNotebook(cs, true, mudou, falhou)
-            aparelho.marcar("dúvida"); if (agora == Fase.FALANDO) boca.volume(BAIXO)
-            cima = PorCima(o).also { it.som.write(resto.toByteArray()); it.volumes += detector.quadrosDb }; val y = resto.toByteArray(); resto.reset(); o.ouvir(y)
-        } else { x.volumes += detector.quadrosDb; if (util.isNotEmpty()) { x.som.write(util); if (detector.falando) x.respirou = false; x.ouvido.ouvir(util) }; decidir() }
-    }
-    private fun ate() = ouvidoAte(ditas, fala, if (tocaDesde == 0L) 0 else tempo() - tocaDesde, dura)
-    private fun dela() = (ditas.takeLast(4) + fala).joinToString(" ")
-    private fun decidir() {
-        val x = cima ?: return; val o = x.ouvido
-        if (!x.respirou && detector.mudoHa >= 160) { x.respirou = true; o.respirou() }
-        val continua = !disse && perguntou.isNotBlank()
-        when (julgar(o.dito, o.ordem, o.emDia, detector.mudoHa, dela(), agora == Fase.PENSANDO, usando == QuemOuve.CELULAR)) {
-            Juizo.ESPERA -> Unit
-            Juizo.NADA -> { aparelho.marcar("não era fala"); if (o.dito.isNotBlank() && ehEco(o.dito, dela())) eco.eraEco(x.volumes); nadaDele(); detector.recomecar() }
-            // cala já, e continua ouvindo: depois de "chega" pode vir um pedido. Se não vier, a ordem não vira pergunta
-            Juizo.PARE -> { aparelho.marcar("mandou parar"); if (agora == Fase.FALANDO) ouviu = ate(); interromper(c.execucao); agora = Fase.OUVINDO; tomar(x, ""); mandouParar = true }
-            Juizo.FALA -> if (!c.enviando) { // a caminho: decide quando souber se chegou
-                aparelho.marcar(if (continua) "continuou a frase" else "falou por cima"); val r = c.execucao
-                if (continua && r != null) desfazer(x, r)
-                else { val ate = if (agora == Fase.FALANDO) ate() else ""; interromper(r); if (ate.isNotEmpty()) ouviu = ate; agora = Fase.OUVINDO; tomar(x, "") }
-            }
-        }
-    }
-    /** Não era ele: a voz dela volta ao volume, e o que se ouviu é esquecido. */
-    private fun nadaDele() { resto.reset(); val x = cima ?: return; cima = null; x.ouvido.soltar(); boca.volume(1f) }
-    /** O que ele disse por cima vira a vez dele, sem perder som. ja = o começo da frase. */
-    private fun tomar(x: PorCima, ja: String) {
-        cima = null; resto.reset(); ouvido?.soltar(); ouvido = x.ouvido; base = ja; som = ByteArrayOutputStream().also { it.write(x.som.toByteArray()) }; terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; rascunhos = 0; largado = ""; ignorando = false; veioDeCima = true; mandouParar = false; vozNoRascunho = 0
-        local = usando == QuemOuve.CELULAR; fechou = false; fala = ""; ouveDesde = tempo(); fim.comecou(tempo(), ja); escrever()
-    }
-    /** Cala, e a resposta segue por escrito. Se ela só escrevia, sem mexer em nada, para também de gerar: a conversa fica livre para o que ele diz agora. */
-    private fun interromper(r: Execucao?) {
-        boca.calar(); naBoca.clear(); porFalar.clear(); erroDaResposta = ""; if (r == null) return
-        leituras.getOrPut(r.id) { Leitura() }.muda = true; if (r.blocos.none { it is BlocoConversa.Etapa || it is BlocoConversa.Aprovar }) cs.parar(c)
-    }
-    /** Ele continuou a frase que já tinha ido, e ela ainda não abriu a boca. Se ela não fez nada, a troca some e vai tudo junto; se já fez, o que ele diz agora vai como orientação. */
-    private fun desfazer(x: PorCima, r: Execucao) {
-        val antes = perguntou; perguntou = ""; leituras.getOrPut(r.id) { Leitura() }.muda = true; boca.calar(); naBoca.clear(); porFalar.clear(); agora = Fase.OUVINDO; tomar(x, antes); c.enviando = true
-        cs.desfazer(c, r) { ok -> c.enviando = false; if (!ok && base.startsWith(antes)) { base = base.removePrefix(antes).trimStart(); if (saiu) c.escrever(c.texto.removePrefix(antes).trimStart()) else escrever() }; aparelho.marcar(if (ok) "a resposta à metade sumiu" else "ela já tinha agido") }
-    }
-    /** Ele tinha terminado, e o texto ainda está vindo: voltou a falar, é a mesma fala. */
-    private fun voltouAFalar(b: ByteArray) {
-        val util = detector.ouvir(b); resto.write(util); if (detector.comVoz < 300) { if (!detector.falando && detector.mudoHa > 400) { detector.recomecar(); resto.reset() }; return }
-        if (c.enviando || semRede) return
-        aparelho.marcar("continuou a falar"); agora = Fase.OUVINDO; ouveDesde = tempo(); ouvido?.voltar(); terminando = false; respirou = false; fim.comecou(tempo(), c.texto); fechou = false
-        val y = resto.toByteArray(); resto.reset(); som.write(y); (ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it }).ouvir(y)
-    }
-
-    /* ---------- o rascunho ---------- */
-    private fun vale(t: String) = rasc?.let { rascunhoVale(it.texto, t, detector.comVoz - vozNoRascunho) } == true
-    private fun mesmas(a: String, b: String) = palavrasDaFala(a) == palavrasDaFala(b)
-    /** Pausa curta, e a frase parece inteira: segue para a Rami já. Se ele continuar, some sem deixar rastro. */
-    private fun adiantarRascunho() {
-        val fechada = agora == Fase.PENSANDO && fechou // a vez já acabou, e só falta o texto certo: o de agora quase sempre é ele
-        val t = c.texto; if (rasc != null || rascunhos >= MAX_RASCUNHOS || !fechada && (detector.falando || detector.mudoHa < PAUSA || !pareceInteira(t)) || t.none { it.isLetterOrDigit() } || ouvido?.emDia != true || !cs.una || c.id.isEmpty() || c.execucao != null || c.fila.isNotEmpty() || c.enviando || c.anexos.isNotEmpty() || mesmas(t, largado)) return
-        if (veioDeCima && ehEco(t, dela()) || mandouParar && !sobrouPedido(t, usando == QuemOuve.CELULAR)) return
-        rascunhos++; aparelho.marcar("rascunho, ${detector.mudoHa} ms depois da última palavra"); vozNoRascunho = detector.comVoz; rasc = cs.rascunhar(c, t, ouviu, apontar())
-    }
-    private fun largarRascunho() { val r = rasc ?: return; rasc = null; largado = r.texto; cs.largar(r); boca.adiantar(""); aparelho.marcar("rascunho largado") }
-    private fun apontar() = junto?.invoke().let { n -> val a = apontado; (if (a == null) n else if (n == null) a else kotlinx.serialization.json.JsonObject(a + n)).also { apontado = it } }
-    /** A resposta ao rascunho vem vindo: a primeira frase já pode virar som. */
-    internal fun adiantou(x: ConversaAberta, run: Execucao) {
-        if (x !== c || saiu || rasc?.run !== run) return
-        val l = leituras.getOrPut(run.id) { Leitura() }; val novas = l.frases.chegou(textoDe(run), cedo = l.guardadas.isEmpty()); if (novas.isEmpty()) return
-        if (l.guardadas.isEmpty()) { aparelho.marcar("primeira frase do rascunho"); boca.adiantar(novas.first()) }; l.guardadas += novas
-    }
-
     private fun novoOuvido(noCelular: Boolean): Ouvido {
         local = noCelular; lateinit var o: Ouvido; val mudou = { if (ouvido === o) escrever() }
-        o = if (noCelular) aparelho.ouvido(mudou) { m -> if (ouvido === o) celularNaoOuviu(m) } else OuvidoDoNotebook(cs, false, mudou) { m -> if (ouvido === o) { terminando = false; falhar(m) } } // o som continua na fila: continuar() tenta de novo
+        o = if (noCelular) aparelho.ouvido(mudou) { m -> if (ouvido === o) celularNaoOuviu(m) } else OuvidoDoNotebook(cs, mudou) { m -> if (ouvido === o) { terminando = false; falhar(m) } } // o som continua na fila: continuar() tenta de novo
         return o
     }
-    private fun escrever() { val t = base + emendar(base, ouvido?.dito.orEmpty()); if (rasc != null && !vale(t)) largarRascunho(); fim.disse(t, tempo()); if (t != c.texto) { if (c.texto.isBlank()) aparelho.marcar("primeiras palavras"); c.escrever(t) }; if (agora == Fase.OUVINDO && respirou || agora == Fase.PENSANDO && fechou && terminando) adiantarRascunho() }
+    private fun escrever() { val t = base + emendar(base, ouvido?.dito.orEmpty()); fim.disse(t, tempo()); if (t != c.texto) { if (c.texto.isBlank()) aparelho.marcar("primeiras palavras"); c.escrever(t) } }
 
     /** O celular falhou no meio, ou não entendeu nada: o mesmo som vai para o notebook, e nada do que ele disse se perde. */
     private fun celularNaoOuviu(m: String) {
@@ -341,77 +239,77 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         terminando = true; o.terminar { if (ouvido === o) { escrever(); pronto = true; aparelho.marcar("texto pronto"); if (fechou && agora == Fase.PENSANDO) mandar() } }
     }
     /** Ele terminou, ou tocou em Mandar. */
-    fun mandarJa() { if (agora == Fase.OUVINDO && !mandando && (disseAlgo || detector.falou)) { mandando = true; escopo.launch { delay(if (detector.falando) 350 else 0); mandando = false; if (agora == Fase.OUVINDO) { if (detector.falando) surdaAte = tempo() + 1200; fecharVez() } } } } // a última sílaba ainda está no caminho
-    private var surdaAte = 0L
+    fun mandarJa() { if (agora == Fase.OUVINDO && !mandando && (disseAlgo || detector.falou)) { mandando = true; escopo.launch { delay(if (detector.falando) 350 else 0); mandando = false; if (agora == Fase.OUVINDO) fecharVez() } } } // a última sílaba ainda está no caminho
     private fun fecharVez() {
         aparelho.marcar("fim da vez, ${detector.mudoHa} ms depois da última palavra")
-        val certo = vale(c.texto); falouPor = detector.comVoz; volume = List(Gravador.BARRAS) { 0f }; detector.recomecar(); vozNoRascunho = 0; resto.reset()
-        fechou = true; pensar(); if (certo) return mandar() // o rascunho já tem tudo o que ele disse: não há texto melhor para esperar
-        adiantarFim(); if (pronto) mandar()
+        falouPor = detector.comVoz
+        // calou: escuto mais um pouco. Tocou em Mandar no meio da fala, ou é barulho: fecho já
+        if (detector.falando) fecharMic() else { volume = List(Gravador.BARRAS) { 0f }; detector.recomecar(); resto.reset(); pular = 300 * 32; depois = 0 }
+        aparelho.sinal(Sinal.MANDEI); fechou = true; pensar(); adiantarFim(); if (pronto) mandar()
+    }
+    /** Som que chega com ela pensando. Meio segundo de voz: ele não tinha terminado, e o que vem é da mesma conversa. */
+    private fun continuou(b: ByteArray) {
+        if (pular > 0) { pular -= b.size; return } // o próprio sinal de enviado
+        depois += b.size; resto.write(detector.ouvir(b))
+        if (detector.comVoz < 500) { if (depois > CONTINUA && !detector.falando) fecharMic(); return }
+        if (c.enviando || semRede) return // decide quando souber se a primeira parte chegou
+        aparelho.marcar("continuou a falar"); agora = Fase.OUVINDO; ouveDesde = tempo()
+        if (fechou && ouvido != null && !pronto) { ouvido?.voltar(); terminando = false; respirou = false; fim.comecou(tempo(), c.texto) } else comecarVez(c.texto, true) // ainda não tinha ido: é a mesma fala
+        fechou = false; val x = resto.toByteArray(); resto.reset(); som.write(x); (ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it }).ouvir(x)
     }
     /** Esquece o que ele disse agora e continua ouvindo. */
-    fun cancelar() { if (agora == Fase.OUVINDO || agora == Fase.PAUSADA || agora == Fase.ERRO) { val fala = agora == Fase.OUVINDO && detector.falando; largarRascunho(); c.escrever(""); fechou = false; comecarVez(""); ignorando = fala } } // o resto da frase que ele apagou também não conta
+    fun cancelar() { if (agora == Fase.OUVINDO || agora == Fase.PAUSADA || agora == Fase.ERRO) { val fala = agora == Fase.OUVINDO && detector.falando; c.escrever(""); fechou = false; comecarVez(""); ignorando = fala } } // o resto da frase que ele apagou também não conta
 
     private fun mandar() {
         if (c.enviando) return
-        if (c.texto.none { it.isLetterOrDigit() } || veioDeCima && ehEco(c.texto, dela()) || mandouParar && !sobrouPedido(c.texto, usando == QuemOuve.CELULAR)) {
+        if (c.saindo != null) { semRede = true; return } // a fala de antes ainda não chegou: esta vai logo depois dela
+        if (c.texto.none { it.isLetterOrDigit() }) {
             // houve voz e o celular não achou palavra: o notebook ouve o mesmo som antes de eu desistir
-            if (c.texto.isBlank() && local && !segunda && falouPor > 700) { segunda = true; celularNaoOuviu(""); return }
-            // era só uma tosse, ou a voz dela mesma: a resposta segue
-            largarRascunho(); c.escrever(""); val r = c.execucao; if (porFalar.isNotEmpty()) falarProxima() else if (r != null && leituras[r.id]?.muda != true) { ouvido?.soltar(); ouvido = null; fechou = false; pensar() } else ouvir(); return
+            if (local && !segunda && falouPor > 700) { segunda = true; celularNaoOuviu(""); return }
+            // era só uma tosse: a resposta segue
+            c.escrever(""); if (porFalar.isNotEmpty()) falarProxima() else if (continuando && c.execucao != null) { fecharMic(); fechou = false; pensar() } else ouvir(quieto = true); return
         }
+        if (continuando) { porFalar.clear(); c.execucao?.let { leituras.getOrPut(it.id) { Leitura() }.muda = true } } // a resposta à metade da frase fica só por escrito
         if (segunda) { if (++falhas >= 2 && celularFalhou.isEmpty()) celularFalhou = "O celular não entendeu duas vezes." } else if (local) falhas = 0
-        ouvido?.soltar(); ouvido = null; fechou = true; val r = rasc
-        if (r == null || !vale(c.texto)) { largarRascunho(); enviar(); return }
-        rasc = null; val texto = c.texto; c.escrever(""); aparelho.marcar("firmado")
-        cs.firmar(c, r, demora = { semRede = true }) { ok -> semRede = false; if (ok) { if (!saiu) enviou(c, texto, null) } else { c.escrever(juntar(texto, c.texto)); if (!saiu && agora == Fase.PENSANDO) enviar() } }
+        ouvido?.soltar(); ouvido = null; fechou = true; enviar()
     }
     private fun enviar() {
-        val texto = c.texto; aparelho.marcar("enviado")
-        cs.enviar(c, voz = true, mesa = apontar(), ouviu = ouviu, aoCriar = { aoCriar(it) }, depois = { nova, erro -> if (!saiu) enviou(nova, texto, erro) })
+        val texto = c.texto; avisos = 0; aparelho.marcar("enviado")
+        cs.enviar(c, voz = true, mesa = junto?.invoke(), aoCriar = { aoCriar(it) }, depois = { nova, erro -> if (!saiu) enviou(nova, texto, erro) })
     }
     private fun enviou(nova: ConversaAberta, texto: String, erro: Exception?) {
         if (erro == null) {
-            fechou = false; semRede = false; pensaDesde = tempo(); perguntou = texto; disse = false; ouviu = ""; apontado = null; ditas.clear(); avisos = 0; sinalSeguido = deuSinal; deuSinal = false
+            semRede = false; pensaDesde = tempo()
+            if (fechou && c.texto.isNotBlank() && agora == Fase.PENSANDO) return mandar() // ele disse outra coisa enquanto a de antes não ia
+            if (agora != Fase.OUVINDO) fechou = false
             // foi como orientação para a resposta que ele tinha calado: o que vier agora já é para ele
             if (nova.fila.isEmpty()) nova.execucao?.let { r -> leituras[r.id]?.let { l -> if (l.muda) { l.muda = false; l.frases.pular(textoDe(r)) } } }
-            if (agora == Fase.PENSANDO && porFalar.isNotEmpty()) falarProxima()
             return
         }
+        val x = nova.saindo // guardada no aparelho: ela segue tentando sozinha, e saiu() conta o fim
+        if (x != null) { nova.recado = null; if (agora == Fase.OUVINDO) return; if (x.parada) falhar(x.motivo.ifEmpty { "Não consegui enviar o que você disse." }) else semRede = true; return }
         if (agora == Fase.OUVINDO) { base = if (base.isBlank()) texto else "$texto $base"; escrever(); nova.recado = null; return } // ele já voltou a falar: vai tudo junto na próxima
         if (nova.texto.isBlank()) nova.escrever(texto)
-        nova.recado = null; if (erro is SemRede) { semRede = true; insistir() } else falhar(erro.message ?: "Não consegui enviar o que você disse.")
+        nova.recado = null; falhar(erro.message ?: "Não consegui enviar o que você disse.")
     }
-    /** O envio pode ter chegado sem a resposta voltar: conferir() descobre, e só manda de novo o que não chegou. */
-    private fun insistir() {
-        tentando?.cancel()
-        tentando = escopo.launch {
-            while (semRede) {
-                delay(2500); if (agora != Fase.PENSANDO) return@launch
-                if (c.incerto != null) cs.conferir(c)
-                if (c.incerto != null) continue // ainda sem resposta do servidor
-                if (c.texto.isBlank()) { semRede = false; fechou = false; c.recado = null; pensaDesde = tempo() } else { enviar(); return@launch }
-            }
-        }
-    }
+    /** A mensagem que tinha ficado no aparelho chegou, voltou para a caixa ou parou de tentar. */
+    internal fun saiu(de: ConversaAberta, para: ConversaAberta, x: Envio, erro: Exception?) { if (saiu || c !== de && c !== para) return; if (para !== c) { passarPara(para); aoCriar(para.id) }; enviou(para, x.texto, erro) }
 
     /* ---------- a vez dela ---------- */
     private fun pensar() { agora = Fase.PENSANDO; fala = ""; espera = 0f; pensaDesde = tempo() }
     private fun textoDe(run: Execucao) = textoDosBlocos(run.blocos) + if (run.blocos.lastOrNull() is BlocoConversa.Texto) "" else "\n" // usou uma ferramenta: o que ela disse antes está inteiro
 
-    /** O que ainda não foi dito: o que o rascunho adiantou, e o que chegou agora. No começo da resposta serve até a primeira oração. */
-    private fun novasDe(l: Leitura, texto: String, fim: Boolean = false): List<String> { val antes = l.guardadas.toList(); l.guardadas.clear(); return antes + l.frases.chegou(texto, fim, cedo = antes.isEmpty() && !disse && porFalar.isEmpty() && naBoca.isEmpty()) }
     /** Conversas avisa a cada pedaço da resposta, venha de onde vier: desta fala, da fila ou da notícia de um agente. */
     internal fun mudou(x: ConversaAberta, run: Execucao) {
         if (x !== c || saiu) return
         val l = leituras.getOrPut(run.id) { Leitura() }
-        val novas = novasDe(l, textoDe(run)); if (novas.isNotEmpty() && !l.muda) { avisos = maxOf(avisos, 1); dizer(novas) }
+        val novas = l.frases.chegou(textoDe(run)); if (novas.isNotEmpty() && !l.muda) { avisos = maxOf(avisos, 1); dizer(novas) }
         if (!run.yolo) for (b in run.blocos) if (b is BlocoConversa.Aprovar && b.estado == BlocoConversa.PENDENTE && l.pedidos.add(b.id)) dizer(listOf("Preciso do seu OK. O pedido está na tela."))
     }
     /** texto = a resposta inteira; null = foi interrompida, e o pedaço que faltava não vem. */
     internal fun acabou(x: ConversaAberta, run: Execucao, texto: String?, erro: String) {
         if (x !== c || saiu) return
-        val l = leituras.getOrPut(run.id) { Leitura() }; val novas = texto?.let { novasDe(l, it, true) }.orEmpty(); aparelho.marcar("resposta inteira")
+        val l = leituras.getOrPut(run.id) { Leitura() }; val novas = texto?.let { l.frases.chegou(it, true) }.orEmpty(); aparelho.marcar("resposta inteira")
         if (erro.isNotEmpty()) erroDaResposta = erro
         if (!l.muda) dizer(novas + if (erro.isEmpty()) emptyList() else listOf("A resposta falhou."))
         if (leituras.size > 20) leituras.keys.retainAll(setOf(run.id))
@@ -419,22 +317,19 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     private fun dizer(l: List<String>) {
         if (l.isEmpty()) return
-        porFalar += l; disse = true
+        porFalar += l
         when (agora) { Fase.FALANDO -> falarProxima(); Fase.PENSANDO -> if (!fechou) falarProxima(); Fase.OUVINDO -> tomarPalavra(); else -> Unit }
     }
     /** Ela tem o que dizer com o microfone aberto (um agente terminou): espera ele estar calado e não corta quem pediu a palavra. */
-    private fun tomarPalavra() { if (porFalar.isNotEmpty() && agora == Fase.OUVINDO && !detector.falou && !disseAlgo && tempo() > palavraAte) falarProxima() }
+    private fun tomarPalavra() { if (porFalar.isNotEmpty() && agora == Fase.OUVINDO && !detector.falou && !disseAlgo && tempo() > palavraAte) { fecharMic(); falarProxima() } }
     private fun falarProxima() {
         if (saiu) return
         if (porFalar.isEmpty() && naBoca.isEmpty()) return semMaisNada()
-        if (agora != Fase.FALANDO) {
-            if (cima != null) return // ele fez um som bem agora: primeiro saber se era fala (passo tenta de novo)
-            aquecer(); agora = Fase.FALANDO; espera = 0f; tocaDesde = 0; prazo = tempo() + 12_000; volume = List(Gravador.BARRAS) { 0f }; boca.volume(1f)
-        }
+        if (agora != Fase.FALANDO) { fecharMic(); aquecer(); agora = Fase.FALANDO; espera = 0f; prazo = tempo() + 12_000 }
         // as frases prontas vão todas: a voz do aparelho emenda uma na outra sem buraco
         while (porFalar.isNotEmpty()) { val f = Frase(++nFrase, porFalar.removeFirst()); naBoca += f; if (fala.isEmpty()) { fala = f.texto; aparelho.marcar("primeira frase") }; boca.falar(f.n, f.texto) }
     }
-    private fun acabouFrase(n: Int) { naBoca.filter { it.n <= n }.forEach { ditas += it.texto }; if (naBoca.removeAll { it.n <= n } && agora == Fase.FALANDO && naBoca.isEmpty()) falarProxima() }
+    private fun acabouFrase(n: Int) { if (naBoca.removeAll { it.n <= n } && agora == Fase.FALANDO && naBoca.isEmpty()) falarProxima() }
     /** Disse tudo o que havia: continua esperando se a resposta ainda vem; senão, é a vez dele. */
     private fun semMaisNada() {
         fala = ""; if (erroDaResposta.isNotEmpty()) { val e = erroDaResposta; erroDaResposta = ""; falhouResposta = true; return falhar(e) }
@@ -444,23 +339,17 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     /** O toque na tela: cala a Rami, ou pede a palavra enquanto ela pensa. A resposta continua chegando por escrito. */
     fun calar() {
         if (agora != Fase.FALANDO && agora != Fase.PENSANDO || fechou && semRede) return
-        if (agora == Fase.FALANDO) { ouviu = ate(); boca.calar(); naBoca.clear(); porFalar.clear(); erroDaResposta = ""; c.execucao?.let { leituras[it.id]?.muda = true } }
+        if (agora == Fase.FALANDO) { boca.calar(); naBoca.clear(); porFalar.clear(); erroDaResposta = ""; c.execucao?.let { leituras[it.id]?.muda = true } }
         aparelho.marcar("calou"); palavraAte = tempo() + 8000; ouvir()
     }
     /** Depois de uma resposta que falhou: manda a mesma pergunta de novo. */
     fun repetir() {
         val t = c.turnos.lastOrNull { it.dono }?.texto ?: return continuar()
         aparelho.entrar { m -> escopo.launch { pausar(m) } }?.let { falhar(it); return }
-        falhouResposta = false; motivo = ""; pensar(); cs.enviar(c, repetir = t, voz = true, depois = { _, e -> if (e != null && !saiu) { falhouResposta = true; falhar(e.message ?: "Não consegui mandar de novo.") } })
+        falhouResposta = false; motivo = ""; pensar(); cs.enviar(c, repetir = t, voz = true, depois = { d, e -> if (e != null && !saiu && d.saindo?.parada == false) semRede = true else if (e != null && !saiu) { falhouResposta = true; falhar(e.message ?: "Não consegui mandar de novo.") } })
     }
 
     /* ---------- o relógio ---------- */
-    /** A pausa dele, medida a cada pedaço de som: manda o rascunho, pede o texto certo e fecha a vez. */
-    private fun andar(t: Long) {
-        val e = fim.espera(detector, t); espera = e; if (e <= 0) return
-        if (!respirou) { respirou = true; ouvido?.respirou() }
-        adiantarRascunho(); if (e >= .6f && rasc == null) adiantarFim(); if (e >= 1f) fecharVez()
-    }
     private fun passo() {
         val t = tempo()
         when (agora) {
@@ -468,23 +357,25 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
                 volume = volume.drop(1) + if (mic == null) 0f else detector.volume
                 if (mic == null || ignorando) return
                 if (fim.soBarulho(detector, t) && ouvido?.semRede != true) { detector.eraRuido(); comecarVez(c.texto); return }
-                andar(t); if (agora == Fase.OUVINDO) { tomarPalavra(); if (!detector.falou && !disseAlgo && t - ouveDesde > OCIOSA) pausar("Fiquei dez minutos sem ouvir nada.") }
+                val e = fim.espera(detector, t); espera = e
+                if (e > 0 && !respirou) { respirou = true; ouvido?.respirou() }
+                if (e >= .6f) adiantarFim()
+                if (e >= 1f) fecharVez() else { tomarPalavra(); if (!detector.falou && !disseAlgo && t - ouveDesde > OCIOSA) pausar("Fiquei dez minutos sem ouvir nada.") }
             }
             Fase.PENSANDO -> {
-                if (cima != null) decidir(); if (fechou && pronto && disseAlgo && !semRede && !c.enviando) mandar() // a troca de antes ainda estava sendo desfeita
-                if (agora != Fase.PENSANDO || fechou || cima != null) return // o texto dele ainda está vindo, ou espera a rede
+                if (fechou) return // o texto dele ainda está vindo, ou espera a rede
                 if (porFalar.isNotEmpty()) return falarProxima()
                 val r = c.execucao
                 if (r == null && c.fila.isEmpty() && !c.enviando) { if (t - pensaDesde > 4000) semMaisNada(); return }
-                if (r != null && !r.esperando && !r.reconectando && t - pensaDesde > esperaDoSinal(avisos, sinalSeguido)) { deuSinal = true; porFalar += sinalDeEspera(r.blocos, avisos++, sinais++); falarProxima() }
+                if (r != null && !r.esperando && !r.reconectando && t - pensaDesde > esperaDoAviso(avisos)) { porFalar += fraseDeEspera(r.blocos, avisos++); falarProxima() }
             }
             // a voz do aparelho travou: ligo de novo e repito a frase; travou outra vez, a resposta fica por escrito e ele fica sabendo
-            Fase.FALANDO -> if (cima != null) decidir() else if (t > prazo) { aparelho.marcar("a voz travou"); guardarFala(); if (religou) falhar("A voz do Android parou de responder. A resposta está escrita na conversa.") else { religou = true; boca.fechar(); ligarVoz(); falarProxima() } }
+            Fase.FALANDO -> if (t > prazo) { aparelho.marcar("a voz travou"); guardarFala(); if (religou) falhar("A voz do Android parou de responder. A resposta está escrita na conversa.") else { religou = true; boca.fechar(); ligarVoz(); falarProxima() } }
             else -> Unit
         }
         for (a in c.agentesPedindo()) if (pedidosDosAgentes.add(a.id + a["pedidos"])) dizer(listOf("Um agente precisa do seu OK. O pedido está na tela."))
     }
-    private companion object { const val PASSO = 90L; /** silêncio que já vale um rascunho, em ms */ const val PAUSA = 180L; /** rascunhos por fala: cada um custa uma chamada */ const val MAX_RASCUNHOS = 3; /** voz por cima da dela que abre a dúvida, em ms */ const val DUVIDA = 220; /** a voz dela durante a dúvida */ const val BAIXO = .3f; const val OCIOSA = 10 * 60_000L; const val MAX_SOM = 16_000 * 2 * 60 * 10 }
+    private companion object { const val PASSO = 90L; const val CONTINUA = 8000 * 32; const val OCIOSA = 10 * 60_000L; const val MAX_SOM = 16_000 * 2 * 60 * 10 }
 }
 /** Dois rascunhos num só, sem perder nenhum. */
 internal fun juntar(a: String, b: String) = if (a.isBlank()) b else if (b.isBlank()) a else a.trimEnd() + "\n\n" + b

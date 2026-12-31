@@ -82,7 +82,7 @@ def tela(quieta=150, prazo=1200):
             out = []
             for n in ET.fromstring(s[i:f + 12]).iter('node'):
                 t = n.get('text') or ''; d = n.get('content-desc') or ''; x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', n.get('bounds')))
-                if (t or d or n.get('class', '').endswith('EditText')) and x2 > x1 and y2 > y1: out.append(dict(t=t, d=d, b=(x1, y1, x2, y2), marcado=n.get('checked') == 'true', campo=n.get('class', '').endswith('EditText'), toque=n.get('clickable') == 'true'))
+                if (t or d or n.get('class', '').endswith('EditText')) and x2 > x1 and y2 > y1: out.append(dict(t=t, d=d, s=n.get('state') or '', b=(x1, y1, x2, y2), marcado=n.get('checked') == 'true', campo=n.get('class', '').endswith('EditText'), toque=n.get('clickable') == 'true'))
             return out
         time.sleep(.3)
     sys.exit('não consegui ler a tela')

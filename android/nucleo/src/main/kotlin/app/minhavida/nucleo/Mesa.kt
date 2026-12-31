@@ -240,6 +240,10 @@ fun falaCurta(inteira: String, max: Int = 220): String {
     return if (fim > 40) t.take(fim) else t.take(max).substringBeforeLast(' ') + "…"
 }
 
+private val ESTRUTURA = Regex("^\\s*(?:\\||```|~~~|#{1,6}\\s|[-*+]\\s|\\d+[.)]\\s|>\\s)", RegexOption.MULTILINE)
+/** A resposta cabe inteira na letra grande: curta, e sem tabela, lista, título nem código. Senão ela se lê em letra de leitura, com rolagem. */
+fun cabeNaFala(inteira: String, max: Int): Boolean { val t = semMarcadores(inteira); return compacta(t).length <= max && !ESTRUTURA.containsMatchIn(t) && t.trim().count { it == '\n' } <= 2 }
+
 enum class Mando { DESFAZ, GUARDA, LIMPA, FIXA, SOLTA, MAIOR, MENOR, ESPERA, JUNTA, SEPARA, PARA, TRAZ }
 class Ordem(val o: Mando, val id: String = "")
 private val ISSO = "(?: isso| isto| ess[ae]s?| est[ae]s?| (?:as|os) (?:duas|dois|tres|pecas?))?(?: aqui)?(?: na mesa| da mesa)?"
