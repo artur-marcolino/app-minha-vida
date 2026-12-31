@@ -32,6 +32,7 @@ class ImagensNotas(private val rede: RedeImagens, private val arquivos: Arquivos
     private var fila: List<String> = runCatching { armazem.ler(FILA)?.let { lerJson(it).obj() }?.get("ids").lista().orEmpty().map { (it as JsonPrimitive).content } }.getOrDefault(emptyList())
     /** Ainda não subiram: só este aparelho tem. */
     val esperando: Set<String> get() = fila.toSet()
+    val acabou get() = fila.isEmpty()
     @Synchronized private fun guarda(f: (List<String>) -> List<String>) { fila = f(fila); armazem.gravar(FILA, objeto("ids" to JsonArray(fila.map(::JsonPrimitive))).toString()) }
 
     /** Guarda a foto e põe na fila. Depois ponha imagem.linha() no texto da nota e chame enviar(). */

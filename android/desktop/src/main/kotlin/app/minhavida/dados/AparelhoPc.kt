@@ -36,7 +36,7 @@ fun aoVoltarARede(ctx: Context, f: () -> Unit) {
     CoroutineScope(Dispatchers.IO).launch { var antes = ligada(); while (true) { delay(10_000); val a = ligada(); if (a && !antes) withContext(Dispatchers.Main) { f() }; antes = a } }
 }
 /** No computador, fechar a janela já espera o envio (Principal.kt); minimizada, o programa segue ligado e envia sozinho. */
-fun enviarDepois(app: App) {}
+fun enviarDepois(app: App, seFaltar: Boolean = false) {}
 /** Login do Google no navegador; a volta chega por um endereço que só existe nesta máquina, por 5 minutos (RFC 8252). */
 private var espera: HttpServer? = null
 fun abrirLogin(c: Context, mv: Mv): Boolean {

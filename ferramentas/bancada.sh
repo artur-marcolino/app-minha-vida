@@ -10,9 +10,7 @@
 #                                                se a última volta falhou longe do começo, vai primeiro só ao pedaço que falhou. No fim, a volta inteira, uma vez. O mudanca aproveita essa volta se nenhum arquivo mudar depois
 #   ferramentas/bancada.sh mudanca [base]        toda mudança, desde a base (padrão: onde este ramo saiu de nativo): o rapido e a prova da própria função. Tocou em aprovação, login, dados
 #                                                ou atualização? Ele vê sozinho e soma os roteiros gerais dessa área (roteiros/escolher.py). Passou, pode publicar
-#   ferramentas/bancada.sh completo [--do-zero]  tudo, neste notebook: é a noite inteira, uma por semana (ferramentas/madrugada.sh). Com alguém esperando, não rode
-#                          completo --nuvem <pasta>     a noite comum: na nuvem, o que funciona lá, com o app encolhido; aqui, a lista de NUVEM.md, a volta ao app de sempre e as provas do Linux. Nuvem fora, ou máquina que não testou: aquela parte roda aqui
-#                          completo --so-nuvem <pasta>  só a parte da nuvem, para comparar com a noite inteira; nada roda aqui
+#   ferramentas/bancada.sh completo [--do-zero]  tudo: é o que roda sozinho de madrugada (ferramentas/madrugada.sh). Com alguém esperando, não rode
 #                                                estação que já passou com exatamente os mesmos arquivos (código, roteiro e peças) não roda de novo; --do-zero roda tudo
 #                                                o rapido só deixa de rodar na segunda volta da mesma noite, se passou na primeira
 # Peças dos três acima, para quem escreve roteiro:
@@ -81,7 +79,7 @@ mudanca_na_nuvem() { # lê e reescreve $l: sai com o que ainda tem de rodar aqui
 }
 APK_AQUI=android/novo/build/outputs/apk/debug/novo-debug.apk
 app_de_la() { # o app de teste que a nuvem compilou desta mesma pasta serve aos roteiros daqui, sem compilar outra vez
-  [ -s "$1/apk/debug/novo-debug.apk" ] && mkdir -p "$AQUI/$(dirname "$APK_AQUI")" && cp "$1/apk/debug/novo-debug.apk" "$AQUI/$APK_AQUI" && DE_LA=1; return 0; }
+  [ -s "$1/apk/novo-debug.apk" ] && mkdir -p "$AQUI/$(dirname "$APK_AQUI")" && cp "$1/apk/novo-debug.apk" "$AQUI/$APK_AQUI" && DE_LA=1; return 0; }
 PROVAS_DO_APP='--continue :nucleo:test :desktop:test :app:testDebugUnitTest :novo:assembleDebug :novo:testDebugUnitTest' # o rapido, sem opção nenhuma
 PROVAS_DE_NOVO='--continue :nucleo:test --rerun :desktop:test --rerun :app:testDebugUnitTest --rerun :novo:assembleDebug :novo:testDebugUnitTest --rerun'
 mostrar() { grep -E '^e: |> Task .* FAILED|^.*Test.* FAILED|AssertionFailed|AssertionError|BUILD|went wrong' | sed "s#file://$AQUI/android/##" | cut -c1-320 | head -40; }
@@ -153,7 +151,7 @@ ja_passou() { # digital, nome, desde (segundos): quando passou com estes mesmos 
 digital_de_tudo() { (cd "$AQUI" && git ls-files -co --exclude-standard -z | LC_ALL=C sort -zu | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-24); }
 provar() { # nome, comando, --, o que esta estação usa além do código
   local n="$1" d r cmd=() quando; shift; while [ "$1" != -- ]; do cmd+=("$1"); shift; done; shift; d=$(digital "$@")
-  quando=$(ja_passou "$d" "$n" "${MV_ZERO_DESDE:-0}") # a noite inteira só aproveita o que passou nela mesma
+  quando=$(ja_passou "$d" "$n" 0)
   if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== $n: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  $n (às $quando, mesmos arquivos)" >>"$PLACAR"; return 0; fi
   estacao "$n" "${cmd[@]}"; r=$?; [ $r = 0 ] && printf '%s\t%s\t%s\t%s\n' "$d" "$n" "$(date +%s)" "$(date +%H:%M)" >>"$PROVAS"; return $r
 }
@@ -200,7 +198,7 @@ liga() { # quem chama segura a trava 8
 # Ninguém usando nem esperando? O celular simulado do notebook desliga: são 4,6 GB parados
 apagar() { [ -z "${GITHUB_ACTIONS:-}${MV_DENTRO:-}" ] || return 0; ( flock -n 8 || exit 0; for f in "$FILAS"/senhas/*; do [ -e "$f" ] && kill -0 "${f##*-}" 2>/dev/null && exit 0; done; kill -0 "$(cat "$FILAS/ligar.pid" 2>/dev/null)" 2>/dev/null && exit 0
   [ -z "$(aberto)" ] || timeout 10 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 emu kill >/dev/null 2>&1 ) 8>"$FILAS/emulador"; return 0; }
-depois() { [ -n "${GITHUB_ACTIONS:-}" ] || { : >"$FILAS/usado"; setsid bash -c 'sleep 180; [ -z "$(find "$1/usado" -mmin -2.8 2>/dev/null)" ] && "$2" apagar' _ "$FILAS" "$AQUI/ferramentas/bancada.sh" </dev/null >/dev/null 2>&1 7>&- 8>&- 9>&- & }; } # três minutos sem ninguém usar. Sem as travas na mão: congelado pela fila com a do emulador, parou três agentes por 25 min (31/12/2026)
+depois() { [ -n "${GITHUB_ACTIONS:-}" ] || { : >"$FILAS/usado"; setsid bash -c 'sleep 180; [ -z "$(find "$1/usado" -mmin -2.8 2>/dev/null)" ] && "$2" apagar' _ "$FILAS" "$AQUI/ferramentas/bancada.sh" </dev/null >/dev/null 2>&1 & }; } # três minutos sem ninguém usar
 soltar_memoria() { ( flock 9; cd "$AQUI/android" && ./gradlew --stop 9>&- ) 9>"$FILAS/compilar" >/dev/null 2>&1; } # o compilador fica ligado com uns 2 GB: com o emulador junto, falta memória
 case "${1:-}" in
 rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
@@ -248,58 +246,28 @@ mudanca)
   if git diff --name-only "$base" | grep -E '^android/(app|novo|nucleo|desktop)/(src/(main|comum)|build)|^ferramentas/(prova-windows|roteiros/.*\.ps1)' >/dev/null; then RESUMO+=("ao publicar     Windows e ensaio de atualização, uma vez só para o conjunto de mudanças"); fi
   anotar mudanca TOTAL "$T0" "$(agora)" 0 $RUIM; echo; printf '%s\n' "${RESUMO[@]}"; echo "mudanca: $(veredito), $(printf %.1f "$(echo "($(agora) - $T0) / 60" | bc -l)") min"; exit $RUIM ;;
 completo)
-  cd "$AQUI" || exit 1; T0=$(agora); export MV_SO_AQUI=1 # o que é deste notebook roda nele, e não no PC
-  D=''; SO_LA=''; case "${2:-}" in --nuvem) D=$3 ;; --so-nuvem) D=$3; SO_LA=1 ;; --do-zero) DO_ZERO=1 ;; esac
+  cd "$AQUI" || exit 1; T0=$(agora); export MV_SO_AQUI=1 # a noite é a régua: tudo no notebook, para uma diferença entre as duas máquinas não durar mais que um dia
   export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/$(git rev-parse --short HEAD)}"; mkdir -p "$MV_FOTOS"; echo "fotos em $MV_FOTOS"
-  MODO=completo; [ -z "$SO_LA" ] || MODO=comparar-nuvem; PLACAR=$(mktemp); export PLACAR; NOITE=(python3 -I "$AQUI/ferramentas/noite.py"); LA=''
-  # rapido e servidor não se repetem na segunda volta da mesma noite (MV_DESDE, de madrugada.sh: quando a noite começou), se passaram na primeira com estes mesmos arquivos
-  T=$(digital_de_tudo); na_primeira() { local q; [ -z "${MV_DESDE:-}" ] || [ -n "$DO_ZERO" ] || q=$(ja_passou "$T" "$1" "$MV_DESDE"); [ -n "${q:-}" ] && { echo "== $1: já passou às $q com estes mesmos arquivos"; echo "passou      0 s  $1 (às $q, mesmos arquivos)" >>"$PLACAR"; }; }
-  passou_agora() { printf '%s\t%s\t%s\n' "$1" "$2" "$(date +%s$'\t'%H:%M)" >>"$PROVAS"; }
-  meu_rapido() { echo '== rapido'; if rapido "$@"; then echo 'passou          rapido' >>"$PLACAR"; [ "$1" != --de-novo ] || passou_agora "$T" rapido; else echo "FALHOU          rapido: $FALHOU" >>"$PLACAR"; fi; }
-  um_roteiro() { # nome, roteiro da noite: "novo_chat", "novo_chat:fila" ou "trancado@11"
-    local p='' x="$2"; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac
-    case "$x" in *@*) provar "$1" antigo "${x#*@}" "${x%@*}.py" "$p" -- "${P[@]}" "ferramentas/roteiros/${x%@*}.py"; desligar_antigo ;; *) provar "$1" roteiro "ferramentas/roteiros/$x.py" "$p" -- "${P[@]}" "ferramentas/roteiros/$x.py" ;; esac; }
-  L=$(for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case " $FORA essencial novo_voz " in *" $n "*) continue ;; esac; p=$(pedacos_da_noite "$n"); echo "$n${p:+:$p}"; done; echo trancado@11)
-  if [ -n "$D" ]; then
-    mkdir -p "$D"; rm -rf "$D/r"; : >"$D/pediu.lst"; "${NOITE[@]}" plano <<<"$L" >"$D/plano.tsv" || exit 1; pede=(); alvo=(); na_primeira rapido || { pede+=(app); echo app >>"$D/pediu.lst"; }; na_primeira servidor || { pede+=(servidor); echo servidor >>"$D/pediu.lst"; }
-    while IFS=$'\t' read -r v n r; do [ "$v" = vai ] || continue; x=${r%%:*}; d=$(digital "${P[@]}" "ferramentas/roteiros/${x%@*}.py"); q=$(ja_passou "$d" "$n, na nuvem" "${MV_ZERO_DESDE:-0}"); [ -n "$q$SO_LA" ] || q=$(ja_passou "$d" "${n%%, *}" 0); [ -n "$q$SO_LA" ] || q=$(ja_passou "$d" "$n" 0) # voltou para o notebook na primeira volta e passou, inteiro ou só esta parte: a nuvem não repete
-      if [ -n "$q" ]; then echo "passou      0 s  $n, na nuvem (às $q, mesmos arquivos)" >>"$PLACAR"; else alvo+=("$r"); echo "$r" >>"$D/pediu.lst"; fi; done <"$D/plano.tsv"
-    # corre enquanto o notebook faz a parte dele. A saída fica em $D/envio.log e o código em $D/saiu
-    rm -f "$D/saiu"; ( if [ ! -s "$D/pediu.lst" ]; then echo 0; elif "${NUVEM[@]}" pode >"$D/envio.log" 2>&1; then "${NUVEM[@]}" rodar "$D/r" "${pede[@]}" celular "${alvo[@]}" --de-novo --encolhido --inteiros "--nota=${MV_NOTA:-noite}" >>"$D/envio.log" 2>&1; echo $?; else echo 75; fi >"$D/saiu" ) & LA=$!
-    da_nuvem() { # espera, põe no placar e anota o que passou; em $D/falta.lst, o que ela não provou
-      wait $LA; local q n r x s; q=$(cat "$D/saiu"); cat "$D/envio.log" 2>/dev/null | cut -c1-600; : >"$D/falta.lst"
-      case $q in 0|1) ;; *) cp "$D/pediu.lst" "$D/falta.lst"; NUVEM_FORA=1; return ;; esac; [ -s "$D/r/partes.tsv" ] || return 0
-      "${NOITE[@]}" placar "$D/r" "$D/plano.tsv" >"$D/placar.txt"; cat "$D/placar.txt" >>"$PLACAR"; cp "$D/r/falta.lst" "$D/falta.lst"
-      while read -r n; do case "$n" in rapido|servidor) passou_agora "$T" "$n" ;; *) r=$(awk -F'\t' -v n="$n" '$2 == n { print $3 }' "$D/plano.tsv"); x=${r%%:*}; passou_agora "$(digital "${P[@]}" "ferramentas/roteiros/${x%@*}.py")" "$n, na nuvem" ;; esac; done <"$D/r/passou.lst"
-      s=$(sed -nE 's/^(passou|FALHOU) +([0-9]+) s  rapido.*/\2/p' "$D/placar.txt"); if [ -n "$s" ]; then grep -qE '^FALHOU .* rapido' "$D/placar.txt"; r=$((1 - $?)); FALHOU=$(grep -hoE '^> Task :[^ ]+ FAILED' "$D"/r/app-*/saida.txt 2>/dev/null | cut -d' ' -f3 | sort -u | paste -sd' '); MV_ONDE=nuvem anotar "$MODO" "$([ $r = 0 ] && echo rapido || echo "${FALHOU:-:gradle}")" "$(echo "$(agora) - $s" | bc)" "$(agora)" 0 $r; echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em ${FALHOU:-gradle}"), $s s (nuvem)"; fi
-      rm -rf "$MV_FOTOS/$(basename "$D")"; [ -n "$SO_LA" ] || cp -r "$D/r" "$MV_FOTOS/$(basename "$D")"; for x in debug prova; do [ -n "$SO_LA" ] || [ ! -s "$D/r/apk/$x/novo-$x.apk" ] || { mkdir -p "android/novo/build/outputs/apk/$x"; cp "$D/r/apk/$x/novo-$x.apk" "android/novo/build/outputs/apk/$x/"; }; done; }
-  fi
-  linux() { ( for r in ferramentas/roteiros/*.pc.sh; do case " $FORA " in *" $(basename "$r" .pc.sh) "*) continue ;; esac; [ "$r" != ferramentas/roteiros/volta.pc.sh ] || [ -d "$HOME/.local/opt/minha-vida-antes" ] || continue # sem a cópia guardada, não há volta a provar
+  [ "${2:-}" = --do-zero ] && DO_ZERO=1; MODO=completo; PLACAR=$(mktemp); export PLACAR
+  # o rapido roda inteiro, menos na segunda volta da mesma noite (MV_DESDE, de madrugada.sh: quando a noite começou), se passou na primeira com estes mesmos arquivos
+  d=$(digital_de_tudo); quando=''; [ -z "${MV_DESDE:-}" ] || quando=$(ja_passou "$d" rapido "$MV_DESDE")
+  if [ -n "$quando" ] && [ -z "$DO_ZERO" ]; then echo "== rapido: já passou às $quando com estes mesmos arquivos"; echo "passou      0 s  rapido (às $quando, mesmos arquivos)" >>"$PLACAR"
+  else echo '== rapido'; if rapido --de-novo; then echo 'passou          rapido' >>"$PLACAR"; printf '%s\trapido\t%s\n' "$d" "$(date +%s$'\t'%H:%M)" >>"$PROVAS"; else echo "FALHOU          rapido: $FALHOU" >>"$PLACAR"; fi; fi
+  estacao servidor servidor
+  if estacao 'APK encolhido e programa do Linux' "$0" compilar :novo:assembleProva :app:assembleProva :desktop:createDistributable; then
+    export MV_APK="$AQUI/android/novo/build/outputs/apk/prova/novo-prova.apk"
+    ( for r in ferramentas/roteiros/*.pc.sh; do [ "$r" != ferramentas/roteiros/volta.pc.sh ] || [ -d "$HOME/.local/opt/minha-vida-antes" ] || continue # sem a cópia guardada, não há volta a provar
         provar "Linux: $(basename "$r" .pc.sh)" timeout 400 ferramentas/tela-pc.sh "$r" -- ferramentas/tela-pc.sh "$r"; done
-      for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!; }
-  volta_antiga() { local r=ferramentas/roteiros/essencial.py; MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk" provar 'emulador: a volta (o app de sempre)' roteiro "$r" '' -- "${P[@]}" "$r"; }
-  voz() { [ ! -d "$HOME/Android/voz/grpc" ] || { provar 'Android 17, conversa por voz' antigo voz novo_voz.py -- "${P[@]}" ferramentas/voz ferramentas/roteiros/novo_voz.py; desligar_antigo; }; }
-  ENCOLHIDO="$AQUI/android/novo/build/outputs/apk/prova/novo-prova.apk"
-  if [ -n "$SO_LA" ]; then da_nuvem; [ -z "${NUVEM_FORA:-}" ] || echo 'FALHOU          nuvem: não rodou' >>"$PLACAR"
-  elif [ -n "$D" ]; then # enquanto a nuvem trabalha, o que nunca depende dela
-    if estacao "app de sempre encolhido e programa do Linux" "$0" compilar :app:assembleProva :desktop:createDistributable; then linux; soltar_memoria; emulador_novo; volta_antiga; fi
-    da_nuvem; [ -z "${NUVEM_FORA:-}" ] || echo 'a nuvem não rodou: a parte dela roda neste notebook. Não é falha do app'; [ ! -s "$D/falta.lst" ] || echo "o resto roda neste notebook: $(paste -sd';' "$D/falta.lst")"
-    tarefas=$(sed -n 's/^app //p' "$D/falta.lst" | paste -sd' '); read -ra tarefas <<<"$tarefas"
-    if grep -qx app "$D/falta.lst"; then meu_rapido --de-novo; elif [ ${#tarefas[@]} -gt 0 ]; then meu_rapido --so "${tarefas[@]}"; fi; ! grep -qx servidor "$D/falta.lst" || { estacao servidor servidor && passou_agora "$T" servidor; }
-    "${NOITE[@]}" aqui "$D/plano.tsv" "$D/falta.lst" >"$D/aqui.tsv"; tem_app() { [ -s "$D/r/apk/prova/novo-prova.apk" ] || { [ -n "${MV_DESDE:-}" ] && [ "$(stat -c %Y "$ENCOLHIDO" 2>/dev/null || echo 0)" -ge "$MV_DESDE" ] && [ -s "$AQUI/$APK_AQUI" ]; }; }
-    if tem_app || estacao 'APK encolhido' "$0" compilar :novo:assembleDebug :novo:assembleProva; then
-      export MV_APK="$ENCOLHIDO"; soltar_memoria; while IFS=$'\t' read -r n r; do um_roteiro "$n" "$r" </dev/null; done < <(grep -v ^Android "$D/aqui.tsv"; grep ^Android "$D/aqui.tsv"); voz; fi
-    [ -z "${linux:-}" ] || { wait $linux; cat "$PLACAR.linux"; }
-  else # tudo aqui
-    na_primeira rapido || meu_rapido --de-novo; na_primeira servidor || { estacao servidor servidor && passou_agora "$T" servidor; }
-    if estacao 'APK encolhido e programa do Linux' "$0" compilar :novo:assembleProva :app:assembleProva :desktop:createDistributable; then
-      export MV_APK="$ENCOLHIDO"; linux; soltar_memoria; emulador_novo
-      while read -r r; do case "$r" in *@*) ;; *) um_roteiro "emulador: ${r%%:*}" "$r" </dev/null ;; esac; done <<<"$L"
-      volta_antiga; um_roteiro 'Android 11: trancado' trancado@11; voz; wait $linux; cat "$PLACAR.linux"
-    fi
+      for r in ferramentas/roteiros/*.gnome.sh; do provar "Linux, GNOME: $(basename "$r" .gnome.sh)" timeout 500 "$r" -- "$r"; done ) >"$PLACAR.linux" 2>&1 & linux=$!
+    soltar_memoria; emulador_novo
+    for r in ferramentas/roteiros/*.py; do n=$(basename "$r" .py); case " $FORA essencial novo_voz " in *" $n "*) continue ;; esac; provar "emulador: $n" roteiro "$r" "$(pedacos_da_noite "$n")" -- "${P[@]}" "$r"; done
+    r=ferramentas/roteiros/essencial.py; MV_APK="$AQUI/android/app/build/outputs/apk/prova/app-prova.apk" provar 'emulador: a volta (o app de sempre)' roteiro "$r" '' -- "${P[@]}" "$r"
+    provar 'Android 11: trancado' antigo 11 -- "${P[@]}" ferramentas/roteiros/trancado.py; desligar_antigo
+    [ ! -d "$HOME/Android/voz/grpc" ] || { provar 'Android 17, conversa por voz' antigo voz novo_voz.py -- "${P[@]}" ferramentas/voz ferramentas/roteiros/novo_voz.py; desligar_antigo; }
+    wait $linux; cat "$PLACAR.linux"
   fi
-  mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"; [ -n "$SO_LA" ] || apagar
-  anotar "$MODO" TOTAL "$T0" "$(agora)" 0 $RUIM
+  mapfile -t RESUMO <"$PLACAR"; grep -qE '^(FALHOU|CONFERIR)' "$PLACAR" && RUIM=1; rm -f "$PLACAR" "$PLACAR.linux"
+  anotar completo TOTAL "$T0" "$(agora)" 0 $RUIM
   echo; printf '%s\n' "${RESUMO[@]}"; echo "completo: $(veredito), $(printf %.0f "$(echo "($(agora) - $T0) / 60" | bc -l)") min, commit $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo ' COM MUDANÇAS FORA DO COMMIT')"; exit $RUIM ;;
 roteiros) # <nome[@android][:pedaços]>...  os do emulador, com o APK de MV_APK ou o já compilado, com a mesma regra de repetir só o que falhou. É o que a nuvem roda em cada máquina
   shift; cd "$AQUI" || exit 1; MODO=roteiros; T0=$(agora); for x in "$@"; do p=''; case "$x" in *:*) p=${x#*:}; x=${x%%:*} ;; esac

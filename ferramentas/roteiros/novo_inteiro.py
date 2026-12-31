@@ -110,10 +110,7 @@ def semrede():
 @bloco
 def avisos():
     """Do servidor, pelo Google, até a barra do Android com o app fechado: lembrete, compromisso só do app e VR. O toque abre o lugar certo."""
-    cena(); abrir_app(limpo=True); teste('avisos?v=1'); ir_para('chat/ajustes'); time.sleep(.8); toca('Avisos'); ok(ate(lambda: 'permission' in foco().lower(), 8), 'ligar os avisos pede a permissão ao Android'); time.sleep(.6)
-    for _ in range(4): # a janela é do Android, e engole o toque que chega com ela ainda abrindo
-        toca('Allow') if achar('Allow') else toca('Permitir')
-        if ate(lambda: 'permission' not in foco().lower(), 3): break
+    cena(); abrir_app(limpo=True); teste('avisos?v=1'); ir_para('chat/ajustes'); time.sleep(.8); toca('Avisos'); ok(ate(lambda: 'permission' in foco().lower(), 8), 'ligar os avisos pede a permissão ao Android'); toca('Allow') if achar('Allow') else toca('Permitir')
     r = ate(lambda: teste('push').get('versoes'), 60); ok(r and r == [3], f'permitido, o aparelho se registra na versão que recebe lembrete e VR ({r})'); foto('w-ajustes')
     adb('shell', 'input', 'keyevent', '3'); time.sleep(1.5); agora = dt.datetime.now(); m = agora - dt.timedelta(minutes=1); antes = int((agora - dt.timedelta(minutes=30)).timestamp() * 1000)
     put('lembretes', {'items': [{'id': 'lx1', 'title': 'Regar as plantas', 'date': str(m.date()), 'time': m.strftime('%H:%M'), 'criado': antes}], 'at': int(time.time() * 1000)})
