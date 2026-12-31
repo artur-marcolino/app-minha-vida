@@ -102,8 +102,8 @@ function semear() {
     db.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1)').run(mod, JSON.stringify({ items, ...(mod === 'notes' && s.ngroups ? { groups: s.ngroups } : {}), at: Date.now() }), Date.now());
   }
   novoGoogle(); hermesFalso?.zerar?.(app);
-  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos']) db.exec(`DELETE FROM ${x}`);
-  db.prepare("INSERT INTO kv (k, v, at) VALUES ('controle_app', '{\"app.porta\":false}', 1)").run(); Object.assign(caixa, { fora: false, demora: 300, pedidos: 0 }); // desligada: os outros roteiros contam com a conversa que nasce a cada começo
+  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas']) db.exec(`DELETE FROM ${x}`);
+  db.prepare("INSERT INTO kv (k, v, at) VALUES ('controle_app', '{\"app.porta\":false,\"app.mesa\":false}', 1)").run(); Object.assign(caixa, { fora: false, demora: 300, pedidos: 0 }); // desligada: os outros roteiros contam com a conversa que nasce a cada começo
 }
 if (!process.env.MV_SEM_SEMEAR) semear(); // a mesma pasta de dados de outro servidor (roteiros/novo_no_antigo.py)
 // o mesmo trabalho da ronda da produção: descobre pedidos de aprovação, fecha agentes, faz a Rami contar e notifica
@@ -139,6 +139,10 @@ app.servidor.on('request', async (q, r) => {
       const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.porta\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
       if (u.searchParams.has('fora')) caixa.fora = u.searchParams.get('fora') === '1'; if (u.searchParams.has('demora')) caixa.demora = Number(u.searchParams.get('demora'));
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...caixa, falas: db.prepare('SELECT * FROM porta_falas ORDER BY em').all(), levadas: db.prepare('SELECT run_id, de, para FROM porta_levadas').all() }));
+    }
+    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. Devolve o que ela guardou
+      const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.mesa\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all() }));
     }
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/push') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ versoes: db.prepare('SELECT DISTINCT versao FROM push_subs ORDER BY versao').all().map(x => x.versao), entregas: db.prepare('SELECT run_id, status, last_status FROM push_deliveries ORDER BY updated').all() })); } // quem se registrou e o que saiu
