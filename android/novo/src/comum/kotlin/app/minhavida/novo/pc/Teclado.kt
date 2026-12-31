@@ -1,7 +1,6 @@
 package app.minhavida.novo.pc
 
 import androidx.compose.ui.input.key.*
-import kotlinx.coroutines.launch
 
 /** A janela entrega as teclas à mesa mesmo quando nada tem o foco (Principal do computador). */
 object TecladoDaMesa {
@@ -38,7 +37,6 @@ internal fun MesaPc.teclaAntes(e: KeyEvent): Boolean {
 internal fun MesaPc.teclaDepois(e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     if (e.key == Key.Escape) { if (!voltar()) { if (painel != null) fechaPainel() else return false }; return true }
-    if (e.key == Key.V && e.isCtrlPressed && !e.isAltPressed && !temCamada) { val f = uso.tela.cola ?: return false; raiz.escopo.launch { f() }; return true }
     return e.key == Key.Z && e.isCtrlPressed && !e.isShiftPressed && desfaz()
 }
 /** Ctrl 1: a conversa mais recente. Ctrl 2 em diante: as áreas, na ordem do menu. */

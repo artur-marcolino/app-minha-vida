@@ -22,7 +22,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
 import app.minhavida.novo.base.*
-import app.minhavida.novo.pc.NAO_LEU_A_COPIADA
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.filter
@@ -121,11 +120,9 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
         pedido != null -> LinhaCaixa(Verbos(pedido.second.motivo, pedido.second.comando).titulo, "Ver", cor = true) { if (pc && pedido.first.conversaId.isNotEmpty()) casca.trocar("chat/conversa", "id" to pedido.first.conversaId) else folhaDoPedido(casca, cs, pedido.first, pedido.second) }
         else -> null
     }
-    // valor, e não função passada com ::, que ficaria presa à conversa vazia depois que esta nasce
-    val colar: (List<android.net.Uri>) -> Unit = { l -> if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else { mv.escopo.launch { cs.anexador.juntar(cv, l) } } }
     val parar = if (cv.execucao != null && cv.execucao?.parando != true) ({ cs.parar(cv) }) else null
     if (pc) return ConversaNoPc(Vista(t, cs, cv, fio, acoes, temConversa, linha, parar, enviar, abrir, mic, ::virou, enviou))
-    t.UsaCaixa(Caixa(if (temConversa) "Responder" else "Fale com a Rami", enviar, mais = { folhaDeAnexar(casca, cv, abrir, if (temImagemCopiada(ctx)) ({ colar(imagensCopiadas(ctx)) }) else null) { mic { cs.gravar(cv) } } }, cola = colar, mic = { mic { cs.ditar(cv) } }, voz = if (NO_COMPUTADOR) null else ({ mic { t.ir("chat/voz", "id" to id) } }), parar = parar,
+    t.UsaCaixa(Caixa(if (temConversa) "Responder" else "Fale com a Rami", enviar, mais = { folhaDeAnexar(casca, cv, abrir) { mic { cs.gravar(cv) } } }, mic = { mic { cs.ditar(cv) } }, voz = if (NO_COMPUTADOR) null else ({ mic { t.ir("chat/voz", "id" to id) } }), parar = parar,
         plano = planoDaCaixa(cs, cv) { folhaDoPlano(casca, cs, cv) }, linha = linha, extra = if (cv.anexos.isEmpty()) null else ({ AnexosDaCaixa(cs, cv) }), pode = cv.anexos.isNotEmpty() && cv.anexos.none { it.estado == Anexo.Estado.ENVIANDO },
         modo = if (gravando) modoGravador(cs) else if (ditado != null) modoDitado(cs, cv, ditado) { if (enviar(cv.texto.trim())) campo.clearText() } else null))
     if (temConversa) t.UsaAlto(BotaoAlto(Icone.notePencil, "Conversa nova") { casca.trocar("chat/inicio") }) else t.UsaAlto(AltoDaTela(ponto = pedido == null))
