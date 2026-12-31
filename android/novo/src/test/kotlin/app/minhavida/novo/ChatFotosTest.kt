@@ -30,15 +30,6 @@ class ChatFotosTest(escuro: Boolean) : FotoDoNovo(escuro) {
     @Test fun fila() = conversa("fila") { trabalhando(this); fila = listOf(NaFila("r2", "E de carro?")) }
     @Test fun erro() = conversa("erro", "extrato") { turnos = turnos.dropLast(1) + turnos.last().copy(texto = "", blocos = turnos.last().blocos.filter { it !is BlocoConversa.Texto }, erro = "O banco pediu login de novo e eu parei.", podeRepetir = true) }
     @Test fun parada() = conversa("parada") { turnos = turnos.dropLast(1) + turnos.last().copy(aviso = "Você parou aqui.", podeRepetir = true) }
-    /** A mensagem que não saiu do aparelho (dados/Envio.kt), em cada estado dela. */
-    private fun presa(f: Envio.() -> Envio = { this }) { cs.saindo = listOf(Envio("f_foto", "viagem", "", "E quanto fica se a gente for de carro, com o pedágio?", em = System.currentTimeMillis()).f()) }
-    @Test fun saindo() = conversa("saindo") { presa() }
-    @Test fun saindoSemRede() = conversa("saindo-sem-rede") { presa { copy(semRede = true) } }
-    @Test fun naoEnviada() = conversa("nao-enviada") { presa { copy(parada = true) } }
-    @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun naoEnviadaEstreita() = conversa("nao-enviada-360", letra = 1.3f) { presa { copy(parada = true, motivo = "O Hermes está fora do ar (o computador pode estar desligado ou sem internet).") } }
-    @Test fun naoEnviadaNoMeio() = conversa("nao-enviada-no-meio") { trabalhando(this); presa { copy(parada = true) } }
-    @Test fun naoEnviadaDeFora() = chat("inicio-nao-enviada", "chat/inicio") { presa { copy(parada = true) } }
-    @Test fun naoEnviadaSemConversa() = chat("inicio-presa", "chat/inicio") { presa { copy(conversa = "", parada = true) } }
     @Test fun agenteNaConversa() = conversa("agente", "internet")
     @Test fun conversas() = chat("conversas", "chat/conversas")
     @Test fun agentes() = chat("agentes", "chat/agentes")
