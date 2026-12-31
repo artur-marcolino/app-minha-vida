@@ -191,31 +191,18 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
     fun fazendoAgora(): String { if (mandando != null) return "Levando para o assunto certo"; val c = atual?.takeIf { it.execucao != null } ?: return ""; return (c.viva?.blocos?.lastOrNull() as? BlocoConversa.Etapa)?.takeIf { it.fim == 0L }?.let { frase(it) } ?: if (dito().isEmpty()) "Pensando" else "" }
     /** A gaveta da caixa da Mesa: anexos e ditado moram nela até a fala sair. */
     val caixa: ConversaAberta get() = cs.aberta("", "mesa")
-    /** A fala da Mesa que ainda não saiu do aparelho. */
-    val presa: Envio? get() = cs.saindo.firstOrNull { !it.indo && (it.guarda == caixa.guarda || it.conversa.isNotEmpty() && it.conversa == atual?.id) }
     /** Falso: a caixa fica com o texto. */
     fun manda(texto: String, aoErrar: (String) -> Unit): Boolean {
         val t = texto.trim(); val anexo = caixa.anexos.isNotEmpty(); if (t.isEmpty() && !anexo || mandando != null) return false; if (!anexo && obedece(t)) return true
-        presa?.let { aoErrar(if (it.parada) "A mensagem de antes não foi enviada. Tente de novo ou tire." else "A mensagem de antes ainda está saindo."); return false }
         val j = junto(); val dono = sel.flatMap(::folhas).map { peca(it)?.dono?.id }.distinct().singleOrNull(); val porta = cs.porta.ligada && cs.una
         // com a caixa única desligada, a fala vai ao assunto da peça apontada, ou começa uma conversa, como sempre foi
         val c = if (!porta && dono != null && !anexo) cs.aberta(dono) else caixa; val rascunho = if (c === caixa) "" else c.texto; c.escrever(t); mandando = t; frase = null
         cs.enviar(c, pelaPorta = porta, mesa = j, aberta = atual?.id.orEmpty(), depois = { d, erro -> mandando = null
-            if (d.saindo != null) { d.recado = null; if (rascunho.isNotEmpty() && c.texto.isEmpty()) c.escrever(rascunho) } // guardada: a linha da caixa diz, e ela sai sozinha
-            else if (erro != null) { if (d.texto == t) d.escrever(if (d.id.isEmpty()) "" else rascunho); d.recado = null; aoErrar(erro.message ?: "Não consegui enviar.") } else { gestos.clear(); if (d.id.isNotEmpty()) { atual = d; if (c !== d) c.escrever(""); else if (rascunho.isNotEmpty() && d.texto.isEmpty() && rascunho != t) d.escrever(rascunho) }; rede.jaMudou() } }, aoCriar = { id -> atual = cs.aberta(id) })
+            if (erro != null) { if (d.texto == t) d.escrever(if (d.id.isEmpty()) "" else rascunho); d.recado = null; aoErrar(erro.message ?: "Não consegui enviar.") } else { gestos.clear(); if (d.id.isNotEmpty()) { atual = d; if (c !== d) c.escrever(""); else if (rascunho.isNotEmpty() && d.texto.isEmpty() && rascunho != t) d.escrever(rascunho) }; rede.jaMudou() } }, aoCriar = { id -> atual = cs.aberta(id) })
         return true
     }
-    /** A resposta de agora como ela a escreveu, com tabela e lista. */
-    fun resposta(): String = if (mandando != null) "" else atual?.let { c -> (c.viva ?: c.todos.lastOrNull()?.takeIf { !it.dono })?.let { respostaDosBlocos(it.blocos).ifEmpty { it.texto } } ?: rede.falas.lastOrNull { f -> f.conversa.id == c.id && !f.andando }?.takeIf { c.execucao == null }?.resposta }.orEmpty().let(::semMarcadores)
-    /** Ela não cabe na letra grande: abre em letra de leitura, com rolagem, até ele recolher. */
-    val comprida get() = !cabeNaFala(resposta(), if (cel) 110 else 180)
-    private var recolhida by mutableStateOf(cs.mv.prefs.getString("mesa.recolhida.$tela", "")!!)
-    private fun marcaDaResposta() = atual?.id.orEmpty() + ":" + resposta().take(80).hashCode()
-    val lendo get() = frase == null && comprida && marcaDaResposta() != recolhida
-    fun recolhe() { recolhida = marcaDaResposta(); cs.mv.prefs.edit().putString("mesa.recolhida.$tela", recolhida).apply() }
-    fun leInteira() { frase = null; recolhida = ""; cs.mv.prefs.edit().remove("mesa.recolhida.$tela").apply() }
     /** O que ela diz agora, na letra grande. */
-    fun dito(): String = frase ?: falaCurta(resposta()).ifEmpty { if (pronta && !respondendo && rede.falas.isEmpty() && visiveis.isNotEmpty()) "A mesa é sua também. Pegue, junte, mude um número." else "" }
+    fun dito(): String = frase ?: if (mandando != null) "" else atual?.let { c -> (c.viva ?: c.todos.lastOrNull()?.takeIf { !it.dono })?.let { falaCurta(textoDosBlocos(it.blocos).ifEmpty { it.texto }) } ?: rede.falas.lastOrNull { f -> f.conversa.id == c.id && !f.andando }?.takeIf { c.execucao == null }?.let { falaCurta(it.resposta) } }.orEmpty().ifEmpty { if (pronta && !respondendo && rede.falas.isEmpty() && visiveis.isNotEmpty()) "A mesa é sua também. Pegue, junte, mude um número." else "" }
 
     companion object { val SOLTAS = Assunto("", "Soltas"); private val DE = WeakHashMap<Conversas, HashMap<String, EstadoDaMesa>>(); fun de(cs: Conversas, tela: String) = DE.getOrPut(cs) { HashMap() }.getOrPut(tela) { EstadoDaMesa(cs, tela).also { it.abre() } } }
 }

@@ -46,7 +46,7 @@ import app.minhavida.novo.pc.*
     DisposableEffect(t, est) { t.tecla = { k, antes -> tecla(t, est, mao, k, antes, naCaixa) }; onDispose { t.tecla = null; mao.larga(false) } }
     LaunchedEffect(Unit) { repeat(60) { if (t.lugarDoCampo() != null) { t.focaCaixa(); return@LaunchedEffect }; withFrameNanos { } } }
 
-    CompositionLocalProvider(LocalAbrePeca provides abre, LocalAbreImagens provides { l, i -> abreImagens(t, cs, l, i) }) { Box(Modifier.fillMaxSize().onPlaced { raiz[0] = it }) {
+    CompositionLocalProvider(LocalAbrePeca provides abre) { Box(Modifier.fillMaxSize().onPlaced { raiz[0] = it }) {
         Row(Modifier.fillMaxSize().padding(start = if (largo) 32.dp else if (apertada) 8.dp else 14.dp, end = if (largo) 60.dp else if (apertada) 24.dp else 36.dp, top = if (largo) 40.dp else 26.dp), Arrangement.spacedBy(vao)) {
             if (!semConversa) Ampliada(zl) { Column(Modifier.width(esq / zl).fillMaxHeight().padding(bottom = 26.dp)) { T("Mesa", Modifier.padding(bottom = 14.dp), Letra.h.copy(fontSize = 34.sp, lineHeight = 42.sp)); AConversa(t, est, Modifier.weight(1f)) } }
             Column(Modifier.weight(1f).fillMaxHeight().zIndex(if (mao.id != null) 2f else 0f)) {
@@ -63,7 +63,7 @@ import app.minhavida.novo.pc.*
 private fun tecla(t: TelaViva, est: EstadoDaMesa, mao: Mao, k: KeyEvent, antes: Boolean, naCaixa: Boolean): Boolean {
     if (k.type != KeyEventType.KeyDown) return false; val vazia = t.escrito.text.isEmpty()
     if (antes) return when {
-        k.key == Key.Escape -> if (mao.id != null) { mao.larga(false); true } else if (est.editando != null || est.caixa.ditado != null) false else if (est.sel.isNotEmpty() || est.maisUma) { est.soltaTudo(); true } else if (est.lendo && !est.respondendo) { est.recolhe(); true } else est.paraEla()
+        k.key == Key.Escape -> if (mao.id != null) { mao.larga(false); true } else if (est.editando != null || est.caixa.ditado != null) false else if (est.sel.isNotEmpty() || est.maisUma) { est.soltaTudo(); true } else est.paraEla()
         // com texto na caixa, ou dentro de um campo, o Ctrl Z é do texto
         k.key == Key.Z && k.isCtrlPressed && !k.isAltPressed && est.editando == null && (vazia || !naCaixa) -> est.desfaz(k.isShiftPressed)
         else -> false
@@ -104,9 +104,8 @@ private fun tecla(t: TelaViva, est: EstadoDaMesa, mao: Mao, k: KeyEvent, antes: 
     Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = if (largo) 30.dp else 20.dp), Arrangement.spacedBy(if (largo) 38.dp else 26.dp), Alignment.CenterVertically) {
         if (w >= 1430f) Forma(est, if (largo) 190.dp else 140.dp)
         Ampliada(z) { Column(Modifier.weight(1f)) {
-            val fala = Modifier.fillMaxWidth().heightIn(min = if (w < 1430f) 62.dp else 72.dp).onPlaced { mao.fala = it }
-            if (est.lendo && voz == null) Leitura(est, ((m.alt - 190f) * .8f / z).dp, fala) else Dito(est, Letra.h.copy(fontSize = if (w < 1430f) 23.sp else if (largo) 31.sp else 27.sp, lineHeight = if (w < 1430f) 31.sp else if (largo) 40.sp else 36.sp), 3, fala)
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { if (est.comprida && !est.lendo) Sugestao("Ler inteira", 40.dp) { est.leInteira() }; Desfazer(est, 40.dp, 300.dp); for (x in est.sugestoes()) key(x) { Sugestao(x, 40.dp) { vai(x) } } }
+            Dito(est, Letra.h.copy(fontSize = if (w < 1430f) 23.sp else if (largo) 31.sp else 27.sp, lineHeight = if (w < 1430f) 31.sp else if (largo) 40.sp else 36.sp), 3, Modifier.fillMaxWidth().heightIn(min = if (w < 1430f) 62.dp else 72.dp).onPlaced { mao.fala = it })
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Desfazer(est, 40.dp, 300.dp); for (x in est.sugestoes()) key(x) { Sugestao(x, 40.dp) { vai(x) } } }
                 val cv = est.atual ?: cx; val p = planoDaCaixa(cs, cv) { balaoDoPlano(casca, cs, cv, m.botao) }; val o = rememberOrigem(); ControlePc("Modelo, permissão e plano: ${p.texto}", Modifier.origem(o), aoTocar = { m.botao = o.agora(); p.acao() }) { Anel(p.porcento, 20.dp, cor = Cor.tx); S(p.texto, linhas = 1) } }
             Box(Modifier.onFocusChanged { aoFoco(it.hasFocus) }) { CaixaPc(t, caixa) }
         } }

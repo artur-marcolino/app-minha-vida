@@ -32,10 +32,10 @@ internal var CONTAS: CoroutineDispatcher = Dispatchers.Default
     private val montador = Montador(); val chegada = Chegada()
     var montado by mutableStateOf(Montado.NADA); private set
     var voo by mutableStateOf<Voo?>(null)
-    /** A mensagem cuja conversa ainda está nascendo no servidor. A que não saiu vem do caderno (ConversaAberta.saindo). */
-    var local by mutableStateOf<Turno?>(null)
-    /** O balão da mensagem que ainda não saiu: é debaixo dele que vai o estado dela. */
-    var presa by mutableStateOf(""); private set
+    /** A mensagem que só existe aqui: a conversa ainda está nascendo no servidor, ou não há rede (guardada). */
+    var local by mutableStateOf<Turno?>(null); var esperaRede by mutableStateOf(false)
+    class Guardada(val k: String)
+    val guardada: Guardada? get() = if (local != null && esperaRede) montado.antes.getOrNull(montado.pergunta)?.let { Guardada(it.k) } else null
     /**
      * O vão depois da resposta: é ele que deixa a última pergunta parar no alto. Só se sabe o tamanho dele um quadro depois do conteúdo; se o conteúdo encolhe nesse meio-tempo, a
      * lista bate no fim e a pergunta desce. Por isso, enquanto algo muda de tamanho o vão sobra (folga), e quem segura o dedo no lugar certo é Limite.
@@ -63,15 +63,14 @@ internal var CONTAS: CoroutineDispatcher = Dispatchers.Default
     var teclado by mutableIntStateOf(0)
     private var subiu = 0f; var voando = false; private set
 
-    private data class Segue(val turnos: List<Turno>, val viva: Turno?, val ja: Boolean, val espera: Boolean)
     /** Segue a conversa: cada mudança vira linhas prontas, de uma vez, sem a tela ver um meio do caminho. */
     suspend fun seguir(c: ConversaAberta) = snapshotFlow {
-        val x = c.saindo?.takeIf { it.aparece }; val l = x?.let { Turno("u-" + it.id, "dono", texto = it.completo.ifEmpty { it.anexos.joinToString(", ") { a -> if (a.voz) "Mensagem de voz" else a.nome } }, em = it.em) } ?: local; val ja = l != null && x == null && c.turnos.lastOrNull { it.dono }?.let { (it.em ?: 0) >= l.em!! - 1000 } == true
+        val l = local; val ja = l != null && !esperaRede && c.turnos.lastOrNull { it.dono }?.let { (it.em ?: 0) >= l.em!! - 1000 } == true
         val t = if (l != null && !ja) c.turnos + l else c.turnos
-        Segue(t, c.viva ?: if (l != null && !ja && x == null) Turno("run-local", "hermes", viva = true) else null, ja, x != null)
-    }.conflate().collect { (t, viva, ja, espera) ->
+        Triple(t, c.viva ?: if (l != null && !ja && !esperaRede) Turno("run-local", "hermes", viva = true) else null, ja)
+    }.conflate().collect { (t, viva, ja) ->
         val m = withContext(CONTAS) { montador.montar(t, viva) }
-        Snapshot.withMutableSnapshot { if (ja) local = null; chegada.mudou(m); montado = m; presa = if (espera) m.antes.getOrNull(m.pergunta)?.k.orEmpty() else "" }
+        Snapshot.withMutableSnapshot { if (ja) local = null; chegada.mudou(m); montado = m }
     }
 
     /** Depois de cada medida da lista. */

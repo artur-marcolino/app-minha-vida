@@ -7,7 +7,6 @@
 //   subagentes .. dois subagentes que entregam depois da resposta                   trabalho .... a Rami passa um trabalho ao Hermes
 //   arquivo ..... manda imagem, .md e .csv                                          mudo ........ a Rami não responde
 //   gastos ...... uma tabela de valores ("novembro" muda os números, "refaz" devolve outra versão)
-//   pranchas .... duas imagens altas, juntas                                         resumo das frentes .. resposta comprida com tabela e lista
 //   crie uma tarefa: X ... cria no app                                              markdown .... títulos, lista, tabela e código
 // Por padrão imita a Rami única (RAMI_UNA=1), como na produção: "trabalho" vira um agente. MV_UNA=0 volta às duas vozes.
 // O que o pedido do agente diz escolhe o roteiro dele: aprovar (pede o OK), falhar, demorado (fica horas numa etapa, com lista de tarefas).
@@ -16,26 +15,21 @@
 // Para conferir nos testes: GET /teste/recebidos na porta deste servidor (o endereço sai no log).
 import http from 'node:http';
 import { deflateSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
 
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 const agora = () => Date.now() / 1000;
 const semAcento = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const UNA = process.env.MV_UNA !== '0';
 const TOKEN = 'agente-de-teste-1234567890'; // o mesmo do servidor-teste.mjs
-const SEIS = ['Casa', 'Estudo', 'Viagem', 'Jogo', 'Aplicativo', 'Compras'];
-/** Um resumo comprido como ela escreve: frase, tabela, seis frentes com lista, e uma pergunta no fim. */
-const SEIS_FRENTES = '**Resumo das frentes.** Duas esperam você.\n\n| Frente | Como está | Falta |\n|---|---|---|\n' + SEIS.map(f => `| ${f} | Em andamento desde ontem | Um passo |`).join('\n') + '\n\n' +
-  SEIS.map((f, i) => `## ${i + 1}. ${f}\n\n${`Nesta frente, ${f} andou bem e o próximo passo já está escolhido. `.repeat(4).trim()}\n\n- Pronto: a primeira parte de ${f}.\n- Falta: a segunda parte de ${f}.`).join('\n\n') + '\n\nQuer que eu siga com as seis?';
 class Parado extends Error {}
 class Falha extends Error {}
 
 export async function ligar() {
   const APP = `http://127.0.0.1:${Number(process.argv[2] || 8790)}`;
   const CHAVES = { hermes: 'chave-falsa-hermes', rami: 'chave-falsa-rami' };
-  let sessoes, runs, recebidos, chaves, ultimo = 100, geracao = 0, falharNoticias = 0, demora = 700, falaFixa = ''; const decisoes = [];
+  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0, demora = 700, falaFixa = ''; const decisoes = [];
   const retomadas = [];
-  const limpar = () => { demora = 700; falaFixa = ''; for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; chaves = new Map(); };
+  const limpar = () => { demora = 700; falaFixa = ''; for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
   limpar();
   const novo = p => p + Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
   const linha = (l, role, d) => { l.push({ id: ++ultimo, role, timestamp: agora(), ...d }); return l.at(-1); };
@@ -154,12 +148,6 @@ export async function ligar() {
       setTimeout(() => { if (g === geracao) linha(l, 'user', { display_kind: 'async_delegation_complete', content: `[ASYNC DELEGATION BATCH COMPLETE — ${id}]\nresultados abaixo\n--- ✓ TASK 1/2: ${goals[0]} (status=completed, 5.2s) ---\nDeu 4.\n--- ✓ TASK 2/2: ${goals[1]} (status=completed, 6.1s) ---\nÉ Paris.` }); }, 11_000);
       return passo(run, { fala: 'Deleguei as duas perguntas. Continuo quando eles terminarem.' });
     }
-    if (/pranchas/.test(t)) { // duas imagens altas, entregues juntas. MV_PRANCHAS=a.png,b.png: as de verdade, só no notebook
-      const l = process.env.MV_PRANCHAS ? process.env.MV_PRANCHAS.split(',').map(f => readFileSync(f)) : [png(1000, 2400), png(1200, 5600)];
-      const [r] = await passo(run, { fala: 'Vou mandar as duas.', usa: [{ nome: 'terminal', args: { command: 'minha_vida.py arquivo enviar prancha-1.png' }, ms: 300, saida: async () => ({ output: [await enviarArquivo(conv, 'prancha-1.png', l[0], 'image/png'), await enviarArquivo(conv, 'prancha-2.png', l[1], 'image/png')].join('\n'), exit_code: 0 }) }] });
-      return passo(run, { fala: `As duas pranchas:\n\n${r.output}` });
-    }
-    if (/resumo das frentes/.test(t)) return passo(run, { fala: SEIS_FRENTES, tamanho: 200, ritmo: 30 });
     if (/arquivo/.test(t)) {
       const md = '# Resumo do mês\n\nGastos **dentro** do previsto.\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ 820 |\n| Luz | R$ 140 |\n\n- [x] conferir\n- [ ] guardar\n';
       const enc = new TextEncoder();
@@ -225,14 +213,10 @@ export async function ligar() {
       return json({ data: l.slice(ini, fim), pagination: { has_more: ini > 0, next_cursor: ini > 0 ? String(ini) : null } });
     }
     if (p === '/v1/runs' && m === 'POST') {
-      // a mesma chave com o mesmo corpo devolve a execução que já existe; com outro corpo, recusa: como o de verdade
-      const chave = q.headers['idempotency-key'], corpo = JSON.stringify(b), ja = chave && chaves.get(chave);
-      if (ja) return ja.corpo === corpo ? json({ run_id: ja.id, status: runs.get(ja.id).status }) : json({ error: { code: 'idempotency_key_conflict' } }, 409);
       if (!S.has(b.session_id)) S.set(b.session_id, []);
       const [, dito, bloco = ''] = String(b.input).match(/^([^]*?)(\n\n\[\[app:estado\]\]\n[^]*\[\[\/app:estado\]\])?$/); // o que o app põe no fim da mensagem (src/historico.js) vale como instrução; na sessão fica como chegou, para provar que o app o esconde
       const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, bruto: String(b.input), input: dito, instrucoes: String(b.instructions || '') + bloco, modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
-      if (chave) chaves.set(chave, { id: run.id, corpo });
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
       if (!ocupada) rodar(run);

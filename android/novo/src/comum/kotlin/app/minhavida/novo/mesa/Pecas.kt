@@ -38,12 +38,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 internal val TITULO_DA_PECA = Letra.forte.copy(fontSize = 16.sp, lineHeight = 20.sp)
 internal val LocalAbrePeca = staticCompositionLocalOf<(PecaDaMesa) -> Unit> { { } }
-/** Abrir estas imagens grandes, a partir da i. */
-internal val LocalAbreImagens = staticCompositionLocalOf<(List<JsonObject>, Int) -> Unit> { { _, _ -> } }
-/** O toque é só do toque: arrastar a peça pela foto continua valendo, porque o dedo que desce não é tomado. */
-@Composable internal fun Modifier.toqueNaFoto(nome: String, aoTocar: () -> Unit): Modifier { val f = rememberUpdatedState(aoTocar); return semantics { role = Role.Button; contentDescription = nome; onClick { f.value(); true } }.pointerHoverIcon(PointerIcon.Hand)
-    .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false); if (d.isConsumed || currentEvent.buttons.isSecondaryPressed || currentEvent.keyboardModifiers.let { it.isShiftPressed || it.isCtrlPressed }) return@awaitEachGesture
-        while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if ((c.position - d.position).getDistance() > viewConfiguration.touchSlop || c.isConsumed || c.uptimeMillis - d.uptimeMillis > 430) break; if (c.changedToUp()) { c.consume(); f.value(); break } } } } }
 
 internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icone.chartBar; "texto" -> Icone.textT; "decisao" -> Icone.question; "video" -> Icone.filmStrip; "tarefa" -> Icone.checkCircle; "compromisso" -> Icone.calendarBlank; "passo" -> Icone.desktop; "agente" -> Icone.robot; null -> Icone.arrowsMerge
     else -> p.conteudo.txt("tipo").let { if (it.startsWith("image/")) Icone.image else if (it == "application/pdf") Icone.filePdf else if (it.contains("csv") || it.contains("sheet")) Icone.columns else Icone.fileText } }
@@ -171,7 +165,7 @@ internal fun fraseDoAgente(p: PecaDaMesa): String { val c = p.conteudo; val e = 
 
 /* ---------- arquivo ---------- */
 @Composable private fun ArquivoNaPeca(est: EstadoDaMesa, p: PecaDaMesa, t: Tam, alto: Boolean) { val abre = LocalAbrePeca.current; val c = p.conteudo; val l = (c["arquivos"].lista()?.mapNotNull { it.obj() } ?: listOf(c)); val fotos = l.filter { it.txt("tipo").startsWith("image/") }
-    if (fotos.isNotEmpty()) Row(Modifier.fillMaxWidth().then(if (alto) Modifier.fillMaxHeight() else Modifier.height(if (t == Tam.G) 380.dp else 220.dp)), Arrangement.spacedBy(10.dp)) { val n = if (t == Tam.G) 4 else if (est.cel) 2 else 3; val veja = LocalAbreImagens.current; for ((i, f) in fotos.take(n).withIndex()) key(f.txt("arquivo")) { val id = f.txt("arquivo"); Foto(est.cs, id, "", Modifier.weight(1f).fillMaxHeight().then(if (NO_COMPUTADOR) Modifier.onGloballyPositioned { ONDE_ESTA[id] = it.boundsInWindow() } else Modifier).toqueNaFoto("Abrir ${f.txt("nome")}") { veja(fotos, i) }.clip(RoundedCornerShape(14.dp)).background(Cor.bu)) }; if (fotos.size > n) Box(Modifier.fillMaxHeight().widthIn(min = 48.dp).toque("Ver mais ${fotos.size - n}") { veja(fotos, n) }, Alignment.Center) { S("+${fotos.size - n}") } }
+    if (fotos.isNotEmpty()) Row(Modifier.fillMaxWidth().then(if (alto) Modifier.fillMaxHeight() else Modifier.height(if (t == Tam.G) 380.dp else 220.dp)), Arrangement.spacedBy(10.dp)) { val n = if (t == Tam.G) 4 else if (est.cel) 2 else 3; for (f in fotos.take(n)) Foto(est.cs, f.txt("arquivo"), f.txt("nome"), Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Cor.bu)); if (fotos.size > n) Box(Modifier.fillMaxHeight(), Alignment.Center) { S("+${fotos.size - n}") } }
     else Column(Modifier.fillMaxWidth().rola(alto)) { for (x in l.take(8)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CirculoIcone(iconeDaPeca(p.copy(conteudo = x))); Column(Modifier.weight(1f)) { if (l.size > 1) T(x.txt("nome"), linhas = 1) else S(p.resumo, linhas = 2) }; if (l.size == 1) Pilula("Abrir") { abre(p) } } }
 }
 
