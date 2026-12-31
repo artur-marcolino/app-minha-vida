@@ -30,7 +30,7 @@ def restaurar():
     tocar('Restaurar'); ok('os dados da cópia chegam ao servidor', ate(lambda: [x['title'] for x in itens('notes')] == ['Veio da cópia'], 20), [x['title'] for x in itens('notes')][:4]); adb('shell', 'rm -f /sdcard/Download/copia-prova.json')
 @bloco
 def enviar_com_o_app_fechado():
-    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); reabrir(); cair(); print('      criou a nota:', criar('Enviada com o app fechado'), flush=True); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
+    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); reabrir(); cair(); criar('Enviada com o app fechado'); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
     ok('sobe sozinha, sem abrir o app', sobe_sozinha('Enviada com o app fechado'))
 @bloco
 def login_com_o_app_fora_da_memoria():

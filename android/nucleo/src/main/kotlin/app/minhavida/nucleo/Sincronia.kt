@@ -77,7 +77,7 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
 
     /** Lê tudo do disco. Arquivo estragado não derruba o app: o módulo volta do servidor. */
     fun carregar() = synchronized(trava) {
-        for (m in MODULOS) runCatching { armazem.ler(m)?.let { mods[m] = Guardado.de(it) } }.onFailure { println("WM-MVD nao li $m: $it") }
+        for (m in MODULOS) runCatching { armazem.ler(m)?.let { mods[m] = Guardado.de(it) } }
         publicar()
     }
 
@@ -112,9 +112,9 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
             _situacao.value = Situacao.PARADA
             true
         } catch (e: CancellationException) { _situacao.value = Situacao.PARADA; throw e }
-        catch (e: SemRede) { println("WM-MVD sem rede: ${e.cause}"); _situacao.value = Situacao.SEM_REDE; false }
+        catch (e: SemRede) { _situacao.value = Situacao.SEM_REDE; false }
         catch (e: SemSessao) { _situacao.value = Situacao.SEM_SESSAO; false }
-        catch (e: Exception) { println("WM-MVD erro: $e"); _situacao.value = Situacao.ERRO; false }
+        catch (e: Exception) { _situacao.value = Situacao.ERRO; false }
     }
 
     private suspend fun enviarTudo() {
@@ -126,7 +126,6 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
                 // Anota o que vai mandar: se a resposta se perder, dá para reconhecer o próprio envio depois.
                 synchronized(trava) { por(mod, mods[mod]!!.let { it.copy(enviados = (it.enviados + corpo).takeLast(4)) }) }
                 val r = rede.pedir("PUT", "/api/docs/$mod", corpo.toString(), mapOf("x-base-rev" to (g.rev ?: 0).toString()))
-                println("WM-MVD PUT $mod -> ${r.status}")
                 when {
                     r.status in 200..299 -> synchronized(trava) {
                         val a = mods[mod]!!
