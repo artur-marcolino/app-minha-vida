@@ -3,7 +3,7 @@
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
 // Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N[&menos=instalador]|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { montar } from '../servidor/index.mjs';
@@ -64,7 +64,7 @@ app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória 
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
-if (process.env.MV_HERMES) app.env.HERMES_URL = `http://127.0.0.1:${process.env.MV_HERMES}`; else inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
+inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
 app.env.memoriaLivre = () => 9000; app.env.memoriaTotal = () => 16000; // igual em todo computador: no Windows não há /proc/meminfo, e sem medida nenhum agente começa
 
 // O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
@@ -106,6 +106,14 @@ app.env.CARTEIRO = async ({ blocos }) => {
 };
 app.env.portaLog = () => {};
 
+/** Peças de mentira na quantidade de verdade: dois terços são arquivos entregues, um terço são tabelas de respostas. O nome do arquivo é o que o servidor tem de virar título. */
+const TEMAS = ['mapa das praias de Paraty', 'preço da passagem de volta', 'medidas da sala com a tomada', 'horários do ônibus na volta às aulas', 'planos de internet lado a lado', 'letra da música da caverna', 'desenhos da segunda fase', 'livros emprestados', 'passeios em Paraty com chuva', 'capa e sumário do trabalho'];
+function encherMesa(n, convs) {
+  const t = Date.now(), arq = db.prepare('INSERT OR IGNORE INTO hermes_arq (id, conv_id, origem, nome, tipo, tamanho, criado) VALUES (?, ?, ?, ?, ?, ?, ?)'), peca = db.prepare("INSERT OR IGNORE INTO mesa_pecas (id, fonte, tipo, titulo, resumo, conv, estado, origem_tipo, origem_id, conteudo, acoes, em) VALUES (?, ?, 'numero', ?, '3 linhas: Dia, Valor', ?, 'pronta', 'fala', ?, ?, '[]', ?)");
+  for (let i = 0; i < n; i++) { const em = t - 2 * 36e5 - i * 57 * 6e4, conv = convs[i % convs.length], nome = `${TEMAS[i % 10]}, parte ${Math.floor(i / 10) + 1}`, id = String(i).padStart(4, '0');
+    if (i % 3 < 2) arq.run(`arq_${id.padStart(20, 'x')}`, conv, 'hermes', nome.replace(/[ ,]+/g, '-') + '.pdf', 'application/pdf', 40000 + i, em);
+    else peca.run(`pc_muitas${id}`, `resp:muitas${id}`, nome[0].toUpperCase() + nome.slice(1), conv, `muitas${id}`, JSON.stringify({ colunas: ['Dia', 'Valor'], linhas: [['Segunda', String(100 + i)], ['Terça', String(80 + i)], ['Quarta', '60']] }), em); }
+}
 function semear() {
   for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img', 'quadro_ideias']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 2)");
@@ -115,7 +123,7 @@ function semear() {
     db.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1)').run(mod, JSON.stringify({ items, ...(mod === 'notes' && s.ngroups ? { groups: s.ngroups } : {}), at: Date.now() }), Date.now());
   }
   novoGoogle(); hermesFalso?.zerar?.(app);
-  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas']) db.exec(`DELETE FROM ${x}`);
+  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas', 'mesa_respostas']) db.exec(`DELETE FROM ${x}`);
   db.prepare("INSERT INTO kv (k, v, at) VALUES ('controle_app', '{\"app.porta\":false,\"app.mesa\":false}', 1)").run(); Object.assign(caixa, { fora: false, demora: 300, pedidos: 0 }); // desligada: os outros roteiros contam com a conversa que nasce a cada começo
 }
 if (!process.env.MV_SEM_SEMEAR) semear(); // a mesma pasta de dados de outro servidor (roteiros/novo_no_antigo.py)
@@ -138,8 +146,6 @@ app.servidor.on('request', async (q, r) => {
     try { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ aparelhos: db.prepare('SELECT count(*) n FROM push_subs').get().n, ...await processarPushPendentes(app.env), entregas: db.prepare('SELECT status, last_status FROM push_deliveries').all() })); } finally { avisosDeVerdade = false; }
     return;
   }
-  // MV_MARCAS=arquivo: a hora de cada passo da conversa por voz, para a medição (ferramentas/voz/etapas.py)
-  if (process.env.MV_MARCAS && /^\/api\/(ditado|voz|hermes\/(conversas\/[^/]+\/enviar|execucoes\/[^/]+\/(firmar|largar|orientar|parar)))/.test(q.url)) { const de = Date.now(), o = q.method + ' ' + q.url; let t1 = 0; const w = r.write.bind(r); r.write = (...a) => { t1 ||= Date.now(); return w(...a); }; r.once('close', () => appendFileSync(process.env.MV_MARCAS, JSON.stringify({ t: de, t1: t1 || Date.now(), fim: Date.now(), o, s: r.statusCode }) + '\n')); }
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
@@ -161,9 +167,10 @@ app.servidor.on('request', async (q, r) => {
       if (u.searchParams.has('fora')) caixa.fora = u.searchParams.get('fora') === '1'; if (u.searchParams.has('demora')) caixa.demora = Number(u.searchParams.get('demora'));
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...caixa, falas: db.prepare('SELECT * FROM porta_falas ORDER BY em').all(), levadas: db.prepare('SELECT run_id, de, para FROM porta_levadas').all() }));
     }
-    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. Devolve o que ela guardou
+    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. ?muitas=62&convs=id,id: a quantidade de coisas de um uso de verdade, das últimas 60 h. Devolve o que ela guardou
+      const muitas = Number(u.searchParams.get('muitas') || 0); if (muitas) encherMesa(muitas, u.searchParams.get('convs').split(','));
       const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.mesa\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
-      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all() }));
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all(), marcas: db.prepare('SELECT * FROM mesa_marcas').all(), destaques: db.prepare('SELECT * FROM mesa_destaques').all() }));
     }
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/push') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ versoes: db.prepare('SELECT DISTINCT versao FROM push_subs ORDER BY versao').all().map(x => x.versao), entregas: db.prepare('SELECT run_id, status, last_status FROM push_deliveries ORDER BY updated').all() })); } // quem se registrou e o que saiu

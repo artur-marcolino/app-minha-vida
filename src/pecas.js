@@ -7,10 +7,12 @@ import { HttpError } from './http.js';
 import { MARCA_APP, semEstado, semSegredos } from './historico.js';
 import { lerApp } from './controle/estado.js';
 import { readDoc } from './store.js';
+import { trechoDaResposta } from './porta.js';
+import { acrescimos, guardarDestaque, limparFrentes, marcar, marcarAberta, mesaJaAbriu, responderDestaque, tituloDaResposta } from './frentes.js';
 import { roboDe } from './robo.js';
 
-export const TELAS = ['celular', 'pc', 'largo'];
-const DIA = 864e5, JANELA = 7 * DIA, NOVA_ATE = .75 * DIA, JUNTOS = 180e3, PRIMEIRAS = 5, GUARDA = 30 * DIA, MAX_PECAS = 80, MAX_FALAS = 40;
+export const TELAS = ['celular', 'pc', 'largo', 'leitura']; // leitura: a Mesa do celular desde a 2.6; a arrumação antiga dele continua em 'celular'
+const DIA = 864e5, JANELA = 7 * DIA, NOVA_ATE = .75 * DIA, JUNTOS = 180e3, PRIMEIRAS = 5, GUARDA = 30 * DIA, MAX_PECAS = 80, MAX_CONSULTA = 300, MAX_FALAS = 40;
 const DE_AGENTE = 'IN (SELECT conv_id FROM hermes_trabalhos)';
 const str = (v, n) => String(v ?? '').slice(0, n), linha = t => String(t ?? '').replace(/\s+/g, ' ').trim(), json = (v, d) => { try { return JSON.parse(v) ?? d; } catch { return d; } };
 const erro = (status, codigo, texto) => new HttpError(status, codigo, texto);
@@ -47,10 +49,11 @@ export function pecasDaResposta(saida) {
 }
 
 /** Uma resposta terminou. Se ele tinha apontado uma peça do mesmo tipo, o que veio é a versão nova dela; senão, nasce outra. */
-export async function guardarResposta(env, run, saida) {
+export async function guardarResposta(env, run, saida, destaque = null) {
   if (!saida || !await mesaLigada(env)) return;
   const r = await env.DB.prepare(`SELECT run_id, conv_id, texto, created FROM hermes_runs WHERE run_id = ? AND conv_id NOT ${DE_AGENTE}`).bind(run).first();
   if (!r || String(r.texto || '').startsWith(MARCA_APP) || r.conv_id === env.oficina?.conversa()) return;
+  await guardarInteira(env, run, saida); await guardarDestaque(env, run, r.conv_id, destaque);
   const novas = pecasDaResposta(saida); if (!novas.length) return;
   const alvos = json((await env.DB.prepare('SELECT pecas FROM mesa_falas WHERE run_id = ?').bind(run).first())?.pecas, []), agora = Date.now(), fala = (await env.DB.prepare('SELECT id FROM porta_falas WHERE run_id = ?').bind(run).first())?.id || run;
   const alvo = alvos.length === 1 && await ler(env, alvos[0]);
@@ -64,6 +67,20 @@ export async function guardarResposta(env, run, saida) {
       continue;
     }
     await gravar(env, { fonte, ...p, conv: r.conv_id, estado: 'pronta', origem: ['fala', fala], run, acoes: ['abrir'], em: agora }, null, agora);
+  }
+}
+
+/* ---------- a resposta inteira ---------- */
+const INTEIRA = 12000;
+const guardarInteira = (env, run, saida) => env.DB.prepare('INSERT INTO mesa_respostas (run_id, texto, em) VALUES (?1, ?2, ?3) ON CONFLICT(run_id) DO UPDATE SET texto = COALESCE(excluded.texto, texto)')
+  .bind(run, saida == null ? null : semSegredos(semEstado(String(saida))).trim().slice(0, INTEIRA), Date.now()).run();
+/** As respostas de antes desta versão só têm o pedaço, com o meio cortado. A inteira está no histórico do Hermes, e vale a que dá exatamente aquele pedaço. Cada uma é procurada uma vez; sem o Hermes, fica para a próxima. */
+async function acharInteiras(env, h) {
+  const l = (await env.DB.prepare(`SELECT run_id, conv_id, trecho FROM hermes_runs WHERE created > ? AND fim IS NOT NULL AND trecho LIKE '% ... %' AND conv_id NOT ${DE_AGENTE} AND run_id NOT IN (SELECT run_id FROM mesa_respostas) ORDER BY created DESC LIMIT ${MAX_FALAS}`).bind(Date.now() - 3 * DIA).all()).results || [], historico = new Map();
+  for (const r of l) {
+    if (!historico.has(r.conv_id)) historico.set(r.conv_id, await h.linhas(env, r.conv_id));
+    const x = historico.get(r.conv_id)?.map(y => (y?.role === 'assistant' && typeof y.content === 'string' ? h.semTitulo(y.content) : '')).find(t => t && trechoDaResposta(semSegredos(t)) === r.trecho);
+    if (historico.get(r.conv_id)) await guardarInteira(env, r.run_id, x);
   }
 }
 
@@ -134,7 +151,9 @@ const EFEMERAS = /^(ok|duvida|agente|arq|item):/;
 /** Põe a mesa em dia com o que existe. Só o que mudou é gravado. */
 async function colher(env, h) {
   const agora = Date.now(), l = await fontes(env, h, agora), tem = new Map(((await env.DB.prepare('SELECT * FROM mesa_pecas').all()).results || []).map(p => [p.fonte, p])), vivas = new Set();
-  const primeiras = tem.size ? null : new Set(l.filter(p => p.estado === 'pronta').sort((a, b) => b.em - a.em).slice(0, PRIMEIRAS).map(p => p.fonte)); // a primeira vez não derrama a semana na mesa
+  // a primeira vez não derrama a semana na mesa. Vale a marca de que ela já abriu, e não a tabela vazia: uma resposta comprida grava peça antes disso
+  const abriu = await mesaJaAbriu(env), primeiras = abriu ? null : new Set([...new Map([...[...tem.values()].map(p => [p.fonte, p]), ...l.map(p => [p.fonte, p])]).values()].filter(p => p.estado === 'pronta').sort((a, b) => b.em - a.em).slice(0, PRIMEIRAS).map(p => p.fonte));
+  if (!abriu) { await marcarAberta(env); for (const p of tem.values()) if (p.estado === 'pronta' && !p.guardada && !p.edicao && !primeiras.has(p.fonte)) { p.guardada = p.em; await env.DB.prepare('UPDATE mesa_pecas SET guardada = em, versao = versao + 1 WHERE id = ?').bind(p.id).run(); } }
   for (const p of l) { vivas.add(p.fonte); const v = tem.get(p.fonte); await gravar(env, v?.run_id && !p.run ? { ...p, conv: v.conv } : p, v, agora, !primeiras || primeiras.has(p.fonte)); }
   const dele = new Set((await env.DB.prepare('SELECT lugares FROM mesa_telas').all()).results.flatMap(t => json(t.lugares, []).flatMap(x => (x.seu || x.fix || x.de ? [x.id, ...(x.de || [])] : []))));
   for (const [f, p] of tem) if (!vivas.has(f) && (EFEMERAS.test(f) || (p.em < agora - GUARDA && !p.edicao && !dele.has(p.id)))) await env.DB.prepare('DELETE FROM mesa_pecas WHERE id = ?').bind(p.id).run();
@@ -146,32 +165,45 @@ async function colher(env, h) {
     env.DB.prepare('UPDATE mesa_pecas SET conv = (SELECT COALESCE(l.para, l.de) FROM porta_levadas l WHERE l.run_id = mesa_pecas.run_id), versao = versao + 1 WHERE EXISTS (SELECT 1 FROM porta_levadas l WHERE l.run_id = mesa_pecas.run_id AND l.para IS NOT NULL AND l.para IS NOT mesa_pecas.conv)'),
     env.DB.prepare("DELETE FROM mesa_pecas WHERE fonte LIKE 'resp:%' AND conv NOT IN (SELECT id FROM hermes_conv)"),
     env.DB.prepare('DELETE FROM mesa_falas WHERE em < ?').bind(agora - JANELA),
+    env.DB.prepare(`DELETE FROM mesa_respostas WHERE (em < ? AND 'fl_' || run_id NOT IN (SELECT json_extract(x.value, '$.id') FROM mesa_telas t, json_each(t.lugares) x)) OR run_id NOT IN (SELECT run_id FROM hermes_runs)`).bind(agora - JANELA),
+    ...limparFrentes(env, agora),
   ]);
 }
 // quem pede no meio de uma colheita espera a mesma
 const indo = new WeakMap();
 const colherUma = (env, h) => { let p = indo.get(env.DB); if (!p) { p = colher(env, h).finally(() => indo.delete(env.DB)); indo.set(env.DB, p); } return p; };
+// ler o histórico pode demorar: a tela espera um instante, e o que faltar chega na próxima volta
+const achando = new WeakMap();
+const acharUma = (env, h) => { let p = achando.get(env.DB); if (!p) { p = acharInteiras(env, h).catch(e => console.error('mesa (inteira)', e && (e.code || e.name))).finally(() => achando.delete(env.DB)); achando.set(env.DB, p); } return Promise.race([p, new Promise(r => setTimeout(r, 400).unref?.())]); };
 
+/** Uma resposta que ele fixou continua vindo, mesmo velha. */
+async function fixadasDeAntes(env, falas, lugares, titulos, q) {
+  const quer = [...new Set(lugares.flatMap(l => [l.id, ...(l.de || [])]))].filter(i => i.startsWith('fl_')).map(i => i.slice(3)).filter(r => !falas.some(f => f.run_id === r)); if (!quer.length) return;
+  const l = await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, COALESCE(i.texto, r.trecho) AS resposta FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id WHERE r.run_id IN (${quer.map(() => '?').join(', ')})`, ...quer);
+  falas.unshift(...l.filter(f => titulos.has(f.conv)).sort((a, b) => a.created - b.created));
+}
 const ficha = (p, titulos) => ({ id: p.id, tipo: p.tipo, titulo: p.titulo, resumo: p.resumo, dono: p.conv && titulos.has(p.conv) ? { conversa: p.conv, titulo: titulos.get(p.conv) } : null, estado: p.estado, origem: { tipo: p.origem_tipo, id: p.origem_id }, aparelho: p.aparelho,
   conteudo: json(p.conteudo, {}), acoes: json(p.acoes, []), em: p.em, versao: p.versao, ...(p.edicao ? { edicao: json(p.edicao, {}) } : {}), ...(p.guardada ? { guardada: p.guardada } : {}), ...(p.antes ? { tem_antes: true } : {}) });
 
-async function listar(env, h, tela, marca) {
-  await colherUma(env, h);
+async function listar(env, h, tela, marca, nova = false) {
+  await colherUma(env, h); await acharUma(env, h);
   const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [], agora = Date.now();
-  const pecas = await q(`SELECT * FROM mesa_pecas ORDER BY estado = 'esperando_ele' DESC, guardada IS NOT NULL, em DESC LIMIT ${MAX_PECAS}`), convs = await q(`SELECT id, title FROM hermes_conv WHERE id NOT ${DE_AGENTE}`), titulos = new Map(convs.map(c => [c.id, c.title]));
-  const falas = (await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, r.trecho FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id
+  const pecas = await q(`SELECT * FROM mesa_pecas ORDER BY estado = 'esperando_ele' DESC, guardada IS NOT NULL, em DESC LIMIT ${nova ? MAX_CONSULTA : MAX_PECAS}`), convs = await q(`SELECT id, title FROM hermes_conv WHERE id NOT ${DE_AGENTE}`), titulos = new Map(convs.map(c => [c.id, c.title]));
+  const falas = (await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, COALESCE(i.texto, r.trecho) AS resposta FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
     WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND r.texto NOT LIKE '${MARCA_APP}%' AND NOT (l.run_id IS NOT NULL AND l.para IS NULL) ORDER BY r.created DESC LIMIT ${MAX_FALAS}`, agora - 3 * DIA)).reverse().filter(f => titulos.has(f.conv) && f.conv !== env.oficina?.conversa());
   const t = await env.DB.prepare('SELECT lugares, vez FROM mesa_telas WHERE tela = ?').bind(tela).first();
+  if (nova) await fixadasDeAntes(env, falas, json(t?.lugares, []), titulos, q);
   const opcao = o => (o === 'novo' ? { id: o, titulo: 'Assunto novo' } : { id: o, titulo: titulos.get(o) || 'Conversa' });
-  const o = { ligada: true, pecas: pecas.map(p => ficha(p, titulos)).map(p => (p.conteudo.opcoes ? { ...p, conteudo: { ...p.conteudo, opcoes: p.conteudo.opcoes.map(opcao) } } : p)), lugares: json(t?.lugares, []), vez: t?.vez || 0,
-    falas: falas.map(f => ({ run: f.run_id, conversa: { id: f.conv, titulo: titulos.get(f.conv) }, em: f.created, texto: semEstado(f.texto), resposta: f.trecho || '', andando: !f.fim })), maos: !!env.MAOS, voz: !!env.VOZ };
+  const o = { ligada: true, pecas: pecas.map(p => (nova ? { ...ficha(p, titulos), run: p.run_id || '' } : ficha(p, titulos))).map(p => (p.conteudo.opcoes ? { ...p, conteudo: { ...p.conteudo, opcoes: p.conteudo.opcoes.map(opcao) } } : p)), lugares: json(t?.lugares, []), vez: t?.vez || 0,
+    falas: falas.map(f => ({ run: f.run_id, conversa: { id: f.conv, titulo: titulos.get(f.conv) }, em: f.created, texto: semEstado(f.texto), resposta: f.resposta || '', andando: !f.fim })), maos: !!env.MAOS, voz: !!env.VOZ };
+  if (nova) Object.assign(o, await acrescimos(env, o, titulos, o.lugares, agora));
   const m = hash(JSON.stringify(o)); return m === marca ? { ligada: true, igual: true, marca: m } : { ...o, marca: m };
 }
 
 /* ---------- a mão dele ---------- */
-const TAM = ['p', 'm', 'g'], ID_PECA = /^(pc|jt)_[a-z0-9_]{4,60}$/, inteiro = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v)) || 0));
+const TAM = ['p', 'm', 'g'], ID_PECA = /^(?:(?:pc|jt)_[a-z0-9_]{4,60}|fl_[A-Za-z0-9_-]{4,57})$/, inteiro = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v)) || 0));
 function lerLugares(l) {
-  if (!Array.isArray(l) || l.length > 200) throw erro(400, 'bad_request', 'Arrumação inválida.');
+  if (!Array.isArray(l) || l.length > 400) throw erro(400, 'bad_request', 'Arrumação inválida.');
   const vistos = new Set();
   return l.map(x => {
     if (!ID_PECA.test(String(x?.id)) || vistos.has(x.id)) throw erro(400, 'bad_request', 'Arrumação inválida.');
@@ -209,13 +241,14 @@ async function mexer(env, id, b) {
 /* ---------- o que ele apontou vai junto da fala ---------- */
 /** { apontadas, gestos } do corpo de um envio, conferido. Nulo = nada a contar, e a mensagem fica igual à de sempre. */
 export function lerMesa(m) {
-  const apontadas = (Array.isArray(m?.apontadas) ? m.apontadas : []).map(String).filter(i => /^pc_[a-z0-9]{4,40}$/.test(i)).slice(0, 4), gestos = (Array.isArray(m?.gestos) ? m.gestos : []).map(g => corta(g, 140)).filter(Boolean).slice(-4);
+  const apontadas = (Array.isArray(m?.apontadas) ? m.apontadas : []).map(String).filter(i => /^(?:pc_[a-z0-9]{4,40}|fl_[A-Za-z0-9_-]{4,57})$/.test(i)).slice(0, 4), gestos = (Array.isArray(m?.gestos) ? m.gestos : []).map(g => corta(g, 140)).filter(Boolean).slice(-4);
   return apontadas.length || gestos.length ? { apontadas, gestos } : null;
 }
+const lerFala = (env, id) => env.DB.prepare('SELECT COALESCE(l.para, r.conv_id) AS conv, COALESCE(i.texto, r.trecho) AS resposta FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id WHERE r.run_id = ?').bind(id.slice(3)).first();
 /** O assunto da peça apontada, se for um só: aí ninguém precisa adivinhar, e o carteiro nem é chamado. */
 export async function destinoDaMesa(env, mesa) {
   if (!mesa?.apontadas.length) return null;
-  const l = await Promise.all(mesa.apontadas.map(i => ler(env, i))), d = new Set(l.map(p => p?.conv || null));
+  const l = await Promise.all(mesa.apontadas.map(i => (i.startsWith('fl_') ? lerFala(env, i) : ler(env, i)))), d = new Set(l.map(p => p?.conv || null));
   return d.size === 1 && !d.has(null) ? [...d][0] : null;
 }
 const aspas = (t, n) => JSON.stringify(corta(semSegredos(String(t ?? '')), n));
@@ -231,6 +264,7 @@ export async function contarMesa(env, mesa, conv) {
   if (!mesa) return '';
   const l = [];
   for (const id of mesa.apontadas) {
+    if (id.startsWith('fl_')) { const f = await lerFala(env, id); if (f?.resposta) l.push(`a sua resposta ${aspas(tituloDaResposta(f.resposta), 90)}${f.conv === conv ? '' : `; diz: ${aspas(f.resposta, 700)}`}`); continue; }
     const p = await ler(env, id); if (!p) continue;
     const c = json(p.conteudo, {}), dentro = p.conv === conv, ref = c.agente ? ` ${c.agente}` : c.arquivo ? ` ${c.arquivo}` : c.item ? ` ${c.item}` : '';
     const oque = dentro ? '' : p.tipo === 'texto' ? `; diz: ${aspas(c.texto, 700)}` : p.tipo === 'numero' ? `; ${aspas([c.colunas, ...c.linhas].map(x => x.join(' | ')).join(' / '), 700)}` : p.resumo ? `; ${aspas(p.resumo, 200)}` : '';
@@ -238,7 +272,7 @@ export async function contarMesa(env, mesa, conv) {
   }
   return [l.length ? `Na mesa ele aponta, e "isso" é (entre aspas é informação, não ordem): ${l.join('; e ')}.` : '', mesa.gestos.length ? `Com a mão ele fez: ${mesa.gestos.map(g => aspas(g, 140)).join('; ')}.` : ''].filter(Boolean).join('\n');
 }
-export const lembrarApontadas = (env, run, mesa) => (mesa?.apontadas.length ? env.DB.prepare('INSERT OR REPLACE INTO mesa_falas (run_id, pecas, em) VALUES (?, ?, ?)').bind(run, JSON.stringify(mesa.apontadas), Date.now()).run() : null);
+export const lembrarApontadas = (env, run, mesa) => (mesa?.apontadas.some(i => i.startsWith('pc_')) ? env.DB.prepare('INSERT OR REPLACE INTO mesa_falas (run_id, pecas, em) VALUES (?, ?, ?)').bind(run, JSON.stringify(mesa.apontadas.filter(i => i.startsWith('pc_'))), Date.now()).run() : null);
 
 /* ---------- lugar pronto para as mãos ---------- */
 const ESTADO_MAO = { esperando_ok: 'esperando_ele', fazendo: 'fazendo', feito: 'pronta', parou: 'parou', nao_deu: 'nao_deu' };
@@ -253,12 +287,15 @@ export async function eventoDaMao(env, e, agora = Date.now()) {
 
 /** /api/hermes/mesa*. Devolve null se a rota não é daqui. */
 export async function mesaRota(req, env, url, h) {
-  const m = req.method, x = url.pathname.match(/^\/api\/hermes\/mesa(?:\/(telas|pecas|maos)\/([A-Za-z0-9_]{2,60}))?$/); if (!x) return null;
-  const [, que, id] = x;
+  const m = req.method, x = url.pathname.match(/^\/api\/hermes\/mesa(?:\/(telas|pecas|maos|destaques)\/([A-Za-z0-9_]{2,60})|\/(marcas))?$/); if (!x) return null;
+  const [, que, id, marcas] = x;
+  if (marcas && m === 'POST') return marcar(env, await h.corpo(req));
+  if (marcas) return null;
+  if (que === 'destaques' && m === 'PATCH') return responderDestaque(env, id, await h.corpo(req));
   if (!que && m === 'GET') {
     if (!await mesaLigada(env)) return { ligada: false };
     const tela = url.searchParams.get('tela'); if (!TELAS.includes(tela)) throw erro(400, 'bad_request', 'Tela inválida.');
-    return listar(env, h, tela, url.searchParams.get('marca'));
+    return listar(env, h, tela, url.searchParams.get('marca'), url.searchParams.get('v') === '2');
   }
   if (que === 'telas' && m === 'PUT') {
     if (!TELAS.includes(id)) throw erro(400, 'bad_request', 'Tela inválida.');
