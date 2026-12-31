@@ -29,25 +29,19 @@ interface ArquivosImagem { fun ler(id: String): ByteArray?; fun gravar(id: Strin
 
 class ImagensNotas(private val rede: RedeImagens, private val arquivos: ArquivosImagem, private val armazem: Armazem) {
     private val trava = Mutex()
-    /** A fila está no disco e o aparelho não a abriu: não é o mesmo que estar vazia. */
-    private var porLer = false; private var fila: List<String> = lerFila()
-    private fun lerFila(): List<String> { val t = try { armazem.ler(FILA) } catch (e: Exception) { porLer = true; return emptyList() }; porLer = false; return runCatching { t?.let { lerJson(it).obj() }?.get("ids").lista().orEmpty().map { (it as JsonPrimitive).content } }.getOrDefault(emptyList()) }
-    @Synchronized private fun leuAFila(): Boolean { if (porLer) { val l = lerFila(); if (!porLer) fila = (l + fila).distinct() }; return !porLer }
+    private var fila: List<String> = runCatching { armazem.ler(FILA)?.let { lerJson(it).obj() }?.get("ids").lista().orEmpty().map { (it as JsonPrimitive).content } }.getOrDefault(emptyList())
     /** Ainda não subiram: só este aparelho tem. */
     val esperando: Set<String> get() = fila.toSet()
-    /** Não falta mandar nada, e a fila foi lida. */
-    val acabou get() = leuAFila() && fila.isEmpty()
-    @Synchronized private fun guarda(f: (List<String>) -> List<String>) { leuAFila(); fila = f(fila); armazem.gravar(FILA, objeto("ids" to JsonArray(fila.map(::JsonPrimitive))).toString()) }
+    @Synchronized private fun guarda(f: (List<String>) -> List<String>) { fila = f(fila); armazem.gravar(FILA, objeto("ids" to JsonArray(fila.map(::JsonPrimitive))).toString()) }
 
     /** Guarda a foto e põe na fila. Depois ponha imagem.linha() no texto da nota e chame enviar(). */
     fun guardar(imagem: ImagemNota, bytes: ByteArray) { arquivos.gravar(imagem.id, bytes); guarda { it - imagem.id + imagem.id } }
 
     /** Manda o que falta, em ordem. Devolve os ids que o servidor recusou de vez (grande demais, não é imagem): a foto continua neste aparelho. Lança SemSessao. */
     suspend fun enviar(): List<String> = trava.withLock {
-        val recusadas = ArrayList<String>(); leuAFila()
+        val recusadas = ArrayList<String>()
         for (id in fila.toList()) {
-            val b = try { arquivos.ler(id) } catch (e: java.io.IOException) { continue } // está lá e não abriu desta vez: fica na fila
-            if (b == null) { guarda { it - id }; continue }
+            val b = arquivos.ler(id); if (b == null) { guarda { it - id }; continue }
             val r = try { rede.mandar(id, b) } catch (e: SemRede) { return@withLock recusadas }
             when { r in 200..299 -> guarda { it - id }; r == 401 -> throw SemSessao(); r == 429 || r >= 500 -> return@withLock recusadas; else -> { recusadas += id; guarda { it - id } } }
         }
@@ -56,6 +50,6 @@ class ImagensNotas(private val rede: RedeImagens, private val arquivos: Arquivos
     /** Do aparelho, ou do servidor na primeira vez. null = ainda não chegou do outro aparelho, ou sumiu. Lança SemRede. */
     suspend fun ler(id: String): ByteArray? = arquivos.ler(id) ?: rede.buscar(id)?.also { arquivos.gravar(id, it) }
     /** Tira do aparelho as cópias que nenhuma nota nem proposta usa. O que ainda não subiu fica. Chame de vez em quando, nunca com o "Desfazer" na tela. */
-    fun arrumar(notas: List<JsonObject>, propostas: List<JsonObject>) { if (!leuAFila()) return; val usa = (notas.map { it.txt("body") } + propostas.flatMap { listOf(it.txt("base"), it.txt("corpo")) }).flatMap(::imagensDaNota).map { it.id }.toSet() + fila; arquivos.todos().filter { it !in usa }.forEach(arquivos::apagar) }
+    fun arrumar(notas: List<JsonObject>, propostas: List<JsonObject>) { val usa = (notas.map { it.txt("body") } + propostas.flatMap { listOf(it.txt("base"), it.txt("corpo")) }).flatMap(::imagensDaNota).map { it.id }.toSet() + fila; arquivos.todos().filter { it !in usa }.forEach(arquivos::apagar) }
     private companion object { const val FILA = "imagens-fila" }
 }

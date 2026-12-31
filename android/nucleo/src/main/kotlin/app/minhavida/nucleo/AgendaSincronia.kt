@@ -45,7 +45,7 @@ class AgendaSincronia(private val rede: Rede, private val armazem: Armazem, priv
     }
     private fun agendas(): List<AgendaInfo> = cache["agendas"].lista().orEmpty().mapNotNull { it.obj() }.map { a -> AgendaInfo(a.id, a.txt("nome"), a.txt("conta"), a.txt("cor"), a.sim("principal"), a.sim("escreve"), a["avisos"].lista().orEmpty().mapNotNull { it.txtOuVazio().toIntOrNull() }, a.sim("feriados")) }
     private fun mostra() { _estado.value = monta() }
-    @Synchronized private fun guardaFila(f: (List<JsonObject>) -> List<JsonObject>) { val leu = leuAFila(); val nova = f(fila); if (!leu && nova == fila) return; fila = nova; armazem.gravar(FILA, objeto("ops" to JsonArray(fila)).toString()); mostra() }
+    @Synchronized private fun guardaFila(f: (List<JsonObject>) -> List<JsonObject>) { leuAFila(); fila = f(fila); armazem.gravar(FILA, objeto("ops" to JsonArray(fila)).toString()); mostra() }
     /** O contrário de cada mudança. Fica fora da fila porque ela esvazia quando o Google devolve tudo, e o Desfazer ainda pode estar na tela. */
     private val voltas = LinkedHashMap<String, JsonObject>()
     @Synchronized private fun guardaVolta(op: String, v: JsonObject) { voltas[op] = v; if (voltas.size > 30) voltas.remove(voltas.keys.first()) }
