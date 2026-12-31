@@ -6,7 +6,6 @@ import app.minhavida.nucleo.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import java.util.UUID
 
 /**
  * A caixa única neste aparelho: quem decide a conversa é o servidor (src/porta.js). Aqui ficam o interruptor, a última fala levada para cada conversa
@@ -34,14 +33,12 @@ class PortaUnica internal constructor(private val cs: Conversas) {
     /** Enquanto ele escreve ou dita: o carteiro olha antes, e o envio não espera por ele. Falhar aqui não é nada. */
     fun olhar(texto: String) { if (ligada) cs.mv.escopo.launch { try { http.api("POST", "/api/hermes/porta/olhar", objeto("texto" to texto), umaVez = true) } catch (e: CancellationException) { throw e } catch (_: Exception) {} } }
 
-    /** Manda a fala. Nulo = a caixa está desligada (ou o servidor não a conhece): quem chamou segue do jeito de sempre. O mesmo texto repetido depois de uma queda usa o mesmo nome: não vira duas falas. */
-    internal suspend fun entrar(texto: String, aberta: String, voz: Boolean, mesa: JsonObject? = null): FalaDaPorta? {
-        val velha = prefs.getString("porta.tentativa", null)?.let { it.substringBefore('\n') to it.substringAfter('\n') }
-        val id = velha?.takeIf { it.second == texto }?.first ?: "f_" + UUID.randomUUID().toString().replace("-", "").also { prefs.edit { putString("porta.tentativa", "f_$it\n$texto") } }
+    /** Manda a fala. Nulo = a caixa está desligada (ou o servidor não a conhece): quem chamou segue do jeito de sempre. id: o nome da mensagem (Envio), o mesmo em toda repetição. */
+    internal suspend fun entrar(id: String, texto: String, aberta: String, voz: Boolean, mesa: JsonObject? = null): FalaDaPorta? {
         val r = try { http.api("POST", "/api/hermes/porta", objeto("id" to id, "texto" to texto, "aberta" to aberta.ifEmpty { null }, "voz" to if (voz) true else null, "mesa" to mesa, "aparelho" to if (!NO_COMPUTADOR) "celular" else if (System.getProperty("os.name").orEmpty().startsWith("Windows")) "windows" else "linux")) }
-        catch (e: ErroServidor) { if (e.codigo == "porta_desligada" || e.status == 404) { marcar(false, e.status != 404); prefs.edit { remove("porta.tentativa") }; return null }; throw e }
+        catch (e: ErroServidor) { if (e.codigo == "porta_desligada" || e.status == 404) { marcar(false, e.status != 404); return null }; throw e }
         val f = falaDaPorta(r) ?: throw IllegalStateException("O servidor respondeu de um jeito que não entendi. Tente de novo.")
-        prefs.edit { remove("porta.tentativa") }; guardar(f); return f
+        guardar(f); return f
     }
     private fun guardar(f: FalaDaPorta) {
         duvidas = duvidas.filter { it.fala != f.fala } + listOf(f).filter { it.duvida }

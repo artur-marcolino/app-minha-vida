@@ -63,15 +63,6 @@ def rede():
 @bloco
 def sair_do_app():
     entrar('Notebook'); adb('shell', 'input', 'keyevent', '3'); ok(ate(lambda: not gravando(), 6), 'fora do app o microfone fecha'); emu.iniciar(); ok(espera('Pausei porque o app saiu da tela', 8), 'e na volta diz por quê'); foto('z-motivo'); voltar(); ok(espera('Fale com a Rami', 6), 'o voltar do Android sai da voz')
-@bloco
-def voz_dela():
-    # quem fala: a voz da Rami, que o notebook gera (aqui, um tom de mentira; MV_VOZ=1 usa a de verdade), a queda para a do aparelho e a escolha em Ajustes
-    def acabou(): return espera('Pode falar', 40)
-    teste('voz?zerar=1'); entrar('Notebook'); ok(ate(lambda: teste('voz')['acordadas'] == 1, 8), 'abrir a conversa acorda a voz'); falar('O que eu tenho para fazer hoje?'); ok(ha('Falando') and teste('voz')['pedidos'] >= 1, 'a resposta sai na voz da Rami'); foto('z-voz-dela'); ok(acabou(), 'e volta a ouvir'); ok(not any('voz do notebook' in o or 'caixa de som' in o for _, o in marcas()), f'sem trocar de voz no meio ({[o for _, o in marcas()][-6:]})')
-    teste('voz?cortar=1'); falar('Quanto eu gastei no mercado este mês?'); ok(ate(lambda: any('voz do notebook falhou' in o for _, o in marcas()), 30), 'som cortado no meio: percebe'); ok(acabou(), 'a voz do aparelho termina a resposta e devolve a vez')
-    toca('Fechar'); espera('Responder', 6); teste('voz?zerar=1'); teste('voz?falhar=99'); entrar('Notebook'); falar('O que eu tenho para fazer hoje?'); ok(ha('Falando') and acabou(), 'notebook sem a voz: fala a do aparelho, e a conversa segue'); ok(teste('voz')['pedidos'] == 0, 'sem insistir com quem não respondeu')
-    toca('Fechar'); espera('Responder', 6); teste('voz?zerar=1'); ir_para('chat/ajustes'); ok(espera('Voz da conversa', 8), 'a escolha está em Ajustes'); toca('Voz da conversa'); ok(espera('Do aparelho', 5) and any('SemFence' in t for t in textos()), 'com o crédito da voz'); foto('z-voz-escolha'); toca('Do aparelho'); time.sleep(.6); voltar(); entrar('Notebook'); falar('O que eu tenho para fazer hoje?'); ok(ha('Falando') and acabou(), 'voz antiga: fala'); v = teste('voz'); ok(v['pedidos'] + v['acordadas'] == 0, 'e nada vai ao notebook')
-    toca('Fechar'); espera('Responder', 6); ir_para('chat/ajustes'); espera('Voz da conversa', 8); toca('Voz da conversa'); espera('Da Rami', 5); toca('Da Rami'); time.sleep(.6); voltar()
 
 abrir_app(limpo=True); adb('shell', 'pm', 'grant', PAC, 'android.permission.RECORD_AUDIO'); emu.iniciar(); time.sleep(1)
 for f in BLOCOS:

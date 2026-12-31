@@ -95,6 +95,8 @@ const anotar = (env, o) => { try { env.portaLog?.({ em: new Date().toISOString()
 /** Põe a fala na conversa escolhida e começa a resposta. Repetir depois de uma queda usa a mesma conversa e a mesma chave: o Hermes devolve a execução que já tinha aceitado. */
 async function entregar(env, h, f, para, por, chave = 'porta_' + f.id) {
   let conv = f.estado === 'indo' && f.conv ? f.conv : para, nova = f.nova;
+  // aceita há mais tempo do que o Hermes lembra da chave, e o aceite não voltou: quem sabe é o histórico
+  if (f.estado === 'indo' && conv !== NOVO && Date.now() - f.em > h.vale && await h.jaEsta(env, conv, f.texto, f.em)) { await env.DB.prepare("UPDATE porta_falas SET estado = 'levada' WHERE id = ?").bind(f.id).run(); return ficha(env, f.id); }
   if (conv === NOVO) { conv = await h.nova(env); nova = 1; }
   await env.DB.prepare("UPDATE porta_falas SET estado = 'indo', conv = ?, nova = ?, por = ? WHERE id = ?").bind(conv, nova ? 1 : 0, por, f.id).run();
   const r = await h.enviar(env, conv, { texto: f.texto, voz: !!f.voz, chave, mesa: json(f.mesa, null) });
@@ -225,7 +227,7 @@ export async function concluirTrocas(env, h) {
 }
 
 /** Dois toques no mesmo botão, ou o aparelho repetindo o envio: um depois do outro. */
-function umaPorVez(env, id, faz) {
+export function umaPorVez(env, id, faz) {
   const { indo } = memoria(env), antes = indo.get(id) || Promise.resolve(), p = antes.catch(() => null).then(faz); indo.set(id, p);
   const tira = () => { if (indo.get(id) === p) indo.delete(id); }; p.then(tira, tira); return p;
 }
@@ -260,8 +262,9 @@ export async function portaRota(req, env, url, h) {
     return { ligada, duvidas: await Promise.all((results || []).map(r => ficha(env, r.id))) };
   }
   if (m === 'POST' && (!id || id === 'olhar') && !acao) {
-    if (!ligada) throw erro(409, 'porta_desligada', 'A caixa única está desligada em Ajustes.');
-    const b = await h.corpo(req); if (id) { const t = String(b.texto ?? '').trim(); if (t && t.length <= h.max) adiantar(env, t); return { ok: true }; }
+    const b = await h.corpo(req), fora = erro(409, 'porta_desligada', 'A caixa única está desligada em Ajustes.');
+    if (!ligada && (id || !ID_FALA.test(String(b.id || '')) || !await lerFala(env, b.id))) throw fora; // a que já entrou termina o caminho dela
+    if (id) { const t = String(b.texto ?? '').trim(); if (t && t.length <= h.max) adiantar(env, t); return { ok: true }; }
     return umaPorVez(env, String(b.id), () => entrar(env, h, b));
   }
   if (!id) return null;
