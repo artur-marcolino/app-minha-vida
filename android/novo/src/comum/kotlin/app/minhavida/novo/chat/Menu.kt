@@ -56,7 +56,7 @@ import app.minhavida.nucleo.*
                 }
             }
         }
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), Arrangement.spacedBy(8.dp)) { Redondo(Icone.magnifyingGlass, "Buscar") { c.menu(false); c.ir("chat/busca") }; Botao("Nova conversa", { c.trocar("chat/inicio", "nova" to "1") }, Modifier.weight(1f), Tom.PRINCIPAL, altura = 56.dp) }
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), Arrangement.spacedBy(8.dp)) { Redondo(Icone.magnifyingGlass, "Buscar") { c.menu(false); c.ir("chat/busca") }; Botao("Nova conversa", { c.trocar("chat/inicio") }, Modifier.weight(1f), Tom.PRINCIPAL, altura = 56.dp) }
     }
 }
 @Composable private fun LocalDensityFator(): Float = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)

@@ -66,7 +66,7 @@ class Anexador(private val cs: Conversas) {
         if (uris.size > vagas) c.recado = Recado("Máximo de $MAX_ANEXOS anexos por mensagem.")
         for (u in uris.take(maxOf(0, vagas))) {
             try { val a = withContext(Dispatchers.IO) { copiar(u) }; por(c, a) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { c.recado = Recado(if (e is IOException && e !is java.io.FileNotFoundException) e.message ?: "Não consegui abrir o arquivo." else "Não consegui abrir o arquivo.") } // a do sistema traz só o nome interno dele
+            catch (e: CancellationException) { throw e } catch (e: Exception) { c.recado = Recado(if (e is IOException) e.message ?: "Não consegui abrir o arquivo." else "Não consegui abrir o arquivo.") }
         }
     }
     fun por(c: ConversaAberta, a: Anexo) { c.anexos = c.anexos + a; guardar(c); tentar(c, a) }

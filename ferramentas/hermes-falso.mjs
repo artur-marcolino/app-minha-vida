@@ -5,7 +5,7 @@
 //   etapas ...... raciocínio, ferramentas (uma falha), lista de tarefas e texto     lento ....... 60 linhas numeradas, uns 25 s ("bem lento": 80 s)
 //   aprovar ..... pede aprovação e espera                                           falhar ...... a execução falha no meio
 //   subagentes .. dois subagentes que entregam depois da resposta                   trabalho .... a Rami passa um trabalho ao Hermes
-//   arquivo ..... manda imagem, .md e .csv                                          mudo ........ a Rami não responde
+//   arquivo ..... manda imagem ("grande": 2900x7200), .md e .csv                    mudo ........ a Rami não responde
 //   crie uma tarefa: X ... cria no app                                              markdown .... títulos, lista, tabela e código
 // Por padrão imita a Rami única (RAMI_UNA=1), como na produção: "trabalho" vira um agente. MV_UNA=0 volta às duas vozes.
 // O que o pedido do agente diz escolhe o roteiro dele: aprovar (pede o OK), falhar, demorado (fica horas numa etapa, com lista de tarefas).
@@ -82,7 +82,7 @@ export async function ligar() {
   const conversaDe = run => (run.instrucoes.match(/ID desta conversa(?: no app)?: ([\w-]+)\./) || [])[1] || run.sessao;
 
   async function roteiro(run) {
-    const dito = run.input.split('[[app:estado]]')[0].trim(), t = semAcento(dito), quem = run.perfil, conv = conversaDe(run);
+    const t = semAcento(run.input), quem = run.perfil, conv = conversaDe(run);
     if (/está com uma nota aberta/.test(run.instrucoes)) { // src/notas.js: "põe X e Y", "tira Z", "resume", "mude o título para T"; "enrolar" devolve o que não é JSON
       const [, pedido] = run.input.match(/Pedido dele: ([^\n]*)/), l = run.input.split('Linhas da nota:\n')[1].split('\n').map(x => x.replace(/^\d+\| /, '')), k = semAcento(pedido);
       if (/falhar/.test(k)) throw new Falha('O modelo recusou (teste).');
@@ -128,7 +128,7 @@ export async function ligar() {
       return passo(run, { fala: 'Passei para o Hermes. Aviso quando ficar pronto.' });
     }
     if (/crie uma tarefa:/.test(t)) {
-      const title = dito.split(/tarefa:/i)[1].trim();
+      const title = run.input.split(/tarefa:/i)[1].trim();
       await passo(run, { usa: [{ nome: 'mcp__app__criar_tarefa', args: { titulo: title }, ms: 500, saida: () => doApp('/api/agente/dados/tasks', { titulo: title }) }] });
       return passo(run, { fala: `Anotei: **${title}**.` });
     }
@@ -149,7 +149,7 @@ export async function ligar() {
     if (/arquivo/.test(t)) {
       const md = '# Resumo do mês\n\nGastos **dentro** do previsto.\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ 820 |\n| Luz | R$ 140 |\n\n- [x] conferir\n- [ ] guardar\n';
       const enc = new TextEncoder();
-      const [r] = await passo(run, { fala: 'Vou gerar o gráfico e o resumo.', usa: [{ nome: 'terminal', args: { command: 'minha_vida.py arquivo enviar grafico.png' }, ms: 800, saida: async () => ({ output: [await enviarArquivo(conv, 'grafico.png', png(900, 560), 'image/png'), await enviarArquivo(conv, 'resumo.md', enc.encode(md), 'text/markdown'), await enviarArquivo(conv, 'gastos.csv', enc.encode('item;valor\n"Pão; francês";12,50\nLuz;140\n'), 'text/csv')].join('\n'), exit_code: 0 }) }] });
+      const [r] = await passo(run, { fala: 'Vou gerar o gráfico e o resumo.', usa: [{ nome: 'terminal', args: { command: 'minha_vida.py arquivo enviar grafico.png' }, ms: 800, saida: async () => ({ output: [await enviarArquivo(conv, 'grafico.png', /grande/.test(t) ? png(2900, 7200) : png(900, 560), 'image/png'), await enviarArquivo(conv, 'resumo.md', enc.encode(md), 'text/markdown'), await enviarArquivo(conv, 'gastos.csv', enc.encode('item;valor\n"Pão; francês";12,50\nLuz;140\n'), 'text/csv')].join('\n'), exit_code: 0 }) }] });
       return passo(run, { fala: `Aqui está o gráfico:\n\n${r.output.split('\n')[0]}\n\nE os textos:\n\n${r.output.split('\n').slice(1).join('\n')}` });
     }
     if (/lento/.test(t)) return passo(run, { fala: Array.from({ length: 60 }, (_, i) => `Linha ${i + 1} de 60 desta resposta comprida.`).join('\n\n'), ritmo: /bem lento/.test(t) ? 420 : 130, tamanho: 14 });
@@ -161,7 +161,7 @@ export async function ligar() {
       await passo(run, { usa: [todo(3)] });
       return passo(run, { fala: 'Tudo certo: os **42 testes** passaram.' });
     }
-    return passo(run, { fala: rami ? `Oi! Recebi “${dito.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
+    return passo(run, { fala: rami ? `Oi! Recebi “${run.input.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
   }
 
   async function rodar(run) {

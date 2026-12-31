@@ -59,7 +59,7 @@ internal fun MesaPc.menuDaConversa(cs: Conversas, ctx: android.content.Context, 
     Box(Modifier.fillMaxHeight().layout { q, k -> val p = q.measure(k.copy(minWidth = cheio.roundToPx(), maxWidth = cheio.roundToPx())); layout(larg.value.dp.roundToPx(), p.height) { p.place(0, 0) } }.clipToBounds().semantics { isTraversalGroup = true; paneTitle = "Menu" }) {
         Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)) {
             Box(Modifier.height(52.dp), Alignment.CenterStart) { BotaoPc(Icone.sidebarSimple, if (rec) "Abrir o menu" else "Recolher o menu", tecla = "Ctrl+B") { m.recolhe() } }
-            LinhaDoMenu(m, Icone.notePencil, "Nova conversa", linha == "chat/inicio", s) { if (m.comAlt) m.aoLado("chat/inicio", mapOf("nova" to "1")) else m.abreConversa(null, mapOf("nova" to "1")) }
+            LinhaDoMenu(m, Icone.notePencil, "Nova conversa", linha == "chat/inicio", s) { if (m.comAlt) m.aoLado("chat/inicio") else m.abreConversa(null) }
             LinhaDoMenu(m, Icone.magnifyingGlass, "Buscar", false, s, fim = { S("Ctrl K", linhas = 1) }) { m.abrePaleta() }
             Spacer(Modifier.height(18.dp))
             for (a in remember(m) { m.noMenu() }) key(a.tela) { LinhaDoMenu(m, a.icone, a.nome, linha == a.area, s, fim = if (a.area == "agentes" && pedem > 0) ({ S(if (pedem == 1) "1 pede você" else "$pedem pedem você", cor = Cor.ac, estilo = Letra.sForte, linhas = 1) }) else if (!a.construida) ({ S("em construção", linhas = 1) }) else null, alerta = a.area == "agentes" && pedem > 0 && linha != "agentes",

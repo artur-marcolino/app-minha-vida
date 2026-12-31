@@ -52,8 +52,7 @@ export async function cena(t, extra = {}, { pasta, desde = 0 } = {}) {
       const x = p.match(/^\/v1\/runs\/([^/]+)(?:\/([\w-]+))?$/), r = x && runs.get(x[1]);
       if (!r) return new Response('{}', { status: 404 });
       if (!x[2]) return Response.json(r);
-      if (x[2] === 'events') return h.semEventos ? new Response('', { status: 404 }) : new Response((r.eventos || []).map(e => `data: ${JSON.stringify(e)}\n\n`).join(''));
-      if (x[2] === 'stop') { h.aoParar?.(r); if (r.status !== 'completed') r.status = 'cancelled'; } if (x[2] === 'resolve-unknown') r.baixa = b;
+      if (x[2] === 'stop') r.status = 'cancelled'; if (x[2] === 'resolve-unknown') r.baixa = b;
       if (x[2] === 'approval') { h.aoResponder?.(b); r.pending_controls = []; r.status = 'running'; r.escolha = b.choice; }
       return Response.json({ ok: true });
     } },
