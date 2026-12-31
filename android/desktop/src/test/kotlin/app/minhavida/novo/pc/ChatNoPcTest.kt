@@ -1,7 +1,5 @@
 package app.minhavida.novo.pc
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalContext
@@ -91,8 +89,6 @@ class ChatNoPcTest : ProvaDoNovoPc() {
     @Test fun `a entrada e uma coluna estreita no meio da janela`() { runDesktopComposeUiTest(1920, 1080) { naoPintar(); val a = Aparencia(app, app.mv.prefs)
         setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { androidx.compose.foundation.layout.Box { TelaEntrar { } } } } }; waitForIdle(); val b = onNode(hasText("Entrar com o Google") and hasClickAction()).getBoundsInRoot()
         assertEquals(420f, (b.right - b.left).value, 1f); assertEquals(960f, (b.left + b.right).value / 2, 1f) } }
-    @Test fun `a conta que nao abriu e explicada na entrada, com o botao de entrar`() { for ((l, h) in listOf(1100 to 760, 1920 to 1080, 3440 to 1440)) for (e in listOf(false, true)) runDesktopComposeUiTest(l, h) { naoPintar(); app.mv.prefs.edit().putString("novo.tema", if (e) "ESCURO" else "CLARO").commit(); val a = Aparencia(app, app.mv.prefs); app.mv.recadoLogin.value = CONTA_FECHADA
-        setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(Cor.bg)) { TelaEntrar { } } } } }; anda(); onNode(hasText(CONTA_FECHADA)).assertIsDisplayed(); onNode(hasText("Entrar com o Google") and hasClickAction()).assertIsDisplayed().assertIsEnabled(); foto("conta-fechada-$l${if (e) "-escuro" else ""}"); app.mv.recadoLogin.value = null } }
     @Test fun `mouse parado no meio da tela nao escolhe a linha da busca`() { cena(); janela { m -> ate("lista") { cs.lista?.isNotEmpty() == true }; val meio = androidx.compose.ui.geometry.Offset(960f, 640f); onRoot().performMouseInput { moveTo(meio) }; anda(200); tecla(Key.K, ctrl = true); anda(300)
         onRoot().performMouseInput { moveTo(meio) } /* o sistema repete a posição quando algo aparece debaixo do mouse */; anda(200); assertEquals(0, m.paleta!!.em); onAllNodes(hasSetTextAction() and hasContentDescription("Buscar")).onLast().performTextInput("agentes"); onRoot().performMouseInput { moveTo(meio) }; anda(200); tecla(Key.Enter); ate("abriu o que ele escreveu") { m.uso.tela.id == "chat/agentes" }
         tecla(Key.K, ctrl = true); anda(300); onRoot().performMouseInput { moveTo(meio + androidx.compose.ui.geometry.Offset(4f, 0f)) }; anda(200); assertTrue(m.paleta!!.em > 0, "mexer de verdade escolhe") } }
