@@ -141,8 +141,8 @@ for f in sys.stdin.read().splitlines(): print(hashlib.sha256(open(f, "rb").read(
   for f in android/{app,novo,desktop}/build.gradle.kts; do grep -qxF "$f" <<<"$l" && s=$(awk -v f="$f" -v n="$(sem_versao "$f" | sha256sum) $f" 'substr($0, 67) == f { print n; next } { print }' <<<"$s"); done; printf '%s\n' "$s" | sha256sum | cut -c1-24); }
 PROVAS="$FILAS/provas.txt"; DO_ZERO=''
 P=(ferramentas/emu.py ferramentas/leitor ferramentas/controle ferramentas/roteiros/comum.py ferramentas/roteiros/novo_comum.py ferramentas/roteiros/financas_cena.py) # as peças que os roteiros usam
-# Todo roteiro novo entra na noite sozinho, menos estes: peças, medidas de velocidade (mudam com o notebook, não com o app) e entregas de um arquivo só, que pedem argumento. novo_voz tem emulador próprio
-FORA="comum conferir novo_comum financas_cena escolher novo_fluidez novo_fluidez_an novo_financas_fluidez novo_entrega novo_no_antigo novo_por_cima"
+# Todo roteiro novo entra na noite sozinho, menos estes: peças, medidas de velocidade (mudam com o notebook, não com o app) e os que pedem argumento (entregas de um arquivo só, novo_compressao). novo_voz tem emulador próprio
+FORA="comum conferir novo_comum financas_cena escolher novo_fluidez novo_fluidez_an novo_financas_fluidez novo_entrega novo_no_antigo novo_por_cima novo_compressao novo_quadro_fluidez"
 # O que não roda de noite num roteiro: fotos (as sem emulador já conferem) e velocidade
 pedacos_da_noite() { case "$1" in novo_inteiro) echo vaivem,tirado,semrede,avisos ;; novo_financas) echo custo,futuro,vr,detalhes,semrede,primeira ;; esac; }
 ja_passou() { # digital, nome, desde (segundos): quando passou com estes mesmos arquivos; calado, não passou
