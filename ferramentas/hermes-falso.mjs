@@ -27,9 +27,9 @@ class Falha extends Error {}
 export async function ligar() {
   const APP = `http://127.0.0.1:${Number(process.argv[2] || 8790)}`;
   const CHAVES = { hermes: 'chave-falsa-hermes', rami: 'chave-falsa-rami' };
-  let sessoes, runs, recebidos, ultimo = 100, geracao = 0, falharNoticias = 0, demora = 700, falaFixa = ''; const decisoes = [];
+  let sessoes, runs, recebidos, chaves, ultimo = 100, geracao = 0, falharNoticias = 0, demora = 700, falaFixa = ''; const decisoes = [];
   const retomadas = [];
-  const limpar = () => { demora = 700; falaFixa = ''; for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; };
+  const limpar = () => { demora = 700; falaFixa = ''; for (const r of runs?.values() || []) { r.parar = true; for (const o of r.ouvintes) o.end(); } geracao++; sessoes = { hermes: new Map(), rami: new Map() }; runs = new Map(); recebidos = []; chaves = new Map(); };
   limpar();
   const novo = p => p + Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
   const linha = (l, role, d) => { l.push({ id: ++ultimo, role, timestamp: agora(), ...d }); return l.at(-1); };
@@ -213,10 +213,14 @@ export async function ligar() {
       return json({ data: l.slice(ini, fim), pagination: { has_more: ini > 0, next_cursor: ini > 0 ? String(ini) : null } });
     }
     if (p === '/v1/runs' && m === 'POST') {
+      // a mesma chave com o mesmo corpo devolve a execução que já existe; com outro corpo, recusa: como o de verdade
+      const chave = q.headers['idempotency-key'], corpo = JSON.stringify(b), ja = chave && chaves.get(chave);
+      if (ja) return ja.corpo === corpo ? json({ run_id: ja.id, status: runs.get(ja.id).status }) : json({ error: { code: 'idempotency_key_conflict' } }, 409);
       if (!S.has(b.session_id)) S.set(b.session_id, []);
       const [, dito, bloco = ''] = String(b.input).match(/^([^]*?)(\n\n\[\[app:estado\]\]\n[^]*\[\[\/app:estado\]\])?$/); // o que o app põe no fim da mensagem (src/historico.js) vale como instrução; na sessão fica como chegou, para provar que o app o esconde
       const run = { id: 'run_' + novo(''), perfil, sessao: b.session_id, bruto: String(b.input), input: dito, instrucoes: String(b.instructions || '') + bloco, modelo: b.model || null, esforco: b.model_options?.reasoning?.effort || null, status: 'queued', eventos: [], ouvintes: new Set(), orientacoes: [], recebidas: [], saida: '' };
       const ocupada = [...runs.values()].some(o => o.sessao === run.sessao && o.perfil === perfil && /^(running|queued|waiting_for_approval)$/.test(o.status));
+      if (chave) chaves.set(chave, { id: run.id, corpo });
       runs.set(run.id, run); recebidos.push({ perfil, input: run.input, model: b.model || null, esforco: b.model_options?.reasoning?.effort || null, modo: /escopo de permissão somente para este envio: (\w+)/i.exec(run.instrucoes)?.[1] || 'smart' });
       json({ run_id: run.id, status: ocupada ? 'queued' : 'started' });
       if (!ocupada) rodar(run);
