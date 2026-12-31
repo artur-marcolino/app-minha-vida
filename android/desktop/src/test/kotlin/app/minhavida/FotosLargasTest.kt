@@ -26,7 +26,7 @@ class FotosLargasTest {
     @Test fun `todas as telas em cada monitor`() {
         val pasta = System.getenv("MV_LARGAS"); assumeTrue(!pasta.isNullOrEmpty(), "só quando pedem, com MV_LARGAS")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Sao_Paulo")); File(pasta!!).mkdirs()
-        val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().commit(); Sessao(app).token = "teste"; CenaPc.dados(app); CenaPc.conversas()
+        val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().commit(); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); CenaPc.dados(app); CenaPc.conversas()
         val hab = app.mv.sincronia.docs.value["habits"]?.get("items").lista()?.firstOrNull().obj()?.id.orEmpty()
         for (tam in (System.getenv("MV_TAMANHOS") ?: "3440x1440,2560x1080,1920x1080,1366x768,3440x1440@125").split(',')) {
             val (l, a) = tam.substringBefore('@').split('x').map { it.toInt() }; val escala = (tam.substringAfter('@', "100")).toFloat() / 100

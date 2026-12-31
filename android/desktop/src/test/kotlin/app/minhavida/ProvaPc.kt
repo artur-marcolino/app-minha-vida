@@ -20,7 +20,7 @@ import kotlin.test.fail
 abstract class ProvaPc {
     init { System.setProperty("kotlinx.coroutines.test.default_timeout", "4m") } // o padrão é 1 min, curto para uma volta por todas as telas
     protected val sv = ServidorDeConversas.also { it.servidor }
-    protected val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); Sessao(it).token = "teste"; Cena.guardar(it) }
+    protected val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); it.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); Cena.guardar(it) }
     protected val cs get() = Conversas.de(app)
 
     /** larg e alt em dp. Meia escala: as medidas são as mesmas, com um quarto dos pontos para desenhar. */

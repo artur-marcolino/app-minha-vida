@@ -36,7 +36,7 @@ data class Anexo(
 /** Anexos que saem e arquivos que chegam. */
 class Anexador(private val cs: Conversas) {
     private val app = cs.app; private val prefs get() = cs.mv.prefs
-    internal val pasta = File(app.filesDir, "anexos").apply { mkdirs() }
+    private val pasta = File(app.filesDir, "anexos").apply { mkdirs() }
     private val baixados = File(app.cacheDir, "conversas").apply { mkdirs() }
     private val envios = HashMap<String, Job>()
     /** Imagens das conversas: mesma sessão do app e cópia em disco, para abrir sem internet. */
@@ -45,9 +45,15 @@ class Anexador(private val cs: Conversas) {
 
     /* ---------- o que está na barra ---------- */
     fun guardar(c: ConversaAberta) = prefs.edit {
-        if (c.anexos.isEmpty()) remove("conversa.anexos.${c.guarda}") else putString("conversa.anexos.${c.guarda}", JsonArray(c.anexos.map(::anexoEmJson)).toString())
+        if (c.anexos.isEmpty()) remove("conversa.anexos.${c.guarda}") else putString("conversa.anexos.${c.guarda}", JsonArray(c.anexos.map { a ->
+            objeto("local" to a.local, "nome" to a.nome, "tipo" to a.tipo, "tamanho" to a.tamanho, "arquivo" to a.arquivo.name, "voz" to a.voz, "dur" to a.dur,
+                "meta" to a.meta?.let { m -> objeto("id" to m.id, "nome" to m.nome, "tipo" to m.tipo, "tamanho" to m.tamanho, "origem" to "dono", "criado" to m.criado) })
+        }).toString())
     }
-    fun guardados(id: String): List<Anexo> = prefs.getString("conversa.anexos.$id", null)?.let { t -> runCatching { lerJson(t).lista() }.getOrNull() }.orEmpty().mapNotNull { it.obj()?.let { o -> anexoDoJson(o, pasta) } }
+    fun guardados(id: String): List<Anexo> = prefs.getString("conversa.anexos.$id", null)?.let { t -> runCatching { lerJson(t).lista() }.getOrNull() }.orEmpty().mapNotNull { it.obj() }.mapNotNull { o ->
+        val meta = o["meta"].obj()?.let(::arquivoDe); val f = File(pasta, o.txt("arquivo"))
+        if (meta == null && !f.exists()) null else Anexo(o.txt("local"), o.txt("nome"), o.txt("tipo"), o.longo("tamanho"), f, if (meta != null) Anexo.Estado.PRONTO else Anexo.Estado.PARADO, meta = meta, voz = o.sim("voz"), dur = o.longo("dur"))
+    }
     fun esquecer(id: String) { guardados(id).forEach { it.arquivo.delete() }; prefs.edit { remove("conversa.anexos.$id") } }
     fun limpar() { envios.values.forEach { it.cancel() }; envios.clear(); pasta.listFiles()?.forEach { it.delete() }; baixados.listFiles()?.forEach { it.delete() }; imagens.diskCache?.clear(); imagens.memoryCache?.clear() }
 
@@ -97,15 +103,13 @@ class Anexador(private val cs: Conversas) {
         val a = c.anexos.find { it.local == local }?.takeIf { it.meta == null } ?: return
         mudar(c, local) { it.copy(estado = Anexo.Estado.ENVIANDO, progresso = 0f, erro = "") }
         try {
-            val p = subir(c.id, a) { p -> cs.mv.escopo.launch { mudar(c, local) { if (it.estado == Anexo.Estado.ENVIANDO) it.copy(progresso = p) else it } } }; mudar(c, local) { p }; guardar(c)
+            val r = cs.mv.http.mandar("POST", "/api/hermes/conversas/${c.id}/arquivos", CorpoComProgresso(a.arquivo, a.tipo) { p -> cs.mv.escopo.launch { mudar(c, local) { if (it.estado == Anexo.Estado.ENVIANDO) it.copy(progresso = p) else it } } },
+                mapOf("x-nome" to URLEncoder.encode(a.nome, "UTF-8").replace("+", "%20")))
+            val corpo = r.corpo
+            if (r.status !in 200..299 || corpo == null) throw IOException(corpo?.get("error").obj()?.txt("message")?.ifEmpty { null } ?: "Não consegui enviar (${r.status}).")
+            val m = arquivoDe(corpo); withContext(Dispatchers.IO) { runCatching { a.arquivo.copyTo(noCache(m), true) } }
+            mudar(c, local) { it.copy(estado = Anexo.Estado.PRONTO, progresso = 1f, meta = m, nome = m.nome, tipo = m.tipo) }; guardar(c)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { mudar(c, local) { it.copy(estado = Anexo.Estado.ERRO, erro = e.message ?: "Falha ao enviar.") } }
-    }
-    /** Sobe um anexo e devolve como ele ficou. */
-    internal suspend fun subir(conversa: String, a: Anexo, aoAndar: (Float) -> Unit = {}): Anexo {
-        val r = cs.mv.http.mandar("POST", "/api/hermes/conversas/$conversa/arquivos", CorpoComProgresso(a.arquivo, a.tipo, aoAndar), mapOf("x-nome" to URLEncoder.encode(a.nome, "UTF-8").replace("+", "%20"))); val corpo = r.corpo
-        if (r.status !in 200..299 || corpo == null) throw ErroServidor(r.status, corpo?.get("error").obj()?.txt("code")?.ifEmpty { null } ?: "http_${r.status}", corpo?.get("error").obj()?.txt("message")?.ifEmpty { null } ?: "Não consegui enviar (${r.status}).")
-        val m = arquivoDe(corpo); withContext(Dispatchers.IO) { runCatching { a.arquivo.copyTo(noCache(m), true) } }
-        return a.copy(estado = Anexo.Estado.PRONTO, progresso = 1f, erro = "", meta = m, nome = m.nome, tipo = m.tipo)
     }
     fun tirar(c: ConversaAberta, a: Anexo) {
         envios.remove(a.local)?.cancel(); c.anexos = c.anexos.filter { it.local != a.local }; guardar(c); a.arquivo.delete()
