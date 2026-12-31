@@ -7,7 +7,6 @@ import { HttpError } from './http.js';
 import { MARCA_APP, semEstado, semSegredos } from './historico.js';
 import { lerApp } from './controle/estado.js';
 import { readDoc } from './store.js';
-import { trechoDaResposta } from './porta.js';
 import { roboDe } from './robo.js';
 
 export const TELAS = ['celular', 'pc', 'largo'];
@@ -52,7 +51,6 @@ export async function guardarResposta(env, run, saida) {
   if (!saida || !await mesaLigada(env)) return;
   const r = await env.DB.prepare(`SELECT run_id, conv_id, texto, created FROM hermes_runs WHERE run_id = ? AND conv_id NOT ${DE_AGENTE}`).bind(run).first();
   if (!r || String(r.texto || '').startsWith(MARCA_APP) || r.conv_id === env.oficina?.conversa()) return;
-  await guardarInteira(env, run, saida);
   const novas = pecasDaResposta(saida); if (!novas.length) return;
   const alvos = json((await env.DB.prepare('SELECT pecas FROM mesa_falas WHERE run_id = ?').bind(run).first())?.pecas, []), agora = Date.now(), fala = (await env.DB.prepare('SELECT id FROM porta_falas WHERE run_id = ?').bind(run).first())?.id || run;
   const alvo = alvos.length === 1 && await ler(env, alvos[0]);
@@ -66,20 +64,6 @@ export async function guardarResposta(env, run, saida) {
       continue;
     }
     await gravar(env, { fonte, ...p, conv: r.conv_id, estado: 'pronta', origem: ['fala', fala], run, acoes: ['abrir'], em: agora }, null, agora);
-  }
-}
-
-/* ---------- a resposta inteira ---------- */
-const INTEIRA = 12000;
-const guardarInteira = (env, run, saida) => env.DB.prepare('INSERT INTO mesa_respostas (run_id, texto, em) VALUES (?1, ?2, ?3) ON CONFLICT(run_id) DO UPDATE SET texto = COALESCE(excluded.texto, texto)')
-  .bind(run, saida == null ? null : semSegredos(semEstado(String(saida))).trim().slice(0, INTEIRA), Date.now()).run();
-/** As respostas de antes desta versão só têm o pedaço, com o meio cortado. A inteira está no histórico do Hermes, e vale a que dá exatamente aquele pedaço. Cada uma é procurada uma vez; sem o Hermes, fica para a próxima. */
-async function acharInteiras(env, h) {
-  const l = (await env.DB.prepare(`SELECT run_id, conv_id, trecho FROM hermes_runs WHERE created > ? AND fim IS NOT NULL AND trecho LIKE '% ... %' AND conv_id NOT ${DE_AGENTE} AND run_id NOT IN (SELECT run_id FROM mesa_respostas) ORDER BY created DESC LIMIT ${MAX_FALAS}`).bind(Date.now() - 3 * DIA).all()).results || [], historico = new Map();
-  for (const r of l) {
-    if (!historico.has(r.conv_id)) historico.set(r.conv_id, await h.linhas(env, r.conv_id));
-    const x = historico.get(r.conv_id)?.map(y => (y?.role === 'assistant' && typeof y.content === 'string' ? h.semTitulo(y.content) : '')).find(t => t && trechoDaResposta(semSegredos(t)) === r.trecho);
-    if (historico.get(r.conv_id)) await guardarInteira(env, r.run_id, x);
   }
 }
 
@@ -162,29 +146,25 @@ async function colher(env, h) {
     env.DB.prepare('UPDATE mesa_pecas SET conv = (SELECT COALESCE(l.para, l.de) FROM porta_levadas l WHERE l.run_id = mesa_pecas.run_id), versao = versao + 1 WHERE EXISTS (SELECT 1 FROM porta_levadas l WHERE l.run_id = mesa_pecas.run_id AND l.para IS NOT NULL AND l.para IS NOT mesa_pecas.conv)'),
     env.DB.prepare("DELETE FROM mesa_pecas WHERE fonte LIKE 'resp:%' AND conv NOT IN (SELECT id FROM hermes_conv)"),
     env.DB.prepare('DELETE FROM mesa_falas WHERE em < ?').bind(agora - JANELA),
-    env.DB.prepare('DELETE FROM mesa_respostas WHERE em < ? OR run_id NOT IN (SELECT run_id FROM hermes_runs)').bind(agora - JANELA),
   ]);
 }
 // quem pede no meio de uma colheita espera a mesma
 const indo = new WeakMap();
 const colherUma = (env, h) => { let p = indo.get(env.DB); if (!p) { p = colher(env, h).finally(() => indo.delete(env.DB)); indo.set(env.DB, p); } return p; };
-// ler o histórico pode demorar: a tela espera um instante, e o que faltar chega na próxima volta
-const achando = new WeakMap();
-const acharUma = (env, h) => { let p = achando.get(env.DB); if (!p) { p = acharInteiras(env, h).catch(e => console.error('mesa (inteira)', e && (e.code || e.name))).finally(() => achando.delete(env.DB)); achando.set(env.DB, p); } return Promise.race([p, new Promise(r => setTimeout(r, 400).unref?.())]); };
 
 const ficha = (p, titulos) => ({ id: p.id, tipo: p.tipo, titulo: p.titulo, resumo: p.resumo, dono: p.conv && titulos.has(p.conv) ? { conversa: p.conv, titulo: titulos.get(p.conv) } : null, estado: p.estado, origem: { tipo: p.origem_tipo, id: p.origem_id }, aparelho: p.aparelho,
   conteudo: json(p.conteudo, {}), acoes: json(p.acoes, []), em: p.em, versao: p.versao, ...(p.edicao ? { edicao: json(p.edicao, {}) } : {}), ...(p.guardada ? { guardada: p.guardada } : {}), ...(p.antes ? { tem_antes: true } : {}) });
 
 async function listar(env, h, tela, marca) {
-  await colherUma(env, h); await acharUma(env, h);
+  await colherUma(env, h);
   const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [], agora = Date.now();
   const pecas = await q(`SELECT * FROM mesa_pecas ORDER BY estado = 'esperando_ele' DESC, guardada IS NOT NULL, em DESC LIMIT ${MAX_PECAS}`), convs = await q(`SELECT id, title FROM hermes_conv WHERE id NOT ${DE_AGENTE}`), titulos = new Map(convs.map(c => [c.id, c.title]));
-  const falas = (await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, COALESCE(i.texto, r.trecho) AS resposta FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
+  const falas = (await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, r.trecho FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id
     WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND r.texto NOT LIKE '${MARCA_APP}%' AND NOT (l.run_id IS NOT NULL AND l.para IS NULL) ORDER BY r.created DESC LIMIT ${MAX_FALAS}`, agora - 3 * DIA)).reverse().filter(f => titulos.has(f.conv) && f.conv !== env.oficina?.conversa());
   const t = await env.DB.prepare('SELECT lugares, vez FROM mesa_telas WHERE tela = ?').bind(tela).first();
   const opcao = o => (o === 'novo' ? { id: o, titulo: 'Assunto novo' } : { id: o, titulo: titulos.get(o) || 'Conversa' });
   const o = { ligada: true, pecas: pecas.map(p => ficha(p, titulos)).map(p => (p.conteudo.opcoes ? { ...p, conteudo: { ...p.conteudo, opcoes: p.conteudo.opcoes.map(opcao) } } : p)), lugares: json(t?.lugares, []), vez: t?.vez || 0,
-    falas: falas.map(f => ({ run: f.run_id, conversa: { id: f.conv, titulo: titulos.get(f.conv) }, em: f.created, texto: semEstado(f.texto), resposta: f.resposta || '', andando: !f.fim })), maos: !!env.MAOS, voz: !!env.VOZ };
+    falas: falas.map(f => ({ run: f.run_id, conversa: { id: f.conv, titulo: titulos.get(f.conv) }, em: f.created, texto: semEstado(f.texto), resposta: f.trecho || '', andando: !f.fim })), maos: !!env.MAOS, voz: !!env.VOZ };
   const m = hash(JSON.stringify(o)); return m === marca ? { ligada: true, igual: true, marca: m } : { ...o, marca: m };
 }
 

@@ -28,8 +28,6 @@ class CenaDaMesa(agora: Long, quais: Int = 5) {
     fun fala(run: String, c: JsonObject, em: Long, texto: String, resposta: String) = objeto("run" to run, "conversa" to objeto("id" to c.txt("conversa"), "titulo" to c.txt("titulo")), "em" to em, "texto" to texto, "resposta" to resposta, "andando" to resposta.isEmpty())
     /** Um trabalho das mãos num computador, como eventoDaMao o deixa. */
     fun mao(em: Long) { val p = peca("pc_mao00001", "passo", "Abrir o relatório", "Abrindo relatorio.pdf no Windows", casa, "fazendo", em, objeto("passo" to 2, "de" to 4, "imagem" to false), "parar"); pecas[p.id] = JsonObject(p + objeto("aparelho" to "windows")) }
-    /** Uma peça com as imagens entregues juntas, como juntarArquivos a deixa. */
-    fun imagens(em: Long, l: List<JsonObject>) { val p = peca("pc_fotos001", "arquivo", "${l[0].txt("nome")} e mais ${l.size - 1}", "${l.size} arquivos entregues juntos", app, "pronta", em, JsonObject(l[0] + objeto("arquivos" to l)), "abrir"); pecas[p.id] = p }
     fun muda(id: String, vararg p: Pair<String, Any?>) { pecas[id] = JsonObject(pecas.getValue(id) + objeto(*p)); vez++ }
     /** m, caminho e corpo de um pedido. Nulo: não é da Mesa. */
     @Synchronized fun responder(metodo: String, p: String, b: JsonObject?): Pair<Int, JsonObject>? { if (!p.startsWith("/api/hermes/mesa")) return null; val id = p.substringAfterLast('/')
@@ -38,11 +36,4 @@ class CenaDaMesa(agora: Long, quais: Int = 5) {
             metodo == "PUT" -> { lugares = b!!["lugares"].lista()!!; objeto("ok" to true, "vez" to 1) }
             id in pecas -> { mudancas += id to b!!; val era = pecas.getValue(id).toMutableMap(); if ("guardada" in b) { if (b.sim("guardada")) era["guardada"] = objeto("x" to 1)["x"]!! else era.remove("guardada") }; if ("edicao" in b) { if (b["edicao"] is JsonNull) era.remove("edicao") else era["edicao"] = b.getValue("edicao") }; era["versao"] = objeto("x" to pecas.getValue(id).longo("versao") + 1)["x"]!!; pecas[id] = JsonObject(era); objeto("ok" to true, "versao" to pecas.getValue(id).longo("versao")) }
             else -> return 404 to objeto("error" to objeto("code" to "not_found", "message" to "Essa peça não existe mais.")) } }
-    companion object {
-        fun arquivo(id: String, nome: String, tamanho: Long, tipo: String = "image/png") = objeto("arquivo" to id, "nome" to nome, "tipo" to tipo, "tamanho" to tamanho)
-        private val SEIS = listOf("Casa", "Estudo", "Viagem", "Jogo", "Aplicativo", "Compras")
-        /** Um resumo comprido como ela escreve: frase, tabela, seis frentes com lista, e uma pergunta no fim. */
-        val SEIS_FRENTES = "**Resumo das frentes.** Duas esperam você.\n\n| Frente | Como está | Falta |\n|---|---|---|\n" + SEIS.joinToString("\n") { "| $it | Em andamento desde ontem | Um passo |" } + "\n\n" +
-            SEIS.mapIndexed { i, f -> "## ${i + 1}. $f\n\n${"Nesta frente, $f andou bem e o próximo passo já está escolhido. ".repeat(4).trim()}\n\n- Pronto: a primeira parte de $f.\n- Falta: a segunda parte de $f." }.joinToString("\n\n") + "\n\nQuer que eu siga com as seis?"
-    }
 }
