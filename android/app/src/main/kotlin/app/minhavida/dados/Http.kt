@@ -17,22 +17,13 @@ import kotlin.coroutines.resumeWithException
 /** O servidor respondeu com erro; a mensagem já vem em português, pronta para mostrar. */
 class ErroServidor(val status: Int, val codigo: String, mensagem: String) : Exception(mensagem)
 
-/** O servidor mora no notebook. O programa aberto na mesma máquina fala direto com ele, sem dar a volta pela Cloudflare (AparelhoPc.kt). Vazio = pelo endereço público. */
-interface Perto { val endereco: String?; fun caiu() }
-
-class Http(val base: String, private val sessao: Sessao, private val perto: Perto? = null) : Rede {
+class Http(val base: String, private val sessao: Sessao) : Rede {
     /** Põe a sessão em todo pedido ao nosso servidor, e só nele. */
     val cliente: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS)
         .addInterceptor { c ->
-            val r = c.request(); if (!(r.url.toString() + "/").startsWith("$base/")) return@addInterceptor c.proceed(r)
-            val t = sessao.token
-            fun por(b: String) = r.newBuilder().url(b + r.url.toString().removePrefix(base)).header("User-Agent", QUEM_PEDE).apply { if (t != null) { header("Cookie", "mv_s=$t"); header("Origin", b) } }.build()
-            perto?.endereco?.let { p ->
-                // a porta não abriu: o pedido não chegou a sair, e pode ir pelo outro caminho. Se uma tentativa anterior chegou a sair (vem em suppressed), só repete o que é leitura
-                try { return@addInterceptor c.proceed(por(p)) } catch (e: java.net.ConnectException) { perto.caiu(); if (r.method != "GET" && e.suppressed.isNotEmpty()) throw e }
-            }
-            c.proceed(por(base))
+            val r = c.request(); val t = sessao.token
+            c.proceed(if (t != null && (r.url.toString() + "/").startsWith("$base/")) r.newBuilder().header("Cookie", "mv_s=$t").header("Origin", base).build() else r)
         }.build()
     /** Para respostas que ficam abertas (eventos ao vivo da conversa). */
     val aoVivo: OkHttpClient = cliente.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()

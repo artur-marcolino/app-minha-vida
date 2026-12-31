@@ -106,6 +106,14 @@ app.env.CARTEIRO = async ({ blocos }) => {
 };
 app.env.portaLog = () => {};
 
+/** Peças de mentira na quantidade de verdade: dois terços são arquivos entregues, um terço são tabelas de respostas. O nome do arquivo é o que o servidor tem de virar título. */
+const TEMAS = ['mapa das praias de Paraty', 'preço da passagem de volta', 'medidas da sala com a tomada', 'horários do ônibus na volta às aulas', 'planos de internet lado a lado', 'letra da música da caverna', 'desenhos da segunda fase', 'livros emprestados', 'passeios em Paraty com chuva', 'capa e sumário do trabalho'];
+function encherMesa(n, convs) {
+  const t = Date.now(), arq = db.prepare('INSERT OR IGNORE INTO hermes_arq (id, conv_id, origem, nome, tipo, tamanho, criado) VALUES (?, ?, ?, ?, ?, ?, ?)'), peca = db.prepare("INSERT OR IGNORE INTO mesa_pecas (id, fonte, tipo, titulo, resumo, conv, estado, origem_tipo, origem_id, conteudo, acoes, em) VALUES (?, ?, 'numero', ?, '3 linhas: Dia, Valor', ?, 'pronta', 'fala', ?, ?, '[]', ?)");
+  for (let i = 0; i < n; i++) { const em = t - 2 * 36e5 - i * 57 * 6e4, conv = convs[i % convs.length], nome = `${TEMAS[i % 10]}, parte ${Math.floor(i / 10) + 1}`, id = String(i).padStart(4, '0');
+    if (i % 3 < 2) arq.run(`arq_${id.padStart(20, 'x')}`, conv, 'hermes', nome.replace(/[ ,]+/g, '-') + '.pdf', 'application/pdf', 40000 + i, em);
+    else peca.run(`pc_muitas${id}`, `resp:muitas${id}`, nome[0].toUpperCase() + nome.slice(1), conv, `muitas${id}`, JSON.stringify({ colunas: ['Dia', 'Valor'], linhas: [['Segunda', String(100 + i)], ['Terça', String(80 + i)], ['Quarta', '60']] }), em); }
+}
 function semear() {
   for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img', 'quadro_ideias']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 2)");
@@ -159,9 +167,10 @@ app.servidor.on('request', async (q, r) => {
       if (u.searchParams.has('fora')) caixa.fora = u.searchParams.get('fora') === '1'; if (u.searchParams.has('demora')) caixa.demora = Number(u.searchParams.get('demora'));
       r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ ...caixa, falas: db.prepare('SELECT * FROM porta_falas ORDER BY em').all(), levadas: db.prepare('SELECT run_id, de, para FROM porta_levadas').all() }));
     }
-    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. Devolve o que ela guardou
+    else if (u.pathname === '/teste/mesa') { // ?v=1 liga a Mesa, que como a caixa única começa desligada aqui. ?muitas=62&convs=id,id: a quantidade de coisas de um uso de verdade, das últimas 60 h. Devolve o que ela guardou
+      const muitas = Number(u.searchParams.get('muitas') || 0); if (muitas) encherMesa(muitas, u.searchParams.get('convs').split(','));
       const v = u.searchParams.get('v'); if (v) db.prepare("UPDATE kv SET v = json_set(v, '$.\"app.mesa\"', json(?)) WHERE k = 'controle_app'").run(v === '1' ? 'true' : 'false');
-      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all() }));
+      r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ pecas: db.prepare('SELECT * FROM mesa_pecas ORDER BY em').all(), telas: db.prepare('SELECT * FROM mesa_telas').all(), falas: db.prepare('SELECT * FROM mesa_falas').all(), marcas: db.prepare('SELECT * FROM mesa_marcas').all(), destaques: db.prepare('SELECT * FROM mesa_destaques').all() }));
     }
     else if (u.pathname === '/teste/avisos') avisosDeVerdade = u.searchParams.get('v') === '1';
     else if (u.pathname === '/teste/push') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ versoes: db.prepare('SELECT DISTINCT versao FROM push_subs ORDER BY versao').all().map(x => x.versao), entregas: db.prepare('SELECT run_id, status, last_status FROM push_deliveries ORDER BY updated').all() })); } // quem se registrou e o que saiu

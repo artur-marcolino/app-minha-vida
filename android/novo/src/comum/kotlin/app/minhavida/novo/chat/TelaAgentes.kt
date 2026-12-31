@@ -27,7 +27,7 @@ import kotlinx.coroutines.delay
     if (t.naFrente) LaunchedEffect(id) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { ag.vigiar(id) } }
     val a = ag.agente(id); if (id in ag.sumidos) { NaoExisteMais("Este agente"); return }
     // o histórico dele é uma conversa: é de lá que sai tudo o que ele fez
-    if (t.naFrente && t.assentada) LaunchedEffect(id, a?.vivo) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { cs.carregar(hist, true); if (ag.agente(id)?.vivo != true) break; app.minhavida.dados.Ritmo.pausa(5000) } } }
+    if (t.naFrente && t.assentada) LaunchedEffect(id, a?.vivo) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { cs.carregar(hist, true); if (ag.agente(id)?.vivo != true) break; delay(5000) } } }
     fun manda(x: String) { ag.escrever(id, x); ag.corrigir(id) }
     var parei by remember(id) { mutableStateOf(false) } // o Desfazer só aparece depois que o servidor confirma que parou
     LaunchedEffect(ag.recado(id)) { ag.recado(id)?.let { r -> ag.esquecerRecado(id); if (parei && !r.erro) c.aviso("Agente parado", desfazer = { manda("Continue de onde parou.") }) else c.aviso(r.texto); parei = false } }

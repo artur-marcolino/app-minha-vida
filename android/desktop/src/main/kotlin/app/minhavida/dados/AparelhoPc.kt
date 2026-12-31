@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.minhavida.App
-import app.minhavida.BuildConfig
-import app.minhavida.pc.Sistema
 import app.minhavida.avisos.Avisos
 import app.minhavida.ui.kobo.Cor
 import com.sun.net.httpserver.HttpServer
@@ -32,24 +30,6 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 
 const val NO_COMPUTADOR = true
-/** Como o app se apresenta ao servidor, que conta os pedidos por aparelho (servidor/pedidos.mjs). */
-val QUEM_PEDE = "minha-vida/${BuildConfig.VERSION_NAME} (${if (Sistema.WINDOWS) "windows" else "linux"})"
-val SERVIDOR_PERTO: Perto? get() = Casa
-
-/** Procura o servidor nesta máquina ao abrir e, enquanto não acha, a cada 30 s. Só o programa de verdade procura (Principal.kt): prova nenhuma pode achar o servidor do dono. */
-object Casa : Perto {
-    internal const val ENDERECO = "http://127.0.0.1:8795"
-    @Volatile override var endereco: String? = null; internal set
-    override fun caiu() { endereco = null }
-    private val VERSAO = Regex("^\\{\"ok\":true,\"versao\":\"[0-9a-f]{7,40}\"\\}$")
-    /** Só vale se quem atende é o nosso servidor. */
-    internal fun atende(e: String): Boolean = runCatching {
-        val c = java.net.URI("$e/saude").toURL().openConnection(java.net.Proxy.NO_PROXY) as java.net.HttpURLConnection; c.connectTimeout = 500; c.readTimeout = 2000; c.instanceFollowRedirects = false
-        try { c.responseCode == 200 && VERSAO.matches(c.inputStream.use { it.readNBytes(200) }.decodeToString()) } finally { c.disconnect() }
-    }.getOrDefault(false)
-    internal fun procurar(e: String = ENDERECO) { if (endereco == null && atende(e)) endereco = e }
-    fun vigiar() { Thread { while (true) { procurar(); Thread.sleep(30_000) } }.apply { isDaemon = true; name = "casa"; start() } }
-}
 
 /** O Java não avisa quando a rede volta: olha a cada 10 s se apareceu uma interface ligada. */
 fun aoVoltarARede(ctx: Context, f: () -> Unit) {
