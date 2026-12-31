@@ -129,10 +129,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.fundoDeCodigo(l: Te
         Box(Modifier.fillMaxWidth().naoPuxaMenu().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { BasicText(p.texto.ifEmpty { " " }, style = Letra.s.copy(color = Cor.tx, fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 20.sp), softWrap = false) }
     }
 }
+/** No celular, a tabela que não cabe: cada linha é um bloco. A primeira coluna é o título, a coluna curta fica à direita dele e as outras descem com o nome em cima. */
+@Composable private fun TabelaEmBlocos(p: PTabela, ls: List<List<String>>, estilo: TextStyle) { val curta = colunaCurta(ls, p.cabeca.size); val ln = Cor.ln; val tx = LocalTinta.current; val titulo = estilo.copy(fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().drawBehind { drawLine(ln, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.SpaceBetween) { S(p.cabeca[0].a.text, Modifier.weight(1f)); if (curta > 0) S(p.cabeca[curta].a.text, Modifier.padding(start = 14.dp)) }
+        for (l in p.linhas) Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(vertical = 14.dp)) {
+            Row(Modifier.fillMaxWidth()) { BasicText(l.getOrNull(0)?.a ?: AnnotatedString(""), Modifier.weight(1f).alignByBaseline(), titulo.copy(color = tx)); if (curta > 0) BasicText(l.getOrNull(curta)?.a ?: AnnotatedString(""), Modifier.padding(start = 14.dp).alignByBaseline(), titulo.coluna().copy(color = tx)) }
+            for (j in 1 until p.cabeca.size) { val x = l.getOrNull(j)?.a ?: continue; if (j != curta && x.text.isNotBlank()) { S(p.cabeca[j].a.text, Modifier.padding(top = 8.dp)); BasicText(x, style = estilo.copy(color = tx, fontSize = 17.sp, lineHeight = 23.sp)) } }
+        } } }
 /** Como no protótipo: linhas de 40, sem grade; número à direita. O que não cabe rola de lado. */
 @Composable internal fun TabelaDaFala(p: PTabela, estilo: TextStyle, modifier: Modifier) {
-    val n = p.cabeca.size; val t2 = Cor.t2; val ln = Cor.ln; val tx = LocalTinta.current; val filas = p.linhas.size + 1
+    val n = p.cabeca.size; val t2 = Cor.t2; val ln = Cor.ln; val tx = LocalTinta.current; val filas = p.linhas.size + 1; val letra = LocalDensity.current.fontScale * estilo.fontSize.value / 17f
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (!NO_COMPUTADOR) { val ls = remember(p) { p.linhas.map { l -> l.map { it.a.text } } }; if (n > 1 && !remember(p, maxWidth, letra) { tabelaCabe(p.cabeca.map { it.a.text }, ls, maxWidth.value / letra) }) return@BoxWithConstraints TabelaEmBlocos(p, ls, estilo) }
         val livre = constraints.maxWidth; val rola = rememberScrollState()
         Layout({
             for (y in 0 until filas) for (x in 0 until n) { val r = if (y == 0) p.cabeca[x] else p.linhas[y - 1].getOrNull(x); val dir = p.numero[x]

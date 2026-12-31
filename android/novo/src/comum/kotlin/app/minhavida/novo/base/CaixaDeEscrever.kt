@@ -67,7 +67,7 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
     Layout({
         // 0: linha a mais
         Box(Modifier.layoutId("linha").then(coberto)) { linha?.let { l -> Row(Modifier.graphicsLayer { alpha = aLinha }.fillMaxWidth().height(52.dp).drawBehind { drawLine(ln, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = 18.dp).then(if (c.linha == null) Modifier.clearAndSetSemantics { } else Modifier), verticalAlignment = Alignment.CenterVertically) {
-            T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toque { l.acao() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { T(l.botao, estilo = Letra.forte, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
+            if (l.sinal != null) { T(l.texto, Modifier.padding(end = 8.dp), linhas = 1); Box(Modifier.weight(1f)) { l.sinal.invoke() } } else T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toque { l.acao() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { T(l.botao, estilo = Letra.forte, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
             if (l.fechar != null) BotaoIcone(Icone.x, "Tirar", tamanho = 18.dp) { l.fechar.invoke() }
         } } }
         // 1: anexos e a prévia do que se escreve

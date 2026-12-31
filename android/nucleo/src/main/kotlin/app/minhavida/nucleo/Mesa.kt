@@ -13,21 +13,25 @@ import kotlin.math.hypot
 data class PecaDaMesa(
     val id: String, val tipo: String, val titulo: String, val resumo: String, val dono: Assunto?, val estado: String, val origem: String, val aparelho: String,
     val conteudo: JsonObject, val acoes: List<String>, val em: Long, val versao: Int, val edicao: JsonObject?, val guardada: Boolean, val temAntes: Boolean,
+    /** Só na Mesa do celular (MesaCelular.kt): o título que diz o que é, a frente, se ele já abriu, e de que trabalho ou resposta veio. */ val chama: String = "", val frente: String = "", val vista: Boolean = true, val de: String = "", val run: String = "",
 ) {
     val espera get() = estado == "esperando_ele"
     val fazendo get() = estado == "fazendo"
     val nome get() = edicao?.txt("titulo").orEmpty().ifEmpty { titulo }
+    /** O título que diz o que ela é; o que ele escreveu vence. */
+    val diz get() = edicao?.txt("titulo").orEmpty().ifEmpty { chama.ifEmpty { titulo } }
     /** Quantas vezes ela já foi refeita. */
     val refeita get() = conteudo.longo("v").toInt().coerceAtLeast(1)
 }
 fun pecaDaMesa(o: JsonObject): PecaDaMesa? = o.id.takeIf { it.isNotEmpty() }?.let {
     PecaDaMesa(it, o.txt("tipo"), o.txt("titulo"), o.txt("resumo"), o["dono"].obj()?.let { d -> Assunto(d.txt("conversa"), d.txt("titulo")) }, o.txt("estado"), o["origem"].obj()?.txt("id").orEmpty(), o.txt("aparelho"),
-        o["conteudo"].obj() ?: objeto(), o["acoes"].lista().orEmpty().map { a -> (a as? JsonPrimitive)?.content.orEmpty() }, o.longo("em"), o.longo("versao").toInt(), o["edicao"].obj(), o.longo("guardada") > 0, o.sim("tem_antes"))
+        o["conteudo"].obj() ?: objeto(), o["acoes"].lista().orEmpty().map { a -> (a as? JsonPrimitive)?.content.orEmpty() }, o.longo("em"), o.longo("versao").toInt(), o["edicao"].obj(), o.longo("guardada") > 0, o.sim("tem_antes"), o.txt("nome"), o.txt("frente"), "vista" !in o || o.sim("vista"), o["de"].obj()?.id.orEmpty(), o.txt("run"))
 }
 
 /** Uma fala de qualquer assunto, para a coluna da conversa. */
-data class FalaDaMesa(val run: String, val conversa: Assunto, val em: Long, val texto: String, val resposta: String, val andando: Boolean)
-fun falaDaMesa(o: JsonObject): FalaDaMesa? { val c = o["conversa"].obj() ?: return null; return FalaDaMesa(o.txt("run"), Assunto(c.txt("id"), c.txt("titulo")), o.longo("em"), o.txt("texto"), o.txt("resposta"), o.sim("andando")) }
+data class FalaDaMesa(val run: String, val conversa: Assunto, val em: Long, val texto: String, val resposta: String, val andando: Boolean, val titulo: String = "", val frente: String = "", val vista: Boolean = true, val guardada: Boolean = false) { /** o nome dela entre as peças */ val peca get() = "fl_$run" }
+fun ehFala(id: String) = id.startsWith("fl_")
+fun falaDaMesa(o: JsonObject): FalaDaMesa? { val c = o["conversa"].obj() ?: return null; return FalaDaMesa(o.txt("run"), Assunto(c.txt("id"), c.txt("titulo")), o.longo("em"), o.txt("texto"), o.txt("resposta"), o.sim("andando"), o.txt("titulo"), o.txt("frente"), "vista" !in o || o.sim("vista"), o.sim("guardada")) }
 
 /* ---------- a grade ---------- */
 /** linha, normal e grande. */
