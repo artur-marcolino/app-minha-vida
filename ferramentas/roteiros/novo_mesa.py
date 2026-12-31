@@ -53,7 +53,7 @@ def deslizar():
 def falar():
     """Falar da peça apontada: vai à conversa dela, uma mensagem só, e a peça ganha versão nova no mesmo lugar."""
     n = quantas(); toca(MES); espera('Tirar ' + MES, 5); manda('refaz isso, os gastos', 'O que fazer com isso?'); ok(ate(lambda: json.loads(peca(MES)['conteudo']).get('v') == 2, 20), 'refaz isso traz a versão nova da mesma peça'); ok(quantas() == n + 1, 'com uma mensagem só'); sossego()
-    u = ultima(); ok('Na mesa ele aponta' in u and MES in u, 'e a Rami soube o que ele apontou: ' + u[:300]); ok(espera('versão 2', 10), 'a peça diz que é a versão 2'); time.sleep(.8); foto('mesa-refeita'); voltar() if achar('Tirar ' + MES) else None
+    u = ultima(); ok('Na mesa ele aponta' in u and MES in u, 'e a Rami soube o que ele apontou'); ok(espera('versão 2', 10), 'a peça diz que é a versão 2'); time.sleep(.8); foto('mesa-refeita'); voltar() if achar('Tirar ' + MES) else None
 @bloco
 def sem_rede():
     teste('cair?ms=900000'); b = caixa_da(CAFE); y = (b[1] + b[3]) / 2; arrasta(b[0] + d(110), y, b[0] + d(330), y, 260); time.sleep(3); ok(not achar('Peça ' + CAFE), 'sem internet o gesto vale na tela'); foto('mesa-sem-rede')
@@ -66,7 +66,7 @@ def decidir():
 @bloco
 def voz():
     """A conversa por voz abre da Mesa, no assunto da peça apontada, e devolve à Mesa."""
-    adb('shell', 'pm', 'grant', PAC, 'android.permission.RECORD_AUDIO', ok=False); toca('Conversar por voz'); ok(espera('Ouvindo', 12) or espera('Encerrar', 3), 'abre a conversa por voz: ' + ' · '.join(textos())[:160]); time.sleep(.8); foto('mesa-voz'); voltar(); ok(espera('Peça ' + MES, 8), 'e voltar devolve à Mesa')
+    adb('shell', 'pm', 'grant', PAC, 'android.permission.RECORD_AUDIO', ok=False); toca('Conversar por voz'); ok(espera('Quem ouve', 12), 'abre a conversa por voz'); time.sleep(.8); foto('mesa-voz'); voltar(); ok(espera('Peça ' + MES, 8), 'e voltar devolve à Mesa')
 @bloco
 def interruptor():
     ir_para('chat/ajustes'); e = espera('Mesa', 8)
