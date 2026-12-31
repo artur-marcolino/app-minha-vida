@@ -29,7 +29,7 @@ class Sessao(ctx: Context) {
     val ilegivel get() = token == null && prefs.contains("t")
     @Synchronized private fun deNovo(): String? = cache ?: if (!prefs.contains("t") || SystemClock.elapsedRealtime() - tentei < 1000) null else ler()?.also { cache = it }
 
-    private fun guardada(): SecretKey? = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(NOME, null) as? SecretKey
+    private fun guardada(): SecretKey? = if (forca("chave")) { android.util.Log.e("WM-MVD", "FORCADO: a chave nao abre"); throw java.security.KeyStoreException("forcado") } else KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(NOME, null) as? SecretKey
     private fun chave(): SecretKey {
         guardada()?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
