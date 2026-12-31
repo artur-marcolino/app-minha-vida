@@ -49,19 +49,11 @@ export async function cena(t, extra = {}, { pasta, desde = 0 } = {}) {
       }
       if (/\/messages$/.test(p)) return Response.json({ data: h.linhas?.[p.split('/')[3]] || [] });
       if (p === '/v1/runs' && h.semRun) return Response.json({ error: 'fora' }, { status: 503 });
-      if (p === '/v1/runs') { // como o de verdade (api_server_run_idempotency.py): a mesma chave com o mesmo corpo é a mesma execução; com outro corpo, recusa
-        const k = new Headers(o.headers).get('idempotency-key'), ja = k && (h.chaves ??= new Map()).get(k);
-        if (ja && ja.corpo !== o.body) return Response.json({ error: { code: 'idempotency_key_conflict' } }, { status: 409 });
-        const id = ja?.id || 'run_teste' + String(++n).padStart(4, '0');
-        if (!ja) { if (k) h.chaves.set(k, { id, corpo: o.body }); runs.set(id, { run_id: id, session_id: b.session_id, status: 'running', execution_generation: 1, pending_controls: [], corpo: b, meio: [] }); }
-        if (h.engolir > 0) { h.engolir--; throw new Error('a resposta se perdeu'); } // aceitou, e o aceite não voltou
-        return Response.json({ run_id: id, status: runs.get(id).status === 'running' ? 'started' : runs.get(id).status });
-      }
+      if (p === '/v1/runs') { const id = 'run_teste' + String(++n).padStart(4, '0'); runs.set(id, { run_id: id, session_id: b.session_id, status: 'running', execution_generation: 1, pending_controls: [], corpo: b }); return Response.json({ run_id: id, status: 'started' }); }
       const x = p.match(/^\/v1\/runs\/([^/]+)(?:\/([\w-]+))?$/), r = x && runs.get(x[1]);
       if (!r) return new Response('{}', { status: 404 });
       if (!x[2]) return Response.json(r);
       if (x[2] === 'events') return h.semEventos ? new Response('', { status: 404 }) : new Response((r.eventos || []).map(e => `data: ${JSON.stringify(e)}\n\n`).join(''));
-      if (x[2] === 'steer') { if (r.status !== 'running') return Response.json({ error: { code: 'run_not_steerable' } }, { status: 409 }); r.meio.push(b.input); if (h.engolir > 0) { h.engolir--; throw new Error('a resposta se perdeu'); } }
       if (x[2] === 'stop') { h.aoParar?.(r); if (r.status !== 'completed') r.status = 'cancelled'; } if (x[2] === 'resolve-unknown') r.baixa = b;
       if (x[2] === 'approval') { h.aoResponder?.(b); r.pending_controls = []; r.status = 'running'; r.escolha = b.choice; }
       return Response.json({ ok: true });

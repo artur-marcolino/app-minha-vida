@@ -4,6 +4,11 @@ if (-not ($env:MV_PUBLICADO -and $env:MV_SAIDA)) { Write-Host '       sem o inst
 . (Join-Path (Split-Path $PSScriptRoot) 'atualizar-pecas.ps1')
 function Codigo { [regex]::Match((Cfg), 'mv\.codigo=(\d+)').Groups[1].Value }
 function Nota($t) { Tecla '^4'; Start-Sleep 1; Tecla 'n'; Start-Sleep 1; Tecla $t; Tecla '{ENTER}'; Tecla 'escrita na prova'; Start-Sleep 2; Tecla '{ESC}' }
+# a fila da Agenda sobe quando a Agenda abre (^2): sem isso, espera. O compromisso que ele escreve na caixa da Agenda; na conta do Google de mentira, quantos chegaram
+function Marca($t) { Tecla '^2'; Start-Sleep 4; Clicar 780 768; Tecla "$t amanha 15h"; Start-Sleep 1; Tecla '{ENTER}'; Start-Sleep 2; Foto "agenda-$t"; Tecla '{ESC}' }
+function NoGoogle($t) { @([regex]::Matches([Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$BASE/teste/google" -Method Post).RawContentStream.ToArray()), "(?i)`"summary`":`"$t`"")).Count }
+function NaFila($t) { [bool](Select-String -SimpleMatch -Quiet $t (Join-Path $DADOS 'dados\agenda\agenda-fila.json') -ErrorAction SilentlyContinue) }
+function ChegaUmaVez($t) { $veio = [bool](Espera { (NoGoogle $t) -ge 1 } 100); Start-Sleep 3; $veio -and (NoGoogle $t) -eq 1 }
 function Ajustados { (Docs).docs.ajustes.items | ConvertTo-Json -Compress -Depth 9 }
 $vNova = (Instalado).DisplayVersion; $cNova = Codigo; $marca = Join-Path $DADOS 'dados\marca-da-prova.txt'
 
@@ -14,12 +19,13 @@ $i = Start-Process msiexec -ArgumentList '/i', "`"$env:MV_PUBLICADO`"", '/qn', '
 Entrar 'publicado'; Cena 'teto=4100' 'vespera'; Nota 'Criada na publicada'; Confere 'uma nota chega ao servidor' (SobeUmaVez 'notes' 'Criada na publicada'); $conta0 = Conta; $guardado = Ajustados; Set-Content $marca 'fica'; Confere 'a conta já guarda um teto e a regra do VR' ($guardado -match '4100' -and (Tem 'vr' { $_.id -eq 'ajustes' -and $_.valor -eq 1800 }))
 
 Write-Host '== a versão nova, pelo botão, com uma nota por enviar'
-Publicar $Msi ([int]$cNova) $vNova; SoOInstalador; Nota 'Presa na atualizacao'; Tecla '^,'; Start-Sleep 4; Foto 'publicado-ajustes'; Clicar 744 672; Start-Sleep 2; Foto 'publicado-atualizando'; Virou $vDele $vNova $cNova; Foto 'nova-sem-rede'
+Publicar $Msi ([int]$cNova) $vNova; SoOInstalador; Nota 'Presa na atualizacao'; Marca 'zebra'; Confere 'o compromisso sem rede fica na fila' ((NaFila 'zebra') -and (NoGoogle 'zebra') -eq 0); Tecla '^,'; Start-Sleep 4; Foto 'publicado-ajustes'; Clicar 744 672; Start-Sleep 2; Foto 'publicado-atualizando'; Virou $vDele $vNova $cNova; Foto 'nova-sem-rede'
 Confere 'abre na mesma conta, sem entrar de novo' ((Conta) -eq $conta0); Confere 'os dados do computador ficaram' ((Get-Content $marca) -eq 'fica'); Confere 'e a nota presa continua no disco' ([bool](Select-String -SimpleMatch -Quiet 'Presa na atualizacao' (Join-Path $DADOS 'dados\docs\notes.json') -ErrorAction SilentlyContinue))
-RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na atualizacao'); Confere 'e a de antes continua lá' ((Quantas 'notes' 'Criada na publicada') -eq 1); Confere 'o teto e o VR da conta ficaram como estavam' ((Ajustados) -eq $guardado -and (Tem 'vr' { $_.id -eq 'ajustes' -and $_.valor -eq 1800 })) (Ajustados)
+Confere 'e o compromisso continua na fila, sem ter subido' ((NaFila 'zebra') -and (NoGoogle 'zebra') -eq 0)
+RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na atualizacao'); Tecla '^2'; Confere 'e o compromisso chega ao Google, uma vez' (ChegaUmaVez 'zebra'); Confere 'e a de antes continua lá' ((Quantas 'notes' 'Criada na publicada') -eq 1); Confere 'o teto e o VR da conta ficaram como estavam' ((Ajustados) -eq $guardado -and (Tem 'vr' { $_.id -eq 'ajustes' -and $_.valor -eq 1800 })) (Ajustados)
 Tecla '^,'; Start-Sleep 3; Foto 'nova-ajustes'; . (Join-Path $PSScriptRoot 'vr.ps1'); $caiu = CaiuEm; Fechar; SemErros 'na versão nova'
 
 Write-Host '== a saída, pelo botão da nova'
-Publicar $env:MV_SAIDA ([int]$env:MV_SAIDA_CODIGO) $env:MV_SAIDA_NOME; Abrir; SoOInstalador; Nota 'Presa na saida'; Tecla '^,'; Start-Sleep 4; Foto 'saida-ajustes'; Clicar 744 672; Start-Sleep 2; Virou $vNova $env:MV_SAIDA_NOME $env:MV_SAIDA_CODIGO
-Confere 'a saída abre na mesma conta' ((Conta) -eq $conta0); Confere 'com os dados do computador' ((Get-Content $marca) -eq 'fica'); RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na saida')
+Publicar $env:MV_SAIDA ([int]$env:MV_SAIDA_CODIGO) $env:MV_SAIDA_NOME; Abrir; SoOInstalador; Nota 'Presa na saida'; Marca 'girafa'; Confere 'o compromisso sem rede fica na fila' ((NaFila 'girafa') -and (NoGoogle 'girafa') -eq 0); Tecla '^,'; Start-Sleep 4; Foto 'saida-ajustes'; Clicar 744 672; Start-Sleep 2; Virou $vNova $env:MV_SAIDA_NOME $env:MV_SAIDA_CODIGO
+Confere 'a saída abre na mesma conta' ((Conta) -eq $conta0); Confere 'com os dados do computador' ((Get-Content $marca) -eq 'fica'); RedeDeVolta; Confere 'a nota que faltava enviar sobe, uma vez' (SobeUmaVez 'notes' 'Presa na saida'); Tecla '^2'; Confere 'e o compromisso chega ao Google, uma vez' (ChegaUmaVez 'girafa')
 Confere 'e o dia do VR marcado na nova continua gravado' ((CaiuEm) -eq $caiu -and $caiu -ne 'nenhum') (CaiuEm); Tecla '^3'; Start-Sleep 2; Clicar 517 33; Start-Sleep 1; Foto 'saida-vr'; Fechar; SemErros 'depois da saída'
