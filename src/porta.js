@@ -9,7 +9,6 @@ import { HttpError } from './http.js';
 import { CORTE, JANELA, lerResposta, montarPedido } from './carteiro.js';
 import { MARCA_APP, semEstado } from './historico.js';
 import { lerApp } from './controle/estado.js';
-import { destinoDaMesa, lerMesa } from './pecas.js';
 
 const ID_FALA = /^[A-Za-z0-9_-]{8,80}$/, NOVO = 'novo', PRAZO = 4500, VALE_OLHADA = 60e3, GUARDA = 7 * 864e5, MAX_GUARDADO = 400e3;
 const DE_AGENTE = 'IN (SELECT conv_id FROM hermes_trabalhos)', ORDEM_MODO = { manual: 0, smart: 1, yolo: 2 };
@@ -97,7 +96,7 @@ async function entregar(env, h, f, para, por, chave = 'porta_' + f.id) {
   let conv = f.estado === 'indo' && f.conv ? f.conv : para, nova = f.nova;
   if (conv === NOVO) { conv = await h.nova(env); nova = 1; }
   await env.DB.prepare("UPDATE porta_falas SET estado = 'indo', conv = ?, nova = ?, por = ? WHERE id = ?").bind(conv, nova ? 1 : 0, por, f.id).run();
-  const r = await h.enviar(env, conv, { texto: f.texto, voz: !!f.voz, chave, mesa: json(f.mesa, null) });
+  const r = await h.enviar(env, conv, { texto: f.texto, voz: !!f.voz, chave });
   await env.DB.prepare("UPDATE porta_falas SET estado = 'levada', run_id = ? WHERE id = ?").bind(r.run_id, f.id).run();
   return ficha(env, f.id);
 }
@@ -107,17 +106,14 @@ async function entrar(env, h, b) {
   if (!ID_FALA.test(id)) throw erro(400, 'bad_request', 'Fala inválida.');
   if (!texto) throw erro(400, 'bad_request', 'Mensagem vazia.');
   if (texto.length > h.max) throw erro(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
-  await h.pode(env); const mesa = lerMesa(b.mesa);
-  await env.DB.prepare("INSERT INTO porta_falas (id, em, texto, voz, aberta, mesa, estado) VALUES (?, ?, ?, ?, ?, ?, 'decidindo') ON CONFLICT(id) DO NOTHING").bind(id, t0, texto, b.voz === true ? 1 : 0, str(b.aberta, 80) || null, mesa && JSON.stringify(mesa)).run();
+  await h.pode(env);
+  await env.DB.prepare("INSERT INTO porta_falas (id, em, texto, voz, aberta, estado) VALUES (?, ?, ?, ?, ?, 'decidindo') ON CONFLICT(id) DO NOTHING").bind(id, t0, texto, b.voz === true ? 1 : 0, str(b.aberta, 80) || null).run();
   const f = await lerFala(env, id);
   if (f.estado === 'indo') return entregar(env, h, f, f.conv, f.por);
   if (f.estado !== 'decidindo') return ficha(env, id);
   // uma fala depois da outra: a segunda precisa saber para onde foi a primeira
   const m = memoria(env), vez = m.vez; let solta; m.vez = new Promise(r => { solta = r; }); await vez;
   try {
-    // ele apontou uma peça: o assunto é o dela, e não há o que adivinhar nem o que gastar
-    const da = await destinoDaMesa(env, json(f.mesa, null)), certo = da && await destino(env, da).catch(() => null);
-    if (certo) { m.olhadas.clear(); anotar(env, { fala: id, o: 'peca', para: certo.id, aparelho: str(b.aparelho, 12), voz: b.voz === true, tamanho: texto.length, ms: Date.now() - t0 }); return await entregar(env, h, f, certo.id, 'peca'); }
     const { d, k } = await olhadaQueServe(env, texto) || await olhar(env, texto); m.olhadas.clear();
     const ms = Date.now() - t0, base = { fala: id, adiantada: d.adiantada || undefined, aparelho: str(b.aparelho, 12), voz: b.voz === true, tamanho: texto.length, ms, ms_carteiro: d.ms, uso: d.contado ? undefined : d.uso };
     if (d.falhou) {

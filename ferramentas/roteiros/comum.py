@@ -183,6 +183,10 @@ def sobe_sozinha(titulo):
         if time.time() - t > 32 and (j := agendado()): disse.append(j[2] + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
     r = ate(chegou, 70)
     if not r: print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}', flush=True)
+    if not r:
+        print('      ' + '\n      '.join([l[:300] for l in adb('shell', 'logcat', '-d', '-v', 'time').splitlines() if 'adbd' not in l and re.search(r'WM-|eystore|KeyStore|minhavida|AndroidRuntime', l)][-70:]), flush=True) # o que o WorkManager fez com o envio (SUCCESS, RETRY, cancelado ou nem começou), e se a chave da sessão abriu
+        tem = adb('shell', f'su 0 grep -rl "{titulo}" /data/data/{PACOTE}/').split(); print('      a nota está em:', [x.split(PACOTE + '/')[-1] for x in tem], 'pendente:', ['"pendente":true' in adb('shell', f'su 0 cat {x}').replace(' ', '') for x in tem[:4]], flush=True)
+        t = time.time(); reabrir(); print('      reaberto o app, a nota ' + (f'sobe em {time.time() - t:.0f} s' if ate(lambda: any(x['title'] == titulo for x in itens('notes')), 30) else 'NÃO sobe em 30 s'), flush=True)
     return r
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""

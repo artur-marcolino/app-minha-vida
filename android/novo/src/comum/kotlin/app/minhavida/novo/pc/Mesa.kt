@@ -82,8 +82,6 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
     var larg by mutableFloatStateOf(0f); private set
     var alt by mutableFloatStateOf(0f); private set
     private var menuDele: Boolean? = if (prefs.contains(MENU)) prefs.getBoolean(MENU, false) else null
-    /** A Mesa usa a largura toda: o menu só abre nela se ele pedir, e isso não muda o das outras telas. */
-    private var menuNaMesa: Boolean? = null
     var recolhido by mutableStateOf(false); private set
     val menuCheio get() = larguraDoMenu(larg); val menuW get() = if (recolhido) TRILHO else menuCheio
 
@@ -201,7 +199,7 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
     internal fun mede(w: Float, h: Float) { if (w == larg && h == alt) return; larg = w; alt = h; arruma() }
     /** Põe tudo no lugar final. Quem anima é muda(). */
     private fun arruma() {
-        if (larg <= 0f) return; recolhido = if (uso.tela.id == "chat/mesa") menuNaMesa ?: true else menuRecolhe(larg, menuDele, uso.area in COM_MENU); val centro = larg - menuW; val p = painel
+        if (larg <= 0f) return; recolhido = menuRecolhe(larg, menuDele, uso.area in COM_MENU); val centro = larg - menuW; val p = painel
         if (p != null) { p.solto = painelSolto(centro - p.larg, minDe(uso)); p.w = minOf(p.larg, larg - TRILHO - 40f) }
         val livre = centro - if (p != null && !p.solto) p.w else 0f; val min = colunas.map(::minDe)
         val ordem = colunas.indices.sortedWith(compareByDescending<Int> { colunas[it] === uso }.thenByDescending { colunas[it].vez }); val v = cabem(livre, min, ordem)
@@ -215,7 +213,7 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
         for (c in vistas) { val a = antes[c]; val m = if (a == null || !anima || porTecla || calmo) null else Mov(a[0] - c.x, a[1] - c.x - c.w / 2, a[2] - c.x - c.w).takeIf { !it.parado }; c.mov = m
             if (m != null) escopo.launch { m.falta.animateTo(0f, desloca(260)); if (c.mov === m) c.mov = null } }
     }
-    fun recolhe(v: Boolean = !recolhido) = muda { if (uso.tela.id == "chat/mesa") { menuNaMesa = v; return@muda }; menuDele = if (v && uso.area in COM_MENU && larg < 2300f) null else v; prefs.edit().apply { menuDele?.let { putBoolean(MENU, it) } ?: remove(MENU) }.apply() }
+    fun recolhe(v: Boolean = !recolhido) = muda { menuDele = if (v && uso.area in COM_MENU && larg < 2300f) null else v; prefs.edit().apply { menuDele?.let { putBoolean(MENU, it) } ?: remove(MENU) }.apply() }
 
     /** As divisórias: entre colunas (i de 1 em diante) e a borda do painel (0). */
     internal fun larguraDe(i: Int): List<Float> = if (i == 0) listOf(painel?.w ?: 0f) else vistas.map { it.w }
@@ -300,5 +298,5 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
     private fun agoraMs() = System.nanoTime() / 1_000_000
 
     internal companion object { const val VAZIA = "mesa/vazia"; private const val CHAVE = "novo.pc.mesa"; private const val MENU = "novo.pc.menu"; private const val PAINEL = "novo.pc.painel"
-        private val NOMES = mapOf("chat/mesa" to "Mesa", "chat/inicio" to "Conversa nova", "chat/conversa" to "Conversa", "chat/agentes" to "Agentes", "chat/agente" to "Agente", "chat/planos" to "Planos e uso", "chat/ajustes" to "Ajustes", "chat/arquivo" to "Arquivo") }
+        private val NOMES = mapOf("chat/inicio" to "Conversa nova", "chat/conversa" to "Conversa", "chat/agentes" to "Agentes", "chat/agente" to "Agente", "chat/planos" to "Planos e uso", "chat/ajustes" to "Ajustes", "chat/arquivo" to "Arquivo") }
 }
