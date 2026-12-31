@@ -1,0 +1,11 @@
+--- avisos/Avisos.kt
++++ avisos/Avisos.kt
+@@ -104,7 +104,7 @@ object Avisos {
+             .setOngoing(botoes).setAutoCancel(!botoes).setGroup(if (botoes) marca else null)
+         if (some > 0) n.setTimeoutAfter(some)
+         if (botoes) for (sim in listOf(true, false)) {
+-            val i = Intent(app, Resposta::class.java).setAction(if (sim) Resposta.SIM else Resposta.NAO).putExtra("corpo", corpo).setData(android.net.Uri.fromParts("pedido", p.id, null)) // cada pedido tem o seu botão
++            val i = Intent(app, Resposta::class.java).setAction(if (sim) Resposta.SIM else Resposta.NAO).putExtra("corpo", corpo)
+             val a = NotificationCompat.Action.Builder(0, if (sim) "Aprovar" else "Recusar", PendingIntent.getBroadcast(app, if (sim) 1 else 2, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+             n.addAction(a.setAuthenticationRequired(sim).build()) // o Android que sabe pede o desbloqueio e só então entrega o toque; quem garante é liberado()
+         }

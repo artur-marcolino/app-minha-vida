@@ -77,7 +77,7 @@ import kotlinx.coroutines.flow.first
         SideEffect { e.largura = (if (pc != null) w else minOf(w, 660f)).dp; e.altura = m.alt.dp; e.assentada = true; e.pronta = true }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = entra.value; translationX = c.fora(Ancora.ESQ).dp.toPx() }) {
             if (pc != null) pc(e) else Box(Modifier.fillMaxSize().ancora(Ancora.CENTRO), Alignment.TopCenter) { Box(Modifier.widthIn(max = 660.dp).fillMaxHeight()) { e.def.celular(e) } }
-            if (!c.conversa) { if (e.id != "chat/mesa" || m.colunas.size > 1) Canto(m, c, e, pc != null); NoPeDaColuna(e) }
+            if (!c.conversa) { Canto(m, c, e, pc != null); NoPeDaColuna(e) }
         }
     } } }
 }
