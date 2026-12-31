@@ -66,9 +66,6 @@ tasks.named("processResources") { dependsOn(":app:copiarZzz") }
 
 compose.desktop.application {
     mainClass = "app.minhavida.PrincipalKt"
-    // a placa guarda o que já desenhou, em blocos que dobram e não voltam: sem teto eram 256 MB de cache, e o programa chegou a 743 MB na placa. Medidas em docs/nativo/MEMORIA-PC.md; o limite, em roteiros/memoria.ps1
-    // o coletor do Java reservava 13 ajudantes num processador de 12 linhas, com 12 MB só para eles; com 4 + 1 as pausas são as mesmas
-    jvmArgs += listOf("-Dskiko.gpu.resourceCacheLimit=48M", "-XX:ParallelGCThreads=4", "-XX:ConcGCThreads=1")
     jvmArgs += listOfNotNull("-Xmx512m", "-Dmv.versao=$versao", "-Dmv.codigo=$codigo", if (novo) "-Dmv.novo=1" else if (troca) "-Dmv.troca=1" else null)
     nativeDistributions {
         targetFormats(TargetFormat.Deb, TargetFormat.Msi) // cada um só sai no próprio sistema
