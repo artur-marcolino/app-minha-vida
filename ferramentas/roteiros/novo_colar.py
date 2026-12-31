@@ -44,7 +44,7 @@ def balao():
     if l: x1, y1, x2, y2 = l[0]; return (x1 + d(50), (y1 + y2) / 2)
 def cola_segurando():
     """Toque longo no campo e Colar, como no dedo."""
-    if 'mInputShown=true' not in adb('shell', 'dumpsys', 'input_method'): y = campo()['b'][1]; emu.tocar(campo()); ate(lambda: (e := campo()) and e['b'][1] < y - 200, 8) # o teclado subiu e levou a caixa
+    if 'mInputShown=true' not in adb('shell', 'dumpsys', 'input_method'): emu.tocar(campo()); time.sleep(.5)
     emu.tocar(campo_parado(), True); time.sleep(.7); b = ate(balao, 4); time.sleep(.5); b = b and (balao() or b) # ele se ajeita depois de nascer
     if b: toca_em(*b); time.sleep(.4)
     return b
