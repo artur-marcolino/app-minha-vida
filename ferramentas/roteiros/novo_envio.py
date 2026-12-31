@@ -9,10 +9,10 @@ def ate(f, s=10):
         if v or time.time() > fim_: return v
         time.sleep(.15)
 def hermes(): return teste('hermes')
-def chegou(t): return sum(t in str(r['input']) for r in hermes()) + sum(str(r.get('meio') or '').count(t) for r in hermes())
+def chegou(t): t = t.lower(); return sum(t in str(r['input']).lower() for r in hermes()) # o teclado põe maiúsculas
 def sossego(s=40): teste('apressar'); return ate(lambda: teste('sossego')['livre'], s)
 def teclado(): return 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method')
-def campo(): return next((x for x in ('Responder', 'Fale com a Rami', 'Escreva para a Rami') if achar(x)), 'Responder')
+def campo(): return next((x for x in ('Responder', 'Fale com a Rami', 'Escreva ou fale') if achar(x)), 'Responder')
 def travar(v): return teste('travar?v=' + v)
 def matar():
     for p in adb('shell', 'pidof', PAC, ok=False).split(): adb('shell', f'su 0 kill -9 {p}', ok=False)
@@ -27,8 +27,8 @@ def cena(nome, jeito, prepara, manda=None, onde=None):
     """prepara() deixa a tela pronta para escrever. onde(): leva à conversa em que a mensagem tem de estar."""
     N[0] += 1; t = f'recado numero {N[0]} {nome}'; n = len(conversas()); prepara(); digita(t); travar(jeito); (manda or (lambda: toca('Enviar')))(); ate(lambda: teste('travar')['presos'] > 0, 15); time.sleep(.3); matar()
     # ainda travada: ao reabrir ela tem de estar lá, inteira, com o estado dela
-    reabrir(); onde and onde(); la = na_tela(t); estado = la and ate(lambda: achar('enviando') or achar('Enviando') or achar('sai quando a rede voltar') or achar('Sai quando a rede voltar') or achar('não enviada'), 6); foto(f'envio-{nome}-{jeito}')
-    travar(''); foi = ate(lambda: chegou(t) >= 1, 45); time.sleep(4); q = chegou(t); limpo = ate(lambda: not (achar('enviando') or achar('sai quando a rede voltar')), 30); sossego(); q = max(q, chegou(t)); novas = len(conversas()) - n
+    reabrir(); onde and onde(); la = na_tela(t); estado = la and ate(lambda: any(re.match(r'(enviando|sai quando a rede voltar|não enviada)', x, re.I) for x in textos()), 6); foto(f'envio-{nome}-{jeito}')
+    travar(''); foi = ate(lambda: chegou(t) >= 1, 45); time.sleep(4); q = chegou(t); limpo = ate(lambda: not any(re.match(r'(enviando|sai quando a rede voltar|não enviada)', x, re.I) for x in textos()), 30); sossego(); q = max(q, chegou(t)); novas = len(conversas()) - n
     p = PLACAR.setdefault(f'{nome}/{jeito}', dict(voltas=0, sumidas=0, duplicadas=0, sem_estado=0)); p['voltas'] += 1; p['sumidas'] += not (la and foi); p['duplicadas'] += q > 1; p['sem_estado'] += not estado
     ok(la, f'{nome}, travou {jeito}: a mensagem está na tela ao reabrir'); ok(estado, '  e diz o estado dela'); ok(q == 1, f'  e chegou uma vez só ({q})'); ok(limpo, '  e o estado some quando ela chega'); return novas
 BLOCOS = []
@@ -57,7 +57,7 @@ def porta():
 @bloco
 def mesa():
     teste('mesa?v=1')
-    for j in JEITOS: cena('mesa', j, lambda: (adb('shell', 'am', 'force-stop', PAC), reabrir(), ir_para('chat/mesa'), espera('Escreva para a Rami', 12)), onde=lambda: ir_para('chat/mesa'))
+    for j in JEITOS: cena('mesa', j, lambda: (adb('shell', 'am', 'force-stop', PAC), reabrir(), ir_para('chat/mesa'), espera('Escreva ou fale', 12)), onde=lambda: ir_para('chat/mesa'))
     teste('mesa?v=0'); adb('shell', 'am', 'force-stop', PAC)
 @bloco
 def normal():

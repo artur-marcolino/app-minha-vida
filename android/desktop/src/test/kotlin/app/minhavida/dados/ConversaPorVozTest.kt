@@ -17,7 +17,7 @@ class ConversaPorVozTest {
         ap = Aparelho(); novoAparelhoDeVoz = { ap }; notebook.zerar(); cs.mv.prefs.edit().remove("voz.quem").commit()
         val id = "voz${++n}"; conv = ServidorDeConversas.conversa(id, "Conversa $n"); naTela { runBlocking { cs.lerStatus() } }; c = naTela { cs.aberta(id) }; naTela { c.carregada = true; cs.aVista += c }
     }
-    @AfterTest fun fechar() { ServidorDeConversas.fora = false; ServidorDeConversas.perderResposta = 0; naTela { cs.porVoz?.sair(); cs.aVista -= c }; Thread.sleep(100) }
+    @AfterTest fun fechar() { naTela { cs.porVoz?.sair(); cs.aVista -= c }; Thread.sleep(100) }
     private fun <T> naTela(f: () -> T): T = runBlocking { withContext(Dispatchers.Main) { f() } }
     private fun ate(oque: String, s: Int = 12, f: () -> Boolean) { val t = System.nanoTime(); while (!naTela(f)) { if (System.nanoTime() - t > s * 1e9) fail("não aconteceu: $oque. fase ${cs.porVoz?.fase}, texto «${c.texto}», recebidas ${conv.recebidas}, falou ${ap.falou}, motivo ${cs.porVoz?.motivo}"); Thread.sleep(20) } }
     private fun abrir() { naTela { cs.conversarPorVoz(c) }; ate("ouvir") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null } }
@@ -67,7 +67,7 @@ class ConversaPorVozTest {
         ap.demora = 60; dizer("Outra coisa: que dia é hoje?"); recebeu(2); responde("Sábado."); ate("fala da próxima vez") { ap.falou.last() == "Sábado." }
     }
     @Test fun `rede cai antes de mandar, nada se perde nem repete`() {
-        abrir(); ServidorDeConversas.fora = true; dizer("Anota isso aí: comprar pão."); ate("avisar") { v.fase == ConversaPorVoz.Fase.SEM_REDE }; assertEquals("Anota isso aí: comprar pão.", c.saindo?.texto, "guardado no aparelho"); Thread.sleep(500); ServidorDeConversas.fora = false
+        abrir(); ServidorDeConversas.fora = true; dizer("Anota isso aí: comprar pão."); ate("avisar") { v.fase == ConversaPorVoz.Fase.SEM_REDE }; assertEquals("Anota isso aí: comprar pão.", c.texto, "guardado no rascunho"); Thread.sleep(500); ServidorDeConversas.fora = false
         recebeu(1); Thread.sleep(3500); assertEquals(listOf("Anota isso aí: comprar pão."), conv.recebidas.toList(), "uma vez só"); responde("Anotado."); ate("segue a conversa") { ap.falou == listOf("Anotado.") && v.fase == ConversaPorVoz.Fase.OUVINDO }
     }
     @Test fun `o envio chegou mas a resposta se perdeu, nao manda de novo`() {
@@ -155,6 +155,6 @@ class ConversaPorVozTest {
     }
     private companion object {
         var n = 0; lateinit var ap: Aparelho
-        val cs: Conversas = run { ServidorDeConversas.servidor; notebook.ligar(); Conversas.de(App().apply { Sessao(this).token = "teste" }) }
+        val cs: Conversas = run { ServidorDeConversas.servidor; notebook.ligar(); Conversas.de(App().apply { getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit() }) }
     }
 }
