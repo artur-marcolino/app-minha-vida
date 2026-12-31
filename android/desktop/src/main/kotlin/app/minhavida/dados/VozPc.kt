@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.SourceDataLine
 
 /* Par de VozAndroid.kt. No computador quem ouve é sempre o notebook, pelo caminho do ditado, e quem fala é a voz do sistema. */
 class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
@@ -25,19 +24,9 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
         AudioSystem.getSourceDataLine(AudioFormat(hz.toFloat(), 16, 1, true, false)).run { open(); start(); write(b, 0, b.size); drain(); close() }
     }
     override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca = VozDoComputador(app, comecou, acabou)
-    override fun saida(): SaidaDeSom = CaixaDeSom()
     override fun verPortugues(e: (PortuguesLocal) -> Unit) = e(PortuguesLocal.NAO_TEM)
     override fun baixarPortugues(e: (PortuguesLocal) -> Unit) {}
     override fun ouvido(mudou: () -> Unit, falhou: (String) -> Unit): Ouvido = error("no computador quem ouve é o notebook")
-}
-
-/** A caixa de som para o som que o notebook gera. */
-private class CaixaDeSom : SaidaDeSom {
-    @Volatile private var l: SourceDataLine? = null
-    override fun abrir(hz: Int) { calar(); val f = AudioFormat(hz.toFloat(), 16, 1, true, false); l = AudioSystem.getSourceDataLine(f).apply { open(f, hz * 2 / 4); start() } }
-    override fun tocar(b: ByteArray, de: Int, n: Int) { var i = 0; while (i < n) { val q = (l ?: return).write(b, de + i, n - i); if (q <= 0) return; i += q } }
-    override fun esvaziar() { l?.drain() }
-    override fun calar() { val x = l ?: return; l = null; runCatching { x.stop(); x.flush(); x.close() } }
 }
 
 private class VozDoComputador(private val app: App, private val comecou: (Int) -> Unit, private val acabou: (Int) -> Unit) : Boca {

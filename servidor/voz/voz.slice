@@ -1,6 +1,0 @@
-# O que não pode esperar uma compilação: a voz da Rami. Fica ao lado da fatia dos agentes (peso 100), não dentro dela nem de app.slice.
-[Unit]
-Description=Programas de voz, na frente dos agentes no processador
-
-[Slice]
-CPUWeight=1000

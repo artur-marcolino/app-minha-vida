@@ -12,7 +12,7 @@ concurrency:
 jobs:
   rapido:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -43,16 +43,15 @@ jobs:
           ./gradlew :desktop:packageMsi -Pmv.troca=0 -Pmv.versao=2.98.0 -Pmv.codigo=98 && cp $M/*2.98.0.msi ../volta/MinhaVida-2.98.0.msi
           ./gradlew :desktop:packageMsi -Pmv.versao=2.99.0 -Pmv.codigo=99 && cp $M/*2.99.0.msi ../novo/MinhaVida-2.99.0.msi
       - name: O instalador publicado e o da saída (a versão anterior com número maior), se o roteiro é o caminho do dono
-        # Numa versão nova, troque aqui: o commit público (foto) que tem o código do programa no ar, o número dele e o da saída. Os dois saem do mesmo código, montados nesta máquina: o 2.1.0 publicado foi montado no PC do dono, e não há rodada de onde baixá-lo
-        env: { FONTE: 3dd7e79a69b084fd8dfefee04f03ba8efa185532, PUBLICADO: 2.1.0, PUBLICADO_CODIGO: '13', NOME: 2.4.1, CODIGO: '19' }
+        # Numa versão nova, troque aqui: de que rodada saiu o publicado, a soma dele (versao-windows.json), o commit público que o gerou e o número da saída
+        env: { GH_TOKEN: '${{ github.token }}', RODADA: '52201224593', ARTEFATO: instalador-troca, ARQUIVO: troca/MinhaVida-2.0.0.msi, SOMA: 80d8201cef4a3e5a69ab2c24e62c73bae16b247e6c7bded9fd38f78a41403d77, FONTE: 69fc8f4aca6dda96890a6fe55a0a6dbbf3175e74, OPCOES: '-Pmv.troca=1', NOME: 2.0.2, CODIGO: '13' }
         run: |
           grep -qE '^publicado\s*$' ferramentas/roteiros/ATUAL || exit 0
-          (cd android && ./gradlew --stop >/dev/null); git fetch -q --depth 1 origin "$FONTE" && git worktree add -q ../fonte FETCH_HEAD && mkdir -p publicado volta-pronta
-          M=../fonte/android/desktop/build/compose/binaries/main/msi
-          (cd ../fonte/android && ./gradlew :desktop:packageMsi "-Pmv.versao=$PUBLICADO" "-Pmv.codigo=$PUBLICADO_CODIGO") && cp $M/*"$PUBLICADO.msi" "publicado/MinhaVida-$PUBLICADO.msi"
-          (cd ../fonte/android && ./gradlew :desktop:packageMsi "-Pmv.versao=$NOME" "-Pmv.codigo=$CODIGO") && (cd ../fonte && ferramentas/confere-instalador.sh) && cp $M/*"$NOME.msi" "volta-pronta/MinhaVida-$NOME.msi"
-          sha256sum saida/*.msi publicado/*.msi volta-pronta/*.msi | tee -a "$GITHUB_STEP_SUMMARY"
-          printf 'MV_PUBLICADO=%s\nMV_SAIDA=%s\nMV_SAIDA_NOME=%s\nMV_SAIDA_CODIGO=%s\n' "$(cygpath -w "$PWD/publicado/MinhaVida-$PUBLICADO.msi")" "$(cygpath -w "$PWD/volta-pronta/MinhaVida-$NOME.msi")" "$NOME" "$CODIGO" >> "$GITHUB_ENV"
+          gh run download "$RODADA" -R "$GITHUB_REPOSITORY" -n "$ARTEFATO" -D publicado && echo "$SOMA  publicado/$ARQUIVO" | sha256sum -c
+          (cd android && ./gradlew --stop >/dev/null); git fetch -q --depth 1 origin "$FONTE" && git worktree add -q ../fonte FETCH_HEAD && mkdir -p volta-pronta
+          (cd ../fonte/android && ./gradlew :desktop:packageMsi $OPCOES "-Pmv.versao=$NOME" "-Pmv.codigo=$CODIGO") && (cd ../fonte && ferramentas/confere-instalador.sh) && cp ../fonte/android/desktop/build/compose/binaries/main/msi/*"$NOME.msi" "volta-pronta/MinhaVida-$NOME.msi"
+          sha256sum saida/*.msi volta-pronta/*.msi | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'MV_PUBLICADO=%s\nMV_SAIDA=%s\nMV_SAIDA_NOME=%s\nMV_SAIDA_CODIGO=%s\n' "$(cygpath -w "$PWD/publicado/$ARQUIVO")" "$(cygpath -w "$PWD/volta-pronta/MinhaVida-$NOME.msi")" "$NOME" "$CODIGO" >> "$GITHUB_ENV"
       - name: Dependências do servidor de demonstração
         run: npm ci --omit=dev --ignore-scripts
       - name: Instalar, abrir e o roteiro da função

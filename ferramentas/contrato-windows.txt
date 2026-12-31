@@ -20,7 +20,4 @@ programa java-options=-Dmv.troca=1
 programa java-options=-Dmv.versao=V
 programa java-options=-Dskiko.library.path=$APPDIR
 programa java-options=-Xmx512m
-programa java-options=-Dskiko.gpu.resourceCacheLimit=48M
-programa java-options=-XX:ConcGCThreads=1
-programa java-options=-XX:ParallelGCThreads=4
 java java.base java.datatransfer java.desktop java.logging java.net.http java.prefs java.xml jdk.crypto.ec jdk.crypto.mscapi jdk.httpserver jdk.unsupported
