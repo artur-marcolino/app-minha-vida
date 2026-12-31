@@ -43,14 +43,6 @@ def _pedir(linha):
         s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
     if not b: raise ConnectionError('o leitor não respondeu') # o adb aceita a conexão mesmo sem ninguém do outro lado
     return b.decode(errors='replace')
-def colar(t): adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + t.replace("'", "'\\''") + "'"); teclas(279)
-def trocado(t, campos):
-    """O texto de um campo que é quase o digitado, com alguma palavra trocada pelo corretor. Só maiúscula diferente não conta."""
-    import difflib
-    d = t.casefold().strip()
-    for c in campos:
-        x = c.casefold().strip()
-        if x != d and len(x.split()) == len(d.split()) and any(p in d.split() for p in x.split()) and difflib.SequenceMatcher(None, x, d).ratio() > .6: return c
 def leitor_diz(linha):
     """Fala com o Leitor que fica ligado no emulador; se ele não está lá (emulador novo, código mudou), põe e liga. Um só por vez: o Android não aceita dois."""
     global LIGADO, PORTA
@@ -82,8 +74,8 @@ def tela(quieta=150, prazo=1200):
         time.sleep(.3)
     sys.exit('não consegui ler a tela')
 def achar(txt, l=None):
-    l = l or tela(); b = txt.lower() # inteiro; depois o começo até a vírgula ("Sexta, 1" é "Sexta, 1, com algo marcado", e não "Sexta, 11"); por fim, um pedaço
-    for f in (lambda e: b in (e['t'].lower(), e['d'].lower()), lambda e: e['d'].lower().startswith(b + ', '), lambda e: b in e['t'].lower() or b in e['d'].lower()):
+    l = l or tela(); b = txt.lower()
+    for f in (lambda e: b in (e['t'].lower(), e['d'].lower()), lambda e: b in e['t'].lower() or b in e['d'].lower()):
         c = [e for e in l if f(e)]
         if c: return sorted(c, key=lambda e: not e['toque'])[0]
 def parado(txt):
@@ -154,10 +146,7 @@ def main(a):
         # e nos Androids antigos ele corrige sozinho: "aprovar" virava "approval"
         if a[1].isascii() and int(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 31:
             r = leitor_diz('texto ' + urllib.parse.quote(a[1])); r == 'ok' or sys.exit(r)
-            if ' ' in a[1]: # o corretor troca a palavra quando vem o espaço ("Comprar pilha" virou "Compared pilha" em 31/12/2026)
-                time.sleep(.15); e = trocado(a[1], [x['t'] for x in tela() if x['campo']])
-                if e: teclas(*[67] * (len(e) + 8)); colar(a[1]); print(f'o teclado trocou «{a[1]}» por «{e}»: pus de volta')
-        else: colar(a[1])
+        else: adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + a[1].replace("'", "'\\''") + "'"); teclas(279)
         time.sleep(.15)
     elif o == 'tecla': teclas({'voltar': 4, 'enter': 66, 'casa': 3}[a[1]]); time.sleep(.2)
     elif o == 'rolar': y = (1700, 700) if a[1] == 'baixo' else (700, 1700); leitor_diz(f'arrastar 540 {y[0]} 540 {y[1]} 300'); time.sleep(.2)
