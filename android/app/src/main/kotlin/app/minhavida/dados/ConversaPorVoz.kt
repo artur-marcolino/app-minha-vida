@@ -270,7 +270,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
             Juizo.ESPERA -> Unit
             Juizo.NADA -> { aparelho.marcar("não era fala"); if (o.dito.isNotBlank() && ehEco(o.dito, dela())) eco.eraEco(x.volumes); nadaDele(); detector.recomecar() }
             // cala já, e continua ouvindo: depois de "chega" pode vir um pedido. Se não vier, a ordem não vira pergunta
-            Juizo.PARE -> { aparelho.marcar("mandou parar"); if (agora == Fase.FALANDO) ouviu = ate(); c.execucao?.let { leituras.getOrPut(it.id) { Leitura() }.muda = true }; boca.calar(); naBoca.clear(); porFalar.clear(); erroDaResposta = ""; agora = Fase.OUVINDO; tomar(x, ""); mandouParar = true }
+            Juizo.PARE -> { aparelho.marcar("mandou parar"); if (agora == Fase.FALANDO) ouviu = ate(); interromper(c.execucao); agora = Fase.OUVINDO; tomar(x, ""); mandouParar = true }
             Juizo.FALA -> if (!c.enviando) { // a caminho: decide quando souber se chegou
                 aparelho.marcar(if (continua) "continuou a frase" else "falou por cima"); val r = c.execucao
                 if (continua && r != null) desfazer(x, r)
