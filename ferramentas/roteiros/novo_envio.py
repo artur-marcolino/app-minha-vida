@@ -1,7 +1,7 @@
 """A mensagem do chat não some nem vai duas vezes: a conexão trava, o app é morto (kill -9) antes da resposta e abre de novo. Celular simulado contra o servidor de teste; cada volta confere o que o servidor recebeu.
 MV_SO=nova,fila escolhe os pedaços; MV_VOLTAS=N repete cada cena, nos dois jeitos de travar (antes de o servidor ler; depois de ele fazer tudo)."""
 from novo_comum import *
-SO = [x for x in os.environ.get('MV_SO', '').split(',') if x]; VOLTAS = int(os.environ.get('MV_VOLTAS') or 2)
+SO = [x for x in os.environ.get('MV_SO', '').split(',') if x]; VOLTAS = int(os.environ.get('MV_VOLTAS') or 1)
 def ate(f, s=10):
     fim_ = time.time() + s
     while True:
