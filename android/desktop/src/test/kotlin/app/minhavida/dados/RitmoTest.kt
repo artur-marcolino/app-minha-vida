@@ -17,7 +17,7 @@ class RitmoTest {
     }
     @Test fun `em uso o ritmo e o de sempre, sem uso quase para, e o toque acorda na hora`() = runBlocking {
         sv.conversa("c1", "Publicar", 1, "publica", "Pus um agente nisso."); sv.agentes += ServidorDeConversas.Ag("ag1", "c1", "Publicar", "rodando")
-        fun lidos(p: String) = sv.pedidos.count { it.endsWith(p) }; fun quantos() = listOf("/api/hermes/conversas", "/api/hermes/agentes", "/conversas/c1/trabalhos").map(::lidos)
+        val quantos = { listOf("/api/hermes/conversas", "/api/hermes/agentes", "/conversas/c1/trabalhos").map { p -> sv.pedidos.count { it.endsWith(p) } } }
         val cs = withContext(Dispatchers.Main) { Conversas.de(app) }
         val telas = app.mv.escopo.launch { launch { cs.vigiarLista() }; launch { cs.agentes.vigiar() }; launch { delay(700); cs.agentes.vigiar() }; launch { cs.vigiar(cs.aberta("c1")) } }
         try {
