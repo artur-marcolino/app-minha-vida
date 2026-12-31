@@ -54,6 +54,7 @@ import app.minhavida.novo.pc.*
         LaunchedEffect(cv) { snapshotFlow { cv.execucao == null }.drop(1).collect { if (it) est.rede.jaMudou() } } // a resposta acabou: a peça dela não espera a próxima volta
         LaunchedEffect(cv.recado) { cv.recado?.let { r -> cv.recado = null; casca.aviso(r.texto) } } }
     val cx = est.caixa; LaunchedEffect(cx.recado) { cx.recado?.let { r -> cx.recado = null; casca.aviso(r.texto) } }
+    LaunchedEffect(cx.foiPara) { cx.foiPara?.let { cx.foiPara = null; est.voltaPara(it); est.rede.jaMudou() } }
     // o rascunho sobrevive a fechar o app, como em qualquer conversa; durante o ditado quem escreve é a voz
     LaunchedEffect(cx) { if (t.escrito.text.isEmpty() && cx.texto.isNotEmpty()) t.escreve(cx.texto); snapshotFlow { t.escrito.text.toString() }.collect { if (cx.ditado == null && est.mandando == null) cx.escrever(it) } }
     LaunchedEffect(cx) { var antes = false; snapshotFlow { cx.ditado != null }.collect { if (antes && !it) t.escreve(cx.texto); antes = it } }
@@ -67,6 +68,8 @@ internal fun mandaDaCaixa(t: TelaViva, est: EstadoDaMesa, texto: String): Boolea
 /** A linha de cima da caixa: sem conexão, a dúvida do assunto, ou para onde a fala foi. */
 @Composable internal fun linhaDaMesa(t: TelaViva, cs: Conversas, est: EstadoDaMesa): LinhaCaixa? {
     val duvida = if (cs.porta.ligada) cs.porta.duvidas.lastOrNull() else null; val lev = est.atual?.let { cs.porta.levadas[it.id] }; val ir = { id: String -> est.voltaPara(id); est.rede.jaMudou() }
+    est.presa?.let { x -> val c = cs.aberta(x.conversa, x.gaveta); val so = x.texto.trim().ifEmpty { "anexos" }
+        return if (x.parada) LinhaCaixa("Não enviada: $so", "Tentar", cor = true, fechar = { cs.desistirDoEnvio(c) { if (t.escrito.text.isEmpty()) t.escreve(c.texto) } }) { cs.mandarDeNovo(c) } else LinhaCaixa(if (x.semRede) "Sai quando a rede voltar: $so" else "Enviando: $so", if (x.semRede) "Tentar" else null) { cs.mv.sincronizarLogo(0); cs.mandarDeNovo(c) } }
     return if (est.rede.semRede) LinhaCaixa("Sem conexão", "Tentar") { cs.mv.sincronizarLogo(0); est.rede.jaMudou() } else if (duvida != null) LinhaCaixa(linhaDaPorta(duvida)!!, "Escolher", cor = true) { folhaDoAssunto(t.casca, cs, duvida, ir) } else linhaDaPorta(lev)?.let { LinhaCaixa(it, "Trocar") { folhaDoAssunto(t.casca, cs, lev!!, ir) } }
 }
 /** Abrir uma peça por inteiro: o agente, o arquivo ou a conversa em que ela nasceu. Nulo: não há aonde ir. */
