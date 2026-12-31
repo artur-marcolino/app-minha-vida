@@ -60,8 +60,8 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
     LaunchedEffect(cv) {
         if (cv.texto != campo.text.toString()) { if (campo.text.isEmpty()) campo.edit { replace(0, length, cv.texto) } else cv.escrever(campo.text.toString()) }
         val elo = Elo(campo.text.toString())
-        launch { snapshotFlow { campo.text.toString() to campo.selection.end }.collect { (x, s) -> elo.daCaixa(x); if (!mudo && cv.ditado == null && !naVoz()) cv.escrever(x, s) } }
-        snapshotFlow { if (mudo || naVoz() || fio.local != null && !fio.esperaRede) null else cv.texto }.collect { x -> if (x != null && elo.muda(x, campo.text.toString())) campo.edit { replace(0, length, x); placeCursorBeforeCharAt(cv.cursor.coerceIn(0, x.length)) } }
+        launch { snapshotFlow { campo.text.toString() to campo.selection.end }.collect { (x, s) -> println("XCOLA campo ${System.identityHashCode(campo)}=$x cv=${cv.texto}"); elo.daCaixa(x); if (!mudo && cv.ditado == null && !naVoz()) cv.escrever(x, s) } }
+        snapshotFlow { if (mudo || naVoz() || fio.local != null && !fio.esperaRede) null else cv.texto }.collect { x -> println("XCOLA cv=$x campo ${System.identityHashCode(campo)}=${campo.text}"); if (x != null && elo.muda(x, campo.text.toString())) campo.edit { replace(0, length, x); placeCursorBeforeCharAt(cv.cursor.coerceIn(0, x.length)) } }
     }
 
     /* ---- mandar ---- */
