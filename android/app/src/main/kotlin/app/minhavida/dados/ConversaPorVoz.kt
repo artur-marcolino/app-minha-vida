@@ -111,7 +111,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
 
     private val escopo get() = cs.mv.escopo; private val aparelho = novoAparelhoDeVoz(cs.app)
     private val detector = DetectorDeVoz(); private val fim = FimDaVez()
-    private var mic: Escuta? = null; private var vez = 0; private var abrindo: Job? = null; private var relogio: Job? = null; private var tentando: Job? = null
+    private var mic: Escuta? = null; private var vez = 0; private var abrindo: Job? = null; private var relogio: Job? = null
     private var aberta = false; private var saiu = false
     private var guardado = "" // o rascunho que já existia: volta quando a conversa por voz acaba
     // a vez dele
@@ -146,7 +146,8 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         aberta = true; motivo = ""; falhouResposta = false; ligarVoz()
         when {
             fechou && ouvido != null && !pronto -> { pensar(); adiantarFim() } // a fala dele ainda estava virando texto
-            fechou && disseAlgo -> { pensar(); if (c.incerto != null) { semRede = true; insistir() } else mandar() } // ele tinha terminado, e a pausa pegou o envio no meio
+            c.saindo != null && !disseAlgo -> { fechou = true; pensar(); semRede = !c.enviando; if (c.saindo?.parada == true) cs.mandarDeNovo(c) } // a pausa pegou o envio no meio: ele termina sozinho e avisa (saiu)
+            fechou && disseAlgo -> { pensar(); mandar() }
             porFalar.isNotEmpty() -> falarProxima()
             (c.execucao != null || c.fila.isNotEmpty()) && !disseAlgo -> pensar()
             else -> ouvir()
@@ -155,13 +156,13 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     fun pausar(porque: String = "") {
         if (saiu || agora == Fase.PAUSADA || agora == Fase.ERRO) return
         fecharMic(); if (agora == Fase.OUVINDO) adiantarFim() // o que ele disse termina de virar texto e espera na tela
-        aparelho.marcar("pausou: $porque"); guardarFala(); tentando?.cancel(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
+        aparelho.marcar("pausou: $porque"); guardarFala(); agora = Fase.PAUSADA; motivo = porque; espera = 0f; aparelho.sair()
     }
     /** Fecha tudo. O que ele disse e não foi enviado fica na caixa de escrever. */
     fun sair() {
         if (saiu) return
         val o = ouvido; val falta = o != null && !pronto && som.size() > 0
-        pausar(); saiu = true; relogio?.cancel(); tentando?.cancel(); boca.fechar(); aparelho.sair(); if (cs.porVoz === this) cs.porVoz = null
+        pausar(); saiu = true; relogio?.cancel(); boca.fechar(); aparelho.sair(); if (cs.porVoz === this) cs.porVoz = null
         devolverRascunho()
         if (!falta) largar() // senão, a última palavra ainda chega: escrever() a põe na caixa
     }
@@ -261,6 +262,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
 
     private fun mandar() {
         if (c.enviando) return
+        if (c.saindo != null) { semRede = true; return } // a fala de antes ainda não chegou: esta vai logo depois dela
         if (c.texto.none { it.isLetterOrDigit() }) {
             // houve voz e o celular não achou palavra: o notebook ouve o mesmo som antes de eu desistir
             if (local && !segunda && falouPor > 700) { segunda = true; celularNaoOuviu(""); return }
@@ -277,27 +279,21 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     private fun enviou(nova: ConversaAberta, texto: String, erro: Exception?) {
         if (erro == null) {
-            fechou = false; semRede = false; pensaDesde = tempo()
+            semRede = false; pensaDesde = tempo()
+            if (fechou && c.texto.isNotBlank() && agora == Fase.PENSANDO) return mandar() // ele disse outra coisa enquanto a de antes não ia
+            if (agora != Fase.OUVINDO) fechou = false
             // foi como orientação para a resposta que ele tinha calado: o que vier agora já é para ele
             if (nova.fila.isEmpty()) nova.execucao?.let { r -> leituras[r.id]?.let { l -> if (l.muda) { l.muda = false; l.frases.pular(textoDe(r)) } } }
             return
         }
+        val x = nova.saindo // guardada no aparelho: ela segue tentando sozinha, e saiu() conta o fim
+        if (x != null) { nova.recado = null; if (agora == Fase.OUVINDO) return; if (x.parada) falhar(x.motivo.ifEmpty { "Não consegui enviar o que você disse." }) else semRede = true; return }
         if (agora == Fase.OUVINDO) { base = if (base.isBlank()) texto else "$texto $base"; escrever(); nova.recado = null; return } // ele já voltou a falar: vai tudo junto na próxima
         if (nova.texto.isBlank()) nova.escrever(texto)
-        nova.recado = null; if (erro is SemRede) { semRede = true; insistir() } else falhar(erro.message ?: "Não consegui enviar o que você disse.")
+        nova.recado = null; falhar(erro.message ?: "Não consegui enviar o que você disse.")
     }
-    /** O envio pode ter chegado sem a resposta voltar: conferir() descobre, e só manda de novo o que não chegou. */
-    private fun insistir() {
-        tentando?.cancel()
-        tentando = escopo.launch {
-            while (semRede) {
-                delay(2500); if (agora != Fase.PENSANDO) return@launch
-                if (c.incerto != null) cs.conferir(c)
-                if (c.incerto != null) continue // ainda sem resposta do servidor
-                if (c.texto.isBlank()) { semRede = false; fechou = false; c.recado = null; pensaDesde = tempo() } else { enviar(); return@launch }
-            }
-        }
-    }
+    /** A mensagem que tinha ficado no aparelho chegou, voltou para a caixa ou parou de tentar. */
+    internal fun saiu(de: ConversaAberta, para: ConversaAberta, x: Envio, erro: Exception?) { if (saiu || c !== de && c !== para) return; if (para !== c) { passarPara(para); aoCriar(para.id) }; enviou(para, x.texto, erro) }
 
     /* ---------- a vez dela ---------- */
     private fun pensar() { agora = Fase.PENSANDO; fala = ""; espera = 0f; pensaDesde = tempo() }
@@ -350,7 +346,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     fun repetir() {
         val t = c.turnos.lastOrNull { it.dono }?.texto ?: return continuar()
         aparelho.entrar { m -> escopo.launch { pausar(m) } }?.let { falhar(it); return }
-        falhouResposta = false; motivo = ""; pensar(); cs.enviar(c, repetir = t, voz = true, depois = { _, e -> if (e != null && !saiu) { falhouResposta = true; falhar(e.message ?: "Não consegui mandar de novo.") } })
+        falhouResposta = false; motivo = ""; pensar(); cs.enviar(c, repetir = t, voz = true, depois = { d, e -> if (e != null && !saiu && d.saindo?.parada == false) semRede = true else if (e != null && !saiu) { falhouResposta = true; falhar(e.message ?: "Não consegui mandar de novo.") } })
     }
 
     /* ---------- o relógio ---------- */

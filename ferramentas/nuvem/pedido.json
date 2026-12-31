@@ -1,1 +1,1 @@
-{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":desktop:test", "--rerun", "--tests", "app.minhavida.novo.mesa.MesaNoPcTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798741190}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":desktop:test", "--tests", "app.minhavida.dados.MensagemNaoSomeTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798741347}
