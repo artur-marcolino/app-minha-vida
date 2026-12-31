@@ -4,18 +4,20 @@ from comum import *
 from comum import _emu
 import hashlib, shutil
 APK = _emu.APK
-def criar(t): ir('TELA|notas/inicio'); tocar('Anotar'); ate(teclado, 6); escrever(t); tocar('Guardar'); r = espera(t, 5); ate(lambda: not teclado(), 3) or fechar_teclado(); return r
-def subiu(t, s=30): return ate(lambda: len([x for x in itens('notes') if x['title'] == t]) == 1, s)
+def criar(t):
+    """Devolve a nota como o app a guardou: é ela que tem de chegar ao servidor."""
+    antes = set(ate(anotadas, 10) or []); ir('TELA|notas/inicio'); tocar('Anotar'); ate(teclado, 6); escrever(t); tocar('Guardar'); n = nota_nova(antes, t); ate(lambda: not teclado(), 3) or fechar_teclado(); return n
+def subiu(n, s=30): return ate(lambda: subiu_a(n), s)
 def entrou(): return ate(lambda: tem('Menu') and not tem('Entrar com o Google'), 25)
 
 @bloco
 def sessao_vencida():
-    ok('abre', abrir(limpo=True)); http('POST', '/auth/logout-all'); ok('nota feita com a sessão vencida', criar('Antes de entrar') or tem('Entrar com o Google')); ok('pede login e diz que está guardado', espera('Sua sessão terminou', 25)); foto('01-vencida'); cookie(True)
-    tocar('Entrar no servidor de teste'); ok('entra de novo', entrou()); ok('o que mudou sobe depois, uma vez', subiu('Antes de entrar'))
+    ok('abre', abrir(limpo=True)); http('POST', '/auth/logout-all'); n = criar('Antes de entrar'); ok('nota feita com a sessão vencida', n); ok('pede login e diz que está guardado', espera('Sua sessão terminou', 25)); foto('01-vencida'); cookie(True)
+    tocar('Entrar no servidor de teste'); ok('entra de novo', entrou()); ok('o que mudou sobe depois, uma vez', subiu(n))
 @bloco
 def por_cima():
     """A versão nova instalada sobre a que ele usa: a conta e o que falta enviar continuam."""
-    cair(); criar('Antes de atualizar'); ok('tentou enviar', tentou()); matar(); r = adb('install', '-r', '-t', APK); ok('instala por cima', 'Success' in r, r); levantar(); reabrir(); ok('continua na conta', entrou()); ok('e envia o que faltava', subiu('Antes de atualizar'))
+    cair(); n = criar('Antes de atualizar'); ok('a nota fica no aparelho', n); ok('tentou enviar', tentou()); matar(); r = adb('install', '-r', '-t', APK); ok('instala por cima', 'Success' in r, r); levantar(); reabrir(); ok('continua na conta', entrou()); ok('e envia o que faltava', subiu(n))
     s = guardado('sessao'); ok('a sessão fica cifrada no aparelho', re.search(r'name="t">[\w-]{16}\.[\w-]{40,}<', s) is not None, len(s))
 @bloco
 def atualizar():
@@ -30,8 +32,8 @@ def restaurar():
     tocar('Restaurar'); ok('os dados da cópia chegam ao servidor', ate(lambda: [x['title'] for x in itens('notes')] == ['Veio da cópia'], 20), [x['title'] for x in itens('notes')][:4]); adb('shell', 'rm -f /sdcard/Download/copia-prova.json')
 @bloco
 def enviar_com_o_app_fechado():
-    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); reabrir(); cair(); criar('Enviada com o app fechado'); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
-    ok('sobe sozinha, sem abrir o app', sobe_sozinha('Enviada com o app fechado'))
+    adb('shell', 'am', 'set-standby-bucket', PACOTE, 'active'); reabrir(); cair(); n = criar('Enviada com o app fechado'); ok('a nota fica no aparelho', n); tentou(); cair(); casa(); ok('ao sair, o Android tenta enviar', tentou()); time.sleep(1.5); ok('saiu da memória', sair_da_memoria()); levantar()
+    ok('sobe sozinha, sem abrir o app', sobe_sozinha(n))
 @bloco
 def login_com_o_app_fora_da_memoria():
     """O navegador fica aberto e o Android tira o app da memória: a volta ainda completa o login."""
