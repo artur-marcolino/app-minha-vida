@@ -13,7 +13,7 @@ import kotlin.math.abs
 import kotlin.test.*
 
 /** A Mesa no computador, com mouse e teclado, conferida pelo que chegou ao servidor. Regras: docs/nativo/MESA.md e a folha de passagem da rodada 2. */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 class MesaNoPcTest : ProvaDoNovoPc() {
     private lateinit var s: CenaDaMesa
     private fun mesa(quais: Int = 5, larg: Int = 1920, alt: Int = 1080, escuro: Boolean = false, f: DesktopComposeUiTest.(MesaPc) -> Unit) {
@@ -57,6 +57,11 @@ class MesaNoPcTest : ProvaDoNovoPc() {
             override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit) = object : Boca { override fun preparar(pronta: (String?) -> Unit) = pronta(null); override fun falar(n: Int, texto: String) {}; override fun calar() {}; override fun fechar() {} } } } }
     @Test fun `conversar por voz na propria mesa`() { vozDeMentira(); mesa { _ -> sv.conversa("casa", "Casa"); onRoot().performMouseInput { click(peca("Gastos do mês").titulo()) }; anda(); onAllNodesWithContentDescription("Conversar por voz")[0].performClick(); ate("voz") { ha("Ouvindo") && ha("Encerrar") }; assertTrue(tem("Gastos do mês")); anda(); foto("mesa-1920-voz"); assertEquals(listOf("pc_gastos01"), cs.porVoz!!.junto!!.invoke()!!["apontadas"].lista()!!.map { (it as kotlinx.serialization.json.JsonPrimitive).content }); assertEquals("casa", cs.porVoz!!.c.id); clica("Encerrar"); ate("acabou") { cs.porVoz == null } } }
     @Test fun `as maos aparecem com o computador, a frase, o passo e Parar`() { mesa(3) { _ -> s.mao(System.currentTimeMillis()); ate("a peça chegou", 20) { tem("Abrir o relatório") }; anda(); assertTrue(ha("Windows") && ha("Abrindo relatorio.pdf no Windows")); foto("mesa-1920-maos"); onAllNodes(hasContentDescription("Parar Abrir o relatório")).onFirst().performClick(); ate("parou") { s.paradas == 1 }; assertTrue(sv.corpos.isEmpty()) } }
+    @Test fun `colar imagem na Mesa, pelo teclado e pelo menu, vai na mensagem`() { val f = java.awt.datatransfer.DataFlavor.imageFlavor; val foto = java.awt.image.BufferedImage(60, 40, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val t = object : java.awt.datatransfer.Transferable { override fun getTransferDataFlavors() = arrayOf(f); override fun isDataFlavorSupported(x: java.awt.datatransfer.DataFlavor) = x == f; override fun getTransferData(x: java.awt.datatransfer.DataFlavor): Any = foto }
+        val awt = java.awt.datatransfer.Clipboard("prova").apply { setContents(t, null) }; copiado = object : androidx.compose.ui.platform.Clipboard { override val nativeClipboard: Any get() = awt; override suspend fun getClipEntry() = androidx.compose.ui.platform.ClipEntry(t); override suspend fun setClipEntry(clipEntry: androidx.compose.ui.platform.ClipEntry?) {} }
+        mesa { _ -> caixa().performTextInput("olha isto"); tecla(Key.V, ctrl = true); ate("a imagem entrou") { onAllNodes(hasContentDescription("Tirar ", true)).fetchSemanticsNodes().size == 1 }; assertEquals("olha isto", escrito()); foto("mesa-1920-colada")
+            onAllNodesWithContentDescription("Anexar").onFirst().performClick(); anda(); assertTrue(ha("Colar imagem")); tecla(Key.Escape); anda(); ate("subiu") { EstadoDaMesa.de(cs, "pc").caixa.anexos.let { l -> l.size == 1 && l[0].estado != Anexo.Estado.ENVIANDO } }; caixa().performClick(); anda(); tecla(Key.Enter); ate("a mensagem chegou com a imagem") { sv.convs.values.any { c -> c.recebidas.any { "olha isto" in it && "[[arquivo:" in it } } } } }
     @Test fun cheia() { mesa(14) { _ -> foto("mesa-1920-13") } }
     @Test fun `servidor sem a Mesa abre na conversa`() { app.mv.prefs.edit().putBoolean("mesa.ligada", true).putBoolean("mesa.existe", true).commit(); cena(); sv.quadro = null; janela(inicio = "chat/mesa") { m -> ate("voltou à conversa", 30) { m.uso.tela.id == "chat/inicio" }; assertFalse(cs.mesa.existe) } }
     @Test fun uma() { mesa(1) { _ -> foto("mesa-1920-1") } }

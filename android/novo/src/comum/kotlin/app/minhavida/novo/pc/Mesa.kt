@@ -107,7 +107,7 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
     /** O botão da caixa que acabou de ser tocado: menu e balão nascem dele. */
     internal var botao: Rect? = null
     /** A conversa mais recente da lista: é a que abre ao lado de uma área. */
-    internal var ultimaConversa: String? = null; internal var sincroniza: () -> Unit = {}
+    internal var ultimaConversa: String? = null; internal var sincroniza: () -> Unit = {}; internal var paineisNoNavegador: () -> Unit = {}; internal var procurandoPaineis = false
     internal var renomeando by mutableStateOf<String?>(null); internal var renomeandoEm = "menu"
     /** A tela de conversa que deve abrir já no modo de voz. */
     internal var vozPedida by mutableStateOf<String?>(null)
