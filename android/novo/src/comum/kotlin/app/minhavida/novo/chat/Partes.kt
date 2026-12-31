@@ -70,12 +70,19 @@ private fun comLinks(t: String) = if (!t.contains("http")) AnnotatedString(t) el
     Box(modifier.widthIn(max = 292.dp).drawBehind { drawRoundRect(bu, cornerRadius = CornerRadius(24.dp.toPx()), alpha = fundo()) }.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 13.dp)) { T(remember(texto) { comLinks(texto) }) }
 }
 @Composable private fun MinhaFala(x: Eu) {
-    val a = LocalAcoes.current; val voo = a.fio.voo?.takeIf { it.k == x.k }; val guardada = a.fio.guardada?.k == x.k
+    val a = LocalAcoes.current; val voo = a.fio.voo?.takeIf { it.k == x.k }; val presa = a.cv.saindo?.takeIf { it.aparece && a.fio.presa == x.k }; var ultima by remember { mutableStateOf(presa) }; if (presa != null) ultima = presa // o estado fecha com o texto que tinha
     Column(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalAlignment = Alignment.End) {
         for (id in x.arquivos) Box(Modifier.padding(bottom = 8.dp)) { ArquivoDaConversa(id, dele = true) }
         if (x.texto.isNotEmpty()) SelectionContainer { Balao(x.texto, if (voo != null) Modifier.onPlaced { voo.balao = it }.graphicsLayer { alpha = 0f } else Modifier) }
-        AbreEFecha(guardada) { Row(Modifier.padding(top = 6.dp, end = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Ic(Icone.clock, 16.dp, Cor.t2); S("sai quando a rede voltar") } }
+        AbreEFecha(presa != null) { ultima?.let { EstadoDoEnvio(it, a) } }
     }
+}
+/** A mensagem que ainda não saiu do aparelho: o que falta e, se ela parou, o que ele pode fazer. */
+@Composable private fun EstadoDoEnvio(x: Envio, a: Acoes) = Column(horizontalAlignment = Alignment.End) {
+    val falta = x.anexos.filter { it.id == null }; if (falta.isNotEmpty() && x.texto.isNotBlank()) S("com " + falta.joinToString(", ") { if (it.voz) "mensagem de voz" else it.nome }, Modifier.padding(top = 6.dp, end = 6.dp), linhas = 2)
+    Row(Modifier.padding(top = 6.dp, end = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Ic(if (x.parada) Icone.warningCircle else Icone.clock, 16.dp, if (x.parada) Cor.tx else Cor.t2); if (x.parada) T("não enviada", estilo = Letra.s) else S(x.estado) }
+    if (x.parada) { if (x.motivo.isNotEmpty()) S(x.motivo, Modifier.padding(top = 2.dp, end = 6.dp), linhas = 3)
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Botao("Tirar", { a.cs.desistirDoEnvio(a.cv) }, tom = Tom.TEXTO); Botao("Tentar de novo", { a.cs.mandarDeNovo(a.cv) }) } }
 }
 
 /* ---------- o que ela disse ---------- */
