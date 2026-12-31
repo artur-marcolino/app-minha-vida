@@ -39,18 +39,15 @@ def porta_do_leitor(nome, abrir=False):
         if len(c) == 3 and c[0] == SERIE and c[2] == 'localabstract:' + nome: return int(c[1].removeprefix('tcp:'))
     return int(adb('forward', 'tcp:0', 'localabstract:' + nome)) if abrir else None
 def _pedir(linha):
-    with socket.create_connection(('127.0.0.1', PORTA), timeout=20) as s:
-        s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
+    ler_ = linha.startswith('ler ') # ler de novo não muda nada; digitar ou tocar de novo, sim: numa máquina ocupada a frase entrava dez vezes na caixa
+    with socket.create_connection(('127.0.0.1', PORTA), timeout=20 if ler_ else 120) as s:
+        s.sendall((linha + '\n').encode())
+        try: b = b''.join(iter(lambda: s.recv(65536), b''))
+        except TimeoutError:
+            if ler_: raise
+            sys.exit(f'o emulador levou mais de 2 min em «{linha[:40]}»: máquina ocupada demais, nada se conclui')
     if not b: raise ConnectionError('o leitor não respondeu') # o adb aceita a conexão mesmo sem ninguém do outro lado
     return b.decode(errors='replace')
-def colar(t): adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + t.replace("'", "'\\''") + "'"); teclas(279)
-def trocado(t, campos):
-    """O texto de um campo que é quase o digitado, com alguma palavra trocada pelo corretor. Só maiúscula diferente não conta."""
-    import difflib
-    d = t.casefold().strip()
-    for c in campos:
-        x = c.casefold().strip()
-        if x != d and len(x.split()) == len(d.split()) and any(p in d.split() for p in x.split()) and difflib.SequenceMatcher(None, x, d).ratio() > .6: return c
 def leitor_diz(linha):
     """Fala com o Leitor que fica ligado no emulador; se ele não está lá (emulador novo, código mudou), põe e liga. Um só por vez: o Android não aceita dois."""
     global LIGADO, PORTA
@@ -154,10 +151,7 @@ def main(a):
         # e nos Androids antigos ele corrige sozinho: "aprovar" virava "approval"
         if a[1].isascii() and int(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 31:
             r = leitor_diz('texto ' + urllib.parse.quote(a[1])); r == 'ok' or sys.exit(r)
-            if ' ' in a[1]: # o corretor troca a palavra quando vem o espaço ("Comprar pilha" virou "Compared pilha" em 31/12/2026)
-                time.sleep(.15); e = trocado(a[1], [x['t'] for x in tela() if x['campo']])
-                if e: teclas(*[67] * (len(e) + 8)); colar(a[1]); print(f'o teclado trocou «{a[1]}» por «{e}»: pus de volta')
-        else: colar(a[1])
+        else: adb('shell', 'am', 'broadcast', '-n', PACOTE + '/app.minhavida.Digitar', '--es', 'texto', "'" + a[1].replace("'", "'\\''") + "'"); teclas(279)
         time.sleep(.15)
     elif o == 'tecla': teclas({'voltar': 4, 'enter': 66, 'casa': 3}[a[1]]); time.sleep(.2)
     elif o == 'rolar': y = (1700, 700) if a[1] == 'baixo' else (700, 1700); leitor_diz(f'arrastar 540 {y[0]} 540 {y[1]} 300'); time.sleep(.2)

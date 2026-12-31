@@ -135,9 +135,7 @@ def botao(nome, de=''):
     """O texto exato: títulos também têm a palavra. Aviso recolhido não mostra os botões: abre pela seta dele."""
     def procura():
         t = [(list(map(int, re.findall(r'-?\d+', x)[:4])), x) for x in ver().splitlines()]; topo = sorted(p[1] for p, x in t if 'Precisa do seu OK' in x and de in x)
-        if not topo:
-            if 'NotificationShade' not in foco(): cortina() # um aviso que chegou empurrou a lista, e o toque na seta abriu o app: volta à barra
-            return
+        if not topo: return
         fim_ = min([p[1] for p, x in t if ('Precisa do seu OK' in x or re.search(r'\{(Expand|Collapse|Expandir|Recolher)\}', x)) and p[1] > topo[0] + 60] or [9999]) # onde começa o aviso de baixo
         l = [p for p, x in t if re.search(r'\)\s+' + nome + '$', x) and topo[0] < p[1] < fim_]
         if l: return l[0]
@@ -149,16 +147,15 @@ def botao(nome, de=''):
 def apertar(nome, vezes=1, de=''):
     """Toca uma vez só, e só com o botão parado: outro aviso que chega empurra a lista, e o toque cairia em outro lugar."""
     for _ in range(3):
-        antes = aviso('OK: ' + de) if de else []; n = len(avisos()); p = botao(nome, de)
+        n = len(avisos()); p = botao(nome, de)
         for _ in range(6):
             quieta(400); q, p = p, botao(nome, de)
             if q == p: break
         if not isinstance(p, tuple): return
         _emu.leitor_diz(f'tocar {p[0]} {p[1]} {vezes} 40')
         # chegou outro aviso bem na hora do toque (o fim da resposta que pediu o agente)? O botão andou e o toque caiu fora: de novo, no lugar novo. Botão parado e aviso ainda lá é defeito, e não se repete
-        time.sleep(1.2)
-        if not de or len(avisos()) <= n: return
-        if ate(lambda: aviso('OK: ' + de) != antes, 6): return # saiu ou mudou de texto: o toque valeu, só demorou. Procurar o botão outra vez acusava à toa (31/12/2026)
+        time.sleep(1.2); x = aviso('OK: ' + de) if de else []
+        if not x or len(avisos()) <= n: return
         cortina()
 vistos = set()
 def outro_aparelho(sim):

@@ -162,6 +162,9 @@ const BLOCO = /\s*\[\[app:estado\]\]\nEscrito pelo app, não pelo dono\.(?:(?!\[
 export const comEstado = (texto, estado) => (estado ? `${texto}\n\n[[app:estado]]\nEscrito pelo app, não pelo dono. ${estado.replace(/app:estado(?=\]\])/g, 'app estado')}\n[[/app:estado]]` : texto);
 export const semEstado = texto => String(texto ?? '').replace(BLOCO, '');
 
+// Entre 30/12/2026 e a troca do motor da compressão (servidor/fala-guardada 0.3.0), o Hermes mostrava como mensagem dele as notas de uma conversa que já tinha um resumo comum.
+const NOTAS_DO_MOTOR = /^\s*\[ANOTAÇÕES DO TRABALHO ATÉ AQUI\]\n[^]*\n\[O TRABALHO DE CADA RESPOSTA, EM UMA LINHA POR PASSO\]\n[^]*\n\[FIM\]\s*$/;
+
 const pensamentoDe = m => str(typeof m.reasoning === 'string' && m.reasoning.trim() ? m.reasoning
   : typeof m.reasoning_content === 'string' ? m.reasoning_content : '', MAX_PENSAMENTO).trim();
 
@@ -181,7 +184,7 @@ export function limparMensagens(lista, limpar = t => t) {
     if (m.role === 'user') {
       const texto = typeof m.content === 'string' ? semEstado(m.content) : '';
       const autor = autorDaMensagem(m);
-      if (!texto.trim() || autor === 'oculta') continue;
+      if (!texto.trim() || autor === 'oculta' || NOTAS_DO_MOTOR.test(texto)) continue;
       if (texto.startsWith(MARCA_APP)) { const n = ehNoticia(texto); separa = n || emNoticia; emNoticia = n; continue; }
       if (autor === 'dono') {
         if (m.display_kind !== 'steer') separa = emNoticia = false;

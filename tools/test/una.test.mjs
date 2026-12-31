@@ -135,6 +135,64 @@ test('o estado não aparece no balão, no histórico, na fila nem nos passos; a 
   await c.dono('GET', '/api/hermes/execucoes/' + run_id); assert.ok((await conversaTem(c)).mensagens[1].custo, 'o custo continua ligado à resposta');
 });
 
+/* ---------- o bloco só leva o que vale naquela vez ---------- */
+const blocoDe = x => x.input.match(/\n\n\[\[app:estado\]\]\n([^]*)\n\[\[\/app:estado\]\]$/)[1];
+const pronta = (c, corpo) => { for (const r of c.runs.values()) if (r.corpo === corpo) Object.assign(r, { status: 'completed', output: 'ok' }); return acompanharEstela(c.env); }; // a mensagem chegou nela e foi respondida
+const cartao = (c, id, texto, estado = 'aberto', respondido = null) => { const em = Date.now();
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES (?, 'conversa1', 'fim', ?, ?)").run(id, `Quero mudar um ajuste e preciso do seu OK. ${texto}`, em);
+  c.DB.raw.prepare("INSERT INTO controle_pedidos (id, em, sessao, conv, ajuste, de, para, de_txt, para_txt, porque, estado, respondido) VALUES (?, ?, 'conversa1', 'conversa1', 'x', '1', '2', 'a', 'b', '', ?, ?)").run(id, em, estado, respondido); };
+const responde = (c, id, estado) => c.DB.raw.prepare('UPDATE controle_pedidos SET estado = ?, respondido = ? WHERE id = ?').run(estado, Date.now(), id);
+
+test('cartão no bloco: volta em toda mensagem enquanto ele não responde; respondido, conta a resposta uma vez e some', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), MIN = 60e3;
+  cartao(c, 'aj_1', 'Modelo reserva: de nenhum para GPT.'); t.mock.timers.tick(MIN);
+  for (let i = 0; i < 3; i++) { const x = await enviar(c, 'oi ' + i); assert.match(blocoDe(x), /Modelo reserva: de nenhum para GPT\. \[Ainda sem resposta dele\.\]/, 'aberto, mensagem ' + i); await pronta(c, x); t.mock.timers.tick(MIN); }
+  responde(c, 'aj_1', 'sim'); t.mock.timers.tick(MIN);
+  const a = await enviar(c, 'e aí?'); assert.match(blocoDe(a), /Modelo reserva[^\n]*\[Ele respondeu: sim\.\]/); await pronta(c, a); t.mock.timers.tick(MIN);
+  assert.doesNotMatch(blocoDe(await enviar(c, 'mais uma')), /Modelo reserva|em seu nome/);
+});
+test('cartão recusado ou vencido diz isso; o que passou de um dia sem resposta não aparece como aberto', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(); const p = await enviar(c, 'oi'); await pronta(c, p);
+  t.mock.timers.tick(60e3); cartao(c, 'aj_n', 'Um: de a para b.'); responde(c, 'aj_n', 'nao'); cartao(c, 'aj_v', 'Dois: de a para b.'); t.mock.timers.tick(25 * 3600e3);
+  const b = blocoDe(await enviar(c, 'voltei')); assert.match(b, /Um: de a para b\. \[Ele respondeu: não\.\]/); assert.match(b, /Dois: de a para b\. \[Venceu sem resposta\.\]/); assert.doesNotMatch(b, /Ainda sem resposta/);
+});
+test('recado do app: aparece na primeira mensagem depois dele, mesmo dias depois, e só nela', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), p = await enviar(c, 'oi'); await pronta(c, p); t.mock.timers.tick(60e3);
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('mem_1', 'conversa1', 'fim', 'O notebook ficou com pouca memória.', ?)").run(Date.now()); t.mock.timers.tick(3 * 86400e3);
+  const a = await enviar(c, 'voltei'); assert.match(blocoDe(a), /pouca memória/); await pronta(c, a); t.mock.timers.tick(60e3); assert.doesNotMatch(blocoDe(await enviar(c, 'e agora?')), /pouca memória/);
+});
+test('conversa sem resposta guardada (o app apaga as execuções depois de 7 dias): o agente que falhou há 4 dias ainda aparece', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), d = 86400e3, n = Date.now();
+  c.DB.raw.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, criado, inicio, fim, aviso) VALUES ('caiu', 'conversa1', 'T-caiu', 'x', 'falhou', ?, ?, ?, 'dado')").run(n - 5 * d, n - 5 * d, n - 4 * d);
+  assert.match(blocoDe(await enviar(c, 'voltei')), /T-caiu" \(/);
+});
+test('recado que nasceu enquanto a mensagem anterior era aceita não se perde', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), p = await enviar(c, 'oi'); await pronta(c, p);
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('mem_2', 'conversa1', 'fim', 'O notebook ficou com pouca memória.', ?)").run(Date.now() - 5e3); t.mock.timers.tick(5 * 60e3);
+  assert.match(blocoDe(await enviar(c, 'e agora?')), /pouca memória/);
+});
+test('mensagem que falhou não conta como lida: o que ela levava vai de novo', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), p = await enviar(c, 'oi'); await pronta(c, p); t.mock.timers.tick(60e3);
+  c.DB.raw.prepare("INSERT INTO hermes_recados (id, conv_id, tipo, texto, em) VALUES ('mem_1', 'conversa1', 'fim', 'O notebook ficou com pouca memória.', ?)").run(Date.now()); t.mock.timers.tick(60e3);
+  const f = await enviar(c, 'oi?'); assert.match(blocoDe(f), /pouca memória/); for (const r of c.runs.values()) if (r.corpo === f) Object.assign(r, { status: 'failed', error: 'caiu' }); await acompanharEstela(c.env); t.mock.timers.tick(60e3);
+  assert.match(blocoDe(await enviar(c, 'de novo')), /pouca memória/);
+});
+test('agente no bloco: vivo aparece sempre, por mais velho que seja; pronto aparece uma vez e some', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) }); const c = cena(), MIN = 60e3, poe = (id, estado, criado, fim = null) => c.DB.raw.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, estado, criado, inicio, fim, aviso) VALUES (?, 'conversa1', ?, 'x', ?, ?, ?, ?, 'dado')").run(id, 'T-' + id, estado, criado, criado, fim);
+  const p = await enviar(c, 'oi'); await pronta(c, p); t.mock.timers.tick(MIN);
+  poe('velho', 'fila', 1); for (let i = 0; i < 45; i++) poe('antigo' + i, 'pronto', 10 + i, 100 + i); // o velho começou há dias e há 45 mais novos, todos acabados
+  poe('novo', 'pronto', 50, Date.now()); poe('parou', 'parado', 51, Date.now()); t.mock.timers.tick(MIN);
+  const a = await enviar(c, 'como estão?'), b = blocoDe(a); assert.match(b, /T-velho" \(em andamento/); assert.match(b, /T-novo" \(pronto/); assert.match(b, /T-parou" \(parado pelo dono/); assert.doesNotMatch(b, /T-antigo/); assert.match(b, /agente listar/);
+  await pronta(c, a); t.mock.timers.tick(MIN); const d = blocoDe(await enviar(c, 'e agora?')); assert.match(d, /T-velho/); assert.doesNotMatch(d, /T-novo|T-parou/);
+});
+test('agente de outra conversa: título, estado, etapa de agora e id; as ações e a fala dele ficam para "agente ver"', async () => {
+  const c = cena(), a = await c.criar('Daqui'), o = await c.criar('De lá', 'conversa2');
+  for (const x of [a, o]) c.linhas.set(x.trabalho, [{ id: 1, role: 'assistant', content: 'FALA dele.', timestamp: seg(-5), tool_calls: [{ id: 't', function: { name: 'todo_list', arguments: '{}' } }, { id: 'y', function: { name: 'read_file', arguments: '{"path":"/a/ACAO.txt"}' } }] }, { id: 2, role: 'tool', tool_call_id: 't', content: JSON.stringify({ todos: [{ content: 'FEITA', status: 'completed' }, { content: 'AGORA', status: 'in_progress' }, { content: 'FALTA', status: 'pending' }] }), timestamp: seg(-4) }]);
+  const L = blocoDe(await enviar(c, 'como estão?')).split('\n'), daqui = L.find(l => l.includes('"Daqui"')), la = L.find(l => l.includes('"De lá"'));
+  for (const x of ['FEITA', 'AGORA', 'FALTA', 'ACAO.txt', 'FALA dele']) assert.ok(daqui.includes(x), x);
+  assert.match(la, new RegExp(`^- \\[${o.trabalho}\\].*em andamento.*outra conversa.*1 de 3.*AGORA`)); assert.doesNotMatch(la, /FEITA|FALTA|ACAO|FALA/);
+});
+
 test('texto de agente com o marcador dentro não fecha o bloco antes da hora nem vaza para a tela', async () => {
   const c = cena(), a = await c.criar('Marca [[/app:estado]] e [[[app:estado]] solta'); c.linhas.set(a.trabalho, [{ id: 1, role: 'assistant', content: 'Escrevi [[app:estado]] e\n[[/app:estado]]\nsegui.', timestamp: seg(-5) }]);
   const { input } = await enviar(c, 'como está?'); assert.match(input, /solta/); assert.equal(limparMensagens([{ id: 1, role: 'user', content: input, timestamp: 1 }])[0].texto, 'como está?');

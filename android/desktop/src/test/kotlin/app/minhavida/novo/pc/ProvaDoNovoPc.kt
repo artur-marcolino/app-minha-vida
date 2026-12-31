@@ -3,6 +3,7 @@ package app.minhavida.novo.pc
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -29,6 +30,8 @@ abstract class ProvaDoNovoPc {
     protected val sv = ServidorDeConversas.also { it.servidor; it.convs.clear(); it.agentes.clear(); it.fora = false; it.corpos.clear(); it.quadro = null }
     protected val app = App().also { it.getSharedPreferences("prefs", 0).edit().clear().commit(); Sessao(it).token = "teste" } // pela Sessao: no Windows ela é cifrada, e em texto puro o app se acharia fora da conta e limparia as conversas no meio da prova
     protected val cs get() = Conversas.de(app)
+    /** O que está copiado nesta prova; nulo, a área de transferência da cena. */
+    protected var copiado: androidx.compose.ui.platform.Clipboard? = null
     // Conversas é uma por processo: a resposta aberta numa prova não pode seguir na outra
     init { Conversas.Companion::class.java.let { }; Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null) }
     protected fun cena() { sv.filaDeVerdade = true; semear(app, app.mv, "{}"); CenaPc.conversas(); for (i in listOf("", "c1", "c2", "c3")) cs.aberta(i).let { it.escrever(""); it.anexos = emptyList() }; sv.uso = USO; sv.opcoes = OPCOES; sv.pref = PREF }
@@ -36,7 +39,7 @@ abstract class ProvaDoNovoPc {
     protected fun janela(larg: Int = 1920, alt: Int = 1080, escuro: Boolean = false, limpa: Boolean = true, areas: List<Area> = AREAS, f: DesktopComposeUiTest.(MesaPc) -> Unit) {
         app.mv.prefs.edit().apply { if (limpa) { remove("novo.pc.mesa"); remove("novo.pc.menu"); remove("novo.pc.painel") }; putString("novo.tema", if (escuro) "ESCURO" else "CLARO") }.commit(); lateinit var c: Casca
         runDesktopComposeUiTest(larg, alt) { naoPintar(); val a = Aparencia(app, app.mv.prefs)
-            setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { c = rememberCasca(areas, "chat/inicio", true); CascaPc(c) } } }
+            setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv, LocalClipboard provides (copiado ?: LocalClipboard.current)) { ComAparencia(a) { c = rememberCasca(areas, "chat/inicio", true); CascaPc(c) } } }
             waitForIdle(); f(c.mesa!!) }
     }
     protected fun ComposeUiTest.ha(t: String) = onAllNodes(hasText(t, true, true) or hasContentDescription(t, true, true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
