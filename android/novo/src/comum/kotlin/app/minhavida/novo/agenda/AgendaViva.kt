@@ -38,7 +38,7 @@ internal class Feito(val novos: Set<String> = emptySet(), val volta: () -> Unit)
     val marcados = mutableStateSetOf<String>()
 
     init {
-        mv.escopo.launch { mv.logado.drop(1).collect { if (it) buscar(true) else if (!mv.prefs.contains("eu")) sinc.limpar() } } // saiu da conta; sessão vencida guarda o que faltava mandar (o mesmo sinal das conversas)
+        mv.escopo.launch { mv.logado.drop(1).collect { if (!it) sinc.limpar() else buscar(true) } }
         aoVoltarARede(ctx) { mv.escopo.launch { empurrar(); buscar() } }
         aoEntrarESair(ctx.applicationContext as App, { mv.escopo.launch { empurrar(); buscar() } }) { mandarTudoDepois(ctx, estado.value.naFila) }
         // no computador nada avisa que o app veio para a frente: sem isto, a primeira busca e a fila de ontem esperavam dois minutos
@@ -50,7 +50,7 @@ internal class Feito(val novos: Set<String> = emptySet(), val volta: () -> Unit)
     private var indo: Job? = null
     /** Manda a fila agora, volta depois dos 8 segundos do Desfazer e, quando nada mais falta, confere com o Google. */
     fun empurrar() { indo?.cancel(); indo = mv.escopo.launch { withContext(NonCancellable) { manda() }; delay(8300); if (!withContext(NonCancellable) { manda() }) { delay(15_000); withContext(NonCancellable) { manda() } }; delay(1500); buscar(true) } }
-    private suspend fun manda(tudo: Boolean = false): Boolean = withContext(Dispatchers.IO) { try { sinc.enviar(tudo) } catch (e: SemSessao) { estado.value.naFila == 0 } }
+    private suspend fun manda(tudo: Boolean = false): Boolean = withContext(Dispatchers.IO) { try { sinc.enviar(tudo) } catch (e: SemSessao) { true } }
     /** Chamado quando o app sai da frente: nem o que espera o Desfazer fica para trás. */
     suspend fun mandarTudo(): Boolean = manda(true)
     suspend fun buscar(forcar: Boolean = false, incluir: String? = null) { if (mv.logadoAgora) withContext(Dispatchers.IO) { try { sinc.atualizar(forcar, incluir); if (sinc.estado.value.conexao == ConexaoAgenda.OK && !semRede) atualizadaEm = System.currentTimeMillis() } catch (_: SemSessao) { } } }

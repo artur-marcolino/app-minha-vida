@@ -95,20 +95,9 @@ class Mv(private val app: App) {
         // O pedido em si não é cancelado por outra mudança: só a espera.
         envio = escopo.launch { delay(espera); escopo.launch(Dispatchers.IO) { rodarSincronia() } }
     }
-    /** O app começou sem conseguir ler a conta guardada (Sessao.ilegivel). A tela de entrar aparece, mas sai sozinha assim que ela abrir. */
-    @Volatile private var semLer = sessao.ilegivel
-    private suspend fun achouAConta() = withContext(Dispatchers.Main) { if (semLer && sessao.token != null) { semLer = false; recadoLogin.value = null; _logado.value = true } }
-    private var procura: Job? = null
-    private fun procurarAConta() {
-        if (!semLer || procura?.isActive == true) return
-        recadoLogin.value = "Não consegui abrir a sua conta agora. O que você mudou está guardado aqui. Vou tentar de novo."
-        procura = escopo.launch { for (s in listOf(1L, 2L, 5L, 10L, 30L)) { delay(s * 1000); if (withContext(Dispatchers.IO) { sessao.token } != null) { achouAConta(); sincronizarLogo(0); lerEu(); break } } }
-    }
     suspend fun rodarSincronia(): Boolean {
-        if (sessao.token == null) return !sessao.ilegivel && sincronia.pendentes.value == 0 // com algo por mandar, "não terminei": o trabalho agendado fica na lista e tenta depois
-        if (semLer) achouAConta()
+        if (sessao.token == null) return true
         val ok = sincronia.sincronizar()
-        if (!ok && sincronia.pendentes.value > 0) enviarDepois(app, seFaltar = true) // já com o app na tela: o Android só avisa que ele saiu cerca de um segundo depois, e morto antes disso nada ficava na lista
         withContext(Dispatchers.Main) { if (!ok) tentarDeNovo() else if (falhas > 0) { falhas = 0; escopo.launch { google.atualizar() } } } // a Agenda também parou de receber: volta junto
         if (sincronia.situacao.value == Situacao.SEM_SESSAO) withContext(Dispatchers.Main) { _logado.value = false; recadoLogin.value = "Sua sessão terminou. O que você mudou está guardado aqui e sobe depois que entrar." }
         return ok
@@ -149,7 +138,7 @@ class Mv(private val app: App) {
     }
     private fun entrou(token: String) {
         if (token.isEmpty()) { recadoLogin.value = "O servidor não devolveu a sessão."; return }
-        sessao.token = token; semLer = false; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true); Avisos.registrar(app) }
+        sessao.token = token; recadoLogin.value = null; _logado.value = true; sincronizarLogo(0); escopo.launch { lerEu(); google.atualizar(true); Avisos.registrar(app) }
     }
     /** Sai e apaga os dados deste aparelho. Quem chama já confirmou, inclusive se há algo sem enviar. */
     suspend fun sair(todos: Boolean = false) {
@@ -159,7 +148,7 @@ class Mv(private val app: App) {
     }
 
     /* ---------- vida do app ---------- */
-    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); procurarAConta(); novaChance(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar(); Avisos.registrar(app) } }
+    fun apareceu() { visivel = true; _hoje.value = LocalDate.now(); novaChance(); sincronizarLogo(0); if (_logado.value) escopo.launch { lerEu(); google.atualizar(); Avisos.registrar(app) } }
     fun sumiu() {
         visivel = false
         armazem.descarregar()
