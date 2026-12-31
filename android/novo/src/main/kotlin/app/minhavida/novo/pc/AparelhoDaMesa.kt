@@ -8,5 +8,5 @@ import androidx.compose.ui.input.pointer.PointerIcon
 val CURSOR_DE_LARGURA: PointerIcon = PointerIcon.Default
 fun temArquivos(e: DragAndDropEvent) = false
 fun arquivosDoArrasto(e: DragAndDropEvent): List<Uri> = emptyList()
-@androidx.compose.runtime.Composable fun pranchetaDaCaixa(recebe: () -> ((List<Uri>) -> Unit)?): androidx.compose.ui.platform.Clipboard = androidx.compose.ui.platform.LocalClipboard.current
+fun arquivosCopiados(): List<Uri> = emptyList()
 fun copiarImagem(f: java.io.File) = false
