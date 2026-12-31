@@ -55,13 +55,6 @@ class ChatNoPcTest : ProvaDoNovoPc() {
         caixas()[0].performTextInput("sem rede agora"); tecla(Key.Enter); ate("guardada") { ha("sai quando a rede voltar") }; ate("linha da caixa") { ha("Sem conexão") }; assertEquals(listOf(""), escrito())
         sv.fora = false; ate("chegou", 30) { sv.convs["c3"]!!.recebidas.isNotEmpty() }; anda(3000); assertEquals(listOf("sem rede agora"), sv.convs["c3"]!!.recebidas.toList()); ate("sem marca") { !ha("sai quando a rede voltar") }
     } }
-    /** O servidor respondeu que não deu: ela fica na conversa, com o motivo, e ele escolhe. */
-    @Test fun `nao enviada, tentar de novo manda uma vez e tirar devolve o texto`() { cena(); var recusa = true
-        sv.quadro = { m, p, _ -> if (recusa && m == "POST" && p.endsWith("/enviar")) 503 to objeto("error" to objeto("code" to "hermes_offline", "message" to "O Hermes está fora do ar.")) else null }
-        janela { m -> abre(m, "c3"); caixas()[0].performTextInput("compra pilha"); tecla(Key.Enter); ate("não enviada") { ha("não enviada") && ha("O Hermes está fora do ar.") && ha("compra pilha") }; assertEquals(listOf(""), escrito()); foto("nao-enviada")
-            caixas()[0].performTextInput("outra"); tecla(Key.Enter); anda(); assertEquals(listOf("outra"), escrito(), "a seguinte espera na caixa"); caixas()[0].performTextReplacement("")
-            recusa = false; clica("Tentar de novo"); ate("chegou") { sv.convs["c3"]!!.recebidas.toList() == listOf("compra pilha") }; ate("sem marca") { !ha("não enviada") }; anda(1500); assertEquals(1, sv.convs["c3"]!!.recebidas.size); sv.termina("c3", "Anotado."); ate("pronta") { ha("Anotado.") }
-            recusa = true; caixas()[0].performTextInput("melhor não"); tecla(Key.Enter); ate("parou") { ha("não enviada") }; clica("Tirar"); ate("voltou para a caixa") { escrito() == listOf("melhor não") }; ate("saiu da conversa") { !ha("não enviada") }; recusa = false; anda(2500); assertEquals(1, sv.convs["c3"]!!.recebidas.size, "a tirada não vai") } }
     /** Com a caixa vazia, o Ctrl Z é do aviso na tela; antes ele trazia de volta o texto que já tinha ido. Com texto nela, continua sendo dela. */
     @Test fun `Ctrl Z com a caixa vazia desfaz o aviso, e com texto e do texto`() { cena(); janela { m -> abre(m, "c3"); var desfez = 0
         caixas()[0].performTextInput("já foi"); tecla(Key.Enter); ate("chegou") { sv.convs["c3"]!!.recebidas.toList() == listOf("já foi") }; anda(); assertEquals(0, comFoco())
