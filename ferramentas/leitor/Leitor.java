@@ -80,9 +80,6 @@ public class Leitor {
             case "arrastar": dedo(t, MotionEvent.ACTION_DOWN, f[1], f[2]);
                 for (long d; (d = SystemClock.uptimeMillis() - t) < f[5]; Thread.sleep(8)) dedo(t, MotionEvent.ACTION_MOVE, f[1] + (f[3] - f[1]) * d / f[5], f[2] + (f[4] - f[2]) * d / f[5]);
                 dedo(t, MotionEvent.ACTION_MOVE, f[3], f[4]); dedo(t, MotionEvent.ACTION_UP, f[3], f[4]); return "ok";
-            case "levar": dedo(t, MotionEvent.ACTION_DOWN, f[1], f[2]); Thread.sleep((long) f[5]); // segura parado, leva em f[6] ms, para um instante e solta
-                for (long d, t0 = SystemClock.uptimeMillis(); (d = SystemClock.uptimeMillis() - t0) < f[6]; Thread.sleep(8)) dedo(t, MotionEvent.ACTION_MOVE, f[1] + (f[3] - f[1]) * d / f[6], f[2] + (f[4] - f[2]) * d / f[6]);
-                for (int i = 0; i < 30; i++) { dedo(t, MotionEvent.ACTION_MOVE, f[3] + i % 2, f[4]); Thread.sleep(16); } dedo(t, MotionEvent.ACTION_UP, f[3], f[4]); return "ok";
             case "pinca": { int segundo = 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT; dois(t, MotionEvent.ACTION_DOWN, 1, f[1], f[2], f[3]); dois(t, MotionEvent.ACTION_POINTER_DOWN | segundo, 2, f[1], f[2], f[3]);
                 for (long d; (d = SystemClock.uptimeMillis() - t) < f[5]; Thread.sleep(8)) dois(t, MotionEvent.ACTION_MOVE, 2, f[1], f[2], f[3] + (f[4] - f[3]) * d / f[5]);
                 dois(t, MotionEvent.ACTION_MOVE, 2, f[1], f[2], f[4]); dois(t, MotionEvent.ACTION_POINTER_UP | segundo, 2, f[1], f[2], f[4]); dois(t, MotionEvent.ACTION_UP, 1, f[1], f[2], f[4]); return "ok"; }
