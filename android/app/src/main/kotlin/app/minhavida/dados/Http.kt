@@ -28,9 +28,6 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
     /** Para respostas que ficam abertas (eventos ao vivo da conversa). */
     val aoVivo: OkHttpClient = cliente.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
 
-    /** Para mandar mensagem: numa conexão travada desiste cedo, porque repetir é seguro (dados/Envio.kt). O servidor responde em poucos segundos: quem demora é a resposta da Rami, que vem por fora. */
-    private val doEnvio by lazy { cliente.newBuilder().readTimeout(prazoDoEnvio, TimeUnit.MILLISECONDS).build() }
-
     fun url(caminho: String) = base + caminho
 
     override suspend fun pedir(metodo: String, caminho: String, corpo: String?, cabecalhos: Map<String, String>): Resposta =
@@ -48,8 +45,8 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
     }
 
     /** Pedido comum das telas: devolve o JSON ou lança SemRede, SemSessao ou ErroServidor. */
-    suspend fun api(metodo: String, caminho: String, corpo: JsonElement? = null, /** o cliente não repete sozinho um pedido que pode ter chegado: quem chama confere antes */ umaVez: Boolean = false, /** mensagem com nome: prazo curto */ envio: Boolean = false): JsonObject {
-        val r = if (envio) mandar(metodo, caminho, if (metodo == "GET") null else corpo.toString().toRequestBody(JSON), com = doEnvio) else if (umaVez) mandar(metodo, caminho, UmaVez(corpo.toString().toRequestBody(JSON))) else pedir(metodo, caminho, corpo?.toString())
+    suspend fun api(metodo: String, caminho: String, corpo: JsonElement? = null, /** o cliente não repete sozinho um pedido que pode ter chegado: quem chama confere antes */ umaVez: Boolean = false): JsonObject {
+        val r = if (umaVez) mandar(metodo, caminho, UmaVez(corpo.toString().toRequestBody(JSON))) else pedir(metodo, caminho, corpo?.toString())
         if (r.status == 401) throw SemSessao()
         if (r.status !in 200..299) {
             val e = r.corpo?.get("error").obj()
@@ -58,7 +55,7 @@ class Http(val base: String, private val sessao: Sessao) : Rede {
         return r.corpo ?: JsonObject(emptyMap())
     }
     private class UmaVez(private val b: RequestBody) : RequestBody() { override fun contentType() = b.contentType(); override fun contentLength() = b.contentLength(); override fun writeTo(sink: okio.BufferedSink) = b.writeTo(sink); override fun isOneShot() = true }
-    companion object { private val JSON = "application/json; charset=utf-8".toMediaType(); /** as provas encurtam */ @Volatile internal var prazoDoEnvio = 20_000L }
+    private companion object { val JSON = "application/json; charset=utf-8".toMediaType() }
 }
 
 suspend fun Call.esperar(): Response = suspendCancellableCoroutine { c ->

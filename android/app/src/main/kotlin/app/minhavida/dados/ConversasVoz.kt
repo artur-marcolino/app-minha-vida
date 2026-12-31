@@ -54,7 +54,8 @@ class Gravador(private val cs: Conversas) {
 }
 
 /** O microfone aberto para o ditado (dados/Ditado.kt) e para a conversa por voz, que já tem o som do aparelho para si (comFoco = false). */
-class Microfone(private val app: app.minhavida.App, private val comFoco: Boolean = true) : Escuta {
+class Microfone(private val app: app.minhavida.App, private val comFoco: Boolean = true, /** aberto com a Rami falando: o Android tira a voz dela do que o microfone ouve */ private val semEco: Boolean = false) : Escuta {
+    private var eco: android.media.audiofx.AcousticEchoCanceler? = null
     @Volatile private var aberto = false; private var fio: Thread? = null
     private val som = app.getSystemService(AudioManager::class.java); private var foco: AudioFocusRequest? = null
 
@@ -62,8 +63,9 @@ class Microfone(private val app: app.minhavida.App, private val comFoco: Boolean
     override fun abrir(ouvir: (ByteArray, Int) -> Unit, perdeu: () -> Unit): String? {
         val min = AudioRecord.getMinBufferSize(HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0 || !app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)) return "Este aparelho não tem microfone."
-        val r = try { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, HZ * 2)) } catch (_: Exception) { return "Não consegui abrir o microfone." }
+        val r = try { AudioRecord(if (semEco) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION, HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, HZ * 2)) } catch (_: Exception) { return "Não consegui abrir o microfone." }
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return "Não consegui abrir o microfone." }
+        if (semEco) runCatching { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) eco = android.media.audiofx.AcousticEchoCanceler.create(r.audioSessionId)?.apply { enabled = true } }
         runCatching { r.startRecording() }
         if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); return "O microfone está ocupado. Feche a ligação ou o outro app e tente de novo." }
         // a música para enquanto ele fala; uma ligação toma o som e encerra o ditado, sem perder o que foi dito
@@ -71,8 +73,8 @@ class Microfone(private val app: app.minhavida.App, private val comFoco: Boolean
             .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) perdeu() }.build().also { som.requestAudioFocus(it) }
         aberto = true
         fio = kotlin.concurrent.thread(name = "microfone") {
-            val b = ByteArray(HZ / 5); var sobra = 3 // depois do toque em parar, mais 0,3 s: é onde mora a última sílaba
-            try { while (aberto || sobra-- > 0) { val n = r.read(b, 0, b.size); if (n < 0) { if (aberto) perdeu(); break }; if (n > 0) ouvir(b, n) } } finally { runCatching { r.stop() }; r.release() }
+            val b = ByteArray(if (semEco) HZ * 2 / 25 else HZ / 5); var sobra = 300 / (b.size / 32) // na conversa por voz, de 40 em 40 ms; depois do toque em parar, mais 0,3 s: é onde mora a última sílaba
+            try { while (aberto || sobra-- > 0) { val n = r.read(b, 0, b.size); if (n < 0) { if (aberto) perdeu(); break }; if (n > 0) ouvir(b, n) } } finally { runCatching { eco?.release() }; runCatching { r.stop() }; r.release() }
         }
         return null
     }

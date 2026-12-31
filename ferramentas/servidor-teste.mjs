@@ -3,7 +3,7 @@
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
 // Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N[&menos=instalador]|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { montar } from '../servidor/index.mjs';
@@ -64,7 +64,7 @@ app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória 
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
-inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
+if (process.env.MV_HERMES) app.env.HERMES_URL = `http://127.0.0.1:${process.env.MV_HERMES}`; else inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
 app.env.memoriaLivre = () => 9000; app.env.memoriaTotal = () => 16000; // igual em todo computador: no Windows não há /proc/meminfo, e sem medida nenhum agente começa
 
 // O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
@@ -124,7 +124,6 @@ const { cronEstela } = await import('../src/push.js'), { noticiasAbertas } = awa
 const ronda = () => cronEstela(app.env).catch(e => console.error('ronda', e.message));
 setInterval(ronda, 1500).unref(); // na produção, de 8 em 8 s: aqui ninguém precisa esperar
 
-let trava = '', presos = 0; // /teste/travar
 let cairAte = 0, recusados = 0, menosOInstalador = false;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
@@ -138,6 +137,8 @@ app.servidor.on('request', async (q, r) => {
     try { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ aparelhos: db.prepare('SELECT count(*) n FROM push_subs').get().n, ...await processarPushPendentes(app.env), entregas: db.prepare('SELECT status, last_status FROM push_deliveries').all() })); } finally { avisosDeVerdade = false; }
     return;
   }
+  // MV_MARCAS=arquivo: a hora de cada passo da conversa por voz, para a medição (ferramentas/voz/etapas.py)
+  if (process.env.MV_MARCAS && /^\/api\/(ditado|voz|hermes\/(conversas\/[^/]+\/enviar|execucoes\/[^/]+\/(firmar|largar|orientar|parar)))/.test(q.url)) { const de = Date.now(), o = q.method + ' ' + q.url; let t1 = 0; const w = r.write.bind(r); r.write = (...a) => { t1 ||= Date.now(); return w(...a); }; r.once('close', () => appendFileSync(process.env.MV_MARCAS, JSON.stringify({ t: de, t1: t1 || Date.now(), fim: Date.now(), o, s: r.statusCode }) + '\n')); }
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
@@ -171,9 +172,6 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-permissao') G.escopos = escopos = ['calendar.events', ...(u.searchParams.get('lista') === '0' ? [] : ['calendar.calendarlist.readonly'])]; // ?lista=0: a conta ainda sem a permissão nova
     else if (u.pathname === '/teste/taxas') { let b = ''; for await (const x of q) b += x; db.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(b, Date.now()); } // CDI, IPCA e previsões inventadas no corpo: o Banco Central não é chamado daqui
     else if (u.pathname === '/teste/cair') { recusados = 0; menosOInstalador = u.searchParams.get('menos') === 'instalador'; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
-    else if (u.pathname === '/teste/travar') { // ?v=antes a conexão é aceita e o pedido nem é lido; ?v=depois o servidor faz tudo e a resposta não volta; ?v= destrava. Só o que manda mensagem. Devolve quantos ficaram presos
-      if (u.searchParams.has('v')) { trava = u.searchParams.get('v'); presos = 0; } r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ trava, presos }));
-    }
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos: G.lista('primary').filter(e => e.status !== 'cancelled'), agendas: Object.fromEntries(G.eventos), pedidos: G.pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
@@ -191,7 +189,6 @@ app.servidor.on('request', async (q, r) => {
     r.writeHead(200); return r.end('ok');
   }
   if (Date.now() < cairAte && !(menosOInstalador && q.url.startsWith('/api/app/'))) { recusados++; return q.socket.destroy(); } // rede caída
-  if (trava && (/^\/api\/hermes\/envios\//.test(q.url) || q.method === 'POST' && /^\/api\/hermes\/(conversas(\/[^/]+\/enviar)?|execucoes\/[^/]+\/(orientar|ja)|porta)$/.test(q.url))) { presos++; if (trava === 'antes') return; r.writeHead = () => r; r.write = r.end = () => true; }
   // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
   if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);
