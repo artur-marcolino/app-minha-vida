@@ -27,7 +27,7 @@ class MesaUnica internal constructor(private val cs: Conversas) {
     var maos by mutableStateOf(false); private set
     /** Só na Mesa do celular (nucleo/MesaCelular.kt). */
     var frentes by mutableStateOf<Map<String, Frente>>(emptyMap()); private set
-    var pede by mutableStateOf<List<Pede>>(emptyList()); private set
+    var pede by mutableStateOf<List<EsperaEle>>(emptyList()); private set
     var destaques by mutableStateOf<List<Destaque>>(emptyList()); private set
     /** O que ele leu, dispensou ou guardou e ainda não subiu: por coisa, o campo e o valor. */
     private val porMarcar = LinkedHashMap<String, JsonObject>().apply { prefs.getString("mesa.marcas", null)?.let { t -> runCatching { lerJson(t).obj() }.getOrNull()?.forEach { (k, v) -> v.obj()?.let { put(k, it) } } } }

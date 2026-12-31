@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.*
 import app.minhavida.novo.base.*
 import app.minhavida.novo.base.Letra.coluna
 import app.minhavida.nucleo.*
+import app.minhavida.dados.NO_COMPUTADOR
 
 /* O texto formatado de uma resposta. Quem interpreta é o núcleo (NotasMarkdown.kt); aqui ele vira letra pronta uma vez só, fora da linha da tela. */
 

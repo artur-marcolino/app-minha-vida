@@ -14,8 +14,8 @@ import java.time.ZoneId
 data class Frente(val id: String, val conversa: String, val nome: String, val icone: String, val cor: String, val letras: String)
 fun frenteDe(o: JsonObject) = Frente(o.id, o.txt("conversa"), o.txt("nome"), o.txt("icone"), o.txt("cor"), o.txt("letras"))
 /** O que precisa dele. tipo: ok, duvida, pergunta, destaque. */
-data class Pede(val id: String, val tipo: String, val em: Long, val frente: String, val conversa: String, val pergunta: String, val texto: String, val peca: String, val fala: String)
-fun pedeDe(o: JsonObject) = Pede(o.id, o.txt("tipo"), o.longo("em"), o.txt("frente"), o.txt("conversa"), o.txt("pergunta"), o.txt("texto"), o.txt("peca"), o.txt("fala"))
+data class EsperaEle(val id: String, val tipo: String, val em: Long, val frente: String, val conversa: String, val pergunta: String, val texto: String, val peca: String, val fala: String)
+fun pedeDe(o: JsonObject) = EsperaEle(o.id, o.txt("tipo"), o.longo("em"), o.txt("frente"), o.txt("conversa"), o.txt("pergunta"), o.txt("texto"), o.txt("peca"), o.txt("fala"))
 /** Uma coisa que a Rami pôs para ele ver. estado: vazio (sem resposta), aprovado, mudar. */
 data class Destaque(val id: String, val fala: String, val conversa: String, val frente: String, val nome: String, val diz: String, val quer: String, val estado: String, val em: Long, val alvo: String, val arquivo: JsonObject?) { val espera get() = quer.isNotEmpty() && estado.isEmpty() }
 fun destaqueDe(o: JsonObject) = Destaque(o.id, o.txt("fala"), o.txt("conversa"), o.txt("frente"), o.txt("nome"), o.txt("diz"), o.txt("quer"), o.txt("estado"), o.longo("em"), o.txt("alvo"), o["arquivo"].obj())

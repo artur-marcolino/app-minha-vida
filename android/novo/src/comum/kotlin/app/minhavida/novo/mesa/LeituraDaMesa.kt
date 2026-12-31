@@ -39,10 +39,10 @@ internal class Enviada(val texto: String, val em: Long)
 
     /* ---------- o que precisa dele ---------- */
     /** O mais novo primeiro. Um pedido que ele já respondeu daqui não volta enquanto o servidor não conta. */
-    val pede: List<Pede> get() = rede.pede.filter { p -> p.tipo != "ok" || est.peca(p.peca)?.let { est.respondida(it) } == null }
+    val pede: List<EsperaEle> get() = rede.pede.filter { p -> p.tipo != "ok" || est.peca(p.peca)?.let { est.respondida(it) } == null }
     /** Na folha, primeiro o que trava um trabalho. */
-    val pedeNaFolha: List<Pede> get() = pede.sortedByDescending { it.tipo == "ok" || it.tipo == "duvida" }
-    fun dispensa(p: Pede) { rede.marcar(listOf(p.id), "fora", true); est.faz("Não espera mais") { rede.marcar(listOf(p.id), "fora", false); rede.jaMudou() } }
+    val pedeNaFolha: List<EsperaEle> get() = pede.sortedByDescending { it.tipo == "ok" || it.tipo == "duvida" }
+    fun dispensa(p: EsperaEle) { rede.marcar(listOf(p.id), "fora", true); est.faz("Não espera mais") { rede.marcar(listOf(p.id), "fora", false); rede.jaMudou() } }
 
     /* ---------- o destaque ---------- */
     private var escolhido by mutableStateOf("")
@@ -55,12 +55,12 @@ internal class Enviada(val texto: String, val em: Long)
     fun aprova(d: Destaque) { escolhido = d.id; rede.responderDestaque(d.id, "aprovado") { avisa(it) }; est.falaDireto(d.conversa, "Aprovado: ${d.nome}"); escolhido = ""; avisa("${frente(d.frente)?.nome ?: "Resposta"}: aprovada") }
 
     /* ---------- para quem é a próxima fala ---------- */
-    var resp by mutableStateOf<Pede?>(null); private set
+    var resp by mutableStateOf<EsperaEle?>(null); private set
     var falar by mutableStateOf<List<String>>(emptyList()); private set
     /** Ele tocou em Trocar. */ var escolheu by mutableStateOf<Assunto?>(null)
     /** O que o carteiro achou enquanto ele escreve. */ var achou by mutableStateOf<Assunto?>(null)
     var focar by mutableIntStateOf(0); private set
-    fun responde(p: Pede) { resp = p; falar = emptyList(); escolheu = null; focar++ }
+    fun responde(p: EsperaEle) { resp = p; falar = emptyList(); escolheu = null; focar++ }
     fun fala(l: List<String>) { falar = l; resp = null; escolheu = null; est.soltaTudo(); focar++ }
     fun tira() { resp = null; falar = emptyList() }
     fun donoDe(id: String): Assunto? = est.folhas(id).firstOrNull()?.let { i -> if (ehFala(i)) rede.falas.find { it.peca == i }?.conversa else est.peca(i)?.dono }
