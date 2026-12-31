@@ -25,6 +25,8 @@ object ServidorDeConversas {
     @Volatile var filaDeVerdade = false
     /** Responde antes de todos (o Quadro). Nulo: não é com ele. */
     @Volatile var quadro: ((String, String, JsonObject?) -> Pair<Int, JsonObject>?)? = null
+    /** O conteúdo de um arquivo, para a tela que o mostra. */
+    val conteudos = ConcurrentHashMap<String, ByteArray>()
     /** O corpo de cada mensagem enviada. */
     val corpos = CopyOnWriteArrayList<JsonObject>()
     /** Servidor fora do ar: toda conexão cai. perderResposta = os próximos N envios chegam, mas a resposta não volta. */
@@ -101,6 +103,7 @@ object ServidorDeConversas {
             val preso = trava?.takeIf { p.startsWith("/api/hermes/envios/") || m != "GET" && (p.endsWith("/enviar") || p.endsWith("/orientar") || p == "/api/hermes/porta" || p == "/api/hermes/conversas") }; if (preso != null) { presos.incrementAndGet(); if (preso == Trava.ANTES) return@createContext }
             if (p.endsWith("/orientar")) { val o = lerJson(b.decodeToString()).obj()!!; val c = convs.values.first { it.run == p.split('/')[4] }; umaVez(o) { c.orientacoes += o.txt("texto"); objeto("ok" to true, "conversa" to c.id, "run_id" to c.run) } }
             Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
+            if (m == "GET") conteudos[p.substringAfter("/api/hermes/arquivos/", "")]?.let { t -> e.responseHeaders.add("content-type", "image/png"); e.sendResponseHeaders(200, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             controle?.takeIf { p.startsWith("/api/controle") }?.let { c -> val (s, o) = c.responder(m, p + (e.requestURI.rawQuery?.let { q -> "?$q" } ?: ""), runCatching { lerJson(b.decodeToString()).obj() }.getOrNull()); val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             quadro?.invoke(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull())?.let { (s, o) -> if (preso != null) return@createContext; val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao") && !p.endsWith("/ja")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }

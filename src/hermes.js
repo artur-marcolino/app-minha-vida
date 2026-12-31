@@ -1731,7 +1731,9 @@ async function mandarJa(env, fila, para) {
 
 /** O que a Mesa precisa daqui (src/pecas.js). */
 const DA_MESA = {
-  corpo: req => corpo(req, 256 * 1024), agentes: env => listarAgentes(env),
+  corpo: req => corpo(req, 256 * 1024), agentes: env => listarAgentes(env), semTitulo: semMarcadorTitulo,
+  // nulo: o Hermes não respondeu, e a Mesa tenta de novo depois
+  linhas: async (env, conv) => { const l = await linhasDaRami(env, conv); return l.length ? l : (await ultimasLinhas(env, conv).catch(() => null)); },
   pedidos: async (env, run) => { const r = await hfetch(env, '/v1/runs/' + run, {}, 6000), s = r.ok ? await r.json() : null; return String(s?.status).toLowerCase() === 'waiting_for_approval' ? controlesDe(s) : []; },
 };
 

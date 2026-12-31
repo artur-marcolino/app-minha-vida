@@ -31,9 +31,11 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlin.math.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.minhavida.novo.pc.*
+import kotlinx.serialization.json.JsonObject
 
 /** A Mesa (docs/nativo/MESA.md). No computador, três colunas e o pé; na janela estreita e no celular, uma lista. */
 @Composable internal fun TelaDaMesa(t: TelaViva, pc: Boolean = false) {
@@ -75,8 +77,12 @@ internal fun mandaDaCaixa(t: TelaViva, est: EstadoDaMesa, texto: String): Boolea
 /** Abrir uma peça por inteiro: o agente, o arquivo ou a conversa em que ela nasceu. Nulo: não há aonde ir. */
 internal fun abridorDaPeca(t: TelaViva, cs: Conversas, p: PecaDaMesa): (() -> Unit)? { val m = t.casca.mesa; val c = p.conteudo; val dono = p.dono?.id.orEmpty()
     fun vai(id: String, vararg x: Pair<String, String>) { if (m != null) m.telaNoPainel(id, x.toMap()) else t.ir(id, *x) }
+    val fotos = imagensDaPeca(p); if (fotos.isNotEmpty()) return { abreImagens(t, cs, fotos, 0) }
     return when { c.txt("agente").isNotEmpty() -> ({ vai("chat/agente", "id" to c.txt("agente")) }); c.txt("arquivo").isNotEmpty() && dono.isNotEmpty() -> ({ if (m != null) desviosDaMesa(m, "chat/arquivo", mapOf("c" to dono, "id" to c.txt("arquivo")), null) else t.ir("chat/arquivo", "c" to dono, "id" to c.txt("arquivo")) })
         p.tipo == "compromisso" -> ({ t.casca.areas.find { it.id == "agenda" }?.let { a -> t.casca.trocar(a.inicio) }; Unit }); dono.isNotEmpty() -> ({ vai("chat/conversa", "id" to dono) }); else -> null } }
+internal fun imagensDaPeca(p: PecaDaMesa): List<JsonObject> = if (p.tipo != "arquivo") emptyList() else (p.conteudo["arquivos"].lista()?.mapNotNull { it.obj() } ?: listOf(p.conteudo)).filter { it.txt("tipo").startsWith("image/") }
+/** Elas abrem sozinhas, sem a conversa de onde vieram: a peça já traz nome, tipo e tamanho de cada uma. */
+internal fun abreImagens(t: TelaViva, cs: Conversas, l: List<JsonObject>, i: Int) { val m = t.casca.mesa; val q = l.map { objeto("id" to it.txt("arquivo"), "nome" to it.txt("nome"), "tipo" to it.txt("tipo"), "tamanho" to it.longo("tamanho")) }; if (m != null) abrirImagens(m, cs, q.map(::arquivoDe), i, true) else t.ir("chat/imagens", "l" to json(q).toString(), "i" to i) }
 internal fun abreConversaDaMesa(t: TelaViva, id: String) { val m = t.casca.mesa; if (m != null) m.telaNoPainel("chat/conversa", mapOf("id" to id)) else t.ir("chat/conversa", "id" to id) }
 
 /** O que ele provavelmente quer dizer agora. Só vão ao Claude quando ele toca. */
@@ -101,6 +107,19 @@ internal fun EstadoDaMesa.sugestoes(): List<String> { val s = sel; val p = s.sin
     LaunchedEffect(est.acenos) { if (est.acenos > 0) { f.volume = .5f; try { delay(160) } finally { f.volume = 0f } } }; DesenhoDaForma(f, lado) }
 @Composable internal fun Dito(est: EstadoDaMesa, estilo: TextStyle, linhas: Int, modifier: Modifier = Modifier) { val x = est.dito(); val faz = est.fazendoAgora()
     Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.Bottom) { if (x.isNotEmpty()) T(x, Modifier.then(est.atual?.let { c -> if (est.frase == null && c.id.isNotEmpty()) Modifier.pointerInput(c) { detectTapGestures { est.abrirConversa?.invoke(c.id) } } else Modifier } ?: Modifier), estilo, linhas = linhas); if (faz.isNotEmpty()) S(faz, linhas = 1) } }
+/**
+ * A resposta comprida, inteira: letra de leitura, coluna de até 672, tabela e lista, e rolagem. Mora no lugar da fala e cresce para cima, por cima da mesa, sem mexer no lugar das peças.
+ * alto: até onde pode crescer. Recolher deixa a letra grande de sempre, com "Ler inteira" ao lado.
+ */
+@Composable internal fun Leitura(est: EstadoDaMesa, alto: Dp, modifier: Modifier = Modifier) { val x = est.resposta(); val c = est.atual; val faz = est.fazendoAgora(); val rola = remember(x.take(80)) { ScrollState(0) }; val sf = Cor.sf; val dono = c?.titulo.orEmpty(); val margem = if (est.cel) 20.dp else 28.dp
+    Column(modifier.layout { m, k -> val teto = alto.roundToPx(); val p = m.measure(k.copy(minWidth = 0, minHeight = 0, maxHeight = teto)); val h = k.minHeight.coerceAtLeast(1); layout(p.width, h) { p.place(0, h - p.height) } }.widthIn(max = 672.dp + margem * 2).solta(RoundedCornerShape(28.dp), altura = 20.dp).clip(RoundedCornerShape(28.dp)).pointerInput(Unit) { detectTapGestures { } }) {
+        Row(Modifier.fillMaxWidth().padding(start = margem, end = 6.dp, top = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            if (c != null && c.id.isNotEmpty()) Row(Modifier.weight(1f).toque("Abrir a conversa $dono", .98f) { est.abrirConversa?.invoke(c.id) }.height(48.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { S(dono.ifEmpty { "Conversa" }, Modifier.weight(1f, false), linhas = 1, estilo = Letra.sForte); Ic(Icone.caretRight, 15.dp, Cor.t2) } else Spacer(Modifier.weight(1f).height(48.dp))
+            Box(Modifier.toque("Recolher a resposta") { est.recolhe() }.size(48.dp), Alignment.Center) { Ic(Icone.caretDown, 20.dp, Cor.t2) } }
+        Box(Modifier.weight(1f, false)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rola).semantics { contentDescription = "Resposta inteira" }.padding(start = margem, end = margem, bottom = 24.dp)) { SelectionContainer { TextoFormatado(x) }; if (faz.isNotEmpty()) S(faz, Modifier.padding(top = 12.dp), linhas = 1) }
+            if (rola.canScrollForward) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(36.dp).drawBehind { drawRect(Brush.verticalGradient(listOf(sf.copy(alpha = 0f), sf))) }) }
+    } }
 /** Quem trabalha agora: nome, passo em palavras, barra por passo e Parar. As mãos entram aqui, com o nome do computador, quando forem ligadas. */
 @Composable internal fun Trabalho(est: EstadoDaMesa, p: PecaDaMesa, barras: Boolean) { val c = p.conteudo; val n = c.longo("de").toInt(); val i = c.longo("passo").toInt()
     Column(Modifier.fillMaxWidth().solta(RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = if (barras) 12.dp else 7.dp)) {

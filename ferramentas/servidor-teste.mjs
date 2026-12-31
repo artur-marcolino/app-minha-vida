@@ -115,7 +115,7 @@ function semear() {
     db.prepare('INSERT INTO docs (mod, data, at, rev) VALUES (?, ?, ?, 1)').run(mod, JSON.stringify({ items, ...(mod === 'notes' && s.ngroups ? { groups: s.ngroups } : {}), at: Date.now() }), Date.now());
   }
   novoGoogle(); hermesFalso?.zerar?.(app);
-  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas']) db.exec(`DELETE FROM ${x}`);
+  for (const x of ['porta_falas', 'porta_levadas', 'porta_avisos', 'mesa_pecas', 'mesa_telas', 'mesa_falas', 'mesa_respostas']) db.exec(`DELETE FROM ${x}`);
   db.prepare("INSERT INTO kv (k, v, at) VALUES ('controle_app', '{\"app.porta\":false,\"app.mesa\":false}', 1)").run(); Object.assign(caixa, { fora: false, demora: 300, pedidos: 0 }); // desligada: os outros roteiros contam com a conversa que nasce a cada começo
 }
 if (!process.env.MV_SEM_SEMEAR) semear(); // a mesma pasta de dados de outro servidor (roteiros/novo_no_antigo.py)

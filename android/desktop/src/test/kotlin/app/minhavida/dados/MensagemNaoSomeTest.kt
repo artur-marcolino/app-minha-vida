@@ -19,10 +19,8 @@ class MensagemNaoSomeTest {
 
     private fun <T> naTela(f: suspend () -> T): T = runBlocking { withContext(Dispatchers.Main) { f() } }
     private fun ate(oque: String, s: Int = 15, f: () -> Boolean) { val t = System.nanoTime(); while (!naTela { f() }) { if (System.nanoTime() - t > s * 1e9) fail("não aconteceu: $oque. Recebidas ${sv.convs.values.associate { it.id to it.recebidas + it.orientacoes }}, no aparelho ${app.mv.prefs.all.filterKeys { "conversa" in it || "rascunho" in it }}, pedidos ${sv.pedidos.takeLast(12)}"); Thread.sleep(20) } }
-    /** Aqui o app "morto" divide o processo com o seguinte, e pode estar gravando as preferências: o Windows não deixa ler um arquivo em uso. No programa de verdade há um de cada vez. */
-    private fun <T> semDisputa(f: () -> T): T { var n = 0; while (true) try { return f() } catch (e: java.io.IOException) { if (++n > 100) throw e; Thread.sleep(20) } }
-    private fun abrir() = semDisputa { Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null); app = App(); cs = naTela { Conversas.de(app) }; naTela { cs.lerStatus() } }
-    private fun morrer() { val disco = semDisputa { prefs.readBytes() }; cs.mv.escopo.cancel(); cs.mv.http.cliente.dispatcher.cancelAll(); android.content.SharedPreferences.descarregar(); semDisputa { prefs.writeBytes(disco) } }
+    private fun abrir() { Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null); app = App(); cs = naTela { Conversas.de(app) }; naTela { cs.lerStatus() } }
+    private fun morrer() { val disco = prefs.readBytes(); cs.mv.escopo.cancel(); cs.mv.http.cliente.dispatcher.cancelAll(); android.content.SharedPreferences.descarregar(); prefs.writeBytes(disco) }
     /** O texto está guardado onde uma tela o mostra (o nome da última tentativa da caixa única não conta: nenhuma tela lê). */
     private fun noAparelho(t: String) = app.mv.prefs.all.any { (k, v) -> k != "porta.tentativa" && t in v }
     private fun chegaram(t: String) = sv.convs.values.sumOf { c -> c.recebidas.count { t in it } + c.orientacoes.count { t in it } } + porta.count { it == t }
@@ -30,7 +28,7 @@ class MensagemNaoSomeTest {
 
     @BeforeTest fun preparar() {
         Http.prazoDoEnvio = 1500; sv.servidor; sv.convs.clear(); sv.trava = null; sv.presos.set(0); sv.fora = false; sv.semNome = false; sv.quadro = null; sv.filaDeVerdade = true; sv.nomes.clear(); sv.nascidas.clear(); sv.desistidas.clear()
-        sv.conversa("casa", "Casa", 5, "oi", "Oi."); android.content.SharedPreferences.descarregar(); semDisputa { App().getSharedPreferences("prefs", 0).edit().clear().commit() }; semDisputa { Sessao(App()).token = "teste" }; abrir()
+        sv.conversa("casa", "Casa", 5, "oi", "Oi."); App().getSharedPreferences("prefs", 0).edit().clear().commit(); Sessao(App()).token = "teste"; abrir()
     }
     @AfterTest fun fim() { sv.trava = null; sv.quadro = null; cs.mv.escopo.cancel() }
 

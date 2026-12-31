@@ -19,5 +19,6 @@ val AreaChat = Area("chat", "Conversas", null, "chat/inicio", 0, listOf(
     Tela("chat/planos", larguraMin = 600, pc = { TelaPlanos(it, true) }, lado = { TelaPlanos(it, true) }) { TelaPlanos(it) },
     Tela("chat/busca", Alto.VOLTAR) { TelaBusca(it) },
     Tela("chat/ajustes", larguraMin = 600, pc = { TelaAjustes(it, true) }) { TelaAjustes(it) },
+    Tela("chat/imagens", Alto.FECHAR) { TelaImagens(it) },
     Tela("chat/arquivo", Alto.FECHAR, lado = { TelaArquivo(it, true) }) { TelaArquivo(it) },
 ))
