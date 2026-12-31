@@ -29,6 +29,7 @@ import app.minhavida.novo.quadro.*
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -42,6 +43,7 @@ import kotlinx.serialization.json.JsonObject
     val cs = Conversas.de(LocalContext.current); val casca = t.casca
     // o interruptor de Ajustes: desligada aqui ou em outro aparelho, volta a tela de conversa
     LaunchedEffect(cs) { snapshotFlow { cs.mesa.ligada }.collect { if (!it) casca.trocar("chat/inicio") } }
+    if (!pc && !NO_COMPUTADOR) return ComRobos { MesaDeLer(t, cs) }
     DisposableEffect(t) { t.firme = true; onDispose { t.firme = false } }
     if (!pc) return ComRobos { MesaNoCelular(t, cs) }
     BoxWithConstraints(Modifier.fillMaxSize()) { val w = maxWidth.value; val largo = (casca.mesa?.larg ?: w) >= 2600f; if (w < 760f) ComRobos { MesaNoCelular(t, cs) } else ComRobos { MesaNoPc(t, cs, w, largo) } }
@@ -49,8 +51,8 @@ import kotlinx.serialization.json.JsonObject
 
 /** O que mantém a Mesa viva enquanto está à vista, igual nas duas telas. */
 @Composable internal fun VidaDaMesa(t: TelaViva, cs: Conversas, est: EstadoDaMesa) { val vida = LocalLifecycleOwner.current.lifecycle; val casca = t.casca
-    est.recado = { casca.aviso(it) }
-    LaunchedEffect(est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; launch { cs.porta.ler() }; launch { cs.lerPref() }; est.rede.vigiar(est.tela) { est.chegou(it) } } }
+    est.recado = { if (est.ler) est.leitura.avisa(it) else casca.aviso(it) }
+    LaunchedEffect(est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; launch { cs.porta.ler() }; launch { cs.lerPref() }; if (est.ler) est.leitura.vigia.withLock { est.rede.vigiar(est.tela) { est.chegou(it) } } else est.rede.vigiar(est.tela) { est.chegou(it) } } }
     LaunchedEffect(est) { snapshotFlow { est.rede.pecas to est.rede.lida }.collect { est.chegou(null); est.lembraAtual() } }
     val cv = est.atual; if (cv != null) { DisposableEffect(cv) { cs.aVista += cv; onDispose { cs.sairDaTela(cv) } }; LaunchedEffect(cv) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { cs.vigiar(cv) } }
         LaunchedEffect(cv) { snapshotFlow { cv.execucao == null }.drop(1).collect { if (it) est.rede.jaMudou() } } // a resposta acabou: a peça dela não espera a próxima volta
@@ -60,7 +62,7 @@ import kotlinx.serialization.json.JsonObject
     // o rascunho sobrevive a fechar o app, como em qualquer conversa; durante o ditado quem escreve é a voz
     LaunchedEffect(cx) { if (t.escrito.text.isEmpty() && cx.texto.isNotEmpty()) t.escreve(cx.texto); snapshotFlow { t.escrito.text.toString() }.collect { if (cx.ditado == null && est.mandando == null) cx.escrever(it) } }
     LaunchedEffect(cx) { var antes = false; snapshotFlow { cx.ditado != null }.collect { if (antes && !it) t.escreve(cx.texto); antes = it } }
-    if (cs.porta.ligada && cs.una) LaunchedEffect(cx) { val o = Olhadas(); snapshotFlow { t.escrito.text.toString() }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (est.sel.isEmpty() && o.deve(x)) cs.porta.olhar(x.trim()) } } }
+    if (cs.porta.ligada && cs.una && !est.ler) LaunchedEffect(cx) { val o = Olhadas(); snapshotFlow { t.escrito.text.toString() }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (est.sel.isEmpty() && o.deve(x)) cs.porta.olhar(x.trim()) } } }
     val lev = est.atual?.let { cs.porta.levadas[it.id] }
     if (lev?.espera == true) LaunchedEffect(lev.fala, est.respondendo) { while (true) { delay(1500); val n = cs.porta.conferir(lev) ?: continue; if (!n.espera) { n.conversa?.let { est.voltaPara(it.id) }; break } } }
 }
