@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Ditado: recebe a fala aos pedaços e devolve o texto. Só escuta em 127.0.0.1; quem confere o login é o servidor do app (src/ditado.js).
 
-  POST   /s/<sessão>?de=N[&fim=1][&cima=1]   corpo = som (PCM de 16 bits, 16 kHz, um canal) a partir da amostra N
-         -> {tem, base, firmes: [...], parcial}, e com cima=1 (ele fala por cima da voz da Rami) também ordem: "chega", ou "" (ordens.py)
-           tem: até onde ouviu; base: até onde o texto não muda mais; 409: não conheço essa sessão
+  POST   /s/<sessão>?de=N[&fim=1]   corpo = som (PCM de 16 bits, 16 kHz, um canal) a partir da amostra N
+         -> {tem, base, firmes: [...], parcial}   tem: até onde ouviu; base: até onde o texto não muda mais; 409: não conheço essa sessão
   DELETE /s/<sessão>                esquece o som
   GET    /saude
 
@@ -42,7 +41,7 @@ class Sessao:
         self.ouvir, self.np = ouvir, np; self.som = np.zeros(0, np.float32)
         self.base = self.apoio = 0  # amostras: antes de base o texto está firme; entre base e apoio não é relido a cada pedaço
         self.firmes, self.meio, self.fala = [], [], []; self.leitura = None; self.acabou = False; self.quieto = True; self.muda = threading.RLock()
-        self.visto = time.monotonic(); self.trava = threading.Lock(); self.cru, self.ordem = b'', ''
+        self.visto = time.monotonic(); self.trava = threading.Lock()
 
     @property
     def tem(self): return self.base + len(self.som)
@@ -144,18 +143,9 @@ class Modelo:
 
 
 class Central:
-    def __init__(self, abrir, ordens=None): self.abrir, self.modelo, self.sessoes, self.trava, self.uso, self.abrir_ordens, self.ordens = abrir, None, {}, threading.Lock(), time.monotonic(), ordens, None
+    def __init__(self, abrir): self.abrir, self.modelo, self.sessoes, self.trava, self.uso = abrir, None, {}, threading.Lock(), time.monotonic()
 
-    def ordem(self, s, corpo, novo):
-        """Sem o programa das ordens, o texto do ditado continua valendo."""
-        if novo and self.abrir_ordens and not s.ordem:
-            try:
-                with self.trava: self.ordens = self.ordens or self.abrir_ordens()
-                s.cru += corpo[-novo * 2:]; s.ordem = self.ordens.ouvir(s.cru)
-            except Exception as e: self.abrir_ordens = None; print(f'ordens: {type(e).__name__}', file=sys.stderr, flush=True)
-        return s.ordem
-
-    def atender(self, id, de, corpo, fim, cima=False):
+    def atender(self, id, de, corpo, fim):
         self.uso = time.monotonic()
         with self.trava:
             if self.modelo is None: self.modelo = self.abrir()
@@ -168,7 +158,7 @@ class Central:
             np = self.modelo.np; novo = s.por(de, np.frombuffer(corpo, '<i2').astype(np.float32) / 32768); s.visto = time.monotonic()
             if fim and not s.acabou: s.passo(True); s.acabou = True  # repetido depois de uma queda: responde o mesmo
             elif novo: s.passo()
-            self.uso = time.monotonic(); return {**s.estado(), **({'ordem': self.ordem(s, corpo, novo)} if cima else {})}
+            self.uso = time.monotonic(); return s.estado()
 
     def esquecer(self, id):
         with self.trava: self.sessoes.pop(id, None)
@@ -188,7 +178,7 @@ def servir(central, porta=None):
             if n > MAX_CORPO or n % 2: self.close_connection = True; return self.responder(413, {})
             corpo = self.rfile.read(n); q = parse_qs(urlsplit(self.path).query)
             if not self.id() or len(corpo) != n: return self.responder(404, {})
-            try: self.responder(200, central.atender(self.id(), int(q['de'][0]), corpo, 'fim' in q, 'cima' in q))
+            try: self.responder(200, central.atender(self.id(), int(q['de'][0]), corpo, 'fim' in q))
             except Perdida: self.responder(409, dict(erro='perdida'))
             except (KeyError, ValueError): self.responder(400, {})
 
@@ -205,10 +195,4 @@ def servir(central, porta=None):
     s.serve_forever()
 
 
-def abrir_ordens():
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # o serviço roda com -I, que não olha a pasta do programa
-    from ordens import Ordens
-    return Ordens(CASA / 'modelos/vosk-pt')
-
-
-if __name__ == '__main__': servir(Central(Modelo, abrir_ordens), int(sys.argv[1]) if len(sys.argv) > 1 else None)
+if __name__ == '__main__': servir(Central(Modelo), int(sys.argv[1]) if len(sys.argv) > 1 else None)

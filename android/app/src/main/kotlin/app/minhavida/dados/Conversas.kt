@@ -25,8 +25,6 @@ class Execucao(val id: String, val com: String, val desde: Long, val inicio: Str
     var blocos: List<BlocoConversa> = emptyList()
     var parando by mutableStateOf(false)
     var reconectando by mutableStateOf(false)
-    /** Rascunho da conversa por voz: ele ainda pode continuar a frase. Nenhuma tela mostra, e o fim dela espera a confirmação em guardado. */
-    internal var oculta = false; internal var guardado: EventoVivo? = null
     internal var ultimo: Long? = null; internal var tentativas = 0; internal var fechada = false
     internal var job: Job? = null; internal var publicar: Job? = null; internal var buscar: Job? = null; internal var prazo: Job? = null
     val esperando get() = blocos.any { it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE }
@@ -426,7 +424,7 @@ class Conversas private constructor(internal val app: App) {
     private suspend fun gravarModo(id: String, p: Permissao) { http.api("PUT", "/api/hermes/conversas/$id/modo", objeto("modo" to p.id, "confirmarYolo" to if (p == Permissao.YOLO) true else null)) }
 
     /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho. voz = ele falou e vai ouvir a resposta. depois traz a conversa (a nova, se ela nasceu agora) e o erro, se houve. */
-    fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, voz: Boolean = false, /** entrou pela caixa única: o servidor escolhe a conversa, e aoCriar diz qual */ pelaPorta: Boolean = false, /** o que ele apontou e fez com a mão na Mesa; vai junto da fala */ mesa: JsonObject? = null, /** interrompida: até onde ele ouviu a resposta de antes */ ouviu: String = "", /** a conversa que está na tela quando a caixa não é dela: é para lá que a fala vai se o carteiro não responder */ aberta: String = "", depois: (ConversaAberta, Exception?) -> Unit = { _, _ -> }, aoCriar: (String) -> Unit = {}) {
+    fun enviar(conversa: ConversaAberta, repetir: String? = null, aoFalhar: () -> Unit = {}, voz: Boolean = false, /** entrou pela caixa única: o servidor escolhe a conversa, e aoCriar diz qual */ pelaPorta: Boolean = false, /** o que ele apontou e fez com a mão na Mesa; vai junto da fala */ mesa: JsonObject? = null, /** a conversa que está na tela quando a caixa não é dela: é para lá que a fala vai se o carteiro não responder */ aberta: String = "", depois: (ConversaAberta, Exception?) -> Unit = { _, _ -> }, aoCriar: (String) -> Unit = {}) {
         if (conversa.enviando) return // toque duplo
         leitor.parar(); if (repetir == null) conversa.ditado?.soltar()
         fun recusar(m: String) { conversa.recado = Recado(m); depois(conversa, IllegalStateException(m)) }
@@ -446,7 +444,7 @@ class Conversas private constructor(internal val app: App) {
                     for (a in c.anexos) if (repetir == null && a.id == null) anexador.enviar(c, a.local)
                     val prontos = if (repetir == null) c.anexos else emptyList()
                     prontos.firstOrNull { it.id == null }?.let { throw IllegalStateException(it.erro.ifEmpty { "Não consegui enviar o anexo." }) }
-                    mandar(c, bruto, prontos, repetir?.let(::arquivosDo).orEmpty(), repetir != null, voz, mesa, ouviu)
+                    mandar(c, bruto, prontos, repetir?.let(::arquivosDo).orEmpty(), repetir != null, voz, mesa)
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { erro = e; c.recado = Recado(e.message ?: "Não consegui enviar a mensagem."); if (c.id.isEmpty()) aoFalhar() }
             finally { conversa.enviando = false; c.enviando = false }
@@ -491,14 +489,14 @@ class Conversas private constructor(internal val app: App) {
         e.escrever(texto); e.anexos = emptyList()
         enviar(e, aoFalhar = { devolver(); if (antes.isNotBlank()) e.escrever("$antes\n\n$texto") }) { id -> e.escrever(antes); devolver(); aoCriar(id) }
     }
-    private suspend fun mandar(c: ConversaAberta, bruto: String, prontos: List<Anexo>, extras: List<String>, repetida: Boolean, voz: Boolean = false, mesa: JsonObject? = null, ouviu: String = "") {
+    private suspend fun mandar(c: ConversaAberta, bruto: String, prontos: List<Anexo>, extras: List<String>, repetida: Boolean, voz: Boolean = false, mesa: JsonObject? = null) {
         val texto = bruto.trim(); val ids = extras + prontos.map { it.id!! }; val desde = System.currentTimeMillis()
         val para = if (ids.isNotEmpty() && !una) HERMES else c.voz // no jeito antigo a Rami não abre arquivos
         val run = c.execucao; val permissao = c.permissao
         fun limparRascunho() { if (!repetida || c.texto == bruto) c.escrever("") }
         if (run != null && !run.parando && run.com == para && texto.isNotEmpty() && ids.isEmpty() && noMeio == "agora") {
             try {
-                http.api("POST", "/api/hermes/execucoes/${run.id}/orientar", objeto("texto" to texto).let { if (ouviu.isEmpty()) it else it.com("ouviu" to ouviu) })
+                http.api("POST", "/api/hermes/execucoes/${run.id}/orientar", objeto("texto" to texto))
                 run.blocos = run.blocos + BlocoConversa.Voce(texto); publicar(c, run); limparRascunho(); return
             } catch (e: ErroServidor) { if (e.codigo != "nao_orientavel") throw e } // terminou nesse instante: vai para a fila
         }
@@ -513,10 +511,9 @@ class Conversas private constructor(internal val app: App) {
             if (repetida) { c.turnos = c.turnos.filter { !(it.erro.isNotEmpty() && it.podeRepetir) }; c.vistas.removeAll { it.second.podeRepetir } }
             c.otimista = Turno("u-$desde", "dono", if (temRami) para else null, completo, em = desde); c.turnos = c.turnos + c.otimista!!
         }
-        porta.passou(c.id); if (voz) largando?.join()
+        porta.passou(c.id)
         val r = try {
-            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) }
-                .let { if (voz) it.com("voz" to true) else it }.let { if (ouviu.isEmpty()) it else it.com("ouviu" to ouviu) }.let { if (mesa != null) it.com("mesa" to mesa) else it }, umaVez = voz)
+            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) }.let { if (voz) it.com("voz" to true) else it }.let { if (mesa != null) it.com("mesa" to mesa) else it }, umaVez = voz)
         } catch (e: Exception) {
             // devolve texto e anexos para não perder nada
             if (!ocupado) { c.turnos = antes; c.otimista = null }
@@ -532,51 +529,6 @@ class Conversas private constructor(internal val app: App) {
         if (c.titulo == "Nova conversa") titular(c, compacta(texto.ifEmpty { if (prontos.all { it.tipo.startsWith("audio/") }) "Mensagem de voz" else prontos.first().nome }).take(60))
         lista = lista?.let { l -> l.find { it.id == c.id }?.let { x -> listOf(x.copy(quando = desde, titulo = c.titulo)) + (l - x) } ?: l }
         comecar(c, Execucao(id, vozDe(c, id), desde, completo, false, permissao == Permissao.YOLO, prontos.any { it.voz })); marcar(c)
-    }
-    /* ---------- rascunho da conversa por voz (src/rascunho.js) ---------- */
-    /** A fala dele que já foi para a Rami, com o fim ainda por confirmar. Nada aparece na tela, nada tem efeito e nada é dito até firmar(). */
-    internal class Rascunho(val texto: String) { var run: Execucao? = null; var largado = false; var job: Job? = null }
-    internal fun rascunhar(c: ConversaAberta, texto: String, ouviu: String, mesa: JsonObject?): Rascunho {
-        val r = Rascunho(texto); val desde = System.currentTimeMillis()
-        r.job = escopo.launch {
-            largando?.join(); if (r.largado) return@launch
-            try {
-                val id = http.api("POST", "/api/hermes/conversas/${c.id}/enviar", objeto("texto" to texto, "modoDaConversa" to true, "para" to c.voz, "voz" to true, "rascunho" to true, "ouviu" to ouviu).let { if (mesa != null) it.com("mesa" to mesa) else it }, umaVez = true).txt("run_id")
-                val run = Execucao(id, vozDe(c, id), desde, texto, false, c.permissao == Permissao.YOLO, false).also { it.oculta = true }; r.run = run
-                if (r.largado) soltar(run) else acompanhar(c, run, false)
-            } catch (e: CancellationException) { throw e } catch (_: Exception) {} // não coube ou não chegou: a fala vai do jeito comum, quando ele terminar
-        }
-        return r
-    }
-    /** A fala seguinte espera a anterior sair do caminho: senão ela entraria na fila atrás de uma resposta que ninguém quer. */
-    private var largando: Job? = null
-    private suspend fun soltar(run: Execucao) { fecharRun(run); runCatching { http.api("POST", "/api/hermes/execucoes/${run.id}/largar", objeto()) } }
-    /** Ele continuou a frase. O servidor larga sozinho em segundos se este aviso não chegar. */
-    internal fun largar(r: Rascunho) { r.largado = true; val run = r.run; largando = if (run != null) escopo.launch { soltar(run) } else r.job }
-    /** Ele terminou mesmo: a pergunta aparece e a resposta continua de onde estava. false = o rascunho não vale mais, e nada aconteceu: mande do jeito comum. */
-    internal fun firmar(c: ConversaAberta, r: Rascunho, demora: () -> Unit, depois: (Boolean) -> Unit) {
-        c.enviando = true; c.envios++; c.recado = null
-        escopo.launch {
-            r.job?.join(); val run = r.run; var ok = false
-            // sem resposta não dá para saber se chegou: pergunta até saber. Firmar duas vezes dá no mesmo, e em 6 s o servidor larga o que ninguém firmou
-            while (run != null) try { http.api("POST", "/api/hermes/execucoes/${run.id}/firmar", objeto()); ok = true; break } catch (e: ErroServidor) { if (e.status < 500) break; demora(); delay(700) } catch (e: SemRede) { demora(); delay(700) }
-            c.enviando = false
-            if (run != null && ok) adotar(c, run) else run?.let(::fecharRun)
-            depois(ok)
-        }
-    }
-    private fun adotar(c: ConversaAberta, run: Execucao) {
-        assentar(c); c.otimista = Turno("u-${run.desde}", "dono", if (temRami) RAMI else null, run.inicio, em = run.desde); c.turnos = c.turnos + c.otimista!!; porta.passou(c.id)
-        if (c.titulo == "Nova conversa") titular(c, compacta(run.inicio).take(60))
-        lista = lista?.let { l -> l.find { it.id == c.id }?.let { x -> listOf(x.copy(quando = run.desde, titulo = c.titulo)) + (l - x) } ?: l }
-        c.execucao?.let { fecharRun(it) }; run.oculta = false; c.execucao = run; publicar(c, run); marcar(c)
-        run.guardado?.let { e -> run.guardado = null; run.ultimo = null; tratar(c, run, e) }
-    }
-    /** Ele continuou uma frase que já tinha ido. true = ela não tinha feito nada, e a troca sumiu; false = ela já agiu, e a resposta segue. */
-    internal fun desfazer(c: ConversaAberta, run: Execucao, depois: (Boolean) -> Unit) = escopo.launch {
-        val ok = try { http.api("POST", "/api/hermes/execucoes/${run.id}/largar", objeto()); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
-        if (ok) { if (c.execucao === run) fechar(c) else fecharRun(run); c.viva = null; c.otimista = null; c.turnos = c.turnos.filter { it.id != "u-${run.desde}" }; marcar(c) }
-        depois(ok)
     }
     /** A resposta que já parou de chegar vira parte da conversa. */
     private fun assentar(c: ConversaAberta) { if (c.execucao == null) c.viva?.let { c.turnos = c.turnos + it.copy(viva = false); c.viva = null } }
@@ -660,7 +612,6 @@ class Conversas private constructor(internal val app: App) {
         if (System.currentTimeMillis() - run.desde > 3000) detalhar(c, run, 0) // reaberto no meio: o que já aconteceu vem do histórico
     }
     private fun publicar(c: ConversaAberta, run: Execucao) {
-        if (run.oculta) { run.publicar?.cancel(); run.publicar = null; porVoz?.adiantou(c, run); return }
         if (c.execucao !== run) return
         run.publicar?.cancel(); run.publicar = null
         c.viva = Turno("run-" + run.id, "hermes", if (temRami) run.com else null, textoDosBlocos(run.blocos), blocos = run.blocos, em = run.desde, viva = true)
@@ -707,7 +658,6 @@ class Conversas private constructor(internal val app: App) {
         e.id?.let { n -> if (run.ultimo.let { it != null && n <= it }) return; run.ultimo = n } // repetido numa reconexão
         run.tentativas = 0; run.reconectando = false
         val d = runCatching { lerJson(e.dados).obj() }.getOrNull() ?: return
-        if (run.oculta && d.txt("event").ifEmpty { e.nome }.startsWith("run.")) { run.guardado = e; run.job?.cancel(); return } // acabou antes de ele confirmar: vale quando confirmar
         when (val ev = d.txt("event").ifEmpty { e.nome }) {
             "message.delta", "message.interim", "reasoning.available", "tool.started", "tool.completed", "tool.failed" -> {
                 val antes = run.blocos; run.blocos = aplicarEvento(antes, ev, d)

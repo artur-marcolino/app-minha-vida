@@ -69,7 +69,7 @@ class Microfone(@Suppress("UNUSED_PARAMETER") app: app.minhavida.App) : Escuta {
         catch (e: Exception) { return "Não encontrei um microfone neste computador." + if (Sistema.WINDOWS) " Se ele existe, libere em Configurações, Privacidade, Microfone." else "" }
         aberto = true
         fio = kotlin.concurrent.thread(name = "microfone") {
-            val b = ByteArray(1280); var sobra = 8 // de 40 em 40 ms; depois do clique em parar, mais 0,3 s: é onde mora a última sílaba
+            val b = ByteArray(3200); var sobra = 3 // depois do clique em parar, mais 0,3 s: é onde mora a última sílaba
             try { while (aberto || sobra-- > 0) { val n = l.read(b, 0, b.size); if (n <= 0) { if (aberto) perdeu(); break }; ouvir(b, n) } } finally { runCatching { l.stop(); l.close() } }
         }
         return null

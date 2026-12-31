@@ -3,7 +3,7 @@
 //   node ferramentas/servidor-teste.mjs [porta] [pasta]      porta 8790; a pasta é recriada a cada vez
 // Controles para os testes: POST /teste/{noticias?falhar=N (a Rami não consegue contar o fim dos próximos N)|avisos?v=1 (as notificações saem de verdade, pelo Google, para o emulador)|decisoes|zerar|google-fora|google-ok|cair?ms=N[&menos=instalador]|agentes|hermes|uso?cena=bom,cheio,renovou,vazio,erro}
 import http from 'node:http';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { montar } from '../servidor/index.mjs';
@@ -64,7 +64,7 @@ app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória 
 const db = app.env.DB.cru;
 let hermesFalso = null;
 try { hermesFalso = await (await import('./hermes-falso.mjs')).ligar(); Object.assign(app.env, hermesFalso.env); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
-if (process.env.MV_HERMES) app.env.HERMES_URL = `http://127.0.0.1:${process.env.MV_HERMES}`; else inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
+inventado = (await import('./controle/hermes-inventado.mjs')).ligarInventado(app.env); // o Controle lê, grava e desfaz, sem Hermes
 app.env.memoriaLivre = () => 9000; app.env.memoriaTotal = () => 16000; // igual em todo computador: no Windows não há /proc/meminfo, e sem medida nenhum agente começa
 
 // O reconhecedor de voz de mentira: "ouve" uma palavra a cada meio segundo de som, qualquer som, e firma de 4 em 4. MV_DITADO=porta usa o de verdade (servidor/ditado/motor.py).
@@ -137,8 +137,6 @@ app.servidor.on('request', async (q, r) => {
     try { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ aparelhos: db.prepare('SELECT count(*) n FROM push_subs').get().n, ...await processarPushPendentes(app.env), entregas: db.prepare('SELECT status, last_status FROM push_deliveries').all() })); } finally { avisosDeVerdade = false; }
     return;
   }
-  // MV_MARCAS=arquivo: a hora de cada passo da conversa por voz, para a medição (ferramentas/voz/etapas.py)
-  if (process.env.MV_MARCAS && /^\/api\/(ditado|voz|hermes\/(conversas\/[^/]+\/enviar|execucoes\/[^/]+\/(firmar|largar|orientar|parar)))/.test(q.url)) { const de = Date.now(), o = q.method + ' ' + q.url; let t1 = 0; const w = r.write.bind(r); r.write = (...a) => { t1 ||= Date.now(); return w(...a); }; r.once('close', () => appendFileSync(process.env.MV_MARCAS, JSON.stringify({ t: de, t1: t1 || Date.now(), fim: Date.now(), o, s: r.statusCode }) + '\n')); }
   if (q.method === 'POST' && q.url.startsWith('/teste/')) {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/teste/zerar') semear();
