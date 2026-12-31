@@ -1,1 +1,1 @@
-{"servidor": false, "app": [], "celular": [{"nome": "novo_colar", "android": "17", "roteiros": ["novo_colar:outros"]}], "defeitos": [], "defeitos_celular": [], "em": 1798692133}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":nucleo:test", "--tests", "app.minhavida.nucleo.MesaRegrasTest", ":desktop:test", "--tests", "app.minhavida.novo.mesa.MesaNoPcTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "em": 1798692407}

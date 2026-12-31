@@ -41,7 +41,6 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
  * Só a altura dela muda, em 220 ms, e só ela se mede de novo: os botões de baixo não saem do lugar e o resto da tela não se refaz.
  */
 @Composable internal fun CaixaDeEscrever(t: TelaViva, c: Caixa, modifier: Modifier = Modifier) {
-    println("XCOLA desenha ${System.identityHashCode(c.campo ?: t.escrito)}")
     val campo = c.campo ?: t.escrito; val vibra = vibrador(); val teclado = LocalSoftwareKeyboardController.current; val pc = t.casca.noPc
     val inter = remember { MutableInteractionSource() }; val foco by inter.collectIsFocusedAsState()
     val vazio by remember(campo) { derivedStateOf { campo.text.isBlank() } }; val aberta = !c.simples && c.modo == null && (foco || !vazio || c.pode)
@@ -75,7 +74,7 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
         Column(Modifier.layoutId("extra").then(coberto).fillMaxWidth()) { c.extra?.invoke(); if (c.previa != null && !vazio) c.previa.invoke(campo.text.toString()) }
         // 2: o texto
         Box(Modifier.layoutId("campo").then(coberto).onPlaced { t.campo = it }) {
-            BasicTextField(campo, Modifier.fillMaxWidth().focusRequester(t.foco).semantics { contentDescription = c.texto }.then(if (pc) Modifier.onPreviewKeyEvent { e -> if (e.key == Key.Enter && !e.isShiftPressed && e.type == KeyEventType.KeyDown) { envia(); true } else false } else Modifier.recebeColado(c.cola)),
+            BasicTextField(campo, Modifier.fillMaxWidth().focusRequester(t.foco).semantics { contentDescription = c.texto }.then(if (pc) Modifier.onPreviewKeyEvent { e -> if (e.key == Key.Enter && !e.isShiftPressed && e.type == KeyEventType.KeyDown) { envia(); true } else false } else Modifier),
                 textStyle = Letra.texto.copy(color = Cor.tx), cursorBrush = SolidColor(Cor.ac), interactionSource = inter, enabled = c.modo == null, scrollState = rememberScrollState(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (c.simples) ImeAction.Search else ImeAction.Default), onKeyboardAction = if (c.simples) KeyboardActionHandler { teclado?.hide() } else null,
                 lineLimits = if (c.simples) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, 6),
