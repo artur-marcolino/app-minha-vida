@@ -1,1 +1,1 @@
-{"servidor": false, "app": [], "celular": [{"nome": "novo_porta", "android": "17", "roteiros": ["novo_porta:sem_carteiro,sem_rede"]}], "defeitos": [], "defeitos_celular": [], "em": 1798720272}
+{"servidor": false, "app": [{"nome": "celular", "tarefas": [":app:testDebugUnitTest", ":novo:testDebugUnitTest"]}, {"nome": "computador", "tarefas": [":nucleo:test", ":desktop:test"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "em": 1798720282}

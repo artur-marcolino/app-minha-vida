@@ -9,7 +9,7 @@
 set -uo pipefail
 CASA="$(cd "$(dirname "$0")/.." && pwd)"; FILAS="$HOME/Android/filas"
 E="${ESTADO:-$FILAS/madrugada}"; REG="$E/registro.log"; PASTA="${PASTA:-$HOME/Android/oficinas/madrugada}"
-COMPLETO="${COMPLETO:-ferramentas/bancada.sh completo}"; WINDOWS="${WINDOWS:-windows}" # trocáveis, para provar o caminho do aviso sem rodar a bateria
+COMPLETO="${COMPLETO:-ferramentas/bancada.sh completo}"; WINDOWS="${WINDOWS:-windows}"; MEMORIA="${MEMORIA:-memoria_pc}" # trocáveis, para provar o caminho do aviso sem rodar a bateria
 MV="${MV:-python3 $HOME/.hermes/hub/minha_vida.py}"
 CONVERSA="${CONVERSA:-api_1798065114_02096cd4}" # "Oficina da Rami", onde se fala do app; se ela sumir, vale a do agente mais recente
 for d in "$HOME"/.hermes/tools/{node,npm}-*/bin; do [ -d "$d" ] && PATH="$d:$PATH"; done; export PATH MV_NOTA=madrugada # o Node vem com o Hermes e a pasta muda de nome a cada versão
@@ -48,6 +48,10 @@ windows() {
   gh run rerun "$r" --failed -R artur-marcolino/app-minha-vida && sleep 30 || return 2 # só a parte que falhou, com o mesmo instalador
   esperar_windows
 }
+memoria_pc() { # a placa de vídeo só existe no PC dele: instalador desta noite, desempacotado e medido lá, uns 10 min. 0 passou, 1 engordou, 2 não deu para medir (e isso não é falha)
+  local m; rm -rf "$E/msi"; python3 ferramentas/pc/pc.py msi "$E/msi" >"$E/memoria-pc.log" 2>&1 || return 2
+  m=$(ls "$E"/msi/*.msi 2>/dev/null | head -1); [ -n "$m" ] || return 2; MV_ESPERA_PC=20 python3 ferramentas/pc/memoria.py "$m" >>"$E/memoria-pc.log" 2>&1; case $? in 0) return 0 ;; 1) return 1 ;; *) return 2 ;; esac
+}
 esperar_windows() { # 0 passou, 1 um passo falhou, 2 não dá para saber (GitHub fora do ar, rodada cancelada)
   ferramentas/enviar.sh esperar | tee "$E/windows.log"; [ "${PIPESTATUS[0]}" = 0 ] && return 0
   grep 'falhou em' "$E/windows.log" >/dev/null && return 1; anota "Windows sem resultado: $(tail -1 "$E/windows.log" | cut -c1-160)"; return 2
@@ -82,6 +86,7 @@ noite() {
   if [ -n "$f1" ]; then MV_DESDE=$t0 bateria "$E/2.log"; f2=$(falhas "$E/2.log"); certas=$(comm -12 <(echo "$f1") <(echo "$f2")); anota "não se repetiu: $(comm -23 <(echo "$f1") <(echo "$f2") | paste -sd';')"; fi
   grep '^CONFERIR' "$E/1.log" | while read -r l; do anota "tropeço: $l"; done
   wait $w; w=$?; [ $w = 1 ] && certas=$(printf '%s\n%s' "$certas" "Windows: $(sed -nE 's/^ +falhou em //p' "$E/windows.log" 2>/dev/null | paste -sd';')" | sed '/^$/d')
+  $MEMORIA; case $? in 0) anota 'memória no PC: passou' ;; 1) certas=$(printf '%s\n%s' "$certas" "Memória no PC dele: $(grep -E '^(FALHA|só )' "$E/memoria-pc.log" 2>/dev/null | paste -sd';') ($E/memoria-pc.log)" | sed '/^$/d') ;; *) anota 'memória no PC: não deu para medir' ;; esac
   if [ -n "$certas" ]; then cor=vermelha
     cat >"$E/avisar.txt" <<TXT
 A bateria completa da madrugada de $(date +%d/%m/%Y) falhou duas vezes seguidas, no ramo nativo, commit ${novo:0:10}. Falhou em:

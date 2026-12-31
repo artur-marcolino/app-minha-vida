@@ -93,6 +93,13 @@ def semrede():
     teste('cair?ms=900000'); nova(); outro('foto'); ok(cola_segurando() and espera_anexos(1), 'sem rede a imagem entra na caixa'); fecha_teclado(); toca('Enviar'); time.sleep(2); ok(anexos() == 1, 'mandar sem rede não a perde')
     adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); ok(ate(lambda: anexos() == 1, 15), 'nem fechar o app'); teste('cair?ms=0'); time.sleep(2); m = manda(); ok(quantos(m) == 1, 'a rede volta e ela vai')
 @bloco
+def mesa():
+    """Na Mesa, que é a tela que abre, a caixa também recebe imagem."""
+    teste('mesa?v=1')
+    for _ in range(2): adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); espera('Menu', 12); time.sleep(1.5) # na primeira abertura o app fica sabendo que a Mesa existe
+    ir_para('chat/mesa'); outro('foto'); ok(espera('Escreva ou fale', 10), 'a Mesa abre com a caixa dela'); toca('Anexar'); time.sleep(.6); ok(achar('Colar imagem'), 'o menu de anexar da Mesa oferece colar'); toca('Colar imagem'); ok(espera_anexos(1), 'a imagem entra na caixa da Mesa'); foto('c-mesa')
+    m = manda(); ok(quantos(m) == 1, 'e vai na mensagem'); teste('mesa?v=0'); ir_para('chat/inicio')
+@bloco
 def intrusos():
     """Um app de fora não faz este ler um arquivo dele mesmo; e imagem que sumiu avisa."""
     adb('logcat', '-c')
