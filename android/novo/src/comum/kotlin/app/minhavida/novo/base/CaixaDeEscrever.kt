@@ -97,7 +97,7 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
         fun de(id: String) = med.first { it.layoutId == id }
         val l = k.maxWidth; val livre = Constraints(0, l, 0, Constraints.Infinity); val dp = 1.dp.toPx(); fun px(x: Int) = (x * dp).roundToInt()
         val pLinha = de("linha").measure(livre); val pExtra = de("extra").measure(livre); val pMais = de("mais").measure(livre); val pDir = de("dir").measure(livre); val pPlano = de("plano").measure(Constraints(0, (l - px(8) - pMais.width - pDir.width).coerceAtLeast(px(48)), 0, Constraints.Infinity)); // letra grande em 360: o nome do modelo encurta, não passa por cima do microfone
-        val val pModo = de("modo").measure(livre)
+        val pModo = de("modo").measure(livre)
         val esqF = if (esq) pMais.width + px(8) else px(20); val dirF = pDir.width + (if (pPlano.width > 0) pPlano.width else 0) + px(10)
         val larg = if (aberta) l - px(36) else (l - esqF - dirF).coerceAtLeast(px(40)); val pCampo = de("campo").measure(Constraints.fixedWidth(larg))
         val yLinha = if (c.linha != null && c.modo == null) pLinha.height else 0; val yExtra = if (c.modo == null) pExtra.height else 0
