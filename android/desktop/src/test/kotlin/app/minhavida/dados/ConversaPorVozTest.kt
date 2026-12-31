@@ -204,6 +204,6 @@ class ConversaPorVozTest {
     }
     private companion object {
         var n = 0; lateinit var ap: Aparelho
-        val cs: Conversas = run { ServidorDeConversas.servidor; notebook.ligar(); dela.ligar(); Conversas.de(App().apply { getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit() }) }
+        val cs: Conversas = run { ServidorDeConversas.servidor; notebook.ligar(); dela.ligar(); Conversas.de(App().apply { Sessao(this).token = "teste" }) }
     }
 }
