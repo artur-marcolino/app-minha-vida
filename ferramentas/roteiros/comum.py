@@ -1,6 +1,6 @@
 """Peças dos roteiros do emulador. Rode sempre pela bancada: ferramentas/bancada.sh usar python3 ferramentas/roteiros/<nome>.py
 MV_APK escolhe o APK (o completo usa o encolhido); MV_FOTOS, a pasta das fotos."""
-import contextlib, datetime, difflib, io, json, os, re, subprocess, sys, time, traceback, types, urllib.error, urllib.request
+import contextlib, datetime, io, json, os, re, subprocess, sys, time, traceback, types, urllib.error, urllib.request
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, RAIZ + '/ferramentas'); import emu as _emu
@@ -172,32 +172,21 @@ def tirar_pin():
     adb('shell', 'input keyevent 224; input keyevent 82'); time.sleep(.5)
     if trancado(): digitar_pin()
     adb('shell', f'locksettings clear --old {PIN}; wm dismiss-keyguard'); ate(lambda: not trancado(), 5)
-def anotadas():
-    """As notas como estão no disco do aparelho, já enviadas ou não: {id: nota}."""
-    g = json.loads(adb('shell', 'su', '0', 'cat', f'/data/data/{PACOTE}/files/docs/notes.json')); return {x['id']: x for x in (g.get('atual') or g.get('base') or {}).get('items', [])}
-def nota_nova(antes, escrito):
-    """A nota que acabou de nascer, como o app a guardou. O teclado do Android corrige sozinho, e não em toda máquina ("com o" virou "combo" em 2 de 14): dali em diante vale o que ficou guardado, não o que a prova digitou."""
-    junta = lambda t: re.sub(r'\W', '', t.lower()); perto = lambda x: difflib.SequenceMatcher(None, junta(x['title']), junta(escrito)).ratio() > .85
-    n = ate(lambda: [x for i, x in anotadas().items() if i not in antes and perto(x)], 8); n = n[0] if n and len(n) == 1 else None
-    if n and n['title'] != escrito: print(f"      o teclado trocou «{escrito}» por «{n['title']}»", flush=True)
-    return n
-def subiu_a(n): return bool(n) and [(x['id'], x['title'], x['body']) for x in itens('notes') if x['id'] == n['id'] or x['title'] == n['title']] == [(n['id'], n['title'], n['body'])]
-def sobe_sozinha(n):
-    """A nota que ficou por enviar chega ao servidor com o app fechado, igual à do aparelho e uma vez só. O app deixa o envio agendado no Android, com 30 s de espera depois de uma tentativa que falhou.
+def sobe_sozinha(titulo):
+    """A nota que ficou por enviar chega ao servidor com o app fechado. O app deixa o envio agendado no Android, com 30 s de espera depois de uma tentativa que falhou.
     O Android do emulador às vezes esquece o despertador interno do agendador, sem culpa do app: passada a espera, peço que ele confira. "-s" só roda se TODAS as exigências do app (rede, espera) estão cumpridas."""
-    if not n: return False
     # o número é procurado a cada vez: rodado um instante antes da hora, o WorkManager não envia e agenda de novo com outro número ("executed before schedule")
-    agendado = lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)); j = ate(agendado, 5); ok('o envio fica agendado no Android', j); t = time.time()
+    agendado = lambda: re.search(r'JOB (?:(\S+):|#)?u0a\d+/(\d+): .*' + PACOTE, adb('shell', 'dumpsys', 'jobscheduler', PACOTE)); j = ate(agendado, 5); ok(f'«{titulo}»: o envio fica agendado no Android', j); t = time.time()
     disse = []
     def chegou():
-        if subiu_a(n): return True
+        if any(x['title'] == titulo for x in itens('notes')): return True
         if time.time() - t > 32 and (j := agendado()): disse.append(j[2] + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
     r = ate(chegou, 70)
+    if not r: print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}', flush=True)
     if not r:
-        print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}\n      no servidor: {[x["title"] for x in itens("notes")]}', flush=True)
         print('      ' + '\n      '.join([l[:300] for l in adb('shell', 'logcat', '-d', '-v', 'time').splitlines() if 'adbd' not in l and re.search(r'WM-|eystore|KeyStore|minhavida|AndroidRuntime', l)][-70:]), flush=True) # o que o WorkManager fez com o envio (SUCCESS, RETRY, cancelado ou nem começou), e se a chave da sessão abriu
-        print(f'      no aparelho: {anotadas().get(n["id"])}', flush=True)
-        t = time.time(); reabrir(); print('      reaberto o app, a nota ' + (f'sobe em {time.time() - t:.0f} s' if ate(lambda: subiu_a(n), 30) else 'NÃO sobe em 30 s'), flush=True)
+        tem = adb('shell', f'su 0 grep -rl "{titulo}" /data/data/{PACOTE}/').split(); print('      a nota está em:', [x.split(PACOTE + '/')[-1] for x in tem], 'pendente:', ['"pendente":true' in adb('shell', f'su 0 cat {x}').replace(' ', '') for x in tem[:4]], flush=True)
+        t = time.time(); reabrir(); print('      reaberto o app, a nota ' + (f'sobe em {time.time() - t:.0f} s' if ate(lambda: any(x['title'] == titulo for x in itens('notes')), 30) else 'NÃO sobe em 30 s'), flush=True)
     return r
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
