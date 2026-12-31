@@ -5,6 +5,8 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
@@ -13,8 +15,6 @@ import org.jetbrains.skia.Graphics
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
-import org.junit.Test
-import kotlin.test.assertTrue
 
 /** As pranchas dele têm uns 2900x7200 pontos: 80 MB abertas. A miniatura fica; a imagem inteira não pode ficar presa na memória. */
 class MemoriaDeImagemTest {
