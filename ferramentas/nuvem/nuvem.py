@@ -47,7 +47,7 @@ def anotar(**d):
     with open(REGISTRO, 'a') as f: f.write(json.dumps(dict(em=time.strftime('%Y-%m-%dT%H:%M:%S%z'), pasta=RAIZ, **d), ensure_ascii=False) + '\n')
 
 SO_AQUI = {'novo_pecas', 'novo_voz'} # gestos de décimos de segundo saem tortos numa máquina que varia (falhou nas 2 rodadas em que foi); a voz tem emulador próprio
-PEDACO_AQUI = {'novo_inteiro': {'fluidez'}, 'novo_notas': {'imagem'}, 'novo_agenda': {'dia'}, 'novo_chat': {'fila'}, 'novo_pagina': {'mesa'}} # idem, só um pedaço. Entra aqui o que der FALHOU, ou tropeçar em mais de 1 rodada em 3; motivo e saída de cada um em docs/nativo/NUVEM.md. fluidez mede velocidade, e a de lá muda de máquina para máquina. O resto do roteiro vai
+PEDACO_AQUI = {'sistema': {'enviar_com_o_app_fechado'}, 'novo_inteiro': {'fluidez'}, 'novo_notas': {'imagem'}, 'novo_agenda': {'dia'}, 'novo_chat': {'fila'}, 'novo_pagina': {'mesa'}} # idem, só um pedaço. Entra aqui o que der FALHOU, ou tropeçar em mais de 1 rodada em 3; motivo e saída de cada um em docs/nativo/NUVEM.md. fluidez mede velocidade, e a de lá muda de máquina para máquina. O outro: em 30/12/2026 falhou em 4 de 13 rodadas lá e em nenhuma de 2 aqui, sem causa fechada (o estudo está em ~/Documentos/plantao/testes-na-nuvem). O resto do roteiro vai
 LONGOS = {'avisos', 'novo_agenda', 'novo_chat', 'novo_colar', 'novo_financas', 'novo_inteiro', 'novo_mesa', 'novo_notas', 'novo_pagina', 'novo_porta', 'novo_quadro'} # mais de uns 3 min lá: divididos em duas máquinas, para nenhuma segurar o resultado
 def pedacos(base):
     """Os nomes que MV_SO aceita, na ordem do arquivo."""

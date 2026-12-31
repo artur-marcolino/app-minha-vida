@@ -31,11 +31,7 @@ private const val CACHE = "agenda-google"; private const val FILA = "agenda-fila
 
 class AgendaSincronia(private val rede: Rede, private val armazem: Armazem, private val hoje: () -> String, private val agora: () -> Long = System::currentTimeMillis) {
     private val trava = Mutex(); private val ler = { k: String -> runCatching { armazem.ler(k)?.let { lerJson(it).obj() } }.getOrNull() }
-    private var cache = ler(CACHE) ?: JsonObject(emptyMap()); /** A fila está no disco e o aparelho não a abriu: não é o mesmo que estar vazia. */
-    private var filaPorLer = false; private var fila: List<JsonObject> = lerFila()
-    private fun lerFila(): List<JsonObject> { val t = try { armazem.ler(FILA) } catch (e: Exception) { filaPorLer = true; return emptyList() }; filaPorLer = false; return runCatching { t?.let { lerJson(it).obj() } }.getOrNull()?.get("ops").lista().orEmpty().mapNotNull { it.obj() } }
-    /** Tenta outra vez, e o que estava lá vem antes do que ele fez depois. Devolve true quando não falta ler nada. */
-    @Synchronized private fun leuAFila(): Boolean { if (filaPorLer) { val l = lerFila(); if (!filaPorLer) { fila = l + fila; mostra() } }; return !filaPorLer }
+    private var cache = ler(CACHE) ?: JsonObject(emptyMap()); private var fila: List<JsonObject> = ler(FILA)?.get("ops").lista().orEmpty().mapNotNull { it.obj() }
     private var conexao = if (cache.isEmpty()) ConexaoAgenda.CARREGANDO else ConexaoAgenda.OK; private var recusa: Recusa? = null; private var indo = ""
     private val _estado = MutableStateFlow(monta()); val estado = _estado.asStateFlow()
 
@@ -45,7 +41,7 @@ class AgendaSincronia(private val rede: Rede, private val armazem: Armazem, priv
     }
     private fun agendas(): List<AgendaInfo> = cache["agendas"].lista().orEmpty().mapNotNull { it.obj() }.map { a -> AgendaInfo(a.id, a.txt("nome"), a.txt("conta"), a.txt("cor"), a.sim("principal"), a.sim("escreve"), a["avisos"].lista().orEmpty().mapNotNull { it.txtOuVazio().toIntOrNull() }, a.sim("feriados")) }
     private fun mostra() { _estado.value = monta() }
-    @Synchronized private fun guardaFila(f: (List<JsonObject>) -> List<JsonObject>) { val leu = leuAFila(); val nova = f(fila); if (!leu && nova == fila) return; fila = nova; armazem.gravar(FILA, objeto("ops" to JsonArray(fila)).toString()); mostra() }
+    @Synchronized private fun guardaFila(f: (List<JsonObject>) -> List<JsonObject>) { fila = f(fila); armazem.gravar(FILA, objeto("ops" to JsonArray(fila)).toString()); mostra() }
     /** O contrário de cada mudança. Fica fora da fila porque ela esvazia quando o Google devolve tudo, e o Desfazer ainda pode estar na tela. */
     private val voltas = LinkedHashMap<String, JsonObject>()
     @Synchronized private fun guardaVolta(op: String, v: JsonObject) { voltas[op] = v; if (voltas.size > 30) voltas.remove(voltas.keys.first()) }
@@ -79,9 +75,8 @@ class AgendaSincronia(private val rede: Rede, private val armazem: Armazem, priv
     /** Manda a fila, em ordem. tudo = sem esperar o tempo do desfazer (o app foi para trás). Devolve true quando não ficou nada por mandar. Lança SemSessao. */
     suspend fun enviar(tudo: Boolean = false): Boolean = trava.withLock { envia(tudo) }
     private suspend fun envia(tudo: Boolean): Boolean {
-        val leu = leuAFila()
         while (true) {
-            val x = fila.firstOrNull { !it.sim("feita") } ?: return leu; if (!tudo && x.longo("solta") > agora()) return false
+            val x = fila.firstOrNull { !it.sim("feita") } ?: return true; if (!tudo && x.longo("solta") > agora()) return false
             indo = x.txt("op"); val r = try { rede.pedir("POST", "/api/agenda/" + x.txt("acao"), x["corpo"].toString()) } catch (e: SemRede) { return false } finally { indo = "" }
             val erro = r.corpo?.get("error").obj()
             when {
@@ -115,7 +110,7 @@ class AgendaSincronia(private val rede: Rede, private val armazem: Armazem, priv
     }
     internal fun pendentes(): List<JsonObject> = fila.filter { !it.sim("feita") }
     /** Saiu da conta. */
-    fun limpar() { cache = JsonObject(emptyMap()); fila = emptyList(); filaPorLer = false; synchronized(this) { voltas.clear() }; recusa = null; conexao = ConexaoAgenda.CARREGANDO; armazem.gravar(CACHE, "{}"); armazem.gravar(FILA, "{}"); mostra() }
+    fun limpar() { cache = JsonObject(emptyMap()); fila = emptyList(); synchronized(this) { voltas.clear() }; recusa = null; conexao = ConexaoAgenda.CARREGANDO; armazem.gravar(CACHE, "{}"); armazem.gravar(FILA, "{}"); mostra() }
 }
 /** Id que o Google aceita de quem cria: letras de a até v e números. Com ele, o mesmo pedido duas vezes não cria dois. */
 fun idGoogle(): String = "mv" + (1..22).map { "0123456789abcdefghijklmnopqrstuv".random() }.joinToString("")

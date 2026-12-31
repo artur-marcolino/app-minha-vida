@@ -230,6 +230,9 @@ class Conversas private constructor(internal val app: App) {
     /** A velocidade da voz do aparelho, na leitura e na conversa por voz. */
     var ritmoDaVoz by mutableFloatStateOf(prefs.getFloat("voz.ritmo", 1.05f)); private set
     fun mudarRitmoDaVoz(v: Float) { ritmoDaVoz = v; prefs.edit { putFloat("voz.ritmo", v) } }
+    /** Quem fala na conversa por voz: a voz da Rami, que o notebook gera, ou a do aparelho, como era antes. */
+    var quemFala by mutableStateOf(QuemFala.entries.find { it.id == prefs.getString("voz.fala", null) } ?: QuemFala.RAMI); private set
+    fun mudarQuemFala(q: QuemFala) { quemFala = q; prefs.edit { putString("voz.fala", q.id) } }
     fun mudarLerAuto(v: Boolean) { lerAuto = v; prefs.edit { putBoolean("conversa.lerVoz", v) } }
     /** Com uma resposta andando: "agora" orienta o que ela faz; "depois" espera na fila. */
     var noMeio by mutableStateOf(prefs.getString("conversa.noMeio", "agora")!!); private set

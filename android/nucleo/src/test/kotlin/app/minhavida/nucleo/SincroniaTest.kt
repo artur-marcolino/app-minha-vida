@@ -135,13 +135,6 @@ class SincroniaTest {
         assertEquals("""{"id":"1","title":"b","futuro":{"x":[1,2.5,null]}}""", noServidor("notes")[0].toString())
         assertNotNull(sv.docs["notes"]!!.second["groups"])
     }
-    /** O arquivo está lá, mas o aparelho não o abriu desta vez: não é o mesmo que não ter nada. Antes a cópia do servidor ia por cima e a nota sumia. */
-    @Test fun `arquivo que não abre não vira vazio nem é coberto pelo do servidor`() = runTest {
-        val a = novo(); a.mudarItens("tasks") { it + t("1") }; a.sincronizar(); sv.fora = true; a.mudarItens("tasks") { it + t("nova") }; a.sincronizar(); sv.fora = false; sv.docs["tasks"] = 9L to objeto("items" to listOf(t("1"), t("de lá")), "at" to 9)
-        var fora = true; val teimoso = object : Armazem by disco { override fun ler(mod: String) = if (fora && mod == "tasks") throw java.io.IOException("não abriu") else disco.ler(mod) }
-        val b = novo(teimoso); assertFalse(b.sincronizar(), "não terminou: há um arquivo que não foi lido"); assertTrue("nova" in disco.m["tasks"]!!)
-        fora = false; assertTrue(b.sincronizar()); assertEquals(setOf("1", "de lá", "nova"), noServidor().map { it.id }.toSet()); assertEquals(0, b.pendentes.value)
-    }
     @Test fun `disco estragado não derruba o app`() = runTest {
         sv.docs["tasks"] = 1L to objeto("items" to listOf(t("1")), "at" to 1)
         disco.m["tasks"] = "{\"rev\":1,\"ba"

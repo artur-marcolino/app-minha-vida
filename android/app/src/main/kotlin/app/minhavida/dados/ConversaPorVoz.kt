@@ -50,7 +50,10 @@ interface AparelhoDeVoz {
     fun sair()
     fun microfone(): Escuta
     fun sinal(s: Sinal)
+    /** A voz do próprio aparelho. */
     fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca
+    /** Por onde sai a voz da Rami, que o notebook gera (dados/VozDaRami.kt). null = aqui só fala a do aparelho. */
+    fun saida(): SaidaDeSom? = null
     fun verPortugues(e: (PortuguesLocal) -> Unit)
     fun baixarPortugues(e: (PortuguesLocal) -> Unit)
     /** O reconhecedor de dentro do aparelho. */
@@ -119,10 +122,11 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     private class Frase(val n: Int, val texto: String)
     private val leituras = HashMap<String, Leitura>(); private val porFalar = ArrayDeque<String>(); private val naBoca = ArrayDeque<Frase>(); private var nFrase = 0; private var prazo = 0L
     private var religou = false
-    private val boca = aparelho.boca({ n -> religou = false; naBoca.find { it.n == n }?.let { fala = it.texto; aparelho.marcar("voz"); prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
+    private val boca = novaBoca({ n -> religou = false; naBoca.find { it.n == n }?.let { fala = it.texto; aparelho.marcar("voz"); prazo = tempo() + it.texto.length * 150 + 10_000 } }, ::acabouFrase)
     private var pensaDesde = 0L; private var avisos = 0; private var palavraAte = 0L; private var ouveDesde = 0L; private val pedidosDosAgentes = HashSet<String>(); private var erroDaResposta = ""
 
     private fun tempo() = System.nanoTime() / 1_000_000
+    private fun novaBoca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca { val s = aparelho.saida() ?: return aparelho.boca(comecou, acabou); var dela: VozDaRami? = null; return VozDaRami(cs, s, aparelho.boca(comecou) { n -> dela?.reservaAcabou(n) }, comecou, acabou, aparelho::marcar).also { dela = it } }
 
     /* ---------- entrar, pausar, sair ---------- */
     /** Quem chama já tem a permissão do microfone. */
