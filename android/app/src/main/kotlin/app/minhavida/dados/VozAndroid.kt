@@ -44,6 +44,7 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
     override fun sair() { foco?.let { som.abandonAudioFocusRequest(it) }; foco = null; if (Build.VERSION.SDK_INT >= 31) (modo as? AudioManager.OnModeChangedListener)?.let { som.removeOnModeChangedListener(it) }; modo = null; fone?.let { runCatching { app.unregisterReceiver(it) } }; fone = null }
     override fun microfone(): Escuta = microfoneDaVoz(app)
     override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca = VozDoAparelho(app, tela, comecou, acabou)
+    override fun saida(): SaidaDeSom = CaixaDeSom()
 
     /** Dois bipes de onda quadrada, baixinhos: subindo, é a vez dele; um só, foi enviado. */
     override fun sinal(s: Sinal) { runCatching { bipes.getOrPut(s) { bipe(if (s == Sinal.SUA_VEZ) listOf(988, 1319) else listOf(784)) }.run { stop(); reloadStaticData(); play() } } }
@@ -169,6 +170,23 @@ private class OuvidoDoAparelho(private val app: App, private val lingua: String,
             }
         }
     }
+}
+
+/** A caixa de som para o som que o notebook gera. */
+private class CaixaDeSom : SaidaDeSom {
+    @Volatile private var t: AudioTrack? = null; private var folga = 0; private var postos = 0
+    override fun abrir(hz: Int) {
+        calar(); val f = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(hz).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+        folga = maxOf(AudioTrack.getMinBufferSize(hz, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), hz * 2 / 4); postos = 0
+        t = AudioTrack.Builder().setAudioAttributes(VOZ).setAudioFormat(f).setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(folga).build().also { check(it.state == AudioTrack.STATE_INITIALIZED) { "o Android não abriu o som" }; it.play() }
+    }
+    override fun tocar(b: ByteArray, de: Int, n: Int) { var i = 0; while (i < n) { val x = t ?: return; val q = x.write(b, de + i, n - i); if (q < 0) { if (t == null) return; error("o Android parou o som ($q)") }; if (q == 0 && x.playState != AudioTrack.PLAYSTATE_PLAYING) return; i += q; postos += q / 2 } }
+    /** O AudioTrack só começa com a fila cheia: o silêncio empurra uma frase curta. Acabou quando a última amostra dela já saiu. */
+    override fun esvaziar() {
+        val alvo = postos; tocar(ByteArray(folga), 0, folga); val fim = SystemClock.elapsedRealtime() + 1500
+        while (SystemClock.elapsedRealtime() < fim) { val x = t ?: return; if (runCatching { x.playbackHeadPosition }.getOrDefault(alvo) >= alvo) return; SystemClock.sleep(10) }
+    }
+    override fun calar() { val x = t ?: return; t = null; runCatching { x.pause(); x.flush() }; runCatching { x.release() } }
 }
 
 /** A voz do próprio aparelho, a mesma da leitura em voz alta. */

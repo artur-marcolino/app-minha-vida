@@ -61,6 +61,11 @@ private val SUGESTOES = listOf("Resumo do dia" to "Resumo do meu dia", "O que ve
                     T(semMarcadores(x.texto).ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
                     if (x.saindo) T("tirando", estilo = Vt, cor = Cor.lilas) else BotaoIcone(Icone.x, "Tirar da fila", { cs.tirarDaFila(c, x) })
                 }
+                LaunchedEffect(c.foiPara) { c.foiPara?.let { c.foiPara = null; aoCriar(it) } }
+                c.saindo?.takeIf { it.aparece }?.let { x -> Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    T(if (x.parada) "[NÃO ENVIADA]" else "[GUARDADA]", estilo = Vt, cor = Cor.ambar); T(x.texto.trim().ifEmpty { "Anexos" }, Modifier.weight(1f), Vt, linhas = 1)
+                    if (x.parada || x.semRede) { BotaoIcone(Icone.sync, "Tentar de novo", { cs.mandarDeNovo(c) }); BotaoIcone(Icone.x, "Tirar a mensagem", { cs.desistirDoEnvio(c) }) } else T("enviando", estilo = Vt, cor = Cor.lilas)
+                } }
                 c.recado?.let { r ->
                     LaunchedEffect(r) { if (!r.erro) { delay(3500); if (c.recado === r) c.recado = null } }
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {

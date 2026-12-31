@@ -1,5 +1,7 @@
 package app.minhavida.novo.pc
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalContext
@@ -43,10 +45,23 @@ class ChatNoPcTest : ProvaDoNovoPc() {
         clica("Mandar já"); ate("foi como orientação") { sv.convs["c3"]!!.orientacoes.toList() == listOf("e também isto") }; ate("saiu da fila") { !ha("Depois:") }
         tecla(Key.Escape); ate("parar") { ha("Parando") || sv.pedidos.any { it.endsWith("/parar") } }
     } }
+    /** A caixa única, com a rede que pisca: a falha volta antes do quadro seguinte, e quem tenta de novo tem de continuar tentando. Sem isso a fala ficava presa em "sai quando a rede voltar" até ele reabrir a conversa. */
+    @Test fun `caixa unica, rede que pisca nao prende a fala`() { app.mv.prefs.edit().putBoolean("porta.ligada", true).putBoolean("porta.existe", true).commit(); cena(); val chegaram = java.util.concurrent.CopyOnWriteArrayList<String>()
+        sv.quadro = { m, p, b -> if (p != "/api/hermes/porta") null else 200 to if (m == "GET") objeto("ligada" to true, "duvidas" to emptyList<String>()) else { chegaram += b!!.txt("texto"); objeto("fala" to b.txt("id"), "estado" to "levada", "texto" to b.txt("texto"), "em" to System.currentTimeMillis(), "conversa" to objeto("id" to "c3", "titulo" to "Casa", "nova" to false), "run_id" to "", "opcoes" to emptyList<String>()) } }
+        janela { _ -> ate("a caixa abriu") { ha("Fale com a Rami") && cs.porta.ligada && cs.una }; anda(); sv.fora = true; caixas()[0].performTextInput("a rede piscou"); tecla(Key.Enter); ate("guardou") { ha("sai quando a rede voltar") }
+            repeat(400) { mainClock.advanceTimeBy(1, ignoreFrameDuration = true); Thread.sleep(6) } /* de 1 em 1 ms: a falha chega entre dois quadros */; assertNotEquals(Situacao.SEM_REDE, app.mv.sincronia.situacao.value, "a prova é da rede que volta antes de a sincronia notar"); sv.fora = false
+            ate("a fala saiu", 25) { "a rede piscou" in chegaram }; anda(1500); assertEquals(1, chegaram.size); assertFalse(ha("sai quando a rede voltar")) } }
     @Test fun `sem rede guarda, avisa e manda uma vez so quando volta`() { cena(); janela { m -> abre(m, "c3"); sv.fora = true
         caixas()[0].performTextInput("sem rede agora"); tecla(Key.Enter); ate("guardada") { ha("sai quando a rede voltar") }; ate("linha da caixa") { ha("Sem conexão") }; assertEquals(listOf(""), escrito())
         sv.fora = false; ate("chegou", 30) { sv.convs["c3"]!!.recebidas.isNotEmpty() }; anda(3000); assertEquals(listOf("sem rede agora"), sv.convs["c3"]!!.recebidas.toList()); ate("sem marca") { !ha("sai quando a rede voltar") }
     } }
+    /** O servidor respondeu que não deu: ela fica na conversa, com o motivo, e ele escolhe. */
+    @Test fun `nao enviada, tentar de novo manda uma vez e tirar devolve o texto`() { cena(); var recusa = true
+        sv.quadro = { m, p, _ -> if (recusa && m == "POST" && p.endsWith("/enviar")) 503 to objeto("error" to objeto("code" to "hermes_offline", "message" to "O Hermes está fora do ar.")) else null }
+        janela { m -> abre(m, "c3"); caixas()[0].performTextInput("compra pilha"); tecla(Key.Enter); ate("não enviada") { ha("não enviada") && ha("O Hermes está fora do ar.") && ha("compra pilha") }; assertEquals(listOf(""), escrito()); foto("nao-enviada")
+            caixas()[0].performTextInput("outra"); tecla(Key.Enter); anda(); assertEquals(listOf("outra"), escrito(), "a seguinte espera na caixa"); caixas()[0].performTextReplacement("")
+            recusa = false; clica("Tentar de novo"); ate("chegou") { sv.convs["c3"]!!.recebidas.toList() == listOf("compra pilha") }; ate("sem marca") { !ha("não enviada") }; anda(1500); assertEquals(1, sv.convs["c3"]!!.recebidas.size); sv.termina("c3", "Anotado."); ate("pronta") { ha("Anotado.") }
+            recusa = true; caixas()[0].performTextInput("melhor não"); tecla(Key.Enter); ate("parou") { ha("não enviada") }; clica("Tirar"); ate("voltou para a caixa") { escrito() == listOf("melhor não") }; ate("saiu da conversa") { !ha("não enviada") }; recusa = false; anda(2500); assertEquals(1, sv.convs["c3"]!!.recebidas.size, "a tirada não vai") } }
     /** Com a caixa vazia, o Ctrl Z é do aviso na tela; antes ele trazia de volta o texto que já tinha ido. Com texto nela, continua sendo dela. */
     @Test fun `Ctrl Z com a caixa vazia desfaz o aviso, e com texto e do texto`() { cena(); janela { m -> abre(m, "c3"); var desfez = 0
         caixas()[0].performTextInput("já foi"); tecla(Key.Enter); ate("chegou") { sv.convs["c3"]!!.recebidas.toList() == listOf("já foi") }; anda(); assertEquals(0, comFoco())
@@ -83,6 +98,8 @@ class ChatNoPcTest : ProvaDoNovoPc() {
     @Test fun `a entrada e uma coluna estreita no meio da janela`() { runDesktopComposeUiTest(1920, 1080) { naoPintar(); val a = Aparencia(app, app.mv.prefs)
         setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { androidx.compose.foundation.layout.Box { TelaEntrar { } } } } }; waitForIdle(); val b = onNode(hasText("Entrar com o Google") and hasClickAction()).getBoundsInRoot()
         assertEquals(420f, (b.right - b.left).value, 1f); assertEquals(960f, (b.left + b.right).value / 2, 1f) } }
+    @Test fun `a conta que nao abriu e explicada na entrada, com o botao de entrar`() { for ((l, h) in listOf(1100 to 760, 1920 to 1080, 3440 to 1440)) for (e in listOf(false, true)) runDesktopComposeUiTest(l, h) { naoPintar(); app.mv.prefs.edit().putString("novo.tema", if (e) "ESCURO" else "CLARO").commit(); val a = Aparencia(app, app.mv.prefs); app.mv.recadoLogin.value = CONTA_FECHADA
+        setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv) { ComAparencia(a) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(Cor.bg)) { TelaEntrar { } } } } }; anda(); onNode(hasText(CONTA_FECHADA)).assertIsDisplayed(); onNode(hasText("Entrar com o Google") and hasClickAction()).assertIsDisplayed().assertIsEnabled(); foto("conta-fechada-$l${if (e) "-escuro" else ""}"); app.mv.recadoLogin.value = null } }
     @Test fun `mouse parado no meio da tela nao escolhe a linha da busca`() { cena(); janela { m -> ate("lista") { cs.lista?.isNotEmpty() == true }; val meio = androidx.compose.ui.geometry.Offset(960f, 640f); onRoot().performMouseInput { moveTo(meio) }; anda(200); tecla(Key.K, ctrl = true); anda(300)
         onRoot().performMouseInput { moveTo(meio) } /* o sistema repete a posição quando algo aparece debaixo do mouse */; anda(200); assertEquals(0, m.paleta!!.em); onAllNodes(hasSetTextAction() and hasContentDescription("Buscar")).onLast().performTextInput("agentes"); onRoot().performMouseInput { moveTo(meio) }; anda(200); tecla(Key.Enter); ate("abriu o que ele escreveu") { m.uso.tela.id == "chat/agentes" }
         tecla(Key.K, ctrl = true); anda(300); onRoot().performMouseInput { moveTo(meio + androidx.compose.ui.geometry.Offset(4f, 0f)) }; anda(200); assertTrue(m.paleta!!.em > 0, "mexer de verdade escolhe") } }

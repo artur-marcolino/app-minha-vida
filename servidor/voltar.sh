@@ -13,6 +13,12 @@ if [ ! -f "$destino/servidor/oficina/minha-vida-oficina.timer" ] && [ -f "$HOME/
   python3 "$CASA/atual/servidor/rami/minha_vida.py" oficina desligar >/dev/null 2>&1 && echo "oficina: desligada, sem agente preparando" || echo "ATENÇÃO: não consegui desligar a oficina; veja se há um agente \"Oficina: ...\" trabalhando e pare-o"
   systemctl --user disable -q --now minha-vida-oficina.timer || true; systemctl --user stop minha-vida-oficina.service 2>/dev/null || true; echo "oficina: a rodada da noite foi desligada"
 fi
+if [ ! -f "$destino/servidor/voz/motor.py" ] && [ -f "$HOME/.config/systemd/user/minha-vida-voz.socket" ]; then
+  systemctl --user disable -q --now minha-vida-voz.socket || true; systemctl --user stop minha-vida-voz.service 2>/dev/null || true; echo "voz: desligada (o app fala com a voz do aparelho)"
+fi
+if [ ! -f "$destino/servidor/carteiro/carteiro.mjs" ] && [ -f "$HOME/.config/systemd/user/minha-vida-carteiro.socket" ]; then
+  systemctl --user disable -q --now minha-vida-carteiro.socket || true; systemctl --user stop minha-vida-carteiro.service 2>/dev/null || true; echo "carteiro: desligado"
+fi
 [ ! -f "$destino/plugin-permissao.py" ] || cmp -s "$destino/plugin-permissao.py" "$plugin" || { cp "$destino/plugin-permissao.py" "$plugin.novo" && mv "$plugin.novo" "$plugin" && echo "plugin de permissão: voltou ao que era"; }
 # a compressão na pausa mora no Hermes, não aqui: voltar o servidor não a desliga. Quem desliga é o ajuste dela
 motor="$HOME/.hermes/plugins/fala-guardada"; dela="$destino/servidor/fala-guardada"; n="$CASA/motor.novo"; velho="$CASA/motor.velho"
