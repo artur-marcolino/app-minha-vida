@@ -39,13 +39,8 @@ def porta_do_leitor(nome, abrir=False):
         if len(c) == 3 and c[0] == SERIE and c[2] == 'localabstract:' + nome: return int(c[1].removeprefix('tcp:'))
     return int(adb('forward', 'tcp:0', 'localabstract:' + nome)) if abrir else None
 def _pedir(linha):
-    ler_ = linha.startswith('ler ') # ler de novo não muda nada; digitar ou tocar de novo, sim: numa máquina ocupada a frase entrava dez vezes na caixa
-    with socket.create_connection(('127.0.0.1', PORTA), timeout=20 if ler_ else 120) as s:
-        s.sendall((linha + '\n').encode())
-        try: b = b''.join(iter(lambda: s.recv(65536), b''))
-        except TimeoutError:
-            if ler_: raise
-            sys.exit(f'o emulador levou mais de 2 min em «{linha[:40]}»: máquina ocupada demais, nada se conclui')
+    with socket.create_connection(('127.0.0.1', PORTA), timeout=20) as s:
+        s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
     if not b: raise ConnectionError('o leitor não respondeu') # o adb aceita a conexão mesmo sem ninguém do outro lado
     return b.decode(errors='replace')
 def leitor_diz(linha):
@@ -109,6 +104,14 @@ def iniciar():
         if 'Complete' in r and adb('shell', 'pidof', PACOTE, ok=False).strip(): return r.strip().splitlines()[-2]
         adb('shell', 'am', 'force-stop', PACOTE); time.sleep(2)
     sys.exit('o Android não abriu o app: ' + r[-200:])
+def quedas_nossas(l):
+    """Tira do registro a queda que o Android diz ser de OUTRO programa ("Process: com.google.android.gms"). Sem essa linha, ou com o nome do app nela, fica: na dúvida, é nossa."""
+    pid = lambda x: (re.match(r'E/AndroidRuntime\s*\(\s*(\d+)', x) or [None, ''])[1]; dono = {}
+    for x in l:
+        m = re.search(r': Process: ([\w.]+)', x)
+        if pid(x) and m: dono.setdefault(pid(x), set()).add(m[1])
+    alheio = {p for p, d in dono.items() if not any(n.startswith('app.minhavida') for n in d)}
+    return [x for x in l if pid(x) not in alheio]
 def main(a):
     o = a[0] if a else ''
     if o == 'abrir':
@@ -157,7 +160,7 @@ def main(a):
     elif o == 'erros':
         s = adb('logcat', '-d', '-v', 'brief', '*:E'); pid = adb('shell', 'pidof', PACOTE, ok=False).strip() or 'nenhum'
         # só o que é do app: quedas e o que ele mesmo registrou como erro
-        l = [x for x in s.splitlines() if re.match(r'E/(AndroidRuntime|Armazem|Avisos|Conversas?|CoilImage\w*)\s*\(', x)]; l = [x for x in l if 'AndroidRuntime' in x or f'({pid:>5})' in x] + [x for x in s.splitlines() if f'ANR in {PACOTE}' in x] # e travamento
+        l = [x for x in s.splitlines() if re.match(r'E/(AndroidRuntime|Armazem|Avisos|Conversas?|CoilImage\w*)\s*\(', x)]; l = quedas_nossas(l); l = [x for x in l if 'AndroidRuntime' in x or f'({pid:>5})' in x] + [x for x in s.splitlines() if f'ANR in {PACOTE}' in x] # e travamento
         print('\n'.join(l[:60]) or 'sem erros'); sys.exit(1 if l else 0)
     elif o == 'rede': adb('shell', 'svc', 'wifi', 'enable' if a[1] == 'on' else 'disable'); adb('shell', 'svc', 'data', 'enable' if a[1] == 'on' else 'disable'); time.sleep(2)
     else: sys.exit(__doc__)
