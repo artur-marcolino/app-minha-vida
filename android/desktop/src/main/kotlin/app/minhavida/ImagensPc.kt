@@ -27,4 +27,4 @@ object SoltaAInteira : Decoder.Factory {
     private val doCoil = SkiaImageDecoder.Factory()
     override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder { val d = doCoil.create(result, options, imageLoader); return Decoder { try { d.decode() } finally { Graphics.purgeResourceCache() } } }
 }
-fun ligarImagens() = SingletonImageLoader.setSafe { ImageLoader.Builder(it).components { add(DosBens) }.build() }
+fun ligarImagens() = SingletonImageLoader.setSafe { ImageLoader.Builder(it).components { add(DosBens); add(SoltaAInteira) }.build() }
