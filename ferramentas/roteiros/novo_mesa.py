@@ -38,6 +38,7 @@ def na_mesa():
         elif not achar('Menu'): reabre()
     return False
 def reabre(): adb('shell', 'am', 'force-stop', PAC); emu.iniciar(); espera('Menu', 12); time.sleep(1.2)
+def no_pe(): return com('espera você. ') or com('esperam você. ')
 PASSOS = """**Passos grandes gastam menos da metade dos passos pequenos.** Comparei os três jeitos na mesma tarefa.
 
 | Jeito | Gasto por tarefa | Quando serve | O que se perde |
@@ -98,14 +99,14 @@ def escolher():
     emu.tocar(e, True); espera('1 escolhida', 5); voltar(); ok(ate(lambda: not achar('1 escolhida'), 4), 'voltar solta sem sair da Mesa')
 @bloco
 def esperando():
-    na_mesa(); n = quantas(); toca('Ver'); ok(espera('Espera você', 6), 'Ver abre o que espera por ele'); time.sleep(.5); foto('cel-pedidos'); toca('Responder'); ok(ve('Respondendo em', 6), 'Responder já diz para onde vai'); ate(teclado, 6); time.sleep(.5); foto('cel-respondendo'); escreve('a defesa mais forte'); toca('Enviar')
-    ok(ate(lambda: quantas() == n + 1, 15), 'vai uma mensagem só'); sossego(); u = http('GET', f'/api/hermes/conversas/{JOGO}/mensagens'); ok('a defesa mais forte' in json.dumps(u, ensure_ascii=False), 'na conversa certa'); ok(ate(lambda: not any(p['conversa'] == JOGO for p in nova()['pede']), 10), 'e ela não espera mais'); ok(ate(lambda: not achar('Ver'), 8), 'e o pé fica livre'); na_mesa(); ok(ate(lambda: [e['t'] for e in tela() if e['campo']] in ([''], ['Fale com a Rami']), 5), 'e a caixa fica vazia'); reabre(); ok([e['t'] for e in tela() if e['campo']] in ([''], ['Fale com a Rami']), 'também depois de fechar e abrir'); foto('cel-respondida')
+    na_mesa(); n = quantas(); ok(no_pe(), 'o pé diz o que espera'); emu.tocar(no_pe()); ok(espera('Espera você', 6), 'Ver abre o que espera por ele'); time.sleep(.5); foto('cel-pedidos'); toca('Responder'); ok(ve('Respondendo em', 6), 'Responder já diz para onde vai'); ate(teclado, 6); time.sleep(.5); foto('cel-respondendo'); escreve('a defesa mais forte'); teste('resposta?texto=' + urllib.parse.quote('Anotado: a defesa mais forte.')); toca('Enviar')
+    ok(ate(lambda: quantas() == n + 1, 15), 'vai uma mensagem só'); sossego(); teste('resposta'); u = http('GET', f'/api/hermes/conversas/{JOGO}/mensagens'); ok('a defesa mais forte' in json.dumps(u, ensure_ascii=False).lower(), 'na conversa certa'); ok(ate(lambda: not any(p['conversa'] == JOGO for p in nova()['pede']), 10), 'e ela não espera mais'); ok(ate(lambda: not no_pe(), 8), 'e o pé fica livre'); na_mesa(); ok(ate(lambda: [e['t'] for e in tela() if e['campo']] in ([''], ['Fale com a Rami']), 5), 'e a caixa fica vazia'); reabre(); ok([e['t'] for e in tela() if e['campo']] in ([''], ['Fale com a Rami']), 'também depois de fechar e abrir'); foto('cel-respondida')
 @bloco
 def destaque():
     a = next(x for x in nova()['pecas'] if x['conteudo'].get('arquivos')); arq = a['conteudo']['arquivos'][0]['arquivo']; na_mesa(); fala(CASA, 'e a prancha?', f'A prancha ficou pronta.\n\n[[destaque: {arq} | frente: Mesa celular | nome: Prancha do celular | diz: Antes e depois: a resposta no centro. | quer: Aprova, ou o que muda?]]')
     ok(ate(lambda: len(mesa()['destaques']) == 1, 15), 'o servidor guarda o destaque'); ok(ve('Aprovar', 8) or ve('Prancha do celular', 8), 'e ele chega à tela, na Mesa ou no pé'); foto('cel-destaque-chegou')
     if not achar('Aprovar'):
-        na_mesa(); toca('Ver'); toca('Ver grande')
+        na_mesa(); ok(ate(no_pe, 8), 'o pé diz que há algo'); emu.tocar(no_pe()); toca('Ver grande')
     ok(ve('Aprovar', 8), 'grande, com o que ele precisa dizer'); ok(not com('[[destaque'), 'sem a marca à vista'); ate(lambda: False, 1.5); foto('cel-destaque'); toca('Ver a figura inteira: Prancha do celular'); ok(espera('Imagem aberta', 8), 'tocar na figura abre com zoom'); voltar()
     toca('Recolher Prancha do celular'); ok(espera('Ver grande: Prancha do celular, Mesa celular', 6) or com('Ver grande'), 'o X recolhe em miniatura'); time.sleep(.5); foto('cel-recolhido'); toca_com('Ver grande'); ok(ve('Aprovar', 6), 'tocar mostra grande de novo'); n = quantas(); toca('Aprovar')
     ok(ate(lambda: mesa()['destaques'][0]['estado'] == 'aprovado', 8), 'Aprovar fica no servidor'); ok(ate(lambda: quantas() == n + 1, 15), 'e a Rami recebe uma mensagem'); sossego(); ok('Aprovado: Prancha do celular' in str(teste('hermes')[-1]), 'que diz o que foi aprovado'); time.sleep(1); foto('cel-aprovado')

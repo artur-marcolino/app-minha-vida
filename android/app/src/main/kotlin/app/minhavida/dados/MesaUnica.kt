@@ -37,10 +37,11 @@ class MesaUnica internal constructor(private val cs: Conversas) {
     private var marca = ""; private var telaLida = ""
     /** O que ele mudou e ainda não subiu: por peça, os campos do PATCH. */
     private val porSubir = LinkedHashMap<String, JsonObject>().apply { prefs.getString("mesa.subir", null)?.let { t -> runCatching { lerJson(t).obj() }.getOrNull()?.forEach { (k, v) -> v.obj()?.let { put(k, it) } } } }
-    private var lugaresPorSubir: Pair<String, List<LugarNaMesa>>? = null; private var sobe: Job? = null
+    /** Lembrada no disco: feita sem rede e com o app fechado logo depois, sobe quando ele voltar. */
+    private var lugaresPorSubir: Pair<String, List<LugarNaMesa>>? = prefs.getString("mesa.lugares.falta", null)?.let { t -> lugaresDaqui(t)?.let { t to it } }; private var sobe: Job? = null
 
     private fun marcar(l: Boolean, e: Boolean = true) { if (ligada != l || existe != e) { ligada = l; existe = e; prefs.edit { putBoolean("mesa.ligada", l); putBoolean("mesa.existe", e) } } }
-    internal fun esquecer() { pecas = emptyMap(); falas = emptyList(); lida = false; marca = ""; porSubir.clear(); porMarcar.clear(); frentes = emptyMap(); pede = emptyList(); destaques = emptyList(); lugaresPorSubir = null; prefs.edit { remove("mesa.subir"); remove("mesa.marcas"); for (t in listOf("celular", "pc", "largo", "leitura")) { remove("mesa.copia.$t"); remove("mesa.lugares.$t") } } }
+    internal fun esquecer() { pecas = emptyMap(); falas = emptyList(); lida = false; marca = ""; porSubir.clear(); porMarcar.clear(); frentes = emptyMap(); pede = emptyList(); destaques = emptyList(); lugaresPorSubir = null; prefs.edit { remove("mesa.subir"); remove("mesa.marcas"); remove("mesa.lugares.falta"); for (t in listOf("celular", "pc", "largo", "leitura")) { remove("mesa.copia.$t"); remove("mesa.lugares.$t") } } }
 
     /** A arrumação guardada aqui. Nula = nunca houve: vale a do servidor. */
     fun lugaresDaqui(tela: String): List<LugarNaMesa>? = prefs.getString("mesa.lugares.$tela", null)?.let { runCatching { lerJson(it).lista()?.mapNotNull { x -> x.obj()?.let(::lugarDe) } }.getOrNull() }
@@ -91,12 +92,12 @@ class MesaUnica internal constructor(private val cs: Conversas) {
     fun editar(id: String, e: JsonObject?) { val p = pecas[id] ?: return; if (p.edicao != e) mexe(p.copy(edicao = e), JsonObject(mapOf("edicao" to (e ?: JsonNull)))) }
     private fun mexe(p: PecaDaMesa, m: JsonObject) { pecas = pecas + (p.id to p); porSubir[p.id] = JsonObject(porSubir[p.id].orEmpty() + m); anota(); subir(500) }
     private fun anota() = prefs.edit { if (porSubir.isEmpty()) remove("mesa.subir") else putString("mesa.subir", JsonObject(porSubir).toString()) }
-    fun arrumar(tela: String, l: List<LugarNaMesa>) { prefs.edit { putString("mesa.lugares.$tela", json(l.map { it.json() }).toString()) }; lugaresPorSubir = tela to l; subir(900) }
+    fun arrumar(tela: String, l: List<LugarNaMesa>) { prefs.edit { putString("mesa.lugares.$tela", json(l.map { it.json() }).toString()); putString("mesa.lugares.falta", tela) }; lugaresPorSubir = tela to l; subir(900) }
     private fun subir(ms: Long) { sobe?.cancel(); sobe = cs.mv.escopo.launch { delay(ms)
         try {
             for ((id, m) in porSubir.toList()) { try { val r = http.api("PATCH", "/api/hermes/mesa/pecas/$id", m); pecas[id]?.let { pecas = pecas + (id to it.copy(versao = maxOf(it.versao, r.longo("versao").toInt()))) } } catch (e: ErroServidor) { if (e.status >= 500) throw e } /* a peça não existe mais: não há o que guardar */; if (porSubir[id] === m) porSubir.remove(id); anota() }
             subirMarcas()
-            lugaresPorSubir?.let { x -> try { http.api("PUT", "/api/hermes/mesa/telas/${x.first}", objeto("lugares" to x.second.map { it.json() })) } catch (e: ErroServidor) { if (e.status >= 500) throw e }; if (lugaresPorSubir === x) lugaresPorSubir = null }
+            lugaresPorSubir?.let { x -> try { http.api("PUT", "/api/hermes/mesa/telas/${x.first}", objeto("lugares" to x.second.map { it.json() })) } catch (e: ErroServidor) { if (e.status >= 500) throw e }; if (lugaresPorSubir === x) { lugaresPorSubir = null; prefs.edit { remove("mesa.lugares.falta") } } }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { semRede = true } } }
     /** A versão de antes da peça e a de agora trocam de lugar. */
     suspend fun voltarVersao(id: String): Boolean = try { http.api("PATCH", "/api/hermes/mesa/pecas/$id", objeto("voltar" to true)); jaMudou(); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
