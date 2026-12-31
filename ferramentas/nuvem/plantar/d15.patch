@@ -1,0 +1,11 @@
+--- avisos/Avisos.kt
++++ avisos/Avisos.kt
+@@ -124,7 +124,7 @@ object Avisos {
+         val p = runCatching { lerJson(corpo).obj() }.getOrNull()?.let { PedidoNoAviso.de(it) } ?: return
+         if (Pedidos.respondido(p.id)) return
+         val t = SystemClock.elapsedRealtime()
+-        if (sim && !liberado(app)) return pedido(app, p, corpo, "Desbloqueie o celular e toque em Aprovar de novo.", quieto = true)
++        if (!liberado(app)) return pedido(app, p, corpo, "Desbloqueie o celular e toque em Aprovar de novo.", quieto = true)
+         pedido(app, p, corpo, "Enviando sua resposta.", botoes = false, quieto = true)
+         val (como, texto) = Pedidos.responder(app.mv, p, sim, prazo = PRAZO - (SystemClock.elapsedRealtime() - t))
+         when (como) {
