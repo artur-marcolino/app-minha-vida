@@ -40,13 +40,13 @@ private val COMUNS = ("que de eu não nao você voce para pra com uma um os as s
     "quero queria preciso pode posso fala falar me te nem então porque porquê sobre até sem entre lá aqui aí ali melhor assim volta muda deixa faz fazer fiz diz disse conta manda olha escuta espera chega cria marca abre mostra repete explica pesquisa procura cancela apaga lembra " +
     "tarefa agenda conversa assunto rami peraí calma errado certo mesmo sabe acho dá dar bem mal ao à às ou e o a é").split(' ').toSet()
 private val SOZINHAS = "não nao errado mentira volta rami peraí calma repete cancela como quê".split(' ').toSet()
-private val ACENTO = Regex("[áéíóúâêôãõç]")
+private val TEM_ACENTO = Regex("[áéíóúâêôãõç]")
 /** Há palavra dele aqui, e não tosse nem invenção? soPortugues = quem ouviu só conhece português (o reconhecedor do celular): qualquer palavra serve. */
 fun ehFala(p: List<String>, soPortugues: Boolean): Boolean = when {
     p.isEmpty() || ehAceno(p) -> false
     p.size == 1 -> p[0] in SOZINHAS || soPortugues && p[0].length > 2
     p.distinct().size == 1 -> false // "no, no, no"
-    else -> soPortugues || p.count { it.length > 1 && it in COMUNS || ACENTO.containsMatchIn(it) } * 4 >= p.size
+    else -> soPortugues || p.count { it.length > 1 && it in COMUNS || TEM_ACENTO.containsMatchIn(it) } * 4 >= p.size
 }
 private fun semAcento(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 /** O microfone pegou a voz dela? O eco repete as palavras NA ORDEM. Vale quando mais da metade do que se ouviu está em sequências de 3 ou mais que ela disse seguidas; repetir palavras soltas dela não é eco. (A ideia é do OpenUltron, Apache 2.0, reescrita.) */
@@ -69,7 +69,7 @@ fun julgar(texto: String, ordem: Boolean, emDia: Boolean, mudo: Long, dela: Stri
     if (p.size <= 3 && ordem || ehOrdemDeParar(texto) && (calado || p.size > 1)) return if (p.size <= 3 && ordem || !ehEco(texto, dela)) Juizo.PARE else Juizo.NADA
     val acabou = mudo >= 450 && emDia || mudo >= 2500
     if (p.isEmpty() || !pensando && ehEco(texto, dela) || ehAceno(p)) return if (acabou) Juizo.NADA else Juizo.ESPERA
-    if (ehFala(p, soPortugues || pensando && p.any { ACENTO.containsMatchIn(it) || it in COMUNS }) && (p.size > 1 || calado)) return Juizo.FALA
+    if (ehFala(p, soPortugues || pensando && p.any { TEM_ACENTO.containsMatchIn(it) || it in COMUNS }) && (p.size > 1 || calado)) return Juizo.FALA
     return if (acabou) Juizo.NADA else Juizo.ESPERA
 }
 
