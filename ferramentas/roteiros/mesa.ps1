@@ -1,6 +1,5 @@
 # A Mesa e a caixa única no programa do Windows, com o mouse de verdade: abre nela, leva uma peça a outro lugar, Ctrl Z devolve, fala da peça apontada e o interruptor a desliga. Cada passo é conferido no servidor de demonstração.
 Write-Host '== a Mesa'
-function Faladas { $l = Invoke-RestMethod "$BASE/teste/hermes" -Method Post; $l.Count } # sem o @( ): em volta da chamada, ele conta a lista inteira como uma coisa só
 function Mesa($q = '') { Invoke-RestMethod "$BASE/teste/mesa$q" -Method Post }
 function Sossego { [void](Espera { (Invoke-RestMethod "$BASE/teste/sossego" -Method Post).livre } 30) }
 function DaMesa($titulo) { (Mesa).pecas | Where-Object { $_.titulo -eq $titulo } | Select-Object -First 1 }
@@ -15,7 +14,7 @@ Fechar; Abrir; Start-Sleep 4; Fechar; Abrir # na primeira abertura ele fica sabe
 Confere 'o programa abre na Mesa e arruma as peças' ([bool](Espera { Lugar 'Gastos do mês' } 25)); Start-Sleep 2; Foto 'mesa-abre'
 $era = Lugar 'Gastos do mês' | ConvertTo-Json -Compress; $c = Canto 'Gastos do mês'; Levar ($c[0] + 90) ($c[1] + 26) 380 190; $foi = Lugar 'Gastos do mês' | ConvertTo-Json -Compress
 Confere 'levar a peça com o mouse muda o lugar guardado' ($foi -ne $era) "$era"; Foto 'mesa-moveu'; Tecla '^z'; Start-Sleep 2; $volta_ = Lugar 'Gastos do mês'; $e = $era | ConvertFrom-Json; Confere 'Ctrl Z devolve' ($volta_.c -eq $e.c -and $volta_.r -eq $e.r) "$($volta_ | ConvertTo-Json -Compress)"
-$falasAntes = (Faladas); $c = Canto 'Gastos do mês'; Clicar ($c[0] + 90) ($c[1] + 26); Tecla 'refaz isso, os gastos'; Foto 'mesa-apontada'; Tecla '{ENTER}'
+$falasAntes = @(Invoke-RestMethod "$BASE/teste/hermes" -Method Post).Count; $c = Canto 'Gastos do mês'; Clicar ($c[0] + 90) ($c[1] + 26); Tecla 'refaz isso, os gastos'; Foto 'mesa-apontada'; Tecla '{ENTER}'
 Confere 'falar da peça apontada traz a versão nova dela, no mesmo lugar' ([bool](Espera { ((DaMesa 'Gastos do mês').conteudo | ConvertFrom-Json).v -eq 2 } 30)); Start-Sleep 2; Foto 'mesa-refeita'
-Confere 'com uma mensagem só' ((Faladas) -eq $falasAntes + 1)
+Confere 'com uma mensagem só' (@(Invoke-RestMethod "$BASE/teste/hermes" -Method Post).Count -eq $falasAntes + 1)
 [void](Mesa '?v=0'); [void](Invoke-RestMethod "$BASE/teste/porta?v=0" -Method Post); Fechar; Abrir; Start-Sleep 4; Fechar; Abrir; Foto 'mesa-desligada'; SemErros 'na Mesa'
