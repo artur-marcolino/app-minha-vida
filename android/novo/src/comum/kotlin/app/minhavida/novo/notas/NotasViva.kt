@@ -50,7 +50,7 @@ internal const val SEM_GRUPO = "-"
     }, ArmazemArquivos(File(ctx.filesDir, "notas-fila")))
     /** Sobe a cada foto nova e quando a rede volta. */
     var chegaram by mutableIntStateOf(0); private set
-    suspend fun mandarImagens(): Boolean { if (!mv.logadoAgora) return imagens.esperando.isEmpty(); val r = try { withContext(Dispatchers.IO) { imagens.enviar() } } catch (_: SemSessao) { return imagens.esperando.isEmpty() }; if (r.isNotEmpty()) mv.avisar(if (r.size == 1) "O servidor não aceitou uma foto. Ela ficou só neste aparelho." else "O servidor não aceitou ${r.size} fotos. Elas ficaram só neste aparelho."); chegaram++; return imagens.esperando.isEmpty() }
+    suspend fun mandarImagens(): Boolean { if (!mv.logadoAgora) return true; val r = try { withContext(Dispatchers.IO) { imagens.enviar() } } catch (_: SemSessao) { return true }; if (r.isNotEmpty()) mv.avisar(if (r.size == 1) "O servidor não aceitou uma foto. Ela ficou só neste aparelho." else "O servidor não aceitou ${r.size} fotos. Elas ficaram só neste aparelho."); chegaram++; return imagens.esperando.isEmpty() }
     /** Guarda a foto e devolve a linha dela para o texto. Nulo: não é uma imagem que se leia. */
     suspend fun guardarFoto(b: ByteArray): String? { val i = withContext(Dispatchers.IO) { prepararImagem(b, rascunho)?.let { (x, m) -> novaImagem(m.width, m.height).also { imagens.guardar(it, x) } } } ?: return null; mv.escopo.launch { if (!mandarImagens()) fotosSobemDepois(ctx) }; return i.linha() }
     suspend fun lerUri(u: Uri): ByteArray? = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } }.getOrNull() }
