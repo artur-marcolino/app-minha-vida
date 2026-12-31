@@ -48,13 +48,13 @@ so('o que a nuvem não roda fica aqui: gestos e voz', t => {
 so('sem roteiro do celular também vai: nada roda no notebook', t => { const r = mudanca(t, { placar: 'passou 60 s  servidor' }, ['']); assert.match(r.chamadas, /rodar \S+ servidor app celular$/m); assert.deepEqual(r.aqui, []); });
 test('nuvem.py separa o que vai do que fica, e divide roteiro longo em duas máquinas', () => {
   const r = spawnSync('python3', ['-Ic', `import sys, json; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import nuvem as n
-v, f = n.separar(['sistema', 'avisos', 'sistema:enviar_com_o_app_fechado', 'sistema:restaurar', 'trancado@11'])
+v, f = n.separar(['novo_notas', 'avisos', 'novo_notas:imagem', 'sistema:restaurar', 'trancado@11'])
 print(json.dumps([v, f, [m['nome'] for _, m in n.maquinas(['avisos', 'trancado@11', 'sistema:restaurar'])], sorted(sum((m['roteiros'][0].split(':')[1].split(',') for _, m in n.maquinas(['avisos'])), [])) == sorted(n.pedacos('avisos'))]))
 for ruim in ('novo_pecas', 'nao_existe', 'avisos:a;b'):
     try: n.maquinas([ruim]); print('ACEITOU', ruim)
     except n.Nao: pass`, join(RAIZ, 'ferramentas/nuvem')], { encoding: 'utf8' });
   assert.equal(r.stderr, ''); assert.doesNotMatch(r.stdout, /ACEITOU/); const [vai, fica, nomes, todos] = JSON.parse(r.stdout);
-  assert.match(vai[0], /^sistema:/); assert.doesNotMatch(vai[0], /enviar_com_o_app_fechado/); assert.deepEqual(vai.slice(1), ['avisos', 'sistema:restaurar', 'trancado@11']); assert.deepEqual(fica, ['sistema:enviar_com_o_app_fechado', 'sistema:enviar_com_o_app_fechado']);
+  assert.match(vai[0], /^novo_notas:/); assert.doesNotMatch(vai[0], /imagem/); assert.deepEqual(vai.slice(1), ['avisos', 'sistema:restaurar', 'trancado@11']); assert.deepEqual(fica, ['novo_notas:imagem', 'novo_notas:imagem']);
   assert.deepEqual(nomes, ['avisos-1', 'avisos-2', 'trancado-11', 'sistema']); assert.ok(todos, 'as duas metades somam o roteiro inteiro');
 });
 
@@ -77,4 +77,11 @@ test('provas do app: nuvem primeiro, mesmo com o notebook livre; ela não rodou,
 });
 test('queda contada nas provas do celular é a do nosso app: a de outro programa não reprova, e a sem dono escrito reprova', () => {
   const r = spawnSync('python3', ['-I', join(RAIZ, 'tools/test/emu_quedas_test.py')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); assert.match(r.stderr, /Ran 5 tests/);
+});
+test('palavra que o corretor do teclado trocou volta a ser a digitada, e o dia 1 não é o dia 11', () => {
+  const r = spawnSync('python3', ['-I', join(RAIZ, 'tools/test/emu_teclado_test.py')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); assert.match(r.stderr, /Ran 7 tests/);
+});
+test('o desligar atrasado do emulador não fica com a trava dele', () => {
+  const r = spawnSync('bash', ['-c', `d=$(mktemp -d); FILAS=$d; AQUI=$d; sleep() { :; }; mkdir $d/bin; printf '#!/bin/sh\\nexec /bin/sleep 3\\n' >$d/bin/sleep; chmod +x $d/bin/sleep; PATH=$d/bin:$PATH; unset GITHUB_ACTIONS; eval "$(grep '^depois()' "$1")"
+    exec 8>$d/trava; flock 8; depois; exec 8>&-; /bin/sleep .5; flock -n $d/trava true; r=$?; /bin/sleep 3; rm -rf $d; exit $r`, '_', join(RAIZ, 'ferramentas/bancada.sh')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
 });

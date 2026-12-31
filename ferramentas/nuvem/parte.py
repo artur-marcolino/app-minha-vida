@@ -3,7 +3,7 @@
 Nada aqui fala com o notebook nem conhece dado do dono: servidor, Hermes e Google são de mentira, os da bancada."""
 import glob, json, os, re, shutil, subprocess, sys, time
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); os.chdir(RAIZ)
-P = json.load(open(f'{AQUI}/pedido.json')); APK = f'{RAIZ}/apk/novo-debug.apk'
+P = json.load(open(f'{AQUI}/pedido.json')); TIPO = 'prova' if P.get('encolhido') else 'debug'; APK = f'{RAIZ}/apk/{TIPO}/novo-{TIPO}.apk' # prova: encolhido, como o que se publica
 CASA = {k: v for k, v in os.environ.items() if k != 'CI'} # com CI, o Gradle daqui desliga o relógio parado e as fotos (é assim no Windows). Nesta máquina vale o mesmo que no notebook
 def roda(cmd, log, **amb):
     """Mostra e guarda. Devolve a saída do comando."""
@@ -29,6 +29,7 @@ elif o == 'defeitos': # o código com defeito nunca vai ao repositório: nasce a
         if len(servem) != 1: sys.exit(f'{d}: {fim} serve em {len(servem)} lugares')
         print('plantando', d, flush=True); subprocess.run(['git', 'apply'], input=servem[0], text=True, check=True)
 elif o == 'gradle': sys.exit(gradle(sys.argv[2:]))
+elif o == 'montar': sys.exit(gradle([':novo:assembleDebug', *([':novo:assembleProva'] if P.get('encolhido') else [])])) # o de sempre vai junto: a prova de voz, no notebook, usa ele
 elif o == 'app':
     def guardar(d): # os relatórios e as fotos que saíram diferentes. Devolve (módulo, classe) do que falhou
         ruins = set()
@@ -54,7 +55,7 @@ elif o == 'esperar-app':
     else: sys.exit('o app de teste não chegou em 20 min')
     subprocess.run(['gh', 'run', 'download', os.environ['GITHUB_RUN_ID'], '-R', os.environ['GITHUB_REPOSITORY'], '-n', 'apk', '-D', 'apk'], check=True); print(f'esperei o app {time.time() - t:.0f} s')
 elif o == 'celular':
-    os.makedirs('saida/fotos', exist_ok=True); r = roda(['ferramentas/bancada.sh', 'roteiros', *parte('celular', sys.argv[2])['roteiros']], 'saida/saida.txt', MV_APK=APK, MV_FOTOS=f'{RAIZ}/saida/fotos')
+    os.makedirs('saida/fotos', exist_ok=True); open('saida/roteiro.txt', 'w').write(parte('celular', sys.argv[2])['roteiros'][0]); r = roda(['ferramentas/bancada.sh', 'roteiros', *parte('celular', sys.argv[2])['roteiros']], 'saida/saida.txt', MV_APK=APK, MV_FOTOS=f'{RAIZ}/saida/fotos')
     for f in ('servidor.log', 'emulador.log'): os.path.exists(p := os.path.expanduser(f'~/Android/filas/{f}')) and shutil.copy(p, 'saida/' + f)
     sys.exit(r)
 else: sys.exit(__doc__)
