@@ -38,6 +38,8 @@ import kotlinx.coroutines.*
     if (q == null) { if (olhou) NaoExisteMais("Este arquivo") else Demorando { Esqueleto(4, Modifier.padding(start = 24.dp, end = 24.dp, top = topoDaTela() + 82.dp)) }; return }
     fun fazer(f: suspend () -> Unit) { if (ocupado) return; ocupado = true; e.launch { try { f() } catch (x: CancellationException) { throw x } catch (_: android.content.ActivityNotFoundException) { c.aviso("Nenhum app deste aparelho abre este arquivo.") } catch (x: Exception) { c.aviso(if (x is SemRede || x is ErroServidor) x.message!! else "Não consegui abrir o arquivo.") } finally { ocupado = false } } }
     val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(q.tipo.ifEmpty { "application/octet-stream" })) { u -> if (u != null) fazer { cs.anexador.salvar(q, u); c.aviso("Arquivo salvo") } }
+    fun guardar() { try { salvar.launch(q.nome) } catch (_: android.content.ActivityNotFoundException) { c.aviso("Este aparelho não tem onde salvar.") } }
+    if (q.pagina && !lado) { TelaPagina(t, cs, q, ::fazer, ::guardar); return }
     val topo = if (lado) 4.dp else topoDaTela() + 62.dp; val meio = if (lado) 28.dp else 24.dp
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) { when {
@@ -49,7 +51,7 @@ import kotlinx.coroutines.*
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = rodape()), Arrangement.spacedBy(8.dp)) {
             if (lado) Botao("Abrir fora", { fazer { ctx.startActivity(cs.anexador.abrirFora(q)) } }, Modifier.weight(1f), icone = Icone.arrowUpRight, ligado = !ocupado, altura = 48.dp)
             else Botao("Compartilhar", { fazer { ctx.startActivity(cs.anexador.compartilhar(q)) } }, Modifier.weight(1f), icone = Icone.shareNetwork, ligado = !ocupado, altura = 56.dp)
-            Botao("Salvar", { try { salvar.launch(q.nome) } catch (_: android.content.ActivityNotFoundException) { c.aviso("Este aparelho não tem onde salvar.") } }, Modifier.weight(1f), icone = Icone.downloadSimple, ligado = !ocupado, altura = 56.dp)
+            Botao("Salvar", ::guardar, Modifier.weight(1f), icone = Icone.downloadSimple, ligado = !ocupado, altura = 56.dp)
         }
     }
 }
@@ -69,9 +71,9 @@ import kotlinx.coroutines.*
 private sealed interface Lido { class Marcado(val e: Escrito) : Lido; class Tabela(val l: List<List<String>>, val larg: List<Dp>, val numero: List<Boolean>) : Lido; class Linhas(val l: List<String>) : Lido; class Erro(val m: String) : Lido }
 private val NUMERO = Regex("^[-+]?\\s*(?:R\\$)?\\s*[\\d.,]+\\s*%?$")
 /** Texto, markdown e tabela, em linhas soltas: um arquivo comprido abre e rola como um curto. */
-@Composable private fun TextoDoArquivo(cs: Conversas, q: ArquivoConversa, topo: Dp, meio: Dp) {
+@Composable internal fun TextoDoArquivo(cs: Conversas, q: ArquivoConversa, topo: Dp, meio: Dp) {
     var vez by remember { mutableIntStateOf(0) }; val nome = q.nome.lowercase()
-    val v by produceState<Lido?>(null, q.id, vez) { value = null; value = try { val f = cs.anexador.baixar(q); withContext(Dispatchers.IO) { val s = f.inputStream().use { String(it.readNBytes(400_000)) }
+    val v by produceState<Lido?>(null, q.id, vez) { value = null; value = try { val f = cs.anexador.baixar(q); withContext(Dispatchers.IO) { val s = f.inputStream().use { String(it.readNBytes(if (q.pagina) 8_000_000 else 400_000)) }.let { x -> if (q.pagina) codigoParaLer(x) else x }
         when {
             q.tipo == "text/markdown" || nome.endsWith(".md") -> Lido.Marcado(Escritos.de(s))
             q.tipo == "text/csv" || q.tipo == "text/tab-separated-values" || nome.endsWith(".csv") || nome.endsWith(".tsv") -> { val l = lerTabela(s, nome.endsWith(".tsv") || q.tipo.contains("tab"), 2001); val n = l.maxOfOrNull { it.size } ?: 0; val amostra = l.take(200)
