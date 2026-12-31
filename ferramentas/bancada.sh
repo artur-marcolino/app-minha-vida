@@ -83,6 +83,9 @@ rapido() { # os argumentos extras vão para o Gradle
   MV_ONDE=$ONDE anotar "${MODO:-rapido}" "${FALHOU:-rapido}" "$t1" "$t2" "$(echo "$t1 - $t0" | bc)" $r
   echo "rapido: $([ $r = 0 ] && echo passou || echo "FALHOU em $FALHOU"), $(printf %.0f "$(echo "$t2 - $t1" | bc)") s$([ "$ONDE" = notebook ] || echo " ($ONDE)")"; return $r
 }
+montar() { # só o app de teste, para o roteiro que sobrou aqui: as provas a nuvem já fez
+  local r saida; gradlear :novo:assembleDebug; [ $r = 0 ] || printf '%s\n' "$saida" | mostrar; return $r
+}
 RESUMO=(); RUIM=0; NOTA=''
 veredito() { case "$RUIM $(printf '%s\n' "${RESUMO[@]}")" in 0*) echo passou ;; *FALHOU*) echo FALHOU ;; *) echo CONFERIR ;; esac; }
 # Um roteiro do emulador. Falhou? Primeiro roda de novo só o pedaço que falhou: a mesma conferência falhou outra vez, é defeito (do app ou da prova) e já se sabe, sem repetir o resto.
@@ -209,8 +212,9 @@ prova)
 mudanca)
   cd "$AQUI" || exit 1; T0=$(agora); export MV_FOTOS="${MV_FOTOS:-$FILAS/fotos/mudanca}"; mkdir -p "$MV_FOTOS"; base=$(git rev-parse --verify "${2:-$(git merge-base HEAD nativo 2>/dev/null || echo HEAD)}^{commit}") || exit 1
   git add -N android src servidor ferramentas; l=$(python3 -I ferramentas/roteiros/escolher.py "$base") || exit 1
-  MODO=mudanca; FALTA_RAPIDO=1; FALTA_SERVIDOR=1 # com roteiro do celular, a mudança inteira vai para a nuvem, cada parte numa máquina. Sem ele, o rapido sozinho é mais curto no PC ou aqui
-  if [ -n "$l" ]; then echo '== nuvem'; FALTA_RAPIDO=''; FALTA_SERVIDOR=''; mudanca_na_nuvem || { FALTA_RAPIDO=1; FALTA_SERVIDOR=1; }; [ -z "$l" ] || FALTA_RAPIDO=1; fi # sobrou roteiro para cá: o rapido monta o app que ele testa
+  MODO=mudanca; FALTA_RAPIDO=1; FALTA_SERVIDOR=1; FALTA_MONTAR='' # com roteiro do celular, a mudança inteira vai para a nuvem, cada parte numa máquina. Sem ele, o rapido sozinho é mais curto no PC ou aqui
+  if [ -n "$l" ]; then echo '== nuvem'; FALTA_RAPIDO=''; FALTA_SERVIDOR=''; mudanca_na_nuvem || { FALTA_RAPIDO=1; FALTA_SERVIDOR=1; }; [ -z "$l" ] || [ -n "$FALTA_RAPIDO" ] || FALTA_MONTAR=1; fi
+  if [ -n "$FALTA_MONTAR" ]; then echo '== app de teste'; montar || { RESUMO+=('FALHOU          app de teste: não compilou aqui'); RUIM=1; l=''; }; fi
   if [ -z "$FALTA_RAPIDO" ]; then :; else echo '== rapido'; t0=$(agora); if rapido; then RESUMO+=("passou  $(printf '%4.0f s' "$(echo "$(agora) - $t0" | bc)")  rapido"); else RESUMO+=("FALHOU          rapido: $FALHOU"); RUIM=1; l=''; fi; fi
   [ -z "$FALTA_SERVIDOR" ] || [ -z "$(git diff --name-only "$base" -- src servidor public tools migrations package.json)" ] || estacao servidor servidor
   if [ -n "$l" ]; then unset MV_APK; soltar_memoria; [ "$(ps -o etimes= -C qemu-system-x86_64-headless,qemu-system-x86 | sort -rn | head -1 | tr -d ' ')" -gt 3600 ] 2>/dev/null && emulador_novo; fi # ligado há mais de uma hora, já ocupa o dobro da memória e perde toques

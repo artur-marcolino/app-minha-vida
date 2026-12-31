@@ -3,7 +3,7 @@
   nuvem.py rodar <pasta> [servidor] [app] [celular <roteiro[@11][:pedaços]>...]   manda ESTA pasta (com o que ainda não tem commit), espera e traz em <pasta>: saídas, fotos das falhas e placar.txt
         saída 0: passou   1: falhou, com o nome do que falhou   75: não rodou nada (trava, rede, GitHub fora): rode no notebook. 75 nunca é falha do app
         passou.txt: os roteiros pedidos que passaram inteiros
-        falta.txt: as partes cuja máquina não chegou a testar ("servidor", "app" ou o roteiro). O notebook roda só essas
+        falta.txt: as partes que não rodaram lá, porque a máquina não chegou a testar ou porque são do notebook ("servidor", "app" ou o roteiro). O notebook roda só essas
   nuvem.py ocupado                     sai com 0 se a vez do programa pesado, no notebook, está com outro agente
   nuvem.py ver [n]                     as últimas rodadas e o tempo de cada parte
   nuvem.py pode                        sai com 0 se vale tentar agora: ligada, e o GitHub não estava atrasado há pouco
@@ -34,6 +34,7 @@ def anotar(**d):
     with open(REGISTRO, 'a') as f: f.write(json.dumps(dict(em=time.strftime('%Y-%m-%dT%H:%M:%S%z'), pasta=RAIZ, **d), ensure_ascii=False) + '\n')
 
 SO_AQUI = {'novo_pecas', 'novo_voz'} # gestos de décimos de segundo saem tortos numa máquina que varia (medido: 7 falhas falsas em 3 rodadas); a voz tem emulador próprio
+PEDACO_AQUI = {'sistema': {'enviar_com_o_app_fechado'}} # idem, só um pedaço: em 30/12/2026 falhou em 4 de 12 rodadas lá e em nenhuma aqui, sem causa fechada (o estudo está em ~/Documentos/plantao/testes-na-nuvem). O resto do roteiro vai
 LONGOS = {'novo_chat', 'avisos', 'novo_quadro', 'novo_notas', 'novo_agenda', 'novo_financas', 'novo_inteiro'} # mais de uns 3 min lá: divididos em duas máquinas, para nenhuma segurar o resultado
 def pedacos(base):
     """Os nomes que MV_SO aceita, na ordem do arquivo."""
@@ -49,8 +50,18 @@ def maquinas(roteiros):
         partes = [ps[:meio], ps[meio:]] if base in LONGOS and len(ps) > 3 else [p.split(',') if p else []]
         for k, x in enumerate(partes): l.append((r, dict(nome=n.replace('@', '-') + (f'-{k + 1}' if len(partes) > 1 else ''), android=a or '17', roteiros=[n + (':' + ','.join(x) if x else '')])))
     return l
+def separar(roteiros):
+    """(o que vai, os pedaços que ficam no notebook)"""
+    vai, fica = [], []
+    for r in roteiros:
+        n, _, p = r.partition(':'); aqui = PEDACO_AQUI.get(n, set())
+        if not aqui: vai.append(r); continue
+        ps = p.split(',') if p else pedacos(n); fora = [x for x in ps if x in aqui]; dentro = [x for x in ps if x not in aqui]
+        if dentro: vai.append(n + ':' + ','.join(dentro) if fora else r)
+        if fora: fica.append(n + ':' + ','.join(fora))
+    return vai, fica
 def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_celular=(), nota='', de_novo=False):
-    pode(); t0 = time.time(); divisao = maquinas(roteiros); shutil.rmtree(pasta, ignore_errors=True); os.makedirs(pasta)
+    pode(); t0 = time.time(); roteiros, fica = separar(roteiros); divisao = maquinas(roteiros); shutil.rmtree(pasta, ignore_errors=True); os.makedirs(pasta)
     pedido = dict(servidor=servidor, app=[] if not app else [{**x, 'tarefas': [y for t in x['tarefas'] for y in (t, '--rerun')]} for x in APP] if de_novo else APP, celular=[m for _, m in divisao], defeitos=list(defeitos), defeitos_celular=list(defeitos_celular), em=round(t0))
     with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as f: json.dump(pedido, f, ensure_ascii=False)
     remendos = tempfile.mkdtemp()
@@ -89,7 +100,7 @@ def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_c
         partes=[[j['name'], round(T(j['started_at']) - T(run['created_at'])), round(T(j['completed_at']) - T(j['started_at'])), j['conclusion']] for j in js if j.get('completed_at') and j['conclusion'] != 'skipped'])
     anotar(**d); open(f'{pasta}/placar.txt', 'w').write('\n'.join(placar) + '\n'); json.dump(d, open(f'{pasta}/rodada.json', 'w'), ensure_ascii=False); diz('\n'.join(placar)); diz(f"nuvem: {d['resultado']}, {d['total'] / 60:.1f} min (envio {d['envio'] / 60:.1f}, máquinas {d['nuvem'] / 60:.1f}). {run['html_url']}")
     foi = {j['name'] for j in js if j['conclusion'] == 'success'}; open(f'{pasta}/passou.txt', 'w').write(''.join(r + '\n' for r in roteiros if all(f"celular {m['nome']}" in foi for x, m in divisao if x == r))) # o roteiro pedido, com todas as metades dele
-    open(f'{pasta}/falta.txt', 'w').write(''.join(x + '\n' for x in dict.fromkeys(falta)))
+    open(f'{pasta}/falta.txt', 'w').write(''.join(x + '\n' for x in dict.fromkeys([*falta, *fica])))
     if not ruim and not any(p.startswith('passou') and 'app de teste' not in p for p in placar): raise Nao('nenhuma máquina chegou a testar')
     return 1 if ruim else 0
 

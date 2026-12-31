@@ -1,0 +1,11 @@
+--- dados/Sessao.kt
++++ dados/Sessao.kt
+@@ -20,7 +20,7 @@ class Sessao(ctx: Context) {
+ 
+     var token: String?
+         get() = cache
+-        set(v) { cache = v; prefs.edit { if (v == null) remove("t") else putString("t", cifrar(v)) } }
++        set(v) { cache = v; prefs.edit { if (v == null) remove("t") else putString("token", cifrar(v)) } }
+ 
+     private fun chave(): SecretKey {
+         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

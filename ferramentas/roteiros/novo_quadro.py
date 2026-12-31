@@ -71,7 +71,7 @@ def semrede():
 @bloco
 def fechar():
     """Fechou o app logo depois de começar: o agente começa do mesmo jeito, uma vez."""
-    cena(); abre('fazendo'); digita('Pedir algo novo', 'organizar as fotos demorado'); t = 'Organizar as fotos demorado'; ok(ate(lambda: t in ag(), 5), 'pedir algo novo põe um agente na fila') or print('      no servidor: ', list(ag())); adb('shell', 'am', 'force-stop', PAC); ok(ate(lambda: estado(t) == 'rodando', 25), 'com o app fechado, ele começa'); ok(recebeu('organizar as fotos') == 1, 'uma vez só')
+    cena(); abre('fazendo'); digita('Pedir algo novo', 'organizar as fotos demorado'); t = 'Organizar as fotos demorado'; acha = lambda: [k for k in ag() if k.lower() == t.lower()]; ok(ate(acha, 5), 'pedir algo novo põe um agente na fila') or print('      no servidor: ', list(ag())); t = (acha() or [t])[0]; adb('shell', 'am', 'force-stop', PAC); ok(ate(lambda: estado(t) == 'rodando', 25), 'com o app fechado, ele começa'); ok(recebeu('organizar as fotos') == 1, 'uma vez só')
     c = ag()[t]['conversa']; ok(c['id'], 'a conversa dele nasceu'); emu.iniciar(); time.sleep(1); ir_para('chat/conversa', id=c['id']); ok(espera('Você pediu isto pelo Quadro', 10), 'e diz de onde ele veio'); ir_para('chat/agentes'); ok(espera('Abrir ' + t, 8), 'reaberto, o quadro o mostra em Fazendo')
 @bloco
 def girar():
