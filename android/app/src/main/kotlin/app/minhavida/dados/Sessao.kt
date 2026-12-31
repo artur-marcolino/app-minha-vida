@@ -23,6 +23,7 @@ class Sessao(ctx: Context) {
         set(v) { cache = v; prefs.edit { if (v == null) remove("t") else putString("t", cifrar(v)) } }
 
     private fun chave(): SecretKey {
+        if (forca("chave")) { android.util.Log.e("WM-MVD", "FORCADO: a chave nao abre"); throw java.security.KeyStoreException("forcado") }
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(NOME, null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
