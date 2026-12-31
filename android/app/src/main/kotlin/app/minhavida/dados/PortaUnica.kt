@@ -33,9 +33,6 @@ class PortaUnica internal constructor(private val cs: Conversas) {
     /** Enquanto ele escreve ou dita: o carteiro olha antes, e o envio não espera por ele. Falhar aqui não é nada. */
     fun olhar(texto: String) { if (ligada) cs.mv.escopo.launch { try { http.api("POST", "/api/hermes/porta/olhar", objeto("texto" to texto), umaVez = true) } catch (e: CancellationException) { throw e } catch (_: Exception) {} } }
 
-    /** O mesmo, e espera o que ele achou, para a caixa dizer "Vai para" antes de mandar. Nulo: não achou, ou o servidor não sabe dizer. */
-    suspend fun paraOnde(texto: String): Assunto? = if (!ligada) null else try { http.api("POST", "/api/hermes/porta/olhar", objeto("texto" to texto, "esperar" to true), umaVez = true)["para"].obj()?.let { Assunto(it.id, it.txt("titulo")) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-
     /** Manda a fala. Nulo = a caixa está desligada (ou o servidor não a conhece): quem chamou segue do jeito de sempre. id: o nome da mensagem (Envio), o mesmo em toda repetição. */
     internal suspend fun entrar(id: String, texto: String, aberta: String, voz: Boolean, mesa: JsonObject? = null): FalaDaPorta? {
         val r = try { http.api("POST", "/api/hermes/porta", objeto("id" to id, "texto" to texto, "aberta" to aberta.ifEmpty { null }, "voz" to if (voz) true else null, "mesa" to mesa, "aparelho" to if (!NO_COMPUTADOR) "celular" else if (System.getProperty("os.name").orEmpty().startsWith("Windows")) "windows" else "linux"), envio = true) }
