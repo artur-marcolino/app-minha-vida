@@ -80,6 +80,6 @@ class DitadoTest {
             }
             start(); System.setProperty("mv.teste", "http://127.0.0.1:${address.port}") // antes de o app ler o endereço
         }
-        val cs = Conversas.de(App().apply { getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit() })
+        val cs = Conversas.de(App().apply { Sessao(this).token = "teste" })
     }
 }
