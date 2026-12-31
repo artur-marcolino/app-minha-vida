@@ -160,7 +160,7 @@ internal fun balaoDoPlano(c: Casca, cs: Conversas, cv: ConversaAberta, em: Rect?
 @Composable private fun modoGravadorPc(cs: Conversas) = ModoCaixa("gravando", 64.dp) { val g = cs.gravador
     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { CompositionLocalProvider(LocalTinta provides Cor.t2) { BotaoPc(Icone.trash, "Apagar", tecla = "Esc") { g.parar(true) } }; PontoVivo(); T(relogio(g.tempo), Modifier.width(46.dp).clearAndSetSemantics { }, Letra.texto.coluna(), linhas = 1); Ondas({ g.volume }, 56, true, "Gravando", Modifier.weight(1f)); Box(Modifier.dica("Concluir")) { Cheio(Icone.check, "Concluir", true) { g.parar() } } }
 }
-@Composable private fun modoDitadoPc(cs: Conversas, cv: ConversaAberta, d: Ditado, enviar: () -> Unit): ModoCaixa { var alto by remember(d) { mutableStateOf(26.dp) }
+@Composable internal fun modoDitadoPc(cs: Conversas, cv: ConversaAberta, d: Ditado, enviar: () -> Unit): ModoCaixa { var alto by remember(d) { mutableStateOf(26.dp) }
     return ModoCaixa("ditado", 22.dp + minOf(148.dp, maxOf(26.dp, alto)) + 60.dp) { val ouve = d.fase == Ditado.Fase.OUVINDO; val falhou = d.fase == Ditado.Fase.FALHOU
         Column(Modifier.fillMaxSize()) { Falado(cv.texto, if (ouve) 2 else 0, "Pode falar") { alto = it }
             Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
