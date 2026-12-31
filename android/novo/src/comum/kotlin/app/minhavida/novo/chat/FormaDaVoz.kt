@@ -17,9 +17,7 @@ import kotlin.math.*
 internal enum class EstadoDaForma(vararg val n: Float) {
     //        raio  oco  onda  sentido gira chato falha luz  cor
     OUVINDO(.66f, 0f, .55f, -1f, 0f, 0f, 0f, .8f, 0f), PENSANDO(.6f, .55f, .3f, 0f, 1f, 0f, 0f, .9f, .6f), FALANDO(.74f, 0f, .95f, 1f, 0f, 0f, 0f, 1f, 1f), PAUSADA(.7f, 0f, 0f, 0f, 0f, .95f, 0f, .5f, 0f),
-    SEM_REDE(.62f, .5f, .1f, 0f, 0f, 0f, 1f, .55f, 0f), ERRO(.62f, .5f, 0f, 0f, 0f, .35f, .7f, .5f, 0f), PEDE(.5f, .4f, .25f, 0f, .25f, 0f, 0f, .9f, 1f),
-    /** Parada na Mesa: à vista, sem se mexer. */
-    QUIETA(.64f, .2f, .2f, 0f, 0f, 0f, 0f, .95f, 0f);
+    SEM_REDE(.62f, .5f, .1f, 0f, 0f, 0f, 1f, .55f, 0f), ERRO(.62f, .5f, 0f, 0f, 0f, .35f, .7f, .5f, 0f), PEDE(.5f, .4f, .25f, 0f, .25f, 0f, 0f, .9f, 1f);
     val viva get() = n[3] != 0f || n[4] != 0f
 }
 @Stable internal class FormaDaVoz {
