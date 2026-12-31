@@ -6,7 +6,6 @@
 //   aprovar ..... pede aprovação e espera                                           falhar ...... a execução falha no meio
 //   subagentes .. dois subagentes que entregam depois da resposta                   trabalho .... a Rami passa um trabalho ao Hermes
 //   arquivo ..... manda imagem, .md e .csv                                          mudo ........ a Rami não responde
-//   gastos ...... uma tabela de valores ("novembro" muda os números, "refaz" devolve outra versão)
 //   crie uma tarefa: X ... cria no app                                              markdown .... títulos, lista, tabela e código
 // Por padrão imita a Rami única (RAMI_UNA=1), como na produção: "trabalho" vira um agente. MV_UNA=0 volta às duas vozes.
 // O que o pedido do agente diz escolhe o roteiro dele: aprovar (pede o OK), falhar, demorado (fica horas numa etapa, com lista de tarefas).
@@ -83,7 +82,7 @@ export async function ligar() {
   const conversaDe = run => (run.instrucoes.match(/ID desta conversa(?: no app)?: ([\w-]+)\./) || [])[1] || run.sessao;
 
   async function roteiro(run) {
-    const dito = run.input.split('[[app:estado]]')[0].trim(), t = semAcento(dito), quem = run.perfil, conv = conversaDe(run);
+    const t = semAcento(run.input), quem = run.perfil, conv = conversaDe(run);
     if (/está com uma nota aberta/.test(run.instrucoes)) { // src/notas.js: "põe X e Y", "tira Z", "resume", "mude o título para T"; "enrolar" devolve o que não é JSON
       const [, pedido] = run.input.match(/Pedido dele: ([^\n]*)/), l = run.input.split('Linhas da nota:\n')[1].split('\n').map(x => x.replace(/^\d+\| /, '')), k = semAcento(pedido);
       if (/falhar/.test(k)) throw new Falha('O modelo recusou (teste).');
@@ -129,7 +128,7 @@ export async function ligar() {
       return passo(run, { fala: 'Passei para o Hermes. Aviso quando ficar pronto.' });
     }
     if (/crie uma tarefa:/.test(t)) {
-      const title = dito.split(/tarefa:/i)[1].trim();
+      const title = run.input.split(/tarefa:/i)[1].trim();
       await passo(run, { usa: [{ nome: 'mcp__app__criar_tarefa', args: { titulo: title }, ms: 500, saida: () => doApp('/api/agente/dados/tasks', { titulo: title }) }] });
       return passo(run, { fala: `Anotei: **${title}**.` });
     }
@@ -154,7 +153,6 @@ export async function ligar() {
       return passo(run, { fala: `Aqui está o gráfico:\n\n${r.output.split('\n')[0]}\n\nE os textos:\n\n${r.output.split('\n').slice(1).join('\n')}` });
     }
     if (/lento/.test(t)) return passo(run, { fala: Array.from({ length: 60 }, (_, i) => `Linha ${i + 1} de 60 desta resposta comprida.`).join('\n\n'), ritmo: /bem lento/.test(t) ? 420 : 130, tamanho: 14 });
-    if (/gastos/.test(t)) return passo(run, { fala: /refaz/.test(t) ? 'Refiz com a luz de dezembro.\n\n**Gastos do mês:**\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ 820,00 |\n| Luz | R$ 180,00 |\n| Internet | R$ 99,90 |' : `O mercado pesa mais.\n\n**${/novembro/.test(t) ? 'Gastos de novembro' : 'Gastos do mês'}:**\n\n| Item | Valor |\n|---|---|\n| Mercado | R$ ${/novembro/.test(t) ? '760,00' : '820,00'} |\n| Luz | R$ 140,00 |\n| Internet | R$ 99,90 |` });
     if (/markdown/.test(t)) return passo(run, { fala: '## Plano\n\nTexto com **negrito**, _ênfase_, `código` e [um link](https://example.com).\n\n1. Primeiro\n2. Segundo\n   - dentro\n\n> Uma citação curta.\n\n| Dia | Aula |\n|---|---|\n| seg | Inferência |\n| qua | Amostragem |\n\n```python\nfor i in range(3):\n    print(i)\n```\n\nFim.' });
     if (/etapas|longo/.test(t)) {
       const passos = ['Ler o projeto', 'Rodar os testes', 'Resumir'], lista = i => passos.map((content, k) => ({ id: String(k), content, status: k < i ? 'completed' : k === i ? 'in_progress' : 'pending' })), todo = i => ({ nome: 'todo_list', args: { todos: lista(i) }, ms: 80, saida: { todos: lista(i) } });
@@ -163,7 +161,7 @@ export async function ligar() {
       await passo(run, { usa: [todo(3)] });
       return passo(run, { fala: 'Tudo certo: os **42 testes** passaram.' });
     }
-    return passo(run, { fala: rami ? `Oi! Recebi “${dito.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
+    return passo(run, { fala: rami ? `Oi! Recebi “${run.input.slice(0, 60)}”. Mais alguma coisa?` : `Recebido: “${run.input.slice(0, 60)}”. Fico à disposição.` });
   }
 
   async function rodar(run) {
