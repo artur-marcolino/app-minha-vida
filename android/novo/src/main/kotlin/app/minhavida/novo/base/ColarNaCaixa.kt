@@ -32,7 +32,7 @@ private fun ClipData.escrito() = (0 until itemCount).mapNotNull { getItemAt(it).
     val ouve = remember { object : ReceiveContentListener {
         private var ultimo: Any? = null // a licença da imagem do teclado morre com o objeto que a trouxe: segura até a próxima, para a cópia terminar
         override fun onReceive(transferableContent: androidx.compose.foundation.content.TransferableContent): androidx.compose.foundation.content.TransferableContent? {
-            val x = transferableContent; val d = x.clipEntry.clipData; val l = anexaveis(c, d); if (l.isEmpty()) return x
+            val x = transferableContent; val d = x.clipEntry.clipData; val l = anexaveis(c, d); println("XCOLA recebe itens=${d.itemCount} texto=${d.getItemAt(0).text} anexos=${l.size} o=${oQueColar(true, d.escrito())} fonte=${x.source}"); if (l.isEmpty()) return x
             ultimo = x; g.value(l); return if (oQueColar(true, d.escrito()) == Colagem.IMAGEM) null else x
         }
     } }

@@ -22,13 +22,8 @@ object Linux {
         fun XDeleteProperty(d: Pointer, j: NativeLong, prop: NativeLong): Int
         fun XGetWindowProperty(d: Pointer, j: NativeLong, prop: NativeLong, de: NativeLong, quanto: NativeLong, apaga: Int, tipo: NativeLong, tipoLido: NativeLongByReference, formato: IntByReference, itens: NativeLongByReference, falta: NativeLongByReference, dado: PointerByReference): Int
         fun XFree(p: Pointer): Int
-        fun XGetInputFocus(d: Pointer, j: NativeLongByReference, volta: IntByReference): Int
     }
     private const val LIMITE = 200_000_000; private const val AVISO_DE_COPIA = 31; private const val AVISO_DE_PROPRIEDADE = 28
-
-    /** A janela que recebe o teclado agora: a página devolve para ela ao fechar (o Java não percebe que o perdeu, e a caixa ficaria muda). 0: não deu para saber. */
-    fun focoAtual(): Long = runCatching { val x = Native.load("X11", Xlib::class.java); val d = x.XOpenDisplay(null) ?: return 0
-        try { val j = NativeLongByReference(); x.XGetInputFocus(d, j, IntByReference()); j.value.toLong() } finally { x.XCloseDisplay(d) } }.getOrDefault(0)
 
     /**
      * A imagem copiada, lida direto do X. O Java lê no máximo 4 MB de cada pedaço (XSelection.MAX_LENGTH) e joga fora o resto sem dizer;

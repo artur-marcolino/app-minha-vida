@@ -41,6 +41,7 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
  * Só a altura dela muda, em 220 ms, e só ela se mede de novo: os botões de baixo não saem do lugar e o resto da tela não se refaz.
  */
 @Composable internal fun CaixaDeEscrever(t: TelaViva, c: Caixa, modifier: Modifier = Modifier) {
+    println("XCOLA desenha ${System.identityHashCode(c.campo ?: t.escrito)}")
     val campo = c.campo ?: t.escrito; val vibra = vibrador(); val teclado = LocalSoftwareKeyboardController.current; val pc = t.casca.noPc
     val inter = remember { MutableInteractionSource() }; val foco by inter.collectIsFocusedAsState()
     val vazio by remember(campo) { derivedStateOf { campo.text.isBlank() } }; val aberta = !c.simples && c.modo == null && (foco || !vazio || c.pode)
