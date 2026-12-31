@@ -63,7 +63,6 @@ import kotlin.math.roundToInt
         BasicTextField(campo, Modifier.fillMaxWidth().focusRequester(t.foco).onFocusChanged { if (it.isFocused) mesa?.caixaComFoco = t }.semantics { contentDescription = c.texto }
             .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> if (e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) false else { envia(); true }; Key.Escape -> esc(); Key.V -> e.isCtrlPressed && !e.isAltPressed && t.colou()
                 Key.Z -> campo.text.isEmpty() && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && mesa?.desfaz() == true // vazia: é do aviso na tela, e não do texto que já foi
-                Key.Backspace -> campo.text.isEmpty() && c.apagaVazia?.invoke() == true
                 else -> false } },
             textStyle = Letra.texto.copy(color = Cor.tx), cursorBrush = SolidColor(Cor.ac), interactionSource = inter, enabled = c.modo == null, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             lineLimits = if (c.simples) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, if (aberta) 8 else 5),
@@ -93,7 +92,7 @@ import kotlin.math.roundToInt
                     Texto(Modifier.padding(start = 26.dp, end = 26.dp, top = 18.dp))
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) { CompositionLocalProvider(LocalTinta provides Cor.t2) { Esquerda(); Spacer(Modifier.weight(1f)); Direita() } }
                 } else Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.Bottom) {
-                    CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Esquerda(); c.comeco?.invoke() } }
+                    CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Esquerda() } }
                     Texto(Modifier.weight(1f).padding(start = if (c.mais == null && c.plano == null) 18.dp else 10.dp, end = 8.dp, top = 15.dp, bottom = 15.dp))
                     CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Direita() } }
                 }
