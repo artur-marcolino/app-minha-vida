@@ -1,5 +1,0 @@
-// O mesmo motor do Linux SEM as travas, do jeito que sairia sem pensar: para ver a página de ataque passar. Só para prova.
-import Gtk from 'gi://Gtk?version=3.0'; import WebKit from 'gi://WebKit2?version=4.1'; import GLib from 'gi://GLib';
-Gtk.init(null); const v = new WebKit.WebView(); const s = v.get_settings(); s.allow_file_access_from_file_urls = true; s.allow_universal_access_from_file_urls = true; s.javascript_can_open_windows_automatically = true; s.enable_webrtc = true; s.enable_media_stream = true;
-v.connect('script-dialog', (w, d) => { print('alerta'); return true; }); v.connect('notify::title', () => { print('titulo ' + v.get_title()); }); v.connect('decide-policy', (w, d, t) => { if (t !== WebKit.PolicyDecisionType.RESPONSE) print('navega ' + d.get_navigation_action().get_request().get_uri().slice(0, 80)); return false; });
-const j = new Gtk.Window(); j.add(v); j.set_default_size(900, 700); j.show_all(); v.load_uri(GLib.filename_to_uri(ARGV[0], null)); GLib.timeout_add(0, +(ARGV[1] ?? 25000), () => Gtk.main_quit()); Gtk.main();

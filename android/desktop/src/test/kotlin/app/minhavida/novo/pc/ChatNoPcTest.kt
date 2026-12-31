@@ -43,12 +43,6 @@ class ChatNoPcTest : ProvaDoNovoPc() {
         clica("Mandar já"); ate("foi como orientação") { sv.convs["c3"]!!.orientacoes.toList() == listOf("e também isto") }; ate("saiu da fila") { !ha("Depois:") }
         tecla(Key.Escape); ate("parar") { ha("Parando") || sv.pedidos.any { it.endsWith("/parar") } }
     } }
-    /** A caixa única, com a rede que pisca: a falha volta antes do quadro seguinte, e quem tenta de novo tem de continuar tentando. Sem isso a fala ficava presa em "sai quando a rede voltar" até ele reabrir a conversa. */
-    @Test fun `caixa unica, rede que pisca nao prende a fala`() { app.mv.prefs.edit().putBoolean("porta.ligada", true).putBoolean("porta.existe", true).commit(); cena(); val chegaram = java.util.concurrent.CopyOnWriteArrayList<String>()
-        sv.quadro = { m, p, b -> if (p != "/api/hermes/porta") null else 200 to if (m == "GET") objeto("ligada" to true, "duvidas" to emptyList<String>()) else { chegaram += b!!.txt("texto"); objeto("fala" to b.txt("id"), "estado" to "levada", "texto" to b.txt("texto"), "em" to System.currentTimeMillis(), "conversa" to objeto("id" to "c3", "titulo" to "Casa", "nova" to false), "run_id" to "", "opcoes" to emptyList<String>()) } }
-        janela { _ -> ate("a caixa abriu") { ha("Fale com a Rami") && cs.porta.ligada && cs.una }; anda(); sv.fora = true; caixas()[0].performTextInput("a rede piscou"); tecla(Key.Enter); ate("guardou") { ha("sai quando a rede voltar") }
-            repeat(400) { mainClock.advanceTimeBy(1, ignoreFrameDuration = true); Thread.sleep(6) } /* de 1 em 1 ms: a falha chega entre dois quadros */; assertNotEquals(Situacao.SEM_REDE, app.mv.sincronia.situacao.value, "a prova é da rede que volta antes de a sincronia notar"); sv.fora = false
-            ate("a fala saiu", 25) { "a rede piscou" in chegaram }; anda(1500); assertEquals(1, chegaram.size); assertFalse(ha("sai quando a rede voltar")) } }
     @Test fun `sem rede guarda, avisa e manda uma vez so quando volta`() { cena(); janela { m -> abre(m, "c3"); sv.fora = true
         caixas()[0].performTextInput("sem rede agora"); tecla(Key.Enter); ate("guardada") { ha("sai quando a rede voltar") }; ate("linha da caixa") { ha("Sem conexão") }; assertEquals(listOf(""), escrito())
         sv.fora = false; ate("chegou", 30) { sv.convs["c3"]!!.recebidas.isNotEmpty() }; anda(3000); assertEquals(listOf("sem rede agora"), sv.convs["c3"]!!.recebidas.toList()); ate("sem marca") { !ha("sai quando a rede voltar") }

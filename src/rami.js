@@ -86,17 +86,14 @@ export function linhaDoTrabalho(t, d, agora = Date.now(), aqui = true) {
   if (t.aprovar) partes.push('Parado esperando a aprovação do dono: ele abre "Ver pedido" no cartão do trabalho.');
   if (t.espera) partes.push(t.espera[0].toUpperCase() + t.espera.slice(1));
   if (!d) return partes.join('. ');
-  if (d.tarefas.length && !aqui) { // de outra conversa: em que pé está; o resto ela lê com "agente ver"
-    const valem = d.tarefas.filter(x => x.estado !== 'cancelled'), agora = valem.find(x => x.estado === 'in_progress');
-    partes.push(`Etapas: ${valem.filter(x => x.estado === 'completed').length} de ${valem.length}${agora ? `, agora: ${curta(agora.texto, 90)}` : ''}`);
-  } else if (d.tarefas.length) {
+  if (d.tarefas.length) {
     const de = e => d.tarefas.filter(x => x.estado === e).slice(0, 12).map(x => curta(x.texto, 90)).join(', ');
     const feitas = d.tarefas.filter(x => x.estado === 'completed').length;
     partes.push(`Etapas (${feitas} de ${d.tarefas.filter(x => x.estado !== 'cancelled').length}): `
       + [['feito', 'completed'], ['agora', 'in_progress'], ['falta', 'pending']].map(([r, e]) => de(e) && `${r}: ${de(e)}`).filter(Boolean).join('; '));
   }
-  if (d.acoes.length && aqui) partes.push(`Últimas ações: ${d.acoes.join(' | ')}`);
-  if (d.fala && aqui) partes.push(`O que o Hermes escreveu por último: "${d.fala}"`);
+  if (d.acoes.length) partes.push(`Últimas ações: ${d.acoes.join(' | ')}`);
+  if (d.fala) partes.push(`O que o Hermes escreveu por último: "${d.fala}"`);
   if (d.subagentes) partes.push('Esperando subagentes');
   partes.push(d.ultima ? `Último sinal de atividade há ${haQuanto(agora - d.ultima)}` : 'Ainda começando');
   return partes.join('. ');
@@ -184,8 +181,8 @@ const DA_OFICINA = "SELECT 1 FROM oficina_preparos p JOIN oficina_propostas o ON
 export const SEGURA = `EXISTS (${DA_OFICINA}t.conv_id AND NOT (p.fim IS NOT NULL AND COALESCE(t.fim <= p.fim, 0) AND EXISTS (SELECT 1 FROM oficina_entregas e WHERE e.proposta = p.proposta AND e.mostrada IS NOT NULL
   AND e.versao = (SELECT MAX(versao) FROM oficina_entregas WHERE proposta = p.proposta))))`;
 export async function trabalhosDaConversa(env, convId) {
-  const { results } = await env.DB.prepare('SELECT t.*, ' + SEGURA + ' AS segura, (SELECT estado FROM oficina_preparos WHERE agente = t.conv_id AND encerrado IS NOT NULL) AS desistiu, c.title AS conversa, c.modo, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_conv c ON c.id = t.pai LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai = ? ORDER BY t.estado IN (\'fila\', \'rodando\') DESC, t.criado DESC LIMIT 40').bind(convId).all();
-  return (results || []).reverse().sort((a, b) => a.criado - b.criado); // vivo não fica de fora por ser antigo
+  const { results } = await env.DB.prepare('SELECT t.*, ' + SEGURA + ' AS segura, (SELECT estado FROM oficina_preparos WHERE agente = t.conv_id AND encerrado IS NOT NULL) AS desistiu, c.title AS conversa, c.modo, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_conv c ON c.id = t.pai LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai = ? ORDER BY t.criado DESC LIMIT 40').bind(convId).all();
+  return (results || []).reverse();
 }
 
 /** Põe um trabalho na fila. A sessão no Hermes já existe (id = conv_id). */

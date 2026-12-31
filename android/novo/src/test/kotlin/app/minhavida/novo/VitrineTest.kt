@@ -8,8 +8,6 @@ import org.junit.Test
 
 /** Uma foto de cada peça comum. */
 class VitrineTest(escuro: Boolean) : FotoDoNovo(escuro) {
-    /** A Mesa ligada por outra prova do mesmo processo apareceria no menu daqui. */
-    @org.junit.Before fun outraVez() { app.minhavida.dados.Conversas::class.java.getDeclaredField("unica").apply { isAccessible = true }.set(null, null) }
     private fun peca(nome: String, inicio: String = "vitrine/pecas", letra: Float = 1f, quadros: Int = 60, antes: () -> Unit = {}) { CAIXA = CAIXA_DO_CHAT; foto(nome, inicio, areas = AREAS_DA_VITRINE, letra = letra, quadros = quadros, antes = antes) }
 
     @Test fun pecas() = peca("pecas")

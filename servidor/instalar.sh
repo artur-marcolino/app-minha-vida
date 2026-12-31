@@ -40,11 +40,6 @@ motor() { # a compressão que guarda a fala (docs/nativo/OPERACAO.md). Instalar 
   local n="$CASA/motor.novo" v="$CASA/motor.velho" # montado fora da pasta de plugins; a troca são dois "mv" seguidos, e o de antes volta se o segundo falhar
   rm -rf "$n" "$v" && cp -r servidor/fala-guardada "$n" && { [ ! -d "$p" ] || mv "$p" "$v"; } && { mv "$n" "$p" || { [ ! -d "$v" ] || mv "$v" "$p"; false; }; } && rm -rf "$v" && echo "motor da compressão: instalado (se o Hermes já tinha carregado um, o novo vale quando ele reiniciar)" || echo "ATENÇÃO: o motor da compressão não foi instalado"
 }
-carteiro() { # a caixa única: de qual assunto é cada fala (servidor/carteiro). Falhar aqui não derruba o app: sem ele, a caixa funciona como antes
-  [ -f servidor/carteiro/carteiro.mjs ] || return 0
-  cp servidor/carteiro/minha-vida-carteiro.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-carteiro.socket && systemctl --user stop minha-vida-carteiro.service && systemctl --user start minha-vida-carteiro.socket \
-    && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X POST --unix-socket "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-carteiro.sock" http://carteiro/acordar)" = 204 ] && echo "carteiro: no ar" || echo "ATENÇÃO: o carteiro não subiu (journalctl --user -u minha-vida-carteiro)"
-}
 oficina() { # a rodada da noite: o relógio chama a versão no ar. Quem liga e desliga a oficina é o botão dela, no banco. Falhar aqui não derruba o app
   [ -f servidor/oficina/minha-vida-oficina.timer ] || return 0
   cp servidor/oficina/minha-vida-oficina.{timer,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-oficina.timer && echo "oficina: agendada" || echo "ATENÇÃO: a rodada da oficina não foi agendada"
@@ -54,7 +49,7 @@ ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; carteiro; oficina; motor; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; oficina; motor; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"
