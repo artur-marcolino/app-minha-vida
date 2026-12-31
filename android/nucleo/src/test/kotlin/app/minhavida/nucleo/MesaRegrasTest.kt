@@ -65,11 +65,4 @@ class MesaRegrasTest {
     @Test fun `a fala dela e o comeco da resposta, sem tabela nem marcacao`() {
         assertEquals("Aqui está. Luz subiu.", falaCurta("Aqui está.\n\n**Gastos:**\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nLuz subiu.").replace(" Gastos:", "")); assertTrue(falaCurta("Uma frase de tamanho comum para testar o corte. ".repeat(20)).let { it.length <= 220 && it.endsWith(".") }); for (t in listOf("O mercado pesa mais. Gastos do mês | Item | Valor | |---|---| | Luz | R$ 1 |", "O mercado pesa mais. Gastos do mês: | Item | Valor | |---|---| | Mercado | R$ 820,00 | | Luz | R$ 140,00 |", "O mercado pesa mais. Gastos do mês: | Item | Valor | |---|---| | Mercado | R$ 8")) assertEquals("O mercado pesa mais.", falaCurta(t)); assertEquals("Refiz com a luz.", falaCurta("Refiz com a luz.\n\n**Gastos do mês:**\n\n| Item | Valor |\n|---|---|\n| Luz | R$ 1 |")); assertEquals(listOf("R$ 200,00", "R$ 1.500,00", "R$ 180,50", "US$ 10", "nada", "90%"), listOf("200", "1.500", "180,5", "US$ 10", "nada").map { noJeitoDe("R$ 140,00", it) } + noJeitoDe("80%", "90")); assertEquals("1.234.567,9", NumeroEscrito(0.0, "", "", 1).escreve(1234567.94)); assertEquals("Item um Item dois", falaCurta("- Item um\n- Item dois").replace(Regex("\\s+"), " "))
     }
-    @Test fun `resposta curta fica na letra grande, comprida ou com tabela vai para a leitura`() {
-        assertTrue(cabeNaFala("Anotei para quinta.", 110)); assertTrue(cabeNaFala("**Pronto.** Ficou para quinta.\n\n[[titulo: Café]]", 110)); assertFalse(cabeNaFala("Uma frase que passa do limite. ".repeat(6), 110))
-        assertFalse(cabeNaFala("| a | b |\n|---|---|\n| 1 | 2 |", 110)); assertFalse(cabeNaFala("Falta:\n- pão\n- leite", 110)); assertFalse(cabeNaFala("1. um\n2. dois", 110)); assertTrue(cabeNaFala("São 3 - 2 = 1.", 110)); assertTrue(cabeNaFala("", 110))
-    }
-    @Test fun `a resposta e o que vem depois do ultimo passo`() {
-        val e = BlocoConversa.Nota("passo"); fun t(x: String) = BlocoConversa.Texto(x)
-        assertEquals("fim 1\n\nfim 2", respostaDosBlocos(listOf(t("vou olhar"), e, t("fim 1"), t("fim 2")))); assertEquals("só isto", respostaDosBlocos(listOf(t("só isto"), e))); assertEquals("", respostaDosBlocos(listOf(e))); assertEquals("", respostaDosBlocos(emptyList())) }
 }

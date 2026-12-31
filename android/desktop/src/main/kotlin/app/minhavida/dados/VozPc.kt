@@ -16,7 +16,7 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
     /** Aqui ninguém toma o som: outro programa pode tocar junto. */
     override fun entrar(perdeu: (String) -> Unit): String? = null
     override fun sair() {}
-    override fun microfone(): Escuta = Microfone(app)
+    override fun microfone(semEco: Boolean): Escuta = Microfone(app)
     /** Os mesmos dois bipes do celular: subindo, é a vez dele; um só, foi enviado. */
     override fun sinal(s: Sinal) { app.mv.escopo.launch(Dispatchers.IO) { runCatching { bipe(if (s == Sinal.SUA_VEZ) listOf(988, 1319) else listOf(784)) } } }
     private fun bipe(notas: List<Int>) {
@@ -36,6 +36,7 @@ private class CaixaDeSom : SaidaDeSom {
     @Volatile private var l: SourceDataLine? = null
     override fun abrir(hz: Int) { calar(); val f = AudioFormat(hz.toFloat(), 16, 1, true, false); l = AudioSystem.getSourceDataLine(f).apply { open(f, hz * 2 / 4); start() } }
     override fun tocar(b: ByteArray, de: Int, n: Int) { var i = 0; while (i < n) { val q = (l ?: return).write(b, de + i, n - i); if (q <= 0) return; i += q } }
+    override fun volume(v: Float) { runCatching { (l?.getControl(javax.sound.sampled.FloatControl.Type.MASTER_GAIN) as? javax.sound.sampled.FloatControl)?.value = (20 * kotlin.math.log10(v.coerceIn(.01f, 1f))) } }
     override fun esvaziar() { l?.drain() }
     override fun calar() { val x = l ?: return; l = null; runCatching { x.stop(); x.flush(); x.close() } }
 }

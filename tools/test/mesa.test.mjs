@@ -157,30 +157,3 @@ test('o que ele editou ou fixou não some com o tempo; o que ninguém tocou sai 
   q.c.db.prepare('UPDATE mesa_pecas SET em = em - ?').run(40 * 864e5); q.c.db.prepare('UPDATE hermes_runs SET created = created - ?1, fim = fim - ?1').run(40 * 864e5); await q.mesa();
   assert.deepEqual(['Um', 'Dois', 'Tres'].map(n => !!de(n)), [true, true, false]);
 });
-
-const SEIS = '**Resumo das frentes.** Duas esperam você.\n\n| Frente | Como está | Falta |\n|---|---|---|\n' + ['Casa', 'Estudo', 'Viagem', 'Jogo', 'Aplicativo', 'Compras'].map(f => `| ${f} | Em andamento desde ontem | Um passo |`).join('\n') +
-  '\n\n' + ['Casa', 'Estudo', 'Viagem', 'Jogo', 'Aplicativo', 'Compras'].map((f, i) => `## ${i + 1}. ${f}\n\n${`Nesta frente, ${f} andou bem e o próximo passo já está escolhido. `.repeat(4).trim()}\n\n- Pronto: a primeira parte.\n- Falta: a segunda parte.`).join('\n\n') + '\n\nQuer que eu siga com as seis?';
-
-test('a resposta longa chega inteira à Mesa, com tabela, lista e quebras de linha, e não só um pedaço', async t => {
-  const q = await casa(t), conv = await q.conversa('Casa'); assert.ok(SEIS.length > 2000);
-  await q.fala(conv, 'resumo das frentes', SEIS + '\n\n[[titulo: Seis frentes]]'); const f = (await q.mesa()).falas.at(-1);
-  assert.equal(f.resposta, SEIS); assert.equal((await q.mesa('celular')).falas.at(-1).resposta, SEIS);
-  await q.fala(conv, 'e um segredo?', 'token=abcdefgh12345 pronto'); assert.doesNotMatch((await q.mesa()).falas.at(-1).resposta, /abcdefgh12345/, 'segredo continua mascarado');
-});
-
-test('as respostas de antes desta versão também: ela acha no histórico a que confere com o pedaço guardado, uma vez só', async t => {
-  const q = await casa(t), conv = await q.conversa('Casa'); await q.fala(conv, 'resumo', SEIS); await q.fala(conv, 'e a outra?', SEIS.replace('Duas esperam', 'Três esperam'));
-  q.c.db.exec('DELETE FROM mesa_respostas'); const l = (await q.mesa()).falas; assert.deepEqual(l.map(f => f.resposta), [SEIS, SEIS.replace('Duas esperam', 'Três esperam')]);
-  q.c.db.exec('DELETE FROM mesa_respostas'); q.c.h.linhas = {}; const f = (await q.mesa()).falas[0]; assert.match(f.resposta, / \.\.\. /, 'sem histórico, vale o pedaço'); assert.equal(q.c.db.prepare('SELECT COUNT(*) n FROM mesa_respostas WHERE texto IS NULL').get().n, 2, 'e ela não procura de novo a cada volta');
-});
-
-test('conversa apagada leva junto as respostas guardadas para a Mesa', async t => {
-  const q = await casa(t), conv = await q.conversa('Casa'); await q.fala(conv, 'resumo', SEIS); const n = () => q.c.db.prepare('SELECT COUNT(*) n FROM mesa_respostas').get().n; assert.equal(n(), 1);
-  await q.api('DELETE', '/conversas/' + conv); await q.mesa(); assert.equal(n(), 0);
-});
-
-test('a 0041 só acrescenta, e a volta deixa o banco como era', () => {
-  const db = new DatabaseSync(':memory:'), pasta = new URL('../../migrations/', import.meta.url), le = f => readFileSync(new URL(f, pasta), 'utf8'), foto = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x => x.name + x.sql).join('\n');
-  db.exec('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)'); for (const f of readdirSync(pasta).filter(f => f.endsWith('.sql') && f < '0041').sort()) db.exec(le(f));
-  const antes = foto(); db.exec(le('0041_mesa_respostas.sql')); assert.notEqual(foto(), antes); db.exec(le('volta/0041_mesa_respostas.sql')); assert.equal(foto(), antes);
-});

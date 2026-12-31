@@ -48,12 +48,12 @@ class Tela(val id: String, val alto: Alto = Alto.MENU, val larguraMin: Int = 440
 /** Botão redondo do alto, à direita. */
 class BotaoAlto(val icone: Ph, val nome: String, val acao: () -> Unit)
 /** ponto: false esconde o ponto rosa do menu nesta tela (ela já mostra o pedido). esquerda: troca o ícone e o que ele faz. */
-class AltoDaTela(val direita: List<BotaoAlto> = emptyList(), val ponto: Boolean = true, val esquerda: BotaoAlto? = null, /** celular: o que fica entre o botão da esquerda e os da direita */ val meio: (@Composable RowScope.() -> Unit)? = null)
+class AltoDaTela(val direita: List<BotaoAlto> = emptyList(), val ponto: Boolean = true, val esquerda: BotaoAlto? = null)
 
 /** Botão dentro da caixa, à direita: age sobre a tela (parar o agente, opções da nota). */
 class BotaoCaixa(val icone: Ph, val nome: String, val acao: () -> Unit)
 /** A linha a mais, por cima do texto. fechar: um x no fim dela. */
-class LinhaCaixa(val texto: String, val botao: String? = null, val cor: Boolean = false, val fechar: (() -> Unit)? = null, /** depois do texto: o sinal e o nome da frente */ val sinal: (@Composable () -> Unit)? = null, val acao: () -> Unit = {})
+class LinhaCaixa(val texto: String, val botao: String? = null, val cor: Boolean = false, val fechar: (() -> Unit)? = null, val acao: () -> Unit = {})
 /** O círculo do plano, com o texto que aparece com a caixa aberta ("Opus 5.6, Inteligente"). */
 class PlanoCaixa(val porcento: Int?, val texto: String, val acao: () -> Unit)
 /** Toma a caixa inteira (gravar, ditar, confirmar um lançamento). chave: trocou, o conteúdo troca com esmaecido. */
@@ -66,7 +66,7 @@ class ModoCaixa(val chave: String, val altura: Dp, val conteudo: @Composable () 
  */
 class Caixa(
     val texto: String, val enviar: ((String) -> Boolean)? = null, val rotulo: String? = null, val previa: (@Composable (String) -> Unit)? = null, val mais: (() -> Unit)? = null, val mic: (() -> Unit)? = null, val voz: (() -> Unit)? = null,
-    val parar: (() -> Unit)? = null, val plano: PlanoCaixa? = null, val botoes: List<BotaoCaixa> = emptyList(), val linha: LinhaCaixa? = null, val extra: (@Composable () -> Unit)? = null, val pode: Boolean = false, val simples: Boolean = false, /** com a lupa no lugar do "mais" */ val lupa: Boolean = false,
+    val parar: (() -> Unit)? = null, val plano: PlanoCaixa? = null, val botoes: List<BotaoCaixa> = emptyList(), val linha: LinhaCaixa? = null, val extra: (@Composable () -> Unit)? = null, val pode: Boolean = false, val simples: Boolean = false,
     val modo: ModoCaixa? = null, val campo: TextFieldState? = null, val iconeEnviar: Ph = Icone.arrowUp,
     /** Celular: recebe imagem e arquivo colados na caixa. Nulo: só texto. No computador quem recebe é RecebeArquivos. */ val cola: ((List<android.net.Uri>) -> Unit)? = null,
     /** no computador, na mesma linha, antes do texto: as peças apontadas da Mesa */ val comeco: (@Composable () -> Unit)? = null, /** Apagar com a caixa vazia. Devolve true se usou a tecla */ val apagaVazia: (() -> Boolean)? = null,
@@ -118,9 +118,6 @@ fun Modifier.origem(o: Origem): Modifier = onPlaced { o.lugar = it }.drawWithCon
     var largura by mutableStateOf(0.dp); internal set
     var altura by mutableStateOf(0.dp); internal set
 
-    /** Celular: uma linha presa por cima da caixa, que fica na tela mesmo quando a caixa sai (Mesa: o que precisa dele). */
-    internal var linhaPresa by mutableStateOf<(@Composable () -> Unit)?>(null)
-    @Composable fun UsaLinhaPresa(f: (@Composable () -> Unit)?) { SideEffect { linhaPresa = f } }
     internal var cx by mutableStateOf<Caixa?>(null); internal var al by mutableStateOf(AltoDaTela())
     internal val abre = Animatable(0f); internal val previa = Animatable(0f); internal var lado by mutableFloatStateOf(1f); internal var fechando by mutableStateOf(false); internal var surge = false
     /** Já foi desenhada uma vez: antes disso, a caixa da tela anterior fica onde está. */
@@ -274,8 +271,6 @@ val LocalCasca = staticCompositionLocalOf<Casca> { error("sem Casca") }
     fun barras(mostrar: Boolean) { barraAlto = mostrar; barraCaixa = mostrar }
     /** Altura da caixa agora, em px: o conteúdo e o aviso ficam acima dela. */
     var caixaPx by mutableIntStateOf(0); internal set
-    /** Altura da linha presa por cima da caixa, em px; 0 sem ela. */
-    var presaPx by mutableIntStateOf(0); internal set
     internal var gestoPreso = false; internal var tecladoFechado = true
 
     /* ---------- guardar e reabrir ---------- */

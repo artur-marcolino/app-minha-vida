@@ -53,8 +53,6 @@ fun compacta(t: String): String = t.replace(ESPACOS, " ").trim(' ')
 internal fun String.semBordas(): String = trim { it.isWhitespace() || it == '\ufeff' }
 private fun ms(v: Double?): Long = if (v != null && v > 0) Math.floor(v * 1000 + .5).toLong() else 0
 
-/** A resposta em si: o texto que vem depois do último passo. O que ela foi contando entre um passo e outro fica na conversa. É também o que o servidor guarda como resposta. */
-fun respostaDosBlocos(b: List<BlocoConversa>): String { val f = b.indexOfLast { it is BlocoConversa.Texto && it.texto.isNotBlank() }; var i = f; while (i > 0 && b[i - 1] is BlocoConversa.Texto) i--; return if (f < 0) "" else textoDosBlocos(b.subList(i, f + 1)) }
 fun textoDosBlocos(b: List<BlocoConversa>): String = b.filterIsInstance<BlocoConversa.Texto>().map { it.texto.semBordas() }.filter { it.isNotEmpty() }.joinToString("\n\n")
 
 /** Acrescenta a `blocos` o que esta linha do histórico mostra. */

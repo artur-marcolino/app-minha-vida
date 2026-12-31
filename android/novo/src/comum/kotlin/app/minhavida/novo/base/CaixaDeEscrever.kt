@@ -60,14 +60,14 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
     val aModo by animateFloatAsState(if (c.modo != null) 1f else 0f, some(), label = "modo") { if (it == 0f && c.modo == null) modo = null }
     val altura = remember { Animatable(-1f) }; var alvo by remember { mutableIntStateOf(0) }
     LaunchedEffect(alvo) { if (alvo > 0) if (altura.value < 0f) altura.snapTo(alvo.toFloat()) else altura.animateTo(alvo.toFloat(), muda()) }
-    val esq = c.mais != null || c.lupa
+    val esq = c.mais != null
     // coberto pelo ditado ou pelo gravador: o leitor de tela também não enxerga
     val coberto = if (c.modo != null) Modifier.clearAndSetSemantics { } else Modifier
 
     Layout({
         // 0: linha a mais
         Box(Modifier.layoutId("linha").then(coberto)) { linha?.let { l -> Row(Modifier.graphicsLayer { alpha = aLinha }.fillMaxWidth().height(52.dp).drawBehind { drawLine(ln, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = 18.dp).then(if (c.linha == null) Modifier.clearAndSetSemantics { } else Modifier), verticalAlignment = Alignment.CenterVertically) {
-            if (l.sinal != null) { T(l.texto, Modifier.padding(end = 8.dp), linhas = 1); Box(Modifier.weight(1f)) { l.sinal.invoke() } } else T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toque { l.acao() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { T(l.botao, estilo = Letra.forte, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
+            T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toque { l.acao() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) { T(l.botao, estilo = Letra.forte, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
             if (l.fechar != null) BotaoIcone(Icone.x, "Tirar", tamanho = 18.dp) { l.fechar.invoke() }
         } } }
         // 1: anexos e a prévia do que se escreve
@@ -81,7 +81,7 @@ private enum class Principal(val nome: String) { VOZ("Conversar por voz"), ENVIA
                 decorator = { dentro -> if (campo.text.isEmpty() && t.casca.porCima == null) T(c.texto, cor = Cor.t2, linhas = 1); dentro() })
         }
         // 3: mais
-        Box(Modifier.layoutId("mais").then(coberto)) { if (c.mais != null) BotaoIcone(Icone.plus, "Anexar", aoTocar = c.mais) else if (c.lupa) Box(Modifier.size(48.dp), Alignment.Center) { Ic(Icone.magnifyingGlass, 22.dp, Cor.t2) } }
+        Box(Modifier.layoutId("mais").then(coberto)) { if (c.mais != null) BotaoIcone(Icone.plus, "Anexar", aoTocar = c.mais) }
         // 4: o plano, que vai da direita para a esquerda
         Box(Modifier.layoutId("plano").then(coberto)) { c.plano?.let { p -> Row(Modifier.toque("Modelo, permissão e plano: ${p.texto}", .94f) { p.acao() }.heightIn(min = 48.dp).widthIn(min = 48.dp).padding(horizontal = if (aberta) 6.dp else 13.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Anel(p.porcento); if (aberta) S(p.texto, Modifier.graphicsLayer { alpha = ab }, linhas = 1) } } }
         // 5: os da direita
