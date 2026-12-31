@@ -93,10 +93,10 @@ object ServidorDeConversas {
             quadro?.invoke(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull())?.let { (s, o) -> val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }
                 else runCatching { responder(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull(), e) }.onFailure { it.printStackTrace() }.getOrNull()
-            if (r == null && p.startsWith("/api/hermes/")) desconhecidos += "$m $p"
+            if (r == null && p.startsWith("/api/hermes/") && !p.startsWith("/api/hermes/mesa")) desconhecidos += "$m $p"
             if (p.endsWith("/enviar") && perderResposta > 0) { perderResposta--; return@createContext e.close() }
             val t = (r ?: objeto("error" to objeto("code" to "x", "message" to "sem isso no teste"))).toString().toByteArray(); e.responseHeaders.add("content-type", "application/json")
-            e.sendResponseHeaders(if (r == null) 503 else 200, t.size.toLong()); e.responseBody.use { it.write(t) }
+            e.sendResponseHeaders(if (r == null) (if (p.startsWith("/api/hermes/mesa")) 404 /* o servidor de antes da Mesa */ else 503) else 200, t.size.toLong()); e.responseBody.use { it.write(t) }
         }
         start(); System.setProperty("mv.teste", "http://127.0.0.1:${address.port}")
     }
