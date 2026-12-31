@@ -1,6 +1,5 @@
 package app.minhavida.dados
 
-import app.minhavida.SoltaAInteira
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
@@ -83,5 +82,5 @@ var caixasAbertas = 0; private set
 
 /** No computador a conversa segue ao vivo mesmo com a janela minimizada. */
 fun aoEntrarESair(app: App, entrou: () -> Unit, saiu: () -> Unit) {}
-fun leitorDeImagens(app: App, cliente: () -> OkHttpClient): ImageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OkHttpNetworkFetcherFactory(callFactory = cliente)); add(SoltaAInteira) }
+fun leitorDeImagens(app: App, cliente: () -> OkHttpClient): ImageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OkHttpNetworkFetcherFactory(callFactory = cliente)) }
     .diskCache { DiskCache.Builder().directory(app.cacheDir.resolve("imagens").toOkioPath()).maxSizeBytes(200L shl 20).build() }.build()
