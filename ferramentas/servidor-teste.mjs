@@ -124,7 +124,6 @@ const { cronEstela } = await import('../src/push.js'), { noticiasAbertas } = awa
 const ronda = () => cronEstela(app.env).catch(e => console.error('ronda', e.message));
 setInterval(ronda, 1500).unref(); // na produção, de 8 em 8 s: aqui ninguém precisa esperar
 
-let trava = '', presos = 0; // /teste/travar
 let cairAte = 0, recusados = 0, menosOInstalador = false;
 const atender = app.servidor.listeners('request')[0];
 app.servidor.removeAllListeners('request');
@@ -171,9 +170,6 @@ app.servidor.on('request', async (q, r) => {
     else if (u.pathname === '/teste/google-permissao') G.escopos = escopos = ['calendar.events', ...(u.searchParams.get('lista') === '0' ? [] : ['calendar.calendarlist.readonly'])]; // ?lista=0: a conta ainda sem a permissão nova
     else if (u.pathname === '/teste/taxas') { let b = ''; for await (const x of q) b += x; db.prepare("INSERT INTO kv (k, v, at) VALUES ('rates', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at").run(b, Date.now()); } // CDI, IPCA e previsões inventadas no corpo: o Banco Central não é chamado daqui
     else if (u.pathname === '/teste/cair') { recusados = 0; menosOInstalador = u.searchParams.get('menos') === 'instalador'; cairAte = Date.now() + Number(u.searchParams.get('ms') || 5000); if (cairAte > Date.now()) setTimeout(() => app.servidor.closeAllConnections(), 60); } // a resposta ao vivo, já aberta, cai junto
-    else if (u.pathname === '/teste/travar') { // ?v=antes a conexão é aceita e o pedido nem é lido; ?v=depois o servidor faz tudo e a resposta não volta; ?v= destrava. Só o que manda mensagem. Devolve quantos ficaram presos
-      if (u.searchParams.has('v')) { trava = u.searchParams.get('v'); presos = 0; } r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ trava, presos }));
-    }
     else if (u.pathname === '/teste/google') { r.writeHead(200); return r.end(JSON.stringify({ eventos: G.lista('primary').filter(e => e.status !== 'cancelled'), agendas: Object.fromEntries(G.eventos), pedidos: G.pedidos.splice(0) })); }
     else if (u.pathname === '/teste/agentes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(await hermesFalso.agentes(app))); }
     else if (u.pathname === '/teste/hermes') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify(hermesFalso.estado())); } // o que o Hermes de mentira recebeu e como está
@@ -191,7 +187,6 @@ app.servidor.on('request', async (q, r) => {
     r.writeHead(200); return r.end('ok');
   }
   if (Date.now() < cairAte && !(menosOInstalador && q.url.startsWith('/api/app/'))) { recusados++; return q.socket.destroy(); } // rede caída
-  if (trava && (/^\/api\/hermes\/envios\//.test(q.url) || q.method === 'POST' && /^\/api\/hermes\/(conversas(\/[^/]+\/enviar)?|execucoes\/[^/]+\/(orientar|ja)|porta)$/.test(q.url))) { presos++; if (trava === 'antes') return; r.writeHead = () => r; r.write = r.end = () => true; }
   // no lugar da página do Google, volta direto com o código: prova o caminho inteiro do login, menos o Google
   if (q.url.startsWith('/auth/login')) { const w = r.writeHead.bind(r); r.writeHead = (s, h) => { const n = Object.keys(h).find(k => k.toLowerCase() === 'location'); if (s === 302 && n) { const g = new URL(h[n]); h[n] = g.searchParams.get('redirect_uri') + '?code=c&state=' + g.searchParams.get('state'); } return w(s, h); }; }
   atender(q, r);
