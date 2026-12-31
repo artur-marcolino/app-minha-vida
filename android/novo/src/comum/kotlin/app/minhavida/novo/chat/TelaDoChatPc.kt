@@ -31,9 +31,7 @@ import app.minhavida.novo.base.Letra.coluna
 import app.minhavida.novo.pc.*
 import app.minhavida.novo.pc.Coluna
 import app.minhavida.nucleo.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -50,7 +48,7 @@ private class Margem(val w: () -> Float, val topo: Dp) : PaddingValues {
 }
 
 @Composable internal fun ConversaNoPc(v: Vista) {
-    val ctx = LocalContext.current; val t = v.t; val cs = v.cs; val cv = v.cv; val fio = v.fio; val casca = t.casca; val m = casca.mesa ?: return; val col = LocalColuna.current; val noPainel = col != null && m.painel?.coluna === col; val e = rememberCoroutineScope(); val tem = v.temConversa; val topo = if (noPainel) 0.dp else 56.dp
+    val t = v.t; val cs = v.cs; val cv = v.cv; val fio = v.fio; val casca = t.casca; val m = casca.mesa ?: return; val col = LocalColuna.current; val noPainel = col != null && m.painel?.coluna === col; val e = rememberCoroutineScope(); val tem = v.temConversa; val topo = if (noPainel) 0.dp else 56.dp
     val larg = { if (noPainel) m.painel?.w ?: 400f else col?.w ?: t.largura.value }
 
     /* ---- a caixa ---- */
@@ -61,7 +59,7 @@ private class Margem(val w: () -> Float, val topo: Dp) : PaddingValues {
     val modo = if (voz != null) modoVozPc(cv, voz) else if (gravando) modoGravadorPc(cs) else if (ditado != null) modoDitadoPc(cs, cv, ditado) { vai(cv.texto.trim()) } else null
     t.AoVoltar(modo != null) { if (voz != null) voz.sair() else if (gravando) cs.gravador.parar(true) else cv.ditado?.let { if (it.fase == Ditado.Fase.FALHOU) it.soltar() else it.cancelar() }; true }
     var teve by remember { mutableStateOf(false) }; LaunchedEffect(modo == null) { if (modo != null) teve = true else if (teve) { teve = false; if (m.uso === col || noPainel) t.focaCaixa() } }
-    val anexar = { m.abreMenu(listOf(ItemDeMenu(Icone.image, "Fotos e arquivos", "Ctrl+U", acao = v.abrir.arquivos), ItemDeMenu(Icone.clipboardText, "Colar imagem", "Ctrl+V") { if (!temImagemCopiada(ctx)) casca.aviso("Não há imagem nem arquivo copiado.") else cs.mv.escopo.launch { val l = withContext(Dispatchers.IO) { imagensCopiadas(ctx) }; if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else cs.anexador.juntar(cv, l) } }) + if (cv.anexos.any { it.voz }) emptyList() else listOf(ItemDeMenu(Icone.microphone, "Gravar áudio") { v.mic { cs.gravar(cv) } }), m.botao ?: Rect(m.ponteiro, 0f)) }
+    val anexar = { m.abreMenu(listOf(ItemDeMenu(Icone.image, "Fotos e arquivos", "Ctrl+U", acao = v.abrir.arquivos), ItemDeMenu(Icone.clipboardText, "Colar imagem", "Ctrl+V") { val l = arquivosCopiados(); if (l.isEmpty()) casca.aviso("Não há imagem nem arquivo copiado.") else e.launch { cs.anexador.juntar(cv, l) } }) + if (cv.anexos.any { it.voz }) emptyList() else listOf(ItemDeMenu(Icone.microphone, "Gravar áudio") { v.mic { cs.gravar(cv) } }), m.botao ?: Rect(m.ponteiro, 0f)) }
     val caixa = Caixa(if (tem) "Responder" else "Fale com a Rami", v.enviar, mais = anexar, mic = { v.mic { cs.ditar(cv) } }, voz = ::ouvir, parar = v.parar, plano = planoDaCaixa(cs, cv) { balaoDoPlano(casca, cs, cv, m.botao) }, linha = v.linha,
         extra = if (cv.anexos.isEmpty()) null else ({ AnexosDaCaixa(cs, cv, true) }), pode = cv.anexos.isNotEmpty() && cv.anexos.none { it.estado == Anexo.Estado.ENVIANDO }, modo = modo)
     t.UsaCaixa(caixa); t.RecebeArquivos("Solte para anexar", if (tem && cv.titulo.isNotEmpty()) "Vai na próxima mensagem de ${cv.titulo}" else "Vai na primeira mensagem", Icone.paperclip) { l -> cs.mv.escopo.launch { cs.anexador.juntar(cv, l) }; t.focaCaixa() }
