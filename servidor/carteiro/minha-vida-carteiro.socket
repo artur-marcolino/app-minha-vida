@@ -1,9 +1,0 @@
-[Unit]
-Description=Porta do carteiro do Minha Vida: liga no primeiro pedido. Só o próprio usuário abre
-
-[Socket]
-ListenStream=%t/minha-vida-carteiro.sock
-SocketMode=0600
-
-[Install]
-WantedBy=sockets.target
