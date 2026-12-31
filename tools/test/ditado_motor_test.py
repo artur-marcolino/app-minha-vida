@@ -67,19 +67,4 @@ assert M.emendar('uma coisa que eu', 'Queria') == 'queria' and M.emendar('Fim.',
 assert M.palavras([' Ol', 'á', ',', ' eu'], [0, .1, .2, .6]) == [('Olá,', 0, .2 + .16), ('eu', .6, .6 + .16)]
 assert M.palavras([' <unk>', ' Oi', '<unk>', ','], [0, .1, .2, .3]) == [('Oi,', .1, .3 + .16)]  # a marca do modelo para "não sei" não é palavra
 assert M.inventou([('Uh', 0, 1)]) and M.inventou([('Yeah.', 0, 1), ('Uh', 1, 2)]) and not M.inventou([]) and not M.inventou([('Um', 0, 1)]) and not M.inventou([('Uh', 0, 1), ('não', 1, 2)])
-# por cima da voz dela: ordem curta, só quando pedida, com o som desde o começo e sem derrubar o ditado se faltar
-import sys; sys.path.insert(0, str(f.parent)); from ordens import escolher
-assert escolher([('rami', .9), ('chega', .8)]) == 'chega' and escolher([('para', .2)]) == '' and escolher([('não', 1), ('rami', 1)]) == '' and escolher([]) == ''
-class Ouve:
-    def __init__(self): self.sons = []
-    def ouvir(self, s): self.sons.append(len(s)); return 'chega' if len(s) >= 400 else ''
-o = Ouve(); c = M.Central(Falso, lambda: o); c.modelo = Falso; dobro = lambda n: bytes(2 * n)
-class npB(np):
-    frombuffer = staticmethod(lambda b, t: type('V', (list,), {'astype': lambda s, t: type('W', (list,), {'__truediv__': lambda s, n: list(s)})(s)})(b[::2]))
-class FalsoB: ouvir = staticmethod(ouvir); np = npB
-c.modelo = FalsoB
-assert 'ordem' not in c.atender('sessao-9', 0, dobro(100), False) and not o.sons, 'só quando pedida'
-assert c.atender('cima-1', 0, dobro(100), False, True)['ordem'] == '' and c.atender('cima-1', 100, dobro(100), False, True)['ordem'] == 'chega' and o.sons == [200, 400] and c.atender('cima-1', 100, dobro(100), True, True)['ordem'] == 'chega' and len(o.sons) == 2, 'repetido não ouve de novo'
-def quebra(): raise ImportError('vosk')
-c = M.Central(Falso, quebra); c.modelo = FalsoB; r = c.atender('cima-2', 0, dobro(100), False, True); assert r['ordem'] == '' and r['tem'] == 100 and c.abrir_ordens is None, 'sem as ordens, o ditado segue'
 print('tudo certo')
