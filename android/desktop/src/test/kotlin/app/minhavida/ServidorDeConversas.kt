@@ -23,6 +23,8 @@ object ServidorDeConversas {
     @Volatile var uso: JsonObject? = null; @Volatile var pref: JsonObject = objeto(); @Volatile var opcoes: JsonObject = objeto()
     @Volatile var controle: app.minhavida.novo.controle.CenaDoControle? = null
     @Volatile var filaDeVerdade = false
+    /** Responde antes de todos (o Quadro). Nulo: não é com ele. */
+    @Volatile var quadro: ((String, String, JsonObject?) -> Pair<Int, JsonObject>?)? = null
     /** O corpo de cada mensagem enviada. */
     val corpos = CopyOnWriteArrayList<JsonObject>()
     /** Servidor fora do ar: toda conexão cai. perderResposta = os próximos N envios chegam, mas a resposta não volta. */
@@ -88,6 +90,7 @@ object ServidorDeConversas {
             if (p.endsWith("/orientar")) { convs.values.first { it.run == p.split('/')[4] }.orientacoes += lerJson(b.decodeToString()).obj()!!.txt("texto") }
             Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
             controle?.takeIf { p.startsWith("/api/controle") }?.let { c -> val (s, o) = c.responder(m, p + (e.requestURI.rawQuery?.let { q -> "?$q" } ?: ""), runCatching { lerJson(b.decodeToString()).obj() }.getOrNull()); val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
+            quadro?.invoke(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull())?.let { (s, o) -> val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             val r = if (p.startsWith("/api/hermes/execucoes/") && !p.endsWith("/aprovacao")) { val run = p.split('/')[4]; val viva = convs.values.any { it.run == run }; objeto("status" to if (viva) "running" else "completed", "mensagens" to emptyList<Any>()) }
                 else runCatching { responder(m, p, runCatching { lerJson(b.decodeToString()).obj() }.getOrNull(), e) }.onFailure { it.printStackTrace() }.getOrNull()
             if (r == null && p.startsWith("/api/hermes/")) desconhecidos += "$m $p"

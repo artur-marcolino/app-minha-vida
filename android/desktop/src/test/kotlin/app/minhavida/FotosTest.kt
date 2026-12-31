@@ -5,13 +5,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import app.minhavida.dados.Conversas
-import app.minhavida.pc.Sistema
 import app.minhavida.ui.*
 import app.minhavida.ui.kobo.Kobo
 import com.github.takahirom.roborazzi.*
 import com.sun.net.httpserver.HttpServer
 import io.github.takahirom.roborazzi.captureRoboImage
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.net.InetSocketAddress
 import java.util.TimeZone
 import kotlin.test.*
@@ -21,7 +19,7 @@ import kotlin.test.*
 class FotosTest {
     private fun foto(nome: String, agente: Boolean) = foto(nome) { Cena.montar(it, agente) }
     private fun foto(nome: String, cena: (Conversas) -> app.minhavida.dados.ConversaAberta) {
-        assumeTrue(!Sistema.WINDOWS && System.getenv("CI") == null, "só no notebook")
+        soComFotos()
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
         val app = App(); Cena.guardar(app); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); val cs = Conversas.de(app); val c = cena(cs)
         runDesktopComposeUiTest(1366, 820) { naoPintar()

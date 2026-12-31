@@ -41,10 +41,10 @@ import kotlin.math.max
 
 /** PRINCIPAL: o rosa, um por tela. NEUTRO: o comum. TEXTO: sem fundo. TINTA: confirmar algo que apaga ou para. SOLTO: sobre balão ou cartão neutro. */
 enum class Tom { PRINCIPAL, NEUTRO, TEXTO, TINTA, SOLTO }
-@Composable fun Botao(texto: String, aoTocar: () -> Unit, modifier: Modifier = Modifier, tom: Tom = Tom.NEUTRO, icone: Ph? = null, ligado: Boolean = true, altura: Dp = 48.dp) {
+@Composable fun Botao(texto: String, aoTocar: () -> Unit, modifier: Modifier = Modifier, tom: Tom = Tom.NEUTRO, icone: Ph? = null, ligado: Boolean = true, altura: Dp = 48.dp, lado: Dp = 22.dp) {
     val (fundo, tinta) = when (tom) { Tom.PRINCIPAL -> Cor.ac to Cor.on; Tom.NEUTRO -> Cor.bu to Cor.tx; Tom.TEXTO -> Color.Transparent to Cor.tx; Tom.TINTA -> Cor.tx to Cor.bg; Tom.SOLTO -> Cor.sf to Cor.tx }
     CompositionLocalProvider(LocalTinta provides tinta) {
-        Row(modifier.toque(ligado = ligado, aoTocar = aoTocar).graphicsLayer { alpha = if (ligado) 1f else .45f }.heightIn(min = altura).then(if (tom == Tom.TEXTO) Modifier else Modifier.background(fundo, CircleShape)).padding(horizontal = if (tom == Tom.TEXTO) 14.dp else 22.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Row(modifier.toque(ligado = ligado, aoTocar = aoTocar).graphicsLayer { alpha = if (ligado) 1f else .45f }.heightIn(min = altura).then(if (tom == Tom.TEXTO) Modifier else Modifier.background(fundo, CircleShape)).padding(horizontal = if (tom == Tom.TEXTO) 14.dp else lado, vertical = 8.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             if (icone != null) Ic(icone, 20.dp); T(texto, estilo = Letra.botao, linhas = 1)
         }
     }

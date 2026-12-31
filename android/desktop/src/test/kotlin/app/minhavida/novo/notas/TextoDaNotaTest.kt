@@ -1,5 +1,7 @@
 package app.minhavida.novo.notas
 
+import app.minhavida.FOTOS_AQUI
+import app.minhavida.FALTOU_FOTO
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +20,6 @@ import app.minhavida.App
 import app.minhavida.naoPintar
 import app.minhavida.pintando
 import app.minhavida.novo.base.*
-import app.minhavida.pc.Sistema
 import com.github.takahirom.roborazzi.*
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
@@ -28,10 +29,13 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class)
 class TextoDaNotaTest {
     private val NOTA = "Ir na quinta à noite e voltar na segunda cedo. De ônibus são seis horas, saindo do Tietê.\n## Levar\n- [x] Capa de chuva\n- [ ] Tênis velho\n- [ ] Protetor\n## Barco\nSai às 10h do cais e volta às 15h. Reservar na **véspera**, porque lota no fim de semana.\n- um\n- dois\n  - dentro de dois, com um texto comprido o bastante para quebrar em duas linhas na largura do celular\n1. primeiro\n2. segundo\n> Só muda se a diretoria pedir.\n\nAntes, ver [o site](https://exemplo.com/a) depois."
+    @Volatile private var copia: ClipEntry? = null; private fun copiado() = copia != null
     internal inner class Mesa(val u: ComposeUiTest, val e: Escrita) {
         val campo get() = u.onNodeWithContentDescription("Texto da nota"); val md get() = e.corpo.md()
         fun anda(n: Int = 6) { repeat(n) { u.mainClock.advanceTimeByFrame() }; u.waitForIdle() }
         fun tecla(k: Key, c: Boolean = false, s: Boolean = false) { campo.performKeyInput { if (c) keyDown(Key.CtrlLeft); if (s) keyDown(Key.ShiftLeft); pressKey(k); if (s) keyUp(Key.ShiftLeft); if (c) keyUp(Key.CtrlLeft) }; anda() }
+        /** Copiar e colar andam fora do relógio do teste: numa máquina lenta, seis quadros não bastam. Espera acontecer, até 5 s. */
+        fun ate(f: () -> Boolean) { val fim = System.nanoTime() + 5_000_000_000; while (!f() && System.nanoTime() < fim) { Thread.sleep(5); anda(1) } }
         fun digita(t: String) { for (x in t) { campo.performTextInput(x.toString()) }; anda() }
         fun em(t: String, depois: Boolean = false) { e.seleciona(TextRange(e.corpo.texto.indexOf(t).also { require(it >= 0) { t } } + if (depois) t.length else 0)); anda() }
         /** O meio da letra i do texto, na tela. */
@@ -39,10 +43,10 @@ class TextoDaNotaTest {
         fun toca(o: Offset, vezes: Int = 1) { u.mainClock.advanceTimeBy(700); campo.performMouseInput { moveTo(o); repeat(vezes) { press(); release(); advanceEventTime(60) } }; anda(20) }
         val cur get() = StringBuilder(e.corpo.texto).insert(e.sel.end, "|").toString().split("\n").first { "|" in it }
         /** Comparar ponto a ponto só vale no notebook: o Windows desenha a letra de outro jeito. As medidas de cada linha são conferidas nos dois. */
-        fun foto(n: String) { if (!Sistema.WINDOWS && System.getenv("CI") == null) u.pintando { u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) } }
+        fun foto(n: String) { if (!FOTOS_AQUI) println(FALTOU_FOTO) else u.pintando { u.onRoot().captureRoboImage("src/test/fotos/novo-notas-$n.png", RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(outputDirectoryPath = "build/fotos", changeThreshold = 0f))) } }
     }
     private var aperta by mutableStateOf(0.dp); private var minimo = 0.dp
-    private fun mesa(md: String = NOTA, larg: Int = 390, alt: Int = 900, foca: Boolean = true, f: Mesa.() -> Unit) = runDesktopComposeUiTest(larg, alt) { naoPintar(); mainClock.autoAdvance = false; val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().putString("novo.tema", "CLARO").commit(); val e = Escrita(lerCorpo(md)) { mainClock.currentTime }; val memoria = object : Clipboard { override val nativeClipboard = java.awt.datatransfer.Clipboard("teste"); var x: ClipEntry? = null; override suspend fun getClipEntry() = x; override suspend fun setClipEntry(clipEntry: ClipEntry?) { x = clipEntry } }
+    private fun mesa(md: String = NOTA, larg: Int = 390, alt: Int = 900, foca: Boolean = true, f: Mesa.() -> Unit) = runDesktopComposeUiTest(larg, alt) { naoPintar(); mainClock.autoAdvance = false; val app = App(); app.getSharedPreferences("prefs", 0).edit().clear().putString("novo.tema", "CLARO").commit(); val e = Escrita(lerCorpo(md)) { mainClock.currentTime }; val memoria = object : Clipboard { override val nativeClipboard = java.awt.datatransfer.Clipboard("teste"); override suspend fun getClipEntry() = copia; override suspend fun setClipEntry(clipEntry: ClipEntry?) { copia = clipEntry } }
         setContent { CompositionLocalProvider(LocalContext provides app, LocalMv provides app.mv, LocalClipboard provides memoria) { ComAparencia(Aparencia(app, app.mv.prefs)) { Box(Modifier.fillMaxSize().background(Cor.bg).verticalScroll(rememberScrollState()).padding(24.dp).padding(end = aperta)) { TextoDaNota(e, false, Modifier.fillMaxWidth().heightIn(min = minimo)) { _, l -> Box(Modifier.fillMaxWidth().height(80.dp).background(Cor.bu)) { T(l.cru.take(20)) } } } } } }
         val m = Mesa(this, e); m.anda(20); if (foca) { m.campo.performClick(); m.anda() }; m.f() }
 
@@ -79,8 +83,8 @@ class TextoDaNotaTest {
     @Test fun `arrastar marca de uma linha a outra e apagar junta`() = mesa { val a = onde(e.corpo.texto.indexOf("Tênis") + 2); val b = onde(e.corpo.texto.indexOf("Protetor") + 4); u.mainClock.advanceTimeBy(700); campo.performMouseInput { moveTo(a); press(); moveTo(a + (b - a) / 2f); moveTo(b); release() }; anda(); assertTrue(e.sel.min < e.corpo.texto.indexOf("velho") && e.sel.max > e.corpo.texto.indexOf("Protetor"), "$cur ${e.sel}"); tecla(Key.Backspace); assertEquals(NOTA.lines().size - 1, md.lines().size) }
     @Test fun `caixa marca com um clique e nao mexe no cursor`() = mesa { em("Barco"); val s = e.sel; u.onAllNodesWithContentDescription("Tênis velho")[0].performClick(); anda(); assertTrue("- [x] Tênis velho" in md); assertEquals(s, e.sel); u.onAllNodesWithContentDescription("Tênis velho")[0].assertIsOn() }
     @Test fun `ctrl b no marcado e ligado antes de escrever`() = mesa { val i = e.corpo.texto.indexOf("cais"); e.seleciona(TextRange(i, i + 4)); anda(); tecla(Key.B, c = true); assertTrue("do **cais** e" in md); em("volta às 15h", true); tecla(Key.B, c = true); digita(" cedo"); assertTrue("volta às 15h **cedo**." in md, md) }
-    @Test fun `copiar e colar dentro da nota leva a lista junto`() = mesa { val a = e.corpo.texto.indexOf("Capa"); val b = e.corpo.texto.indexOf("Tênis velho") + 11; e.seleciona(TextRange(a, b)); anda(); tecla(Key.C, c = true); em("depois.", true); tecla(Key.Enter); tecla(Key.V, c = true); assertTrue(md.endsWith("depois.\n- [x] Capa de chuva\n- [ ] Tênis velho"), md) }
-    @Test fun `recortar tira e colar devolve`() = mesa { val a = e.corpo.texto.indexOf("um\ndois"); e.seleciona(TextRange(a, a + 7)); anda(); tecla(Key.X, c = true); assertFalse("- um" in md); tecla(Key.V, c = true); assertTrue("- um\n- dois\n  - dentro" in md, md) }
+    @Test fun `copiar e colar dentro da nota leva a lista junto`() = mesa { val a = e.corpo.texto.indexOf("Capa"); val b = e.corpo.texto.indexOf("Tênis velho") + 11; e.seleciona(TextRange(a, b)); anda(); tecla(Key.C, c = true); ate { copiado() }; em("depois.", true); tecla(Key.Enter); tecla(Key.V, c = true); ate { md.endsWith("Tênis velho") }; assertTrue(md.endsWith("depois.\n- [x] Capa de chuva\n- [ ] Tênis velho"), md) }
+    @Test fun `recortar tira e colar devolve`() = mesa { val a = e.corpo.texto.indexOf("um\ndois"); e.seleciona(TextRange(a, a + 7)); anda(); tecla(Key.X, c = true); ate { copiado() && "- um" !in md }; assertFalse("- um" in md); tecla(Key.V, c = true); ate { "- um\n- dois" in md }; assertTrue("- um\n- dois\n  - dentro" in md, md) }
     @Test fun `tab poe dentro e shift tab traz de volta`() = mesa { em("dois"); tecla(Key.Tab); assertTrue("- um\n  - dois" in md); tecla(Key.Tab, s = true); assertEquals(NOTA, md) }
     @Test fun `apagar no comeco da nota tira a marca da primeira linha`() = mesa("- item") { em("item"); tecla(Key.Backspace); assertEquals("item", md) }
     @Test fun `escrever as marcas vira formato, na tela tambem`() = mesa("") { digita("## Lista"); tecla(Key.Enter); digita("[] pão"); tecla(Key.Enter); digita("leite **integral** sim"); assertEquals("## Lista\n- [ ] pão\n- [ ] leite **integral** sim", md); assertEquals("Lista\npão\nleite integral sim", e.campo.text.toString()); foto("digitado") }

@@ -93,9 +93,9 @@ private fun comLinks(t: String) = if (!t.contains("http")) AnnotatedString(t) el
 private const val SEM_REDE = "Sem conexão. Continuo quando voltar"
 
 /** O texto velho sai 9 dp para cima, o novo entra de baixo. */
-@Composable internal fun TextoQueTroca(texto: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.s, cor: Color = Cor.t2) {
+@Composable internal fun TextoQueTroca(texto: String, modifier: Modifier = Modifier, estilo: TextStyle = Letra.s, cor: Color = Cor.t2, linhas: Int = 1) {
     val d = with(LocalDensity.current) { 9.dp.roundToPx() }
-    AnimatedContent(texto, modifier, { (slideInVertically(some(Tempo.T3)) { d } + fadeIn(some())) togetherWith (slideOutVertically(some(Tempo.T3)) { -d } + fadeOut(some())) using SizeTransform(false) { _, _ -> snap() } }, Alignment.CenterStart, "troca") { T(it, estilo = estilo, cor = cor, linhas = 1) }
+    AnimatedContent(texto, modifier, { (slideInVertically(some(Tempo.T3)) { d } + fadeIn(some())) togetherWith (slideOutVertically(some(Tempo.T3)) { -d } + fadeOut(some())) using SizeTransform(false) { _, _ -> snap() } }, Alignment.CenterStart, "troca") { T(it, estilo = estilo, cor = cor, linhas = linhas) }
 }
 /** Abre e fecha em altura, 220 ms. */
 @Composable internal fun AbreEFecha(aberto: Boolean, modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) = AnimatedVisibility(aberto, modifier, expandVertically(muda(), Alignment.Top) + fadeIn(some()), shrinkVertically(muda(), Alignment.Top) + fadeOut(some())) { conteudo() }
@@ -217,17 +217,17 @@ internal class Verbos(motivo: String, comando: String) {
 }
 @Composable internal fun Feito(texto: String, sim: Boolean, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Circulo(if (sim) Sinal.FEITO else Sinal.ERRO, tamanho = 24.dp); T(texto, Modifier.weight(1f)) }
 /** estado: PENDENTE mostra o cartão; o resto, uma linha com visto. Responder encolhe o cartão até virar a linha. */
-@Composable internal fun CartaoDePedido(estado: String, motivo: String, comando: String, modifier: Modifier = Modifier, de: String = "", ocupado: Boolean = false, erro: String = "", aoDecidir: (Boolean) -> Unit) {
+@Composable internal fun CartaoDePedido(estado: String, motivo: String, comando: String, modifier: Modifier = Modifier, de: String = "", ocupado: Boolean = false, erro: String = "", /** false: dentro de um cartão que já existe (o Quadro). */ solto: Boolean = true, aoDecidir: (Boolean) -> Unit) {
     val v = remember(motivo, comando) { Verbos(motivo, comando) }; val vibra = vibrador()
     AnimatedContent(estado, modifier.fillMaxWidth(), { fadeIn(tween(Tempo.T2, 180)) togetherWith fadeOut(tween(110)) using SizeTransform(false) { _, _ -> tween(280, easing = Curva.fo) } }, label = "pedido") { e ->
         if (e != BlocoConversa.PENDENTE) Feito(when (e) { BlocoConversa.APROVADO -> v.feito; BlocoConversa.NEGADO -> v.negado; else -> "Este pedido já foi encerrado" }, e == BlocoConversa.APROVADO)
-        else Cartao(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        else (if (solto) Modifier.fillMaxWidth().solta().padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 18.dp) else Modifier.fillMaxWidth()).let { m -> Column(m.semantics { liveRegion = LiveRegionMode.Polite }) {
             if (de.isNotEmpty()) S(de, Modifier.padding(bottom = 2.dp), linhas = 1); T(v.titulo, estilo = Letra.t1)
             if (v.apoio.isNotEmpty()) T(v.apoio, Modifier.padding(top = 8.dp), cor = Cor.t2)
             if (comando.isNotBlank()) CaixaDeTexto(comando, Modifier.padding(top = 10.dp), 168.dp)
             if (erro.isNotEmpty()) S(erro, Modifier.padding(top = 10.dp), cor = Cor.ac)
-            Row(Modifier.padding(top = 16.dp).offset(x = (-2).dp), Arrangement.spacedBy(6.dp)) { Botao(v.sim, { vibra(Vibra.MEDIO); aoDecidir(true) }, tom = Tom.PRINCIPAL, ligado = !ocupado); Botao(v.nao, { vibra(Vibra.LEVE); aoDecidir(false) }, tom = Tom.TEXTO, ligado = !ocupado) }
-        }
+            FlowRow(Modifier.padding(top = 16.dp).offset(x = (-2).dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(4.dp)) { Botao(v.sim, { vibra(Vibra.MEDIO); aoDecidir(true) }, tom = Tom.PRINCIPAL, ligado = !ocupado); Botao(v.nao, { vibra(Vibra.LEVE); aoDecidir(false) }, tom = Tom.TEXTO, ligado = !ocupado) }
+        } }
     }
 }
 @Composable private fun PedidoDaRami(b: BlocoConversa.Aprovar) { val a = LocalAcoes.current; CartaoDePedido(b.estado, b.motivo, b.comando, Modifier.padding(vertical = 14.dp), ocupado = b.ocupado, erro = b.erro) { a.cs.responder(a.cv, b, it) } }

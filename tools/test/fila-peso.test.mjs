@@ -52,6 +52,7 @@ test('o leve passa na frente do pesado que espera, e o pesado não é esquecido:
 test('com menos de 4 GB livres ninguém começa, leve, pesado ou retomado; a memória volta e cada um entra na sua regra', async t => {
   const f = await fila(t); await f.criar('Velho', 'pesado'); await f.acaba('Velho'); f.c.h.memoria = 4095;
   assert.match((await f.criar('Leve')).estado, /pouca memória livre/); assert.match((await f.criar('Pesado', 'pesado')).estado, /pouca memória livre/);
+  await new Promise(r => setTimeout(r, 20)); // a hora do Pesado foi empurrada 3 ms acima: numa máquina rápida o Velho, retomado em seguida, ficava com hora menor que a dele
   assert.match((await f.c.agente('POST', `/trabalhos/${f.linha('Velho').conv_id}/corrigir`, { texto: 'continue' })).j.como, /pouca memória livre/);
   await f.anda(); assert.deepEqual([f.quem('rodando'), f.quem('fila').length], [[], 3]);
   f.c.h.memoria = 4096; await f.anda(); assert.deepEqual([f.linha('Leve').estado, f.linha('Pesado').estado, f.linha('Velho').estado], ['rodando', 'rodando', 'fila'], 'o retomado continua pesado e espera a vez');
@@ -95,7 +96,7 @@ test('na lista: quem espera diz o motivo dele, e o leve que abriu algo pesado no
   assert.deepEqual(['Dono', 'Outro', 'Leve'].map(n => l[n].peso), ['pesado', 'pesado', 'leve']);
   const ver = (await f.c.agente('GET', '/trabalhos/' + f.linha('Leve').conv_id)).j.agente; assert.match(ver.espera, /vez de "Dono"/);
   // a Rami lê o mesmo antes de responder ao dono
-  await f.c.api('POST', `/hermes/conversas/${f.conv}/enviar`, { texto: 'como está?' }); const i = [...f.c.h.runs.values()].findLast(r => r.session_id === f.conv).corpo.instructions;
+  await f.c.api('POST', `/hermes/conversas/${f.conv}/enviar`, { texto: 'como está?' }); const i = [...f.c.h.runs.values()].findLast(r => r.session_id === f.conv).corpo.input;
   assert.match(i, /"Outro" \(na fila\)\. Na fila porque só cabe um trabalho pesado/); assert.match(i, /"Leve" \(em andamento[^)]*\)\. Pausado até chegar a vez dele/);
   // a vez com quem não é agente (a bateria da madrugada, a própria Rami): sem inventar nome
   f.c.env.vezDoPesado = () => ({ dono: 'minha-vida-madrugada.service', esperando: { [f.linha('Leve').conv_id]: 1 } }); assert.match((await f.c.agente('GET', '/trabalhos/' + f.linha('Leve').conv_id)).j.agente.espera, /^pausado até chegar a vez dele: só um trabalho pesado roda por vez\. Continua sozinho$/);

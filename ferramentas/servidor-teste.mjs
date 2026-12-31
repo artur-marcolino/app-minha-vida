@@ -84,7 +84,7 @@ else app.env.DITADO = async (caminho, o) => {
 };
 
 function semear() {
-  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img']) db.exec(`DELETE FROM ${t}`);
+  for (const t of ['docs', 'tx_items', 'card_items', 'hist_items', 'hermes_conv', 'hermes_runs', 'hermes_arq', 'hermes_trabalhos', 'hermes_recados', 'agente_log', 'nota_img', 'quadro_ideias']) db.exec(`DELETE FROM ${t}`);
   db.exec("DELETE FROM kv; INSERT OR REPLACE INTO owner (id, email, name, created, access_token, access_exp, refresh_token, calendar) VALUES (1, 'teste@local', 'Artur Teste', 1, 'x', 9999999999999, 'x', 2)");
   const s = samples();
   for (const [mod, items] of Object.entries(s)) {

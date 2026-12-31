@@ -34,14 +34,24 @@ controle() { # a mão que muda os ajustes do Hermes (servidor/controle) e o plug
   cp servidor/controle/minha-vida-controle.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-controle.socket && systemctl --user stop minha-vida-controle.service && systemctl --user start minha-vida-controle.socket \
     && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 --unix-socket "$s" http://mao/config)" = 401 ] && echo "controle: no ar" || echo "ATENÇÃO: o Controle não subiu (journalctl --user -u minha-vida-controle)"
 }
+motor() { # a compressão que guarda a fala (docs/nativo/OPERACAO.md). Instalar não liga: quem liga é o ajuste "Resumir quando você para". Falhar aqui não derruba o app
+  [ -f servidor/fala-guardada/__init__.py ] || return 0
+  local p="$HOME/.hermes/plugins/fala-guardada"; diff -rq -x __pycache__ servidor/fala-guardada "$p" >/dev/null 2>&1 && return 0
+  local n="$CASA/motor.novo" v="$CASA/motor.velho" # montado fora da pasta de plugins; a troca são dois "mv" seguidos, e o de antes volta se o segundo falhar
+  rm -rf "$n" "$v" && cp -r servidor/fala-guardada "$n" && { [ ! -d "$p" ] || mv "$p" "$v"; } && { mv "$n" "$p" || { [ ! -d "$v" ] || mv "$v" "$p"; false; }; } && rm -rf "$v" && echo "motor da compressão: instalado (se o Hermes já tinha carregado um, o novo vale quando ele reiniciar)" || echo "ATENÇÃO: o motor da compressão não foi instalado"
+}
+oficina() { # a rodada da noite: o relógio chama a versão no ar. Quem liga e desliga a oficina é o botão dela, no banco. Falhar aqui não derruba o app
+  [ -f servidor/oficina/minha-vida-oficina.timer ] || return 0
+  cp servidor/oficina/minha-vida-oficina.{timer,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-oficina.timer && echo "oficina: agendada" || echo "ATENÇÃO: a rodada da oficina não foi agendada"
+}
 anterior=$(readlink "$CASA/atual" 2>/dev/null || true)
 ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; controle; oficina; motor; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"
-[ -n "$anterior" ] && { ln -sfn "$anterior" "$CASA/atual"; systemctl --user restart minha-vida-app.service; echo "voltei para $(basename "$anterior")"; }
+[ -n "$anterior" ] && servidor/sem-poda.sh "$anterior" && { ln -sfn "$anterior" "$CASA/atual"; systemctl --user restart minha-vida-app.service; echo "voltei para $(basename "$anterior")"; }
 exit 1

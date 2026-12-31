@@ -5,7 +5,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import app.minhavida.pc.Sistema
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.awt.EventQueue
+import java.time.LocalDate
 
 /** Cada quadro que o relógio do teste avança pinta a janela inteira pelo processador, e era aí que ficavam dois terços do tempo das provas do computador. Só a foto precisa da pintura.
  *  Com o recorte fechado, a tela é montada, medida e o código de desenho do app roda igual; só os pontos não são pintados. [pintando] abre o recorte, e a captura redesenha tudo antes de fotografar.
@@ -32,3 +35,11 @@ private fun trabalhando(rede: Boolean): Thread? {
 }
 /** Parada à espera de dados numa conexão: para o Java é RUNNABLE, mas não há trabalho nenhum. */
 private fun naRede(t: Thread) = t.stackTrace.firstOrNull()?.let { it.isNativeMethod && it.className.startsWith("sun.nio.ch.") } == true
+
+/** Foto do computador só se compara ponto a ponto no notebook: cada sistema desenha a letra do seu jeito. MV_FOTOS_AQUI=1 compara mesmo assim, para medir a diferença.
+ *  Quem pula por aqui, ou escreve [FALTOU_FOTO], é o que o notebook ainda roda quando a bateria foi feita no PC do Artur (ferramentas/pc/pc.py). */
+val FOTOS_AQUI = System.getenv("MV_FOTOS_AQUI") == "1" || !Sistema.WINDOWS && System.getenv("CI") == null
+const val FALTOU_FOTO = "#falta-foto: esta prova rodou sem comparar a foto"
+fun soComFotos() = assumeTrue(FOTOS_AQUI, "só no notebook")
+/** Os exemplos vivem em 23/12/2026: no notebook e no PC do Artur o relógio dos testes está parado nesse dia; no GitHub, não. */
+fun soComRelogioParado() = assumeTrue(LocalDate.now().toString() == "2026-12-23", "só com o relógio parado")

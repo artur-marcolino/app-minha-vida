@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,4 +27,14 @@ test('vr por linha de comando: registrar, consultar, acertar, mudar, apagar e de
   assert.equal((await mv('desfazer', String(d.j.n))).j.ok, true);
   assert.equal((await mv('vr')).j.resta, 1236.5);
   for (const ruim of [['vr', 'registrar'], ['vr', 'registrar', 'abc'], ['vr', 'voar'], ['vr', 'editar', 'nada', '--valor', '3']]) assert.equal((await mv(...ruim)).cod, 1, ruim.join(' '));
+});
+
+test('agente criar e corrigir levam o --modelo; sem ele, o pedido sai como sempre saiu', async t => {
+  const casa = mkdtempSync(join(tmpdir(), 'mv-h-')), vistos = []; t.after(() => rmSync(casa, { recursive: true, force: true }));
+  const s = createServer((req, res) => { let b = ''; req.on('data', x => { b += x; }).on('end', () => { vistos.push([req.method, req.url, JSON.parse(b || '{}')]); res.setHeader('content-type', 'application/json'); res.end('{"ok":true}'); }); });
+  await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => s.close()); writeFileSync(join(casa, '.env'), `MINHA_VIDA_AGENT_TOKEN=x\nMINHA_VIDA_URL=http://127.0.0.1:${s.address().port}\n`);
+  const mv = (...a) => new Promise(r => execFile('python3', ['-I', PY, ...a], { env: { ...process.env, HERMES_HOME: casa, MINHA_VIDA_URL: '' } }, (e, out) => r(JSON.parse(out))));
+  await mv('agente', 'criar', '--conversa', 'c1', '--titulo', 'T', '--objetivo', 'O', '--modelo', 'sonnet'); await mv('agente', 'criar', '--conversa', 'c1', '--titulo', 'T', '--objetivo', 'O');
+  await mv('agente', 'corrigir', 'api_1', '--texto', 'X', '--modelo', 'opus'); await mv('agente', 'corrigir', 'api_1', '--texto', 'X');
+  assert.deepEqual(vistos.map(v => v[2]), [{ conversa: 'c1', titulo: 'T', objetivo: 'O', modelo: 'sonnet' }, { conversa: 'c1', titulo: 'T', objetivo: 'O' }, { texto: 'X', modelo: 'opus' }, { texto: 'X' }]);
 });

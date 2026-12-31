@@ -3,6 +3,7 @@
 name: verificar
 on:
   push:
+    branches-ignore: ['nuvem/**'] # a mesma prova já está em nuvem.yml
   pull_request:
 jobs:
   verificar:

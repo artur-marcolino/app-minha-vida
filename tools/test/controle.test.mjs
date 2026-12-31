@@ -46,7 +46,7 @@ test('mudar grava no Hermes a chave certa, já convertida, e devolve o ajuste no
 
 test('valor sem sentido, chave desconhecida ou proibida: recusa e não toca no Hermes', async t => {
   const c = await cena(t);
-  for (const [id, v] of [['approvals.timeout', 0], ['approvals.timeout', 61], ['approvals.timeout', '5'], ['approvals.timeout', 1.5], ['approvals.timeout', NaN], ['approvals.mode', 'off'], ['approvals.mode', null], ['terminal.timeout', 45], ['compression.enabled', 'sim'], ['approvals.deny', 'rm'], ['approvals.deny', ['a\nb']], ['approvals.deny', ['*']], ['command_allowlist', ['']], ['security.website_blocklist', ['não é site']], ['app.max_agentes', 9]])
+  for (const [id, v] of [['approvals.timeout', 0], ['approvals.timeout', 61], ['approvals.timeout', '5'], ['approvals.timeout', 1.5], ['approvals.timeout', NaN], ['approvals.mode', 'off'], ['approvals.mode', null], ['terminal.timeout', 45], ['compression.enabled', 'sim'], ['approvals.deny', 'rm'], ['approvals.deny', ['a\nb']], ['approvals.deny', ['*']], ['command_allowlist', ['']], ['security.website_blocklist', ['não é site']], ['app.max_agentes', 13]])
     assert.deepEqual([(await c.por(id, v, { confirmado: true })).status, id], [400, id], id + ' ' + JSON.stringify(v));
   for (const id of ['mcp_servers.x.command', 'model.base_url', 'model.api_key', 'platforms.api_server.port', 'hooks.x', 'approvals.modex', 'custom_providers', 'terminal.docker_image']) assert.equal((await c.por(id, 'x', { confirmado: true })).status, 404, id);
   for (const id of ['fallback_providers', 'hooks', 'webhooks', 'memory.provider', 'copia.fora', 'agent.service_tier']) assert.equal((await c.por(id, true, { confirmado: true })).j.error.code, 'fixo', id);
@@ -260,5 +260,6 @@ test('o pedido vence em um dia, e o valor sem sentido nem vira pedido', async t 
   const c = await cena(t), { j } = await c.pedir('app.max_agentes', 2);
   c.db.prepare('UPDATE controle_pedidos SET em = em - 86400001').run();
   assert.equal((await c.ctl('POST', '/pedidos/' + j.pedido, { resposta: 'sim' })).j.error.code, 'ja_respondido'); assert.equal(await c.valor('app.max_agentes'), 3);
+  assert.equal((await c.por('app.max_agentes', 12)).status, 200, 'o dono pode ir até 12'); assert.equal((await c.por('app.max_agentes', 13)).status, 400); await c.por('app.max_agentes', 3);
   assert.equal((await c.pedir('app.max_agentes', 99)).status, 400); assert.equal((await c.pedir('model.api_key', 'x')).status, 404); assert.equal((await c.pedir('app.max_agentes', 3)).j.estado, 'igual');
 });
