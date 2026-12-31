@@ -1,13 +1,12 @@
 # O app não pode engordar sem ninguém ver: usa o programa com o mouse numa janela grande, como o dono, e confere memória, linhas de execução e trabalho parado.
-# Esta máquina não tem placa de vídeo: o que iria para a placa aparece na memória reservada. Os números do PC dele estão em docs/nativo/MEMORIA-PC.md.
+# Esta máquina não tem placa de vídeo, e o teto do cache não muda nada nela (medido): aqui ele é só conferido no pacote. Quem mede a placa é ferramentas/pc/memoria.py. Números em docs/nativo/MEMORIA-PC.md.
 # Passou do limite? Primeira suspeita: animar "alpha" de algo do tamanho da tela, imagem no tamanho original ou o teto do cache fora do pacote. Só suba o limite com a medida nova escrita lá.
-$env:MV_COMPARAR = '1' # só na primeira medida
-$MAX_RESERVADA = 900; $MAX_LINHAS = 85; $MAX_PARADO = 6 # MB, linhas, % de um núcleo
+$MAX_RESERVADA = 620; $MAX_LINHAS = 75; $MAX_PARADO = 3 # MB, linhas, % de um núcleo. Medido aqui em 31/12/2026: 445 MB, 59 linhas e 0,5%
 Write-Host '== memória'
 function Medida($quando) { $p = Get-Process -Id (Janela).Id; $m = [pscustomobject]@{ reservada = [int]($p.PrivateMemorySize64 / 1MB); ram = [int]($p.WorkingSet64 / 1MB); linhas = $p.Threads.Count; cpu = $p.TotalProcessorTime.TotalSeconds }; Write-Host "       ${quando}: reservada $($m.reservada) MB, na RAM $($m.ram) MB, $($m.linhas) linhas"; $m }
 function Girar($n) { for ($i = 0; $i -lt $n; $i++) { foreach ($y in 184, 228, 272, 316, 360, 458, 498, 538) { Clicar 88 $y }; Tecla '^b'; Tecla '^b'; Tecla '^k'; Tecla 'mer'; Tecla '{ESC}' } }
 $cfg = @(Get-ChildItem (Join-Path (Split-Path $PROGRAMA) 'app') -Filter '*.cfg')[0].FullName; $texto = [IO.File]::ReadAllText($cfg)
-Confere 'o instalador leva o teto do cache da placa' ($texto -match 'skiko\.gpu\.resourceCacheLimit=64M')
+Confere 'o instalador leva o teto do cache da placa' ($texto -match 'skiko\.gpu\.resourceCacheLimit=48M')
 powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' 2>$null | Out-Null; Start-Sleep 2
 foreach ($como in $(if ($env:MV_COMPARAR) { 'sem o teto', 'com o teto' } else { 'com o teto' })) {
   Fechar; [IO.File]::WriteAllText($cfg, $(if ($como -eq 'sem o teto') { $texto -replace '(?m)^.*(resourceCacheLimit|GCThreads).*\r?\n', '' } else { $texto }))
