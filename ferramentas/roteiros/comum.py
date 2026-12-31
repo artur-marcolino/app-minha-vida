@@ -182,7 +182,7 @@ def sobe_sozinha(titulo):
         if any(x['title'] == titulo for x in itens('notes')): return True
         if time.time() - t > 32 and (j := agendado()): disse.append(j[2] + ': ' + adb('shell', f"cmd jobscheduler run -s {'-n ' + j[1] if j[1] else ''} {PACOTE} {j[2]}").strip()[:160]); time.sleep(1)
     r = ate(chegou, 70)
-    if not r: print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}', flush=True)
+    if not r: print(f'      ao pedir: {list(dict.fromkeys(disse))}; ainda agendado: {bool(agendado())}; rede {rede_ativa()} {rede_em_uso()}', flush=True); print('      ' + '\n      '.join(l[:260] for l in adb('shell', 'logcat', '-d', '-v', 'time').splitlines() if re.search(r'WM-|minhavida', l))[-9000:], flush=True) # o que o WorkManager fez com o envio: SUCCESS, RETRY, cancelado ou nem começou
     return r
 def rede(wifi=True, dados=True):
     """As redes do aparelho. O servidor de teste chega pelo cabo e continua respondendo: para ele cair junto, teste('cair?ms=N')."""
