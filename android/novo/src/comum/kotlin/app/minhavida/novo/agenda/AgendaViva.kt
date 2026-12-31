@@ -38,7 +38,7 @@ internal class Feito(val novos: Set<String> = emptySet(), val volta: () -> Unit)
     val marcados = mutableStateSetOf<String>()
 
     init {
-        mv.escopo.launch { mv.logado.drop(1).collect { if (it) buscar(true) else if (!mv.prefs.contains("eu")) sinc.limpar() } } // saiu da conta; sessão vencida guarda o que faltava mandar (o mesmo sinal das conversas)
+        mv.escopo.launch { mv.logado.drop(1).collect { if (it) buscar(true) else if (mv.saiu) sinc.limpar() } } // sessão vencida guarda o que faltava mandar
         aoVoltarARede(ctx) { mv.escopo.launch { empurrar(); buscar() } }
         aoEntrarESair(ctx.applicationContext as App, { mv.escopo.launch { empurrar(); buscar() } }) { mandarTudoDepois(ctx, estado.value.naFila) }
         // no computador nada avisa que o app veio para a frente: sem isto, a primeira busca e a fila de ontem esperavam dois minutos

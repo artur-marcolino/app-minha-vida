@@ -74,7 +74,7 @@ class EnvioComOAppFechadoTest {
     /** O processo morreu e o Android começou outro: tudo volta do disco. */
     private fun renasce() {
         shadowOf(Looper.getMainLooper()).idle(); app.mv.escopo.cancel(); val mv = Mv(app); App::class.java.getDeclaredField("mv").apply { isAccessible = true }.set(app, mv)
-        // sem a conta o app não diz de onde vem, e o servidor recusa com 403 antes de olhar a sessão (exigirOrigem, src/worker.js)
+        // sem a conta o app não diz de onde vem, e o servidor recusa com 403 antes de olhar a sessão
         val c = okhttp3.OkHttpClient.Builder().addInterceptor { p -> val r = p.request(); val s = if (mv.sessao.token == null) { if (r.method == "GET") 401 else 403 } else responde; pedidos += r.url.encodedPath; if (s == 0) throw java.io.IOException("servidor fora")
             if (r.method != "GET" && s == 200) subiu += r.url.encodedPath.substringAfter("/api/")
             okhttp3.Response.Builder().request(r).protocol(okhttp3.Protocol.HTTP_1_1).code(s).message("x").body((if (s == 403) """{"error":{"code":"forbidden","message":"Origem não permitida."}}""" else if (r.method == "GET") """{"docs":{},"revs":{}}""" else """{"rev":1}""").toResponseBody()).build() }.build()

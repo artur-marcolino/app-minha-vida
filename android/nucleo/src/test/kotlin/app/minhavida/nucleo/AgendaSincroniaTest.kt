@@ -42,6 +42,11 @@ class AgendaSincroniaTest {
         val a = AgendaSincronia(rede, object : Armazem by disco { override fun ler(mod: String) = if (fora && mod == "agenda-fila") throw java.io.IOException("não abriu") else disco.ler(mod) }, { "2027-01-12" }, { t })
         assertFalse(a.enviar(true), "não terminou: a fila não foi lida"); assertEquals(emptyList(), rede.mandados()); fora = false; a.criar("primary", campos("Pão")); assertEquals(2, a.estado.value.naFila); assertTrue(a.enviar(true)); assertEquals(listOf("Café", "Pão"), rede.pedidos.map { it.second.txt("titulo") })
     }
+    @Test fun `buscar com a fila sem abrir não grava uma vazia por cima`() = runTest {
+        rede.fora = true; nova().criar("primary", campos("Café")); rede.fora = false; var fora = true
+        val a = AgendaSincronia(rede, object : Armazem by disco { override fun ler(mod: String) = if (fora && mod == "agenda-fila") throw java.io.IOException("não abriu") else disco.ler(mod) }, { "2027-01-12" }, { t })
+        a.atualizar(forcar = true); assertTrue("Café" in disco.m["agenda-fila"]!!); fora = false; assertTrue(a.enviar(true)); assertEquals(listOf("criar"), rede.mandados())
+    }
     @Test fun `desfazer antes de mandar some da fila, depois manda o contrário, e apagar espera 8 segundos`() = runTest {
         rede.eventos = listOf(dentista); val a = nova(); a.atualizar(); val e = eventos(a.estado.value.compromissos)[0]
         val del = a.apagar(e); assertEquals(emptyList(), a.titulos()); assertFalse(a.enviar()); assertEquals(emptyList(), rede.mandados()); assertTrue(a.desfazer(del)); assertEquals(listOf("Dentista"), a.titulos())
