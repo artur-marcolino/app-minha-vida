@@ -64,8 +64,11 @@ def sonda():
         print('SONDA', n, r, flush=True); print('\n'.join(l for l in adb('logcat', '-d').split('\n') if any(x in l.lower() for x in ('back', 'chromium'))) [:1500], flush=True)
         if not r[-1]: print(adb('shell', 'dumpsys', 'window', 'windows')[-0:].count('OnBack')); toca('Voltar'); espera('Responder', 4)
     def rec(t): toca('Recarregar'); time.sleep(t)
-    tenta('recarrega e volta ja', 'ataque.html', lambda: rec(0)); tenta('recarrega .5', 'ataque.html', lambda: rec(.5)); tenta('recarrega 2', 'ataque.html', lambda: rec(2)); tenta('recarrega 6', 'ataque.html', lambda: rec(6)); tenta('opcao', 'ataque.html', lambda: (opcao('Permitir internet'), time.sleep(8))); tenta('opcao e recarrega', 'ataque.html', lambda: (opcao('Permitir internet'), time.sleep(8), rec(8)))
-    tenta('telefone e recarrega', 'ataque.html', lambda: (toca('telefone'), time.sleep(1), rec(8)))
+    def gesto(): w, h = tamanho(); adb('shell', 'input', 'swipe', '2', str(h // 2), str(w // 2), str(h // 2), '150'); time.sleep(.4)
+    global voltar; tecla = voltar
+    for k in range(2):
+        for nome, v in (('tecla', tecla), ('gesto', gesto)): voltar = v; tenta(f'{nome} telefone e recarrega {k}', 'ataque.html', lambda: (toca('telefone'), time.sleep(1), rec(8)))
+    voltar = tecla
 @bloco
 def internet():
     """Desligada por padrão; um toque permite, só daquela vez."""
