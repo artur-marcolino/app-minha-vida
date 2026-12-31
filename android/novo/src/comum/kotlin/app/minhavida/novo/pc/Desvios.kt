@@ -4,6 +4,8 @@ import app.minhavida.dados.Conversas
 import app.minhavida.novo.base.*
 import app.minhavida.novo.chat.ArquivosDaConversa
 import app.minhavida.novo.chat.abrirImagem
+import app.minhavida.novo.chat.abrirPagina
+import app.minhavida.nucleo.pagina
 
 /**
  * Telas que no celular são inteiras e no computador têm outro lugar: a busca é a janela do Ctrl K, o agente e o arquivo abrem ao lado da conversa.
@@ -15,7 +17,7 @@ internal fun desviosDaMesa(m: MesaPc, id: String, p: Map<String, String>, de: Co
         "chat/conversas" -> m.abrePaleta(so = SoNaPaleta.CONVERSAS)
         "chat/voz" -> { m.abreConversa(p["id"], p); m.uso.tela.let { m.vozPedida = it.chave } }
         "chat/agente" -> if (doPainel) return false else if (de?.conversa == true) m.telaNoPainel(id, p) else m.trocar("chat/agentes", p)
-        "chat/arquivo" -> { val cs = Conversas.de(m.app); val q = cs.aberta(p["c"].orEmpty()).arquivos[p["id"].orEmpty()]; if (q?.imagem == true) abrirImagem(m, cs, q) else if (doPainel) return false else m.telaNoPainel(id, p) }
+        "chat/arquivo" -> { val cs = Conversas.de(m.app); val q = cs.aberta(p["c"].orEmpty()).arquivos[p["id"].orEmpty()]; if (q?.imagem == true) abrirImagem(m, cs, q) else if (q?.pagina == true) abrirPagina(m, cs, q) else if (doPainel) return false else m.telaNoPainel(id, p) }
         else -> return false
     }
     return true

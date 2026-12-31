@@ -39,8 +39,13 @@ def porta_do_leitor(nome, abrir=False):
         if len(c) == 3 and c[0] == SERIE and c[2] == 'localabstract:' + nome: return int(c[1].removeprefix('tcp:'))
     return int(adb('forward', 'tcp:0', 'localabstract:' + nome)) if abrir else None
 def _pedir(linha):
-    with socket.create_connection(('127.0.0.1', PORTA), timeout=20) as s:
-        s.sendall((linha + '\n').encode()); b = b''.join(iter(lambda: s.recv(65536), b''))
+    ler_ = linha.startswith('ler ') # ler de novo não muda nada; digitar ou tocar de novo, sim: numa máquina ocupada a frase entrava dez vezes na caixa
+    with socket.create_connection(('127.0.0.1', PORTA), timeout=20 if ler_ else 120) as s:
+        s.sendall((linha + '\n').encode())
+        try: b = b''.join(iter(lambda: s.recv(65536), b''))
+        except TimeoutError:
+            if ler_: raise
+            sys.exit(f'o emulador levou mais de 2 min em «{linha[:40]}»: máquina ocupada demais, nada se conclui')
     if not b: raise ConnectionError('o leitor não respondeu') # o adb aceita a conexão mesmo sem ninguém do outro lado
     return b.decode(errors='replace')
 def leitor_diz(linha):
