@@ -236,9 +236,9 @@ val Casca.mesa: MesaPc? get() = MESAS[this]
     /** O detalhe que uma tela põe ao lado (c.painel). Chamar de novo troca o conteúdo sem fechar. */
     internal fun painelDaFolha(f: FolhaViva) { fechaCamadas(); val l = f.larguraPc.value; mostra(Painel(f.nome, if (l == PAINEL_LARG) painelDele else l, f, f.casca, null)) }
     /** Uma tela na coluna da direita, com a composição do celular e volta própria. */
-    fun telaNoPainel(id: String, p: Map<String, String> = emptyMap()) {
+    fun telaNoPainel(id: String, p: Map<String, String> = emptyMap(), /** A largura que a tela prefere, enquanto ele não puxou a divisória. */ larg: Float = 0f) {
         if (!raiz.existe(id)) return; fechaCamadas(); val k = painel?.coluna; if (k != null && k.casca.topo.id == id && k.casca.topo.p == p) return
-        val c = nova(id, p, noPc = ehConversa(id)); mostra(Painel(nomeDe(id), painelDele, null, c.casca, c)); if (c.conversa) foca(c)
+        val c = nova(id, p, noPc = ehConversa(id)); mostra(Painel(nomeDe(id), if (larg > 0f && !prefs.contains(PAINEL)) larg else painelDele, null, c.casca, c)); if (c.conversa) foca(c)
     }
     fun fechaPainel(ja: Boolean = false) {
         val p = painel ?: return; val anda = !ja && !porTecla && !calmo

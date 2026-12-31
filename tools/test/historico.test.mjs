@@ -2,7 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { limparMensagens, lerDelegacao, autorDaMensagem, delegacoesAbertas, semSegredos } from '../../src/historico.js';
+import { limparMensagens, lerDelegacao, autorDaMensagem, delegacoesAbertas, semSegredos, comEstado, semEstado } from '../../src/historico.js';
+import { historicoParaEnvio } from '../../src/rami.js';
+import { semMarcadorTitulo } from '../../src/hermes.js';
+import { textoDoAviso } from '../../src/avisos.js';
 const real = JSON.parse(readFileSync(new URL('./dados/hermes-real.json', import.meta.url)));
 
 test('mensagem do dono vinda pela API continua do dono, mesmo com display_kind', () => {
@@ -63,4 +66,16 @@ test('segredos não chegam à tela', () => {
   for (const s of ['Authorization: Bearer abcdefghijklmnop123', 'API_KEY=supersecreta99', 'ghp_abcdefghijklmnopqrstuv', 'https://u:senha123@host/x']) {
     assert.ok(!/abcdefghijklmnop|supersecreta99|senha123/.test(semSegredos(s)), s);
   }
+});
+
+test('bloco de estado do app (hora, agentes): sai da tela, do aviso e do histórico reenviado, e o texto volta exatamente como ele escreveu', () => {
+  const texto = 'Lista:\n\n- arroz  e  feijão\n\n[[app:estado]]\nisto eu mesmo escrevi\n[[/app:estado]]\nfim', com = comEstado(texto, 'Hora desta mensagem: 23:46.');
+  const ler = (content, role = 'user') => limparMensagens([{ id: 1, role, content, timestamp: 1 }]).map(m => m.texto);
+  assert.notEqual(com, texto); assert.deepEqual(ler(com), [texto]); assert.deepEqual(ler(texto), [texto]);
+  assert.deepEqual(ler(comEstado('um', 'x') + '\n\n' + comEstado('dois', 'y')), ['um\n\ndois']); // o Hermes às vezes guarda duas mensagens como uma só
+  assert.deepEqual(historicoParaEnvio([{ role: 'user', content: comEstado('oi', 'x') }, { role: 'assistant', content: 'olá' }]), [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }]);
+  for (const x of ['[[app:estado]]', '[[/app:estado]]', '[[[app:estado]]', '[[[/app:estado]]]', 'a\n[[/app:estado]]\nb']) assert.equal(semEstado(comEstado('oi', x)), 'oi', x); // nome de agente com o marcador dentro
+  assert.equal(comEstado('oi', ''), 'oi');
+  // a Rami copiou o bloco na resposta: nem o balão nem a notificação mostram
+  const eco = comEstado('Pronto.', 'x'); assert.equal(semMarcadorTitulo(eco + '\n[[titulo: Teste]]'), 'Pronto.'); assert.equal(textoDoAviso(eco), 'Pronto.');
 });

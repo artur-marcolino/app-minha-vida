@@ -19,8 +19,8 @@ android {
         applicationId = quem
         minSdk = 29
         targetSdk = 37
-        versionCode = if (troca) providers.gradleProperty("mv.codigo").getOrElse("11").toInt() else 2 // cada um na sua contagem: 11 vem depois da 1.7.0 (10); o de teste sobe a cada arquivo que vai para o celular
-        versionName = if (troca) providers.gradleProperty("mv.versao").getOrElse("2.0.0") else "2.0.0-teste.2"
+        versionCode = if (troca) providers.gradleProperty("mv.codigo").getOrElse("13").toInt() else 2 // cada um na sua contagem: 11 vem depois da 1.7.0 (10); o de teste sobe a cada arquivo que vai para o celular
+        versionName = if (troca) providers.gradleProperty("mv.versao").getOrElse("2.1.0") else "2.0.0-teste.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVIDOR", "\"https://minha-vida.minha-vida-app.workers.dev\"")
         buildConfigField("boolean", "TESTE", "false")

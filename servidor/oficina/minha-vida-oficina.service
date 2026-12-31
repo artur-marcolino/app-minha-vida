@@ -1,0 +1,14 @@
+[Unit]
+Description=Oficina noturna: procura uma melhoria e a deixa para o crivo da Rami
+# Falhou: tenta de novo, no máximo quatro vezes na mesma noite. Já rodou ou está desligada: sai bem, sem fazer nada.
+StartLimitIntervalSec=4h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+ExecStart=%h/servidor/minha-vida/atual/servidor/oficina/oficina.sh noite
+Restart=on-failure
+RestartSec=20min
+TimeoutStartSec=10min
+Nice=10
+OOMScoreAdjust=500

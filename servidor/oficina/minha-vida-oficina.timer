@@ -1,0 +1,10 @@
+[Unit]
+Description=Uma rodada da oficina por noite
+# Sem Persistent: se o notebook estava desligado, a rodada não cai no meio do dia dele. O servidor avisa que a noite passou em branco.
+
+[Timer]
+OnCalendar=*-*-* 01:35:00
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

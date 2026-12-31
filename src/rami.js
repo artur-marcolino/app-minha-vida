@@ -11,7 +11,10 @@
 // hermes_trabalhos. Dois rodam ao mesmo tempo; os outros esperam na fila.
 // Andamento: cada mensagem para a Rami leva as etapas lidas na hora (linhaDoTrabalho). Fim ou falha: darNoticias.
 
-import { MARCA_APP, semSegredos, delegacoesAbertas } from './historico.js';
+import { MARCA_APP, semSegredos, semEstado, delegacoesAbertas } from './historico.js';
+import { corNova, oficioDe, roboDe } from './robo.js';
+import { SEM_PEDIDO } from './muito-alto.js';
+import { ehCota, pedidoDeFora, recadoSemTroca, trocar } from './reserva.js';
 
 export const MAX_RODANDO = 2;
 const ESPERA_SUBAGENTE = 6 * 3600e3; // desde que o agente encerrou a resposta para esperar
@@ -30,11 +33,16 @@ export function caminhoHermes(env, path, agente) {
 }
 
 const FUSO = 'America/Sao_Paulo';
-export function quandoAgora(agora = Date.now()) {
+/** A hora e os próximos oito dias, em São Paulo. */
+export function relogio(agora = Date.now()) {
   const f = (d, o) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, ...o }).format(d);
   const iso = d => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(d);
   const dias = Array.from({ length: 8 }, (_, i) => new Date(agora + i * 864e5)).map((d, i) => `${i === 0 ? 'hoje, ' : i === 1 ? 'amanhã, ' : ''}${f(d, { weekday: 'long' })} = ${iso(d)}`);
-  return `Agora são ${f(agora, { hour: '2-digit', minute: '2-digit' })} em São Paulo. Dias: ${dias.join('; ')}.`;
+  return { hora: f(agora, { hour: '2-digit', minute: '2-digit' }), data: f(agora, { day: '2-digit', month: '2-digit', year: 'numeric' }), dias: `Dias: ${dias.join('; ')}.` };
+}
+export function quandoAgora(agora) {
+  const { hora, dias } = relogio(agora);
+  return `Agora são ${hora} em São Paulo. ${dias}`;
 }
 
 const PERSONA = [
@@ -110,7 +118,7 @@ export function historicoParaEnvio(linhas, max = 60000) {
   const out = [];
   let n = 0;
   for (const m of [...linhas].reverse()) {
-    const texto = typeof m?.content === 'string' ? m.content.trim() : '';
+    const texto = typeof m?.content === 'string' ? semEstado(m.content).trim() : '';
     if (!texto || (m.role !== 'user' && m.role !== 'assistant')) continue;
     if (out.length && n + texto.length > max) break;
     n += texto.length;
@@ -167,16 +175,24 @@ export const INSTRUCAO_TRABALHO = [
   'Termine com um resumo de até cinco linhas: o que ficou pronto, o que foi testado e o que falta.',
 ].join(' ');
 
+/** Agente aberto pela oficina noturna (servidor/oficina), enquanto a ideia está com ela: não vira notícia, e o resultado só aparece no cartão se é o que passou pelo crivo da Rami e já foi
+ *  mostrado a ele. Voltou a trabalhar, some de novo. No ar, a ideia saiu da oficina, e o agente é um como os outros. */
+const DA_OFICINA = "SELECT 1 FROM oficina_preparos p JOIN oficina_propostas o ON o.id = p.proposta WHERE o.aplicada IS NULL AND p.agente = ";
+export const SEGURA = `EXISTS (${DA_OFICINA}t.conv_id AND NOT (p.fim IS NOT NULL AND COALESCE(t.fim <= p.fim, 0) AND EXISTS (SELECT 1 FROM oficina_entregas e WHERE e.proposta = p.proposta AND e.mostrada IS NOT NULL
+  AND e.versao = (SELECT MAX(versao) FROM oficina_entregas WHERE proposta = p.proposta))))`;
 export async function trabalhosDaConversa(env, convId) {
-  const { results } = await env.DB.prepare('SELECT t.*, c.title AS conversa, c.modo, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_conv c ON c.id = t.pai LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai = ? ORDER BY t.criado DESC LIMIT 40').bind(convId).all();
+  const { results } = await env.DB.prepare('SELECT t.*, ' + SEGURA + ' AS segura, (SELECT estado FROM oficina_preparos WHERE agente = t.conv_id AND encerrado IS NOT NULL) AS desistiu, c.title AS conversa, c.modo, r.status AS st FROM hermes_trabalhos t LEFT JOIN hermes_conv c ON c.id = t.pai LEFT JOIN hermes_runs r ON r.run_id = t.run_id WHERE t.pai = ? ORDER BY t.criado DESC LIMIT 40').bind(convId).all();
   return (results || []).reverse();
 }
 
 /** Põe um trabalho na fila. A sessão no Hermes já existe (id = conv_id). */
 export async function guardarTrabalho(env, id, pai, t, agora = Date.now()) {
+  // o robô nasce com ele: cabeça pelo pedido, cor que nenhum vivo está usando
+  const { results } = await env.DB.prepare("SELECT conv_id, titulo, pedido, cor, oficio FROM hermes_trabalhos WHERE estado IN ('fila', 'rodando')").all();
+  const cor = corNova(id, (results || []).map(x => roboDe(x).cor));
   await env.DB.batch([
     env.DB.prepare('INSERT INTO hermes_conv (id, title, created, updated, title_auto) VALUES (?, ?, ?, ?, 0)').bind(id, t.titulo, agora, agora),
-    env.DB.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, nivel, peso, estado, criado) VALUES (?, ?, ?, ?, ?, ?, 'fila', ?)").bind(id, pai, t.titulo, t.pedido, t.nivel, t.peso, agora),
+    env.DB.prepare("INSERT INTO hermes_trabalhos (conv_id, pai, titulo, pedido, nivel, peso, estado, criado, cor, oficio) VALUES (?, ?, ?, ?, ?, ?, 'fila', ?, ?, ?)").bind(id, pai, t.titulo, t.pedido, t.nivel, t.peso, agora, cor, oficioDe(t.titulo, t.pedido)),
   ]);
 }
 
@@ -198,14 +214,19 @@ export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
     try { s = await acoes.estado(t.run_id); } catch { continue; }
     if (!s.fim) continue;
     let sub = { abertas: [], run_id: null };
-    if (s.status === 'completed') try { sub = await acoes.continuar(t.conv_id); } catch { continue; }
+    if (s.status === 'completed' && !t.run_id.startsWith('fora_')) try { sub = await acoes.continuar(t.conv_id); } catch { continue; }
     if (sub.nascendo || (sub.abertas.length && agora - (t.parou || agora) < ESPERA_SUBAGENTE)) continue;
     // Só fecha se esta é a última execução da conversa dele. A continuação pode ter nascido aqui, numa tela ou de uma mensagem escrita ali.
     const run = sub.run_id || (await env.DB.prepare('SELECT run_id FROM hermes_runs WHERE conv_id = ?1 AND created > (SELECT created FROM hermes_runs WHERE run_id = ?2) ORDER BY created DESC LIMIT 1').bind(t.conv_id, t.run_id).first())?.run_id;
     if (run) { await env.DB.prepare("UPDATE hermes_trabalhos SET run_id = ? WHERE conv_id = ? AND estado = 'rodando' AND run_id = ?").bind(run, t.conv_id, t.run_id).run(); continue; }
     const presa = sub.abertas.length ? 'Um subagente não entregou o resultado em seis horas.' : sub.falhou ? 'Os subagentes terminaram, mas não consegui fazer o agente continuar.' : '';
     if (presa) { await fechar(env, acoes, t, 'falhou', presa + ' O que ele já fez está guardado; peça para continuar.', agora); continue; }
-    const ok = s.status === 'completed';
+    const ok = s.status === 'completed', cota = !ok && s.status !== 'cancelled' && ehCota(s.erro);
+    if (cota) {
+      const ligada = await acoes.reserva?.();
+      if (await trocar(env, t, s.erro, { ligada, recado: r => guardarRecado(env, r, agora) }).catch(e => { console.error('reserva', e && (e.code || e.name)); return false; })) continue;
+      s.saida = recadoSemTroca(s.erro, ligada, !!pedidoDeFora(t.pedido));
+    }
     await fechar(env, acoes, t, ok ? 'pronto' : s.status === 'cancelled' ? 'parado' : 'falhou', str(semSegredos(s.saida || s.erro || ''), 6000), agora);
   }
   await andarFila(env, acoes, agora);
@@ -214,14 +235,16 @@ export async function tocarTrabalhos(env, acoes, agora = Date.now()) {
 
 // Um pesado por vez. Enquanto um trabalha, os outros pesados ficam na fila e os leves passam na frente; acabou, a vez é do que chegou primeiro, então nenhum é esquecido.
 const VEZ_DO_PESO = "(peso IS NOT 'pesado' OR NOT EXISTS (SELECT 1 FROM hermes_trabalhos p WHERE p.estado = 'rodando' AND p.peso = 'pesado'))";
+/** O lugar de cada um na fila: o que o dono escolheu no Quadro; sem escolha, a hora em que entrou (retomado: inicio guarda quando ele voltou). */
+export const sentido = 'COALESCE(ordem, inicio, criado)';
 async function andarFila(env, acoes, agora) {
   const max = acoes.max || MAX_RODANDO;
   for (let i = 0; i < max; i++) {
-    // retomado: inicio guarda quando ele entrou na fila
-    let t = await env.DB.prepare(`SELECT * FROM hermes_trabalhos WHERE estado = 'fila' AND ${VEZ_DO_PESO} ORDER BY COALESCE(inicio, criado) LIMIT 1`).first();
+    // espera_ate: entrou pelo Quadro agora há pouco e ainda dá para desfazer (src/quadro.js)
+    let t = await env.DB.prepare(`SELECT * FROM hermes_trabalhos WHERE estado = 'fila' AND COALESCE(espera_ate, 0) <= ?1 AND ${VEZ_DO_PESO} AND ${SEM_PEDIDO} ORDER BY ${sentido}, criado LIMIT 1`).bind(agora).first();
     if (!t || (acoes.cabe && !await acoes.cabe())) return;
-    const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1, resultado = NULL WHERE conv_id = ?2 AND estado = 'fila'
-      AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max} AND ${VEZ_DO_PESO}`).bind(agora, t.conv_id).run();
+    const vez = await env.DB.prepare(`UPDATE hermes_trabalhos SET estado = 'rodando', inicio = ?1, resultado = NULL, ordem = NULL, espera_ate = NULL, antes = NULL WHERE conv_id = ?2 AND estado = 'fila' AND COALESCE(espera_ate, 0) <= ?1
+      AND (SELECT COUNT(*) FROM hermes_trabalhos WHERE estado = 'rodando') < ${max} AND ${VEZ_DO_PESO} AND ${SEM_PEDIDO}`).bind(agora, t.conv_id).run();
     if (!vez.meta.changes) return;
     t = await env.DB.prepare('SELECT * FROM hermes_trabalhos WHERE conv_id = ?').bind(t.conv_id).first(); // uma correção pode ter entrado depois da leitura
     try {
@@ -235,7 +258,7 @@ async function andarFila(env, acoes, agora) {
 }
 
 async function fechar(env, acoes, t, estado, resultado, agora) {
-  await env.DB.prepare("UPDATE hermes_trabalhos SET estado = ?, resultado = ?, fim = ?, aviso = ?, aviso_em = 0, aviso_run = NULL, aviso_vezes = 0 WHERE conv_id = ? AND estado = 'rodando' AND run_id IS ?")
+  await env.DB.prepare("UPDATE hermes_trabalhos SET estado = ?, resultado = ?, fim = ?, aviso = CASE WHEN EXISTS (" + DA_OFICINA + "hermes_trabalhos.conv_id) THEN NULL ELSE ? END, aviso_em = 0, aviso_run = NULL, aviso_vezes = 0 WHERE conv_id = ? AND estado = 'rodando' AND run_id IS ?")
     .bind(estado, resultado, agora, estado === 'parado' ? null : 'pendente', t.conv_id, t.run_id).run(); // run_id: vale para a execução que foi olhada, não para uma que começou depois
 }
 
@@ -281,8 +304,8 @@ async function naoSaiu(env, t, se, args, agora, desistir = false) {
   const r = await env.DB.prepare(`UPDATE hermes_trabalhos SET aviso = ?, aviso_vezes = ?, aviso_em = ? WHERE conv_id = ? AND ${se}`).bind(acabou ? 'reserva' : 'pendente', vezes, agora, t.conv_id, ...args).run();
   if (acabou && r.meta.changes) await guardarRecado(env, { id: `fim_${t.conv_id}_${t.fim}`, conv: t.pai, tipo: 'fim', texto: textoDaReserva(t) }, agora);
 }
-/** Há notícia por dar ou sendo escrita? A ronda passa de novo em segundos em vez de esperar o próximo minuto. */
-export const noticiasAbertas = async (env, agora = Date.now()) => !!(await env.DB.prepare("SELECT 1 AS n FROM hermes_trabalhos WHERE aviso IN ('pendente', 'enviando', 'escrevendo') AND fim > ? LIMIT 1").bind(agora - NOTICIA_PRAZO).first());
+/** Há notícia por dar ou sendo escrita, ou alguém seguro pelo Quadro que já pode começar? A ronda passa de novo em segundos em vez de esperar o próximo minuto. */
+export const noticiasAbertas = async (env, agora = Date.now()) => !!(await env.DB.prepare("SELECT 1 AS n FROM hermes_trabalhos WHERE (aviso IN ('pendente', 'enviando', 'escrevendo') AND fim > ?1) OR (estado = 'fila' AND espera_ate > ?2) LIMIT 1").bind(agora - NOTICIA_PRAZO, agora - 60e3).first());
 
 /** Uma mensagem na conversa em nome da Rami, escrita pelo servidor. O mesmo id não entra duas vezes. */
 export async function guardarRecado(env, { id, conv, tipo, texto }, agora = Date.now()) {

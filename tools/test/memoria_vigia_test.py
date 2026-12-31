@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Vigia da memória contra processos de verdade, numa fatia só da prova (provacaixa.slice, 1 GB).
-Rode à mão: python3 -I tools/test/memoria_vigia_test.py     (MV_SO=estouro,caixa,faxina,pausa,vez,porta,emulador,esquecido,emuso,abas roda só essas partes;
+Rode à mão: python3 -I tools/test/memoria_vigia_test.py     (MV_SO=estouro,caixa,faxina,pausa,vez,porta,emulador,dois,freio,esquecido,emuso,abas roda só essas partes;
 as três últimas levam uns 4 min cada. MV_VIGIA=<arquivo> prova outro vigia, para ver a prova falhar no antigo)
 O vigia da prova só mexe em processo com MV_PROVA no ambiente, a memória livre dele é simulada e o aviso vai para um servidor falso.
-Nada dos agentes é tocado. Precisa de 6 GB livres (o estouro usa pouco mais de 1 GB)."""
+Nada dos agentes é tocado. Precisa de 4 GB livres (a caixa da prova é de 1 GB)."""
 import glob, hashlib, http.server, importlib.util, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,6 +15,7 @@ GATEWAY = f'minha-vida-prova-gateway-{EU}.service'               # o vigia que e
 D = tempfile.mkdtemp(prefix='prova-memoria-', dir=os.environ.get('TMPDIR'))
 MARCA = f'MV_PROVA={os.path.basename(D)}'
 SIMULA, ESTADO = f'{D}/livre', f'{D}/estado.json'
+UM, RECADO = f'{D}/um-por-vez', f'{D}/recado'                  # com o arquivo UM, um pesado por vez: é como rodam as partes antigas
 LIMPO = {k: v for k, v in os.environ.items() if 'HERMES' not in k}
 LIMPO.update([MARCA.split('=')])
 falhas, feitas, avisos = [], 0, []
@@ -80,7 +81,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 log = open(f'{D}/vigia.log', 'w')
 def vigiar(passo='1'):
     return subprocess.Popen([sys.executable, '-I', VIGIA], stdout=log, stderr=log, env=dict(os.environ, VIGIA_FATIA=FATIA, VIGIA_SO_COM=MARCA, VIGIA_SIMULA=SIMULA,
-        VIGIA_ESTADO=ESTADO, VIGIA_APP=f'http://127.0.0.1:{srv.server_port}', VIGIA_FATOR='0.05', VIGIA_HERMES=GATEWAY, VIGIA_PESADO='150', VIGIA_FILAS=f'{D}/filas', VIGIA_PASSO=passo, VIGIA_COMANDOS=f'{D}/hbh-prova', VIGIA_COPIA=f'{D}/browser-profile/chrome', VIGIA_EMULADOR=r'/emulador-de-prova\0(?:.*\0)?-avd\0'))
+        VIGIA_ESTADO=ESTADO, VIGIA_APP=f'http://127.0.0.1:{srv.server_port}', VIGIA_FATOR='0.05', VIGIA_UM=UM, VIGIA_AVISO=f'{D}/avisar', VIGIA_HERMES=GATEWAY, VIGIA_PESADO='150', VIGIA_FILAS=f'{D}/filas', VIGIA_PASSO=passo, VIGIA_COMANDOS=f'{D}/hbh-prova', VIGIA_COPIA=f'{D}/browser-profile/chrome', VIGIA_EMULADOR=r'/emulador-de-prova\0(?:.*\0)?-avd\0'))
 
 
 CONTA = '''import sys, time
@@ -162,7 +163,7 @@ def pausa():
     global v
     a = escopo('pesado', [sys.executable, '-c', CONTA, f'{D}/a', '220', '350'], 'prova_a'); b = escopo('leve', [sys.executable, '-c', CONTA, f'{D}/b', '10', '350'], 'prova_b')
     ate(lambda: conta('a') > 5 and conta('b') > 5)
-    livre(1200); time.sleep(4); n = conta('a'); time.sleep(1); confere('com 1200 MB livres ninguém para', conta('a') > n)
+    livre(1200); time.sleep(4); n = conta('a'); confere('com 1200 MB livres ninguém para', bool(ate(lambda: conta('a') > n, 6)) and not parados())
     livre(800); parou = ate(parados, 8); livre(1000); time.sleep(.5); n, m = conta('a'), conta('b'); time.sleep(2)
     confere('com 800 MB o agente mais pesado pausa', bool(parou) and conta('a') == n, (n, conta('a'))); confere('o leve continua', conta('b') > m)
     e = parados(); confere('o estado diz qual comando parou', len(e) == 1 and 'prova-pesado' in next(iter(e)), e)
@@ -177,7 +178,7 @@ def pausa():
     time.sleep(32); c = escopo('outro', [sys.executable, '-c', CONTA, f'{D}/c', '220', '400'], 'prova_c'); ate(lambda: conta('c') > 5)
     livre(800); ate(lambda: len(avisos) > 1, 12); confere('outro episódio, outro aviso', len(avisos) == 2, avisos)
     v.terminate(); v.wait(); sh(sys.executable, '-I', VIGIA, 'soltar', env=dict(os.environ, VIGIA_FATIA=FATIA, VIGIA_ESTADO=ESTADO))
-    n = conta('c'); time.sleep(1); confere('desligar o vigia solta o que estava pausado', conta('c') > n and not parados()); v = vigiar()
+    n = conta('c'); confere('desligar o vigia solta o que estava pausado', bool(ate(lambda: conta('c') > n, 10)) and not parados())   # parte dele volta do disco: 1 s não bastava com o notebook ocupado; v = vigiar()
     livre(200); c.wait(40); confere('último recurso, com tudo pausado e a memória acabando: encerra o maior', c.returncode in (-9, 137), c.returncode); livre(8000)
 
 
@@ -277,6 +278,64 @@ def emulador():
     b = escopo('ponte', ['bash', '-c', f'"$0/adb" -c "import time; time.sleep(60)" fork-server server & exec "$0/ffmpeg" -c "$1" "$0/ponte" 20', D, TRABALHA], 'prova_ponte'); espera_vez('prova_ponte')
     p = ate(lambda: next((int(x) for x in sh('pgrep', '-f', f'^{D}/adb ').stdout.split()), 0)); confere('a ponte com o emulador (adb), nascida dentro de um comando que espera, não para com ele', bool(p and ate(lambda: '/caixa-adb-' in onde(p))) and not gelado(p) and parou('ponte'), onde(p))
     a.wait(30); b.wait(30); p and vivo(p) and os.kill(p, signal.SIGKILL)
+
+
+# ---------- dois pesados quando a memória comporta ----------
+# Os picos por tipo são os de verdade (PICO, no vigia): video 1000 MB, compilação 5000, programa desconhecido 5500. A memória livre é simulada, e a folga exigida depois dos dois é 2560
+def segundo(d, s=8): return ate(lambda: daVez().get('segundo') == d, s)
+def sem_segundo(s=8): return bool(ate(lambda: daVez() and not daVez().get('segundo'), s))
+def gradle(nome, voltas, sessao):
+    """Uma compilação de mentira: o pedido (com gradle-wrapper.jar no comando), que espera, e o compilador, que trabalha."""
+    return escopo(nome, ['bash', '-c', f'"$0" -c "$1" "$2" {voltas} launcher.daemon.bootstrap.GradleDaemon & exec "$0" -c "import subprocess, sys, time; time.sleep({voltas} * .11 + 1)" gradle-wrapper.jar', ferramenta('java-de-prova'), TRABALHA, f'{D}/{nome}'], sessao)
+def dois_vigia(um=False):
+    global v; v.terminate(); v.wait(); (open(UM, 'w').close() if um else os.path.exists(UM) and os.unlink(UM)); livre(8000); v = vigiar()
+
+
+def dois():
+    global v; dois_vigia(); ja = len(avisos)
+    a = pesado('w1', 330, 'prova_w1'); dono('prova_w1'); b = pesado('w2', 120, 'prova_w2')
+    confere('sobra memória: dois pesados andam juntos', segundo('prova_w2') and anda('w1') and anda('w2'), daVez())
+    c = pesado('w3', 40, 'prova_w3'); confere('o terceiro espera', espera_vez('prova_w3') and parou('w3') and anda('w1') and anda('w2'), daVez())
+    v.kill(); v.wait(); time.sleep(.5); v = vigiar(); time.sleep(3); confere('o vigia caiu e voltou: os mesmos dois e a mesma fila', (daVez().get('dono'), daVez().get('segundo'), list(daVez().get('esperando', {}))) == ('prova_w1', 'prova_w2', ['prova_w3']) and parou('w3'), daVez())
+    b.wait(30); confere('acabou o segundo: o terceiro entra no lugar dele, sem esperar o primeiro', segundo('prova_w3') and anda('w3') and a.poll() is None, daVez()); c.wait(20)
+    livre(4400); time.sleep(.5); d = pesado('w4', 20, 'prova_w4'); confere('não cabe com folga (4400 livres, dois vídeos de 1000): espera como antes', espera_vez('prova_w4') and not daVez().get('segundo') and parou('w4'), daVez())
+    livre(8000); confere('a memória voltou: entra', segundo('prova_w4')); d.wait(20); a.wait(40)
+    confere('nada se perdeu nem repetiu', all((inteiro('w1', 330), inteiro('w2', 120), inteiro('w3', 40), inteiro('w4', 20), (a.returncode, b.returncode, c.returncode, d.returncode) == (0,) * 4))); ate(lambda: not daVez(), 10)
+
+    # sem folga, o segundo a chegar para onde está, e depois retoma do mesmo ponto
+    a = pesado('y1', 250, 'prova_y1'); dono('prova_y1'); b = pesado('y2', 90, 'prova_y2'); segundo('prova_y2'); anda('y2'); livre(1700)
+    confere('acabou a folga: o segundo para, o primeiro segue', sem_segundo() and parou('y2') and anda('y1') and 'prova_y2' in daVez()['esperando'], daVez()); confere('e não vira aviso de pausa no celular', len(avisos) == ja, avisos)
+    livre(8000); confere('a folga voltou: ele continua', segundo('prova_y2', 15) and anda('y2'), daVez()); a.wait(40); b.wait(30); confere('os dois terminam inteiros', inteiro('y1', 250) and inteiro('y2', 90)); ate(lambda: not daVez(), 10)
+
+    # ordem de chegada: o leve passa na frente do que não cabe, mas quando o primeiro acaba a vez é de quem chegou antes
+    a = pesado('z1', 130, 'prova_z1'); dono('prova_z1'); livre(8000); g = escopo('z2', [sys.executable, '-c', CONTA, f'{D}/z2', '200', '90'], 'prova_z2'); espera_vez('prova_z2', 12); livre(6500)
+    confere('programa sem medida conta pelo pior: com 6500 MB não entra', not segundo('prova_z2', 3) and parou('z2'), daVez()); c = pesado('z3', 260, 'prova_z3'); confere('um leve que chegou depois aproveita o lugar', segundo('prova_z3') and anda('z3') and parou('z2'), daVez())
+    a.wait(40); confere('acabou o primeiro: a vez é do que chegou antes, e o leve que não cabe com ele volta a esperar', dono('prova_z2') and anda('z2') and parou('z3') and 'prova_z3' in daVez()['esperando'], daVez())
+    g.wait(60); c.wait(60); confere('todos terminam', inteiro('z1', 130) and inteiro('z2', 90) and inteiro('z3', 260)); livre(8000); ate(lambda: not daVez(), 10)
+
+    # combinações: compilação com vídeo cabe em 9000; duas compilações nunca; emulador sempre sozinho
+    livre(9500); a = gradle('k1', 260, 'prova_k1'); confere('quem compila tem a vez', dono('prova_k1') and anda('k1'), daVez()); b = pesado('k2', 60, 'prova_k2'); confere('compilação e vídeo juntos', segundo('prova_k2') and anda('k2') and anda('k1'), daVez())
+    livre(14000); c = gradle('k3', 30, 'prova_k3'); b.wait(20); confere('duas compilações nunca, por mais memória que haja', espera_vez('prova_k3') and not segundo('prova_k3', 3) and anda('k1'), daVez()); a.wait(60); confere('a segunda roda depois', dono('prova_k3')); c.wait(30); ate(lambda: not daVez(), 10)
+    os.makedirs(f'{D}/filas/senhas', exist_ok=True); open(f'{D}/filas/emulador', 'w').close(); x = pesado('q1', 120, 'prova_q1'); dono('prova_q1')
+    b = escopo('q2', ['bash', '-c', f'exec "{ferramenta("qemu-system-x86_64")}" -c "$0" "$1" 60 -avd outra', TRABALHA, f'{D}/q2'], 'prova_q2'); confere('emulador não entra como segundo', espera_vez('prova_q2', 12) and not segundo('prova_q2', 3) and parou('q2'), daVez())
+    x.wait(30); dono('prova_q2'); c = pesado('q3', 20, 'prova_q3'); confere('nem aceita companhia: o que fica dele aqui mede décimos de segundo', espera_vez('prova_q3') and not segundo('prova_q3', 3) and anda('q2'), daVez()); b.wait(30); c.wait(30); ate(lambda: not daVez(), 10)
+
+    Falso.estados = {'prova_n1': 'rodando', 'prova_n2': 'pronto'}; a = pesado('n1', 90, 'prova_n1'); dono('prova_n1'); b = pesado('n2', 20, 'prova_n2'); espera_vez('prova_n2', 3); time.sleep(2)
+    confere('o que um agente encerrado largou não ganha o segundo lugar', parou('n2') and daVez().get('segundo') is None, daVez()); a.wait(20); b.wait(30); Falso.estados = {}; ate(lambda: not daVez(), 10)
+    dois_vigia(um=True)
+
+
+def freio():
+    """Memória que falta repetida, ou programa encerrado, com dois juntos: volta sozinho a um por vez, avisa uma vez e fica assim até alguém tirar o arquivo."""
+    with open(f'{D}/avisar', 'w') as f: f.write(f'#!/bin/bash\n[ -e "{D}/recusou" ] || {{ touch "{D}/recusou"; exit 1; }}\necho "$1" >>"{RECADO}"\n')
+    os.chmod(f'{D}/avisar', 0o755); dois_vigia()
+    a = pesado('j1', 3000, 'prova_j1'); dono('prova_j1'); b = pesado('j2', 3000, 'prova_j2'); segundo('prova_j2'); livre(1700); sem_segundo(); livre(8000)
+    confere('faltou uma vez: volta a dois', segundo('prova_j2', 15) and not os.path.exists(UM), daVez()); livre(1700); confere('faltou de novo na mesma hora: um por vez', bool(ate(lambda: os.path.exists(UM), 8)) and sem_segundo())
+    livre(8000); confere('com a memória de volta, continua um por vez', not segundo('prova_j2', 5) and parou('j2') and anda('j1'), daVez())
+    confere('avisa o dono uma vez, mesmo com o app fora do ar na primeira tentativa', bool(ate(lambda: conta('recado'), 20)) and not time.sleep(3) and conta('recado') == 1, conta('recado'))
+    os.unlink(UM); confere('tirado o arquivo, voltam os dois, sem reiniciar nada', segundo('prova_j2', 10) and anda('j2'), daVez()); open(UM, 'w').close(); confere('posto à mão, um por vez na hora', sem_segundo() and parou('j2'), daVez()); time.sleep(2); confere('e sem aviso, porque foi alguém que pediu', conta('recado') == 1)
+    os.unlink(UM); segundo('prova_j2', 10); x = escopo('estouro2', [sys.executable, '-c', 'x=[]\nwhile 1: x.append(bytearray(b"1"*(20<<20)))'], 'prova_leve2'); x.wait(60)
+    confere('a caixa encerrou um programa com dois juntos: um por vez', bool(ate(lambda: os.path.exists(UM), 8)), x.returncode); encerrar('j1'); encerrar('j2'); a.wait(10); b.wait(10); dois_vigia(um=True)
 
 
 # ---------- navegador esquecido, medido por comando de agente ----------
@@ -421,12 +480,13 @@ def abas():
 
 
 disp = int(re.search(r'MemAvailable:\s+(\d+)', open('/proc/meminfo').read())[1]) // 1024
-if disp < 6000: sys.exit(f'só {disp} MB livres: nada foi testado')
-sh('systemctl', '--user', 'set-property', '--runtime', FATIA, 'MemoryMax=1G', 'MemorySwapMax=0'); livre(8000)
+sh('systemctl', '--user', 'set-property', '--runtime', FATIA, 'MemoryMax=1G', 'MemorySwapMax=0'); livre(8000); open(UM, 'w').close()
 so = set(filter(None, os.environ.get('MV_SO', '').split(',')))
+precisa = 1800 if so and so <= {'vez', 'dois', 'freio', 'pausa', 'porta', 'emulador'} else 4000   # tudo cabe na caixa de 1 GB; as outras abrem também um Chrome fora dela
+if disp < precisa: sys.exit(f'só {disp} MB livres: nada foi testado')
 v = vigiar()
 try:
-    for f in (estouro, caixa, faxina, pausa, vez, porta, emulador, esquecido, emuso, abas):
+    for f in (estouro, caixa, faxina, pausa, vez, porta, emulador, dois, freio, esquecido, emuso, abas):
         if not so or f.__name__ in so: print('==', f.__name__, flush=True); f()
 finally:
     v.terminate(); v.wait(); srv.shutdown()

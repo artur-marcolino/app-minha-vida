@@ -3,7 +3,8 @@
 // Quem mudou:  dono = pela sessão dele · rami = pedido dela, com o OK dele (ou "muda e conta") · fora = apareceu diferente sem passar por aqui (terminal, outro programa)
 // O Hermes não diz quem mexeu nem quando vale. Por isso o servidor guarda a última foto do que está gravado (kv controle_visto) e compara a cada leitura.
 import { HttpError } from '../http.js';
-import { lerCatalogo, opcoesDe, validarPref } from '../hermes.js';
+import { lerCatalogo, opcoesDe, tocarFila, validarPref } from '../hermes.js';
+import { ehDeAgente, nomeDoPedido, SEM_PRAZO } from '../muito-alto.js';
 import { guardarRecado } from '../rami.js';
 import { AJUSTES, CHAVES_DOS_AJUSTES, DO_AJUSTE, VALE, conferir, emPalavras, igual, opcoes } from './catalogo.js';
 import { AVANCADAS } from './chaves.js';
@@ -203,9 +204,9 @@ export async function anotarPreferencias(env, antes, depois, cat) {
    O token dela (AGENT_TOKEN) só cria pedido. Aplicar exige a sessão do dono: pela tela Controle, ou pelo cartão de aprovação que a 1.7.0 já mostra
    (respostaDoCartao, chamada por hermes.js). O plugin fecha o atalho do terminal. Vale também em YOLO: quem é regulado não solta a própria regra. */
 const PEDIDO_ATE = 24 * 3600e3, CARTAO_ATE = 10 * 60e3;
-export const fichaDoPedido = p => ({ id: p.id, em: p.em, conversa: p.conv, ajuste: p.ajuste, nome: AJUSTES.get(p.ajuste)?.nome || p.ajuste, de: p.de_txt, para: p.para_txt, porque: p.porque || '', estado: p.estado, respondido: p.respondido, perigo: lerPerigo(p) });
+export const fichaDoPedido = p => ({ id: p.id, em: p.em, conversa: p.conv, ajuste: p.ajuste, nome: ehDeAgente(p) ? nomeDoPedido(p) : AJUSTES.get(p.ajuste)?.nome || p.ajuste, de: p.de_txt, para: p.para_txt, porque: p.porque || '', estado: p.estado, respondido: p.respondido, perigo: lerPerigo(p) });
 function lerPerigo(p) { const x = AJUSTES.get(p.ajuste), d = x?.perigo?.(lerJson(p.para), lerJson(p.de)); return d ? { titulo: d[0], texto: d[1], botao: d[2] } : null; }
-export const vencerPedidos = env => env.DB.prepare("UPDATE controle_pedidos SET estado = 'vencido', respondido = ?1 WHERE estado = 'aberto' AND em < ?2").bind(Date.now(), Date.now() - PEDIDO_ATE).run();
+export const vencerPedidos = env => env.DB.prepare("UPDATE controle_pedidos SET estado = 'vencido', respondido = ?1 WHERE estado = 'aberto' AND em < ?2 AND " + SEM_PRAZO).bind(Date.now(), Date.now() - PEDIDO_ATE).run();
 
 export async function pedir(env, { ajuste, valor, porque, sessao, previa = false }) {
   const x = await achar(env, String(ajuste || '')), regra = (await lerApp(env))('controle.rami');
@@ -216,7 +217,7 @@ export async function pedir(env, { ajuste, valor, porque, sessao, previa = false
   const v = conferirTudo(x, valor, r), era = r.valor(x);
   if (igual(v, era)) return { estado: 'igual', diz: `${x.nome} já está em ${palavras(x, era, r)}.` };
   const conv = sessao ? (await env.DB.prepare('SELECT COALESCE((SELECT pai FROM hermes_trabalhos WHERE conv_id = ?1), (SELECT id FROM hermes_conv WHERE id = ?1)) AS c').bind(str(sessao, 80)).first())?.c || null : null;
-  const livre = regra === 'conta' && x.area !== 'permissoes' && !x.chave && !x.perigo?.(v, era);
+  const livre = regra === 'conta' && x.area !== 'permissoes' && !x.chave && !x.perigo?.(v, era) && !(x.id === 'agentes.raciocinio' && ['xhigh', 'max'].includes(v)); // Muito alto só com o OK dele (30/12/2026), também quando ela "muda e conta"
   if (livre && !previa) { const m = await mudar(env, x.id, v, { quem: 'rami', conv, porque }); return { estado: 'mudou', n: m.n, diz: `${x.nome}: de ${palavras(x, era, r)} para ${m.texto}. Vale ${VALE[x.vale]}. Conte a ele e diga que dá para desfazer no Controle.` }; }
   if (livre) return { estado: 'livre' };
   await vencerPedidos(env);
@@ -258,6 +259,10 @@ export async function responder(env, id, resposta) {
   const p = await env.DB.prepare('SELECT * FROM controle_pedidos WHERE id = ?').bind(id).first();
   if (!p) throw new HttpError(404, 'not_found', 'Pedido não encontrado.');
   if (p.estado !== 'aberto' && p.estado !== 'indo') throw new HttpError(409, 'ja_respondido', p.estado === 'vencido' ? 'Esse pedido venceu.' : 'Esse pedido já foi respondido.');
+  if (ehDeAgente(p)) { // o raciocínio de um agente só (src/muito-alto.js): a resposta é o próprio pedido, e a fila anda na hora
+    const r = await env.DB.prepare("UPDATE controle_pedidos SET estado = ?, respondido = ? WHERE id = ? AND estado = 'aberto'").bind(resposta, Date.now(), id).run(); if (!r.meta.changes) throw new HttpError(409, 'ja_respondido', 'Esse pedido já foi respondido.');
+    await tocarFila(env).catch(e => console.error('agentes (fila)', e && (e.code || e.name))); return { estado: resposta === 'sim' ? 'mudou' : 'nao', pedido: id };
+  }
   if (resposta === 'sim') return aplicar(env, p);
   await env.DB.prepare("UPDATE controle_pedidos SET estado = 'nao', respondido = ? WHERE id = ? AND estado IN ('aberto', 'indo')").bind(Date.now(), id).run();
   return { estado: 'nao', pedido: id };

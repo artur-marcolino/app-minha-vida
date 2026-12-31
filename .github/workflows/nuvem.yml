@@ -1,0 +1,93 @@
+# Os testes que rodavam só no notebook: servidor, app e celular simulado, cada parte numa máquina Linux. Quem manda e lê o resultado é ferramentas/nuvem/nuvem.py; o que rodar vem em ferramentas/nuvem/pedido.json.
+# O repositório é público e tudo o que aparece aqui também: servidor, Hermes e Google são de mentira, nenhum segredo entra e nada é assinado para sair.
+name: nuvem
+on:
+  push:
+    branches: ['nuvem/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plano:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      servidor: ${{ steps.p.outputs.servidor }}
+      app: ${{ steps.p.outputs.app }}
+      celular: ${{ steps.p.outputs.celular }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, sparse-checkout: ferramentas/nuvem }
+      - id: p
+        run: python3 -I ferramentas/nuvem/parte.py plano >> "$GITHUB_OUTPUT"
+  servidor:
+    needs: plano
+    if: needs.plano.outputs.servidor == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: python3 -I ferramentas/nuvem/parte.py defeitos
+      - run: npx tsc --noEmit && npx vite build --logLevel error && node tools/check.mjs
+      - run: TZ=UTC npm test
+  apk:
+    needs: plano
+    if: needs.plano.outputs.celular != '[]'
+    name: app de teste
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/preparar
+      - uses: gradle/actions/setup-gradle@v6
+        with: { cache-read-only: false } # o padrão só guarda no ramo principal
+      - run: python3 -I ferramentas/nuvem/parte.py defeitos defeitos_celular && python3 -I ferramentas/nuvem/parte.py gradle :novo:assembleDebug
+      - uses: actions/upload-artifact@v7
+        with: { name: apk, path: android/novo/build/outputs/apk/debug/novo-debug.apk, retention-days: 3, compression-level: 0, if-no-files-found: error }
+  app:
+    needs: plano
+    if: needs.plano.outputs.app != '[]'
+    strategy: { fail-fast: false, matrix: { parte: '${{ fromJSON(needs.plano.outputs.app) }}' } }
+    name: app ${{ matrix.parte.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/preparar
+      - uses: gradle/actions/setup-gradle@v6
+        with: { cache-read-only: false }
+      - run: python3 -I ferramentas/nuvem/parte.py defeitos && python3 -I ferramentas/nuvem/parte.py app '${{ matrix.parte.nome }}'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'app-${{ matrix.parte.nome }}', path: saida, retention-days: 3 }
+  celular:
+    needs: plano
+    if: needs.plano.outputs.celular != '[]'
+    strategy: { fail-fast: false, matrix: { parte: '${{ fromJSON(needs.plano.outputs.celular) }}' } }
+    name: celular ${{ matrix.parte.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/preparar
+        with: { emulador: '${{ matrix.parte.android }}' }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Ligar o emulador enquanto o app é compilado em outra máquina
+        run: python3 -I ferramentas/nuvem/parte.py ligar '${{ matrix.parte.android }}'
+      - name: Esperar o app
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: python3 -I ferramentas/nuvem/parte.py esperar-app
+      - name: Roteiros
+        run: python3 -I ferramentas/nuvem/parte.py celular '${{ matrix.parte.nome }}'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'celular-${{ matrix.parte.nome }}', path: saida, retention-days: 3 }

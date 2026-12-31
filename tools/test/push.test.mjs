@@ -33,6 +33,8 @@ const sql19 = readFileSync(new URL('../../migrations/0019_noticias.sql', import.
 
 const sql20 = readFileSync(new URL('../../migrations/0020_avisos.sql', import.meta.url), 'utf8');
 const sql22 = readFileSync(new URL('../../migrations/0022_avisos_app.sql', import.meta.url), 'utf8');
+const sql32 = readFileSync(new URL('../../migrations/0032_oficina.sql', import.meta.url), 'utf8');
+const sql33 = readFileSync(new URL('../../migrations/0033_crivo.sql', import.meta.url), 'utf8');
 
 const ORIGIN = 'https://app.test';
 const enc = new TextEncoder();
@@ -56,6 +58,8 @@ function makeD1() {
   db.exec(sql19);
   db.exec(sql20);
   db.exec(sql22);
+  db.exec(sql32); // o aviso de pedido deixa de fora o agente da oficina
+  db.exec(sql33);
   // nos testes a resposta já veio: sem isto o aviso esperaria PRAZO_SAIDA
   db.exec("CREATE TRIGGER saida_padrao AFTER INSERT ON hermes_runs WHEN NEW.saida IS NULL BEGIN UPDATE hermes_runs SET saida = 'Resposta **pronta**.' WHERE run_id = NEW.run_id; END");
 

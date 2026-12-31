@@ -30,7 +30,7 @@ export async function ligar({ casa = CASA, ambiente, unidade = '', segredos = {}
   app.env.HERMES = { fetch(u, o = {}) { const x = new URL(u); if (x.pathname === '/v1/runs' && o.body) { const b = JSON.parse(o.body); if (b.provider) b.provider = 'custom'; o = { ...o, body: JSON.stringify(b) }; } return fetch(HERMES + x.pathname + x.search, o); } };
   if (porta) await new Promise(r => app.servidor.listen(porta, '127.0.0.1', r)); // é por aqui que o plugin, dentro do Hermes, pergunta
   const cookie = (await chamar('GET', '/auth/dev')).h.get('set-cookie').split(';')[0];
-  return { app, db: app.env.DB.cru, pasta, api: (m, c, b) => chamar(m, '/api' + c, b, { cookie }), ctl: (m, c, b) => chamar(m, '/api/controle' + c, b, { cookie }), agente: (m, c, b) => chamar(m, '/api/agente' + c, b, { authorization: 'Bearer token-da-bancada-do-controle' }),
+  return { app, db: app.env.DB.cru, pasta, cookie, api: (m, c, b) => chamar(m, '/api' + c, b, { cookie }), ctl: (m, c, b) => chamar(m, '/api/controle' + c, b, { cookie }), agente: (m, c, b) => chamar(m, '/api/agente' + c, b, { authorization: 'Bearer token-da-bancada-do-controle' }),
     async fechar() { mao.fechar(); await app.fechar(1000); rmSync(pasta, { recursive: true, force: true }); } };
 }
 export const dorme = ms => new Promise(r => setTimeout(r, ms));

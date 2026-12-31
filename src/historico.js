@@ -151,9 +151,16 @@ export function autorDaMensagem(m) {
 
 // Mensagens que o próprio app manda para a conversa continuar (não foram escritas pelo dono).
 export const MARCA_APP = '[[app]]';
-// Destas, a que conta o fim de um agente (textoDoAviso, em rami.js): a resposta é uma mensagem nova da Rami, não a continuação da anterior.
-const NOTICIA = /^\[\[app\]\] O (?:agente|trabalho) "/;
+// Destas, a que conta o fim de um agente (textoDoAviso, em rami.js) ou pede o crivo dela (servidor/oficina/crivo.mjs): a resposta é uma mensagem nova da Rami, não a continuação da anterior.
+const NOTICIA = /^\[\[app\]\] (?:O (?:agente|trabalho) "|Oficina noturna: )/;
 export const ehNoticia = texto => NOTICIA.test(String(texto || ''));
+
+// O que só vale para uma mensagem (hora, agentes, anexos, voz) vai no fim dela, neste bloco, e nunca nas instruções: elas vêm antes da conversa, e uma letra
+// trocada ali faz o modelo regravar a conversa inteira. O Hermes guarda a mensagem como foi mandada, então quem lê o histórico dele tira o bloco com semEstado.
+// A primeira linha faz parte da marca: o que o dono escrever ou colar com [[app:estado]] continua aparecendo.
+const BLOCO = /\s*\[\[app:estado\]\]\nEscrito pelo app, não pelo dono\.(?:(?!\[\[app:estado\]\])[^])*?\n\[\[\/app:estado\]\]/g;
+export const comEstado = (texto, estado) => (estado ? `${texto}\n\n[[app:estado]]\nEscrito pelo app, não pelo dono. ${estado.replace(/app:estado(?=\]\])/g, 'app estado')}\n[[/app:estado]]` : texto);
+export const semEstado = texto => String(texto ?? '').replace(BLOCO, '');
 
 const pensamentoDe = m => str(typeof m.reasoning === 'string' && m.reasoning.trim() ? m.reasoning
   : typeof m.reasoning_content === 'string' ? m.reasoning_content : '', MAX_PENSAMENTO).trim();
@@ -172,7 +179,7 @@ export function limparMensagens(lista, limpar = t => t) {
     }
     const em = m.timestamp ? Math.round(m.timestamp * 1000) : null;
     if (m.role === 'user') {
-      const texto = typeof m.content === 'string' ? m.content : '';
+      const texto = typeof m.content === 'string' ? semEstado(m.content) : '';
       const autor = autorDaMensagem(m);
       if (!texto.trim() || autor === 'oculta') continue;
       if (texto.startsWith(MARCA_APP)) { const n = ehNoticia(texto); separa = n || emNoticia; emNoticia = n; continue; }

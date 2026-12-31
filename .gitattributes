@@ -3,3 +3,5 @@
 *.png binary
 *.jpg binary
 *.ico binary
+# o cmd do Windows quer o fim de linha dele
+*.cmd text eol=crlf
