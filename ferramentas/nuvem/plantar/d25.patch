@@ -1,0 +1,10 @@
+--- novo/AppNovo.kt
++++ novo/AppNovo.kt
+@@ -32,6 +32,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
+ internal fun abrirDestino(c: Casca, d: String) {
+     // só na versão de teste, para os roteiros abrirem qualquer tela já com a conta: "TELA|financas/conta&id=3"
+     if (BuildConfig.TESTE && d.startsWith("TELA|")) { val p = d.removePrefix("TELA|").split('&'); c.trocar(p[0], *p.drop(1).map { it.substringBefore('=') to it.substringAfter('=') }.toTypedArray()); return }
+-    val x = d.substringAfter('|', ""); if (d.startsWith("RAMI|conversa:")) c.trocar("chat/conversa", "id" to x.substringAfter(':')) else if (d.startsWith("RAMI|agente:")) c.ir("chat/agente", "id" to x.substringAfter(':'))
++    val x = d.substringAfter('|', ""); if (d.startsWith("RAMI|conversa:")) { if (c.topo.id.startsWith("notas/")) return; c.trocar("chat/conversa", "id" to x.substringAfter(':')) } else if (d.startsWith("RAMI|agente:")) c.ir("chat/agente", "id" to x.substringAfter(':'))
+     else c.areas.find { it.id == d.substringBefore('|').lowercase() }?.takeIf { it.construida }?.let { a -> a.destino?.invoke(c, x) ?: c.trocar(a.inicio) }
+ }
