@@ -5,6 +5,7 @@ Description=Bateria completa do Minha Vida (ferramentas/madrugada.sh)
 Type=oneshot
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/bin/bash %h/Documentos/app-minha-vida-nativo/ferramentas/madrugada.sh
-TimeoutStartSec=3h
+# a noite inteira, com segunda volta e notebook ocupado, passou de 2h10 em 31/12/2026
+TimeoutStartSec=5h
 # faltou memória? Cai a bateria, e não o servidor do app
 OOMScoreAdjust=500
