@@ -67,7 +67,8 @@ class ModoCaixa(val chave: String, val altura: Dp, val conteudo: @Composable () 
 class Caixa(
     val texto: String, val enviar: ((String) -> Boolean)? = null, val rotulo: String? = null, val previa: (@Composable (String) -> Unit)? = null, val mais: (() -> Unit)? = null, val mic: (() -> Unit)? = null, val voz: (() -> Unit)? = null,
     val parar: (() -> Unit)? = null, val plano: PlanoCaixa? = null, val botoes: List<BotaoCaixa> = emptyList(), val linha: LinhaCaixa? = null, val extra: (@Composable () -> Unit)? = null, val pode: Boolean = false, val simples: Boolean = false,
-    val modo: ModoCaixa? = null, val campo: TextFieldState? = null, val iconeEnviar: Ph = Icone.arrowUp, /** no computador, na mesma linha, antes do texto: as peças apontadas da Mesa */ val comeco: (@Composable () -> Unit)? = null, /** Apagar com a caixa vazia. Devolve true se usou a tecla */ val apagaVazia: (() -> Boolean)? = null,
+    val modo: ModoCaixa? = null, val campo: TextFieldState? = null, val iconeEnviar: Ph = Icone.arrowUp,
+    /** Celular: recebe imagem e arquivo colados na caixa. Nulo: só texto. No computador quem recebe é RecebeArquivos. */ val cola: ((List<android.net.Uri>) -> Unit)? = null,
 )
 
 /* ================= de onde a tela nasce ================= */
@@ -103,13 +104,11 @@ fun Modifier.origem(o: Origem): Modifier = onPlaced { o.lugar = it }.drawWithCon
     /** O que está escrito na caixa desta tela. Sobrevive a ir e voltar. */
     val escrito = TextFieldState()
     internal val foco = FocusRequester()
+    /** Computador: Ctrl V com o cursor fora da caixa. A imagem copiada entra; texto não, porque ninguém viu onde. */
+    internal var cola: (suspend () -> Unit)? = null
     /** A abertura terminou: hora de começar o que é pesado ou enfeite. */
     var assentada by mutableStateOf(false); internal set
     val naFrente get() = casca.pilha.lastOrNull() === this
-    /** Teclas que são desta tela no computador. antes: antes de quem tem o foco. Devolva true se usou. */
-    internal var tecla: ((androidx.compose.ui.input.key.KeyEvent, antes: Boolean) -> Boolean)? = null
-    /** Rolar aqui não esconde os botões nem a caixa. */
-    internal var firme = false
     /** Largura e altura que a tela tem, em dp. No PC mudam enquanto ele puxa uma divisória. */
     var largura by mutableStateOf(0.dp); internal set
     var altura by mutableStateOf(0.dp); internal set

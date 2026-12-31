@@ -127,7 +127,7 @@ private class FormaDaTela { var direita = 0f; var baixo = 0f; var raio = 0f
 private class Rolagem(val c: Casca, val d: Float, val fixas: Boolean) : NestedScrollConnection {
     private var ac = 0f
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (fixas || c.topo.firme || c.folhaAtual != null) return Offset.Zero
+        if (fixas || c.folhaAtual != null) return Offset.Zero
         val y = -consumed.y; if (y != 0f) { ac = if (sign(y) == sign(ac)) ac + y else y; if (ac > 8 * d && c.barraAlto && c.tecladoFechado) c.barras(false) else if (ac < -8 * d && !c.barraAlto) c.barras(true) }
         if (available.y < -.5f && !c.barraCaixa) c.barraCaixa = true // chegou ao fim
         if (available.y > .5f && !c.barraAlto) c.barras(true)

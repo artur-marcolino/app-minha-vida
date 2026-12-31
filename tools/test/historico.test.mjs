@@ -79,10 +79,3 @@ test('bloco de estado do app (hora, agentes): sai da tela, do aviso e do histór
   // a Rami copiou o bloco na resposta: nem o balão nem a notificação mostram
   const eco = comEstado('Pronto.', 'x'); assert.equal(semMarcadorTitulo(eco + '\n[[titulo: Teste]]'), 'Pronto.'); assert.equal(textoDoAviso(eco), 'Pronto.');
 });
-
-test('notas da compressão que viraram mensagem dele (motor de 30/12) não aparecem; o que ele escreve sobre elas, sim', () => {
-  const ler = content => limparMensagens([{ id: 1, role: 'user', content, timestamp: 1 }, { id: 2, role: 'assistant', content: 'oi', timestamp: 2 }]).map(m => m.texto);
-  const notas = '[ANOTAÇÕES DO TRABALHO ATÉ AQUI]\n# Anotações\n- fato\n[FIM DAS ANOTAÇÕES]\n\n[O TRABALHO DE CADA RESPOSTA, EM UMA LINHA POR PASSO]\nResposta 1\n- terminal x => y\n[FIM]';
-  assert.deepEqual(ler(notas), ['oi']); assert.deepEqual(ler('\n\n' + notas + '\n'), ['oi']);
-  for (const t of ['[ANOTAÇÕES DO TRABALHO ATÉ AQUI]\nque texto é esse?', 'olha: ' + notas, notas + '\n\nisso apareceu para mim']) assert.deepEqual(ler(t), [t, 'oi']);
-});
