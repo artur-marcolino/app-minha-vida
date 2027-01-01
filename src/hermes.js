@@ -46,7 +46,7 @@ import { controleAgente } from './controle/rotas.js';
 import { anotarPreferencias, antesDoCartao, vencerPedidos } from './controle/nucleo.js';
 import { ehCota, marcaDaJanela, recadoDaConversa } from './reserva.js';
 import { limiteAgentes, reservaLigada, modoDeNascenca, podeComecar, regrasDoPlugin, seguraAgentes } from './controle/estado.js';
-import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, MODELO_SONNET, NOMES_DE_MODELO, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, estadoUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel, soOuviu } from './una.js';
+import { umaRami, cabeAgente, porqueNaFila, porqueEspera, estadosDe, avisarPausa, MODELO_AGENTE, MODELO_SONNET, NOMES_DE_MODELO, ESFORCO_AGENTE, INSTRUCAO_AGENTE, instrucoesUna, estadoUna, textoDoModo, fichaLimpa, modoDaSessao, mudarModo, pedidoLegivel } from './una.js';
 import { limparMensagens as limparHistorico, delegacoesAbertas, semSegredos, ehNoticia, comEstado, semEstado, juntarRecados, MARCA_APP, PREVIA_FERRAMENTA } from './historico.js';
 import * as muitoAlto from './muito-alto.js';
 import { agenteDados, ultimasMudancas } from './agente.js';
@@ -56,10 +56,9 @@ import { notasAgente } from './notas.js';
 import { roboDe } from './robo.js';
 import { ESPERA_DESFAZER, comecarIdeia, contextoDaFila, descartarIdeia, fichaDosAjudantes, fotoParaVoltar, guardarIdeia, guardarNasIdeias, juntarAjudantes, listarIdeias, motivoNaFila, ordenarFila, tirarDoQuadro, voltarAgente } from './quadro.js';
 import { contarMesa, guardarResposta, lembrarApontadas, lerMesa, mesaLigada, mesaRota } from './pecas.js';
-import * as rascunho from './rascunho.js';
 import { INSTRUCAO_DESTAQUE, lerDestaque, telaNovaAbriu } from './frentes.js';
 import { INSTRUCAO_ASSUNTO, lerAssunto, semMarcas } from './assunto.js';
-import { CHAVE_VALE, conversaUmaVez, entregarUmaVez, enviosRota, firmarUmaVez, noHistorico, orientarUmaVez, pedidoAceito, pedidoComChave, pedidoRecusado } from './envios.js';
+import { CHAVE_VALE, conversaUmaVez, entregarUmaVez, enviosRota, noHistorico, orientarUmaVez, pedidoAceito, pedidoComChave, pedidoRecusado } from './envios.js';
 import { avisosDaPorta, avisosDitos, comTrocas, concluirTrocas, esquecerConversa, portaRota, trechoDaResposta, umaPorVez } from './porta.js';
 import { arquivosDono, arquivosAgente, anexosDaConversa, apagarDaConversa, apagarOrfaos, listarArquivos } from './arquivos.js';
 
@@ -571,10 +570,7 @@ export const agenteRoute = comMarca(async (req, env, url, extras = {}) => {
   }
   if (umaRami(env)) {
     // O plugin do Hermes pergunta antes de cada ação. Sessão que não é do app: null, e o Hermes segue as regras dele.
-    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') {
-      const sessao = str(url.searchParams.get('sessao'), 80), presa = await rascunho.segurar(sessao), modo = await modoDaSessao(env, sessao); // fala ainda não confirmada: nada com efeito sai sozinho
-      return json({ modo: presa && modo ? 'manual' : modo, ...(await regrasDoPlugin(env)) });
-    }
+    if (url.pathname === '/api/agente/permissao' && req.method === 'GET') return json({ modo: await modoDaSessao(env, str(url.searchParams.get('sessao'), 80)), ...(await regrasDoPlugin(env)) });
     // O vigia da memória (servidor/memoria) pausou agentes: uma mensagem por episódio, que vira a notificação do celular.
     if (url.pathname === '/api/agente/memoria' && req.method === 'POST') return json(await avisarPausa(env, await corpo(req)));
     // E pergunta quem ainda trabalha: programa pesado que um agente já encerrado deixou aberto não segura a vez dos outros.
@@ -875,7 +871,6 @@ export async function execucoesAbertas(env, convId) {
   const { results } = await q.all();
   const abertas = [];
   for (const r of results || []) {
-    if (rascunho.aberto(r.run_id)) continue; // ele ainda não terminou de falar: não é pergunta feita
     let st = null, s = null;
     try {
       const resp = await hfetch(env, '/v1/runs/' + r.run_id, {}, 8000);
@@ -1286,7 +1281,7 @@ async function criarRun(env, { convId, input, estado = '', rami = false, instruc
 }
 
 // Uma Rami só. arquivosEm = a conversa de origem, quando quem vai trabalhar é um agente.
-async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, voz = false, ouviu = '', chave = '', mesa = null }) {
+async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', noticia = false, voz = false, chave = '', mesa = null }) {
   const cat = await lerCatalogo(env), pref = await lerPref(env, cat);
   const modo = (await modoDaSessao(env, convId)) || 'smart';
   if (arquivosEm) {
@@ -1304,7 +1299,7 @@ async function iniciarUna(env, { convId, input, anexos = [], arquivosEm = '', no
   const naMesa = await mesaLigada(env) && await telaNovaAbriu(env); // o app de antes mostraria as marcas enquanto a resposta chega
   const titulo = [ta?.title_auto !== 0 && INSTRUCAO_TITULO, naMesa && INSTRUCAO_ASSUNTO].filter(Boolean).join(' ');
   const instructions = instrucoesUna(convId, { ficha: fichaLimpa(await env.lerFicha?.()), arquivos: [parteArquivos(convId), naMesa && INSTRUCAO_DESTAQUE].filter(Boolean).join('\n'), titulo, modo, contexto });
-  const estado = estadoUna({ agentes, recados, anexos: parteAnexos(anexos).join(' '), oficina: noticia ? '' : env.oficina?.estadoPara(convId), semTitulo: noticia && !!titulo, voz, ouviu, comeco: noticia ? '' : rascunho.contarComeco(convId), trocas: avisos.map(a => a.texto), mesa: await contarMesa(env, mesa, convId) });
+  const estado = estadoUna({ agentes, recados, anexos: parteAnexos(anexos).join(' '), oficina: noticia ? '' : env.oficina?.estadoPara(convId), semTitulo: noticia && !!titulo, voz, trocas: avisos.map(a => a.texto), mesa: await contarMesa(env, mesa, convId) });
   const run = await criarRun(env, { convId, input, estado, instructions, historico, opcoes, modelo: opcoes.model, modo, chave });
   await lembrarApontadas(env, run.run_id, mesa);
   if (avisos.length) await avisosDitos(env, convId, avisos, run.run_id);
@@ -1651,8 +1646,6 @@ export async function registrarAgentes(env) {
 
 const entradaDe = (texto, anexos) => [String(texto ?? '').trim(), anexos.map(a => `[[arquivo:${a}]]`).join('\n')].filter(Boolean).join('\n\n');
 /** A mensagem dele numa conversa: a mesma porta para a tela da conversa e para a caixa única (src/porta.js). */
-/** Só a rota /rascunho põe isto: vindo no corpo de /enviar, não vale. */
-const RASCUNHO = Symbol('rascunho');
 async function enviarNa(env, id, b, chave = '') {
   const c = await conversa(env, id);
   recusarLimpo(await agenteLimpo(env, c.id));
@@ -1669,12 +1662,8 @@ async function enviarNa(env, id, b, chave = '') {
   // os anexos vão no fim do texto como marcadores: assim o histórico do Hermes guarda onde eles estavam
   const input = entradaDe(texto, anexos.map(a => a.id));
   // Anexos vão direto ao Hermes: a Rami não abre arquivos.
-  const adianta = b.rascunho === RASCUNHO;
-  if (adianta && (!umaRami(env) || anexos.length || c.id === env.oficina?.conversa() || !await rascunho.cabe(env, c.id))) throw new HttpError(409, 'rascunho_nao_cabe', 'Esta fala espera o fim para ir.');
-  if (!adianta) await rascunho.darLugar(env, DA_PORTA, c.id);
-  const envio = { convId: c.id, input, anexos, modo, voz: b.voz === true, ouviu: b.voz === true ? str(b.ouviu, 600) : '', chave, mesa: lerMesa(b.mesa) };
+  const envio = { convId: c.id, input, anexos, modo, voz: b.voz === true, chave, mesa: lerMesa(b.mesa) };
   const { run_id: runId, status, now } = b.para === 'rami' && !anexos.length && !umaRami(env) ? await enviarParaRami(env, envio) : await iniciarExecucao(env, envio);
-  rascunho.novaFala(c.id); if (adianta) rascunho.abrir(env, DA_PORTA, { run: runId, conv: c.id, titulo: c.title === 'Nova conversa' ? c.title : null });
   // primeira mensagem dá nome à conversa
   if (c.title === 'Nova conversa') await env.DB.prepare('UPDATE hermes_conv SET title = ?, updated = ? WHERE id = ?').bind(str(tituloCurto((texto || (anexos.every(x => x.tipo.startsWith('audio/')) ? 'Mensagem de voz' : anexos[0].nome))), 60) || 'Conversa', now, c.id).run();
   else await env.DB.prepare('UPDATE hermes_conv SET updated = ? WHERE id = ?').bind(now, c.id).run();
@@ -1683,11 +1672,11 @@ async function enviarNa(env, id, b, chave = '') {
 }
 
 /** O que a porta única precisa daqui. */
-const leu = async (env, run, logo = false) => { // o que a execução já fez, contado pelo próprio fluxo dela. Sem conseguir ler: null
+const leu = async (env, run) => { // o que a execução já fez, contado pelo próprio fluxo dela. Sem conseguir ler: null
   try {
     const r = await hfetch(env, '/v1/runs/' + run + '/events', {}, 1500); if (!r.ok || !r.body) return null;
-    const l = r.body.getReader(), d = new TextDecoder(); let t = '', primeiro = 0; // logo: o que já aconteceu vem todo de uma vez, no começo; não espera o que ainda está sendo escrito
-    try { for (;;) { const { done, value } = await Promise.race([l.read(), new Promise(ok => setTimeout(() => ok({ done: true }), logo && primeiro ? Math.max(0, primeiro + 120 - Date.now()) : 400))]); if (done) break; t += d.decode(value, { stream: true }); primeiro ||= Date.now(); if (logo && Date.now() - primeiro >= 120) break; } } catch { /* o prazo cortou: vale o que chegou */ } finally { l.cancel().catch(() => null); }
+    const l = r.body.getReader(), d = new TextDecoder(); let t = '';
+    try { for (;;) { const { done, value } = await Promise.race([l.read(), new Promise(ok => setTimeout(() => ok({ done: true }), 400))]); if (done) break; t += d.decode(value, { stream: true }); } } catch { /* o prazo cortou: vale o que chegou */ } finally { l.cancel().catch(() => null); }
     return /replay\.truncated/.test(t) ? null : t;
   } catch { return null; }
 };
@@ -1698,9 +1687,9 @@ const DA_PORTA = {
   vale: CHAVE_VALE, jaEsta: async (env, conv, texto, desde) => noHistorico(await ultimasLinhas(env, conv).catch(() => []), texto, desde),
   estado: (env, run) => estadoDaExecucao(env, run),
   /** Já usou alguma ferramenta, ou espera um OK? Na dúvida, sim: melhor mostrar uma resposta no lugar certo do que fazer duas vezes. */
-  async usou(env, run, acabou = false, logo = false) {
+  async usou(env, run, acabou = false) {
     const s = acabou ? null : await hjson(env, '/v1/runs/' + run); if (s && (s.status === 'waiting_for_approval' || s.pending_controls?.length)) return true;
-    const t = await leu(env, run, logo); return t == null || /"event":\s*"(?:tool\.|approval\.|subagent)/.test(t);
+    const t = await leu(env, run); return t == null || /"event":\s*"(?:tool\.|approval\.|subagent)/.test(t);
   },
   async parar(env, run) {
     await env.DB.prepare("UPDATE hermes_runs SET modo = 'smart' WHERE run_id = ? AND modo = 'yolo' AND fim IS NULL").bind(run).run();
@@ -1923,10 +1912,6 @@ export const hermesRoute = comMarca(async (req, env, url) => {
     return json({ execucoes, ...(await vivosOuNada(env, c.id))[c.id], novidade: await novidadeDe(env, c.id) });
   }
 
-  // endereço próprio, e não um campo do /enviar: o servidor de antes desta versão responde 404 em vez de levar meia fala como se fosse mensagem
-  r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/rascunho$/);
-  if (r && m === 'POST') return json(await enviarNa(env, r[1], { ...await corpo(req, 6 * MAX_TEXTO + 4096), voz: true, rascunho: RASCUNHO }), 202);
-
   r = p.match(/^\/api\/hermes\/conversas\/([^/]+)\/enviar$/);
   if (r && m === 'POST') {
     const b = await corpo(req, 6 * MAX_TEXTO + 4096), conv = r[1]; if (b.id == null) return json(await enviarNa(env, conv, b), 202);
@@ -1962,24 +1947,16 @@ export const hermesRoute = comMarca(async (req, env, url) => {
     return json({ mensagens: limparMensagens(linhasDaExecucao(ehRami(e.run_id) ? await ultimasLinhas(env, sessaoRami(e.conv_id), 'rami') : await ultimasLinhas(env, e.conv_id), row)) });
   }
 
-  // A fala dele na conversa por voz: confirmar o rascunho, ou largar porque ele continuou a frase (src/rascunho.js)
-  r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/(firmar|largar)$/);
-  if (r && m === 'POST') {
-    const e = await execucao(env, r[1]);
-    if (r[2] === 'firmar') { const { id } = await corpo(req, 4096); return json(id == null ? rascunho.firmar(e.run_id) : await firmarUmaVez(env, id, e.conv_id, e.run_id, () => rascunho.firmar(e.run_id))); }
-    return json(await falandoCom(e.conv_id, () => rascunho.largar(env, DA_PORTA, e.run_id)));
-  }
-
   // Orienta a execução em andamento, sem interromper (/steer do Hermes). 409: ela já terminou ou ainda não começou.
   r = p.match(/^\/api\/hermes\/execucoes\/([^/]+)\/orientar$/);
   if (r && m === 'POST') {
     const e = await execucao(env, r[1]);
-    const b = await corpo(req, 6 * MAX_TEXTO + 4096), texto = String(b.texto ?? '').trim(), ouviu = str(b.ouviu, 600);
+    const b = await corpo(req, 6 * MAX_TEXTO + 4096), texto = String(b.texto ?? '').trim();
     if (!texto) throw new HttpError(400, 'bad_request', 'Mensagem vazia.');
     if (texto.length > MAX_TEXTO) throw new HttpError(413, 'too_large', 'A mensagem ultrapassa 100 mil caracteres.');
     // na conversa da oficina cada mensagem dele é guardada por inteiro, porque pode ser um sim (crivo.mjs); a orientação não fica guardada, então ela vira a próxima mensagem
     if (e.conv_id === env.oficina?.conversa()) throw new HttpError(409, 'nao_orientavel', 'Nesta conversa a mensagem espera a resposta terminar; ela vai para a fila.');
-    const entregar = () => orientar(env, e.run_id, ouviu ? `${texto}\n\n(${soOuviu(ouviu)})` : texto);
+    const entregar = () => orientar(env, e.run_id, texto);
     if (b.id != null) return json(await orientarUmaVez(env, b.id, e, texto, { ...NO_ENVIO(env, e.conv_id), entregar }));
     await entregar(); return json({ ok: true });
   }

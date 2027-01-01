@@ -1,1 +1,1 @@
-{"servidor": false, "app": [{"nome": "celular", "tarefas": [":app:testDebugUnitTest", ":novo:testDebugUnitTest"]}, {"nome": "computador", "tarefas": [":nucleo:test", ":desktop:test"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798766789}
+{"servidor": false, "app": [{"nome": "celular", "tarefas": [":app:testDebugUnitTest", ":novo:testDebugUnitTest"]}, {"nome": "computador", "tarefas": [":nucleo:test", ":desktop:test"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798768135}

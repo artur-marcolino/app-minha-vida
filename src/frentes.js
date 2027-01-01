@@ -1,6 +1,5 @@
 // Minha Vida · a Mesa do celular: de que frente é cada coisa, o título que diz o que ela é, o que ele já viu, o que precisa dele e o destaque.
 // Regras em docs/nativo/MESA.md, "A Mesa do celular". Nada aqui chama o modelo. Tudo é acréscimo: só vai a quem pede (v=2).
-import { aberto } from './rascunho.js';
 import { HttpError } from './http.js';
 import { MARCA_APP } from './historico.js';
 
@@ -130,7 +129,7 @@ export async function acrescimos(env, o, titulos, lugares, agora = Date.now()) {
   for (const p of pecas) if (p.estado === 'esperando_ele') { const x = (p.conteudo.pedidos || [])[0]; pede.push({ id: p.id, tipo: p.conteudo.opcoes ? 'duvida' : 'ok', em: p.em, frente: p.frente, conversa: p.dono?.conversa || '', pergunta: x ? cortaTitulo(x.motivo || x.comando || 'Posso continuar?', 160) : 'De qual assunto é?', texto: p.tipo === 'agente' ? `O agente “${p.nome}” espera isto para seguir.` : p.resumo, peca: p.id }); }
   const ultimas = await rows(env, `SELECT * FROM (SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.texto, COALESCE(i.texto, r.trecho) AS resposta, ROW_NUMBER() OVER (PARTITION BY COALESCE(l.para, r.conv_id) ORDER BY r.created DESC) AS n FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
     WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND NOT (l.run_id IS NOT NULL AND l.para IS NULL)) WHERE n = 1`, desde - 3 * DIA);
-  for (const r of ultimas) { if (!r.fim || aberto(r.run_id) || !titulos.has(r.conv) || r.conv === env.oficina?.conversa() || marcas.get('fl_' + r.run_id)?.fora || destaques.some(d => d.run_id === r.run_id && d.quer && !d.estado)) continue; const pergunta = perguntaDe(r.resposta); if (!pergunta) continue;
+  for (const r of ultimas) { if (!r.fim || !titulos.has(r.conv) || r.conv === env.oficina?.conversa() || marcas.get('fl_' + r.run_id)?.fora || destaques.some(d => d.run_id === r.run_id && d.quer && !d.estado)) continue; const pergunta = perguntaDe(r.resposta); if (!pergunta) continue;
     const t = tituloDaResposta(r.resposta); pede.push({ id: 'fl_' + r.run_id, tipo: 'pergunta', em: r.fim, frente: frente(frenteDoRun.get(r.run_id) || r.conv, r.conv, r.created), conversa: r.conv, pergunta, texto: chao(t).startsWith(chao(pergunta).slice(0, 30)) ? '' : t, fala: r.run_id }); }
 
   /* destaques, com a figura */
