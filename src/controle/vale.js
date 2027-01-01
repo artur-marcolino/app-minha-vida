@@ -31,6 +31,7 @@ export const MEDIDO = {
   'memory.memory_enabled': ['C', '2026-12-27'],
   'memory.write_approval': ['H', '2026-12-27'],
   'model.default': ['M', '2026-12-27'],
+  'plugins.entries.claude-subscription-directsdk-experimental.settings.warm_next_seconds': ['M', '2027-01-01'],
   'security.redact_secrets': ['R', '2026-12-27'],
   'security.website_blocklist': ['H', '2026-12-27', 'em até 31 s: o Hermes guarda a lista esse tempo'],
   'sessions.auto_prune': ['H', '2026-12-27', 'na faxina de hora em hora (aqui, 57 min depois), sem reiniciar'],

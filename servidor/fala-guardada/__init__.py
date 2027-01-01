@@ -22,6 +22,7 @@ TETO_TOKENS = 200_000         # acima disto a fala já é grande demais para gua
 TETO_DO_LIMITE = .4           # nunca mais que esta parte do tamanho em que o resumo comum entra: modelo de janela pequena tem teto menor
 LETRAS = 2.1                  # letras por token na fala e nas notas (1,6 a 2,1 medido em 4 conversas reais; a conta antiga usava 3,3 e via 40% menos do que era)
 NOTA_TIPICA = 9_000           # as notas pedidas têm até 2.500 palavras (12 a 27 mil letras medidas): a conta de "vale a pena" vem antes de pagar por elas
+CABE_NA_VOZ = .85             # parte da janela do modelo até onde a fala por voz leve passa sem resumir: se a visão leve falhar, a conversa inteira ainda tem de caber
 PARADA = 20 * 60              # segundos sem ninguém falar: abaixo disto não é a volta de uma pausa
 SO_DO_MODELO = ("tool_calls", "reasoning_details", "codex_reasoning_items", "codex_message_items")      # o texto do raciocínio (reasoning) fica: o app mostra, e o Claude não o relê, só o bloco assinado
 NOTA = ("[CONTEXT COMPACTION: CONVERSA COMPACTADA, só para referência. O que ele disse e o que você respondeu continua abaixo ao pé da letra. O trabalho com ferramentas virou as anotações "
@@ -201,11 +202,26 @@ class FalaGuardada(ContextEngine):
         if self._stock is not None: return self._stock.should_compress(prompt_tokens)
         n = prompt_tokens or self.last_prompt_tokens; return bool(self.threshold_tokens and n >= self.threshold_tokens)
 
+    def _por_voz(self, messages) -> bool:
+        try: return leve is not None and bool(messages) and leve.e_voz(messages[-1])
+        except Exception: log.warning("voz leve: não deu para olhar a mensagem; segue o resumo de sempre", exc_info=True); return False
+
     def _anotar(self, pedido: str) -> str:
         from agent.auxiliary_client import call_llm
         r = call_llm(task="compression", messages=[{"role": "user", "content": pedido}], extra_body={"reasoning": {"effort": "medium"}}); return r.choices[0].message.content or ""
 
+    def select_context(self, request_messages, *, conversation_messages=None, incoming_message=None, budget_tokens=0):
+        """Na fala por voz com a visão leve ligada, o modelo lê só o recente e um resumo do resto (leve.py). O que está guardado não muda. Qualquer falha: a conversa inteira, como sempre."""
+        if leve is None: return None
+        limpa = leve.sem_largados(request_messages); so_limpa = limpa if limpa is not request_messages else None      # o começo de fala que foi largado não fica na memória dela, por voz ou por escrito
+        if incoming_message is None or not leve.e_voz(incoming_message): return so_limpa
+        try: novo = leve.leve(limpa, incoming_message)
+        except Exception: log.warning("voz leve falhou; segue a conversa inteira", exc_info=True); return so_limpa
+        if novo: log.info("voz leve: %d mensagens viraram %d; letras %d -> %d", len(request_messages), len(novo), leve._letras(request_messages), leve._letras(novo))
+        return novo or so_limpa
+
     def compress(self, messages, current_tokens=None, focus_topic=None, force=False, memory_context=""):
+        if not (force or focus_topic) and (current_tokens or 0) < max(self.threshold_tokens, CABE_NA_VOZ * (self.context_length or 0)) and self._por_voz(messages): log.info("voz leve: a fala não espera o resumo"); return messages      # ela não lê a conversa inteira: o resumo fica para a próxima mensagem escrita ou para a pausa
         if not focus_topic:
             longe = (current_tokens or 0) < self.threshold_tokens; agora = vez(messages); nova = self._poupou != agora; poupa = longe and not force and nova and volta_de_pausa(messages); porque = ["sem-motivo"]      # uma vez só: se logo depois não couber, o Hermes chama de novo e resume
             try:
@@ -223,3 +239,7 @@ class FalaGuardada(ContextEngine):
 
 
 def register(ctx) -> None: ctx.register_context_engine(FalaGuardada())
+
+
+try: from . import leve      # usa o que está acima; sem ela, o motor da compressão segue sozinho
+except Exception: leve = None; log.warning("voz leve fora: leve.py não carregou", exc_info=__package__ not in (None, ""))

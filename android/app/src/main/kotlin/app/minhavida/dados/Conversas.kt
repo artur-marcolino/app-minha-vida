@@ -30,6 +30,9 @@ class Execucao(val id: String, val com: String, val desde: Long, val inicio: Str
     internal var oculta = false; internal var guardado: EventoVivo? = null
     internal var ultimo: Long? = null; internal var tentativas = 0; internal var fechada = false
     internal var job: Job? = null; internal var publicar: Job? = null; internal var buscar: Job? = null; internal var prazo: Job? = null
+    /** Boca rápida: sonnet ou opus; vazio com ela desligada. frase = o "vou olhar" que o Sonnet disse por esta resposta. */
+    var quem by mutableStateOf(""); internal var frase = ""
+    /** quando este aparelho soube dela, no relógio que não pula: desde vem do servidor, e os dois podem não bater */ internal val soube = System.nanoTime() / 1_000_000
     val esperando get() = blocos.any { it is BlocoConversa.Aprovar && it.estado == BlocoConversa.PENDENTE }
 }
 data class NaFila(val run: String, val texto: String, val saindo: Boolean = false)
@@ -244,6 +247,12 @@ class Conversas private constructor(internal val app: App) {
     /** Quem fala na conversa por voz: a voz da Rami, que o notebook gera, ou a do aparelho, como era antes. */
     var quemFala by mutableStateOf(QuemFala.entries.find { it.id == prefs.getString("voz.fala", null) } ?: QuemFala.RAMI); private set
     fun mudarQuemFala(q: QuemFala) { quemFala = q; prefs.edit { putString("voz.fala", q.id) } }
+    /** Quem responde na conversa por voz. Ligada, papo leve e "vou olhar" ficam com o Sonnet, e todo o resto com o Opus (src/boca.js). Vale na fala seguinte, e só para a voz. */
+    var bocaRapida by mutableStateOf(prefs.getBoolean("voz.boca", false)); private set
+    fun mudarBocaRapida(v: Boolean) { bocaRapida = v; prefs.edit { putBoolean("voz.boca", v) } }
+    /** A fala segue para a Rami já no começo de uma pausa, e a resposta vem vindo enquanto o fim não se confirma. */
+    var adiantada by mutableStateOf(prefs.getBoolean("voz.adiantada", false)); private set
+    fun mudarAdiantada(v: Boolean) { adiantada = v; prefs.edit { putBoolean("voz.adiantada", v) } }
     fun mudarLerAuto(v: Boolean) { lerAuto = v; prefs.edit { putBoolean("conversa.lerVoz", v) } }
     /** Com uma resposta andando: "agora" orienta o que ela faz; "depois" espera na fila. */
     var noMeio by mutableStateOf(prefs.getString("conversa.noMeio", "agora")!!); private set
@@ -440,7 +449,7 @@ class Conversas private constructor(internal val app: App) {
     private suspend fun noDisco() = withContext(Dispatchers.IO) { prefs.edit().commit() }
 
     /** Manda o que está na barra. repetir = reenvia esta mensagem, sem mexer no rascunho; solto = manda este texto, idem. voz = ele falou e vai ouvir a resposta. depois traz a conversa (a nova, se ela nasceu agora) e o erro, se houve: com erro e a mensagem ainda em saindo, ela continua tentando sozinha. */
-    fun enviar(conversa: ConversaAberta, repetir: String? = null, solto: String? = null, /** entra no meio desta resposta, seja qual for o ajuste */ meio: String = "", voz: Boolean = false, /** entrou pela caixa única: o servidor escolhe a conversa, e aoCriar diz qual */ pelaPorta: Boolean = false, /** o que ele apontou e fez com a mão na Mesa; vai junto da fala */ mesa: JsonObject? = null, /** interrompida: até onde ele ouviu a resposta de antes */ ouviu: String = "", /** a conversa que está na tela quando a caixa não é dela: é para lá que a fala vai se o carteiro não responder */ aberta: String = "", depois: (ConversaAberta, Exception?) -> Unit = { _, _ -> }, aoCriar: (String) -> Unit = {}) {
+    fun enviar(conversa: ConversaAberta, repetir: String? = null, solto: String? = null, /** entra no meio desta resposta, seja qual for o ajuste */ meio: String = "", voz: Boolean = false, /** entrou pela caixa única: o servidor escolhe a conversa, e aoCriar diz qual */ pelaPorta: Boolean = false, /** o que ele apontou e fez com a mão na Mesa; vai junto da fala */ mesa: JsonObject? = null, /** interrompida: até onde ele ouviu a resposta de antes */ ouviu: String = "", /** e o que já estava pronto e ele não ouviu */ perdeu: String = "", /** a conversa que está na tela quando a caixa não é dela: é para lá que a fala vai se o carteiro não responder */ aberta: String = "", depois: (ConversaAberta, Exception?) -> Unit = { _, _ -> }, aoCriar: (String) -> Unit = {}) {
         if (conversa.enviando) return // toque duplo
         val daCaixa = repetir == null && solto == null
         leitor.parar(); if (daCaixa) conversa.ditado?.soltar()
@@ -454,7 +463,7 @@ class Conversas private constructor(internal val app: App) {
         conversa.enviando = true; conversa.envios++; conversa.recado = null
         // permissão escolhida antes de a conversa existir, ou anexo, é conversa nova de propósito
         val x = Envio(Envio.nome(), conversa.id, if (conversa.id.isEmpty()) conversa.guarda else "", bruto, anexos, repetir?.let(::arquivosDo).orEmpty(), repetir != null, !daCaixa, voz, pelaPorta && porta.ligada && una && repetir == null && anexos.isEmpty() && (conversa.id.isNotEmpty() || conversa.permissao == Permissao.INTELIGENTE), aberta, mesa,
-            if (conversa.id.isEmpty() && conversa.permissao != Permissao.INTELIGENTE) conversa.permissao.id else "", meio, ouviu = ouviu, em = System.currentTimeMillis(), indo = true)
+            if (conversa.id.isEmpty() && conversa.permissao != Permissao.INTELIGENTE) conversa.permissao.id else "", meio, ouviu = ouviu, perdeu = perdeu, boca = voz && bocaRapida, em = System.currentTimeMillis(), indo = true)
         anotar(saindo + x) // primeiro o caderno, depois a caixa: em nenhum instante ela falta nos dois
         if (daCaixa) { conversa.escrever(""); conversa.anexos = emptyList(); anexador.guardar(conversa) }
         escopo.launch {
@@ -607,7 +616,8 @@ class Conversas private constructor(internal val app: App) {
         if (run != null && !run.parando && run.com == para && texto.isNotEmpty() && ids.isEmpty() && (x.meio == run.id || x.indo && noMeio == "agora")) {
             trocarNoCaderno(x.id) { it.copy(meio = run.id) }; noDisco()
             try {
-                http.api("POST", "/api/hermes/execucoes/${run.id}/orientar", objeto("texto" to texto, "id" to x.id).let { if (x.ouviu.isEmpty()) it else it.com("ouviu" to x.ouviu) }, envio = true)
+                val r = http.api("POST", "/api/hermes/execucoes/${run.id}/orientar", daVoz(objeto("texto" to texto, "id" to x.id).let { if (x.ouviu.isEmpty()) it else it.com("ouviu" to x.ouviu) }, x.perdeu, x.boca).let { if (x.boca) it.com("voz" to true).let { o -> if (x.mesa != null) o.com("mesa" to x.mesa) else o } else it }, envio = true)
+                if (acenou(c, x, r)) return
                 run.blocos = run.blocos + BlocoConversa.Voce(texto); publicar(c, run); return
             } catch (e: ErroServidor) { if (e.codigo != "nao_orientavel") throw e } // terminou nesse instante: vai para a fila
         }
@@ -622,7 +632,7 @@ class Conversas private constructor(internal val app: App) {
         if (!ocupado && x.indo) mostrar() // na volta de uma queda ela já está na tela, com o estado dela
         porta.passou(c.id); if (x.voz) largando?.join()
         val r = try {
-            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).com("id" to x.id).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) }.let { if (x.voz) it.com("voz" to true) else it }.let { if (x.ouviu.isEmpty()) it else it.com("ouviu" to x.ouviu) }.let { if (x.mesa != null) it.com("mesa" to x.mesa) else it }, envio = true)
+            http.api("POST", "/api/hermes/conversas/${c.id}/enviar", (if (una) objeto("texto" to texto, "modoDaConversa" to true) else objeto("texto" to texto, "modo" to permissao.id, "confirmarYolo" to if (permissao == Permissao.YOLO) true else null)).com("id" to x.id).let { if (ids.isEmpty()) it.com("para" to para) else it.com("anexos" to ids) }.let { if (x.voz) it.com("voz" to true) else it }.let { if (x.ouviu.isEmpty()) it else it.com("ouviu" to x.ouviu) }.let { if (x.mesa != null) it.com("mesa" to x.mesa) else it }.let { daVoz(it, x.perdeu, x.boca) }, envio = true)
         } catch (e: Exception) {
             if (!ocupado && x.indo) { c.turnos = antes; c.otimista = null }
             if (permissao == Permissao.YOLO) c.permissao = permissao
@@ -630,26 +640,36 @@ class Conversas private constructor(internal val app: App) {
         }
         val id = r.txt("run_id"); anexador.enviados(c, prontos)
         if (r.sim("repetida")) { carregar(c, true); conferir(c); return } // já estava lá: só a resposta tinha se perdido
+        if (acenou(c, x, r)) return
         if (c.execucao?.id == id || c.fila.any { it.run == id }) return // conferir() chegou antes
         if (ocupado && c.execucao != null || c.fila.isNotEmpty()) { c.fila = c.fila + NaFila(id, completo); return }
         if (ocupado) { conferir(c); return }
         if (!x.indo) mostrar()
         if (c.titulo == "Nova conversa") titular(c, compacta(texto.ifEmpty { if (prontos.all { it.tipo.startsWith("audio/") }) "Mensagem de voz" else prontos.first().nome }).take(60))
         lista = lista?.let { l -> l.find { it.id == c.id }?.let { x -> listOf(x.copy(quando = desde, titulo = c.titulo)) + (l - x) } ?: l }
-        comecar(c, Execucao(id, vozDe(c, id), desde, completo, false, permissao == Permissao.YOLO, prontos.any { it.voz })); marcar(c)
+        comecar(c, Execucao(id, vozDe(c, id), desde, completo, false, permissao == Permissao.YOLO, prontos.any { it.voz }).also { it.quem = r.txt("quem") }); marcar(c)
     }
+    /* ---------- boca rápida (src/boca.js) ---------- */
+    private fun daVoz(o: JsonObject, perdeu: String, boca: Boolean) = o.let { if (perdeu.isEmpty()) it else it.com("perdeu" to perdeu) }.let { if (boca) it.com("boca" to true) else it }
+    /** O Opus trabalha, e a fala era só um "tá fazendo?" ou um comentário: o Sonnet já respondeu, e a resposta que anda não foi tocada. */
+    private fun acenou(c: ConversaAberta, x: Envio, r: JsonObject): Boolean {
+        val d = r["boca"].obj() ?: return false; val em = System.currentTimeMillis()
+        c.turnos = c.turnos.filter { it.id != "u-${x.em}" } + Turno("u-${x.em}", "dono", RAMI, x.completo, em = x.em) + Turno("boca-$em", "hermes", RAMI, d.txt("texto"), em = em, quem = d.txt("quem")); porVoz?.acenou(c, d.txt("texto")); return true
+    }
+    /** A fala inteira, com ela ocupada, é só um aceno? Na dúvida ou sem resposta a tempo, não. */
+    internal suspend fun acena(c: ConversaAberta, texto: String, mesa: JsonObject?): Boolean = try { withTimeoutOrNull(2500) { http.api("POST", "/api/hermes/conversas/${c.id}/acena", objeto("texto" to texto).let { if (mesa != null) it.com("mesa" to mesa) else it }) }?.sim("acena") == true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
     /* ---------- rascunho da conversa por voz (src/rascunho.js) ---------- */
     /** A fala dele que já foi para a Rami, com o fim ainda por confirmar. Nada aparece na tela, nada tem efeito e nada é dito até firmar(). */
     /** O servidor é o de antes: não conhece rascunho, e a fala vai só no fim, como sempre foi. Pergunta de novo a cada conversa por voz. */
     internal var semRascunho = false
     internal class Rascunho(val texto: String) { var run: Execucao? = null; var largado = false; var job: Job? = null }
-    internal fun rascunhar(c: ConversaAberta, texto: String, ouviu: String, mesa: JsonObject?): Rascunho {
+    internal fun rascunhar(c: ConversaAberta, texto: String, ouviu: String, mesa: JsonObject?, perdeu: String = ""): Rascunho {
         val r = Rascunho(texto); val desde = System.currentTimeMillis()
         r.job = escopo.launch {
             largando?.join(); if (r.largado) return@launch
             try {
-                val id = http.api("POST", "/api/hermes/conversas/${c.id}/rascunho", objeto("texto" to texto, "modoDaConversa" to true, "para" to c.voz, "voz" to true, "ouviu" to ouviu).let { if (mesa != null) it.com("mesa" to mesa) else it }, umaVez = true).txt("run_id")
-                val run = Execucao(id, vozDe(c, id), desde, texto, false, c.permissao == Permissao.YOLO, false).also { it.oculta = true }; r.run = run
+                val o = http.api("POST", "/api/hermes/conversas/${c.id}/rascunho", daVoz(objeto("texto" to texto, "modoDaConversa" to true, "para" to c.voz, "voz" to true, "ouviu" to ouviu).let { if (mesa != null) it.com("mesa" to mesa) else it }, perdeu, bocaRapida), umaVez = true); val id = o.txt("run_id")
+                val run = Execucao(id, vozDe(c, id), desde, texto, false, c.permissao == Permissao.YOLO, false).also { it.oculta = true; it.quem = o.txt("quem") }; r.run = run
                 if (r.largado) soltar(run) else acompanhar(c, run, false)
             } catch (e: CancellationException) { throw e } catch (e: ErroServidor) { if (e.status == 404) semRascunho = true } catch (_: Exception) {} // não coube ou não chegou: a fala vai do jeito comum, quando ele terminar
         }
@@ -661,9 +681,9 @@ class Conversas private constructor(internal val app: App) {
     /** Ele continuou a frase. O servidor larga sozinho em segundos se este aviso não chegar. */
     internal fun largar(r: Rascunho) { r.largado = true; val run = r.run; largando = if (run != null) escopo.launch { soltar(run) } else r.job }
     /** Ele terminou mesmo: a pergunta aparece e a resposta continua de onde estava. Do mesmo jeito que em enviar(), a fala passa pelo caderno e leva nome: se a confirmação se perder ou o rascunho não valer mais, ela vai do jeito comum, uma vez só. */
-    internal fun firmar(c: ConversaAberta, r: Rascunho, ouviu: String, mesa: JsonObject?, depois: (ConversaAberta, Exception?) -> Unit) {
+    internal fun firmar(c: ConversaAberta, r: Rascunho, ouviu: String, mesa: JsonObject?, perdeu: String = "", depois: (ConversaAberta, Exception?) -> Unit) {
         c.enviando = true; c.envios++; c.recado = null
-        val x = Envio(Envio.nome(), c.id, "", c.texto, voz = true, ouviu = ouviu, mesa = mesa, em = System.currentTimeMillis(), indo = true); anotar(saindo + x); c.escrever("")
+        val x = Envio(Envio.nome(), c.id, "", c.texto, voz = true, ouviu = ouviu, perdeu = perdeu, boca = bocaRapida, mesa = mesa, em = System.currentTimeMillis(), indo = true); anotar(saindo + x); c.escrever("")
         escopo.launch {
             launch { noDisco() }; r.job?.join(); val run = r.run; var caiu: Exception? = null
             if (run != null) try {
@@ -680,6 +700,7 @@ class Conversas private constructor(internal val app: App) {
         if (c.titulo == "Nova conversa") titular(c, compacta(run.inicio).take(60))
         lista = lista?.let { l -> l.find { it.id == c.id }?.let { x -> listOf(x.copy(quando = run.desde, titulo = c.titulo)) + (l - x) } ?: l }
         c.execucao?.let { fecharRun(it) }; run.oculta = false; c.execucao = run; publicar(c, run); marcar(c)
+        if (run.frase.isNotEmpty() && run.blocos.isEmpty()) porVoz?.avisou(c, run)
         run.guardado?.let { e -> run.guardado = null; run.ultimo = null; tratar(c, run, e) }
     }
     /** Ele continuou uma frase que já tinha ido. true = ela não tinha feito nada, e a troca sumiu; false = ela já agiu, e a resposta segue. */
@@ -780,7 +801,7 @@ class Conversas private constructor(internal val app: App) {
         if (run.oculta) { run.publicar?.cancel(); run.publicar = null; porVoz?.adiantou(c, run); return }
         if (c.execucao !== run) return
         run.publicar?.cancel(); run.publicar = null
-        c.viva = Turno("run-" + run.id, "hermes", if (temRami) run.com else null, textoDosBlocos(run.blocos), blocos = run.blocos, em = run.desde, viva = true)
+        c.viva = Turno("run-" + run.id, "hermes", if (temRami) run.com else null, textoDosBlocos(run.blocos), blocos = run.blocos, em = run.desde, viva = true, quem = run.quem)
         porVoz?.mudou(c, run)
     }
     /** O texto chega aos pedaços: no máximo um desenho a cada 70 ms. */
@@ -818,7 +839,7 @@ class Conversas private constructor(internal val app: App) {
                 eventos.close()
             } catch (e: IOException) { eventos.close(SemRede(e)) } catch (e: ErroServidor) { eventos.close(e) }
         }
-        try { for (e in eventos) { if (e == null) run.reconectando = false else tratar(c, run, e); if (run.fechada) break } } finally { call.cancel() }
+        try { for (e in eventos) { if (e == null) { run.reconectando = false; if (run.ultimo == null && run.id.startsWith("run_boca")) run.blocos = emptyList() /* os eventos do Sonnet não têm número: vêm todos de novo */ } else tratar(c, run, e); if (run.fechada) break } } finally { call.cancel() }
     }
     private fun tratar(c: ConversaAberta, run: Execucao, e: EventoVivo) {
         e.id?.let { n -> if (run.ultimo.let { it != null && n <= it }) return; run.ultimo = n } // repetido numa reconexão
@@ -827,11 +848,13 @@ class Conversas private constructor(internal val app: App) {
         if (run.oculta && d.txt("event").ifEmpty { e.nome }.startsWith("run.")) { run.guardado = e; run.job?.cancel(); return } // acabou antes de ele confirmar: vale quando confirmar
         when (val ev = d.txt("event").ifEmpty { e.nome }) {
             "message.delta", "message.interim", "reasoning.available", "tool.started", "tool.completed", "tool.failed" -> {
-                val antes = run.blocos; run.blocos = aplicarEvento(antes, ev, d)
+                val antes = run.blocos; run.blocos = aplicarEvento(antes, ev, d); d.txt("quem").let { if (it.isNotEmpty()) run.quem = it }
                 if (ev.startsWith("tool.")) { detalhar(c, run, 400); if (run.voz && ev != "tool.started") escopo.launch { lerArquivos(c) } }
                 if (run.blocos === antes) return
                 if (ev == "message.delta") publicarLogo(c, run) else publicar(c, run)
             }
+            "boca.frase" -> { run.frase = d.txt("texto"); if (!run.oculta) porVoz?.avisou(c, run) }
+            "boca.passou" -> run.quem = d.txt("quem")
             "approval.request" -> pedir(c, run, idPedido(d).ifEmpty { "req-${run.blocos.count { it is BlocoConversa.Aprovar }}" }, d.txt("command").ifEmpty { d.txt("cmd") }, d.txt("description").ifEmpty { d.txt("desc") })
             "approval.resolved", "approval.expired", "approval.responded" -> mudarPedido(c, idPedido(d)) { if (it.estado != BlocoConversa.PENDENTE) it else it.copy(estado = when (d.txt("choice")) { "" -> BlocoConversa.FECHADO; "deny" -> BlocoConversa.NEGADO; else -> BlocoConversa.APROVADO }) }
             "run.completed" -> terminar(c, run, saida = d.txt("output"), completa = true)

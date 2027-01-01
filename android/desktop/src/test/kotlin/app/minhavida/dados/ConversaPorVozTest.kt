@@ -14,7 +14,7 @@ class ConversaPorVozTest {
     private lateinit var c: ConversaAberta; private lateinit var conv: ServidorDeConversas.Conv
     private val v get() = cs.porVoz!!
     @BeforeTest fun preparar() {
-        ap = Aparelho(); novoAparelhoDeVoz = { ap }; notebook.zerar(); dela.zerar(); naTela { cs.mudarQuemFala(QuemFala.RAMI) }; cs.mv.prefs.edit().remove("voz.quem").commit()
+        ap = Aparelho(); novoAparelhoDeVoz = { ap }; notebook.zerar(); dela.zerar(); naTela { cs.mudarQuemFala(QuemFala.RAMI) }; cs.mv.prefs.edit().remove("voz.quem").commit(); naTela { cs.mudarBocaRapida(false); cs.mudarAdiantada(false) }
         val id = "voz${++n}"; conv = ServidorDeConversas.conversa(id, "Conversa $n"); naTela { runBlocking { cs.lerStatus() } }; c = naTela { cs.aberta(id) }; naTela { c.carregada = true; cs.aVista += c }
     }
     @AfterTest fun fechar() { ServidorDeConversas.fora = false; ServidorDeConversas.perderResposta = 0; ServidorDeConversas.perderFirmar = 0; ServidorDeConversas.semNome = false; naTela { cs.porVoz?.sair(); cs.aVista -= c }; Thread.sleep(100) }
@@ -201,6 +201,50 @@ class ConversaPorVozTest {
         ap.muda = 2; dizer("E amanhã?"); recebeu(2); responde("Domingo."); ate("avisar", 40) { v.fase == ConversaPorVoz.Fase.ERRO }; assertTrue("escrita na conversa" in v.motivo)
     }
     @Test fun `microfone que nao abre diz o motivo`() { ap.semMicrofone = "O microfone está ocupado."; naTela { cs.conversarPorVoz(c) }; ate("erro") { v.fase == ConversaPorVoz.Fase.ERRO }; assertEquals("O microfone está ocupado.", v.motivo); ap.semMicrofone = null; naTela { v.continuar() }; ate("tentar de novo funciona") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null } }
+
+    /* ---------- boca rápida e resposta adiantada: os quatro defeitos vistos no teste de voz de 01/01/2027; as falas são inventadas ---------- */
+    private fun boca() = naTela { cs.mudarBocaRapida(true) }
+    private val falaDoTeste = "Legal, tá vendo? Já delegou para alguém?"
+    @Test fun `de fabrica as duas chaves estao desligadas, e nada novo vai ao servidor`() {
+        assertFalse(cs.mv.prefs.edit().remove("voz.boca").remove("voz.adiantada").commit().let { cs.bocaRapida || cs.adiantada }); abrir(); dizer("Que dia é hoje?"); recebeu(1); responde("Sábado."); ate("fala") { ap.falou == listOf("Sábado.") }
+        val o = ServidorDeConversas.corpos.last(); assertFalse(o.containsKey("boca") || o.containsKey("perdeu"), "$o"); naTela { cs.mudarBocaRapida(true); cs.mudarAdiantada(true) }; assertTrue(cs.mv.prefs.getBoolean("voz.boca", false) && cs.mv.prefs.getBoolean("voz.adiantada", false), "guardadas no aparelho")
+    }
+    @Test fun `a chave vale na fala seguinte, sem fechar a conversa`() { abrir(); dizer("Oi Rami."); recebeu(1); assertFalse(ServidorDeConversas.corpos.last().sim("boca")); responde("Oi."); ate("a vez dele") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.falou.isNotEmpty() }; boca(); dizer("Boa tarde."); recebeu(2); assertTrue(ServidorDeConversas.corpos.last().sim("boca")) }
+    @Test fun `o vou olhar e dito logo, uma vez, e a resposta vem depois`() { boca(); abrir(); dizer("Faz um resumo do projeto."); recebeu(1); ServidorDeConversas.olhar(c.id, "Deixa eu ver isso."); ate("avisar") { ap.falou == listOf("Deixa eu ver isso.") }; ate("volta a esperar") { v.fase == ConversaPorVoz.Fase.PENSANDO }; responde("Falta a parte dois."); ate("resposta") { ap.falou == listOf("Deixa eu ver isso.", "Falta a parte dois.") } }
+    @Test fun `o vou olhar atrasado nao e dito, a resposta ja vem`() { boca(); abrir(); dizer("Faz um resumo do projeto."); recebeu(1); Thread.sleep(1400); ServidorDeConversas.olhar(c.id, "Vou matutar nessa."); Thread.sleep(500); assertFalse("Vou matutar nessa." in ap.falou, "${ap.falou}"); responde("Falta a parte dois."); ate("resposta") { ap.falou.last() == "Falta a parte dois." } }
+    @Test fun `o vou olhar espera enquanto ele faz som`() { boca(); abrir(); dizer("Faz um resumo do projeto."); recebeu(1); ate("pensando") { v.fase == ConversaPorVoz.Fase.PENSANDO }; ap.entende = ""; ap.mic!!.tocar(150, true); ServidorDeConversas.olhar(c.id, "Deixa eu ver isso."); Thread.sleep(350); assertEquals(emptyList(), ap.falou.toList(), "falou por cima dele") }
+    @Test fun `o vou olhar que vem no rascunho so e dito depois de ele terminar`() { boca(); abrir(); dizer("Faz um resumo do projeto", 300); ate("rascunho") { conv.rascunhos.size == 1 }; ServidorDeConversas.olhar(c.id, "Deixa eu ver isso."); Thread.sleep(400); assertEquals(emptyList(), ap.falou.toList()); ap.mic!!.tocar(3000, false); recebeu(1); ate("avisar") { ap.falou == listOf("Deixa eu ver isso.") } }
+    @Test fun `defeito 1, perguntar se ja esta fazendo nao para nem repete o pedido`() {
+        boca(); conv.acena = { "vendo" in it }; abrir(); dizer("Me conta o que falta na reforma."); recebeu(1); ate("pensando") { v.fase == ConversaPorVoz.Fase.PENSANDO }; dizer(falaDoTeste); ate("dizer que ainda olha") { ap.falou == listOf("Ainda estou olhando.") }
+        assertEquals(listOf("Me conta o que falta na reforma."), conv.recebidas.toList()); assertEquals(0, conv.largados.size + conv.paradas + conv.orientacoes.size, "o trabalho não foi tocado"); assertEquals(listOf(falaDoTeste), conv.acenos.toList()); assertTrue(c.turnos.any { it.quem == "sonnet" })
+        responde("São três pendências."); ate("a resposta ao pedido") { ap.falou.last() == "São três pendências." }
+    }
+    @Test fun `continuar a frase com a boca ligada ainda junta tudo`() { boca(); abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") }; assertEquals(0, conv.acenos.size) }
+    @Test fun `parecia aceno ate a ultima palavra, e era continuacao`() { boca(); abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "ah entendi e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.size == 1 && conv.recebidas[0].startsWith("Quero comprar café") && conv.recebidas[0].endsWith("açúcar.") } }
+    @Test fun `parecia aceno, e o servidor diz que nao e`() { boca(); abrir(); dizer("Procura um voo."); recebeu(1); ap.entende = "para amanhã"; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("juntar") { conv.recebidas.toList() == listOf("Procura um voo. Para amanhã") || conv.recebidas.toList() == listOf("Procura um voo. para amanhã") }; assertEquals(1, conv.perguntas.size) }
+    @Test fun `defeito 2, com a adiantada a fala comprida tem teto de tres envios`() {
+        naTela { cs.mudarAdiantada(true) }; abrir(); for ((t, p) in monologo) pedaco(t, p); ap.mic!!.tocar(5000, false); ate("a fala inteira") { conv.recebidas.size == 1 && "explosão" in conv.recebidas[0] }; Thread.sleep(300)
+        assertEquals(monologo.flatMap { palavrasDaFala(it.first) }, palavrasDaFala(conv.recebidas.single())); assertTrue(conv.largados.size in 1..3, "foram ${conv.largados.size}: ${conv.largados}"); assertEquals(0, conv.orientacoes.size); assertEquals(emptyList(), ap.falou.toList())
+    }
+    @Test fun `adiantada, a frase sem ponto segue na pausa, e a que acaba em e espera`() {
+        naTela { cs.mudarAdiantada(true) }; abrir(); dizer("Você acha que ficou assim também", 300); ate("adiantar") { conv.rascunhos.size == 1 }; assertEquals(0, conv.recebidas.size, "${ap.passos} ${conv.rascunhos}"); ap.mic!!.tocar(4000, false); recebeu(1); responde("Acho."); ate("fala") { ap.falou == listOf("Acho.") }; ate("a vez dele") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null }; dizer("Eu queria comprar café e", 1500); Thread.sleep(300); assertEquals(1, conv.rascunhos.size)
+    }
+    @Test fun `adiantada com o reconhecedor devagar nao confirma texto pela metade`() {
+        naTela { cs.mudarAdiantada(true) }; abrir(); naTela { v.escolher(QuemOuve.NOTEBOOK) }; notebook.entende = "Me lembra de comprar"; fun som(ms: Int, voz: Boolean) = repeat(ms / 100) { ap.mic!!.tocar(100, voz); Thread.sleep(60) }
+        som(600, true); ate("ler o começo") { c.texto.isNotEmpty() }; notebook.demora = 1500; notebook.entende = "Me lembra de comprar pão"; som(600, true); som(3600, false); ate("a fala inteira") { conv.recebidas.size == 1 }; Thread.sleep(1700); assertEquals(listOf("Me lembra de comprar pão"), conv.recebidas.toList())
+    }
+    @Test fun `defeito 3, comentario com ela falando nao perde a resposta`() {
+        boca(); conv.acena = { "saquei" in it.lowercase() }; abrir(); dizer("Me conta o que falta na reforma."); recebeu(1); elaFala("São três pendências no jogo, e a primeira é o mapa. A segunda é o som. A terceira"); ServidorDeConversas.diz(c.id, " é o texto. "); Thread.sleep(1200); ap.entende = "Não, tranquilo, saquei"; ap.mic!!.tocar(900, true); ate("calar") { v.fase == ConversaPorVoz.Fase.OUVINDO }; ap.demora = 60; ap.mic!!.tocar(3400, false)
+        val inteira = "São três pendências no jogo, e a primeira é o mapa. A segunda é o som. A terceira é o texto."; Thread.sleep(600); ServidorDeConversas.termina(c.id, inteira); ate("o resto") { ap.falou.last().endsWith("A terceira é o texto.") }; assertTrue(ap.falou.any { "segunda é o som" in it }, "${ap.falou}"); assertEquals(0, conv.paradas + conv.largados.size, "a resposta não foi parada"); assertEquals(1, conv.recebidas.size)
+    }
+    @Test fun `defeito 3, outra pergunta por cima leva o que ele nao ouviu`() {
+        boca(); abrir(); dizer("Me conta o que falta na reforma."); recebeu(1); elaFala("São três pendências no jogo, e a primeira é o mapa. A segunda é o som. A terceira"); ServidorDeConversas.diz(c.id, " é o texto. "); Thread.sleep(1200); ap.entende = "Mas por que demorou mais que o Claude?"; ap.mic!!.tocar(900, true); ate("calar") { v.fase == ConversaPorVoz.Fase.OUVINDO }; ap.mic!!.tocar(3400, false); recebeu(2)
+        assertTrue("A segunda é o som." in ServidorDeConversas.corpos.last().txt("perdeu"), "${ServidorDeConversas.corpos.last()}")
+    }
+    @Test fun `mandar parar nao e perder, e com as chaves desligadas nada muda`() {
+        boca(); abrir(); dizer("O que eu tenho hoje?"); recebeu(1); elaFala(); ap.entende = "Chega, Rami."; ap.mic!!.tocar(500, true); ap.mic!!.tocar(3000, false); ate("calar") { v.fase == ConversaPorVoz.Fase.OUVINDO }; ap.demora = 60; dizer("Que dia é hoje?"); ate("a outra") { conv.recebidas.size == 2 }; assertEquals("", ServidorDeConversas.corpos.last().txt("perdeu"))
+    }
+    @Test fun `o servidor de antes nao conhece a boca, e a conversa segue como sempre`() { boca(); ServidorDeConversas.semNome = true; abrir(); dizer("Que dia é hoje?"); recebeu(1); ap.entende = "ah entendi"; ap.mic!!.tocar(900, true); ap.mic!!.tocar(3400, false); Thread.sleep(500); ate("não trava") { conv.recebidas.isNotEmpty() && v.fase != ConversaPorVoz.Fase.ERRO } }
 
     /* ---------- pelo caminho de casa (Http.kt), que pode cair a qualquer momento ---------- */
     /** O programa fala com o servidor pela ponte; derrubada, ela fecha as ligações abertas e recusa as novas, como quando o servidor reinicia. */

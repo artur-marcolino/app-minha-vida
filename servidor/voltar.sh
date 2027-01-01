@@ -19,6 +19,9 @@ fi
 if [ ! -f "$destino/servidor/carteiro/carteiro.mjs" ] && [ -f "$HOME/.config/systemd/user/minha-vida-carteiro.socket" ]; then
   systemctl --user disable -q --now minha-vida-carteiro.socket || true; systemctl --user stop minha-vida-carteiro.service 2>/dev/null || true; echo "carteiro: desligado"
 fi
+if [ ! -f "$destino/servidor/boca/boca.mjs" ] && [ -f "$HOME/.config/systemd/user/minha-vida-boca.socket" ]; then
+  systemctl --user disable -q --now minha-vida-boca.socket || true; systemctl --user stop minha-vida-boca.service 2>/dev/null || true; echo "boca rápida: desligada (o Opus responde tudo)"
+fi
 [ ! -f "$destino/plugin-permissao.py" ] || cmp -s "$destino/plugin-permissao.py" "$plugin" || { cp "$destino/plugin-permissao.py" "$plugin.novo" && mv "$plugin.novo" "$plugin" && echo "plugin de permissão: voltou ao que era"; }
 # a compressão na pausa mora no Hermes, não aqui: voltar o servidor não a desliga. Quem desliga é o ajuste dela
 motor="$HOME/.hermes/plugins/fala-guardada"; dela="$destino/servidor/fala-guardada"; n="$CASA/motor.novo"; velho="$CASA/motor.velho"

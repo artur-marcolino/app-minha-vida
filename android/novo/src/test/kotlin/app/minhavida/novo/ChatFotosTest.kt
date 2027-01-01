@@ -48,6 +48,14 @@ class ChatFotosTest(escuro: Boolean) : FotoDoNovo(escuro) {
     @Test fun planos() = chat("planos", "chat/planos")
     @Test fun ajustes() = chat("ajustes", "chat/ajustes")
     @Test @Config(qualifiers = "w390dp-h1240dp-320dpi") fun versaoNova() = chat("versao-nova", "chat/ajustes") { c.trocar("chat/inicio"); anda(30); c.trocar("chat/ajustes") }
+    /** Ajustes, Voz da conversa: de fábrica, e com as duas chaves ligadas. E a conversa com o nome discreto de quem respondeu. */
+    private fun chaves(ligadas: Boolean) { cs.mudarBocaRapida(ligadas); cs.mudarAdiantada(ligadas) }
+    @Test fun vozDaConversa() = chat("voz-da-conversa", "chat/ajustes") { chaves(false); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    @Test fun vozDaConversaLigada() = chat("voz-da-conversa-ligada", "chat/ajustes") { chaves(true); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun vozDaConversaEstreita() = chat("voz-da-conversa-360", "chat/ajustes", letra = 1.3f) { chaves(true); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    private fun faladas(t: Long) = listOf("Vale a pena levar casaco?" to ("Vale. De noite, perto do mar, esfria." to "opus"), "Show, valeu!" to ("Disponha. Agora vai arrumar essa mala." to "sonnet"))
+        .flatMapIndexed { n, (ele, ela) -> listOf(Turno("u$n", "dono", RAMI, ele, em = t + n * 60_000), Turno("r$n", "hermes", RAMI, ela.first, em = t + n * 60_000 + 3_000, quem = ela.second)) }
+    @Test fun quemRespondeu() = conversa("quem-respondeu") { turnos = faladas(turnos.last().em ?: 0) }
     @Test fun busca() = chat("busca", "chat/busca") { c.topo.escreve("viagem") }
     @Test fun letraGrande() = conversa("letra-grande", letra = 1.3f)
     @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun estreita() = conversa("360")

@@ -16,6 +16,14 @@ MONOLOGOS = [('monologo', x) for x in [
     ('Eu testei o jogo do dragão ontem', 1.6, 'a primeira fase ficou bem mais bonita', .9, 'só que a segunda ainda está fácil', 2.2, 'o dragão anda muito devagar', 2.0, 'ele avisa cada golpe cedo demais', .8, 'dá tempo de tomar um café', 2.3, 'o fogo dele quase não machuca', 1.7, 'eu queria mais golpes diferentes.', 2.4, 'um giro com a cauda', 1.3, 'ou duas mordidas seguidas.', 2.0, 'a música podia acelerar no final', 2.5, 'o cenário podia escurecer aos poucos', 3.1, 'no fim ele cai numa explosão enorme.'),
     ('Pensei numa coisa para a viagem', 2.1, 'a gente podia sair na sexta de noite', 1.5, 'chega lá de madrugada', .8, 'dorme um pouco', 2.6, 'no sábado a praia fica mais vazia cedo', 1.6, 'depois do almoço enche bastante.', 2.2, 'dá para andar até o farol', 1.8, 'são uns quarenta minutos a pé', .9, 'levando água e chapéu', 2.7, 'no domingo eu queria voltar antes do trânsito.', 1.4, 'o que você acha desse plano?')]]
 
+# A boca rápida contra só o Opus: doze trocas sempre nesta ordem, quatro de papo leve e oito de pensar, quatro com pausa no meio. MV_CENAS=rapida.
+RAPIDA = [('simples', 'Oi Rami, boa tarde.'), ('simples', 'Vale mais a pena estudar de manhã ou de noite?'), ('simples', 'Ah, legal, entendi.'), ('pausa', ('Eu queria saber', 1.2, 'qual é a capital da Mongólia.')), ('simples', 'Me explica o que é um intervalo de confiança.'), ('simples', 'Pois é, faz sentido.'),
+    ('pausa', ('Você acha que eu devia dormir mais cedo', 1.0, 'ou isso é bobagem?')), ('simples', 'Me dá uma ideia de jantar rápido.'), ('pausa', ('Me conta uma coisa curiosa', 1.3, 'sobre os polvos.')), ('simples', 'Boa, valeu.'), ('simples', 'Que passeio barato eu faço no domingo?'), ('pausa', ('Se eu dormir às duas da manhã', 1.5, 'dá para acordar às sete?'))]
+
+# Falas de 15 a 25 palavras, como as dele: é onde a resposta adiantada tem o que ganhar, porque o aplicativo espera mais para saber se ele acabou. MV_CENAS=longa.
+LONGAS = [('simples', 'Eu estava pensando em trocar o café da tarde por um chá porque ando dormindo muito mal nessas últimas semanas'), ('pausa', ('Amanhã eu acordo cedo para pegar o ônibus e queria saber', .9, 'se vale a pena deixar a mochila pronta hoje de noite')), ('simples', 'Eu comecei a ler um livro enorme sobre a história dos números e ainda não sei se devo continuar até o fim'),
+    ('pausa', ('No domingo vai ter almoço na casa da minha avó', 1.1, 'e eu queria levar uma sobremesa simples que não precise de forno')), ('simples', 'Se eu correr meia hora três vezes por semana já dá para sentir alguma diferença no fôlego em um mês'), ('simples', 'Estou em dúvida entre aprender violão ou teclado porque moro em apartamento e os vizinhos reclamam de barulho de noite')]
+
 class Som:
     """A gravação ao vivo: coluna 0, o que entrou no microfone; coluna 1, o que saiu do programa."""
     def __init__(self):
@@ -60,9 +68,15 @@ def microfone():
         elif eu and '|->' in l and 'voz_grava' not in l: return True
     return False
 
+RESPOSTA_INTEIRA = os.environ.get('MV_CENAS') in ('rapida', 'longa')
+def quieta():
+    """Nenhum pedido ao Claude em aberto há mais de um segundo."""
+    m = [json.loads(l) for l in open(sys.argv[3])]; f = {x['run'] for x in m if x['o'].startswith('claude: run.') or x['o'] == 'claude: parado'}; return all(x['run'] in f for x in m if x['o'] == 'claude: pedido') and (not m or time.time() * 1000 - m[-1]['t'] > 1000)
+
 def cena(som, i, tipo, x):
     t = time.monotonic()
     while not microfone() and time.monotonic() - t < 40: time.sleep(.1)
+    if RESPOSTA_INTEIRA: som.ate(quieta, 90); som.calou(som.s - 2.5, 2.2)   # o "vou olhar" não é o fim da resposta
     time.sleep(1.0); r = dict(i=i, tipo=tipo, em=time.time() * 1000, s0=round(som.s, 2)); de = som.s; v = VOZES[i % len(VOZES)]
     if tipo == 'monologo': y = np.concatenate([np.zeros(int(p * 16000), np.float32) if isinstance(p, float) else fala(p, v) for p in x]); r['fala'] = ' '.join(p for p in x if isinstance(p, str))
     elif tipo == 'pausa': a, p, b = x; y = np.concatenate([fala(a, v), np.zeros(int(p * 16000), np.float32), fala(b, v)]); r['fala'] = f'{a} [{p} s] {b}'
@@ -80,6 +94,7 @@ def cena(som, i, tipo, x):
         else: r['parou'] = round(fala_ate - a2, 2) if fala_ate else 'já tinha acabado'
         if tipo == 'por cima' and len(q.split()) > 3 and r['parou'] not in (None, 'já tinha acabado'):
             l2 = som.voz(max(b2, fala_ate + .5)); r['s2'] = round(l2[0][0] - b2, 2) if l2 else None
+    if RESPOSTA_INTEIRA: som.ate(quieta, 90); som.calou(som.s - 2.5, 2.2); r['ela'] = [(round(a - fim, 2), round(b - fim, 2)) for a, b in som.trechos(1, fim)]
     r['acabou'] = round(som.calou(som.s - .5) or 0, 2); r['ate_ms'] = time.time() * 1000; return r
 
 def etapas(marcas, r):
@@ -109,7 +124,8 @@ def resumo(l):
 
 if __name__ == '__main__':
     SAIDA, nome, marcas = sys.argv[1:4]; VOZES = ['faber', 'dii', 'cadu', 'jeff']; q = int(sys.argv[4]) if len(sys.argv) > 4 else len(CENAS); os.makedirs(SAIDA, exist_ok=True); so = os.environ.get('MV_CENAS'); cenas = [c for c in CENAS + (MONOLOGOS * 2 if so == 'monologo' else []) if not so or c[0] in so.split(',')][:q]; cenas = [('pausa', (a, p, b)) for _, (a, _, b) in cenas for p in (.6, .8, 1.0, 1.3, 1.7)] if so == 'pausa' else cenas; # só pausas: cada frase com cinco tamanhos de pausa
-    random.Random(7).shuffle(cenas)
+    if so in ('rapida', 'longa'): cenas = (RAPIDA if so == 'rapida' else LONGAS)[:q]
+    else: random.Random(7).shuffle(cenas)
     for _, x in cenas: [fala(p, v) for v in VOZES for p in ([x] if isinstance(x, str) else x) if isinstance(p, str) and p[-1:] in '.?' or isinstance(x, tuple) and isinstance(p, str) and ' ' in p]
     som = Som(); l = []
     for i, (tp, x) in enumerate(cenas):

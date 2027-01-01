@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import worker from '../../src/worker.js';
 import { ligarVoz } from '../../servidor/voz/ligar.mjs';
+import { vozRoute } from '../../src/voz.js';
 
 const COOKIE = 'mv_s=' + 'a'.repeat(16) + '.' + 'b'.repeat(43), ORIGEM = 'https://mv.teste';
 const banco = logado => ({ prepare: sql => ({ bind() { return this; }, async first() { return logado && /FROM sessions/.test(sql) ? { expires: Date.now() + 40 * 86400_000 } : null; }, async run() { return { meta: { changes: 1 } }; }, async all() { return { results: [] }; } }) });
@@ -35,6 +36,7 @@ test('voz: motor fora do ar chega ao app com o nome certo', async () => {
 });
 test('voz: acordar não manda texto nenhum', async () => {
   const visto = []; const r = await pedir('', { caminho: '/api/voz/acordar', motor: async (c, o) => { visto.push([c, o]); return Response.json({ ok: true }); } }); assert.equal(r.status, 204); assert.deepEqual(visto, [['/acordar', {}]]);
+  { let n = 0; const env = { BOCA: { acordar: () => n++ } }; for (const [q, v] of [['', 0], ['?boca=1', 1]]) { const u = new URL('http://x/api/voz/acordar' + q); await vozRoute(new Request(u, { method: 'POST' }), { ...env, VOZ_DELA: async () => Response.json({ ok: true }) }, u); assert.equal(n, v, 'o Sonnet só acorda com a chave ligada'); } }
 });
 test('voz: pelo soquete, em fluxo; motor lento não prende; quem saiu corta a geração', { skip: process.platform === 'win32' }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'voz-')), soquete = join(d, 's'); let fechou = 0, resto;

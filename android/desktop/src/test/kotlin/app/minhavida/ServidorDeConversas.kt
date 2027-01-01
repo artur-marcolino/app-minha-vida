@@ -16,6 +16,8 @@ object ServidorDeConversas {
         val mensagens = CopyOnWriteArrayList<JsonObject>(); val recebidas = CopyOnWriteArrayList<String>(); val arquivos = CopyOnWriteArrayList<JsonObject>(); val orientacoes = CopyOnWriteArrayList<String>(); @Volatile var interno = false
         /** Conversa por voz: os começos de fala que chegaram, os que ele desfez continuando a frase, o que espera confirmação. agiu = ela já mexeu em algo; esqueceu = o servidor largou o rascunho antes. */
         val rascunhos = CopyOnWriteArrayList<String>(); val largados = CopyOnWriteArrayList<String>(); @Volatile var aberto: JsonObject? = null; @Volatile var runAberto = ""; @Volatile var agiu = false; @Volatile var esqueceu = false; @Volatile var paradas = 0; @Volatile var lentoParaLargar = 0L; /** a resposta à confirmação demora a voltar */ @Volatile var lentoParaFirmar = 0L
+        /** Boca rápida: o que o servidor chama de aceno com o Opus trabalhando, o que o Sonnet diz então, e as falas que ele respondeu assim. */
+        @Volatile var acena: (String) -> Boolean = { false }; @Volatile var ainda = "Ainda estou olhando."; val acenos = CopyOnWriteArrayList<String>(); val perguntas = CopyOnWriteArrayList<String>()
         /** Execução da Rami aberta: os eventos que ainda não saíram. */
         @Volatile var run: String? = null; val eventos = LinkedBlockingDeque<String>(); /** A última ligação aberta para ouvir esta conversa. */ @Volatile var ouvinte: Any? = null; @Volatile var modo = "smart"
     }
@@ -29,6 +31,7 @@ object ServidorDeConversas {
     @Volatile var quadro: ((String, String, JsonObject?) -> Pair<Int, JsonObject>?)? = null
     /** O conteúdo de um arquivo, para a tela que o mostra. */
     val conteudos = ConcurrentHashMap<String, ByteArray>()
+    private var ultimoAceno: JsonObject? = null
     /** O corpo de cada mensagem enviada. */
     val corpos = CopyOnWriteArrayList<JsonObject>()
     /** Servidor fora do ar: toda conexão cai. perderResposta = os próximos N envios chegam, mas a resposta não volta. */
@@ -50,6 +53,9 @@ object ServidorDeConversas {
     /** Um pedaço da resposta que está sendo escrita. */
     fun diz(id: String, t: String) { convs.getValue(id).eventos += evento("message.delta", "delta" to t) }
     fun termina(id: String, tudo: String) { val c = convs.getValue(id); fala(c, "hermes", tudo); c.eventos += evento("run.completed", "output" to tudo); c.em = System.currentTimeMillis() }
+    /** O "vou olhar" do Sonnet, no fluxo da resposta do Opus. */
+    fun olhar(id: String, t: String) { convs.getValue(id).eventos += evento("boca.frase", "texto" to t) }
+    private fun aceno(c: Conv, o: JsonObject?): JsonObject? { if (o == null || !o.sim("boca") || !o.sim("voz") || c.run == null || !c.acena(o.txt("texto"))) return null; c.acenos += o.txt("texto"); return objeto("ok" to true, "run_id" to c.run, "status" to "started", "com" to "rami", "conversa" to c.id, "boca" to objeto("texto" to c.ainda, "quem" to "sonnet")) }
     fun falha(id: String, motivo: String) { val c = convs.getValue(id); c.eventos += evento("run.failed", "message" to motivo) }
     fun pede(id: String, pedido: String, comando: String) { convs.getValue(id).eventos += evento("approval.request", "request_id" to pedido, "command" to comando, "description" to "Apagar") }
     /** A Rami começa a contar o fim de um agente, sem ninguém ter perguntado. */
@@ -82,6 +88,8 @@ object ServidorDeConversas {
             resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha)).also { Thread.sleep(leituraLenta) }
             resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.takeIf { c.aberto == null /* rascunho não aparece */ }?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
+            resto == "acena" -> if (semNome) null else { c.perguntas += corpo!!.txt("texto"); objeto("acena" to c.acena(corpo.txt("texto"))) }
+            resto == "enviar" && aceno(c, corpo)?.let { resposta -> ultimoAceno = resposta } != null -> ultimoAceno
             // já responde: entra na fila, como no servidor de verdade
             resto == "enviar" && c.run != null && filaDeVerdade -> umaVez(corpo) { corpos += corpo!!; c.recebidas += corpo.txt("texto"); objeto("run_id" to "fila_${c.id}_${c.recebidas.size}", "status" to "queued", "com" to "rami", "conversa" to c.id) }
             // conversa por voz: fica guardado, e só vira mensagem recebida quando ele confirma (src/rascunho.js)
@@ -107,7 +115,7 @@ object ServidorDeConversas {
         createContext("/") { e ->
             val p = e.requestURI.path; val m = e.requestMethod; pedidos += "$m $p"; val b = e.requestBody.readBytes(); if (fora) return@createContext e.close()
             val preso = trava?.takeIf { p.startsWith("/api/hermes/envios/") || m != "GET" && (p.endsWith("/enviar") || p.endsWith("/orientar") || p == "/api/hermes/porta" || p == "/api/hermes/conversas") }; if (preso != null) { presos.incrementAndGet(); if (preso == Trava.ANTES) return@createContext }
-            if (p.endsWith("/orientar")) { val o = lerJson(b.decodeToString()).obj()!!; val c = convs.values.first { it.run == p.split('/')[4] }; umaVez(o) { c.orientacoes += o.txt("texto"); objeto("ok" to true, "conversa" to c.id, "run_id" to c.run) } }
+            if (p.endsWith("/orientar")) { val o = lerJson(b.decodeToString()).obj()!!; val c = convs.values.first { it.run == p.split('/')[4] }; val d = aceno(c, o); if (d != null) { val t = d.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(200, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }; corpos += o; umaVez(o) { c.orientacoes += o.txt("texto"); objeto("ok" to true, "conversa" to c.id, "run_id" to c.run) } }
             Regex("^/api/hermes/execucoes/([^/]+)/eventos$").find(p)?.let { return@createContext aoVivo(e, it.groupValues[1]) }
             if (m == "GET") conteudos[p.substringAfter("/api/hermes/arquivos/", "")]?.let { t -> e.responseHeaders.add("content-type", "image/png"); e.sendResponseHeaders(200, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }
             controle?.takeIf { p.startsWith("/api/controle") }?.let { c -> val (s, o) = c.responder(m, p + (e.requestURI.rawQuery?.let { q -> "?$q" } ?: ""), runCatching { lerJson(b.decodeToString()).obj() }.getOrNull()); val t = o.toString().toByteArray(); e.responseHeaders.add("content-type", "application/json"); e.sendResponseHeaders(s, t.size.toLong()); return@createContext e.responseBody.use { it.write(t) } }

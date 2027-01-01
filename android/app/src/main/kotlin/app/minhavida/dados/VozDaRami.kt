@@ -57,7 +57,7 @@ internal class VozDaRami(private val cs: Conversas, private val saida: SaidaDeSo
         if (!querRami || olhando || olhou > 0 && tempo() - olhou < (if (fora) DE_NOVO else 240_000)) return
         olhando = true; olhou = tempo()
         escopo.launch {
-            val ok = runCatching { withTimeout(8000) { http.mandar("POST", "/api/voz/acordar", ByteArray(0).toRequestBody(), com = rede).status in 200..299 } }.getOrDefault(false)
+            val ok = runCatching { withTimeout(8000) { http.mandar("POST", "/api/voz/acordar" + if (cs.bocaRapida) "?boca=1" else "", ByteArray(0).toRequestBody(), com = rede).status in 200..299 } }.getOrDefault(false)
             olhando = false; if (fora == ok) marcar(if (ok) "a voz do notebook voltou" else "a voz do notebook não respondeu"); fora = !ok
         }
     }

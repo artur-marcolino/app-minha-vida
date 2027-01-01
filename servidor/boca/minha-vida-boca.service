@@ -1,0 +1,15 @@
+[Unit]
+Description=Boca rápida do Minha Vida: o papo leve da conversa por voz. Sai sozinho depois de 10 minutos sem uso
+Requires=minha-vida-boca.socket
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/servidor/node/bin/node %h/servidor/minha-vida/atual/servidor/boca/boca.mjs
+Environment=NODE_ENV=production PATH=%h/.local/bin:%h/servidor/node/bin:/usr/local/bin:/usr/bin:/bin
+# Quem escreveu está esperando: passa na frente de uma compilação. Se inchar, cai só ele.
+CPUWeight=1000
+MemoryMax=1G
+NoNewPrivileges=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+UMask=0077

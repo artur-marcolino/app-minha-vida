@@ -40,6 +40,11 @@ class ChatNoPcTest : ProvaDoNovoPc() {
         // foi para outra área e voltou: as duas continuam lá, com o que ele escrevia
         caixas()[1].performTextInput("rascunho"); runOnIdle { m.trocar("chat/ajustes") }; anda(); assertTrue(ha("Aparência")); runOnIdle { m.abreConversa("c3") }; anda(); assertEquals(listOf("", "rascunho"), escrito())
     } }
+    /** Um toque troca quem responde, e fica guardado no aparelho. As duas chaves nascem desligadas. */
+    @Test fun `voz da conversa escolhe quem responde e a resposta adiantada`() { app.mv.prefs.edit().remove("voz.boca").remove("voz.adiantada").commit(); cena(); cs.mudarBocaRapida(false); cs.mudarAdiantada(false); janela { m -> runOnIdle { m.trocar("chat/ajustes") }; anda(); clica("Voz da conversa"); ate("a folha") { ha("Quem responde") && ha("Só Opus") && ha("Resposta adiantada") }; foto("voz-da-conversa-pc")
+        clica("Boca rápida"); ate("ligou") { cs.bocaRapida && app.mv.prefs.getBoolean("voz.boca", false) && ha("passa para o Opus") }; assertFalse(cs.adiantada, "são duas chaves separadas"); clica("Resposta adiantada"); ate("a outra") { cs.adiantada && app.mv.prefs.getBoolean("voz.adiantada", false) }; foto("voz-da-conversa-pc-ligada")
+        clica("Só Opus"); ate("voltou") { !cs.bocaRapida && !ha("passa para o Opus") }; assertTrue(cs.adiantada); runOnIdle { cs.mudarAdiantada(false) }
+    } }
     @Test fun `na fila, mandar ja e parar com Esc`() { cena(); janela { m -> abre(m, "c3")
         caixas()[0].performTextInput("comece"); tecla(Key.Enter); ate("trabalhando") { ha("Parar a resposta") }; caixas()[0].performTextInput("e também isto"); tecla(Key.Enter); ate("na fila") { ha("Depois: e também isto") }
         clica("Mandar já"); ate("foi como orientação") { sv.convs["c3"]!!.orientacoes.toList() == listOf("e também isto") }; ate("saiu da fila") { !ha("Depois:") }

@@ -17,7 +17,7 @@ J -XPOST "$B/api/hermes/conversas/$C/enviar" -d "{\"texto\":\"quatro paginas\",\
 ajudante() { pgrep -f "gjs -m /pagina.js" >/dev/null; }; sem_ajudante() { ! ajudante; }
 abrir; entrar_; ok "entra" $?; sleep 2; foto "$F/inicio.png" >/dev/null
 # onde cada coisa fica, com 1600 de largura
-CONVERSA="100 458"; CARTAO_MESA="940 112"; CARTAO_REDE="940 189"; CARTAO_TRAVA="940 262"; CARTAO_ATAQUE="940 339"; VOLTAR="62 28"; INTERNET="900 28"; CODIGO="1205 28"; NAVEGADOR="1380 28"; ELO="235 102"; TELEFONE="357 102"; CAMPO="90 284"
+CONVERSA="100 500"; CARTAO_MESA="940 112"; CARTAO_REDE="940 189"; CARTAO_TRAVA="940 262"; CARTAO_ATAQUE="940 339"; VOLTAR="62 28"; INTERNET="900 28"; CODIGO="1205 28"; NAVEGADOR="1380 28"; ELO="235 102"; TELEFONE="357 102"; CAMPO="90 284"
 clicar $CONVERSA 1 3; "$X/bin/xdotool" mousemove 940 300 click --repeat 25 --delay 30 4; sleep 1.2; foto "$F/conversa.png" >/dev/null
 abre_() { clicar $1 1 .5; ate 12 ajudante; }; fecha_() { clicar $VOLTAR 1 1; ate 8 sem_ajudante; }
 abre_ "$CARTAO_MESA"; ok "o protótipo abre dentro da janela" $?; sleep 7; foto "$F/mesa.png" >/dev/null; antes=$(ls "$MV_PASTA" | wc -l); clicar 800 500 1 1; foto "$F/mesa-tocada.png" >/dev/null

@@ -253,9 +253,12 @@ internal class Verbos(motivo: String, comando: String) {
                 Box(Modifier.toque(if (lendo) "Parar de ouvir" else "Ouvir") { a.ouvir(x.turno) }.size(48.dp), Alignment.Center) { IcTroca(if (lendo) Icone.stopF else Icone.speakerHigh, if (lendo) 18.dp else 20.dp) }
             }
             BotaoIcone(Icone.dotsThree, "Mais opções da resposta", tamanho = 22.dp) { opcoesDaResposta(a, x.turno, ctx) }
+            if (x.quem.isNotEmpty()) S(nomeDeQuem(x.quem), Modifier.align(Alignment.CenterVertically).padding(start = 2.dp).semantics { contentDescription = "Respondeu o ${nomeDeQuem(x.quem)}" }, linhas = 1)
         } } else if (!x.ultima || x.erro.isEmpty() && x.aviso.isEmpty()) Spacer(Modifier.height(4.dp))
     }
 }
+/** Quem respondeu, na conversa por voz com a Boca rápida. */
+internal fun nomeDeQuem(q: String) = when (q) { "sonnet" -> "Sonnet"; "opus" -> "Opus"; else -> "" }
 internal fun Acoes.turno(id: String) = cv.todos.lastOrNull { it.id == id }
 internal fun Acoes.textoDe(id: String) = turno(id)?.let { semMarcadores(it.texto) }
 internal fun Acoes.ouvir(id: String) { turno(id)?.let { cs.leitor.ler(it.id, it.texto) } }

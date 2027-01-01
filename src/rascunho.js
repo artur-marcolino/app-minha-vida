@@ -52,6 +52,7 @@ export async function largar(env, h, run) {
   catch (x) { await largada(env)(run); vivos.delete(run); throw x; }
   // entre olhar e parar ela pode ter começado algo: aí a troca volta à tela, e nada é pedido duas vezes
   if (firme && await h.usou(env, run, true)) { await largada(env)(run); vivos.delete(run); throw agiu(); }
+  await h.largou?.(env, run);
   comecos.set(e.conv_id, { texto: String(e.texto || ''), em: Date.now() });
   if (l.titulo != null) await env.DB.prepare('UPDATE hermes_conv SET title = ? WHERE id = ? AND title <> ?').bind(l.titulo, e.conv_id, l.titulo).run();
   setTimeout(() => vivos.delete(run), GUARDA).unref?.();

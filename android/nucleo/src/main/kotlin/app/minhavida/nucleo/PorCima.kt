@@ -105,6 +105,19 @@ fun pacienciaDaFala(texto: String, retomadas: Int): Long {
 private fun comPontoFinal(t: String) = t.trim().let { (it.endsWith('.') || it.endsWith('?') || it.endsWith('!')) && !it.endsWith("...") }
 /** Quanto silêncio pede o próximo envio desta fala, tendo ido [enviados]. null = só quando ela acabar. Cada envio jogado fora relê a conversa inteira e fica na memória do Hermes. */
 fun esperaDoRascunho(texto: String, enviados: Int): Long? = if (enviados < 3) 180 else if (enviados < 5 && comPontoFinal(texto)) 1200 else null
+/** Com a Resposta adiantada ligada: o começo de qualquer pausa já serve, com três palavras ou mais, e são no máximo três envios por fala. No teste de voz de 01/01/2027 foram 42 jogados fora em 32 respostas, e nenhum dos 20 mandados no meio da fala valeu. */
+fun adiantaAgora(texto: String, enviados: Int): Boolean = enviados < 3 && pacienciaFluida(texto) < 3500 /* acaba em "e", "que", vírgula: vem mais */ && (palavrasDaFala(texto).size >= 3 || pareceInteira(texto))
+private val DO_ACENO = ("nao ah oh eh hum hm entao bom bem ne rami ai ta viu cara nossa opa ei ja agora alo oi ola hello hey dia boa tarde noite tudo com voce me ouvindo vamos to estou so tava testando aqui a voz tchau ate mais logo amanha beleza blz show legal massa bacana entendi entendido saquei valeu obrigado obrigada brigado brigada " +
+    "tranquilo certo ok okay perfeito aham uhum pois e que faz sentido sim funciona funcionou foi rapido mesmo provavelmente talvez acho pode ser deve ter sido vai ver era seja isso parece esta funcionando indo melhor ainda continua fazendo vendo olhando procurando pensando rodando trabalhando demorando nisso delegou pra para pro alguem um agente o como tem anda " +
+    "terminou acabou conseguiu achou cade falta muito quanto demora demorar").split(" ").toSet()
+/**
+ * Com a Boca rápida e ela ocupada: o que ele diz ainda pode ser só um "tá fazendo?", um comentário ou a mesma pergunta de novo? Enquanto puder, nada é desfeito. A primeira palavra de fora desta lista já
+ * diz que não. Quem decide mesmo, com a fala inteira, é o servidor (src/boca.js, soAcena): aqui só não se pode recusar o que ele aceitaria.
+ */
+fun podeSerAceno(texto: String, pergunta: String): Boolean {
+    val p = palavrasDaFala(semAcento(texto)); val q = palavrasDaFala(semAcento(pergunta)).toSet()
+    return p.isNotEmpty() && p.size <= 30 && p.all { it in DO_ACENO || it in q || it.all { c -> c == 'h' || c == 'a' || c == 'e' || c == 'k' } }
+}
 /** Vale mandar o rascunho com o texto assim? Só se parece inteiro. */
 fun pareceInteira(texto: String) = pacienciaFluida(texto) <= 1200 && texto.any { it.isLetterOrDigit() }
 /**

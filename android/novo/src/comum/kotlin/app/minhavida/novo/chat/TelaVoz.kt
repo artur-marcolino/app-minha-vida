@@ -87,7 +87,7 @@ private class Botao3(val icone: Ph?, val nome: String, val rosa: Boolean = false
                 if (pede) { for (x in pedidos) key(x.id) { CartaoDePedido(x.estado, x.motivo, x.comando, Modifier.padding(bottom = 14.dp).surge(), ocupado = x.ocupado, erro = x.erro) { cs.responder(c, x, it) } }; PedidosDosAgentes(cs, c) }
                 else {
                     val fala = Letra.h.copy(fontSize = 26.sp, lineHeight = 35.sp, letterSpacing = (-.008).em, lineBreak = LineBreak.Heading); val t2 = Cor.t2
-                    if (fase == Fase.FALANDO && ditas.isNotEmpty()) T(buildAnnotatedString { ditas.forEachIndexed { i, x -> if (i < ditas.lastIndex) withStyle(SpanStyle(t2)) { append("$x ") } else append(x) } }, estilo = fala, alinhar = TextAlign.Center)
+                    if (fase == Fase.FALANDO && ditas.isNotEmpty()) T(buildAnnotatedString { ditas.forEachIndexed { i, x -> if (i < ditas.lastIndex) withStyle(SpanStyle(t2)) { append("$x ") } else append(x) } }, estilo = fala, alinhar = TextAlign.Center).also { if (v.quemDiz.isNotEmpty()) S(nomeDeQuem(v.quemDiz), Modifier.padding(top = 10.dp), linhas = 1) }
                     else if (dele.isNotEmpty()) T(dele, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fala, if (fase == Fase.OUVINDO || fase == Fase.PAUSADA) Cor.tx else t2, alinhar = TextAlign.Center)
                     if (apoio.isNotEmpty()) T(apoio, Modifier.padding(top = if (dele.isEmpty()) 0.dp else 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, if (dele.isEmpty()) fala else Letra.texto, if (fase == Fase.ERRO) Cor.tx else t2, alinhar = TextAlign.Center)
                 }

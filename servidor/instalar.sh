@@ -45,6 +45,11 @@ carteiro() { # a caixa única: de qual assunto é cada fala (servidor/carteiro).
   cp servidor/carteiro/minha-vida-carteiro.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-carteiro.socket && systemctl --user stop minha-vida-carteiro.service && systemctl --user start minha-vida-carteiro.socket \
     && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X POST --unix-socket "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-carteiro.sock" http://carteiro/acordar)" = 204 ] && echo "carteiro: no ar" || echo "ATENÇÃO: o carteiro não subiu (journalctl --user -u minha-vida-carteiro)"
 }
+boca() { # boca rápida: o Sonnet do papo leve na conversa por voz (servidor/boca). Falhar aqui não derruba o app: sem ela, o Opus responde tudo
+  [ -f servidor/boca/boca.mjs ] || return 0
+  cp servidor/boca/minha-vida-boca.{socket,service} "$HOME/.config/systemd/user/" && systemctl --user daemon-reload && systemctl --user enable -q --now minha-vida-boca.socket && systemctl --user stop minha-vida-boca.service && systemctl --user start minha-vida-boca.socket \
+    && [ "$(curl -s -o /dev/null -w '%{http_code}' -m 20 -X POST --unix-socket "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-boca.sock" http://boca/acordar)" = 204 ] && echo "boca rápida: no ar" || echo "ATENÇÃO: a boca rápida não subiu (journalctl --user -u minha-vida-boca)"
+}
 voz() { # a voz da Rami: a porta fica aberta e o modelo só carrega quando alguém conversa por voz. Falhar aqui não derruba o app: ele fala com a voz do aparelho
   [ -f servidor/voz/motor.py ] || return 0
   local s="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/minha-vida-voz.sock"
@@ -60,7 +65,7 @@ ln -sfn "$destino" "$CASA/atual"
 systemctl --user restart minha-vida-app.service
 for _ in $(seq 40); do
   # tem de ser ESTA versão respondendo, não outro programa na mesma porta
-  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; voz; controle; carteiro; oficina; motor; exit 0; fi
+  if [ "$(curl -fsS -m 3 http://127.0.0.1:8795/saude 2>/dev/null)" = "{\"ok\":true,\"versao\":\"$c\"}" ]; then echo "no ar: $c"; ditado; voz; controle; carteiro; boca; oficina; motor; exit 0; fi
   sleep .5
 done
 echo "a versão $c não respondeu"

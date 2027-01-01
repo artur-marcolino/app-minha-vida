@@ -10,6 +10,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -67,7 +69,7 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
         Bloco("Rami") {
             CaixaUnica(c, cs)
             LinhaChave("Avisos", avisos, apoio = "Respostas, lembretes, agenda e VR, também com a janela minimizada") { mudarAvisos(it) }; LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
-            LinhaDeAjuste("Voz", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }; LinhaDeAjuste("Voz da conversa", cs.quemFala.nome) { folhaDeQuemFala(c, cs) }; LinhaChave("Bichinho na tela", a.bichinho, apoio = "Aparece em momentos") { a.mudarBichinho(it) }
+            LinhaDeAjuste("Voz", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }; LinhaDeAjuste("Voz da conversa", if (cs.bocaRapida) "Boca rápida" else cs.quemFala.nome) { folhaDeQuemFala(c, cs) }; LinhaChave("Bichinho na tela", a.bichinho, apoio = "Aparece em momentos") { a.mudarBichinho(it) }
             LinhaLista("Planos e uso", Modifier.abre("chat/planos"), fim = { if (planoAgora != null) { Anel(planoAgora, 20.dp); T("$planoAgora%", cor = Cor.t2, linhas = 1) }; Ic(Icone.caretRight, 16.dp, Cor.t2) }, aoTocar = null)
             c.areas.find { it.id == "controle" && it.construida }?.let { x -> LinhaLista("Tudo o que dá para mudar nela", Modifier.abre(x.inicio), "Abre o Controle", fim = { Ic(Icone.caretRight, 16.dp, Cor.t2) }, aoTocar = null) }
         }
@@ -84,7 +86,7 @@ private val NOMES = mapOf("notes" to "notas", "events" to "compromissos", "tasks
             LinhaDeAjuste("Planos e uso", planoAgora?.let { "$it%" }.orEmpty(), modifier = Modifier.abre("chat/planos"), aoTocar = null)
             LinhaChave("Avisos", avisos, apoio = if (BuildConfig.APP.isEmpty() || avisos) "Respostas, lembretes, agenda e VR" else "O app de sempre já avisa. Ligue para lembretes e VR.") { mudarAvisos(it) }
             LinhaDeAjuste("Voz da leitura", RITMOS.minBy { kotlin.math.abs(it.second - cs.ritmoDaVoz) }.first) { folhaDaVoz(c, cs) }
-            LinhaDeAjuste("Voz da conversa", cs.quemFala.nome) { folhaDeQuemFala(c, cs) }
+            LinhaDeAjuste("Voz da conversa", if (cs.bocaRapida) "Boca rápida" else cs.quemFala.nome) { folhaDeQuemFala(c, cs) }
             LinhaChave("Ler as respostas de voz", cs.lerAuto) { cs.mudarLerAuto(it) }
             LinhaDeAjuste("Rami na tela", if (a.bichinho) "Às vezes" else "Nunca") { folhaDeEscolha(c, "Rami na tela", listOf("Às vezes" to "aparece em momentos", "Nunca" to "só o retrato no menu"), { if (a.bichinho) 0 else 1 }) { a.mudarBichinho(it == 0) } }
         } }
@@ -120,8 +122,14 @@ private fun folhaDaVoz(c: Casca, cs: Conversas) { c.folha("Voz da leitura", aoFe
     S("É a voz em português do seu aparelho. Funciona sem internet.", Modifier.padding(top = 12.dp))
 } }
 /** A voz de quando os dois conversam sem digitar. O crédito é exigido pela licença da voz (CC BY 4.0) e mora aqui. */
-private fun folhaDeQuemFala(c: Casca, cs: Conversas) { c.folha("Voz da conversa") { val v = vibrador(); val abrir = androidx.compose.ui.platform.LocalUriHandler.current
+internal fun folhaDeQuemFala(c: Casca, cs: Conversas) { c.folha("Voz da conversa") { val v = vibrador(); val abrir = androidx.compose.ui.platform.LocalUriHandler.current
     T("Voz da conversa", Modifier.padding(bottom = 12.dp), Letra.t1)
+    S("Quem responde", Modifier.semantics { heading() }, estilo = Letra.sForte)
+    LinhaDeEscolha("Só Opus", "pensa em tudo, como sempre", !cs.bocaRapida) { v(Vibra.LEVE); cs.mudarBocaRapida(false) }
+    LinhaDeEscolha("Boca rápida", "o Sonnet cuida do papo leve e avisa que vai olhar; o resto é do Opus", cs.bocaRapida) { v(Vibra.LEVE); cs.mudarBocaRapida(true) }
+    AbreEFecha(cs.bocaRapida) { S("O Sonnet respondeu algo que era do Opus? Diga \"passa para o Opus\".", Modifier.padding(top = 2.dp, bottom = 10.dp)) }
+    LinhaChave("Resposta adiantada", cs.adiantada, apoio = "Começa nas suas pausas, e gasta um pouco mais.") { cs.mudarAdiantada(it) }
+    S("Quem fala", Modifier.padding(top = 18.dp).semantics { heading() }, estilo = Letra.sForte)
     for ((q, apoio) in listOf(QuemFala.RAMI to "feita no seu notebook", QuemFala.APARELHO to "a de antes")) LinhaDeEscolha(q.nome, apoio, cs.quemFala == q) { v(Vibra.LEVE); cs.mudarQuemFala(q) }
     S("Se o notebook demorar, a do aparelho continua a resposta.", Modifier.padding(top = 12.dp))
     S("Voz da Rami: $CREDITO_DA_VOZ, licença $LICENCA_DA_VOZ.", Modifier.padding(top = 6.dp).toque("Abrir a página da voz") { runCatching { abrir.openUri(ENDERECO_DA_VOZ) } })

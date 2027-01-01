@@ -59,7 +59,7 @@ const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256'
 const VAPID_PUBLIC_KEY = Buffer.from(await crypto.subtle.exportKey('raw', par.publicKey)).toString('base64url'), VAPID_PRIVATE_KEY = (await crypto.subtle.exportKey('jwk', par.privateKey)).d;
 const { processarPushPendentes } = await import('../src/push.js');
 
-const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890' } });
+const app = await montar({ dados: pasta, segredos: { DEV_LOGIN: '1', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', AGENT_TOKEN: 'agente-de-teste-1234567890', MV_BOCA_SOQUETE: process.env.MV_BOCA_SOQUETE || join(pasta, 'sem-boca.sock') /* nunca a do ar */ } });
 app.env.memoriaLivre = () => 16384; // de mentira, como o resto: com a memória da máquina, no Windows (sem /proc/meminfo) ou no notebook cheio nenhum agente sairia da fila
 const db = app.env.DB.cru;
 let hermesFalso = null;

@@ -18,6 +18,8 @@ data class Turno(
     val mudancas: List<String> = emptyList(),
     /** a Rami contando o fim de um agente: não responde a nenhuma pergunta */
     val noticia: Boolean = false,
+    /** quem respondeu, na conversa por voz com a Boca rápida: sonnet, opus ou vazio */
+    val quem: String = "",
 ) { val dono get() = papel == "dono" }
 
 /** Igual a juntarTurnos de hermes-pensamento.js. */
@@ -34,7 +36,7 @@ fun juntarTurnos(lista: List<Mensagem>): List<Turno> {
         }
         val prev = out.lastOrNull()
         // Rami e Hermes em seguida são duas respostas, cada uma com o seu nome
-        val continua = prev != null && !prev.dono && !m.noticia && (m.papel == "sistema" || prev.com == m.com)
+        val continua = prev != null && !prev.dono && !m.noticia && (m.papel == "sistema" || prev.com == m.com && prev.quem == m.quem)
         // orientação no meio do trabalho faz parte da resposta em andamento
         if (m.papel == "dono" && m.meio && continua) { out[out.lastIndex] = prev!!.copy(blocos = blocosDeMensagem(prev.blocos, m)); continue }
         if (m.papel == "dono") { donoEm[m.com ?: ""] = m.em; out += Turno(m.id, "dono", m.com, m.texto, em = m.em); continue }
@@ -48,7 +50,7 @@ fun juntarTurnos(lista: List<Mensagem>): List<Turno> {
             texto = listOf(prev.texto.semBordas(), if (m.papel == "sistema") "" else m.texto.semBordas()).filter { it.isNotEmpty() }.joinToString("\n\n"),
             ferramentas = m.ferramentas.fold(prev.ferramentas) { l, f -> if (f in l) l else l + f }, passos = prev.passos || passo, pensou = prev.pensou || m.pensamento.isNotEmpty(),
             custo = m.custo ?: prev.custo, em = m.em?.takeIf { it != 0L } ?: prev.em, id = m.id, blocos = blocosDeMensagem(prev.blocos, m),
-        ) else Turno(m.id, "hermes", m.com, if (m.papel == "sistema") "" else m.texto, m.ferramentas, blocosDeMensagem(emptyList(), m), m.em, m.custo, if (m.noticia) null else donoEm[m.com ?: ""], passos = passo, pensou = m.pensamento.isNotEmpty(), noticia = m.noticia)
+        ) else Turno(m.id, "hermes", m.com, if (m.papel == "sistema") "" else m.texto, m.ferramentas, blocosDeMensagem(emptyList(), m), m.em, m.custo, if (m.noticia) null else donoEm[m.com ?: ""], passos = passo, pensou = m.pensamento.isNotEmpty(), noticia = m.noticia, quem = m.quem)
         if (m.papel == "hermes") t = t.copy(aberta = m.ferramentas.isNotEmpty())
         val ini = t.inicioTurno; val fim = t.em
         if (ini != null && fim != null) t = t.copy(duracao = maxOf(0, fim - ini))
@@ -73,9 +75,9 @@ fun antesDaExecucao(lista: List<Mensagem>, com: String?, inicio: String, desde: 
 }
 private fun semRespostaAtual(l: List<Mensagem>, inicio: String): List<Mensagem> {
     val alvo = inicioDe(inicio)
-    val i = l.indexOfLast { it.papel == "dono" && !it.meio }
+    val i = l.indexOfLast { it.papel == "dono" && !it.meio && !it.aparte }
     if (i < 0) return l
-    return if (mesmoInicio(l[i].texto, alvo)) l.take(i + 1) else l // se essa mensagem ainda não foi gravada, nada desta resposta foi
+    return if (mesmoInicio(l[i].texto, alvo)) l.take(i + 1) + l.drop(i + 1).filter { it.aparte } else l // se essa mensagem ainda não foi gravada, nada desta resposta foi
 }
 fun mesmoInicio(texto: String, inicio: String): Boolean { val a = inicioDe(inicio); val b = inicioDe(texto); return a.isEmpty() || b.startsWith(a) || a.startsWith(b) }
 

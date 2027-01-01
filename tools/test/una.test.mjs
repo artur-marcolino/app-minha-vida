@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { hermesRoute, agenteRoute, acompanharEstela, tocarFila, anexarCustos } from '../../src/hermes.js';
-import { pedidoLegivel, fichaLimpa, instrucoesUna } from '../../src/una.js';
+import { pedidoLegivel, fichaLimpa, instrucoesUna, VOZ_LEVE } from '../../src/una.js';
+import { guardarApp } from '../../src/controle/estado.js';
 import { limparMensagens, juntarRecados } from '../../src/historico.js';
 import { montarCatalogo, raciocinioDe, ajustarRaciocinio } from '../../src/modelos.js';
 
@@ -78,6 +79,16 @@ test('mensagem falada pede resposta curta para ouvir, só naquela mensagem, sem 
   assert.equal(falada.model, escrita.model); assert.deepEqual(falada.model_options, escrita.model_options);
   assert.ok(falada.input.startsWith('o que eu tenho hoje\n\n[[app:estado]]\n')); // antes do bloco do app, a mensagem como ele disse
   for (const voz of ['true', 1, {}]) assert.doesNotMatch((await instr({ texto: 'x', voz })).input, /voz alta/);
+});
+
+test('voz leve: a marca só vai na fala por voz, com o ajuste ligado, e é a mesma que o motor procura', async () => {
+  const c = cena(), instr = async corpo => { const { run_id } = await c.dono('POST', '/api/hermes/conversas/conversa1/enviar', corpo); return c.runs.get(run_id).corpo; }, fala = { texto: 'como ficou a mesa?', voz: true };
+  const desligada = await instr(fala); assert.doesNotMatch(desligada.input, /voz leve/); // de fábrica, desligada
+  await guardarApp(c.env, 'app.voz_leve', true);
+  const ligada = await instr(fala), escrita = await instr({ texto: 'como ficou a mesa?' });
+  assert.equal(ligada.input.split(VOZ_LEVE).length, 2); assert.ok(ligada.input.startsWith('como ficou a mesa?\n\n[[app:estado]]\n')); assert.match(ligada.input, /lida em voz alta/);
+  assert.doesNotMatch(escrita.input, /voz leve/); assert.equal(ligada.instructions, desligada.instructions); assert.equal(ligada.model, desligada.model); assert.deepEqual(ligada.model_options, desligada.model_options);
+  assert.equal(readFileSync(new URL('../../servidor/fala-guardada/leve.py', import.meta.url), 'utf8').match(/^MARCA = "(.+?)"/m)[1], VOZ_LEVE);
 });
 
 /* ---------- ordem do contexto: as instruções vêm antes da conversa, e uma letra trocada nelas faz o modelo regravar tudo ---------- */

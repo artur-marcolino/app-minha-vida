@@ -20,6 +20,7 @@ data class Envio(
     val em: Long, /** o último toque dele em Enviar ou Tentar: é daqui que se conta a idade */ val toque: Long = em,
     /** parou: só vai se ele tocar */ val parada: Boolean = false, val motivo: String = "",
     /** só na memória: a primeira ida ainda não voltou, e a tela a mostra como sempre mostrou */ val indo: Boolean = false, /** só na memória: a última tentativa não achou o servidor */ val semRede: Boolean = false,
+    /** na voz: o que já estava pronto e ele não ouviu */ val perdeu: String = "", /** Boca rápida ligada quando ele falou */ val boca: Boolean = false,
 ) {
     val guarda get() = conversa.ifEmpty { gaveta }
     val ids get() = extras + anexos.mapNotNull { it.id }
@@ -30,10 +31,10 @@ data class Envio(
     val estado get() = if (parada) "não enviada" else if (semRede) "sai quando a rede voltar" else "enviando"
     fun velha(agora: Long = System.currentTimeMillis()) = agora - toque !in -60_000..VAI_SOZINHA
 
-    internal fun json() = objeto("id" to id, "conversa" to conversa, "gaveta" to gaveta, "texto" to texto, "anexos" to JsonArray(anexos.map(::anexoEmJson)), "extras" to extras, "repetida" to repetida, "solta" to solta, "voz" to voz, "porta" to porta, "aberta" to aberta, "mesa" to mesa, "modo" to modo, "meio" to meio, "ouviu" to ouviu, "em" to em, "toque" to toque, "parada" to parada, "motivo" to motivo)
+    internal fun json() = objeto("id" to id, "conversa" to conversa, "gaveta" to gaveta, "texto" to texto, "anexos" to JsonArray(anexos.map(::anexoEmJson)), "extras" to extras, "repetida" to repetida, "solta" to solta, "voz" to voz, "porta" to porta, "aberta" to aberta, "mesa" to mesa, "modo" to modo, "meio" to meio, "ouviu" to ouviu, "perdeu" to perdeu, "boca" to boca, "em" to em, "toque" to toque, "parada" to parada, "motivo" to motivo)
     companion object {
         fun nome() = "f_" + UUID.randomUUID().toString().replace("-", "")
-        internal fun de(o: JsonObject, pasta: File) = Envio(o.txt("id"), o.txt("conversa"), o.txt("gaveta"), o.txt("texto"), o["anexos"].lista().orEmpty().mapNotNull { it.obj()?.let { a -> anexoDoJson(a, pasta) } }, o["extras"].lista().orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }, o.sim("repetida"), o.sim("solta"), o.sim("voz"), o.sim("porta"), o.txt("aberta"), o["mesa"].obj(), o.txt("modo"), o.txt("meio"), o.txt("ouviu"), o.longo("em"), o.longo("toque"), o.sim("parada"), o.txt("motivo"))
+        internal fun de(o: JsonObject, pasta: File) = Envio(o.txt("id"), o.txt("conversa"), o.txt("gaveta"), o.txt("texto"), o["anexos"].lista().orEmpty().mapNotNull { it.obj()?.let { a -> anexoDoJson(a, pasta) } }, o["extras"].lista().orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }, o.sim("repetida"), o.sim("solta"), o.sim("voz"), o.sim("porta"), o.txt("aberta"), o["mesa"].obj(), o.txt("modo"), o.txt("meio"), o.txt("ouviu"), o.longo("em"), o.longo("toque"), o.sim("parada"), o.txt("motivo"), perdeu = o.txt("perdeu"), boca = o.sim("boca"))
     }
 }
 
