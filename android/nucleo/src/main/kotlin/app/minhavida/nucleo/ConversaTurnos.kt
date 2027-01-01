@@ -84,7 +84,7 @@ private val TITULO = Regex("[ \\t]*\\[\\[\\s*(?:t[íi]tulo|assunto|destaque)\\s*
 /** A marca pela metade, letra por letra, enquanto a resposta chega. */
 private val TITULO_PARCIAL = Regex("\\[\\[(?:\\s*(?:" + listOf(listOf("t", "[íi]", "t", "u", "l", "o"), "assunto".map { "$it" }, "destaque".map { "$it" }).joinToString("|") { p -> p.dropLast(1).foldRight(p.last() + "(?:\\s*:[^\\]\\n]*\\]?)?") { l, resto -> "$l(?:$resto)?" } } + ")?)?$", RegexOption.IGNORE_CASE)
 /** Tira o [[titulo: ...]] que a resposta traz para dar nome à conversa, e o [[assunto: ...]] e o [[destaque: ...]] da Mesa, inclusive o pedaço incompleto enquanto ela chega. */
-fun semMarcaTitulo(t: String): String = t.trimEnd { it.isWhitespace() || it == '\ufeff' }
+fun semMarcaTitulo(t: String): String = t.replace(TITULO, "").replace(TITULO_PARCIAL, "").trimEnd { it.isWhitespace() || it == '\ufeff' }
 
 val MARCADOR_ARQUIVO = Regex("\\[\\[arquivo:(arq_[a-z0-9]{20})\\]\\]")
 private val ARQUIVO_PARCIAL = Regex("\\[\\[?(?:a(?:r(?:q(?:u(?:i(?:v(?:o(?::[a-z0-9_]*\\]?)?)?)?)?)?)?)?)?$"); private val QUEBRAS = Regex("\\n{3,}")

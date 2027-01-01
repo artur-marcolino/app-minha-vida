@@ -111,7 +111,7 @@ private val BLOCO = Regex("(?:```|~~~)[\\s\\S]*?(?:```|~~~|$)"); private val COL
 private val ENDERECO_SOLTO = Regex("<?https?://[^\\s>)]+>?"); private val CAMINHO = Regex("(?<![\\p{L}\\p{N}])[~.]?/(?:[\\w.-]+/)+([\\w.-]+)"); private val VIRGULAS = Regex("(?:\\s*,){2,}")
 
 /** Texto da resposta sem nada que não se fala: markdown, código, marcadores, links, caminhos de arquivo e emoji. */
-fun textoParaConversa(md: String): String = textoParaFala(md.replace(BLOCO, "\nO código está na tela.\n").replace(ITEM, "$1$2, ").replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)"), " ")
+fun textoParaConversa(md: String): String = textoParaFala(md.replace(BLOCO, "\nO código está na tela.\n").replace(COLCHETES, " ").replace(ITEM, "$1$2, ").replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)"), " ")
     .replace(Regex("\\[([^\\]]+)\\]\\([^)]*\\)"), "$1").replace(ENDERECO_SOLTO, "o link na tela").replace(CAMINHO, "$1").replace(EMOJI, ""))
     .replace(SOLTOS, " ").split('\n').joinToString("\n") { l -> l.replace(VIRGULAS, ",").trim().trim(',').trim() }.replace(Regex("(?:\\s*,)+[ \\t]*([.!?])"), "$1").replace(Regex("[ \\t]+([,.;:?!])"), "$1").replace(Regex("[ \\t]{2,}"), " ").trim()
 
