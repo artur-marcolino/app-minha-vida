@@ -231,7 +231,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         ignorando = false; detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
     }
     /** Com um começo (ja), é a mesma fala: o que se aprendeu do jeito dele de pausar e o teto de envios seguem valendo. */
-    private fun falaNova(ja: String) { rascunhos = 0; retomadas = 0 }
+    private fun falaNova(ja: String) { if (ja.isBlank()) { rascunhos = 0; retomadas = 0 } }
     private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f }; nadaDele() }
 
     private fun chegou(b: ByteArray) {

@@ -98,7 +98,6 @@ fun pacienciaFluida(texto: String): Long {
  * compridas dele de 01/01/2027, as pausas em que a fala foi cortada tinham uns 2 s, de 0,7 a 3,2. A fala curta não muda. Passar de 3,5 s esbarra nos prazos do servidor (src/rascunho.js).
  */
 fun pacienciaDaFala(texto: String, retomadas: Int): Long {
-    if (texto.length >= 0) return pacienciaFluida(texto)
     val n = palavrasDaFala(texto).size
     return maxOf(pacienciaFluida(texto), if (n >= 40) 3000 else if (n >= 15) 2400 else 0, if (retomadas >= 2) 3500 else if (retomadas == 1) 2400 else 0)
 }
