@@ -29,15 +29,18 @@ interface SaidaDeSom {
     fun tocar(b: ByteArray, de: Int, n: Int)
     /** Espera o que foi entregue sair pela caixa. */
     fun esvaziar()
+    /** De 0 a 1, já. Vale até calar(). */
+    fun volume(v: Float) {}
     /** Silêncio já, e solta o som. Pode ser chamado a qualquer hora, de qualquer linha. */
     fun calar()
 }
 
 /** Tudo aqui corre na linha da tela, menos a rede e a entrega do som. */
 internal class VozDaRami(private val cs: Conversas, private val saida: SaidaDeSom, private val reserva: Boca, private val comecou: (Int) -> Unit, private val acabou: (Int) -> Unit, private val marcar: (String) -> Unit) : Boca {
-    private class Frase(val n: Int, val texto: String) { val som = Channel<ByteArray>(Channel.UNLIMITED); var chamada: Call? = null; var pediu = false }
+    private class Frase(var n: Int, val texto: String) { val som = Channel<ByteArray>(Channel.UNLIMITED); var chamada: Call? = null; var pediu = false }
     private val escopo get() = cs.mv.escopo; private val http = cs.mv.http
     private val rede = http.cliente.newBuilder().connectTimeout(PRAZO, TimeUnit.MILLISECONDS).readTimeout(PRAZO * 2, TimeUnit.MILLISECONDS).retryOnConnectionFailure(true).build()
+    private var adiantada: Frase? = null
     private val fila = ArrayDeque<Frase>(); private var toca: Job? = null; private var vez = 0
     private var fora = false; private var olhou = 0L; private var olhando = false; private val naReserva = HashSet<Int>()
     private var erroDaReserva: String? = null; private var avisar: (String?) -> Unit = {}
@@ -61,7 +64,7 @@ internal class VozDaRami(private val cs: Conversas, private val saida: SaidaDeSo
     override fun falar(n: Int, texto: String) {
         // quem está no meio de uma resposta termina com a mesma voz
         if (toca?.isActive != true && (!querRami || fora) || naReserva.isNotEmpty()) { olhar(); return naDoAparelho(n, texto) }
-        olhar(); fila += Frase(n, texto); adiantar(); if (toca?.isActive != true) tocar()
+        olhar(); val pronta = adiantada; adiantada = null; fila += if (pronta?.texto == texto) pronta.also { it.n = n } else { pronta?.let(::largar); Frase(n, texto) }; adiantar(); if (toca?.isActive != true) tocar()
     }
     private fun naDoAparelho(n: Int, texto: String) { erroDaReserva?.let { return avisar(it) }; naReserva += n; reserva.falar(n, texto) }
     /** A reserva acabou esta frase. */
@@ -109,9 +112,12 @@ internal class VozDaRami(private val cs: Conversas, private val saida: SaidaDeSo
     /** O que faltava sai na voz do aparelho, a frase cortada desde o começo dela. */
     private fun cair() { val l = fila.toList(); fila.clear(); l.forEach(::largar); fora = true; olhou = tempo(); toca = null; for (f in l) naDoAparelho(f.n, f.texto) }
     private fun largar(f: Frase) { f.chamada?.cancel(); f.som.cancel() }
+    /** O som da primeira frase começa a ser feito antes de ele confirmar que terminou. Vazio: não é mais ela. */
+    override fun adiantar(texto: String) { adiantada?.let(::largar); adiantada = null; if (texto.isNotEmpty() && querRami && !fora && naReserva.isEmpty()) adiantada = Frase(0, texto).also(::pedir) }
+    override fun volume(v: Float) { saida.volume(v); reserva.volume(v) }
     override fun calar() {
         vez++; val t = toca; if (t?.isActive == true) { t.cancel(); saida.calar() }
-        fila.forEach(::largar); fila.clear(); naReserva.clear(); reserva.calar()
+        adiantada?.let(::largar); adiantada = null; fila.forEach(::largar); fila.clear(); naReserva.clear(); reserva.calar()
     }
     override fun fechar() { calar(); olhou = 0; erroDaReserva = null; reserva.fechar() }
     companion object { /** o notebook falhou: de quanto em quanto tempo ver se voltou */ internal var DE_NOVO = 15_000L; const val HZ = 24_000; /** quanto esperar por um pedaço do som antes de trocar de voz */ const val PRAZO = 2500L; private const val FATIA = 1920 /* 40 ms */; private val JSON = "application/json; charset=utf-8".toMediaType() }

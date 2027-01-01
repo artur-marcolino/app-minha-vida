@@ -65,6 +65,15 @@ export function orientarUmaVez(env, id, e, texto, h) {
   });
 }
 
+/** A fala que já tinha ido como rascunho (src/rascunho.js) e ele confirmou: daqui em diante ela é uma mensagem com nome, recebida. firmar() lança se o rascunho não vale mais, e aí ela vai do jeito comum, com o mesmo nome. */
+export function firmarUmaVez(env, id, conv, run, firmar) {
+  return umaPorVez(env, conferirId(id), async () => {
+    const x = await situacao(env, id); if (x.estado === 'recebida') return repetida(env, x);
+    if (x.estado === 'desistiu') throw new HttpError(409, 'desistiu', 'Você tirou esta mensagem antes de ela sair.');
+    const r = firmar(); await marcar(env, id, { conv, run, estado: 'recebida' }); return r;
+  });
+}
+
 /** A conversa que nasce com a mensagem: repetir devolve a mesma, se ele não a apagou. */
 export function conversaUmaVez(env, id, criar) {
   return umaPorVez(env, conferirId(id), async () => {

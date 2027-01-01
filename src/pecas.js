@@ -8,6 +8,7 @@ import { MARCA_APP, semEstado, semSegredos } from './historico.js';
 import { lerApp } from './controle/estado.js';
 import { readDoc } from './store.js';
 import { trechoDaResposta } from './porta.js';
+import { aberto } from './rascunho.js';
 import { acrescimos, guardarDestaque, limparFrentes, marcar, marcarAberta, mesaJaAbriu, responderDestaque, tituloDaResposta } from './frentes.js';
 import { assuntoDe, resultadoCurto, trabalhoDe, vocabulario } from './assunto.js';
 import { roboDe } from './robo.js';
@@ -209,7 +210,7 @@ async function falasDaBancada(env, titulos, agora, q) {
       SELECT r.run_id, r.conv_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, COALESCE(i.texto, r.trecho) AS resposta, i.run_id AS tem, i.assunto FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
       WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND NOT (l.run_id IS NOT NULL AND l.para IS NULL) AND r.conv_id IS NOT ?2
         AND (r.texto NOT LIKE '${MARCA_APP}%' OR (r.fim IS NOT NULL AND COALESCE(i.texto, r.trecho, '') <> '' AND (r.texto LIKE '${MARCA_APP} O agente "%' OR r.texto LIKE '${MARCA_APP} O trabalho "%')))) x)
-    WHERE n <= 7 OR g <= ${MAX_FALAS} ORDER BY created DESC LIMIT ${MAX_FALAS * 4}`, agora - 3 * DIA, env.oficina?.conversa() || '')).reverse().filter(f => titulos.has(f.conv));
+    WHERE n <= 7 OR g <= ${MAX_FALAS} ORDER BY created DESC LIMIT ${MAX_FALAS * 4}`, agora - 3 * DIA, env.oficina?.conversa() || '')).reverse().filter(f => titulos.has(f.conv) && !aberto(f.run_id));
   const falta = l.filter(f => f.assunto == null && f.fim); if (falta.length) await porAssunto(env, falta); // de antes desta versão: na próxima volta já está gravado
   return l;
 }
@@ -219,7 +220,7 @@ async function listar(env, h, tela, marca, nova = false) {
   const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [], agora = Date.now();
   const pecas = await q(`SELECT * FROM mesa_pecas ORDER BY estado = 'esperando_ele' DESC, guardada IS NOT NULL, em DESC LIMIT ${nova ? MAX_CONSULTA : MAX_PECAS}`), convs = await q(`SELECT id, title FROM hermes_conv WHERE id NOT ${DE_AGENTE}`), titulos = new Map(convs.map(c => [c.id, c.title]));
   const falas = nova && tela === 'bancada' ? await falasDaBancada(env, titulos, agora, q) : (await q(`SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.status, substr(r.texto, 1, 400) AS texto, COALESCE(i.texto, r.trecho) AS resposta FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
-    WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND r.texto NOT LIKE '${MARCA_APP}%' AND NOT (l.run_id IS NOT NULL AND l.para IS NULL) ORDER BY r.created DESC LIMIT ${MAX_FALAS}`, agora - 3 * DIA)).reverse().filter(f => titulos.has(f.conv) && f.conv !== env.oficina?.conversa());
+    WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND r.texto NOT LIKE '${MARCA_APP}%' AND NOT (l.run_id IS NOT NULL AND l.para IS NULL) ORDER BY r.created DESC LIMIT ${MAX_FALAS}`, agora - 3 * DIA)).reverse().filter(f => titulos.has(f.conv) && f.conv !== env.oficina?.conversa() && !aberto(f.run_id));
   const t = await env.DB.prepare('SELECT lugares, vez FROM mesa_telas WHERE tela = ?').bind(tela).first();
   if (nova) await fixadasDeAntes(env, falas, json(t?.lugares, []), titulos, q);
   const opcao = o => (o === 'novo' ? { id: o, titulo: 'Assunto novo' } : { id: o, titulo: titulos.get(o) || 'Conversa' });
