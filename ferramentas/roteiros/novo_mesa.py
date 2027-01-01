@@ -108,7 +108,10 @@ def destaque():
     if not achar('Aprovar'):
         na_mesa(); ok(ate(no_pe, 8), 'o pé diz que há algo'); emu.tocar(no_pe()); toca('Ver grande')
     ok(ve('Aprovar', 8), 'grande, com o que ele precisa dizer'); ok(not com('[[destaque'), 'sem a marca à vista'); ate(lambda: False, 1.5); foto('cel-destaque'); toca('Ver a figura inteira: Prancha do celular'); ok(espera('Imagem aberta', 8), 'tocar na figura abre com zoom'); voltar()
-    toca('Recolher Prancha do celular'); ok(espera('Ver grande: Prancha do celular, Mesa celular', 6) or com('Ver grande'), 'o X recolhe em miniatura'); time.sleep(.5); foto('cel-recolhido'); toca_com('Ver grande'); ok(ve('Aprovar', 6), 'tocar mostra grande de novo'); n = quantas(); toca('Aprovar')
+    toca('Recolher Prancha do celular'); ok(espera('Ver grande: Prancha do celular, Mesa celular', 6) or com('Ver grande'), 'o X recolhe em miniatura'); time.sleep(.5); foto('cel-recolhido'); toca_com('Ver grande'); ok(ve('Aprovar', 6), 'tocar mostra grande de novo'); n = quantas()
+    toca('Já falei disso'); ok(ate(lambda: mesa()['destaques'][0]['estado'] == 'recolhido', 8), 'Já falei disso fica no servidor'); ok(ate(lambda: not com('Prancha do celular') and not achar('Aprovar'), 8), 'e o destaque sai da tela e do pé'); time.sleep(.5); foto('cel-ja-falei'); toca('Desfazer'); ok(ate(lambda: mesa()['destaques'][0]['estado'] is None, 8), 'Desfazer devolve no servidor'); ok(ve('Aprovar', 10) or ve('Prancha do celular', 4), 'e na tela'); ok(quantas() == n, 'sem chamar a Rami nenhuma vez')
+    if not achar('Aprovar'): toca_com('Ver grande'); ve('Aprovar', 8)
+    toca('Aprovar')
     ok(ate(lambda: mesa()['destaques'][0]['estado'] == 'aprovado', 8), 'Aprovar fica no servidor'); ok(ate(lambda: quantas() == n + 1, 15), 'e a Rami recebe uma mensagem'); sossego(); ok('Aprovado: Prancha do celular' in str(teste('hermes')[-1]), 'que diz o que foi aprovado'); time.sleep(1); foto('cel-aprovado')
 @bloco
 def sem_rede():

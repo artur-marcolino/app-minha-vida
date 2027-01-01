@@ -24,6 +24,7 @@ class MesaFotosTest(escuro: Boolean) : FotoDoNovo(escuro) {
     @Test fun vazia() = mesa("vazia", vazia = true)
     @Test fun destaque() = mesa("destaque", calma = true, destaques = 2)
     @Test fun pedidos() = mesa("pedidos") { est.leitura.abreFolha++ }
+    @Test fun pedidosComDestaque() = mesa("pedidos-destaque", calma = true, destaques = 2) { est.leitura.abreFolha++ }
     @Test fun escolhida() = mesa("escolhida", calma = true) { est.aponta("fl_f2") }
     @Test fun respostas() = mesa("respostas") { consulta("RESPOSTAS") }
     @Test fun agentes() = mesa("agentes") { consulta("AGENTES") }

@@ -52,17 +52,24 @@ class MesaUnica internal constructor(private val cs: Conversas) {
         // o que ele mudou aqui e ainda não subiu continua valendo por cima do que veio; versão menor que a daqui é resposta atrasada
         pecas = ps.associate { p -> p.id to (porSubir[p.id]?.let { p.com(it) } ?: pecas[p.id]?.takeIf { it.versao > p.versao } ?: p) }
         falas = r["falas"].lista().orEmpty().mapNotNull { it.obj()?.let(::falaDaMesa) }; maos = r.sim("maos")
-        frentes = r["frentes"].lista().orEmpty().mapNotNull { it.obj()?.let(::frenteDe) }.associateBy { it.id }; destaques = r["destaques"].lista().orEmpty().mapNotNull { it.obj()?.let(::destaqueDe) }.map { d -> respostasDoDestaque[d.id]?.let { d.copy(estado = it) } ?: d }; pede = r["pede"].lista().orEmpty().mapNotNull { it.obj()?.let(::pedeDe) }.filter { p -> respostasDoDestaque[p.id].isNullOrEmpty() }
+        frentes = r["frentes"].lista().orEmpty().mapNotNull { it.obj()?.let(::frenteDe) }.associateBy { it.id }; destaques = r["destaques"].lista().orEmpty().mapNotNull { it.obj()?.let(::destaqueDe) }.filter { it.estado != "recolhido" }.map { d -> respostasDoDestaque[d.id]?.let { d.copy(estado = it) } ?: d }; pede = r["pede"].lista().orEmpty().mapNotNull { it.obj()?.let(::pedeDe) }.filter { p -> respostasDoDestaque[p.id].isNullOrEmpty() }
         comMarcas()
     }
-    private fun comMarcas() { if (porMarcar.isEmpty()) return; falas = falas.map { f -> f.copy(vista = marcada(f.peca, "vista") ?: f.vista, guardada = marcada(f.peca, "guardada") ?: f.guardada) }; pecas = pecas.mapValues { (id, p) -> marcada(id, "vista")?.let { p.copy(vista = it) } ?: p }; pede = pede.filter { marcada(it.id, "fora") != true } }
+    private fun comMarcas() { if (porMarcar.isEmpty()) return
+        for ((id, m) in porMarcar) if ("estado" in m) { val fora = m.txt("estado").isNotEmpty(); if (fora) { destaques = destaques.filter { it.id != id }; pede = pede.filter { it.id != id } } else tirados[id]?.let { (d, p) -> if (destaques.none { it.id == id }) destaques = (destaques + d).sortedBy { it.em }; if (p != null && pede.none { it.id == id }) pede = (pede + p).sortedByDescending { it.em } } }
+        falas = falas.map { f -> f.copy(vista = marcada(f.peca, "vista") ?: f.vista, guardada = marcada(f.peca, "guardada") ?: f.guardada) }; pecas = pecas.mapValues { (id, p) -> marcada(id, "vista")?.let { p.copy(vista = it) } ?: p }; pede = pede.filter { marcada(it.id, "fora") != true } }
     /** Ele falou naquela conversa: a pergunta que ela tinha deixado já não espera. */
     fun respondeuEm(conversa: String) { pede = pede.filterNot { it.tipo == "pergunta" && it.conversa == conversa } }
     /** campo: vista, fora ("Não precisa") ou guardada. Vale na hora e sobe depois, mesmo sem rede. */
     fun marcar(ids: Collection<String>, campo: String, v: Boolean) { if (ids.isEmpty()) return; for (i in ids) porMarcar[i] = JsonObject(porMarcar[i].orEmpty() + objeto(campo to v)); comMarcas(); anotaMarcas(); subir(400) }
     private fun anotaMarcas() = prefs.edit { if (porMarcar.isEmpty()) remove("mesa.marcas") else putString("mesa.marcas", JsonObject(porMarcar).toString()) }
     private suspend fun subirMarcas() { while (porMarcar.isNotEmpty()) { val foi = porMarcar.toMap(); for (campo in listOf("vista", "fora", "guardada")) for (v in listOf(true, false)) { val ids = foi.filterValues { campo in it && it.sim(campo) == v }.keys; for (l in ids.chunked(150)) try { http.api("POST", "/api/hermes/mesa/marcas", objeto("ids" to l, campo to v)) } catch (e: ErroServidor) { if (e.status >= 500) throw e } }
-        for ((k, x) in foi) if (porMarcar[k] === x) porMarcar.remove(k); anotaMarcas() } }
+        for ((id, m) in foi) if ("estado" in m) { try { http.api("PATCH", "/api/hermes/mesa/destaques/$id", JsonObject(mapOf("estado" to (m.txt("estado").ifEmpty { null }?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull)))) } catch (e: ErroServidor) { if (e.status >= 500) throw e } }
+        for ((k, x) in foi) if (porMarcar[k] === x) porMarcar.remove(k); anotaMarcas(); if (foi.values.any { "estado" in it }) jaMudou() } }
+    /** O destaque que ele tirou, com o que pedia: o servidor já não o manda, e é esta cópia que o Desfazer devolve na hora. */
+    private val tirados = HashMap<String, Pair<Destaque, EsperaEle?>>()
+    /** "Já falei disso": some de todos os aparelhos, sem mensagem. Vale na hora e sobe depois, mesmo sem rede, na mesma fila das marcas: desfazer logo em seguida não chega antes. */
+    fun tirarDestaque(id: String, sim: Boolean) { if (sim) destaques.find { it.id == id }?.let { d -> tirados[id] = d to pede.find { it.id == id } }; porMarcar[id] = objeto("estado" to if (sim) "recolhido" else ""); comMarcas(); anotaMarcas(); subir(400) }
     private val respostasDoDestaque = HashMap<String, String>()
     /** estado: aprovado, mudar, ou nulo para voltar atrás. */
     fun responderDestaque(id: String, estado: String?, aoErrar: (String) -> Unit) { val era = destaques; val eraPede = pede; respostasDoDestaque[id] = estado.orEmpty(); destaques = destaques.map { if (it.id == id) it.copy(estado = estado.orEmpty()) else it }; if (!estado.isNullOrEmpty()) pede = pede.filter { it.id != id }

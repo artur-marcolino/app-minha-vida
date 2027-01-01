@@ -38,3 +38,14 @@ test('agente criar e corrigir levam o --modelo; sem ele, o pedido sai como sempr
   await mv('agente', 'corrigir', 'api_1', '--texto', 'X', '--modelo', 'opus'); await mv('agente', 'corrigir', 'api_1', '--texto', 'X');
   assert.deepEqual(vistos.map(v => v[2]), [{ conversa: 'c1', titulo: 'T', objetivo: 'O', modelo: 'sonnet' }, { conversa: 'c1', titulo: 'T', objetivo: 'O' }, { texto: 'X', modelo: 'opus' }, { texto: 'X' }]);
 });
+
+test('destaque listar e fechar: a conversa é a dela, --conversa troca, e ajuda ou palavra estranha não fecha nada', async t => {
+  const casa = mkdtempSync(join(tmpdir(), 'mv-h-')), vistos = []; let volta = '{"ok":true,"fechados":[{"id":"dq_a1","nome":"Um"}],"nao_achei":[]}'; t.after(() => rmSync(casa, { recursive: true, force: true }));
+  const s = createServer((req, res) => { let b = ''; req.on('data', x => { b += x; }).on('end', () => { vistos.push([req.method, req.url, b && JSON.parse(b)]); res.end(volta); }); });
+  await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => s.close()); writeFileSync(join(casa, '.env'), 'MINHA_VIDA_AGENT_TOKEN=x\n');
+  const mv = (...a) => new Promise(r => execFile('python3', ['-I', PY, ...a], { env: { PATH: process.env.PATH, HERMES_HOME: casa, HERMES_SESSION_ID: 'conv-dela', MINHA_VIDA_URL: `http://127.0.0.1:${s.address().port}` } }, (e, out) => r({ cod: e ? e.code : 0, out, pediu: vistos.splice(0) })));
+  assert.deepEqual((await mv('destaque', 'listar')).pediu, [['GET', '/api/agente/destaques?conversa=conv-dela', '']]);
+  assert.deepEqual((await mv('destaque', 'fechar', 'dq_a1', 'arq_00000000000000000001', '--conversa', 'outra')).pediu, [['POST', '/api/agente/destaques/fechar', { conversa: 'outra', ids: ['dq_a1', 'arq_00000000000000000001'] }]]);
+  for (const ruim of [['fechar'], ['fechar', 'tudo'], ['fechar', 'dq_a1', 'ajuda'], ['fechar', 'dq_a1', '--help'], ['voar'], ['listar', 'x'], []]) assert.deepEqual((await mv('destaque', ...ruim)).pediu, [], ruim.join(' '));
+  volta = '{"ok":true,"fechados":[],"nao_achei":["dq_a1"]}'; const r = await mv('destaque', 'fechar', 'dq_a1'); assert.equal(r.cod, 1); assert.match(r.out, /Nenhum deles/);
+});

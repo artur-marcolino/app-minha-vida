@@ -55,10 +55,10 @@ export async function guardarResposta(env, run, saida, destaque = null, dela = '
   if (!saida || !await mesaLigada(env)) return;
   const r = await env.DB.prepare(`SELECT run_id, conv_id, texto, created FROM hermes_runs WHERE run_id = ? AND conv_id NOT ${DE_AGENTE}`).bind(run).first();
   if (!r || r.conv_id === env.oficina?.conversa()) return;
+  await guardarDestaque(env, run, r.conv_id, destaque); // antes de tudo: a resposta que conta o fim de um trabalho é a que mais traz destaque
   const noticia = String(r.texto || '').startsWith(MARCA_APP); if (noticia && !trabalhoDe(r.texto)) return;
   await guardarInteira(env, run, saida); await porAssunto(env, [{ ...r, resposta: saida, dela }]);
   if (noticia) return; // a tabela e o texto já são do trabalho que ela conta
-  await guardarDestaque(env, run, r.conv_id, destaque);
   const novas = pecasDaResposta(saida); if (!novas.length) return;
   const alvos = json((await env.DB.prepare('SELECT pecas FROM mesa_falas WHERE run_id = ?').bind(run).first())?.pecas, []), agora = Date.now(), fala = (await env.DB.prepare('SELECT id FROM porta_falas WHERE run_id = ?').bind(run).first())?.id || run;
   const alvo = alvos.length === 1 && await ler(env, alvos[0]);

@@ -53,7 +53,10 @@ internal class Enviada(val texto: String, val em: Long)
     /** Os que ainda pedem lugar grande, na ordem do servidor. Quem escolhe um por vez no computador é a Bancada. */
     val destaques: List<Destaque> get() = rede.destaques.filter { chave(it) !in recolhidos && (it.espera || it.quer.isEmpty() && it.estado.isEmpty()) }
     fun mostraGrande(id: String) { rede.destaques.find { it.id == id }?.let { recolhe(recolhidos - chave(it)) }; escolhido = id }
-    fun recolheDestaque(d: Destaque, diz: String = "Recolhida. Está na conversa, em miniatura", volta: () -> Unit = {}) { val era = recolhidos; recolhe((recolhidos + chave(d)).filter { c -> rede.destaques.any { chave(it) == c } }.toSet()); escolhido = ""; est.faz(diz) { recolhe(era); volta() } }
+    /** O X: guarda para depois, só neste aparelho, e o que espera resposta continua esperando. O que só informa não tem o que esperar: sai de vez. */
+    fun recolheDestaque(d: Destaque, diz: String = "Recolhida. Está na conversa, em miniatura", volta: () -> Unit = {}) { if (d.quer.isEmpty() && d.estado.isEmpty()) return jaFalei(d, volta); val era = recolhidos; recolhe((recolhidos + chave(d)).filter { c -> rede.destaques.any { chave(it) == c } }.toSet()); escolhido = ""; est.faz(diz) { recolhe(era); volta() } }
+    /** "Já falei disso": ele respondeu conversando. Sai de todos os aparelhos, sem mensagem, com Desfazer. */
+    fun jaFalei(d: Destaque, volta: () -> Unit = {}) { escolhido = ""; if (resp?.id == d.id) tira(); rede.tirarDestaque(d.id, true); est.faz("Tirada da Mesa. Está na conversa") { rede.tirarDestaque(d.id, false); volta() } }
     fun aprova(d: Destaque) { escolhido = d.id; rede.responderDestaque(d.id, "aprovado") { avisa(it) }; est.falaDireto(d.conversa, "Aprovado: ${d.nome}"); escolhido = ""; avisa("${frente(d.frente)?.nome ?: "Resposta"}: aprovada") }
 
     /* ---------- para quem é a próxima fala ---------- */

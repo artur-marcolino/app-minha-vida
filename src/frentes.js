@@ -63,8 +63,8 @@ export const semDestaque = t => String(t ?? '').replace(DESTAQUE, '').replace(/\
 /** A linha [[destaque: ...]] de uma resposta: vale a primeira. */
 export function lerDestaque(t) {
   const m = [...String(t ?? '').matchAll(DESTAQUE)][0]; if (!m) return null;
-  const [alvo, ...resto] = m[1].split('|').map(linha), o = {}; for (const x of resto) { const k = x.match(/^(frente|nome|diz|quer)\s*:\s*(.+)$/i); if (k) o[k[1].toLowerCase()] ??= limpa(k[2]); }
-  return { alvo, frente: nomeDaFrente(o.frente || ''), nome: cortaTitulo(o.nome || '', 60), diz: cortaTitulo(o.diz || '', 90), quer: cortaTitulo(o.quer || '', 60) };
+  const [alvo, ...resto] = m[1].split('|').map(linha), o = {}; for (const x of resto) { const k = x.match(/^(frente|nome|diz|quer|troca)\s*:\s*(.+)$/i); if (k) o[k[1].toLowerCase()] ??= /^troca$/i.test(k[1]) ? k[2] : limpa(k[2]); }
+  return { alvo, frente: nomeDaFrente(o.frente || ''), nome: cortaTitulo(o.nome || '', 60), diz: cortaTitulo(o.diz || '', 90), quer: cortaTitulo(o.quer || '', 60), ...(o.troca ? { troca: o.troca } : {}) };
 }
 /** Só entra o que existe nesta conversa: arquivo dela (ou de um agente dela), peça dela, agente dela. O resto vai para o registro. */
 export async function guardarDestaque(env, run, conv, d, agora = Date.now()) {
@@ -73,13 +73,16 @@ export async function guardarDestaque(env, run, conv, d, agora = Date.now()) {
     : /^pc_/.test(a) ? await um('SELECT titulo AS nome FROM mesa_pecas WHERE id = ? AND conv = ?', a, conv) : await um('SELECT titulo AS nome FROM hermes_trabalhos WHERE conv_id = ? AND pai = ?', a, conv);
   if (!r) { console.warn('mesa: destaque de algo que não é desta conversa', a.slice(0, 40)); return null; }
   const nome = d.nome || cortaTitulo(/^arq_/.test(a) ? nomeLimpo(r.nome) || r.nome.replace(/\.[A-Za-z0-9]{1,5}$/, '') : r.nome, 60), id = 'dq_' + hash(conv + '\n' + chao(nome)), frente = d.frente ? conv + ':' + chao(d.frente).replace(/[^a-z0-9]+/g, '-') : conv;
+  const ja = d.troca && await um('SELECT 1 AS n FROM mesa_destaques WHERE run_id = ?', run);
   if (d.frente) await env.DB.prepare("INSERT INTO mesa_frentes (id, conv, nome, icone, cor, em) VALUES (?, ?, ?, '', '', 0) ON CONFLICT DO NOTHING").bind(frente, conv, d.frente).run(); // sem cor: o sinal é escolhido na próxima leitura
   await env.DB.prepare('INSERT INTO mesa_destaques (id, run_id, conv, frente, alvo, nome, diz, quer, estado, em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9) ON CONFLICT(id) DO UPDATE SET run_id = excluded.run_id, frente = excluded.frente, alvo = excluded.alvo, nome = excluded.nome, diz = excluded.diz, quer = excluded.quer, estado = CASE WHEN run_id = excluded.run_id THEN estado END, em = excluded.em')
     .bind(id, run, conv, frente, a, nome, d.diz, d.quer, agora).run();
+  // só fecha o que a linha aponta: uma frente pode ter mais de um aberto. Gravado de novo, não fecha outra vez o que ele reabriu
+  if (d.troca && !ja) await env.DB.prepare(`UPDATE mesa_destaques SET estado = 'recolhido' WHERE conv = ?1 AND frente = ?2 AND id <> ?3 AND (alvo = ?4 OR id = ?4) AND estado IS NULL`).bind(conv, frente, id, d.troca).run();
   return id;
 }
 /** O que a Rami lê sobre isto. Curto: vai em toda conversa, e fica no cache. */
-export const INSTRUCAO_DESTAQUE = 'Quando chegar algo que ele pediu para ver ou aprovar (imagem, prancha, página), ponha no fim da resposta uma linha [[destaque: ID | frente: até 16 letras | nome: o que é | diz: uma frase | quer: o que ele precisa dizer]]. ID é o arq_ do arquivo, já enviado nesta conversa. Sem quer, só informa. Um por resposta; trabalho terminado sem nada para ver não leva.';
+export const INSTRUCAO_DESTAQUE = 'Quando chegar algo que ele pediu para ver ou aprovar (imagem, prancha, página), ponha no fim da resposta uma linha [[destaque: ID | frente: até 16 letras | nome: o que é | diz: uma frase | quer: o que ele precisa dizer]]. ID é o arq_ do arquivo, já enviado nesta conversa. Sem quer, só informa. Se substitui um de antes, some | troca: arq_ dele. Ele já respondeu falando: `minha_vida.py destaque fechar <arq_...>` (`destaque listar` mostra os abertos). Um por resposta; trabalho terminado sem nada para ver não leva.';
 
 /* ---------- o que vai a mais para quem pede v=2 ---------- */
 const kv = async (env, k) => (await env.DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first())?.v ?? null;
@@ -130,12 +133,12 @@ export async function acrescimos(env, o, titulos, lugares, agora = Date.now()) {
   for (const p of pecas) if (p.estado === 'esperando_ele') { const x = (p.conteudo.pedidos || [])[0]; pede.push({ id: p.id, tipo: p.conteudo.opcoes ? 'duvida' : 'ok', em: p.em, frente: p.frente, conversa: p.dono?.conversa || '', pergunta: x ? cortaTitulo(x.motivo || x.comando || 'Posso continuar?', 160) : 'De qual assunto é?', texto: p.tipo === 'agente' ? `O agente “${p.nome}” espera isto para seguir.` : p.resumo, peca: p.id }); }
   const ultimas = await rows(env, `SELECT * FROM (SELECT r.run_id, COALESCE(l.para, r.conv_id) AS conv, r.created, r.fim, r.texto, COALESCE(i.texto, r.trecho) AS resposta, ROW_NUMBER() OVER (PARTITION BY COALESCE(l.para, r.conv_id) ORDER BY r.created DESC) AS n FROM hermes_runs r LEFT JOIN porta_levadas l ON l.run_id = r.run_id LEFT JOIN mesa_respostas i ON i.run_id = r.run_id
     WHERE r.created > ?1 AND r.conv_id NOT ${DE_AGENTE} AND NOT (l.run_id IS NOT NULL AND l.para IS NULL)) WHERE n = 1`, desde - 3 * DIA);
-  for (const r of ultimas) { if (!r.fim || aberto(r.run_id) || !titulos.has(r.conv) || r.conv === env.oficina?.conversa() || marcas.get('fl_' + r.run_id)?.fora || destaques.some(d => d.run_id === r.run_id && d.quer && !d.estado)) continue; const pergunta = perguntaDe(r.resposta); if (!pergunta) continue;
+  for (const r of ultimas) { if (!r.fim || aberto(r.run_id) || !titulos.has(r.conv) || r.conv === env.oficina?.conversa() || marcas.get('fl_' + r.run_id)?.fora || destaques.some(d => d.run_id === r.run_id && d.quer)) continue; const pergunta = perguntaDe(r.resposta); if (!pergunta) continue;
     const t = tituloDaResposta(r.resposta); pede.push({ id: 'fl_' + r.run_id, tipo: 'pergunta', em: r.fim, frente: frente(frenteDoRun.get(r.run_id) || r.conv, r.conv, r.created), conversa: r.conv, pergunta, texto: chao(t).startsWith(chao(pergunta).slice(0, 30)) ? '' : t, fala: r.run_id }); }
 
   /* destaques, com a figura */
   const arqs = new Map((await rows(env, `SELECT id, nome, tipo, tamanho FROM hermes_arq WHERE id IN (SELECT alvo FROM mesa_destaques)`)).map(a => [a.id, a])), porId = new Map(pecas.map(p => [p.id, p]));
-  const dq = destaques.filter(d => !d.alvo.startsWith('arq_') || arqs.has(d.alvo)).map(d => { const a = arqs.get(d.alvo) || porId.get(d.alvo)?.conteudo; const x = { id: d.id, fala: d.run_id, conversa: d.conv, frente: frente(d.frente, d.conv, d.em), nome: d.nome, diz: d.diz, quer: d.quer, estado: d.estado || '', em: d.em, alvo: d.alvo, ...(a?.id || a?.arquivo ? { arquivo: { arquivo: a.id || a.arquivo, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho } } : {}) };
+  const dq = destaques.filter(d => d.estado !== 'recolhido' && (!d.alvo.startsWith('arq_') || arqs.has(d.alvo))).map(d => { const a = arqs.get(d.alvo) || porId.get(d.alvo)?.conteudo; const x = { id: d.id, fala: d.run_id, conversa: d.conv, frente: frente(d.frente, d.conv, d.em), nome: d.nome, diz: d.diz, quer: d.quer, estado: d.estado || '', em: d.em, alvo: d.alvo, ...(a?.id || a?.arquivo ? { arquivo: { arquivo: a.id || a.arquivo, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho } } : {}) };
     if (d.quer && !d.estado) pede.push({ id: d.id, tipo: 'destaque', em: d.em, frente: x.frente, conversa: d.conv, pergunta: `${d.nome}. ${d.quer}`, texto: d.diz }); return x; });
   pede.sort((a, b) => b.em - a.em || (a.id < b.id ? -1 : 1));
   return { pecas, falas, pede, destaques: dq, frentes: await frentes(env, [...quero.values()], titulos, agora) };
@@ -147,7 +150,7 @@ export const limparFrentes = (env, agora) => [
   env.DB.prepare('DELETE FROM mesa_destaques WHERE conv NOT IN (SELECT id FROM hermes_conv)'), env.DB.prepare('DELETE FROM mesa_frentes WHERE conv NOT IN (SELECT id FROM hermes_conv)'),
 ];
 
-/** POST /api/hermes/mesa/marcas { ids, vista | fora | guardada: true|false } e PATCH /mesa/destaques/:id { estado }. */
+/** POST /api/hermes/mesa/marcas { ids, vista | fora | guardada: true|false } e PATCH /mesa/destaques/:id { estado }. recolhido: ele já falou disso; some de todos os aparelhos, sem mensagem. */
 export async function marcar(env, b, agora = Date.now()) {
   const ids = [...new Set((Array.isArray(b?.ids) ? b.ids : []).map(String))].filter(i => ID_FALA.test(i) || ID_PECA.test(i)).slice(0, 200), k = ['vista', 'fora', 'guardada'].find(x => typeof b?.[x] === 'boolean'); if (!ids.length || !k) throw erro(400, 'bad_request', 'Nada para marcar.');
   await env.DB.batch(ids.map(i => env.DB.prepare(`INSERT INTO mesa_marcas (id, ${k}, em) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET ${k} = excluded.${k}, em = excluded.em`).bind(i, b[k] ? agora : null, agora)));
@@ -157,5 +160,17 @@ export async function responderDestaque(env, id, b) {
   const e = b?.estado; if (e !== null && !['aprovado', 'mudar', 'recolhido'].includes(e)) throw erro(400, 'bad_request', 'Resposta inválida.');
   const r = await env.DB.prepare('UPDATE mesa_destaques SET estado = ? WHERE id = ?').bind(e, id).run(); if (!r.meta?.changes) throw erro(404, 'not_found', 'Este destaque não existe mais.');
   return { ok: true };
+}
+/** Os que continuam na Mesa sem resposta, para a Rami fechar o que ele já respondeu falando. Sem quer, só informa. */
+export async function destaquesAbertos(env, conv, agora = Date.now()) {
+  const l = await rows(env, 'SELECT d.id, d.nome, d.quer, d.alvo, d.em, f.nome AS frente FROM mesa_destaques d LEFT JOIN mesa_frentes f ON f.id = d.frente WHERE d.conv = ? AND d.estado IS NULL AND d.em > ? ORDER BY d.em', conv, agora - 7 * DIA);
+  return { destaques: l.map(d => ({ id: d.id, nome: d.nome, frente: d.frente || '', quer: d.quer, arquivo: d.alvo, em: new Date(d.em).toISOString() })) };
+}
+/** ids: o dq_ do destaque ou o arq_ que ele mostra. Só desta conversa, e só o que ainda estava aberto. Nenhuma mensagem sai. */
+export async function fecharDestaques(env, conv, ids) {
+  const quer = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, 50); if (!quer.length) throw erro(400, 'bad_request', 'Diga quais destaques fechar.');
+  const fechados = [], nao_achei = [];
+  for (const i of quer) { const l = await rows(env, "UPDATE mesa_destaques SET estado = 'recolhido' WHERE conv = ?1 AND (id = ?2 OR alvo = ?2) AND estado IS NULL RETURNING id, nome", conv, i); if (l.length) fechados.push(...l); else nao_achei.push(i); }
+  return { ok: true, fechados, nao_achei };
 }
 export const falaValida = i => ID_FALA.test(i), runValido = i => ID_RUN.test(i);

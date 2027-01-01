@@ -67,6 +67,7 @@ internal fun folhaDoQueEspera(t: TelaViva, cs: Conversas, est: EstadoDaMesa, aoV
                     "destaque" -> { Botao("Ver grande", { folha.fechar(); aoVer(p.id) }, tom = tom); Botao("Responder", { folha.fechar(); voltaAMesa(c); lei.responde(p) }, tom = Tom.TEXTO) }
                     else -> { Botao("Responder", { folha.fechar(); voltaAMesa(c); lei.responde(p) }, tom = tom); Botao("Não precisa", { lei.dispensa(p) }, tom = Tom.TEXTO) }
                 } }
+                if (p.tipo == "destaque") Botao("Já falei disso", { est.rede.destaques.find { it.id == p.id }?.let { lei.jaFalei(it) } }, Modifier.offset(x = (-14).dp), Tom.TEXTO)
             } }
     } }
 internal fun voltaAMesa(c: Casca) { repeat(5) { if (c.pilha.size > 1 && c.topo.id != "chat/mesa") c.voltar() } }

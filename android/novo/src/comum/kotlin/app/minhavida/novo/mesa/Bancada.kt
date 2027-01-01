@@ -97,6 +97,7 @@ internal const val NA_MESA = 3 // quantas ele aponta de uma vez
     fun confereDestaque() { if (destaque == null && !mexendo) mostrado = lei.grande?.id }
     fun mostraDestaque(id: String) { lei.mostraGrande(id); mostrado = id; pedido = null; if (modo != ModoDaMesa.LARGA) { visita = null; abriu = emptyList() }; if (pequena) listas = emptyList(); if (modo == ModoDaMesa.GAVETA) gaveta = true }
     fun recolheDestaque() { val d = destaque ?: return; mostrado = null; lei.recolheDestaque(d, "Destaque recolhido") { mostrado = d.id }; confereDestaque() }
+    fun jaFalei() { val d = destaque ?: return; mostrado = null; lei.jaFalei(d) { mostrado = d.id }; confereDestaque() }
 
     /* ---------- o que espera por ele ---------- */
     /** Primeiro o que trava um trabalho. O que já está grande, ou na fila, não aparece duas vezes. */

@@ -58,7 +58,7 @@ import { ESPERA_DESFAZER, comecarIdeia, contextoDaFila, descartarIdeia, fichaDos
 import { contarMesa, guardarResposta, lembrarApontadas, lerMesa, mesaLigada, mesaRota } from './pecas.js';
 import * as rascunho from './rascunho.js';
 import * as boca from './boca.js';
-import { INSTRUCAO_DESTAQUE, lerDestaque, telaNovaAbriu } from './frentes.js';
+import { destaquesAbertos, fecharDestaques, INSTRUCAO_DESTAQUE, lerDestaque, telaNovaAbriu } from './frentes.js';
 import { INSTRUCAO_ASSUNTO, lerAssunto, semMarcas } from './assunto.js';
 import { CHAVE_VALE, conversaUmaVez, entregarUmaVez, enviosRota, firmarUmaVez, noHistorico, orientarUmaVez, pedidoAceito, pedidoComChave, pedidoRecusado } from './envios.js';
 import { avisosDaPorta, avisosDitos, comTrocas, concluirTrocas, esquecerConversa, portaRota, trechoDaResposta, umaPorVez } from './porta.js';
@@ -589,6 +589,9 @@ export const agenteRoute = comMarca(async (req, env, url, extras = {}) => {
       const { id, titulo } = await guardarIdeia(env, { id: 'r_' + crypto.randomUUID(), titulo: t.titulo, texto: t.pedido, porque: b.porque, de: 'rami', conversa: pai?.id, peso: t.peso });
       return json({ ok: true, ideia: id, titulo }, 201);
     }
+    // O destaque da Mesa que ele já respondeu conversando: a Rami fecha, sem mandar mensagem.
+    if (url.pathname === '/api/agente/destaques' && req.method === 'GET') return json(await destaquesAbertos(env, (await conversa(env, str(url.searchParams.get('conversa'), 80))).id));
+    if (url.pathname === '/api/agente/destaques/fechar' && req.method === 'POST') { const b = await corpo(req); return json(await fecharDestaques(env, (await conversa(env, str(b.conversa, 80))).id, b.ids)); }
     if (url.pathname.startsWith('/api/agente/controle/')) return controleAgente(req, env, url);
     if (/^\/api\/agente\/oficina(\/|$)/.test(url.pathname) && env.oficina) return json(await env.oficina.rota(req, url, corpo));
     const a = url.pathname.match(/^\/api\/agente\/trabalhos\/([^/]+)(?:\/(corrigir|parar))?$/);
