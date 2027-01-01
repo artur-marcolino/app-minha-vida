@@ -84,7 +84,7 @@ class ConversaAberta(val id: String, private val cs: Conversas, gaveta: String =
     /** A conversa que ainda não existia nasceu, ou a caixa única levou a fala: a tela que ainda mostra esta vai para lá. */
     var foiPara by mutableStateOf<String?>(null)
     internal var mudandoModo = false
-    internal var subsVisto = ""; internal var arquivosEm = 0L; internal var conferindo = false; internal var pedidos = 0; internal var aplicado = 0
+    internal var subsVisto = ""; internal var arquivosEm = 0L; internal var conferindo = false; internal var pedidos = 0; internal var aplicado = 0; /** respostas que acabaram com esta conversa aberta */ internal var fins = 0
     /** Hora da última mensagem que esta tela já leu do servidor. */
     internal var novidade = 0L
 
@@ -252,12 +252,13 @@ class Conversas private constructor(internal val app: App) {
     /* ---------- mensagens ---------- */
     suspend fun carregar(c: ConversaAberta, quieto: Boolean = false, nova: Execucao? = null) {
         if (c.id.isEmpty()) return
-        val vez = ++c.pedidos
+        val vez = ++c.pedidos; val fins = c.fins
         if (!quieto) c.carregando = true
         try {
             val r = http.api("GET", "/api/hermes/conversas/${c.id}/mensagens")
             var l = r["mensagens"].lista().orEmpty().mapNotNull { it.obj() }.mapIndexed { i, m -> mensagemDe(m, i) }
             if (vez < c.aplicado) return // uma leitura mais nova já chegou
+            if (fins != c.fins) return // a resposta acabou enquanto esta vinha: ela pode nem conhecer a pergunta, e terminar() já pediu outra
             c.aplicado = vez
             val run = nova ?: c.execucao
             if (run != null) l = antesDaExecucao(l, run.com, run.inicio, run.desde, run.interno)
@@ -880,7 +881,7 @@ class Conversas private constructor(internal val app: App) {
         run.blocos = b; publicar(c, run); fechar(c)
         c.viva = c.viva?.copy(viva = false, erro = erro, aviso = aviso, podeRepetir = erro.isNotEmpty())
         c.viva?.let { v -> if (erro.isNotEmpty() || aviso.isNotEmpty() || b.any { it is BlocoConversa.Aprovar }) { c.vistas += run to v; if (c.vistas.size > 40) c.vistas.removeAt(0) } }
-        c.otimista = null; marcar(c)
+        c.otimista = null; c.fins++; marcar(c)
         if (!semFluxo && !recarregar) porVoz?.acabou(c, run, if (completa) textoDosBlocos(b) else null, erro)
         if (erro.isNotEmpty()) avisarFora(app, c.titulo, "A resposta falhou.", "RAMI|conversa:${c.id}") // a que termina bem avisa com o texto dela (avisos/)
         if ((completa || erro.isNotEmpty()) && c !in aVista) mv.avisar((if (erro.isEmpty()) "Resposta pronta: " else "A resposta falhou: ") + c.titulo, "Abrir") { abrirNaTela(c.id) }
