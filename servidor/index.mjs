@@ -16,10 +16,13 @@ import { abrirArquivos } from './arquivos.mjs';
 import { abrirEstaticos } from './estaticos.mjs';
 import { agendar } from './agenda.mjs';
 import { abrirAplicativo } from './aplicativo.mjs';
+import { ligarCarteiro } from './carteiro/ligar.mjs';
+import { ligarVoz } from './voz/ligar.mjs';
 import { ligarControle } from './controle/ligar.mjs';
 import { ligarOficina } from './oficina/ligar.mjs';
 import { ligarFora } from './fora.mjs';
 import { ligarLimpeza } from './limpeza.mjs';
+import { ligarPedidos } from './pedidos.mjs';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const MAX_CORPO = 24 * 1024 * 1024; // o maior pedido válido é um anexo de 20 MB
@@ -56,10 +59,13 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   env.memoriaLivre ??= () => { try { return Math.floor(Number(readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)[1]) / 1024); } catch { return NaN; } };
   // De quem é a vez do programa pesado e quem está pausado esperando (o vigia escreve a cada segundo: servidor/memoria/vigia.py). Velho = o vigia parou: não vale.
   env.vezDoPesado ??= () => { try { const o = JSON.parse(readFileSync(segredos.MV_VIGIA || `/run/user/${process.getuid()}/minha-vida-memoria.json`, 'utf8')); return Date.now() / 1000 - o.em < 15 ? o.vez || null : null; } catch { return null; } };
+  ligarVoz(env, segredos); // a voz da Rami na conversa por voz (servidor/voz)
+  ligarCarteiro(env, segredos, { dados }); // a caixa única: de qual assunto é cada fala (servidor/carteiro)
   ligarControle(env, segredos); // Controle: o que este servidor enxerga do Hermes e o soquete da mão (servidor/controle)
   if (segredos.MV_FORA !== 'nao') ligarFora(env, { pasta: join(dados, 'fora'), programa: segredos.MV_FORA || join(homedir(), '.local/bin/pedir-fora') }); // agente de código no GPT quando a cota do Claude acaba
   ligarOficina(env, segredos, versao); // Oficina noturna: a ideia que o motor deixou na pasta, o crivo da Rami e o que vem depois dele (servidor/oficina)
   ligarLimpeza(env, segredos, { dados }); // conversa de agente sai do Hermes 7 dias depois do fim (servidor/limpeza.mjs)
+  const pedidos = ligarPedidos(env, segredos, { dados }); // quantos pedidos passaram pela Cloudflare hoje, e o aviso antes do limite (servidor/pedidos.mjs)
   const { default: worker } = await import(pathToFileURL(join(RAIZ, 'src/worker.js')).href);
 
   const pendentes = new Set(); // trabalhos em segundo plano: o desligamento espera por eles
@@ -72,6 +78,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
     const corta = new AbortController();
     res.on('close', () => { if (!res.writableFinished) corta.abort(); });
     try {
+      const daPorta = !!origem && req.headers['x-mv-porta'] === '1'; if (daPorta) pedidos.contar(req);
       if (req.url === '/saude') {
         banco.cru.prepare('SELECT 1').get();
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -79,7 +86,6 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
       }
       if (Number(req.headers['content-length']) > MAX_CORPO) { res.writeHead(413, { connection: 'close' }); return res.end(); }
       // Pela porta de entrada o endereço de verdade é o público; direto na máquina, é o próprio Host.
-      const daPorta = !!origem && req.headers['x-mv-porta'] === '1';
       const url = new URL(req.url, daPorta ? origem : `http://${req.headers.host || '127.0.0.1'}`);
       const headers = new Headers();
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
@@ -108,7 +114,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
   return {
     servidor, env, worker, ctx,
     rodarAgendado: cron => {
-      if (cron === '* * * * *') { ctx.waitUntil(env.oficina.tocar()); ctx.waitUntil(env.limpeza.tocar()); }
+      if (cron === '* * * * *') { ctx.waitUntil(env.oficina.tocar()); ctx.waitUntil(env.limpeza.tocar()); ctx.waitUntil(pedidos.tocar()); }
       return worker.scheduled({ cron, scheduledTime: Date.now() }, env, ctx);
     },
     async esperar() { while (pendentes.size) await Promise.all(pendentes); },
@@ -116,7 +122,7 @@ export async function montar({ dados, dist = join(RAIZ, 'dist'), segredos = {}, 
       env.limpeza.parada = true; // a rodada em andamento não começa outra conversa
       servidor.close(); servidor.closeIdleConnections();
       await Promise.race([Promise.all(pendentes), new Promise(r => setTimeout(r, prazo).unref())]);
-      servidor.closeAllConnections();
+      servidor.closeAllConnections(); pedidos.gravar();
       banco.fechar();
     },
   };

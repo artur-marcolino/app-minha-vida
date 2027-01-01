@@ -12,7 +12,7 @@ import app.minhavida.App
 /** O app saiu da frente com mudanças na fila do Google: o Android manda mesmo com ele fechado, inclusive o que esperava o Desfazer. */
 internal fun mandarTudoDepois(c: Context, naFila: Int) { if (naFila > 0) WorkManager.getInstance(c).enqueueUniqueWork("agenda", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<EnviarAgenda>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build()) }
 class EnviarAgenda(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result { val mv = (applicationContext as App).mv; return if (AgendaViva.de(mv, applicationContext).mandarTudo()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure() }
+    override suspend fun doWork(): Result { val mv = (applicationContext as App).mv; return if (AgendaViva.de(mv, applicationContext).mandarTudo()) Result.success() else Result.retry() }
 }
 /** Abre fora do app. false = não há quem abra. */
 internal fun abrirFora(c: Context, url: String): Boolean = runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess

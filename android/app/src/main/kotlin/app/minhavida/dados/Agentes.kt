@@ -30,6 +30,7 @@ class Agentes(private val cs: Conversas) {
     private val rascunhos = mutableStateMapOf<String, String>()
     /** A coluna do computador não volta ao topo quando se abre um agente. */
     val rolagem = ScrollState(0)
+    private var listaEm = -60_000L
     private var mudancas = 0 // uma leitura pedida antes de uma ação chega velha: é descartada
     private var agindo = 0 // e a que chega no meio de uma ação do quadro ainda não sabe dela
     /** As ideias do Quadro, a mais nova em cima. As escritas sem rede estão junto e vão sozinhas (Ideia.aqui). */
@@ -65,13 +66,13 @@ class Agentes(private val cs: Conversas) {
         } catch (e: ErroServidor) { if (e.status == 404) { sumidos[id] = true; fichas.remove(id) } else throw e }
     }
     /** Chame com a tela à vista (repeatOnLifecycle). Depois de uma falha espera cada vez mais. */
-    suspend fun vigiar() = repetir({ if (lista.orEmpty().any { it.vivo }) 3000 else 7000 }) { ler() }
+    suspend fun vigiar() = repetir({ if (lista.orEmpty().any { it.vivo }) 3000 else 7000 }) { val agora = System.nanoTime() / 1_000_000; if (agora - listaEm >= 2000) { listaEm = agora; ler() } } // o menu e o Quadro olham juntos: uma leitura só
     suspend fun vigiar(id: String) = repetir({ if (agente(id)?.vivo == true) 2500 else 7000 }) { lerFicha(id) }
     private suspend fun repetir(espera: () -> Long, f: suspend () -> Unit) {
         var falhas = 0
         while (true) {
             try { f(); falhas = 0 } catch (e: CancellationException) { throw e } catch (e: Exception) { falhas++; erro = e.message ?: "Não consegui ver os agentes." }
-            delay(if (falhas == 0) espera() else esperaDe(falhas))
+            Ritmo.pausa(if (falhas == 0) espera() else esperaDe(falhas))
         }
     }
 

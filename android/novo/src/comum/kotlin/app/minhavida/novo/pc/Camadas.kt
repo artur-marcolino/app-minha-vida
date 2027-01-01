@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
         Key.Enter, Key.NumPadEnter, Key.Spacebar -> { if (em >= 0) vai(em); true }; else -> false } }.semantics { isTraversalGroup = true }.padding(8.dp).width(IntrinsicSize.Max).widthIn(min = 232.dp, max = 340.dp)) {
         x.itens.forEachIndexed { i, o -> if (o.separa) Spacer(Modifier.height(9.dp)) else Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).then(if (em == i) Modifier.background(Cor.bu, RoundedCornerShape(14.dp)) else Modifier).pointerInput(i) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Move || e.type == PointerEventType.Enter) em = i } } }
             .clickable(null, null, role = Role.Button) { vai(i) }.padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            if (o.icone != null) Ic(o.icone, 20.dp, if (o.perigo) Cor.ac else Cor.t2); T(o.texto, Modifier.weight(1f), cor = if (o.perigo) Cor.ac else Cor.tx, linhas = 1); if (o.marcado) Ic(Icone.check, 18.dp); if (o.tecla.isNotEmpty()) Teclas(o.tecla, if (em == i) Cor.sf else Cor.bu) }
+            if (o.sinal != null) o.sinal.invoke() else if (o.icone != null) Ic(o.icone, 20.dp, if (o.perigo) Cor.ac else Cor.t2); T(o.texto, Modifier.weight(1f), cor = if (o.perigo) Cor.ac else Cor.tx, linhas = 1); if (o.marcado) Ic(Icone.check, 18.dp); if (o.tecla.isNotEmpty()) Teclas(o.tecla, if (em == i) Cor.sf else Cor.bu) }
         } } }
 }
 
