@@ -52,9 +52,9 @@ class PertoTest {
     }
 
     /* ---------- a porta do PC, que aceita a ligação mesmo sem ninguém do outro lado ---------- */
-    private enum class Modo { PASSA, FECHA, MUDA }
+    internal enum class Modo { PASSA, FECHA, MUDA }
     /** O que o ssh faz no PC: aceita sempre. Passa adiante, fecha na cara ou fica muda. */
-    private class Ponte(val para: Int) {
+    internal class Ponte(val para: Int) {
         @Volatile var modo = Modo.PASSA; set(v) { field = v; if (v == Modo.FECHA) abertas.forEach { runCatching { it.close() } } } // o servidor reiniciou: as ligações abertas também caem
         val porta = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")); val base = "http://127.0.0.1:${porta.localPort}"; val chegaram = java.util.concurrent.atomic.AtomicInteger(); private val abertas = CopyOnWriteArrayList<java.net.Socket>()
         init { fio { while (true) { val s = porta.accept(); chegaram.incrementAndGet(); abertas += s; if (modo == Modo.FECHA) { s.close(); continue }; if (modo == Modo.MUDA) continue

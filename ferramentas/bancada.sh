@@ -207,9 +207,9 @@ rapido) shift; MODO=rapido; rapido "$@"; exit $? ;;
 um) # classe de teste, ou classe.pedaço. Resto que começa com "-" vai para o Gradle (ex.: -Pmv.fotos=gravar)
   shift; tarefas=(); extras=(); T0=$(agora)
   for c in "$@"; do case "$c" in -*) extras+=("$c"); continue ;; esac
-    f=$(find "$AQUI"/android/*/src/test -name "${c%%.*}.kt" | head -1); [ -n "$f" ] || { echo "não achei a prova ${c%%.*} em android/*/src/test"; exit 2; }
-    m=${f#"$AQUI/android/"}; m=${m%%/*}; case "$m" in app|novo) t=":$m:testDebugUnitTest" ;; *) t=":$m:test" ;; esac
-    case " ${tarefas[*]} " in *" $t "*) ;; *) tarefas+=("$t") ;; esac; tarefas+=(--tests "$(sed -nE 's/^package ([A-Za-z0-9_.]+).*/\1/p' "$f" | head -1).$c"); done # o nome inteiro: com "*Classe" o Gradle abre um processo para cada classe do módulo só para ver que não é ela (34 s viraram 4)
+    fs=$(find "$AQUI"/android/*/src/test -name "${c%%.*}.kt"); [ -n "$fs" ] || { echo "não achei a prova ${c%%.*} em android/*/src/test"; exit 2; }
+    while read -r f; do m=${f#"$AQUI/android/"}; m=${m%%/*}; case "$m" in app|novo) t=":$m:testDebugUnitTest" ;; *) t=":$m:test" ;; esac
+    case " ${tarefas[*]} " in *" $t "*) ;; *) tarefas+=("$t") ;; esac; tarefas+=(--tests "$(sed -nE 's/^package ([A-Za-z0-9_.]+).*/\1/p' "$f" | head -1).$c"); done <<< "$fs"; done # o mesmo nome em dois módulos (ConversaPorVozTest): rodam os dois. O nome inteiro: com "*Classe" o Gradle abre um processo para cada classe do módulo só para ver que não é ela (34 s viraram 4)
   [ ${#tarefas[@]} -gt 0 ] || { echo 'diga a prova: bancada.sh um MesaTest'; exit 2; }
   ORDEM="pc$([ ${#extras[@]} -gt 0 ] || echo ' nuvem')" gradlear "${tarefas[@]}" "${extras[@]}" # com opção (gravar foto), o que interessa é o arquivo: não vai para a nuvem
   printf '%s\n' "$saida" | grep -E '^e: |FAILED|AssertionFailed|AssertionError|Exception:|não aconteceu|BUILD|went wrong|No tests found' | sed "s#file://$AQUI/android/##" | cut -c1-420 | head -40

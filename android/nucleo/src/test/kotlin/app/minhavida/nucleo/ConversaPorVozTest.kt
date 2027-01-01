@@ -71,6 +71,13 @@ class ConversaPorVozTest {
             for (x in listOf("Pronto", "Fiz o gráfico e o resumo", "Veja em este site", "plano.md", "O código está na tela.", "um item", "feito", "Dia, Aula", "seg, Inferência", "Fim.")) assertTrue(x in t, "de $n em $n faltou «$x»: $t")
         }
     }
+    /** O servidor novo pede isto no fim de toda resposta; a voz lê a resposta enquanto ela chega, então vale em qualquer corte, também no começo apressado. */
+    @Test fun asMarcasDaMesaNuncaSaoFaladas() {
+        val fala = "Está pronta a prancha. Quer ver agora?"
+        for (fim in listOf(" [[assunto: Chefe da segunda fase]]", "\n\n[[destaque: arq_abcdefghij0123456789 | frente: Jogo | nome: Prancha 2 | diz: Ficou pronta. Veja! | quer: Dizer se aprova]]\n[[assunto: Prancha do jogo]]\n[[titulo: Jogo]]", "\n[[assunto: Dr. Silva. Consulta]]\n"))
+            for (n in 1..fim.length + 1) assertEquals(fala, frases(fala + fim, n).joinToString(" "), "de $n em $n")
+        val f = FrasesDaResposta(); val tudo = "Pronto [[assunto: Café, açúcar. E mais]]"; assertEquals("Pronto", (1..tudo.length).flatMap { f.chegou(tudo.take(it), it == tudo.length, cedo = true) }.joinToString(" "))
+    }
     @Test fun passoSemPontoFinalSaiQuandoElaUsaUmaFerramenta() { val f = FrasesDaResposta(); assertEquals(emptyList(), f.chegou("Vou olhar a sua agenda")); assertEquals(listOf("Vou olhar a sua agenda"), f.chegou("Vou olhar a sua agenda\n")); assertEquals(listOf("Você tem duas aulas."), f.chegou("Vou olhar a sua agenda\n\nVocê tem duas aulas.", true)) }
     @Test fun textoArrumadoPeloServidorNaoRepete() {
         val f = FrasesDaResposta(); assertEquals(listOf("Vou ver."), f.chegou("Vou ver. Depois te")); assertEquals(listOf("Depois te conto."), f.chegou("Vou ver.  Depois te conto.", true).map { it.trim() })

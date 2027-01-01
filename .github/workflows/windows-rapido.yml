@@ -46,7 +46,7 @@ jobs:
           ./gradlew :desktop:packageMsi -Pmv.versao=2.99.0 -Pmv.codigo=99 && cp $M/*2.99.0.msi ../novo/MinhaVida-2.99.0.msi
       - name: O instalador publicado e o da saída (a versão anterior com número maior), se o roteiro é o caminho do dono
         # Numa versão nova, troque aqui: o commit público (foto) que tem o código do programa no ar, o número dele e o da saída. Os dois saem do mesmo código, montados nesta máquina: o 2.1.0 publicado foi montado no PC do dono, e não há rodada de onde baixá-lo
-        env: { FONTE: 602c89bc35ba8f9e25fd2863580661b1a97a706a, PUBLICADO: 2.5.6, PUBLICADO_CODIGO: '26', NOME: 2.6.1, CODIGO: '29' }
+        env: { FONTE: d012dbff749816c147f2dd2aea3802b82051c731, PUBLICADO: 2.6.0, PUBLICADO_CODIGO: '28', NOME: 2.7.1, CODIGO: '31' }
         run: |
           grep -qE '^publicado\s*$' ferramentas/roteiros/ATUAL || exit 0
           (cd android && ./gradlew --stop >/dev/null); git fetch -q --depth 1 origin "$FONTE" && git worktree add -q ../fonte FETCH_HEAD && mkdir -p publicado volta-pronta

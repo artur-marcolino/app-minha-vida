@@ -26,7 +26,8 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: O fuso do Artur # em UTC já é amanhã das 21h à meia-noite dele, e as provas de "hoje" e "ontem" falhavam só nessas horas (31/12/2026)
-        run: tzutil //s "E. South America Standard Time"
+        run: tzutil /s "E. South America Standard Time"
+        shell: pwsh
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v6
@@ -68,7 +69,8 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: O fuso do Artur # em UTC já é amanhã das 21h à meia-noite dele, e as provas de "hoje" e "ontem" falhavam só nessas horas (31/12/2026)
-        run: tzutil //s "E. South America Standard Time"
+        run: tzutil /s "E. South America Standard Time"
+        shell: pwsh
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v6
@@ -91,7 +93,8 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: O fuso do Artur # em UTC já é amanhã das 21h à meia-noite dele, e as provas de "hoje" e "ontem" falhavam só nessas horas (31/12/2026)
-        run: tzutil //s "E. South America Standard Time"
+        run: tzutil /s "E. South America Standard Time"
+        shell: pwsh
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - uses: actions/download-artifact@v7
@@ -111,8 +114,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - name: O fuso do Artur # em UTC já é amanhã das 21h à meia-noite dele, e as provas de "hoje" e "ontem" falhavam só nessas horas (31/12/2026)
-        run: tzutil //s "E. South America Standard Time"
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v6
