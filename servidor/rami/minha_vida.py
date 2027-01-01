@@ -35,10 +35,11 @@
 #   minha_vida.py oficina no-ar <id> | medir <id> --resultado N --como T | desfeita <id> --porque T
 #   (nem o crivo da Rami nem o sim dele têm comando: vale o que é dito na conversa Oficina noturna. no-ar só registra, depois de publicado)
 # Módulos: tasks, notes, events, habits, bills, tx, lembretes
-import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import functools, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 CASA = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
 ENV = os.path.join(CASA, ".env")
+PUBLICO, DIRETO = "https://minha-vida.minha-vida-app.workers.dev", "http://127.0.0.1:8795"
 
 
 def cfg():
@@ -48,8 +49,21 @@ def cfg():
             m = re.match(r"^([A-Z0-9_]+)=(.*)$", linha.strip())
             if m:
                 vals[m.group(1)] = m.group(2).strip()
-    url = os.environ.get("MINHA_VIDA_URL") or vals.get("MINHA_VIDA_URL") or "https://minha-vida.minha-vida-app.workers.dev"
-    return url.rstrip("/"), vals["MINHA_VIDA_AGENT_TOKEN"]
+    url = os.environ.get("MINHA_VIDA_URL") or vals.get("MINHA_VIDA_URL") or PUBLICO
+    return perto(url.rstrip("/")), vals["MINHA_VIDA_AGENT_TOKEN"]
+
+
+@functools.lru_cache(maxsize=None)
+def perto(url):
+    """O servidor mora nesta máquina: falar direto com ele não gasta os pedidos do dia na Cloudflare e segue funcionando quando eles acabam. MINHA_VIDA_PUBLICO=1 obriga o endereço público."""
+    if url != PUBLICO or os.environ.get("MINHA_VIDA_PUBLICO") == "1":
+        return url
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(DIRETO + "/saude", timeout=2) as r:
+            o = json.loads(r.read(200))
+        return DIRETO if o.get("ok") is True and re.fullmatch(r"[0-9a-f]{7,40}", str(o.get("versao"))) else url
+    except Exception:  # noqa: BLE001 - em outra máquina, ou com o servidor parado: pelo endereço público
+        return url
 
 
 def chamar(metodo, caminho, corpo=None, query=None):

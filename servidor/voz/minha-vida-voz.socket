@@ -1,0 +1,9 @@
+[Unit]
+Description=Porta da voz da Rami: liga o programa no primeiro pedido. Só o próprio usuário abre
+
+[Socket]
+ListenStream=%t/minha-vida-voz.sock
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

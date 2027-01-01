@@ -1,5 +1,6 @@
 package app.minhavida.novo.agenda
 
+import app.minhavida.dados.Sessao
 import app.minhavida.soComFotos
 import app.minhavida.soComRelogioParado
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,7 +28,7 @@ class MesaDeFoto(val u: ComposeUiTest, val app: App, val c: Casca) {
 @OptIn(ExperimentalTestApi::class)
 fun mesaDeFoto(inicio: String, vararg p: Pair<String, Any?>, dados: String? = null, escuro: Boolean = false, larg: Int = 1920, alt: Int = 1080, pintar: Boolean = false, antes: (App) -> Unit = {}, depois: (App) -> Unit = {}, f: MesaDeFoto.() -> Unit) {
     soComRelogioParado()
-    val app = App(); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit() // com conta: antes, a cena só ficava certa porque outra prova deixava a dela na pasta de todos
+    val app = App(); Sessao(app).token = "teste" // com conta: antes, a cena só ficava certa porque outra prova deixava a dela na pasta de todos
     app.getSharedPreferences("prefs", 0).edit().clear().putString("novo.tema", if (escuro) "ESCURO" else "CLARO").commit(); if (dados != null) semear(app, app.mv, dados); antes(app); lateinit var c: Casca
     val mudo = okhttp3.OkHttpClient.Builder().addInterceptor { throw java.io.IOException("foto não usa a rede") }.build(); for (n in listOf("cliente", "aoVivo")) Http::class.java.getDeclaredField(n).apply { isAccessible = true }.set(app.mv.http, mudo)
     runDesktopComposeUiTest(larg, alt) { if (!pintar) naoPintar(); mainClock.autoAdvance = false; val a = Aparencia(app, app.mv.prefs)

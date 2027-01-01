@@ -19,7 +19,7 @@ export function textoDoAviso(md, max = MAX_TEXTO) {
   const bruto = semEstado(md);
   const arquivos = (bruto.match(/\[\[arquivo:[^\]\n]*\]\]/g) || []).length;
   let t = bruto.replace(/\r\n?/g, '\n')
-    .replace(/\[\[\s*(?:t[íi]tulo|arquivo)\s*:[^\]\n]*\]\]/gi, '')
+    .replace(/\[\[\s*(?:t[íi]tulo|assunto|destaque|arquivo)\s*:[^\]\n]*\]\]/gi, '')
     .replace(/^[ \t]*(?:```|~~~)[^\n]*$/gm, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)\s]*(?:\s+"[^"]*")?\)/g, '$1')
     .replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/gm, '')
