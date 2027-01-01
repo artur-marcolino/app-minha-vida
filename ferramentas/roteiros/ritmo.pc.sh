@@ -1,7 +1,7 @@
 # Quantos pedidos o programa do computador faz por minuto, em uso e sem ninguém mexendo (docs/nativo/LIMITE.md). Demora uns 16 min: espera os 10 do prazo.
-#   ferramentas/tela-pc.sh ferramentas/roteiros/ritmo.pc.sh        MV_BIN=<programa publicado> mede o de antes
+#   ferramentas/tela-pc.sh ferramentas/roteiros/ritmo.pc.sh        MV_BIN=<programa publicado> mede o de antes. MV_MESA=1: aberto na Mesa, com 62 coisas e a conversa da última resposta no centro
 # TAM=1366x820
-B=http://127.0.0.1:$P; F="${MV_FOTOS:-$HOME/Android/filas/fotos}/ritmo-pc"; mkdir -p "$F"; certos=0; falhas=0; CK=$(sessao); C=$((P + 100)); while ocupada $C; do C=$((C + 1)); done
+B=http://127.0.0.1:$P; F="${MV_FOTOS:-$HOME/Android/filas/fotos}/ritmo-pc${MV_MESA:+-mesa}${MV_BIN:+-antes}"; mkdir -p "$F"; certos=0; falhas=0; CK=$(sessao); C=$((P + 100)); while ocupada $C; do C=$((C + 1)); done
 ok() { if [ "$2" = 0 ]; then certos=$((certos + 1)); echo "ok    $1"; else falhas=$((falhas + 1)); echo "FALHA $1"; fi; }
 pede() { curl -s -X "$1" -H "cookie: $CK" -H "origin: $B" -H 'content-type: application/json' "$B$2" ${3:+-d "$3"}; }
 # o contador fica entre o programa e o servidor de teste, e anota a hora e a rota de cada pedido
@@ -19,6 +19,8 @@ mede() { local a b; a=$(date +%s%3N); sleep "$2"; b=$(date +%s%3N); awk -v a="$a
 curl -s -XPOST "$B/teste/zerar" >/dev/null; curl -s -XPOST "$B/teste/demora?ms=3600000" >/dev/null
 export MV_TESTE=http://127.0.0.1:$C
 abrir; clicar 683 520 1 5; for _ in $(seq 10); do grep -rqs '^t=' "$MV_PASTA/.local/share" && break; sleep 1; done; grep -rqs '^t=' "$MV_PASTA/.local/share"; ok "entrou" $?
+if [ -n "${MV_MESA:-}" ]; then c=$(pede POST /api/hermes/conversas '{}' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'); pede POST "/api/hermes/conversas/$c/enviar" '{"texto":"meus gastos do mês","modoDaConversa":true}' >/dev/null; curl -s -XPOST "$B/teste/apressar" >/dev/null; sleep 3
+  curl -s -XPOST "$B/teste/porta?v=1" >/dev/null; curl -s -XPOST "$B/teste/mesa?v=1&muitas=62&convs=$c" | python3 -Ic 'import json,sys; print("peças na Mesa:",len(json.load(sys.stdin)["pecas"]))'; fechar; abrir; sleep 4; fechar; abrir; sleep 4; fi # na primeira abertura ele fica sabendo que a Mesa existe
 pede POST /api/hermes/ideias '{"id":"p_ritmo","texto":"trabalho demorado","comecar":true}' >/dev/null; sleep 5
 clicar 683 400; foto "$F/1-em-uso.png" >/dev/null; mede "em uso" 90; USO=$N
 echo "      esperando 10 min e meio sem tocar"; sleep 555; mede "sem uso há 10 min" 120; SEM=$N; foto "$F/2-sem-uso.png" >/dev/null

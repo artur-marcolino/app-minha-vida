@@ -1,21 +1,22 @@
-# A Mesa e a caixa única no programa do Windows, com o mouse de verdade: abre nela, leva uma peça a outro lugar, Ctrl Z devolve, fala da peça apontada e o interruptor a desliga. Cada passo é conferido no servidor de demonstração.
+# A Mesa do computador no programa do Windows, com o mouse de verdade do sistema e a cena da maquete aprovada (cena_mesa_pc.mjs, na frente do servidor de demonstração): abre nela, um clique abre e outro recolhe a peça,
+# arrastar muda a ordem, Ctrl Z devolve, a roda marca a resposta como lida e a caixa manda a fala. Cada passo é conferido no que o programa mandou guardar. Os gestos todos, nas três larguras: ferramentas/pc/mesa.py
 Write-Host '== a Mesa'
-function Faladas { $l = Invoke-RestMethod "$BASE/teste/hermes" -Method Post; $l.Count } # sem o @( ): em volta da chamada, ele conta a lista inteira como uma coisa só
-function Mesa($q = '') { Invoke-RestMethod "$BASE/teste/mesa$q" -Method Post }
-function Sossego { [void](Espera { (Invoke-RestMethod "$BASE/teste/sossego" -Method Post).livre } 30) }
-function DaMesa($titulo) { (Mesa).pecas | Where-Object { $_.titulo -eq $titulo } | Select-Object -First 1 }
-function Lugar($titulo) { $p = DaMesa $titulo; if (-not $p) { return $null }; foreach ($t in (Mesa).telas) { foreach ($l in ($t.lugares | ConvertFrom-Json)) { if ($l.id -eq $p.id) { return $l } } } }
-# o canto de cima da peça na janela de 1366x820: menu recolhido (72), as margens e as colunas de MesaNoPc.kt
-function Canto($titulo) { $l = Lugar $titulo; $vao = (1366 - 334 - 24 - 270 - 24 - 48) / 4; @([int](334 + $l.c * ($vao + 16)), [int](26 + $l.r * 76)) }
-function Levar($x, $y, $dx, $dy) { $h = (Janela).MainWindowHandle; $q = { param($a, $b) $p = New-Object Tela+P; $p.x = $a; $p.y = $b; [void][Tela]::ClientToScreen($h, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y) }
-  & $q $x $y; Start-Sleep -Milliseconds 200; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..12) { & $q ([int]($x + $dx * $i / 12)) ([int]($y + $dy * $i / 12)); Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 500; Foto 'mesa-na-mao'; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2 }
-[void](Invoke-RestMethod "$BASE/teste/porta?v=1" -Method Post); [void](Mesa '?v=1'); $casa = Api POST '/api/hermes/conversas' @{ titulo = 'Casa' }; [void](Api PATCH "/api/hermes/conversas/$($casa.id)" @{ titulo = 'Casa' })
-foreach ($fala in 'meus gastos do mês', 'os gastos de novembro, crie uma tarefa: comprar café') { [void](Invoke-RestMethod "$BASE/api/hermes/conversas/$($casa.id)/enviar" -Method Post -Headers @{ Cookie = $script:cookie; Origin = $BASE } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes((@{ texto = $fala } | ConvertTo-Json)))); Sossego; Start-Sleep 1 }
-Fechar; Abrir; Start-Sleep 4; Fechar; Abrir # na primeira abertura ele fica sabendo que a Mesa existe; é da segunda em diante que abre nela
-Confere 'o programa abre na Mesa e arruma as peças' ([bool](Espera { Lugar 'Gastos do mês' } 25)); Start-Sleep 2; Foto 'mesa-abre'
-$era = Lugar 'Gastos do mês' | ConvertTo-Json -Compress; $c = Canto 'Gastos do mês'; Levar ($c[0] + 90) ($c[1] + 26) 380 190; $foi = Lugar 'Gastos do mês' | ConvertTo-Json -Compress
-Confere 'levar a peça com o mouse muda o lugar guardado' ($foi -ne $era) "$era"; Foto 'mesa-moveu'; Tecla '^z'; Start-Sleep 2; $volta_ = Lugar 'Gastos do mês'; $e = $era | ConvertFrom-Json; Confere 'Ctrl Z devolve' ($volta_.c -eq $e.c -and $volta_.r -eq $e.r) "$($volta_ | ConvertTo-Json -Compress)"
-$falasAntes = (Faladas); $c = Canto 'Gastos do mês'; Clicar ($c[0] + 90) ($c[1] + 26); Tecla 'refaz isso, os gastos'; Foto 'mesa-apontada'; Tecla '{ENTER}'
-Confere 'falar da peça apontada traz a versão nova dela, no mesmo lugar' ([bool](Espera { ((DaMesa 'Gastos do mês').conteudo | ConvertFrom-Json).v -eq 2 } 30)); Start-Sleep 2; Foto 'mesa-refeita'
-Confere 'com uma mensagem só' ((Faladas) -eq $falasAntes + 1)
-[void](Mesa '?v=0'); [void](Invoke-RestMethod "$BASE/teste/porta?v=0" -Method Post); Fechar; Abrir; Start-Sleep 4; Fechar; Abrir; Foto 'mesa-desligada'; SemErros 'na Mesa'
+# o meio de cada peça da coluna, na janela de 1366x820: a mesa começa embaixo de "Espera você" e dos quatro ícones
+$PECAS = @{ gasto = @(1100, 408); audios = @(1100, 520); carro = @(1100, 632); fichamento = @(1100, 740) }
+$URL_DA_CENA = 'http://127.0.0.1:8791'
+function EstadoDaCena { Invoke-RestMethod "$URL_DA_CENA/cena/estado" }
+function Ordem { (@((EstadoDaCena).lugares | Where-Object { $_.on -ne $false } | Sort-Object o | ForEach-Object id) -join ',') }
+function NoPonto($x, $y) { $p = New-Object Tela+P; $p.x = [int]$x; $p.y = [int]$y; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); [void][Tela]::SetCursorPos($p.x, $p.y) }
+function Levar($a, $b) { NoPonto $a[0] $a[1]; Start-Sleep -Milliseconds 250; [Tela]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..14) { NoPonto ($a[0] + ($b[0] - $a[0]) * $i / 14) ($a[1] + ($b[1] - $a[1]) * $i / 14); Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 500; Foto 'mesa-na-mao'; [Tela]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2 }
+# a cor no meio de uma linha do centro da peça: fechada, o lugar de baixo é de outra peça; aberta, é a tabela
+function Pontos { $p = New-Object Tela+P; $p.x = 850; $p.y = 470; [void][Tela]::ClientToScreen((Janela).MainWindowHandle, [ref]$p); $i = New-Object System.Drawing.Bitmap 480, 220; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($p.x, $p.y, 0, 0, $i.Size); $g.Dispose(); $s = foreach ($y in 0..54) { foreach ($x in 0..47) { $i.GetPixel($x * 10, $y * 4).ToArgb() } }; $i.Dispose(); $s -join ' ' }
+[void](Invoke-RestMethod "$BASE/teste/porta?v=1" -Method Post); [void](Invoke-RestMethod "$BASE/teste/mesa?v=1" -Method Post)
+$noDaCena = Start-Process node -ArgumentList "`"$PSScriptRoot\cena_mesa_pc.mjs`"", 8791, $PORTA -PassThru -WindowStyle Hidden; Confere 'a cena da maquete no ar' ([bool](Espera { (EstadoDaCena).pecas } 30)); [void](Invoke-RestMethod "$URL_DA_CENA/cena?nome=cheia&muitas=20")
+if (Janela) { Fechar }; $env:MV_TESTE = $URL_DA_CENA; Abrir; Start-Sleep 4; Fechar; Abrir; Start-Sleep 10 # na primeira abertura ele fica sabendo que a Mesa existe; é da segunda em diante que abre nela
+Foto 'mesa-abre'; $fechada = Pontos; Clicar $PECAS.gasto[0] $PECAS.gasto[1]; Start-Sleep 1; Foto 'mesa-aberta'; $aberta = Pontos; Clicar $PECAS.gasto[0] $PECAS.gasto[1]; Start-Sleep 1; $denovo = Pontos
+Confere 'um clique abre a peça' ($aberta -ne $fechada); Confere 'outro, sem mexer o mouse, recolhe' ($denovo -ne $aberta); Foto 'mesa-recolhida'
+$era = Ordem; Levar $PECAS.fichamento @(889, 370); Confere 'arrastar muda a ordem, e ela fica guardada' ([bool](Espera { (Ordem).StartsWith('pc_r7') } 12)) "$era -> $(Ordem)"; Foto 'mesa-moveu'
+Tecla '^z'; Confere 'Ctrl Z devolve' ([bool](Espera { (Ordem) -eq $era } 12)) "$era -> $(Ordem)"
+NoPonto 450 400; foreach ($i in 1..30) { [Tela]::mouse_event(0x800, 0, 0, [uint32]4294967176, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120 }; Confere 'a roda leva até o fim e a resposta fica como lida' ([bool](Espera { @((EstadoDaCena).marcas | Where-Object { $_.vista }).Count -gt 0 } 12)); Foto 'mesa-fim'
+Clicar 420 768; Tecla 'como foi meu dia'; Tecla '{ENTER}'; Confere 'a fala escrita na Mesa chega' (Chegou 'como foi meu dia'); Start-Sleep 2; Foto 'mesa-fala'
+SemErros 'na Mesa'; Fechar; $env:MV_TESTE = $BASE; [void](Invoke-RestMethod "$BASE/teste/mesa?v=0" -Method Post); [void](Invoke-RestMethod "$BASE/teste/porta?v=0" -Method Post); Abrir; Start-Sleep 4; Fechar; Abrir; Foto 'mesa-desligada'; Stop-Process -Id $noDaCena.Id -Force -ErrorAction SilentlyContinue
