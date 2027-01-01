@@ -59,6 +59,22 @@ class ConversaPorVozTest {
     @Test fun `no notebook, com o reconhecedor devagar, o rascunho tambem sai antes do fim`() { abrir(); naTela { v.escolher(QuemOuve.NOTEBOOK) }; notebook.demora = 300; dizer("Que dia é hoje?", 0); repeat(16) { ap.mic!!.tocar(100, false); Thread.sleep(100) }; recebeu(1); assertEquals(listOf("Que dia é hoje?"), conv.rascunhos.toList(), "foi como rascunho, não do jeito comum") }
     @Test fun `frase no ar nao vira rascunho`() { abrir(); dizer("Eu queria que você", 1200); Thread.sleep(300); assertEquals(0, conv.rascunhos.size) }
 
+    /* ---------- a fala comprida, de quem pensa em voz alta ---------- */
+    /** Um pedaço da fala e a pausa depois dele, no passo de um microfone apressado: dá tempo de o envio sair no meio. */
+    private fun pedaco(t: String, pausa: Int) { ap.entende = t; repeat(15) { ap.mic!!.tocar(100, true); Thread.sleep(15) }; Thread.sleep(120); repeat(pausa / 100) { ap.mic!!.tocar(100, false); Thread.sleep(30) } }
+    private val monologo = listOf("Eu testei o jogo do dragão ontem" to 1600, "a primeira fase ficou bem mais bonita" to 900, "só que a segunda ainda está fácil" to 2200, "o dragão anda muito devagar" to 2000, "ele avisa cada golpe cedo demais" to 800, "dá tempo de tomar um café" to 2300, "o fogo dele quase não machuca" to 1700,
+        "eu queria mais golpes diferentes." to 2400, "tipo um giro com a cauda" to 1300, "ou duas mordidas seguidas." to 2000, "a música podia acelerar no final" to 2500, "o cenário podia escurecer aos poucos" to 1500, "no fim ele cai numa explosão enorme." to 0)
+    @Test fun `fala comprida com pausas de quem pensa vai inteira, e quase sem envio pela metade`() {
+        abrir(); for ((t, p) in monologo) pedaco(t, p); ap.mic!!.tocar(5000, false); ate("a fala inteira") { conv.recebidas.size == 1 && "explosão" in conv.recebidas[0] }; Thread.sleep(300)
+        assertEquals(monologo.flatMap { palavrasDaFala(it.first) }, palavrasDaFala(conv.recebidas.single()), "nenhuma palavra a mais nem a menos"); assertEquals(0, conv.orientacoes.size); assertEquals(emptyList(), ap.falou.toList())
+        assertTrue(conv.largados.size <= 3, "foram ${conv.largados.size} envios descartados: ${conv.largados.map { it.length }} letras")
+        responde("Entendi tudo."); ate("responde") { ap.falou == listOf("Entendi tudo.") }; ate("a vez dele") { v.fase == ConversaPorVoz.Fase.OUVINDO }; dizer("Obrigado.", 1000); recebeu(2) // a fala seguinte, curta, volta ao passo rápido
+    }
+    @Test fun `quem ja continuou a frase uma vez ganha mais tempo na pausa seguinte`() {
+        abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar"; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto && conv.recebidas.isEmpty() }
+        ap.mic!!.tocar(2000, false); Thread.sleep(300); assertEquals(ConversaPorVoz.Fase.OUVINDO, v.fase, "dois segundos ainda é pausa dele"); assertEquals(0, conv.recebidas.size); ap.mic!!.tocar(1000, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar") }
+    }
+
     /* ---------- ele continua, ou fala por cima ---------- */
     @Test fun `foi enviado e ele continuou a frase, a metade some e vai tudo junto`() {
         abrir(); dizer("Quero comprar café"); recebeu(1); ServidorDeConversas.diz(c.id, "Anotei o ca"); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto }

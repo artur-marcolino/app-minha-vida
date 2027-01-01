@@ -93,6 +93,15 @@ fun pacienciaFluida(texto: String): Long {
     val miolo = t.lowercase(PT).replace(ABERTURA, ""); if (p.last() in AMBIGUAS || ',' !in miolo && CONDICAO.containsMatchIn(miolo)) return 1800
     return if (t.endsWith('.') || t.endsWith('!')) 750 else 1200
 }
+/**
+ * A paciência conta também a fala até aqui. Quem já falou muito, ou já continuou depois de uma pausa (retomadas = pedaços desta fala que tinham ido e foram largados), está pensando em voz alta: nas duas falas
+ * compridas dele de 01/01/2027, as pausas em que a fala foi cortada tinham uns 2 s, de 0,7 a 3,2. A fala curta não muda. Passar de 3,5 s esbarra nos prazos do servidor (src/rascunho.js).
+ */
+fun pacienciaDaFala(texto: String, retomadas: Int): Long {
+    if (texto.length >= 0) return pacienciaFluida(texto)
+    val n = palavrasDaFala(texto).size
+    return maxOf(pacienciaFluida(texto), if (n >= 40) 3000 else if (n >= 15) 2400 else 0, if (retomadas >= 2) 3500 else if (retomadas == 1) 2400 else 0)
+}
 /** Vale mandar o rascunho com o texto assim? Só se parece inteiro. */
 fun pareceInteira(texto: String) = pacienciaFluida(texto) <= 1200 && texto.any { it.isLetterOrDigit() }
 /**

@@ -38,6 +38,13 @@ class PorCimaTest {
         for (t in listOf("Eu queria que você", "Se eu sair do trabalho às seis", "Então, sobre aquele projeto", "Quando eu chegar em casa", "Olha isso", "Quanto eu gastei com mercado e", "Marca uma reunião com o professor na", "café,", "Eu acho que...")) { assertTrue(pacienciaFluida(t) >= 1800, t); assertFalse(pareceInteira(t), t) }
         for (t in listOf("Se eu sair às seis, dá tempo?", "Me lembra de levar o carro", "Que cor combina com azul")) assertTrue(pacienciaFluida(t) <= 1200, t); assertFalse(pareceInteira("...")); assertFalse(pareceInteira(""))
     }
+    @Test fun quemPensaEmVozAltaGanhaTempo() {
+        val curtas = listOf("Que horas são?", "Sim.", "Me lembra de comprar café.", "Me lembra de levar o carro", "Me conta em quatro frases como as abelhas fazem mel")
+        for (t in curtas) { assertEquals(pacienciaFluida(t), pacienciaDaFala(t, 0), "a fala curta não espera mais: $t"); assertTrue(pacienciaDaFala(t, 1) >= 2400, t); assertTrue(pacienciaDaFala(t, 2) >= 3500, t) }
+        val media = "Eu testei o jogo do dragão ontem de noite e achei a primeira fase muito mais bonita"; assertTrue(pacienciaDaFala(media, 0) >= 2400); assertTrue(pacienciaDaFala("$media.", 0) >= 2400, "frase com ponto também continua")
+        assertTrue(pacienciaDaFala(List(4) { media }.joinToString(". "), 0) >= 3000); assertTrue(pacienciaDaFala("$media e", 0) >= 3500, "a frase no ar continua mandando")
+        for (n in 0..9) assertTrue(pacienciaDaFala(List(9) { media }.joinToString(" "), n) <= 3500, "o servidor larga o rascunho em 6 s, e a ação dela espera 1,7 s")
+    }
     @Test fun falaOPrimeiroPedacoQueDer() {
         fun primeiro(t: String) = FrasesDaResposta().chegou(t, cedo = true)
         assertEquals(listOf("Tudo ótimo por aqui,"), primeiro("Tudo ótimo por aqui, e v")); assertEquals(listOf("Acho que sim."), primeiro("Acho que sim."), "não espera a letra seguinte"); assertEquals(emptyList(), primeiro("Acho que sim"))

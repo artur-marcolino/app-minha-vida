@@ -121,7 +121,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     internal var junto: (() -> kotlinx.serialization.json.JsonObject?)? = null
 
     private val escopo get() = cs.mv.escopo; private val aparelho = novoAparelhoDeVoz(cs.app)
-    private val detector = DetectorDeVoz(); private val fim = FimDaVez(PAUSA, ::pacienciaFluida)
+    private val detector = DetectorDeVoz(); private var retomadas = 0 /* vezes que ele continuou esta fala depois de um pedaço dela já ter ido */; private val fim = FimDaVez(PAUSA) { pacienciaDaFala(it, retomadas) }
     private var mic: Escuta? = null; private var vez = 0; private var abrindo: Job? = null; private var relogio: Job? = null
     private var aberta = false; private var saiu = false
     private var guardado = "" // o rascunho que já existia: volta quando a conversa por voz acaba
@@ -227,9 +227,11 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         }
     }
     private fun comecarVez(ja: String) {
-        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; rascunhos = 0; largado = ""; veioDeCima = false; mandouParar = false; vozNoRascunho = 0
+        ouvido?.soltar(); ouvido = null; base = ja; som = ByteArrayOutputStream(); terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; falaNova(ja); largado = ""; veioDeCima = false; mandouParar = false; vozNoRascunho = 0
         ignorando = false; detector.recomecar(); detector.comSilencio = usando == QuemOuve.CELULAR; fim.comecou(tempo(), ja)
     }
+    /** Com um começo (ja), é a mesma fala: o que se aprendeu do jeito dele de pausar e o teto de envios seguem valendo. */
+    private fun falaNova(ja: String) { rascunhos = 0; retomadas = 0 }
     private fun fecharMic() { abrindo?.cancel(); vez++; mic?.fechar {}; mic = null; volume = List(Gravador.BARRAS) { 0f }; nadaDele() }
 
     private fun chegou(b: ByteArray) {
@@ -283,7 +285,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     private fun nadaDele() { resto.reset(); val x = cima ?: return; cima = null; x.ouvido.soltar(); boca.volume(1f) }
     /** O que ele disse por cima vira a vez dele, sem perder som. ja = o começo da frase. */
     private fun tomar(x: PorCima, ja: String) {
-        cima = null; resto.reset(); ouvido?.soltar(); ouvido = x.ouvido; base = ja; som = ByteArrayOutputStream().also { it.write(x.som.toByteArray()) }; terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; rascunhos = 0; largado = ""; ignorando = false; veioDeCima = true; mandouParar = false; vozNoRascunho = 0
+        cima = null; resto.reset(); ouvido?.soltar(); ouvido = x.ouvido; base = ja; som = ByteArrayOutputStream().also { it.write(x.som.toByteArray()) }; terminando = false; pronto = false; respirou = false; segunda = false; espera = 0f; falaNova(ja); largado = ""; ignorando = false; veioDeCima = true; mandouParar = false; vozNoRascunho = 0
         local = usando == QuemOuve.CELULAR; fechou = false; fala = ""; ouveDesde = tempo(); fim.comecou(tempo(), ja); escrever()
     }
     /** Cala, e a resposta segue por escrito. Se ela só escrevia, sem mexer em nada, para também de gerar: a conversa fica livre para o que ele diz agora. */
@@ -293,14 +295,14 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
     }
     /** Ele continuou a frase que já tinha ido, e ela ainda não abriu a boca. Se ela não fez nada, a troca some e vai tudo junto; se já fez, o que ele diz agora vai como orientação. */
     private fun desfazer(x: PorCima, r: Execucao) {
-        val antes = perguntou; perguntou = ""; leituras.getOrPut(r.id) { Leitura() }.muda = true; boca.calar(); naBoca.clear(); porFalar.clear(); agora = Fase.OUVINDO; tomar(x, antes); c.enviando = true
+        val antes = perguntou; perguntou = ""; retomadas++; leituras.getOrPut(r.id) { Leitura() }.muda = true; boca.calar(); naBoca.clear(); porFalar.clear(); agora = Fase.OUVINDO; tomar(x, antes); c.enviando = true
         cs.desfazer(c, r) { ok -> c.enviando = false; if (!ok && base.startsWith(antes)) { base = base.removePrefix(antes).trimStart(); if (saiu) c.escrever(c.texto.removePrefix(antes).trimStart()) else escrever() }; aparelho.marcar(if (ok) "a resposta à metade sumiu" else "ela já tinha agido") }
     }
     /** Ele tinha terminado, e o texto ainda está vindo: voltou a falar, é a mesma fala. */
     private fun voltouAFalar(b: ByteArray) {
         val util = detector.ouvir(b); resto.write(util); if (detector.comVoz < 300) { if (!detector.falando && detector.mudoHa > 400) { detector.recomecar(); resto.reset() }; return }
         if (c.enviando || semRede) return
-        aparelho.marcar("continuou a falar"); agora = Fase.OUVINDO; ouveDesde = tempo(); ouvido?.voltar(); terminando = false; pronto = false; respirou = false; fim.comecou(tempo(), c.texto); fechou = false
+        aparelho.marcar("continuou a falar"); retomadas++; agora = Fase.OUVINDO; ouveDesde = tempo(); ouvido?.voltar(); terminando = false; pronto = false; respirou = false; fim.comecou(tempo(), c.texto); fechou = false
         val y = resto.toByteArray(); resto.reset(); som.write(y); (ouvido ?: novoOuvido(usando == QuemOuve.CELULAR).also { ouvido = it }).ouvir(y)
     }
 
@@ -330,7 +332,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         o = if (noCelular) aparelho.ouvido(mudou) { m -> if (ouvido === o) celularNaoOuviu(m) } else OuvidoDoNotebook(cs, false, mudou) { m -> if (ouvido === o) { terminando = false; falhar(m) } } // o som continua na fila: continuar() tenta de novo
         return o
     }
-    private fun escrever() { val t = base + emendar(base, ouvido?.dito.orEmpty()); if (rasc != null && !vale(t)) largarRascunho(); fim.disse(t, tempo()); if (t != c.texto) { if (c.texto.isBlank()) aparelho.marcar("primeiras palavras"); c.escrever(t) }; if (agora == Fase.OUVINDO && respirou || agora == Fase.PENSANDO && fechou && terminando) adiantarRascunho() }
+    private fun escrever() { val t = base + emendar(base, ouvido?.dito.orEmpty()); if (rasc != null && !vale(t)) { if (detector.comVoz - vozNoRascunho > 120) retomadas++ /* voz nova, e não só uma releitura */; largarRascunho() }; fim.disse(t, tempo()); if (t != c.texto) { if (c.texto.isBlank()) aparelho.marcar("primeiras palavras"); c.escrever(t) }; if (agora == Fase.OUVINDO && respirou || agora == Fase.PENSANDO && fechou && terminando) adiantarRascunho() }
 
     /** O celular falhou no meio, ou não entendeu nada: o mesmo som vai para o notebook, e nada do que ele disse se perde. */
     private fun celularNaoOuviu(m: String) {
@@ -371,7 +373,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         cs.firmar(c, r, o, m) { nova, erro -> if (!saiu) enviou(nova, texto, erro) }
     }
     private fun enviar() {
-        val texto = c.texto; val o = ouviu; val m = apontar(); aparelho.marcar("enviado"); mandei(texto)
+        val texto = c.texto; val o = ouviu; val m = apontar(); aparelho.marcar("enviado"); rascunhos++; mandei(texto)
         cs.enviar(c, voz = true, mesa = m, ouviu = o, aoCriar = { aoCriar(it) }, depois = { nova, erro -> if (!saiu) enviou(nova, texto, erro) })
     }
     /** Pergunta nova: ela ainda não disse nada. Antes de mandar, e não quando a confirmação volta: a resposta ao rascunho pode já estar pronta, e ela começa a falar nesse meio-tempo. */
@@ -484,7 +486,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         }
         for (a in c.agentesPedindo()) if (pedidosDosAgentes.add(a.id + a["pedidos"])) dizer(listOf("Um agente precisa do seu OK. O pedido está na tela."))
     }
-    private companion object { const val PASSO = 90L; /** silêncio que já vale um rascunho, em ms */ const val PAUSA = 180L; /** rascunhos por fala: cada um custa uma chamada */ const val MAX_RASCUNHOS = 3; /** voz por cima da dela que abre a dúvida, em ms */ const val DUVIDA = 220; /** a voz dela durante a dúvida */ const val BAIXO = .3f; const val OCIOSA = 10 * 60_000L; const val MAX_SOM = 16_000 * 2 * 60 * 10 }
+    private companion object { const val PASSO = 90L; /** silêncio que já vale um rascunho, em ms */ const val PAUSA = 180L; /** envios por fala, somando os confirmados que ele continuou: cada um custa uma chamada, que numa conversa comprida relê centenas de milhares de tokens */ const val MAX_RASCUNHOS = 3; /** voz por cima da dela que abre a dúvida, em ms */ const val DUVIDA = 220; /** a voz dela durante a dúvida */ const val BAIXO = .3f; const val OCIOSA = 10 * 60_000L; const val MAX_SOM = 16_000 * 2 * 60 * 10 }
 }
 /** Dois rascunhos num só, sem perder nenhum. */
 internal fun juntar(a: String, b: String) = if (a.isBlank()) b else if (b.isBlank()) a else a.trimEnd() + "\n\n" + b

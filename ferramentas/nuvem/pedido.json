@@ -1,1 +1,1 @@
-{"servidor": false, "app": [{"nome": "celular", "tarefas": [":app:testDebugUnitTest", ":novo:testDebugUnitTest"]}, {"nome": "computador", "tarefas": [":nucleo:test", ":desktop:test"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798776266}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":nucleo:test", "--tests", "app.minhavida.nucleo.PorCimaTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798784424}
