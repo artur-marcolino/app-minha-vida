@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.*
@@ -59,15 +60,17 @@ import kotlin.math.roundToInt
     if (forma != chave?.chave) { forma = chave?.chave; if (medida[0] > 0 && mesa?.calmo != true) anda = Animatable(anda?.value ?: medida[0].toFloat()) }
     LaunchedEffect(anda) { val a = anda ?: return@LaunchedEffect; withFrameNanos { }; a.animateTo(medida[1].toFloat(), muda(200)); anda = null }
 
-    @Composable fun Texto(m: Modifier) = Box(m.onPlaced { t.campo = it }) {
+    val prancheta = pranchetaDaCaixa { t.aoColar() }; if (mesa != null) DisposableEffect(t, prancheta) { t.cola = { t.focaCaixa(); prancheta.getClipEntry() }; onDispose { t.cola = null } }
+    @Composable fun Texto(m: Modifier) = Box(m.onPlaced { t.campo = it }) { CompositionLocalProvider(LocalClipboard provides prancheta) {
         BasicTextField(campo, Modifier.fillMaxWidth().focusRequester(t.foco).onFocusChanged { if (it.isFocused) mesa?.caixaComFoco = t }.semantics { contentDescription = c.texto }
-            .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> if (e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) false else { envia(); true }; Key.Escape -> esc(); Key.V -> e.isCtrlPressed && !e.isAltPressed && t.colou()
+            .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> if (e.isShiftPressed || e.isCtrlPressed || e.isAltPressed) false else { envia(); true }; Key.Escape -> esc()
                 Key.Z -> campo.text.isEmpty() && e.isCtrlPressed && !e.isShiftPressed && !e.isAltPressed && mesa?.desfaz() == true // vazia: é do aviso na tela, e não do texto que já foi
+                Key.Backspace -> campo.text.isEmpty() && c.apagaVazia?.invoke() == true
                 else -> false } },
             textStyle = Letra.texto.copy(color = Cor.tx), cursorBrush = SolidColor(Cor.ac), interactionSource = inter, enabled = c.modo == null, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             lineLimits = if (c.simples) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(1, if (aberta) 8 else 5),
             decorator = { dentro -> if (campo.text.isEmpty() && t.casca.porCima == null) T(c.texto, cor = Cor.t2, linhas = 1); dentro() })
-    }
+    } }
     val oMais = rememberOrigem(); val oPlano = rememberOrigem()
     @Composable fun Esquerda() { if (c.mais != null) BotaoPc(Icone.plus, "Anexar", Modifier.origem(oMais)) { mesa?.botao = oMais.agora(); c.mais() }; c.plano?.let { p -> ControlePc("Modelo, permissão e plano: ${p.texto}", Modifier.origem(oPlano), aoTocar = { mesa?.botao = oPlano.agora(); p.acao() }) { Anel(p.porcento, 20.dp, cor = Cor.tx); S(p.texto, linhas = 1); Ic(Icone.caretDown, 14.dp) } } }
     @Composable fun Direita() {
@@ -83,7 +86,7 @@ import kotlin.math.roundToInt
             if (c.modo != null) Box(Modifier.fillMaxWidth().graphicsLayer { alpha = aModo }.height(c.modo.altura)) { key(c.modo.chave) { c.modo.conteudo() } }
             else Column(Modifier.fillMaxWidth()) {
                 Abre(c.linha) { l -> Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).drawBehind { drawLine(ln, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = 26.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toquePc(aoTocar = l.acao).height(44.dp).padding(horizontal = 18.dp), Alignment.Center) { T(l.botao, estilo = Letra.botao, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
+                    if (l.sinal == null) T(l.texto, Modifier.weight(1f), linhas = 1) else Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { T(l.texto, linhas = 1); Box(Modifier.weight(1f, false)) { l.sinal.invoke() } }; if (l.botao != null) Box(Modifier.toquePc(aoTocar = l.acao).height(44.dp).padding(horizontal = 18.dp), Alignment.Center) { T(l.botao, estilo = Letra.botao, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
                     if (l.fechar != null) BotaoPc(Icone.x, "Tirar", tamanho = 18.dp, aoTocar = l.fechar)
                 } }
                 c.extra?.invoke()
@@ -92,7 +95,7 @@ import kotlin.math.roundToInt
                     Texto(Modifier.padding(start = 26.dp, end = 26.dp, top = 18.dp))
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) { CompositionLocalProvider(LocalTinta provides Cor.t2) { Esquerda(); Spacer(Modifier.weight(1f)); Direita() } }
                 } else Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.Bottom) {
-                    CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Esquerda() } }
+                    CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Esquerda(); c.comeco?.invoke() } }
                     Texto(Modifier.weight(1f).padding(start = if (c.mais == null && c.plano == null) 18.dp else 10.dp, end = 8.dp, top = 15.dp, bottom = 15.dp))
                     CompositionLocalProvider(LocalTinta provides Cor.t2) { Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { Direita() } }
                 }
@@ -100,8 +103,9 @@ import kotlin.math.roundToInt
         }
     }
 }
-/** Ctrl V com imagem ou arquivo copiado: vai para quem recebe arquivo nesta tela. Texto segue o caminho normal. */
-private fun TelaViva.colou(): Boolean { val r = casca.mesa?.recebeEm(this) ?: return false; val l = arquivosCopiados(); if (l.isEmpty()) return false; r.fn(l); return true }
+/** Quem recebe imagem ou arquivo colado nesta tela: o mesmo que recebe o arquivo solto em cima dela. */
+private fun TelaViva.aoColar(): ((List<android.net.Uri>) -> Unit)? { val r = casca.mesa?.recebeEm(this) ?: return null; return { l -> if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else r.fn(l) } }
+internal const val NAO_LEU_A_COPIADA = "Não consegui ler a imagem copiada. Copie de novo e cole."
 
 @Composable private fun BotaoDeEnviar(c: Caixa, tem: Boolean, parar: Boolean, aoTocar: () -> Unit) {
     val fundo by animateColorAsState(if (parar) Cor.tx else if (tem) Cor.ac else Cor.bu, some(), label = "fundo"); val tinta by animateColorAsState(if (parar) Cor.bg else if (tem) Cor.on else Cor.t2, some(), label = "tinta")

@@ -52,19 +52,21 @@ internal fun MesaPc.menuDaConversa(cs: Conversas, ctx: android.content.Context, 
     val ctx = LocalContext.current; val mv = LocalMv.current; val cs = Conversas.de(ctx); val vida = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(cs) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { cs.vigiarLista() }; cs.agentes.vigiar() } }
     val pedem = cs.agentes.lista.orEmpty().count { it.pedidoAberto(cs.agentes.respondidos) != null }; SideEffect { m.raiz.pendentes = pedem; m.ultimaConversa = cs.lista?.firstOrNull()?.id }
-    LaunchedEffect(m) { m.sincroniza = { mv.sincronizarLogo(0); mv.escopo.launch { mv.google.atualizar(true) }; m.raiz.aviso("Sincronizando", ms = 1800) } }
+    LaunchedEffect(m) { m.sincroniza = { mv.sincronizarLogo(0); mv.escopo.launch { mv.google.atualizar(true) }; m.raiz.aviso("Sincronizando", ms = 1800) }; m.paineisNoNavegador = { m.abrePaineis(ctx, mv.escopo) } }
     val rec = m.recolhido; val salta = m.porTecla || m.calmo; val cheio = m.menuCheio.dp
     val larg = animateFloatAsState(m.menuW, if (salta) snap() else muda(Tempo.T3), label = "menu"); val some = animateFloatAsState(if (rec) 1f else 0f, if (salta) snap() else muda(Tempo.T3), label = "nomes"); val composto by remember { derivedStateOf { some.value < 1f } }
     val linha = m.uso.linha(); val s = remember(some) { { some.value } }
     Box(Modifier.fillMaxHeight().layout { q, k -> val p = q.measure(k.copy(minWidth = cheio.roundToPx(), maxWidth = cheio.roundToPx())); layout(larg.value.dp.roundToPx(), p.height) { p.place(0, 0) } }.clipToBounds().semantics { isTraversalGroup = true; paneTitle = "Menu" }) {
         Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)) {
             Box(Modifier.height(52.dp), Alignment.CenterStart) { BotaoPc(Icone.sidebarSimple, if (rec) "Abrir o menu" else "Recolher o menu", tecla = "Ctrl+B") { m.recolhe() } }
-            LinhaDoMenu(m, Icone.notePencil, "Nova conversa", linha == "chat/inicio", s) { if (m.comAlt) m.aoLado("chat/inicio") else m.abreConversa(null) }
+            if (cs.mesa.ligada) LinhaDoMenu(m, Icone.squaresFour, "Mesa", linha == "chat/mesa", s) { m.trocar("chat/mesa") }
+            LinhaDoMenu(m, Icone.notePencil, "Nova conversa", linha == "chat/inicio", s) { if (m.comAlt) m.aoLado("chat/inicio", mapOf("nova" to "1")) else m.abreConversa(null, mapOf("nova" to "1")) }
             LinhaDoMenu(m, Icone.magnifyingGlass, "Buscar", false, s, fim = { S("Ctrl K", linhas = 1) }) { m.abrePaleta() }
             Spacer(Modifier.height(18.dp))
             for (a in remember(m) { m.noMenu() }) key(a.tela) { LinhaDoMenu(m, a.icone, a.nome, linha == a.area, s, fim = if (a.area == "agentes" && pedem > 0) ({ S(if (pedem == 1) "1 pede você" else "$pedem pedem você", cor = Cor.ac, estilo = Letra.sForte, linhas = 1) }) else if (!a.construida) ({ S("em construção", linhas = 1) }) else null, alerta = a.area == "agentes" && pedem > 0 && linha != "agentes",
                 aoBotaoDireito = if (!a.construida) null else ({ m.abreMenu(listOf(ItemDeMenu(a.icone, "Abrir") { m.trocar(a.tela) }, ItemDeMenu(Icone.columns, "Abrir ao lado", "Alt+clique") { m.aoLado(a.tela) }, ItemDeMenu(Icone.sidebarSimple, "Abrir na coluna da direita") { m.telaNoPainel(a.tela) })) })) {
                 if (!a.construida) m.raiz.aviso("${a.nome} ainda está em construção.") else if (m.comAlt) m.aoLado(a.tela) else m.trocar(a.tela) } }
+            LinhaDoMenu(m, Icone.chartBar, "Painéis", false, s, fim = { Ic(Icone.arrowUpRight, 16.dp, Cor.t2) }) { m.paineisNoNavegador() }
             Spacer(Modifier.height(20.dp))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val alto = maxHeight
                 if (rec) { val o = rememberOrigem(); LinhaDoMenu(m, Icone.chatsCircle, "Conversas", false, s, Modifier.origem(o)) { m.abreMenu(cs.lista.orEmpty().take(14).map { x -> ItemDeMenu(if (x.precisa) Icone.warningCircle else Icone.chatCircle, x.titulo) { m.abreConversa(x.id) } } + ItemDeMenu(Icone.magnifyingGlass, "Ver todas") { m.abrePaleta(so = SoNaPaleta.CONVERSAS) }, (o.agora() ?: Rect(m.ponteiro, 0f)).let { it.copy(top = it.top - 8, bottom = it.top - 8, left = it.right.coerceAtMost(TRILHO * 1.1f), right = it.right) }) } }

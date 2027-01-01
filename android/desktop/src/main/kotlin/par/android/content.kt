@@ -36,9 +36,12 @@ open class Context(val filesDir: File, val cacheDir: File) {
         /** A janela liga estes dois. */
         var aoIr: ((String) -> Unit)? = null
         var avisoCopiado: (() -> Unit)? = null
+        /** Só nas provas: anota o que abriria fora do programa, em vez de abrir. */
+        internal var aoAbrirFora: ((String) -> Unit)? = null
         fun abrirFora(u: Uri) {
             val s = u.toString()
             if (!Regex("^(https?|mailto|file):.*").matches(s)) throw ActivityNotFoundException(s)
+            aoAbrirFora?.let { return it(s) }
             if (Sistema.WINDOWS) return abrirNoWindows(u, s)
             // xdg-open primeiro: o Desktop do Java não funciona em todo ambiente Linux
             if (runCatching { ProcessBuilder("xdg-open", s).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }.isSuccess) return
@@ -80,12 +83,15 @@ class SharedPreferences(private val arq: File) {
     fun getInt(k: String, d: Int) = getString(k, null)?.toIntOrNull() ?: d
     fun getLong(k: String, d: Long) = getString(k, null)?.toLongOrNull() ?: d
     fun getFloat(k: String, d: Float) = getString(k, null)?.toFloatOrNull() ?: d
+    /** Um conjunto de textos mora numa linha só, com um separador que nenhum texto usa. */
+    fun getStringSet(k: String, d: Set<String>?): Set<String>? = getString(k, null)?.let { t -> if (t.isEmpty()) emptySet() else t.split('\u001F').toSet() } ?: d
     fun contains(k: String) = synchronized(m) { k in m }
     val all: Map<String, String> get() = synchronized(m) { m.toMap() }
     fun edit() = Editor()
     inner class Editor {
         private val f = ArrayList<(MutableMap<String, String>) -> Unit>()
         private fun p(k: String, v: String?) = apply { f += { if (v == null) it.remove(k) else it[k] = v } }
+        fun putStringSet(k: String, v: Set<String>?) = p(k, v?.joinToString("\u001F"))
         fun putString(k: String, v: String?) = p(k, v); fun putBoolean(k: String, v: Boolean) = p(k, "$v"); fun putInt(k: String, v: Int) = p(k, "$v"); fun putLong(k: String, v: Long) = p(k, "$v"); fun putFloat(k: String, v: Float) = p(k, "$v")
         fun remove(k: String) = p(k, null); fun clear() = apply { f += { it.clear() } }
         fun apply() { synchronized(m) { f.forEach { it(m) } }; fila.execute(::gravar) }

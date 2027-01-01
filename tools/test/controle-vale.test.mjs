@@ -16,4 +16,4 @@ test('todo ajuste do Hermes que muda pelo app diz quando vale conforme a medida;
   }
   assert.ok(medidos >= 50, String(medidos)); assert.deepEqual(sem.sort(), ['browser.profile', 'delegation.child_timeout_seconds']);
 });
-test('a tabela só tem momentos conhecidos, com o dia em que foi medida', () => { for (const [k, [v, dia]] of Object.entries(MEDIDO)) { assert.match(v, /^[HMCR]$/, k); assert.match(dia, /^2026-\d\d-\d\d$/, k); } });
+test('a tabela só tem momentos conhecidos, com o dia em que foi medida', () => { for (const [k, [v, dia]] of Object.entries(MEDIDO)) { assert.match(v, /^[HMCR]$/, k); assert.match(dia, /^202[67]-\d\d-\d\d$/, k); } });

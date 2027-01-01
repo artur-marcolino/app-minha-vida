@@ -22,8 +22,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.minhavida.avisos.Avisos
 import app.minhavida.dados.*
 import app.minhavida.novo.base.*
+import app.minhavida.novo.pc.NAO_LEU_A_COPIADA
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -39,10 +41,10 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
     val e = rememberCoroutineScope(); val vibra = vibrador(); val foco = LocalFocusManager.current; val vida = LocalLifecycleOwner.current.lifecycle; val dens = LocalDensity.current; val calmo = LocalCalmo.current
     // estratégia clássica: a janela de linhas vizinhas do Compose 1.13, num salto (abrir no fim, descer de longe), monta a conversa inteira num quadro só
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class) val lista = rememberLazyListState(prefetchStrategy = remember { androidx.compose.foundation.lazy.LazyListPrefetchStrategy() }); val fio = remember { EstadoDoFio(lista, dens.density).also { it.pronto = id.isEmpty(); it.chegada.direto = calmo } }
-    val campo = t.escrito; val caiu by remember { mv.sincronia.situacao.filter { it != Situacao.ENVIANDO }.map { it == Situacao.SEM_REDE } }.collectAsState(mv.sincronia.situacao.value == Situacao.SEM_REDE); val semRede = caiu || fio.esperaRede || cv.execucao?.reconectando == true
+    val campo = t.escrito; val caiu by remember { mv.sincronia.situacao.filter { it != Situacao.ENVIANDO }.map { it == Situacao.SEM_REDE } }.collectAsState(mv.sincronia.situacao.value == Situacao.SEM_REDE); val semRede = caiu || cv.saindo?.semRede == true || cv.execucao?.reconectando == true
 
     /* ---- a vida da conversa ---- */
-    LaunchedEffect(cs) { cs.semRetomar(); if (cs.noMeio != "depois") cs.mudarNoMeio("depois"); vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; cs.lerPref() } }
+    LaunchedEffect(cs) { cs.semRetomar(); if (cs.noMeio != "depois") cs.mudarNoMeio("depois"); vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; launch { cs.porta.ler() }; cs.lerPref() } }
     DisposableEffect(cv) { cs.aVista += cv; onDispose { cs.sairDaTela(cv) } }
     LaunchedEffect(cv) { launch { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { cs.vigiar(cv) } }; fio.seguir(cv) }
     if (t.naFrente) LaunchedEffect(cv) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { if (id.isNotEmpty()) { mv.naTela = "conversa:$id"; Avisos.limpar(ctx, id); cs.lembrarAberta(id) } else cs.lembrarAberta(null); try { awaitCancellation() } finally { mv.naTela = "" } } }
@@ -60,26 +62,29 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
         if (cv.texto != campo.text.toString()) { if (campo.text.isEmpty()) campo.edit { replace(0, length, cv.texto) } else cv.escrever(campo.text.toString()) }
         val elo = Elo(campo.text.toString())
         launch { snapshotFlow { campo.text.toString() to campo.selection.end }.collect { (x, s) -> elo.daCaixa(x); if (!mudo && cv.ditado == null && !naVoz()) cv.escrever(x, s) } }
-        snapshotFlow { if (mudo || naVoz() || fio.local != null && !fio.esperaRede) null else cv.texto }.collect { x -> if (x != null && elo.muda(x, campo.text.toString())) campo.edit { replace(0, length, x); placeCursorBeforeCharAt(cv.cursor.coerceIn(0, x.length)) } }
+        snapshotFlow { if (mudo || naVoz() || fio.local != null) null else cv.texto }.collect { x -> if (x != null && elo.muda(x, campo.text.toString())) campo.edit { replace(0, length, x); placeCursorBeforeCharAt(cv.cursor.coerceIn(0, x.length)) } }
     }
 
     /* ---- mandar ---- */
-    val guardado = remember(cv) { "novo.guardada.${cv.guarda}" }
-    fun virou(novo: String) { t.virar("chat/conversa", "id" to novo); cs.lembrarAberta(novo) }
-    fun voltouComErro(c: ConversaAberta, texto: String, erro: Exception?) {
-        if (erro == null) { fio.esperaRede = false; mv.prefs.edit().remove(guardado).apply(); if (fio.local != null && c.id.isEmpty()) fio.local = null; return }
-        if (erro is SemRede && c.anexos.isEmpty() && texto.isNotBlank()) { c.recado = null; fio.local = Turno("u-guardada", "dono", texto = texto, em = System.currentTimeMillis()); fio.esperaRede = true; if (c.texto == texto) c.escrever(""); mv.prefs.edit().putString(guardado, texto).apply() }
-        else { fio.local = null; fio.esperaRede = false; if (c.texto.isEmpty()) c.escrever(texto) }
+    // entrou pela caixa: cada fala vai para o assunto dela. Conversa aberta pela lista, ou "Nova conversa", é só ela mesma
+    val pelaCaixa = cs.porta.ligada && cs.una && (if (id.isEmpty()) t.txt("nova").isEmpty() else t.txt("caixa").isNotEmpty())
+    val caixaAgora by rememberUpdatedState(pelaCaixa)
+    // a conversa que nasceu aqui continua na mesma tela; mudar de um assunto para outro é outra tela, com a rolagem e o histórico dela
+    fun virou(novo: String) { val p = arrayOf("id" to novo, "caixa" to if (caixaAgora) "1" else null); if (id.isEmpty()) t.virar("chat/conversa", *p) else if (novo != id) casca.trocar("chat/conversa", *p); cs.lembrarAberta(novo) }
+    fun voltou(texto: String, erro: Exception?) {
+        if (erro != null) fio.local = null // não saiu: está no caderno, e aparece com o estado dela, ou voltou para a caixa
+        else { if (cv.id.isEmpty() && cv.foiPara == null) fio.local = null; cs.porta.duvidas.lastOrNull()?.let { if (caixaAgora && it.texto == texto.trim()) folhaDoAssunto(casca, cs, it, ::virou) } }
     }
+    LaunchedEffect(cv.foiPara) { cv.foiPara?.let { cv.foiPara = null; virou(it) } }
     fun mandar(texto: String, repetir: String? = null) {
-        if (id.isEmpty()) { fio.esperaRede = false; fio.local = Turno("u-local", "dono", texto = texto, em = System.currentTimeMillis()) }
-        val f = { cs.enviar(cv, repetir, depois = { c, erro -> voltouComErro(c, repetir ?: texto, erro) }, aoCriar = ::virou) }
+        if (id.isEmpty()) { fio.local = Turno("u-local", "dono", texto = texto, em = System.currentTimeMillis()) }
+        val f = { cs.enviar(cv, repetir, pelaPorta = caixaAgora, depois = { _, erro -> voltou(repetir ?: texto, erro) }, aoCriar = ::virou) }
         if (cs.status == null) e.launch { mudo = true; try { cs.lerStatus(); if (repetir == null) cv.escrever(texto); f() } finally { mudo = false } } else f() // a caixa já se esvaziou: o texto volta ao rascunho só para sair
     }
     fun subir(voo: Voo?) { val antes = fio.montado.antes.getOrNull(fio.montado.pergunta)?.k; e.launch { val k = withTimeoutOrNull(4000) { snapshotFlow { fio.montado.antes.getOrNull(fio.montado.pergunta)?.k }.first { it != null && it != antes } }; if (k != null) fio.mandou(voo, k) else fio.voo = null } }
     var enviou by remember { mutableLongStateOf(0) }
     val enviar: (String) -> Boolean = { texto ->
-        if (cv.enviando || fio.local != null) { if (fio.esperaRede) casca.aviso("A mensagem de antes ainda espera a rede."); false }
+        if (cv.enviando || fio.local != null || cv.saindo != null) { cv.saindo?.let { casca.aviso(if (it.parada) "A mensagem de antes não foi enviada. Tente de novo ou tire." else if (it.semRede) "A mensagem de antes ainda espera a rede." else "A mensagem de antes ainda está saindo.") }; false }
         else if (cv.anexos.any { it.estado == Anexo.Estado.ENVIANDO }) { casca.aviso("Espere os anexos subirem."); false }
         else {
             cv.escrever(texto); val naFila = cv.execucao != null || cv.fila.isNotEmpty(); val de = t.lugarDoCampo()
@@ -88,41 +93,44 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
         }
     }
     val deNovo = { cv.turnos.lastOrNull { it.dono }?.let { x -> mandar(x.texto, repetir = x.texto); subir(null) }; Unit }
-    // guardada: tenta quando a rede volta e, por garantia, de tempos em tempos
-    LaunchedEffect(cv) { mv.prefs.getString(guardado, null)?.let { if (fio.local == null) { fio.local = Turno("u-guardada", "dono", texto = it, em = System.currentTimeMillis()); fio.esperaRede = true; if (id.isEmpty()) fio.pronto = true } } }
+    // não saiu, e o app abriu de novo: quem tenta é Conversas, com ou sem tela; aqui ela só aparece
+    if (id.isEmpty() && cv.saindo?.aparece == true) SideEffect { fio.pronto = true }
     // sem rede com o chat à vista: não espera a próxima sincronia para descobrir que ela voltou
     if (t.naFrente && caiu) LaunchedEffect(Unit) { var n = 0; while (true) { delay(esperaDe(++n)); mv.sincronizarLogo(0) } }
-    if (fio.esperaRede) LaunchedEffect(cv, caiu) {
-        var n = 0
-        while (fio.esperaRede) {
-            delay(if (n == 0 && !caiu) 300 else esperaDe(n + 1)); n++; val texto = fio.local?.texto ?: break; if (cv.enviando) continue
-            mudo = true; val rascunho = cv.texto
-            try {
-                if (cv.incerto != null) { cv.escrever(texto); cs.conferir(cv); if (cv.incerto != null) continue; if (cv.texto.isEmpty()) { fio.local = null; voltouComErro(cv, texto, null); continue } }
-                cv.escrever(texto); fio.esperaRede = false; fio.local = fio.local?.let { Turno("u-local", "dono", texto = it.texto, em = System.currentTimeMillis()) }
-                cs.enviar(cv, depois = { c, erro -> voltouComErro(c, texto, erro) }, aoCriar = ::virou)
-            } finally { cv.escrever(rascunho); mudo = false }
-        }
-    }
-
     // veio da busca ou dos agentes já com a pergunta
-    val pede = t.txt("pede"); if (pede.isNotEmpty()) LaunchedEffect(Unit) { t.virar("chat/inicio"); if (!cv.enviando && fio.local == null) { mandar(pede, repetir = pede); subir(null) } }
+    val pede = t.txt("pede"); if (pede.isNotEmpty()) LaunchedEffect(Unit) { t.virar("chat/inicio"); if (!cv.enviando && fio.local == null && cv.saindo == null) { mandar(pede, repetir = pede); subir(null) } else cv.escrever(if (cv.texto.isBlank()) pede else cv.texto.trimEnd() + "\n\n" + pede) }
     t.AoReceber { r -> if (r == "foca") e.launch { delay(260); t.focaCaixa() } }
+
+    /* ---- a caixa única ---- */
+    // no computador, mudar de assunto é uma tela nova, e a janela de escolher leva o teclado ao sair: sem isto a fala seguinte não entra em lugar nenhum
+    val livre = casca.folhas.isEmpty(); if (pc && pelaCaixa) LaunchedEffect(livre) { if (livre) repeat(60) { if (t.lugarDoCampo() != null) { t.focaCaixa(); return@LaunchedEffect }; withFrameNanos { } } }
+    if (pelaCaixa) LaunchedEffect(cv) { val o = Olhadas(); snapshotFlow { cv.texto }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (o.deve(x)) cs.porta.olhar(x.trim()) } } }
+    val duvida = if (pelaCaixa) cs.porta.duvidas.lastOrNull() else null; val levada = if (pelaCaixa) cs.porta.levadas[id] else null
+    if (levada?.espera == true) LaunchedEffect(levada.fala, cv.execucao == null) { while (true) { app.minhavida.dados.Ritmo.pausa(1500); val n = cs.porta.conferir(levada) ?: continue; if (!n.espera) { n.conversa?.let { virou(it.id) }; break } } }
 
     /* ---- a caixa ---- */
     val mic = microfone(casca); val abrir = seletores(cs, cv)
     val acoes = remember(cv) { Acoes(cs, cv, t, fio, deNovo) { x -> cv.escrever(x); e.launch { delay(240); t.focaCaixa() } } }
-    val pedido = if (id.isEmpty() && fio.local == null) cs.agentes.lista.orEmpty().firstNotNullOfOrNull { a -> a.pedidoAberto(cs.agentes.respondidos)?.let { a to it } } else null
-    val ditado = cv.ditado; val gravando = cs.gravador.gravandoEm === cv; val temConversa = id.isNotEmpty() || fio.local != null
+    val temPresa = cv.saindo?.aparece == true; val fora = if (id.isEmpty()) cs.saindo.firstOrNull { !it.indo && it.conversa.isNotEmpty() } else null
+    val pedido = if (id.isEmpty() && fio.local == null && !temPresa) cs.agentes.lista.orEmpty().firstNotNullOfOrNull { a -> a.pedidoAberto(cs.agentes.respondidos)?.let { a to it } } else null
+    val ditado = cv.ditado; val gravando = cs.gravador.gravandoEm === cv; val temConversa = id.isNotEmpty() || fio.local != null || temPresa
+    val presa = cv.saindo?.takeIf { it.aparece && (cv.execucao != null || cv.fila.isNotEmpty() || fio.longe) } // o balão dela pode estar longe da vista
     val linha = when {
+        presa != null -> LinhaCaixa((if (presa.parada) "Não enviada: " else if (presa.semRede) "Sai quando a rede voltar: " else "Enviando: ") + presa.texto.trim().ifEmpty { "anexos" }, if (presa.parada || presa.semRede) "Tentar" else null, cor = presa.parada, fechar = if (presa.parada) ({ cs.desistirDoEnvio(cv) }) else null) { cs.mandarDeNovo(cv) }
         cv.fila.isNotEmpty() -> cv.fila.first().let { x -> val so = semMarcadores(x.texto); LinhaCaixa("Depois: " + so.ifEmpty { "anexos" } + if (cv.fila.size > 1) " e mais ${cv.fila.size - 1}" else "", if (x.saindo || so.isEmpty() || arquivosDo(x.texto).isNotEmpty() || cv.execucao == null) null else "Mandar já", fechar = { cs.tirarDaFila(cv, x) }) { cs.mandarJa(cv, x) } }
-        semRede -> LinhaCaixa("Sem conexão", "Tentar") { mv.sincronizarLogo(0); e.launch { cs.conferir(cv) } }
+        semRede -> LinhaCaixa("Sem conexão", "Tentar") { mv.sincronizarLogo(0); if (cv.saindo?.semRede == true) cs.mandarDeNovo(cv) else e.launch { cs.conferir(cv) } }
+        // ficou em outra conversa quando o app fechou: daqui ele chega nela
+        fora != null -> LinhaCaixa((if (fora.parada) "Não enviada: " else "Enviando: ") + fora.texto.trim().ifEmpty { "anexos" }, "Ver", cor = fora.parada) { casca.trocar("chat/conversa", "id" to fora.conversa) }
+        duvida != null -> LinhaCaixa(linhaDaPorta(duvida)!!, "Escolher", cor = true) { folhaDoAssunto(casca, cs, duvida, ::virou) }
+        levada != null && linhaDaPorta(levada) != null -> LinhaCaixa(linhaDaPorta(levada)!!, "Trocar") { folhaDoAssunto(casca, cs, levada, ::virou) }
         pedido != null -> LinhaCaixa(Verbos(pedido.second.motivo, pedido.second.comando).titulo, "Ver", cor = true) { if (pc && pedido.first.conversaId.isNotEmpty()) casca.trocar("chat/conversa", "id" to pedido.first.conversaId) else folhaDoPedido(casca, cs, pedido.first, pedido.second) }
         else -> null
     }
+    // valor, e não função passada com ::, que ficaria presa à conversa vazia depois que esta nasce
+    val colar: (List<android.net.Uri>) -> Unit = { l -> if (l.isEmpty()) casca.aviso(NAO_LEU_A_COPIADA) else { mv.escopo.launch { cs.anexador.juntar(cv, l) } } }
     val parar = if (cv.execucao != null && cv.execucao?.parando != true) ({ cs.parar(cv) }) else null
     if (pc) return ConversaNoPc(Vista(t, cs, cv, fio, acoes, temConversa, linha, parar, enviar, abrir, mic, ::virou, enviou))
-    t.UsaCaixa(Caixa(if (temConversa) "Responder" else "Fale com a Rami", enviar, mais = { folhaDeAnexar(casca, cv, abrir) { mic { cs.gravar(cv) } } }, mic = { mic { cs.ditar(cv) } }, voz = if (NO_COMPUTADOR) null else ({ mic { t.ir("chat/voz", "id" to id) } }), parar = parar,
+    t.UsaCaixa(Caixa(if (temConversa) "Responder" else "Fale com a Rami", enviar, mais = { folhaDeAnexar(casca, cv, abrir, if (temImagemCopiada(ctx)) ({ colar(imagensCopiadas(ctx)) }) else null) { mic { cs.gravar(cv) } } }, cola = colar, mic = { mic { cs.ditar(cv) } }, voz = if (NO_COMPUTADOR) null else ({ mic { t.ir("chat/voz", "id" to id) } }), parar = parar,
         plano = planoDaCaixa(cs, cv) { folhaDoPlano(casca, cs, cv) }, linha = linha, extra = if (cv.anexos.isEmpty()) null else ({ AnexosDaCaixa(cs, cv) }), pode = cv.anexos.isNotEmpty() && cv.anexos.none { it.estado == Anexo.Estado.ENVIANDO },
         modo = if (gravando) modoGravador(cs) else if (ditado != null) modoDitado(cs, cv, ditado) { if (enviar(cv.texto.trim())) campo.clearText() } else null))
     if (temConversa) t.UsaAlto(BotaoAlto(Icone.notePencil, "Conversa nova") { casca.trocar("chat/inicio") }) else t.UsaAlto(AltoDaTela(ponto = pedido == null))

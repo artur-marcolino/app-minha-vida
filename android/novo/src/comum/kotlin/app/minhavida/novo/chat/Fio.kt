@@ -22,7 +22,7 @@ import app.minhavida.nucleo.*
 /** Ainda não há nada para mostrar. depois: já houve texto, e só aparece se a pausa for comprida. */
 @Immutable internal data class Espera(override val k: String, val depois: Boolean, val passou: Int) : Item
 @Immutable internal data class Mudou(override val k: String, val texto: String) : Item
-@Immutable internal data class Pe(override val k: String, val turno: String, val erro: String, val aviso: String, val repete: Boolean, val ultima: Boolean, val temTexto: Boolean) : Item
+@Immutable internal data class Pe(override val k: String, val turno: String, val erro: String, val aviso: String, val repete: Boolean, val ultima: Boolean, val temTexto: Boolean, /** sonnet ou opus, só nas respostas por voz com a Boca rápida */ val quem: String = "") : Item
 
 internal fun itensDoTurno(t: Turno, i: Int, ultima: Boolean): List<Item> {
     if (t.dono) return listOf(Eu("$i:0", semMarcadores(t.texto), arquivosDo(t.texto)))
@@ -48,7 +48,7 @@ internal fun itensDoTurno(t: Turno, i: Int, ultima: Boolean): List<Item> {
     } }
     val fim = out.lastOrNull()
     if (t.viva) { if (fim == null) out += Espera(k(), false, 0) else if (fim !is Passos && !(fim is Pede && fim.b.estado == BlocoConversa.PENDENTE)) out += Espera(k(), fim is Fala, t.texto.length) }
-    else { for (m in t.mudancas) out += Mudou(k(), m); out += Pe(k(), t.id, t.erro, t.aviso, t.podeRepetir, ultima, t.texto.isNotBlank()) }
+    else { for (m in t.mudancas) out += Mudou(k(), m); out += Pe(k(), t.id, t.erro, t.aviso, t.podeRepetir, ultima, t.texto.isNotBlank(), t.quem) }
     return out
 }
 
