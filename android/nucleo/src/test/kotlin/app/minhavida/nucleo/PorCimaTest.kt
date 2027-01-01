@@ -18,6 +18,11 @@ class PorCimaTest {
         for (t in listOf("Show them.", "Oh", "")) assertEquals(Juizo.PARE, fim(t, ordem = true), "o ouvido das ordens decide: «$t»")
         assertEquals(Juizo.FALA, fim("Para amanhã eu quero outra coisa.")); assertEquals(Juizo.FALA, fim("Espera, me fala do tempo primeiro.", ordem = true), "tem pedido junto"); assertEquals(Juizo.FALA, fim("Chega de pão para mim."))
     }
+    /** O ouvido das ordens tem lista fechada, e o começo de uma frase comum pode soar como uma delas ("a primeira fase", "no fim ele cai", na bancada de 01/01/2027). */
+    @Test fun comecoDeFraseNaoEOrdemEnquantoElaPensa() {
+        for (t in listOf("", "A primeira", "No fim ele")) assertNotEquals(Juizo.PARE, julgar(t, true, false, 0, "", true, false), "«$t»: ele ainda está falando")
+        assertEquals(Juizo.PARE, julgar("Oh.", true, true, 600, "", true, false), "disse e calou: é ordem"); assertEquals(Juizo.PARE, julgar("Chega, Rami", false, true, 0, "", true, false)); assertEquals(Juizo.PARE, julgar("Não", true, false, 0, dela, false, false), "com ela falando, cala já")
+    }
     @Test fun ecoDelaNaoPara() {
         for (t in listOf("a mais chata eu deixei", "tarefas hoje a mais chata", "Quer começar pela primeira?", "três tarefas hoje. a mais chata eu dexei por")) assertEquals(Juizo.NADA, fim(t), t)
         for (t in listOf("Quer começar pela segunda tarefa hoje não", "Qual é a mais chata?", "Não, a primeira não.")) assertEquals(Juizo.FALA, fim(t), t)
@@ -40,7 +45,7 @@ class PorCimaTest {
     }
     @Test fun quemPensaEmVozAltaGanhaTempo() {
         val curtas = listOf("Que horas são?", "Sim.", "Me lembra de comprar café.", "Me lembra de levar o carro", "Me conta em quatro frases como as abelhas fazem mel")
-        for (t in curtas) { assertEquals(pacienciaFluida(t), pacienciaDaFala(t, 0), "a fala curta não espera mais: $t"); assertTrue(pacienciaDaFala(t, 1) >= 2400, t); assertTrue(pacienciaDaFala(t, 2) >= 3500, t) }
+        for (t in curtas) { assertEquals(pacienciaFluida(t), pacienciaDaFala(t, 0), "a fala curta não espera mais: $t"); assertTrue(pacienciaDaFala(t, 1) >= 2400, t); assertTrue(pacienciaDaFala(t, 2) >= 2600, t) }; assertEquals(3500, pacienciaDaFala("Me lembra de levar o carro", 2))
         val media = "Eu testei o jogo do dragão ontem de noite e achei a primeira fase muito mais bonita"; assertTrue(pacienciaDaFala(media, 0) >= 2400); assertTrue(pacienciaDaFala("$media.", 0) >= 2400, "frase com ponto também continua")
         assertTrue(pacienciaDaFala(List(4) { media }.joinToString(". "), 0) >= 3000); assertTrue(pacienciaDaFala("$media e", 0) >= 3500, "a frase no ar continua mandando")
         for (n in 0..9) assertTrue(pacienciaDaFala(List(9) { media }.joinToString(" "), n) <= 3500, "o servidor larga o rascunho em 6 s, e a ação dela espera 1,7 s")

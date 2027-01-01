@@ -1,1 +1,1 @@
-{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":nucleo:test", "--tests", "app.minhavida.nucleo.PorCimaTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798787873}
+{"servidor": false, "app": [{"nome": "avulso", "tarefas": [":nucleo:test", "--tests", "app.minhavida.nucleo.PorCimaTest"]}], "celular": [], "defeitos": [], "defeitos_celular": [], "encolhido": false, "em": 1798789193}
