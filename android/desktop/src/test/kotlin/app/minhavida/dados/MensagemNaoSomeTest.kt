@@ -32,8 +32,14 @@ class MensagemNaoSomeTest {
         Http.prazoDoEnvio = 1500; sv.servidor; sv.convs.clear(); sv.trava = null; sv.presos.set(0); sv.fora = false; sv.semNome = false; sv.quadro = null; sv.filaDeVerdade = true; sv.nomes.clear(); sv.nascidas.clear(); sv.desistidas.clear()
         sv.conversa("casa", "Casa", 5, "oi", "Oi."); android.content.SharedPreferences.descarregar(); semDisputa { App().getSharedPreferences("prefs", 0).edit().clear().commit() }; semDisputa { Sessao(App()).token = "teste" }; abrir()
     }
-    @AfterTest fun fim() { sv.trava = null; sv.quadro = null; cs.mv.escopo.cancel() }
+    @AfterTest fun fim() { sv.leituraLenta = 0; sv.trava = null; sv.quadro = null; cs.mv.escopo.cancel() }
 
+    /** Visto na prova do Windows em 01/01/2027: a leitura de antes da pergunta voltava depois do fim da resposta, e a pergunta sumia da tela até a leitura seguinte. */
+    @Test fun `a leitura atrasada, de antes da pergunta, nao tira a pergunta nem a resposta da tela`() {
+        val c = naTela { cs.aberta("casa") }; naTela { cs.carregar(c) }; sv.leituraLenta = 900; naTela { cs.mv.escopo.launch { cs.carregar(c, true) } }; Thread.sleep(150) // esta ainda não conhece a pergunta
+        naTela { c.escrever("o que tem hoje?"); cs.enviar(c) }; ate("recebeu") { sv.convs["casa"]!!.recebidas.size == 1 && c.execucao != null }; sv.diz("casa", "Hoje tem dentista."); ate("chegando") { c.viva != null }; sv.termina("casa", "Hoje tem dentista."); ate("acabou") { c.execucao == null }
+        repeat(250) { val t = naTela { c.todos.map { it.texto } }; assertTrue(t.any { it == "o que tem hoje?" } && t.any { "dentista" in it }, "sumiu da tela na volta $it: $t"); Thread.sleep(10) }
+    }
     /** A cena inteira. manda = o toque em Enviar; onde = a conversa em que ela tem de reaparecer (nulo: a que nascer). */
     private fun cena(trava: Trava, t: String, onde: String? = "casa", voltas: Int = 1, antes: () -> Unit = {}, manda: () -> Unit) {
         antes(); sv.trava = trava; naTela { manda() }; ate("o pedido ficou preso") { sv.presos.get() > 0 }

@@ -35,6 +35,7 @@ object ServidorDeConversas {
     @Volatile var fora = false; @Volatile var perderResposta = 0; /** idem, a confirmação do rascunho da voz */ @Volatile var perderFirmar = 0
     /** A conexão trava: o servidor aceita e não responde. ANTES = nem leu o pedido; DEPOIS = fez tudo, e a resposta não volta. */
     enum class Trava { ANTES, DEPOIS }
+    /** A leitura das mensagens é feita na hora e demora isto para voltar: chega contando como a conversa era. */ @Volatile var leituraLenta = 0L
     @Volatile var trava: Trava? = null; val presos = java.util.concurrent.atomic.AtomicInteger()
     /** O servidor de antes de a mensagem ter nome: ignora o id e não conhece /envios. */
     @Volatile var semNome = false
@@ -78,7 +79,7 @@ object ServidorDeConversas {
             p.endsWith("/aprovacao") -> { agentes.find { p.contains("run_${it.id}/") }?.pede = false; objeto("ok" to true) }
             p.startsWith("/api/hermes/arquivos/") -> objeto("ok" to true)
             c == null -> null
-            resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
+            resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha)).also { Thread.sleep(leituraLenta) }
             resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
             // já responde: entra na fila, como no servidor de verdade
