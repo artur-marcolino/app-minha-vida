@@ -147,9 +147,8 @@ const chamadas = l => l.filter(x => x?.role === 'assistant').flatMap(x => (Array
 const nomeDaChamada = c => { const a = json(c?.function?.arguments, {}); return `${str(c?.function?.name, 60)}: ${limpo(JSON.stringify(a)).slice(0, 220)}`; };
 /** A fala e a resposta dela dentro do histórico: da mensagem que começou a execução até a próxima mensagem. */
 export function pedacoDaExecucao(linhas, run) {
-  const todo = limpo(semEstado(run?.texto)), alvo = todo.slice(0, 120), desde = (run?.created ?? run?.desde ?? 0) - 5000;
-  const i = alvo ? linhas.findIndex(x => x?.role === 'user' && x.display_kind !== 'steer' && x.timestamp * 1000 >= desde && (run.fala === 'rascunho' ? limpo(semEstado(x.content)) === todo : limpo(semEstado(x.content)).startsWith(alvo))) : -1; // o começo de uma fala é igual ao começo dela inteira: só vale se for ele mesmo
-  if (i < 0) return null;
+  const alvo = limpo(semEstado(run?.texto)).slice(0, 120), desde = (run?.created ?? run?.desde ?? 0) - 5000;
+  const i = alvo ? linhas.findIndex(x => x?.role === 'user' && x.display_kind !== 'steer' && x.timestamp * 1000 >= desde && limpo(semEstado(x.content)).startsWith(alvo)) : -1; if (i < 0) return null;
   let f = i + 1; while (f < linhas.length && !(linhas[f]?.role === 'user' && linhas[f].display_kind !== 'steer')) f++;
   return [i, f];
 }

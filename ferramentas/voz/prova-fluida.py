@@ -11,11 +11,6 @@ CENAS = [('simples', x) for x in ['Oi Rami, tudo bem com você?', 'Qual é a cap
     [('barulho', (LONGA[i], b)) for i, b in enumerate(['coughing', 'door_wood_knock', 'Aham.', 'laughing'])] + \
     [('por cima', (LONGA[4 + i], x)) for i, x in enumerate(['Não, me fala de outra coisa.', 'Para.', 'Chega, Rami.', 'Espera, qual é a capital da Argentina?'])]
 
-# Quem pensa em voz alta: pausas do tamanho das estimadas em duas falas compridas dele (01/01/2027; mediana uns 2 s, de 0,7 a 3,2). O texto é inventado. Só com MV_CENAS=monologo.
-MONOLOGOS = [('monologo', x) for x in [
-    ('Eu testei o jogo do dragão ontem', 1.6, 'a primeira fase ficou bem mais bonita', .9, 'só que a segunda ainda está fácil', 2.2, 'o dragão anda muito devagar', 2.0, 'ele avisa cada golpe cedo demais', .8, 'dá tempo de tomar um café', 2.3, 'o fogo dele quase não machuca', 1.7, 'eu queria mais golpes diferentes.', 2.4, 'um giro com a cauda', 1.3, 'ou duas mordidas seguidas.', 2.0, 'a música podia acelerar no final', 2.5, 'o cenário podia escurecer aos poucos', 3.1, 'no fim ele cai numa explosão enorme.'),
-    ('Pensei numa coisa para a viagem', 2.1, 'a gente podia sair na sexta de noite', 1.5, 'chega lá de madrugada', .8, 'dorme um pouco', 2.6, 'no sábado a praia fica mais vazia cedo', 1.6, 'depois do almoço enche bastante.', 2.2, 'dá para andar até o farol', 1.8, 'são uns quarenta minutos a pé', .9, 'levando água e chapéu', 2.7, 'no domingo eu queria voltar antes do trânsito.', 1.4, 'o que você acha desse plano?')]]
-
 class Som:
     """A gravação ao vivo: coluna 0, o que entrou no microfone; coluna 1, o que saiu do programa."""
     def __init__(self):
@@ -64,10 +59,9 @@ def cena(som, i, tipo, x):
     t = time.monotonic()
     while not microfone() and time.monotonic() - t < 40: time.sleep(.1)
     time.sleep(1.0); r = dict(i=i, tipo=tipo, em=time.time() * 1000, s0=round(som.s, 2)); de = som.s; v = VOZES[i % len(VOZES)]
-    if tipo == 'monologo': y = np.concatenate([np.zeros(int(p * 16000), np.float32) if isinstance(p, float) else fala(p, v) for p in x]); r['fala'] = ' '.join(p for p in x if isinstance(p, str))
-    elif tipo == 'pausa': a, p, b = x; y = np.concatenate([fala(a, v), np.zeros(int(p * 16000), np.float32), fala(b, v)]); r['fala'] = f'{a} [{p} s] {b}'
+    if tipo == 'pausa': a, p, b = x; y = np.concatenate([fala(a, v), np.zeros(int(p * 16000), np.float32), fala(b, v)]); r['fala'] = f'{a} [{p} s] {b}'
     else: r['fala'] = x if tipo == 'simples' else x[0]; y = fala(r['fala'], v)
-    por(y).wait(); time.sleep(.15); ele = som.trechos(0, de, junta=400 if tipo == 'monologo' else 200, limiar=120); assert ele, 'o microfone virtual não recebeu a fala'
+    por(y).wait(); time.sleep(.15); ele = som.trechos(0, de, junta=200, limiar=120); assert ele, 'o microfone virtual não recebeu a fala'
     ini, fim = ele[0][0], ele[-1][1]; r['cedo'] = [round(a - ini, 2) for a, _ in som.trechos(1, ini, fim)]; la = som.voz(fim)   # cedo: ela falou antes de ele terminar
     r['fim_ms'] = time.time() * 1000 - (som.s - fim) * 1000
     if not la: r['s'] = None; return r
@@ -93,7 +87,7 @@ def etapas(marcas, r):
     if q: o['pedido'] = q['t'] - f; o['texto_mandado'] = q['texto']
     o['palavra'] = p['t'] - f
     if voz: o['pede_voz'] = voz[0]['t'] - f; o['som_pronto'] = voz[0]['t1'] - f
-    fir = [x for x in m if x['o'].endswith('/firmar')]; o['firmado'] = fir[-1]['fim'] - f if fir else None; o['confirmados'] = len(fir) + sum(x['o'].endswith('/enviar') for x in m); o['rascunhos_largados'] = len(largados); o['pedidos'] = len(ped); return {k: round(v) if isinstance(v, float) else v for k, v in o.items()}
+    fir = [x for x in m if x['o'].endswith('/firmar')]; o['firmado'] = fir[-1]['fim'] - f if fir else None; o['rascunhos_largados'] = len(largados); o['pedidos'] = len(ped); return {k: round(v) if isinstance(v, float) else v for k, v in o.items()}
 
 def resumo(l):
     s = lambda k: sorted(x[k] for x in l if isinstance(x.get(k), (int, float))); a = s('s'); t = [f"{len(a)} de {len(l)} trocas com resposta | do fim da fala ao som dela: mediana {S.median(a):.2f} s, de {a[0]:.2f} a {a[-1]:.2f}"] if a else ['nenhuma resposta']
@@ -102,13 +96,11 @@ def resumo(l):
         if v: t.append(f'   {k}: {S.median(v) / 1000:.2f} s')
     n = sum(bool(x.get('etapas', {}).get('sinal')) for x in l); t.append(f'   em {n} delas o primeiro som foi o aviso de espera, e não a resposta')
     c = [x for x in l if x['tipo'] == 'pausa']; t.append(f"pausas: {len(c)}, ela falou antes da hora em {sum(bool(x['cedo']) for x in c)}")
-    for x in l:
-        if x['tipo'] == 'monologo' and x.get('etapas'): t.append(f"monólogo de {len(x['fala'].split())} palavras: {x['etapas'].get('rascunhos_largados')} envios descartados, {x['etapas'].get('confirmados')} dados por terminados, ela falou antes da hora {len(x['cedo'])} vezes, resposta em {x['s']} s, chegaram {len((x['etapas'].get('texto_mandado') or '').split())} palavras")
     for tp in ('barulho', 'por cima'): t.append(f'{tp}: ' + '; '.join(f"{x.get('depois')}: {'seguiu falando' if x.get('parou') is None else x['parou']}" for x in l if x['tipo'] == tp))
     return '\n'.join(t)
 
 if __name__ == '__main__':
-    SAIDA, nome, marcas = sys.argv[1:4]; VOZES = ['faber', 'dii', 'cadu', 'jeff']; q = int(sys.argv[4]) if len(sys.argv) > 4 else len(CENAS); os.makedirs(SAIDA, exist_ok=True); so = os.environ.get('MV_CENAS'); cenas = [c for c in CENAS + (MONOLOGOS * 2 if so == 'monologo' else []) if not so or c[0] in so.split(',')][:q]; cenas = [('pausa', (a, p, b)) for _, (a, _, b) in cenas for p in (.6, .8, 1.0, 1.3, 1.7)] if so == 'pausa' else cenas; # só pausas: cada frase com cinco tamanhos de pausa
+    SAIDA, nome, marcas = sys.argv[1:4]; VOZES = ['faber', 'dii', 'cadu', 'jeff']; q = int(sys.argv[4]) if len(sys.argv) > 4 else len(CENAS); os.makedirs(SAIDA, exist_ok=True); so = os.environ.get('MV_CENAS'); cenas = [c for c in CENAS if not so or c[0] in so.split(',')][:q]; cenas = [('pausa', (a, p, b)) for _, (a, _, b) in cenas for p in (.6, .8, 1.0, 1.3, 1.7)] if so == 'pausa' else cenas; # só pausas: cada frase com cinco tamanhos de pausa
     random.Random(7).shuffle(cenas)
     for _, x in cenas: [fala(p, v) for v in VOZES for p in ([x] if isinstance(x, str) else x) if isinstance(p, str) and p[-1:] in '.?' or isinstance(x, tuple) and isinstance(p, str) and ' ' in p]
     som = Som(); l = []

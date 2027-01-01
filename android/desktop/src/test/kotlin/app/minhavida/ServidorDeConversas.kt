@@ -80,7 +80,7 @@ object ServidorDeConversas {
             p.startsWith("/api/hermes/arquivos/") -> objeto("ok" to true)
             c == null -> null
             resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha)).also { Thread.sleep(leituraLenta) }
-            resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.takeIf { c.aberto == null /* rascunho não aparece */ }?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
+            resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
             // já responde: entra na fila, como no servidor de verdade
             resto == "enviar" && c.run != null && filaDeVerdade -> umaVez(corpo) { corpos += corpo!!; c.recebidas += corpo.txt("texto"); objeto("run_id" to "fila_${c.id}_${c.recebidas.size}", "status" to "queued", "com" to "rami", "conversa" to c.id) }
