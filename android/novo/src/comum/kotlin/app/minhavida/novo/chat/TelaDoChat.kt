@@ -106,7 +106,7 @@ internal val CHAT_PC: @Composable (TelaViva) -> Unit = { t -> TelaDoChat(t, true
     val livre = casca.folhas.isEmpty(); if (pc && pelaCaixa) LaunchedEffect(livre) { if (livre) repeat(60) { if (t.lugarDoCampo() != null) { t.focaCaixa(); return@LaunchedEffect }; withFrameNanos { } } }
     if (pelaCaixa) LaunchedEffect(cv) { val o = Olhadas(); snapshotFlow { cv.texto }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (o.deve(x)) cs.porta.olhar(x.trim()) } } }
     val duvida = if (pelaCaixa) cs.porta.duvidas.lastOrNull() else null; val levada = if (pelaCaixa) cs.porta.levadas[id] else null
-    if (levada?.espera == true) LaunchedEffect(levada.fala, cv.execucao == null) { while (true) { delay(1500); val n = cs.porta.conferir(levada) ?: continue; if (!n.espera) { n.conversa?.let { virou(it.id) }; break } } }
+    if (levada?.espera == true) LaunchedEffect(levada.fala, cv.execucao == null) { while (true) { app.minhavida.dados.Ritmo.pausa(1500); val n = cs.porta.conferir(levada) ?: continue; if (!n.espera) { n.conversa?.let { virou(it.id) }; break } } }
 
     /* ---- a caixa ---- */
     val mic = microfone(casca); val abrir = seletores(cs, cv)

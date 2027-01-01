@@ -80,9 +80,10 @@ private fun semRespostaAtual(l: List<Mensagem>, inicio: String): List<Mensagem> 
 fun mesmoInicio(texto: String, inicio: String): Boolean { val a = inicioDe(inicio); val b = inicioDe(texto); return a.isEmpty() || b.startsWith(a) || a.startsWith(b) }
 
 /* ---------- textos ---------- */
-private val TITULO = Regex("[ \\t]*\\[\\[\\s*t[íi]tulo\\s*:[^\\]\\n]*\\]\\][ \\t]*", RegexOption.IGNORE_CASE)
-private val TITULO_PARCIAL = Regex("\\[\\[(?:\\s*t(?:[íi](?:t(?:u(?:l(?:o(?:\\s*:[^\\]\\n]*\\]?)?)?)?)?)?)?)?$", RegexOption.IGNORE_CASE)
-/** Tira o [[titulo: ...]] que a resposta traz para dar nome à conversa, inclusive o pedaço incompleto enquanto ela chega. */
+private val TITULO = Regex("[ \\t]*\\[\\[\\s*(?:t[íi]tulo|assunto|destaque)\\s*:[^\\]\\n]*\\]\\][ \\t]*", RegexOption.IGNORE_CASE)
+/** A marca pela metade, letra por letra, enquanto a resposta chega. */
+private val TITULO_PARCIAL = Regex("\\[\\[(?:\\s*(?:" + listOf(listOf("t", "[íi]", "t", "u", "l", "o"), "assunto".map { "$it" }, "destaque".map { "$it" }).joinToString("|") { p -> p.dropLast(1).foldRight(p.last() + "(?:\\s*:[^\\]\\n]*\\]?)?") { l, resto -> "$l(?:$resto)?" } } + ")?)?$", RegexOption.IGNORE_CASE)
+/** Tira o [[titulo: ...]] que a resposta traz para dar nome à conversa, e o [[assunto: ...]] e o [[destaque: ...]] da Mesa, inclusive o pedaço incompleto enquanto ela chega. */
 fun semMarcaTitulo(t: String): String = t.replace(TITULO, "").replace(TITULO_PARCIAL, "").trimEnd { it.isWhitespace() || it == '\ufeff' }
 
 val MARCADOR_ARQUIVO = Regex("\\[\\[arquivo:(arq_[a-z0-9]{20})\\]\\]")

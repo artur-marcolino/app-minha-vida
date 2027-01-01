@@ -1,6 +1,6 @@
 // Ditado: a fala do dono vai aos pedaços ao reconhecedor do notebook (servidor/ditado/motor.py) e volta como texto.
 // Aqui só passa quem tem login (api() em worker.js). Nada é gravado: o som não vai para o banco, para os arquivos nem para o registro.
-//   POST   /api/ditado/:sessao?de=N[&fim=1][&cima=1]   corpo = PCM de 16 bits, 16 kHz, um canal, a partir da amostra N -> {tem, base, firmes, parcial}; com cima=1 (ele fala por cima da Rami), também ordem
+//   POST   /api/ditado/:sessao?de=N[&fim=1]   corpo = PCM de 16 bits, 16 kHz, um canal, a partir da amostra N -> {tem, base, firmes, parcial}
 //   DELETE /api/ditado/:sessao                cancela: o reconhecedor esquece o som
 import { HttpError } from './http.js';
 
@@ -18,7 +18,7 @@ export async function ditadoRoute(req, env, url) {
     corpo = await req.arrayBuffer();
     if (corpo.byteLength > MAX) throw new HttpError(413, 'too_large', 'Som grande demais de uma vez.');
     if (corpo.byteLength % 2) throw new HttpError(400, 'bad_request', 'Pedido de ditado inválido.');
-    caminho += `?de=${de}${url.searchParams.get('fim') === '1' ? '&fim=1' : ''}${url.searchParams.get('cima') === '1' ? '&cima=1' : ''}`;
+    caminho += `?de=${de}${url.searchParams.get('fim') === '1' ? '&fim=1' : ''}`;
   }
   let r, texto;
   try { r = await env.DITADO(caminho, { method: req.method, body: corpo, signal: AbortSignal.timeout(45_000) }); texto = await r.text(); } catch { r = null; }

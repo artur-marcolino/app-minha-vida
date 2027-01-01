@@ -12,11 +12,4 @@ if [ ! -f "$M/encoder.int8.onnx" ]; then
   tar -xjf "$t/m.tar.bz2" -C "$t" --no-same-owner; rm -f "$t/$N/ort.config" # com ele, a conta leva o dobro do tempo neste processador
   mv "$t/$N" "$M"
 fi
-# as ordens curtas por cima da voz da Rami (ordens.py): Vosk e o modelo pequeno de português (Alpha Cephei, Apache 2.0), uns 60 MB. Sem elas o ditado funciona igual
-ordens() {
-  local V="$CASA/modelos/vosk-pt" t; "$CASA/venv/bin/python" -c 'import vosk' 2>/dev/null || "$CASA/venv/bin/pip" install -q vosk==0.3.45 || return 1
-  [ -f "$V/final.mdl" ] && return 0
-  t=$(mktemp -d "$CASA/baixando.XXXX") && curl -fL -o "$t/v.zip" https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip && echo "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7  $t/v.zip" | sha256sum -c - && "$CASA/venv/bin/python" -m zipfile -e "$t/v.zip" "$t" && mv "$t/vosk-model-small-pt-0.3" "$V"; local r=$?; rm -rf "$t"; return $r
-}
-ordens || echo "ATENÇÃO: sem as ordens curtas por voz (Vosk); o resto do ditado está pronto"
 echo "ditado pronto em $CASA"

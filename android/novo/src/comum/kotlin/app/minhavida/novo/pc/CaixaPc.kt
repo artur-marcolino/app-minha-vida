@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
             if (c.modo != null) Box(Modifier.fillMaxWidth().graphicsLayer { alpha = aModo }.height(c.modo.altura)) { key(c.modo.chave) { c.modo.conteudo() } }
             else Column(Modifier.fillMaxWidth()) {
                 Abre(c.linha) { l -> Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).drawBehind { drawLine(ln, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = 26.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(l.texto, Modifier.weight(1f), linhas = 1); if (l.botao != null) Box(Modifier.toquePc(aoTocar = l.acao).height(44.dp).padding(horizontal = 18.dp), Alignment.Center) { T(l.botao, estilo = Letra.botao, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
+                    if (l.sinal == null) T(l.texto, Modifier.weight(1f), linhas = 1) else Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { T(l.texto, linhas = 1); Box(Modifier.weight(1f, false)) { l.sinal.invoke() } }; if (l.botao != null) Box(Modifier.toquePc(aoTocar = l.acao).height(44.dp).padding(horizontal = 18.dp), Alignment.Center) { T(l.botao, estilo = Letra.botao, cor = if (l.cor) Cor.ac else Cor.tx, linhas = 1) }
                     if (l.fechar != null) BotaoPc(Icone.x, "Tirar", tamanho = 18.dp, aoTocar = l.fechar)
                 } }
                 c.extra?.invoke()

@@ -29,6 +29,7 @@ import app.minhavida.novo.quadro.*
 import app.minhavida.nucleo.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,20 +38,21 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.minhavida.novo.pc.*
 import kotlinx.serialization.json.JsonObject
 
-/** A Mesa (docs/nativo/MESA.md). No computador, três colunas e o pé; na janela estreita e no celular, uma lista. */
+/** A Mesa (docs/nativo/MESA.md). No computador, consultar, a conversa e a mesa (MesaNoPc.kt); no celular, MesaDeLer.kt. */
 @Composable internal fun TelaDaMesa(t: TelaViva, pc: Boolean = false) {
     val cs = Conversas.de(LocalContext.current); val casca = t.casca
     // o interruptor de Ajustes: desligada aqui ou em outro aparelho, volta a tela de conversa
     LaunchedEffect(cs) { snapshotFlow { cs.mesa.ligada }.collect { if (!it) casca.trocar("chat/inicio") } }
+    if (!pc && !NO_COMPUTADOR) return ComRobos { MesaDeLer(t, cs) }
     DisposableEffect(t) { t.firme = true; onDispose { t.firme = false } }
     if (!pc) return ComRobos { MesaNoCelular(t, cs) }
-    BoxWithConstraints(Modifier.fillMaxSize()) { val w = maxWidth.value; val largo = (casca.mesa?.larg ?: w) >= 2600f; if (w < 760f) ComRobos { MesaNoCelular(t, cs) } else ComRobos { MesaNoPc(t, cs, w, largo) } }
+    BoxWithConstraints(Modifier.fillMaxSize()) { ComRobos { MesaNoPc(t, cs, maxWidth.value) } }
 }
 
 /** O que mantém a Mesa viva enquanto está à vista, igual nas duas telas. */
 @Composable internal fun VidaDaMesa(t: TelaViva, cs: Conversas, est: EstadoDaMesa) { val vida = LocalLifecycleOwner.current.lifecycle; val casca = t.casca
-    est.recado = { casca.aviso(it) }
-    LaunchedEffect(est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; launch { cs.porta.ler() }; launch { cs.lerPref() }; est.rede.vigiar(est.tela) { est.chegou(it) } } }
+    est.recado = { if (est.ler) est.leitura.avisa(it) else casca.aviso(it) }
+    LaunchedEffect(est) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { launch { while (true) { cs.lerStatus(); delay(120_000) } }; launch { cs.porta.ler() }; launch { cs.lerPref() }; if (est.ler) est.leitura.vigia.withLock { est.rede.vigiar(est.tela) { est.chegou(it) } } else est.rede.vigiar(est.tela) { est.chegou(it) } } }
     LaunchedEffect(est) { snapshotFlow { est.rede.pecas to est.rede.lida }.collect { est.chegou(null); est.lembraAtual() } }
     val cv = est.atual; if (cv != null) { DisposableEffect(cv) { cs.aVista += cv; onDispose { cs.sairDaTela(cv) } }; LaunchedEffect(cv) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { cs.vigiar(cv) } }
         LaunchedEffect(cv) { snapshotFlow { cv.execucao == null }.drop(1).collect { if (it) est.rede.jaMudou() } } // a resposta acabou: a peça dela não espera a próxima volta
@@ -60,9 +62,9 @@ import kotlinx.serialization.json.JsonObject
     // o rascunho sobrevive a fechar o app, como em qualquer conversa; durante o ditado quem escreve é a voz
     LaunchedEffect(cx) { if (t.escrito.text.isEmpty() && cx.texto.isNotEmpty()) t.escreve(cx.texto); snapshotFlow { t.escrito.text.toString() }.collect { if (cx.ditado == null && est.mandando == null) cx.escrever(it) } }
     LaunchedEffect(cx) { var antes = false; snapshotFlow { cx.ditado != null }.collect { if (antes && !it) t.escreve(cx.texto); antes = it } }
-    if (cs.porta.ligada && cs.una) LaunchedEffect(cx) { val o = Olhadas(); snapshotFlow { t.escrito.text.toString() }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (est.sel.isEmpty() && o.deve(x)) cs.porta.olhar(x.trim()) } } }
+    if (cs.porta.ligada && cs.una && !est.ler) LaunchedEffect(cx) { val o = Olhadas(); snapshotFlow { t.escrito.text.toString() }.collectLatest { x -> if (x.isBlank()) o.deve("") else { delay(400); if (est.sel.isEmpty() && o.deve(x)) cs.porta.olhar(x.trim()) } } }
     val lev = est.atual?.let { cs.porta.levadas[it.id] }
-    if (lev?.espera == true) LaunchedEffect(lev.fala, est.respondendo) { while (true) { delay(1500); val n = cs.porta.conferir(lev) ?: continue; if (!n.espera) { n.conversa?.let { est.voltaPara(it.id) }; break } } }
+    if (lev?.espera == true) LaunchedEffect(lev.fala, est.respondendo) { while (true) { app.minhavida.dados.Ritmo.pausa(1500); val n = cs.porta.conferir(lev) ?: continue; if (!n.espera) { n.conversa?.let { est.voltaPara(it.id) }; break } } }
 }
 /** Uma fala sai da caixa. Se não deu, o texto volta para ela. */
 internal fun mandaDaCaixa(t: TelaViva, est: EstadoDaMesa, texto: String): Boolean { if (est.caixa.anexos.any { it.estado == Anexo.Estado.ENVIANDO }) { t.casca.aviso("Espere os anexos subirem."); return false }
@@ -85,6 +87,7 @@ internal fun imagensDaPeca(p: PecaDaMesa): List<JsonObject> = if (p.tipo != "arq
 internal fun abreImagens(t: TelaViva, cs: Conversas, l: List<JsonObject>, i: Int) { val m = t.casca.mesa; val q = l.map { objeto("id" to it.txt("arquivo"), "nome" to it.txt("nome"), "tipo" to it.txt("tipo"), "tamanho" to it.longo("tamanho")) }; if (m != null) abrirImagens(m, cs, q.map(::arquivoDe), i, true) else t.ir("chat/imagens", "l" to json(q).toString(), "i" to i) }
 internal fun abreConversaDaMesa(t: TelaViva, id: String) { val m = t.casca.mesa; if (m != null) m.telaNoPainel("chat/conversa", mapOf("id" to id)) else t.ir("chat/conversa", "id" to id) }
 
+@Composable internal fun RoboDoAssunto(est: EstadoDaMesa, a: Assunto, largura: Dp) = RoboPequeno(if (a.id.isEmpty()) "ardosia" else Robo.corDoId(a.id), if (a.id.isEmpty()) "chaleira" else Robo.oficioDe(a.titulo), if (est.trabalhando.any { it.dono?.id.orEmpty() == a.id }) "trabalhando" else "parado", largura)
 /** O que ele provavelmente quer dizer agora. Só vão ao Claude quando ele toca. */
 internal fun EstadoDaMesa.sugestoes(): List<String> { val s = sel; val p = s.singleOrNull()?.let(::peca); return when {
     s.size > 1 -> listOf("Compara as duas", "Guarda as duas"); s.size == 1 && lugares[s[0]]?.de != null -> listOf("Separa"); p == null -> if (visiveis.isEmpty()) listOf("Como está meu dia?") else listOf("Como está meu dia?", "O que me espera?")

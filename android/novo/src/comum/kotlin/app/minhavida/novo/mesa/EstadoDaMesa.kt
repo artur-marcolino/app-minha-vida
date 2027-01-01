@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import java.util.WeakHashMap
 
 /** Um passo que dá para desfazer: como estava antes dele. itens: tarefa ou compromisso que ele mudou dentro da peça. */
-internal class Passo(val rot: String, val lugares: Arrumacao, val edicoes: Map<String, JsonObject?>, val guardadas: Map<String, Boolean>, val itens: List<Triple<String, String, JsonObject>> = emptyList(), val versaoDe: String? = null)
+internal class Passo(val rot: String, val lugares: Arrumacao, val edicoes: Map<String, JsonObject?>, val guardadas: Map<String, Boolean>, val itens: List<Triple<String, String, JsonObject>> = emptyList(), val versaoDe: String? = null, /** o que mais desfazer, fora da arrumação */ val volta: (() -> Unit)? = null)
 /** Uma linha da conversa que não veio do servidor: o que ele fez com a mão, ou uma frase que o app respondeu sozinho. */
 internal class Ato(val em: Long, val texto: String, val dela: Boolean)
 
@@ -19,7 +19,11 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
  * Mover, juntar, esticar, fixar, guardar, editar e desfazer moram aqui e não chamam o Claude.
  */
 @Stable internal class EstadoDaMesa(val cs: Conversas, val tela: String) {
-    val cel get() = tela == "celular"; val rede get() = cs.mesa; private val escopo: CoroutineScope get() = cs.mv.escopo
+    /** A Mesa do celular desde a 2.6 (MesaDeLer.kt): as respostas no centro, e em lugares só o que ele fixou. */
+    val ler get() = tela == "leitura" || pc
+    /** A Mesa do computador desde a 2.6 (MesaNoPc.kt): as mesmas regras de ler, com a composição e a mão dela. */
+    val pc get() = tela == "bancada"; val leitura by lazy { LeituraDaMesa(this) }; val bancada by lazy { Bancada(this) }
+    val cel get() = tela == "celular" || tela == "leitura"; val rede get() = cs.mesa; private val escopo: CoroutineScope get() = cs.mv.escopo
     var grade by mutableStateOf(GradeDaMesa(6, 10, cel, ::medida)); private set
     /** A arrumação à vista. */
     var lugares by mutableStateOf<Arrumacao>(emptyMap()); private set
@@ -45,11 +49,12 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
 
     /* ---------- ler ---------- */
     fun peca(id: String): PecaDaMesa? = presas[id] ?: rede.pecas[id]
-    fun nome(id: String): String = if (ehGrupo(id)) lugares[id]?.de.orEmpty().joinToString(" e ") { nome(it) } else peca(id)?.nome ?: "Peça"
+    fun nome(id: String): String = if (ehGrupo(id)) lugares[id]?.de.orEmpty().joinToString(" e ") { nome(it) } else if (ehFala(id)) rede.falas.find { it.peca == id }?.titulo?.ifEmpty { null } ?: "Resposta" else peca(id)?.let { if (ler) it.diz else it.nome } ?: "Peça"
+    private fun existe(l: LugarNaMesa) = l.de?.any { ehFala(it) || it in rede.pecas } ?: if (ehFala(l.id)) rede.falas.any { it.peca == l.id } else l.id in rede.pecas
     private fun medida(id: String, t: Tam) = medidaDaPeca(if (ehGrupo(id)) null else peca(id), t)
     fun naMesa(id: String) = lugares[id]?.on == true
     private val dentro get() = lugares.values.filter { it.on && it.de != null }.flatMap { it.de!! }.toSet()
-    val visiveis: List<LugarNaMesa> get() = lugares.values.filter { it.on && (it.de != null || rede.pecas[it.id]?.guardada == false) }.sortedBy { it.o }
+    val visiveis: List<LugarNaMesa> get() = if (ler) lugares.values.filter { it.on && it.fix && existe(it) }.sortedBy { it.o } else lugares.values.filter { it.on && (it.de != null || rede.pecas[it.id]?.guardada == false) }.sortedBy { it.o }
     val esperam: List<PecaDaMesa> get() = rede.pecas.values.filter { it.espera && respondida(it) == null }.sortedBy { it.em }
     /** O que está na lista, por assunto, do mais recente ao mais antigo. O que ele não acha em assunto nenhum fica em "Soltas". */
     val lugaresDaLista: List<Pair<Assunto, List<PecaDaMesa>>> get() { val d = dentro
@@ -65,10 +70,12 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
         if (medida && grade.C == c && grade.R == r) return; val era = grade; if (casa == null && pronta) casa = Triple(era.C, era.R, lugares); grade = GradeDaMesa(c, r, cel, ::medida); medida = true; if (!pronta) return chegou(null)
         val k = casa!!; lugares = if (k.first == c && k.second == r) k.third.also { casa = null } else grade.encaixa(k.third)
     }
-    fun abre() { if (pronta) return; rede.lugaresDaqui(tela)?.let { l -> lugares = l.associateBy { it.id } } }
+    fun abre() { if (pronta) return; if (ler && rede.lugaresDaqui(tela) == null) (if (pc) rede.lugaresDaqui("largo")?.takeIf { l -> l.any { it.fix && it.on } } ?: rede.lugaresDaqui("pc") else rede.lugaresDaqui("celular"))?.filter { it.fix && it.on }?.let { l -> if (l.isNotEmpty()) lugares = l.associateBy { it.id } } // o que já estava fixado continua
+        rede.lugaresDaqui(tela)?.let { l -> lugares = l.associateBy { it.id } } }
     /** Chegou coisa do servidor. deLa: a arrumação que ele guardou, na primeira vez deste aparelho. */
     fun chegou(deLa: List<LugarNaMesa>?) {
         if (deLa != null) guardadaLa = deLa; if (!rede.lida || !medida) return; guardadaLa?.let { if (lugares.isEmpty()) lugares = it.associateBy { l -> l.id } }; guardadaLa = null
+        if (ler) { sel = sel.filter { ehGrupo(it) && it in lugares || ehFala(it) || it in rede.pecas }; pronta = true; vistas = rede.pecas.mapValues { it.value.refeita }; return }
         val ps = rede.pecas; var m = lugares.filterValues { it.de != null || it.id in ps }; val primeira = !pronta
         for (g in m.values.filter { it.de != null }) { val ficam = g.de!!.filter { it in ps }; if (ficam.size < g.de!!.size) m = if (ficam.size < 2) grade.separa(m + (g.id to g.copy(de = ficam)), g.id) else m + (g.id to g.copy(de = ficam)) }
         sel = sel.filter { ehGrupo(it) && it in m || it in ps }; presas.keys.filter { it !in ps }.forEach { presas.remove(it) }
@@ -86,24 +93,27 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
     private fun intocaveis(): Set<String> = sel.toSet() + presas.keys + listOfNotNull(editando)
 
     /* ---------- fazer e desfazer ---------- */
-    private fun passo(rot: String, itens: List<Triple<String, String, JsonObject>> = emptyList(), versaoDe: String? = null, antes: Arrumacao = lugares) {
-        passado += Passo(rot, antes, rede.pecas.mapValues { it.value.edicao }, rede.pecas.mapValues { it.value.guardada }, itens, versaoDe); if (passado.size > 80) passado.removeAt(0); futuro.clear()
+    private fun passo(rot: String, itens: List<Triple<String, String, JsonObject>> = emptyList(), versaoDe: String? = null, antes: Arrumacao = lugares, volta: (() -> Unit)? = null) {
+        passado += Passo(rot, antes, rede.pecas.mapValues { it.value.edicao }, rede.pecas.mapValues { it.value.guardada }, itens, versaoDe, volta); if (passado.size > 80) passado.removeAt(0); futuro.clear()
     }
     private fun poe(m: Arrumacao) { lugares = m; casa = null; rede.arrumar(tela, m.values.toList()) }
     fun desfaz(refaz: Boolean = false): Boolean {
         val de = if (refaz) futuro else passado; val para = if (refaz) passado else futuro; val h = de.removeLastOrNull() ?: return false
         val itens = h.itens.mapNotNull { (mod, id, _) -> item(mod, id)?.let { Triple(mod, id, it) } }
         para += Passo(h.rot, lugares, rede.pecas.mapValues { it.value.edicao }, rede.pecas.mapValues { it.value.guardada }, itens, h.versaoDe)
-        for ((mod, id, era) in h.itens) cs.mv.editar(mod, id) { era }
+        for ((mod, id, era) in h.itens) cs.mv.editar(mod, id) { era }; h.volta?.invoke()
         if (h.versaoDe != null) escopo.launch { if (!rede.voltarVersao(h.versaoDe)) recado?.invoke("Sem conexão. A versão não mudou.") }
         else for (p in rede.pecas.values.toList()) { if (p.id in h.edicoes) rede.editar(p.id, h.edicoes[p.id]); h.guardadas[p.id]?.let { rede.guardar(p.id, it) } }
+        if (ler) { poe(h.lugares); sel = emptyList(); return true }
         // o que chegou depois daquele passo não some por causa dele: procura um vão
         var m = h.lugares.filterKeys { ehGrupo(it) || it in rede.pecas }; val d = m.values.flatMap { it.de.orEmpty() }.toSet(); for (l in lugares.values) if (l.id !in m && l.id !in d && !ehGrupo(l.id)) m = if (l.on) grade.poe(m, l.id, l.t).let { n -> if (l.id in n) n else n + (l.id to l.copy(on = false)) } else m + (l.id to l)
         poe(m); sel = sel.filter { it in m }; frase = null; conta((if (refaz) "Refeito: " else "Desfeito: ") + h.rot); aceno(); return true
     }
     fun conta(t: String, dela: Boolean = false) { atos += Ato(System.currentTimeMillis(), t, dela); if (atos.size > 60) atos.removeAt(0) }
     /** O app responde sozinho, sem chamar ninguém. */
-    fun diz(t: String) { frase = t; conta(t, true) }
+    fun diz(t: String) { if (ler) leitura.avisa(t) else frase = t; conta(t, true) }
+    /** Na Mesa de ler: faz, deixa como desfazer e diz isso na caixa por 6 s. */
+    internal fun faz(rot: String, lug: Arrumacao = lugares, volta: (() -> Unit)? = null) { passo(rot, volta = volta); if (lug != lugares) poe(lug); sel = emptyList(); leitura.avisa(rot, true) }
     fun aceno() { acenos++ }
     private fun gesto(t: String) { gestos += t; while (gestos.size > 4) gestos.removeAt(0) }
 
@@ -171,11 +181,12 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
     fun lembraAtual() { if (atual == null) rede.falas.lastOrNull()?.let { atual = cs.aberta(it.conversa.id) } }
     fun voltaPara(id: String) { atual = cs.aberta(id) }
     /** O que vai junto da fala. Nulo quando ele não apontou nem mexeu em nada: aí a mensagem é a de sempre, sem um token a mais. */
-    private fun junto(): JsonObject? { val a = sel.flatMap(::folhas).distinct().take(4); if (a.isEmpty() && gestos.isEmpty()) return null; return objeto(*listOfNotNull(if (a.isEmpty()) null else "apontadas" to a, if (gestos.isEmpty()) null else "gestos" to gestos.toList()).toTypedArray()) }
+    private fun junto(): JsonObject? { val a = (if (ler) sel + leitura.falar else sel).flatMap(::folhas).distinct().take(4); if (a.isEmpty() && gestos.isEmpty()) return null; return objeto(*listOfNotNull(if (a.isEmpty()) null else "apontadas" to a, if (gestos.isEmpty()) null else "gestos" to gestos.toList()).toTypedArray()) }
     /** Com quem ele fala por voz: o assunto da peça apontada, o da última fala, ou um novo. O motor é o de sempre (ConversaPorVoz). */
     fun abreVoz(): ConversaAberta { cs.mesa.juntoDaVoz = { junto().also { gestos.clear() } }; val c = sel.flatMap(::folhas).map { peca(it)?.dono?.id }.distinct().singleOrNull()?.let { cs.aberta(it) } ?: atual ?: cs.aberta(""); if (c.id.isNotEmpty()) atual = c; frase = null; return c }
     /** Uma ordem para a mesa, resolvida aqui. Nulo: não é ordem, é fala para a Rami. */
     private fun obedece(t: String): Boolean {
+        if (ler) return leitura.obedece(t)
         val o = ordemDaMesa(t, sel.size, rede.pecas.values.map { it.id to it.nome }) ?: return false; conta(t); val s = sel
         when (o.o) { Mando.DESFAZ -> { val r = passado.lastOrNull()?.rot; if (desfaz()) diz("Desfiz: $r.") else diz("Não há nada para desfazer.") }
             Mando.GUARDA -> { guarda(s); diz(if (s.size > 1) "Guardei." else "Guardei na lista.") }; Mando.LIMPA -> limpa(); Mando.FIXA -> { s.filter { lugares[it]?.fix == false }.forEach(::fixa); diz("Fixei. Ninguém tira daí.") }; Mando.SOLTA -> { s.filter { lugares[it]?.fix == true }.forEach(::fixa); diz("Soltei.") }
@@ -194,17 +205,19 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
     /** A fala da Mesa que ainda não saiu do aparelho. */
     val presa: Envio? get() = cs.saindo.firstOrNull { !it.indo && (it.guarda == caixa.guarda || it.conversa.isNotEmpty() && it.conversa == atual?.id) }
     /** Falso: a caixa fica com o texto. */
-    fun manda(texto: String, aoErrar: (String) -> Unit): Boolean {
+    fun manda(texto: String, /** a conversa para onde ele disse que vai; vazia: assunto novo; nula: quem escolhe é a caixa única */ para: String? = null, aoErrar: (String) -> Unit): Boolean {
         val t = texto.trim(); val anexo = caixa.anexos.isNotEmpty(); if (t.isEmpty() && !anexo || mandando != null) return false; if (!anexo && obedece(t)) return true
         presa?.let { aoErrar(if (it.parada) "A mensagem de antes não foi enviada. Tente de novo ou tire." else "A mensagem de antes ainda está saindo."); return false }
-        val j = junto(); val dono = sel.flatMap(::folhas).map { peca(it)?.dono?.id }.distinct().singleOrNull(); val porta = cs.porta.ligada && cs.una
+        val j = junto(); val dono = sel.flatMap(::folhas).map { peca(it)?.dono?.id }.distinct().singleOrNull(); val porta = para == null && cs.porta.ligada && cs.una
         // com a caixa única desligada, a fala vai ao assunto da peça apontada, ou começa uma conversa, como sempre foi
-        val c = if (!porta && dono != null && !anexo) cs.aberta(dono) else caixa; val rascunho = if (c === caixa) "" else c.texto; c.escrever(t); mandando = t; frase = null
+        val c = if (para != null) (if (para.isEmpty()) caixa else cs.aberta(para).also { d -> if (anexo) { d.anexos += caixa.anexos; caixa.anexos = emptyList(); cs.anexador.guardar(d); cs.anexador.guardar(caixa) } }) else if (!porta && dono != null && !anexo) cs.aberta(dono) else caixa; val rascunho = if (c === caixa) "" else c.texto; c.escrever(t); mandando = t; frase = null; if (para != null && c !== caixa) caixa.escrever("") // saiu da caixa: o rascunho não volta depois. Se não for, aoErrar o devolve
         cs.enviar(c, pelaPorta = porta, mesa = j, aberta = atual?.id.orEmpty(), depois = { d, erro -> mandando = null
             if (d.saindo != null) { d.recado = null; if (rascunho.isNotEmpty() && c.texto.isEmpty()) c.escrever(rascunho) } // guardada: a linha da caixa diz, e ela sai sozinha
             else if (erro != null) { if (d.texto == t) d.escrever(if (d.id.isEmpty()) "" else rascunho); d.recado = null; aoErrar(erro.message ?: "Não consegui enviar.") } else { gestos.clear(); if (d.id.isNotEmpty()) { atual = d; if (c !== d) c.escrever(""); else if (rascunho.isNotEmpty() && d.texto.isEmpty() && rascunho != t) d.escrever(rascunho) }; rede.jaMudou() } }, aoCriar = { id -> atual = cs.aberta(id) })
         return true
     }
+    /** Uma fala que o app escreve por ele ("Aprovado: ..."), sem passar pela caixa. */
+    internal fun falaDireto(conversa: String, texto: String) { val d = cs.aberta(conversa); atual = d; leitura.enviada = Enviada(texto, System.currentTimeMillis()); cs.enviar(d, solto = texto, depois = { e, erro -> if (erro != null && e.saindo == null) { leitura.enviada = null; recado?.invoke(erro.message ?: "Não consegui enviar.") }; rede.jaMudou() }) }
     /** A resposta de agora como ela a escreveu, com tabela e lista. */
     fun resposta(): String = if (mandando != null) "" else atual?.let { c -> (c.viva ?: c.todos.lastOrNull()?.takeIf { !it.dono })?.let { respostaDosBlocos(it.blocos).ifEmpty { it.texto } } ?: rede.falas.lastOrNull { f -> f.conversa.id == c.id && !f.andando }?.takeIf { c.execucao == null }?.resposta }.orEmpty().let(::semMarcadores)
     /** Ela não cabe na letra grande: abre em letra de leitura, com rolagem, até ele recolher. */
@@ -217,5 +230,5 @@ internal class Ato(val em: Long, val texto: String, val dela: Boolean)
     /** O que ela diz agora, na letra grande. */
     fun dito(): String = frase ?: falaCurta(resposta()).ifEmpty { if (pronta && !respondendo && rede.falas.isEmpty() && visiveis.isNotEmpty()) "A mesa é sua também. Pegue, junte, mude um número." else "" }
 
-    companion object { val SOLTAS = Assunto("", "Soltas"); private val DE = WeakHashMap<Conversas, HashMap<String, EstadoDaMesa>>(); fun de(cs: Conversas, tela: String) = DE.getOrPut(cs) { HashMap() }.getOrPut(tela) { EstadoDaMesa(cs, tela).also { it.abre() } } }
+    companion object { val SOLTAS = Assunto("", "Soltas"); private val DE = WeakHashMap<Conversas, HashMap<String, EstadoDaMesa>>(); fun de(cs: Conversas, tela: String) = DE.getOrPut(cs) { HashMap() }.getOrPut(tela) { EstadoDaMesa(cs, tela).also { it.abre() } }; /** Só nas provas: a próxima janela começa do zero. */ internal fun esquece() { DE.clear() } }
 }

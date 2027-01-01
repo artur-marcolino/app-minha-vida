@@ -54,7 +54,7 @@ internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icon
     else if (p != null && p.conteudo.txt("tipo").startsWith("image/")) Foto(cs, p.conteudo.txt("arquivo"), "", Modifier.fillMaxSize(), ContentScale.Crop) else Ic(iconeDaPeca(p), 18.dp, Cor.pl)
 }
 @Composable internal fun RoboPequeno(cor: String, oficio: String, est: String, largura: Dp, modifier: Modifier = Modifier) { val d = remember(oficio, est) { Robo.mini(oficio.ifEmpty { "chaleira" }, "opus", est) }; Desenhado(d, corDoRobo(cor.ifEmpty { "anil" }), largura, modifier.clearAndSetSemantics { }) }
-@Composable private fun Foto(cs: Conversas, id: String, nome: String, modifier: Modifier, corte: ContentScale = ContentScale.Fit) = AsyncImage(cs.anexador.endereco(id), nome.ifEmpty { null }, cs.anexador.imagens, modifier, contentScale = corte)
+@Composable internal fun Foto(cs: Conversas, id: String, nome: String, modifier: Modifier, corte: ContentScale = ContentScale.Fit) = AsyncImage(cs.anexador.endereco(id), nome.ifEmpty { null }, cs.anexador.imagens, modifier, contentScale = corte)
 
 @Composable private fun Botaozinho(icone: Ph, nome: String, cel: Boolean, aceso: Boolean, cor: Color = Cor.t2, marcado: Boolean? = null, aoTocar: () -> Unit) { val a by animateFloatAsState(if (aceso) 1f else 0f, some(120), label = "botao")
     Box(Modifier.size(if (cel) 44.dp else 36.dp).graphicsLayer { alpha = a }.clip(CircleShape).toque(nome, .92f, ligado = aceso || !cel, aoTocar = aoTocar).semantics { if (marcado != null) selected = marcado }, Alignment.Center) { Ic(icone, 19.dp, cor) } }
@@ -80,7 +80,7 @@ internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icon
     }
 }
 
-@Composable private fun Conteudo(est: EstadoDaMesa, p: PecaDaMesa, t: Tam, alto: Boolean) { when (p.tipo) {
+@Composable internal fun Conteudo(est: EstadoDaMesa, p: PecaDaMesa, t: Tam, alto: Boolean) { when (p.tipo) {
     "numero" -> TabelaNaPeca(est, p, t, alto); "texto" -> TextoNaPeca(est, p, t, alto); "agente" -> AgenteNaPeca(est, p, t, alto); "decisao" -> DecisaoNaPeca(est, p, alto); "tarefa", "compromisso" -> ItemNaPeca(est, p); "passo" -> PassoNaPeca(est, p)
     else -> ArquivoNaPeca(est, p, t, alto)
 } }
@@ -90,13 +90,13 @@ internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icon
 
 /* ---------- editar no lugar: o que se edita parece que se edita ---------- */
 /** Um valor que ele muda dentro da peça: fundo tingido e linha embaixo. Enter ou sair guarda, Esc devolve. */
-@Composable internal fun CampoNaPeca(valor: String, nome: String, estilo: TextStyle, modifier: Modifier = Modifier, aoEditar: (Boolean) -> Unit, aoGuardar: (String) -> Unit) {
+@Composable internal fun CampoNaPeca(valor: String, nome: String, estilo: TextStyle, modifier: Modifier = Modifier, folga: Dp = 1.dp, aoEditar: (Boolean) -> Unit, aoGuardar: (String) -> Unit) {
     var x by remember { mutableStateOf(TextFieldValue(valor)) }; var dentro by remember { mutableStateOf(false) }; val foco = LocalFocusManager.current; if (!dentro && x.text != valor) x = TextFieldValue(valor)
     LaunchedEffect(dentro) { if (dentro) { delay(80); x = x.copy(selection = TextRange(0, x.text.length)) } } // o dedo põe o cursor depois do foco: escrever troca o valor inteiro
     val tr = Cor.tr; val ac = Cor.ac; val guarda = rememberUpdatedState(aoGuardar); val edita = rememberUpdatedState(aoEditar); DisposableEffect(Unit) { onDispose { if (dentro) edita.value(false) } }
     BasicTextField(x, { x = it }, modifier.width(IntrinsicSize.Min).widthIn(min = 32.dp).onFocusChanged { f -> if (f.isFocused && !dentro) { dentro = true; edita.value(true); x = x.copy(selection = TextRange(0, x.text.length)) } else if (!f.isFocused && dentro) { dentro = false; val n = x.text.trim(); if (n.isNotEmpty() && n != valor) guarda.value(n); edita.value(false) } }
         .onPreviewKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.Enter, Key.NumPadEnter -> { foco.clearFocus(); true }; Key.Escape -> { x = TextFieldValue(valor); foco.clearFocus(); true }; else -> false } }
-        .drawBehind { drawRoundRect(tr.copy(alpha = .55f), cornerRadius = CornerRadius(8.dp.toPx())); drawLine(if (dentro) ac else tr, Offset(6.dp.toPx(), size.height - 1.dp.toPx()), Offset(size.width - 6.dp.toPx(), size.height - 1.dp.toPx()), 2.dp.toPx()) }.padding(horizontal = 7.dp, vertical = 1.dp).semantics { contentDescription = nome },
+        .drawBehind { drawRoundRect(tr.copy(alpha = .55f), cornerRadius = CornerRadius(8.dp.toPx())); drawLine(if (dentro) ac else tr, Offset(6.dp.toPx(), size.height - 1.dp.toPx()), Offset(size.width - 6.dp.toPx(), size.height - 1.dp.toPx()), 2.dp.toPx()) }.padding(horizontal = if (folga > 1.dp) 12.dp else 7.dp, vertical = folga).semantics { contentDescription = nome },
         textStyle = estilo.copy(color = Cor.tx), singleLine = true, cursorBrush = SolidColor(ac), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { foco.clearFocus() }))
 }
 
@@ -104,12 +104,13 @@ internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icon
 @Composable private fun TabelaNaPeca(est: EstadoDaMesa, p: PecaDaMesa, t: Tam, alto: Boolean) {
     val tab = remember(p.conteudo, p.edicao) { TabelaViva(p) }; val v = tab.valor; val grande = t == Tam.G; val todas = grande && tab.colunas.size > 2; val limite = if (alto) Int.MAX_VALUE else if (grande) 40 else 6
     Column(Modifier.fillMaxWidth().then(if (alto) Modifier.fillMaxHeight() else Modifier)) {
-        tab.escrita?.let { x -> T(x, estilo = Letra.numero.copy(fontSize = if (x.length > 11) 32.sp else 46.sp, lineHeight = if (x.length > 11) 42.sp else 54.sp), linhas = 1); S(tab.rotulo, linhas = 1) }
+        val pc = est.pc; if (pc && v != null && !todas) Row(Modifier.fillMaxWidth()) { S(tab.colunas.first(), Modifier.weight(1f), linhas = 1); S(tab.colunas[v], linhas = 1) } // no computador o total é a última linha
+        if (!pc) tab.escrita?.let { x -> T(x, estilo = Letra.numero.copy(fontSize = if (x.length > 11) 32.sp else 46.sp, lineHeight = if (x.length > 11) 42.sp else 54.sp), linhas = 1); S(tab.rotulo, linhas = 1) }
         if (tab.contam.size >= 8 && tab.escrita != null) Grafico(tab, if (grande && alto) 190.dp else 104.dp) { i -> est.edita(p.id, edicaoComLinha(p, i), if (tab.linhas[i].fora) "pôr um ponto" else "tirar um ponto") }
         if (todas) Row(Modifier.fillMaxWidth().padding(top = 10.dp)) { tab.colunas.forEachIndexed { j, c -> S(c, Modifier.weight(if (j == 0) 1.4f else 1f), linhas = 1, alinhar = if (j == v) TextAlign.End else TextAlign.Start) } }
         Column(Modifier.padding(top = if (todas) 4.dp else 10.dp).then(if (alto) Modifier.weight(1f) else Modifier).rola(alto)) { val ln = Cor.ln; val pl = Cor.pl
             for (l in tab.linhas.take(limite)) key(l.i) { val nome = l.celulas.firstOrNull().orEmpty(); val n = tab.numero(l); val a by animateFloatAsState(if (l.fora) .36f else 1f, some(200), label = "fora"); val conta = n != null && tab.escrita != null
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()); if (conta && !l.fora && tab.maximo > 0) drawRoundRect(pl.copy(alpha = .5f), Offset(0f, size.height - 4.dp.toPx()), Size((size.width * .62f * (abs(n!!.v) / tab.maximo)).toFloat(), 3.dp.toPx()), CornerRadius(2.dp.toPx())) }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()); if (!pc && conta && !l.fora && tab.maximo > 0) drawRoundRect(pl.copy(alpha = .5f), Offset(0f, size.height - 4.dp.toPx()), Size((size.width * .62f * (abs(n!!.v) / tab.maximo)).toFloat(), 3.dp.toPx()), CornerRadius(2.dp.toPx())) }
                     .then(if (conta) Modifier.toque("$nome, ${if (l.fora) "fora da conta" else "na conta"}", 1f) { est.edita(p.id, edicaoComLinha(p, l.i), (if (l.fora) "pôr " else "tirar ") + nome) } else Modifier).graphicsLayer { alpha = a }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     val risca = if (l.fora) Letra.texto.copy(textDecoration = TextDecoration.LineThrough) else Letra.texto
                     if (todas) tab.colunas.indices.forEach { j -> Box(Modifier.weight(if (j == 0) 1.4f else 1f), if (j == v) Alignment.CenterEnd else Alignment.CenterStart) { if (j == v && n != null) Valor(est, p, l, j) else T(l.celulas.getOrElse(j) { "" }, estilo = risca, linhas = 2) } }
@@ -117,10 +118,11 @@ internal fun iconeDaPeca(p: PecaDaMesa?): Ph = when (p?.tipo) { "numero" -> Icon
                     else { T(nome, Modifier.weight(1f), risca, linhas = 2); if (n != null) Valor(est, p, l, v) else T(l.celulas.getOrElse(v) { "" }, linhas = 1) }
                 } }
             if (tab.linhas.size > limite) S("e mais ${tab.linhas.size - limite}", Modifier.padding(top = 6.dp))
+            if (pc) tab.escrita?.let { x -> Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(if (tab.media) "Média" else "Total", Modifier.weight(1f), Letra.forte, linhas = 1); T(x, Modifier.padding(end = 12.dp), Letra.forte.copy(fontFeatureSettings = "tnum"), linhas = 1) } }
         }
     }
 }
-@Composable private fun Valor(est: EstadoDaMesa, p: PecaDaMesa, l: LinhaDaTabela, j: Int) = CampoNaPeca(l.celulas[j], "${l.celulas[0]}: ${l.celulas[j]}. Editar", Letra.forte.copy(fontFeatureSettings = "tnum"), aoEditar = { if (it) est.comecaEdicao(p.id) else est.acabaEdicao(p.id) }) { v -> est.edita(p.id, edicaoComCelula(p, l.i, j, noJeitoDe(l.celulas[j], v)), "mudar ${l.celulas[0]}") }
+@Composable private fun Valor(est: EstadoDaMesa, p: PecaDaMesa, l: LinhaDaTabela, j: Int) = CampoNaPeca(l.celulas[j], "${l.celulas[0]}: ${l.celulas[j]}. Editar", if (est.pc) Letra.texto.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End) else Letra.forte.copy(fontFeatureSettings = "tnum"), if (est.pc) Modifier.width(104.dp) else Modifier, folga = if (est.pc) 6.dp else 1.dp, aoEditar = { if (it) est.comecaEdicao(p.id) else est.acabaEdicao(p.id) }) { v -> est.edita(p.id, edicaoComCelula(p, l.i, j, noJeitoDe(l.celulas[j], v)), "mudar ${l.celulas[0]}") }
 /** Os valores na ordem da tabela. Tocar num ponto tira ou põe na conta. */
 @Composable private fun Grafico(tab: TabelaViva, altura: Dp, aoTocar: (Int) -> Unit) { val pl = Cor.pl; val sf = Cor.sf; val t2 = Cor.t2; val toca = rememberUpdatedState(aoTocar)
     val ps = remember(tab) { val l = tab.linhas.mapNotNull { l -> tab.numero(l)?.let { l to it.v } }; val a = l.minOf { it.second }; val b = l.maxOf { it.second }; l.mapIndexed { i, (x, v) -> Triple(x, if (l.size == 1) .5f else i / (l.size - 1f), if (b == a) .5f else ((v - a) / (b - a)).toFloat()) } }
@@ -190,13 +192,14 @@ internal fun fraseDoAgente(p: PecaDaMesa): String { val c = p.conteudo; val e = 
 }
 
 /* ---------- juntas ---------- */
-@Composable private fun Juntas(est: EstadoDaMesa, l: LugarNaMesa, alto: Boolean) { val ps = l.de.orEmpty().mapNotNull(est::peca); val duas = if (ps.size == 2 && ps.all { it.tipo == "numero" }) compararTabelas(remember(ps[0]) { TabelaViva(ps[0]) }, remember(ps[1]) { TabelaViva(ps[1]) }) else emptyList()
+@Composable internal fun Juntas(est: EstadoDaMesa, l: LugarNaMesa, alto: Boolean, aoSeparar: () -> Unit = { est.separa(l.id) }) { val ps = l.de.orEmpty().mapNotNull(est::peca); val duas = if (ps.size == 2 && ps.all { it.tipo == "numero" }) compararTabelas(remember(ps[0]) { TabelaViva(ps[0]) }, remember(ps[1]) { TabelaViva(ps[1]) }) else emptyList()
     Column(Modifier.fillMaxWidth().then(if (alto) Modifier.fillMaxHeight() else Modifier)) {
-        if (duas.isNotEmpty()) { val ln = Cor.ln; val cel = est.cel; Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { if (!cel) Spacer(Modifier.weight(1.3f)); for (p in ps) S(p.nome, Modifier.weight(1f), linhas = 2, alinhar = if (cel && p === ps[0]) TextAlign.Start else TextAlign.End); S("diferença", Modifier.weight(1f), alinhar = TextAlign.End) }
+        if (duas.isNotEmpty()) { val ln = Cor.ln; val cel = est.cel; Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { if (!cel) Spacer(Modifier.weight(1.3f)); for (p in ps) S(est.nome(p.id), Modifier.weight(1f), linhas = 2, alinhar = if (cel && p === ps[0]) TextAlign.Start else TextAlign.End); S("diferença", Modifier.weight(1f), alinhar = TextAlign.End) }
             Column((if (alto) Modifier.weight(1f) else Modifier).rola(alto)) { val maior = duas.maxOf { it.peso }; for (x in duas) Column(Modifier.fillMaxWidth().drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(vertical = if (cel) 8.dp else 0.dp)) { val muda = if (x.peso == maior) Letra.forte else Letra.texto
-                if (cel) S(x.nome, linhas = 1); Row(Modifier.fillMaxWidth().heightIn(min = if (cel) 28.dp else 46.dp), verticalAlignment = Alignment.CenterVertically) { if (!cel) T(x.nome, Modifier.weight(1.3f), linhas = 2); T(x.a, Modifier.weight(1f), linhas = 1, alinhar = if (cel) TextAlign.Start else TextAlign.End); T(x.b, Modifier.weight(1f), linhas = 1, alinhar = TextAlign.End); T(x.dif, Modifier.weight(1f), muda, linhas = 1, alinhar = TextAlign.End) } } } }
-        else if (alto) Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(22.dp)) { for (p in ps) key(p.id) { Column(Modifier.weight(1f).fillMaxHeight()) { S(p.nome, Modifier.padding(bottom = 8.dp), cor = Cor.tx, linhas = 1, estilo = Letra.sForte); Box(Modifier.weight(1f)) { Conteudo(est, p, Tam.M, true) } } } }
-        else Column(verticalArrangement = Arrangement.spacedBy(18.dp)) { for (p in ps) key(p.id) { Column { S(p.nome, Modifier.padding(bottom = 6.dp), cor = Cor.tx, linhas = 1, estilo = Letra.sForte); Conteudo(est, p, Tam.M, false) } } }
-        Pilula("Separar", Modifier.padding(top = 12.dp)) { est.separa(l.id) }
+                if (cel) S(x.nome, linhas = 1); Row(Modifier.fillMaxWidth().heightIn(min = if (cel) 28.dp else 46.dp), verticalAlignment = Alignment.CenterVertically) { if (!cel) T(x.nome, Modifier.weight(1.3f), linhas = 2); T(x.a, Modifier.weight(1f), linhas = 1, alinhar = if (cel) TextAlign.Start else TextAlign.End); T(x.b, Modifier.weight(1f), linhas = 1, alinhar = TextAlign.End); T(x.dif, Modifier.weight(1f), muda, linhas = 1, alinhar = TextAlign.End) } }
+                if (est.pc) totaisJuntos(TabelaViva(ps[0]), TabelaViva(ps[1]))?.let { (a, b, _) -> Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).drawBehind { drawLine(ln, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically) { T("Total", Modifier.weight(1.3f), Letra.forte); T(a, Modifier.weight(1f), Letra.forte, linhas = 1, alinhar = TextAlign.End); T(b, Modifier.weight(1f), Letra.forte, linhas = 1, alinhar = TextAlign.End); Spacer(Modifier.weight(1f)) } } } }
+        else if (alto) Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(22.dp)) { for (p in ps) key(p.id) { Column(Modifier.weight(1f).fillMaxHeight()) { S(est.nome(p.id), Modifier.padding(bottom = 8.dp), cor = Cor.tx, linhas = 1, estilo = Letra.sForte); Box(Modifier.weight(1f)) { Conteudo(est, p, Tam.M, true) } } } }
+        else Column(verticalArrangement = Arrangement.spacedBy(18.dp)) { for (p in ps) key(p.id) { Column { S(est.nome(p.id), Modifier.padding(bottom = 6.dp), cor = Cor.tx, linhas = 1, estilo = Letra.sForte); Conteudo(est, p, Tam.M, false) } } }
+        Pilula("Separar", Modifier.padding(top = 12.dp), aoTocar = aoSeparar)
     }
 }

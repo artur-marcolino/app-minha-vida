@@ -58,7 +58,7 @@ class Recebe(val texto: String, val apoio: String, val icone: Ph, val fn: (List<
     var solto by mutableStateOf(false); internal set
     internal val abre = Animatable(0f)
 }
-class ItemDeMenu(val icone: Ph?, val texto: String, val tecla: String = "", val perigo: Boolean = false, val marcado: Boolean = false, val separa: Boolean = false, val acao: () -> Unit)
+class ItemDeMenu(val icone: Ph?, val texto: String, val tecla: String = "", val perigo: Boolean = false, val marcado: Boolean = false, val separa: Boolean = false, /** no lugar do ícone */ val sinal: (@Composable () -> Unit)? = null, val acao: () -> Unit)
 internal class MenuAberto(val itens: List<ItemDeMenu>, val em: Rect)
 internal class AvisoDaMesa(val a: AvisoVivo, val casca: Casca) { var saindo by mutableStateOf(false) }
 internal class DicaViva(val texto: String, val tecla: String, val em: Rect, val doMenu: Boolean)
