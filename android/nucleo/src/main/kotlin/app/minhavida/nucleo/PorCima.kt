@@ -61,11 +61,11 @@ fun ehEco(ouvido: String, dela: String): Boolean {
 /** ESPERA: ainda não sei (a voz dela fica baixa). NADA: tosse, eco, "aham"; ela segue. PARE: quer silêncio. FALA: tem algo a dizer. */
 enum class Juizo { ESPERA, NADA, PARE, FALA }
 /**
- * Ele fez som com ela falando ou pensando. texto = o que se entendeu até agora, e emDia = todo o som já foi lido; ordem = o ouvido das ordens curtas reconheceu uma; mudo = há quantos ms parou; dela = o que ela disse por último.
+ * Ele fez som com ela falando ou pensando. texto = o que se entendeu até agora, e emDia = todo o som já foi lido; ouvidoDasOrdens = o ouvido das ordens curtas reconheceu uma; mudo = há quantos ms parou; dela = o que ela disse por último.
  * pensando = ela ainda não abriu a boca: quem continua a frase pode dizer uma palavra só ("açúcar"), e não há voz dela para confundir.
  */
-fun julgar(texto: String, ordem: Boolean, emDia: Boolean, mudo: Long, dela: String, pensando: Boolean, soPortugues: Boolean): Juizo {
-    val p = palavrasDaFala(texto); val calado = mudo >= 160
+fun julgar(texto: String, ouvidoDasOrdens: Boolean, emDia: Boolean, mudo: Long, dela: String, pensando: Boolean, soPortugues: Boolean, /** ela mal abriu a boca: ele deve estar continuando a frase */ junto: Boolean = false): Juizo {
+    val p = palavrasDaFala(texto); val calado = mudo >= 160; val ordem = ouvidoDasOrdens && (mudo >= 450 || !pensando && !junto) // o começo de uma frase comum pode soar como ordem
     if (p.size <= 3 && ordem || ehOrdemDeParar(texto) && (calado || p.size > 1)) return if (p.size <= 3 && ordem || !ehEco(texto, dela)) Juizo.PARE else Juizo.NADA
     val acabou = mudo >= 450 && emDia || mudo >= 2500
     if (p.isEmpty() || !pensando && ehEco(texto, dela) || ehAceno(p)) return if (acabou) Juizo.NADA else Juizo.ESPERA
@@ -93,6 +93,18 @@ fun pacienciaFluida(texto: String): Long {
     val miolo = t.lowercase(PT).replace(ABERTURA, ""); if (p.last() in AMBIGUAS || ',' !in miolo && CONDICAO.containsMatchIn(miolo)) return 1800
     return if (t.endsWith('.') || t.endsWith('!')) 750 else 1200
 }
+/**
+ * A paciência conta também a fala até aqui. Quem já falou muito, ou já continuou depois de uma pausa (retomadas = pedaços desta fala que tinham ido e foram largados), está pensando em voz alta: nas duas falas
+ * compridas dele de 01/01/2027, as pausas em que a fala foi cortada tinham uns 2 s, de 0,7 a 3,2. A fala curta não muda. Passar de 3,5 s esbarra nos prazos do servidor (src/rascunho.js).
+ */
+fun pacienciaDaFala(texto: String, retomadas: Int): Long {
+    val n = palavrasDaFala(texto).size; val fechou = comPontoFinal(texto)
+    return maxOf(pacienciaFluida(texto), if (n >= 40) (if (fechou) 2600 else 3000) else if (n >= 15) 2400 else 0, if (retomadas >= 2) (if (fechou) 2600 else 3500) else if (retomadas == 1) 2400 else 0)
+}
+/** O reconhecedor do notebook põe o ponto pelo tom: nas pausas dele no meio das falas compridas, só 4 de 26 tinham ponto. */
+private fun comPontoFinal(t: String) = t.trim().let { (it.endsWith('.') || it.endsWith('?') || it.endsWith('!')) && !it.endsWith("...") }
+/** Quanto silêncio pede o próximo envio desta fala, tendo ido [enviados]. null = só quando ela acabar. Cada envio jogado fora relê a conversa inteira e fica na memória do Hermes. */
+fun esperaDoRascunho(texto: String, enviados: Int): Long? = if (enviados < 3) 180 else if (enviados < 5 && comPontoFinal(texto)) 1200 else null
 /** Vale mandar o rascunho com o texto assim? Só se parece inteiro. */
 fun pareceInteira(texto: String) = pacienciaFluida(texto) <= 1200 && texto.any { it.isLetterOrDigit() }
 /**

@@ -80,7 +80,7 @@ object ServidorDeConversas {
             p.startsWith("/api/hermes/arquivos/") -> objeto("ok" to true)
             c == null -> null
             resto == "mensagens" -> objeto("conversa" to objeto("id" to c.id, "titulo" to c.titulo, "com" to "rami", "modo" to c.modo, "novidade" to c.mensagens.size), "mensagens" to c.mensagens.toList(), "arquivos" to c.arquivos.toList(), "trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha)).also { Thread.sleep(leituraLenta) }
-            resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
+            resto == "execucoes" -> objeto(mapOf("execucoes" to listOfNotNull(c.run?.takeIf { c.aberto == null /* rascunho não aparece */ }?.let { objeto("run_id" to it, "conversa" to c.id, "criado" to System.currentTimeMillis(), "texto" to c.recebidas.lastOrNull().orEmpty(), "status" to "running", "modo" to "smart", "interno" to c.interno, "noticia" to c.interno) }), "novidade" to c.mensagens.size) + vivos(c.id))
             resto == "trabalhos" -> objeto("trabalhos" to agentes.filter { it.pai == c.id }.map(::ficha))
             // já responde: entra na fila, como no servidor de verdade
             resto == "enviar" && c.run != null && filaDeVerdade -> umaVez(corpo) { corpos += corpo!!; c.recebidas += corpo.txt("texto"); objeto("run_id" to "fila_${c.id}_${c.recebidas.size}", "status" to "queued", "com" to "rami", "conversa" to c.id) }
@@ -116,7 +116,7 @@ object ServidorDeConversas {
                 val id = p.split('/')[4]; val c = convs.values.firstOrNull { it.run == id || it.runAberto == id }; var s = 200
                 when (p.substringAfterLast('/')) {
                     "firmar" -> { val a = c?.aberto; val nome = runCatching { lerJson(b.decodeToString()).obj()?.txt("id") }.getOrNull().orEmpty(); if (nome.isNotEmpty() && nomes.containsKey(nome)) Unit /* a mesma confirmação de novo */ else if (a == null || c.esqueceu) { s = 410; c?.run = null; c?.aberto = null } else { c.aberto = null; nome.takeIf { it.isNotEmpty() }?.let { nomes[it] = objeto("run_id" to id, "status" to "started", "com" to "rami", "conversa" to c.id) }; corpos += a; c.recebidas += a.txt("texto"); fala(c, "dono", a.txt("texto")) } }
-                    "largar" -> if (c != null) { Thread.sleep(c.lentoParaLargar); if (c.aberto != null) { c.largados += c.aberto!!.txt("texto"); c.aberto = null; c.run = null } else if (c.agiu) s = 409 else { c.largados += c.recebidas.removeAt(c.recebidas.lastIndex); c.mensagens.removeAt(c.mensagens.lastIndex); c.run = null } }
+                    "largar" -> if (c != null) { Thread.sleep(c.lentoParaLargar); if (c.aberto != null) { c.largados += c.aberto!!.txt("texto"); c.aberto = null; c.run = null } else if (c.agiu) s = 409 else { c.largados += c.recebidas.removeAt(c.recebidas.lastIndex); while (c.mensagens.isNotEmpty()) { if (c.mensagens.removeAt(c.mensagens.lastIndex).txt("papel") == "dono") break }; c.run = null } }
                     else -> if (c != null) { c.paradas++; if (c.run != null && c.id.startsWith("voz")) c.eventos.add(evento("run.cancelled")) }
                 }
                 if (p.endsWith("/firmar") && perderFirmar > 0) { perderFirmar--; return@createContext e.close() }

@@ -27,6 +27,17 @@ test('ele continuou: a resposta para, a troca some e a próxima fala conta à Ra
   await q.api('POST', `/execucoes/${x.run_id}/firmar`); q.c.h.runs.get(x.run_id).status = 'completed'; await q.abertas(); q.grava(x.run_id, 'Certo.'); assert.deepEqual(await q.tela(), ['Me lembra de comprar café e pão.', 'Certo.']);
   const y = await q.fala('E leite.', {}); assert.doesNotMatch(q.c.h.runs.get(y.run_id).corpo.input, /Ignore-a/, 'dito uma vez');
 });
+test('começo de fala comprida que o Hermes não chegou a gravar: some só ele, e a fala inteira, que começa igual, fica na tela', async t => {
+  const q = await casa(t), comeco = 'Eu testei o jogo do dragão ontem de noite e achei a primeira fase muito mais bonita do que a de antes, só que a segunda ainda está fácil';
+  const a = await q.fala(comeco); await q.api('POST', `/execucoes/${a.run_id}/largar`); // cancelado antes de virar linha no histórico
+  const b = await q.fala(comeco + ' demais, e o chefe cai rápido'), inteira = comeco + ' demais, e o chefe cai rápido'; await q.api('POST', `/execucoes/${b.run_id}/firmar`); q.grava(b.run_id, 'Entendi.'); q.c.h.runs.get(b.run_id).status = 'completed'; await q.abertas();
+  assert.deepEqual(await q.tela(), [inteira, 'Entendi.']);
+});
+test('a resposta curta já estava inteira quando ele continuou: ainda se desfaz, se ela não usou nada', async t => {
+  const q = await casa(t), a = await q.fala('Pensei numa coisa'); await q.api('POST', `/execucoes/${a.run_id}/firmar`); q.grava(a.run_id, 'Conta!'); q.c.h.runs.get(a.run_id).status = 'completed'; await q.abertas(); assert.deepEqual(await q.tela(), ['Pensei numa coisa', 'Conta!']);
+  assert.deepEqual(await q.api('POST', `/execucoes/${a.run_id}/largar`), { s: 200, largado: true }); assert.deepEqual(await q.tela(), []); const b = await q.fala('Pensei numa coisa para a viagem'); assert.match(q.c.h.runs.get(b.run_id).corpo.input, /era o começo desta fala/);
+  const d = await q.fala('Cria uma tarefa', {}); q.c.h.runs.get(d.run_id).eventos = [{ event: 'tool.started', tool: 'terminal' }]; q.c.h.runs.get(d.run_id).status = 'completed'; await q.abertas(); assert.equal((await q.api('POST', `/execucoes/${d.run_id}/largar`)).error.code, 'ja_agiu');
+});
 test('ação antes da confirmação espera por ela: solta quando ele terminou, e pede o OK se não terminou', async t => {
   const q = await casa(t); await q.api('PUT', `/conversas/${q.conv}/modo`, { modo: 'yolo', confirmarYolo: true }); assert.equal(await q.modo(), 'yolo');
   const r = await q.fala('Cria uma tarefa.'); let veio = null; const p = q.modo().then(m => { veio = m; }); await dorme(300); assert.equal(veio, null, 'a ação está segura');

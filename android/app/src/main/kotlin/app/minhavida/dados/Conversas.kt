@@ -684,8 +684,8 @@ class Conversas private constructor(internal val app: App) {
     }
     /** Ele continuou uma frase que já tinha ido. true = ela não tinha feito nada, e a troca sumiu; false = ela já agiu, e a resposta segue. */
     internal fun desfazer(c: ConversaAberta, run: Execucao, depois: (Boolean) -> Unit) = escopo.launch {
-        val ok = try { http.api("POST", "/api/hermes/execucoes/${run.id}/largar", objeto()); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
-        if (ok) { if (c.execucao === run) fechar(c) else fecharRun(run); c.viva = null; c.otimista = null; c.turnos = c.turnos.filter { it.id != "u-${run.desde}" }; marcar(c) }
+        val acabada = c.execucao !== run; val ok = try { http.api("POST", "/api/hermes/execucoes/${run.id}/largar", objeto()); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+        if (ok) { if (c.execucao === run) fechar(c) else fecharRun(run); c.viva = null; c.otimista = null; c.turnos = c.turnos.filter { it.id != "u-${run.desde}" }; c.fins++ /* leitura pedida antes ainda traz a troca */; marcar(c); if (acabada) carregar(c, true) }
         depois(ok)
     }
     /** A resposta que já parou de chegar vira parte da conversa. */
