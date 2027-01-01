@@ -23,6 +23,8 @@ class ConversaPorVozTest {
     private fun abrir() { naTela { cs.conversarPorVoz(c) }; ate("ouvir") { v.fase == ConversaPorVoz.Fase.OUVINDO && ap.mic != null } }
     /** Ele diz isto (o reconhecedor entende t) e depois fica calado por esse tanto. */
     private fun dizer(t: String, calado: Int = 3400) { ate("microfone aberto") { ap.mic != null }; ap.entende = t; notebook.entende = t; ap.mic!!.tocar(1200, true); Thread.sleep(60); ap.mic?.tocar(calado, false) }
+    /** O servidor recebeu, e o app já sabe. O som daqui vem todo de uma vez: tocado com a confirmação a caminho, acabaria antes dela, e o microfone de verdade não para. */
+    private fun confirmada(q: Int) { recebeu(q); ate("a confirmação") { !c.enviando } }
     private fun recebeu(q: Int) = ate("o servidor receber $q mensagens") { conv.recebidas.size == q && conv.run != null }
     private fun responde(vararg partes: String) { for (p in partes) { ServidorDeConversas.diz(c.id, p); Thread.sleep(90) }; ServidorDeConversas.termina(c.id, partes.joinToString("")) }
 
@@ -89,17 +91,17 @@ class ConversaPorVozTest {
         som(1200, true); som(900, false); ate("rascunho") { conv.rascunhos.size == 1 }; notebook.demora = 900; som(800, true); som(2000, false); assertEquals(0, conv.recebidas.size, "dois segundos ainda é pausa de quem já continuou: ${conv.recebidas}"); notebook.entende = "Quero comprar café e açúcar"; notebook.demora = 0; som(3000, false); ate("ir") { conv.recebidas.size == 1 }
     }
     @Test fun `quem ja continuou a frase uma vez ganha mais tempo na pausa seguinte`() {
-        abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar"; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto && conv.recebidas.isEmpty() }
+        abrir(); dizer("Quero comprar café"); confirmada(1); ap.entende = "e também açúcar"; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto && conv.recebidas.isEmpty() }
         ap.mic!!.tocar(2000, false); Thread.sleep(300); assertEquals(ConversaPorVoz.Fase.OUVINDO, v.fase, "dois segundos ainda é pausa dele"); assertEquals(0, conv.recebidas.size); ap.mic!!.tocar(1000, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar") }
     }
 
     /* ---------- ele continua, ou fala por cima ---------- */
     @Test fun `foi enviado e ele continuou a frase, a metade some e vai tudo junto`() {
-        abrir(); dizer("Quero comprar café"); recebeu(1); ServidorDeConversas.diz(c.id, "Anotei o ca"); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto }
+        abrir(); dizer("Quero comprar café"); confirmada(1); ServidorDeConversas.diz(c.id, "Anotei o ca"); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto }
         ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") }; assertEquals(0, conv.orientacoes.size); assertEquals(emptyList(), ap.falou.toList(), "não fala por cima dele"); ate("a metade some da tela") { c.turnos.filter { it.dono }.map { it.texto } == listOf("Quero comprar café e também açúcar.") }
         responde("Pronto: café e açúcar."); ate("fala só a resposta certa") { ap.falou == listOf("Pronto: café e açúcar.") }
     }
-    @Test fun `o desfazer demora mais que a frase dele, e ela vai assim mesmo`() { abrir(); dizer("Quero comprar café"); recebeu(1); conv.lentoParaLargar = 2500; ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") } }
+    @Test fun `o desfazer demora mais que a frase dele, e ela vai assim mesmo`() { abrir(); dizer("Quero comprar café"); confirmada(1); conv.lentoParaLargar = 2500; ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") } }
     @Test fun `ela ja tinha agido, a continuacao vai para a mesma resposta`() {
         abrir(); conv.lentoParaFirmar = 500 /* máquina lenta: ele continua com a confirmação ainda a caminho */; dizer("Quero comprar café"); recebeu(1); conv.agiu = true; ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); repeat(34) { ap.mic!!.tocar(100, false); Thread.sleep(40) } /* o microfone não para: som tocado de uma vez acabaria antes da confirmação */; ate("orientar") { conv.orientacoes.size == 1 }; Thread.sleep(300); assertEquals("E também açúcar.", conv.orientacoes[0].replaceFirstChar { it.uppercase() }); assertEquals(1, conv.recebidas.size)
         responde("Pronto: café e açúcar."); ate("fala") { ap.falou == listOf("Pronto: café e açúcar.") }
@@ -219,9 +221,13 @@ class ConversaPorVozTest {
         assertEquals(listOf("Me conta o que falta na reforma."), conv.recebidas.toList()); assertEquals(0, conv.largados.size + conv.paradas + conv.orientacoes.size, "o trabalho não foi tocado"); assertEquals(listOf(falaDoTeste), conv.acenos.toList()); assertTrue(c.turnos.any { it.quem == "sonnet" })
         responde("São três pendências."); ate("a resposta ao pedido") { ap.falou.last() == "São três pendências." }
     }
-    @Test fun `continuar a frase com a boca ligada ainda junta tudo`() { boca(); abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") }; assertEquals(0, conv.acenos.size) }
-    @Test fun `parecia aceno ate a ultima palavra, e era continuacao`() { boca(); abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "ah entendi e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.size == 1 && conv.recebidas[0].startsWith("Quero comprar café") && conv.recebidas[0].endsWith("açúcar.") } }
-    @Test fun `parecia aceno, e o servidor diz que nao e`() { boca(); abrir(); dizer("Procura um voo."); recebeu(1); ap.entende = "para amanhã"; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("juntar") { conv.recebidas.toList() == listOf("Procura um voo. Para amanhã") || conv.recebidas.toList() == listOf("Procura um voo. para amanhã") }; assertEquals(1, conv.perguntas.size) }
+    @Test fun `continuar a frase com a boca ligada ainda junta tudo`() { boca(); abrir(); dizer("Quero comprar café"); confirmada(1); ap.entende = "e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") }; assertEquals(0, conv.acenos.size) }
+    @Test fun `continuou com a confirmacao ainda a caminho, e nada se perde`() {
+        boca(); abrir(); conv.lentoParaFirmar = 1500; dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar."; repeat(8) { ap.mic!!.tocar(100, true); Thread.sleep(60) }; repeat(60) { ap.mic!!.tocar(100, false); Thread.sleep(50) } /* em tempo quase real, como o microfone */
+        ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar.") }
+    }
+    @Test fun `parecia aceno ate a ultima palavra, e era continuacao`() { boca(); abrir(); dizer("Quero comprar café"); confirmada(1); ap.entende = "ah entendi e também açúcar."; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("a frase inteira") { conv.recebidas.size == 1 && conv.recebidas[0].startsWith("Quero comprar café") && conv.recebidas[0].endsWith("açúcar.") } }
+    @Test fun `parecia aceno, e o servidor diz que nao e`() { boca(); abrir(); dizer("Procura um voo."); confirmada(1); ap.entende = "para amanhã"; ap.mic!!.tocar(1200, true); ap.mic!!.tocar(3400, false); ate("juntar") { conv.recebidas.toList() == listOf("Procura um voo. Para amanhã") || conv.recebidas.toList() == listOf("Procura um voo. para amanhã") }; assertEquals(1, conv.perguntas.size) }
     @Test fun `defeito 2, com a adiantada a fala comprida tem teto de tres envios`() {
         naTela { cs.mudarAdiantada(true) }; abrir(); for ((t, p) in monologo) pedaco(t, p); ap.mic!!.tocar(5000, false); ate("a fala inteira") { conv.recebidas.size == 1 && "explosão" in conv.recebidas[0] }; Thread.sleep(300)
         assertEquals(monologo.flatMap { palavrasDaFala(it.first) }, palavrasDaFala(conv.recebidas.single())); assertTrue(conv.largados.size in 1..3, "foram ${conv.largados.size}: ${conv.largados}"); assertEquals(0, conv.orientacoes.size); assertEquals(emptyList(), ap.falou.toList())
