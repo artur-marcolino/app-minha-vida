@@ -127,7 +127,7 @@ private class FormaDaTela { var direita = 0f; var baixo = 0f; var raio = 0f
 private class Rolagem(val c: Casca, val d: Float, val fixas: Boolean) : NestedScrollConnection {
     private var ac = 0f
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (fixas || c.folhaAtual != null) return Offset.Zero
+        if (fixas || c.topo.firme || c.folhaAtual != null) return Offset.Zero
         val y = -consumed.y; if (y != 0f) { ac = if (sign(y) == sign(ac)) ac + y else y; if (ac > 8 * d && c.barraAlto && c.tecladoFechado) c.barras(false) else if (ac < -8 * d && !c.barraAlto) c.barras(true) }
         if (available.y < -.5f && !c.barraCaixa) c.barraCaixa = true // chegou ao fim
         if (available.y > .5f && !c.barraAlto) c.barras(true)
@@ -147,12 +147,15 @@ private class Rolagem(val c: Casca, val d: Float, val fixas: Boolean) : NestedSc
     c.tecladoFechado = ime.getBottom(dens) == 0
     val fundo = Cor.bg
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = c.menuX.value * menuPx }) {
+        val presa = dona.linhaPresa; if (presa == null && c.presaPx != 0) SideEffect { c.presaPx = 0 }
         // o texto some por trás da caixa, sem linha
-        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(112.dp).graphicsLayer { alpha = vista; translationY = if (c.folhaAtual == null) -sobe() else 0f }.drawBehind { drawRect(Brush.verticalGradient(0f to fundo.copy(alpha = 0f), .58f to fundo, 1f to fundo)); drawRect(fundo, Offset(0f, size.height), Size(size.width, size.height)) })
+        if (presa != null) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(pe + 88.dp + with(dens) { c.presaPx.toDp() }).graphicsLayer { translationY = (1 - vista) * 56 * density - if (c.folhaAtual == null) sobe() else 0f }.drawBehind { drawRect(Brush.verticalGradient(0f to fundo.copy(alpha = 0f), .46f to fundo, 1f to fundo)); drawRect(fundo, Offset(0f, size.height), Size(size.width, size.height)) })
+        else Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(112.dp).graphicsLayer { alpha = vista; translationY = if (c.folhaAtual == null) -sobe() else 0f }.drawBehind { drawRect(Brush.verticalGradient(0f to fundo.copy(alpha = 0f), .58f to fundo, 1f to fundo)); drawRect(fundo, Offset(0f, size.height), Size(size.width, size.height)) })
         Bichinhos(c, pe) { if (c.folhaAtual == null) sobe() else 0f }
         var guardada by remember { mutableStateOf<Caixa?>(null) }; if (cx != null) guardada = cx
         guardada?.let { g -> Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = pe).onSizeChanged { c.caixaPx = it.height }.graphicsLayer { translationY = (1 - vista) * (size.height + pePx + 12 * density) - if (c.folhaAtual == null) sobe() else 0f }
             .then(if (vista == 0f) Modifier.clearAndSetSemantics { } else Modifier)) { CaixaDeEscrever(dona, g) } }
+        if (presa != null) Box(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = pe).onSizeChanged { c.presaPx = it.height }.graphicsLayer { translationY = -(if (cx != null) (c.caixaPx + 8 * density) * vista else 0f) - if (c.folhaAtual == null) sobe() else 0f }) { presa() }
         if (c.avisoAtras) Avisos(c)
     }
 }
@@ -184,17 +187,17 @@ private class Rolagem(val c: Casca, val d: Float, val fixas: Boolean) : NestedSc
     val vista by animateFloatAsState(if (c.barraAlto || fixas) 1f else 0f, muda(), label = "alto"); val topoPx = with(LocalDensity.current) { topo.toPx() }
     val icone = when { fecha -> Icone.x; al.esquerda != null -> al.esquerda.icone; sub -> if (e.def.alto == Alto.FECHAR) Icone.x else Icone.arrowLeft; e.def.alto == Alto.VOLTAR -> Icone.arrowLeft; e.def.alto == Alto.FECHAR -> Icone.x; else -> Icone.list }
     val nome = if (!fecha && al.esquerda != null) al.esquerda.nome else when (icone) { Icone.x -> "Fechar"; Icone.arrowLeft -> "Voltar"; else -> "Menu" }
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = topo + 6.dp).fillMaxWidth().height(48.dp).graphicsLayer { translationX = c.menuX.value * menuPx; translationY = (1 - vista) * -(size.height + topoPx + 24 * density) }.then(if (vista == 0f) Modifier.clearAndSetSemantics { } else Modifier)) {
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = topo + 6.dp).fillMaxWidth().then(if (al.meio != null && !fecha) Modifier.heightIn(min = 52.dp) else Modifier.height(48.dp)).graphicsLayer { translationX = c.menuX.value * menuPx; translationY = (1 - vista) * -(size.height + topoPx + 24 * density) }.then(if (vista == 0f) Modifier.clearAndSetSemantics { } else Modifier)) {
         Box {
             Redondo(icone, nome, 48.dp, giro = 40f) { foco.clearFocus(); when { fecha -> c.folhaAtual?.fechar() ?: c.menu(false); al.esquerda != null -> al.esquerda.acao(); sub || e.def.alto != Alto.MENU -> if (!c.voltar() && e.def.alto != Alto.MENU) c.menu(true); else -> c.menu(true) } }
             Ponto(icone === Icone.list && c.pendentes > 0 && al.ponto, Modifier.align(Alignment.TopEnd).padding(3.dp))
         }
-        Spacer(Modifier.weight(1f))
+        if (al.meio != null && !fecha) al.meio.invoke(this) else Spacer(Modifier.weight(1f))
         if (!fecha) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (b in al.direita) key(b.nome) { Redondo(b.icone, b.nome, 48.dp, Modifier.surge(180)) { b.acao() } } }
     }
 }
 
 @Composable private fun BoxScope.Avisos(c: Casca) {
     val a = c.avisoAtual ?: return; val dens = LocalDensity.current; val pe = rodape(); val ime = WindowInsets.ime; val pePx = with(dens) { pe.toPx() }; val temCaixa = c.topo.cx != null && c.folhaAtual == null
-    Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = pe).offset { val t = max(0f, ime.getBottom(this) - pePx + 8 * density).takeIf { ime.getBottom(this) > 100 } ?: 0f; IntOffset(0, -(t + if (temCaixa) c.caixaPx + 12 * density else 0f).toInt()) }) { key(a) { FaixaDeAviso(c, a) } }
+    Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = pe).offset { val t = max(0f, ime.getBottom(this) - pePx + 8 * density).takeIf { ime.getBottom(this) > 100 } ?: 0f; IntOffset(0, -(t + if (temCaixa) c.caixaPx + 12 * density + (if (c.presaPx > 0) c.presaPx + 8 * density else 0f) else 0f).toInt()) }) { key(a) { FaixaDeAviso(c, a) } }
 }

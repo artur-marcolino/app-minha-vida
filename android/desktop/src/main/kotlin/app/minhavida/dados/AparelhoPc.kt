@@ -1,5 +1,6 @@
 package app.minhavida.dados
 
+import app.minhavida.SoltaAInteira
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.minhavida.App
+import app.minhavida.BuildConfig
+import app.minhavida.pc.Sistema
 import app.minhavida.avisos.Avisos
 import app.minhavida.ui.kobo.Cor
 import com.sun.net.httpserver.HttpServer
@@ -29,6 +32,27 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 
 const val NO_COMPUTADOR = true
+/** Como o app se apresenta ao servidor, que conta os pedidos por aparelho (servidor/pedidos.mjs). */
+val QUEM_PEDE = "minha-vida/${BuildConfig.VERSION_NAME} (${if (Sistema.WINDOWS) "windows" else "linux"})"
+val SERVIDOR_PERTO: Perto? get() = Casa
+
+/** Procura o servidor nesta máquina ao abrir e, enquanto não acha, a cada 30 s (no PC Windows, pelo caminho que o notebook abre: docs/nativo/LIMITE.md). Só o programa de verdade procura (Principal.kt): prova nenhuma pode achar o servidor do dono. */
+object Casa : CaminhoDeCasa("http://127.0.0.1:8795")
+/** Na porta do PC quem aceita a ligação é o ssh: com o notebook dormindo ou o servidor reiniciando ela abre e fecha, ou abre e fica muda. Por isso o caminho em uso é conferido a cada passo, e cai em duas faltas. */
+open class CaminhoDeCasa(private val alvo: String, private val passo: Long = 3_000, private val volta: Long = 30_000) : Perto {
+    @Volatile override var endereco: String? = null; internal set
+    @Volatile override var aoCair: () -> Unit = {}
+    override fun caiu() { endereco = null; aoCair() }
+    override fun atende() = atende(alvo)
+    private val VERSAO = Regex("^\\{\"ok\":true,\"versao\":\"[0-9a-f]{7,40}\"\\}$")
+    /** Só vale se quem atende é o nosso servidor. */
+    internal fun atende(e: String): Boolean = runCatching {
+        val c = java.net.URI("$e/saude").toURL().openConnection(java.net.Proxy.NO_PROXY) as java.net.HttpURLConnection; c.connectTimeout = 500; c.readTimeout = 2000; c.instanceFollowRedirects = false; c.setRequestProperty("Connection", "close") // ligação nova a cada olhada: é ela que diz se a porta ainda serve
+        try { c.responseCode == 200 && VERSAO.matches(c.inputStream.use { it.readNBytes(200) }.decodeToString()) } finally { c.disconnect() }
+    }.getOrDefault(false)
+    internal fun olhar() { if (endereco == null) { if (atende()) endereco = alvo } else if (!atende() && !atende() && endereco != null) caiu() }
+    fun vigiar() = Thread { try { while (true) { olhar(); Thread.sleep(if (endereco == null) volta else passo) } } catch (_: InterruptedException) { } }.apply { isDaemon = true; name = "casa"; start() }
+}
 
 /** O Java não avisa quando a rede volta: olha a cada 10 s se apareceu uma interface ligada. */
 fun aoVoltarARede(ctx: Context, f: () -> Unit) {
@@ -36,7 +60,7 @@ fun aoVoltarARede(ctx: Context, f: () -> Unit) {
     CoroutineScope(Dispatchers.IO).launch { var antes = ligada(); while (true) { delay(10_000); val a = ligada(); if (a && !antes) withContext(Dispatchers.Main) { f() }; antes = a } }
 }
 /** No computador, fechar a janela já espera o envio (Principal.kt); minimizada, o programa segue ligado e envia sozinho. */
-fun enviarDepois(app: App) {}
+fun enviarDepois(app: App, garantia: Boolean = false) {}
 /** Login do Google no navegador; a volta chega por um endereço que só existe nesta máquina, por 5 minutos (RFC 8252). */
 private var espera: HttpServer? = null
 fun abrirLogin(c: Context, mv: Mv): Boolean {
@@ -82,5 +106,5 @@ var caixasAbertas = 0; private set
 
 /** No computador a conversa segue ao vivo mesmo com a janela minimizada. */
 fun aoEntrarESair(app: App, entrou: () -> Unit, saiu: () -> Unit) {}
-fun leitorDeImagens(app: App, cliente: () -> OkHttpClient): ImageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OkHttpNetworkFetcherFactory(callFactory = cliente)) }
+fun leitorDeImagens(app: App, cliente: () -> OkHttpClient): ImageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OkHttpNetworkFetcherFactory(callFactory = cliente)); add(SoltaAInteira) }
     .diskCache { DiskCache.Builder().directory(app.cacheDir.resolve("imagens").toOkioPath()).maxSizeBytes(200L shl 20).build() }.build()

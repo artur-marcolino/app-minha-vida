@@ -19,6 +19,9 @@ test('pausa ligada pelo terminal com outro motor não aparece como a nossa, e n�
   assert.equal(x.ler(c({ [P]: 3720 })), 'outro'); assert.equal(x.ler(c({ [P]: 0, [M]: 'fala-guardada' })), 'outro', 'o motor sozinho ainda age quando a conversa enche: não é "nunca"'); assert.equal(emPalavras(x, 'outro', { modelos: [] }), 'outro');
   for (const v of ['outro', '', 3720, true]) assert.throws(() => conferir(x, v, { modelos: [] })); assert.equal(conferir(x, 'fala', { modelos: [] }), 'fala');
 });
+test('a visão leve da conversa por voz (servidor/fala-guardada/leve.py)', () => {
+  const s = execFileSync('python3', ['-I', new URL('./voz_leve_test.py', import.meta.url).pathname], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); assert.match(s, /certas, 0 falhas/); assert.ok(+s.match(/(\d+) certas/)[1] >= 35, s);
+});
 test('o motor da compressão (servidor/fala-guardada)', () => {
   const s = execFileSync('python3', ['-I', new URL('./fala_guardada_test.py', import.meta.url).pathname], { encoding: 'utf8' }); assert.match(s, /certos \d+, falhas 0/); assert.ok(+s.match(/certos (\d+)/)[1] >= 35, s);
 });

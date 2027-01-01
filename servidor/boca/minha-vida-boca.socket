@@ -1,0 +1,9 @@
+[Unit]
+Description=Porta da boca rápida do Minha Vida: liga no primeiro pedido. Só o próprio usuário abre
+
+[Socket]
+ListenStream=%t/minha-vida-boca.sock
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

@@ -19,6 +19,7 @@ export const guardarKv = (env, k, v) => env.DB.prepare('INSERT INTO kv (k, v, at
 export const limiteAgentes = async env => (await lerApp(env))('app.max_agentes');
 export const reservaLigada = async env => (await lerApp(env))('app.reserva') === 'gpt';
 export const limpezaLigada = async env => (await lerApp(env))('app.limpeza') === '7';
+export const vozLeve = async env => (await lerApp(env))('app.voz_leve') === true;
 export const modoDeNascenca = async env => (await lerApp(env))('conversa.modo');
 /** O que o plugin de permissão faz valer dentro do Hermes: as regras prontas ligadas, os comandos que ele escreveu e como fica o ajuste. */
 export async function regrasDoPlugin(env) {

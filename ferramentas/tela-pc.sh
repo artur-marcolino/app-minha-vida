@@ -14,6 +14,8 @@ if [ -n "${MV_SERVIDOR:-}" ]; then P=$MV_SERVIDOR; sv=; else (cd "$AQUI" && TZ=A
 export DISPLAY=:$N MV_TESTE=http://127.0.0.1:$P MV_PASTA="$T/casa" DBUS_SESSION_BUS_ADDRESS=unix:path=/nada
 export SKIKO_RENDER_API=SOFTWARE # sem placa de vídeo, o desenho por OpenGL da Mesa às vezes prende o programa ao fechar
 unset WAYLAND_DISPLAY; mkdir -p "$MV_PASTA"
+# o "abrir no navegador" do programa: aqui, um curl que só fala com este computador. Sem isto, entrar na conta de teste abria o Chrome do dono, com o perfil dele, e deixava uma aba lá a cada prova (visto em 31/12/2026)
+mkdir -p "$T/bin"; printf '#!/bin/sh\ncase "$1" in http://127.0.0.1:*|http://localhost:*) exec curl -s -L -m 20 -c "%s" -b "%s" -o /dev/null "$1" ;; esac\necho "$1" >>"%s"\n' "$T/biscoitos" "$T/biscoitos" "$T/fora.txt" >"$T/bin/xdg-open"; chmod +x "$T/bin/xdg-open"; export PATH="$T/bin:$PATH" BROWSER="$T/bin/xdg-open"
 trap 'kill ${app:-} $sv $xv 2>/dev/null; wait 2>/dev/null' EXIT
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:$P/saude && break; sleep .25; done
 curl -fs -o /dev/null http://127.0.0.1:$P/saude || { echo "o servidor de teste não subiu: nada foi testado (pasta nova? npm ci)"; exit 3; }

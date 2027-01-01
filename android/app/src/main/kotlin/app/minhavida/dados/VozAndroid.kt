@@ -19,7 +19,7 @@ import java.util.concurrent.LinkedBlockingQueue
 /* O que a conversa por voz usa do Android. No computador ela ainda não existe (par: VozPc.kt). */
 
 /** A versão de teste troca por um que ouve um arquivo (src/debug, Digitar.kt). */
-var microfoneDaVoz: (App) -> Escuta = { Microfone(it, false) }
+var microfoneDaVoz: (App, Boolean) -> Escuta = { a, semEco -> Microfone(a, false, semEco) }
 private val VOZ = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
 
 class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
@@ -42,8 +42,9 @@ class AparelhoDeVozDoSistema(private val app: App) : AparelhoDeVoz {
         return null
     }
     override fun sair() { foco?.let { som.abandonAudioFocusRequest(it) }; foco = null; if (Build.VERSION.SDK_INT >= 31) (modo as? AudioManager.OnModeChangedListener)?.let { som.removeOnModeChangedListener(it) }; modo = null; fone?.let { runCatching { app.unregisterReceiver(it) } }; fone = null }
-    override fun microfone(): Escuta = microfoneDaVoz(app)
+    override fun microfone(semEco: Boolean): Escuta = microfoneDaVoz(app, semEco)
     override fun boca(comecou: (Int) -> Unit, acabou: (Int) -> Unit): Boca = VozDoAparelho(app, tela, comecou, acabou)
+    override fun saida(): SaidaDeSom = CaixaDeSom()
 
     /** Dois bipes de onda quadrada, baixinhos: subindo, é a vez dele; um só, foi enviado. */
     override fun sinal(s: Sinal) { runCatching { bipes.getOrPut(s) { bipe(if (s == Sinal.SUA_VEZ) listOf(988, 1319) else listOf(784)) }.run { stop(); reloadStaticData(); play() } } }
@@ -124,8 +125,11 @@ private class OuvidoDoAparelho(private val app: App, private val lingua: String,
     private var firme = ""; private var parcial = ""; private var sessao: Sessao? = null; private val espera = ArrayList<ByteArray>(); private var pronto: (() -> Unit)? = null; private var solto = false; private var denovo = 0; private var pausa = false
     override val dito get() = firme + emendar(firme, parcial)
     override val semRede get() = false
+    // o reconhecedor do Android não diz até onde já leu: parou de mudar desde a pausa, está em dia
+    private var mexeu = 0L; private var parou = 0L
+    override val emDia get() = parou > 0 && SystemClock.elapsedRealtime() - maxOf(mexeu, parou) >= 250
     override fun ouvir(som: ByteArray) { val s = sessao; if (pausa || s?.fechada == true) espera += som else (s ?: Sessao().also { sessao = it }).por(som) }
-    override fun respirou() {}
+    override fun respirou() { parou = SystemClock.elapsedRealtime() }
     override fun terminar(pronto: () -> Unit) { this.pronto = pronto; val s = sessao; if (pausa) return; if (s == null) acabou() else s.fechar() }
     override fun voltar() { pronto = null }
     override fun soltar() { solto = true; pronto = null; espera.clear(); sessao?.largar(); sessao = null }
@@ -156,7 +160,7 @@ private class OuvidoDoAparelho(private val app: App, private val lingua: String,
         private fun texto(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
         private fun firmou(t: String) { if (!viva || sessao !== this) return; val x = t.ifEmpty { parcial }; if (x.isNotEmpty()) firme += emendar(firme, x); parcial = ""; mudou() }
         override fun onPartialResults(b: Bundle?) { if (!viva || sessao !== this) return; val t = (texto(b) + " " + b?.getStringArrayList("android.speech.extra.UNSTABLE_TEXT")?.firstOrNull().orEmpty()).trim() // o reconhecedor do Google põe aqui o pedaço ainda incerto
-             if (t.isNotEmpty() && t != parcial) { parcial = t; mudou() } }
+             if (t.isNotEmpty() && t != parcial) { parcial = t; mexeu = SystemClock.elapsedRealtime(); mudou() } }
         override fun onSegmentResults(b: Bundle) = firmou(texto(b))
         override fun onEndOfSegmentedSession() = fim()
         override fun onResults(b: Bundle?) { firmou(texto(b)); fim() } // quem não conhece sessão em partes entrega tudo de uma vez
@@ -169,6 +173,24 @@ private class OuvidoDoAparelho(private val app: App, private val lingua: String,
             }
         }
     }
+}
+
+/** A caixa de som para o som que o notebook gera. */
+private class CaixaDeSom : SaidaDeSom {
+    @Volatile private var t: AudioTrack? = null; private var folga = 0; private var postos = 0
+    override fun abrir(hz: Int) {
+        calar(); val f = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(hz).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+        folga = maxOf(AudioTrack.getMinBufferSize(hz, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), hz * 2 / 4); postos = 0
+        t = AudioTrack.Builder().setAudioAttributes(VOZ).setAudioFormat(f).setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(folga).build().also { check(it.state == AudioTrack.STATE_INITIALIZED) { "o Android não abriu o som" }; it.play() }
+    }
+    override fun tocar(b: ByteArray, de: Int, n: Int) { var i = 0; while (i < n) { val x = t ?: return; val q = x.write(b, de + i, n - i); if (q < 0) { if (t == null) return; error("o Android parou o som ($q)") }; if (q == 0 && x.playState != AudioTrack.PLAYSTATE_PLAYING) return; i += q; postos += q / 2 } }
+    override fun volume(v: Float) { runCatching { t?.setVolume(v) } }
+    /** O AudioTrack só começa com a fila cheia: o silêncio empurra uma frase curta. Acabou quando a última amostra dela já saiu. */
+    override fun esvaziar() {
+        val alvo = postos; tocar(ByteArray(folga), 0, folga); val fim = SystemClock.elapsedRealtime() + 1500
+        while (SystemClock.elapsedRealtime() < fim) { val x = t ?: return; if (runCatching { x.playbackHeadPosition }.getOrDefault(alvo) >= alvo) return; SystemClock.sleep(10) }
+    }
+    override fun calar() { val x = t ?: return; t = null; runCatching { x.pause(); x.flush() }; runCatching { x.release() } }
 }
 
 /** A voz do próprio aparelho, a mesma da leitura em voz alta. */
