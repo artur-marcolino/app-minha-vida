@@ -45,6 +45,10 @@ class PorCimaTest {
         assertTrue(pacienciaDaFala(List(4) { media }.joinToString(". "), 0) >= 3000); assertTrue(pacienciaDaFala("$media e", 0) >= 3500, "a frase no ar continua mandando")
         for (n in 0..9) assertTrue(pacienciaDaFala(List(9) { media }.joinToString(" "), n) <= 3500, "o servidor larga o rascunho em 6 s, e a ação dela espera 1,7 s")
     }
+    @Test fun naFalaCompridaOPontoFinalAdiantaOFim() {
+        val t = List(4) { "Eu testei o jogo do dragão ontem de noite e achei a primeira fase muito mais bonita" }.joinToString(" "); for (n in listOf(0, 2, 5)) { assertEquals(2600, pacienciaDaFala("$t.", n)); assertEquals(2600, pacienciaDaFala("$t?", n)) }; assertEquals(3500, pacienciaDaFala(t, 2))
+        for (n in 0..2) assertEquals(180L, esperaDoRascunho(t, n), "os três primeiros saem logo"); for (n in 3..4) { assertNull(esperaDoRascunho(t, n), "sem ponto, só no fim"); assertEquals(1200L, esperaDoRascunho("$t.", n)) }; assertNull(esperaDoRascunho("$t.", 5), "teto")
+    }
     @Test fun falaOPrimeiroPedacoQueDer() {
         fun primeiro(t: String) = FrasesDaResposta().chegou(t, cedo = true)
         assertEquals(listOf("Tudo ótimo por aqui,"), primeiro("Tudo ótimo por aqui, e v")); assertEquals(listOf("Acho que sim."), primeiro("Acho que sim."), "não espera a letra seguinte"); assertEquals(emptyList(), primeiro("Acho que sim"))

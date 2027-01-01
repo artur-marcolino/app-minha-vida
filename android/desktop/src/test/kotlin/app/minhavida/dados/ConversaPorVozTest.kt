@@ -70,6 +70,15 @@ class ConversaPorVozTest {
         assertTrue(conv.largados.size <= 3, "foram ${conv.largados.size} envios descartados: ${conv.largados.map { it.length }} letras")
         responde("Entendi tudo."); ate("responde") { ap.falou == listOf("Entendi tudo.") }; ate("a vez dele") { v.fase == ConversaPorVoz.Fase.OUVINDO }; dizer("Obrigado.", 1000); recebeu(2) // a fala seguinte, curta, volta ao passo rápido
     }
+    @Test fun `ele volta a falar junto com a primeira palavra dela, e é a mesma fala`() {
+        abrir(); dizer("Pensei numa coisa para a viagem", 300); ate("rascunho") { conv.rascunhos.size == 1 }; ap.demora = 100_000; ServidorDeConversas.diz(c.id, "Adoro quando você pensa, conta mais disso. "); Thread.sleep(500); ap.mic!!.tocar(1300, false); ate("ela abre a boca") { v.fase == ConversaPorVoz.Fase.FALANDO && ap.falou.isNotEmpty() }
+        ap.entende = "a gente podia sair na sexta"; ap.mic!!.tocar(1200, true); ate("juntar") { conv.recebidas.isEmpty() && v.fase == ConversaPorVoz.Fase.OUVINDO && c.texto.startsWith("Pensei") }; ap.demora = 60; ap.mic!!.tocar(4000, false)
+        ate("a fala inteira") { conv.recebidas.toList() == listOf("Pensei numa coisa para a viagem a gente podia sair na sexta") }; ate("o começo some da tela") { c.turnos.count { it.dono } == 1 }
+    }
+    @Test fun `a retomada conta assim que ele volta a falar, mesmo com o texto atrasado`() {
+        abrir(); naTela { v.escolher(QuemOuve.NOTEBOOK) }; notebook.entende = "Quero comprar café"; fun som(ms: Int, voz: Boolean) = repeat(ms / 100) { ap.mic!!.tocar(100, voz); Thread.sleep(50) }
+        som(1200, true); som(900, false); ate("rascunho") { conv.rascunhos.size == 1 }; notebook.demora = 900; som(800, true); som(2000, false); assertEquals(0, conv.recebidas.size, "dois segundos ainda é pausa de quem já continuou: ${conv.recebidas}"); notebook.entende = "Quero comprar café e açúcar"; notebook.demora = 0; som(3000, false); ate("ir") { conv.recebidas.size == 1 }
+    }
     @Test fun `quem ja continuou a frase uma vez ganha mais tempo na pausa seguinte`() {
         abrir(); dizer("Quero comprar café"); recebeu(1); ap.entende = "e também açúcar"; ap.mic!!.tocar(1200, true); ate("ouvir de novo") { v.fase == ConversaPorVoz.Fase.OUVINDO && "açúcar" in c.texto && conv.recebidas.isEmpty() }
         ap.mic!!.tocar(2000, false); Thread.sleep(300); assertEquals(ConversaPorVoz.Fase.OUVINDO, v.fase, "dois segundos ainda é pausa dele"); assertEquals(0, conv.recebidas.size); ap.mic!!.tocar(1000, false); ate("a frase inteira") { conv.recebidas.toList() == listOf("Quero comprar café e também açúcar") }
@@ -111,7 +120,7 @@ class ConversaPorVozTest {
     }
     @Test fun `ele continua depois do fim, com o reconhecedor devagar, e a segunda metade nao se perde`() {
         abrir(); naTela { v.escolher(QuemOuve.NOTEBOOK) }; notebook.entende = "Você acha que eu devia estudar?"; fun som(ms: Int, voz: Boolean) = repeat(ms / 100) { ap.mic!!.tocar(100, voz); Thread.sleep(100) }
-        notebook.demora = 500; som(1200, true); som(500, false); notebook.demora = 1400; som(400, false); notebook.entende = "De manhã ou de noite?"; som(1000, true); som(1500, false) // a leitura final da primeira metade só volta com ele já falando a segunda
+        notebook.demora = 500; som(1200, true); som(500, false); notebook.demora = 1400; som(400, false); notebook.entende = "De manhã ou de noite?"; som(1000, true); som(2700, false) // a leitura final da primeira metade só volta com ele já falando a segunda
         ate("a frase inteira") { conv.recebidas.lastOrNull().orEmpty().endsWith("noite?") }; Thread.sleep(500); assertEquals(1, conv.recebidas.size, "${conv.recebidas}"); assertTrue(conv.recebidas[0].startsWith("Você acha que eu devia estudar"), conv.recebidas[0])
     }
     @Test fun `por cima, no notebook, a ordem curta que o ditado nao entende tambem para`() { abrir(); naTela { v.escolher(QuemOuve.NOTEBOOK) }; dizer("O que eu tenho hoje?"); recebeu(1); elaFala(); notebook.entende = "Oh."; notebook.ordem = "para"; ap.mic!!.tocar(500, true); ap.mic!!.tocar(600, false); ate("calar") { v.fase == ConversaPorVoz.Fase.OUVINDO }; assertTrue(notebook.comCima > 0) }

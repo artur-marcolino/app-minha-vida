@@ -98,9 +98,13 @@ fun pacienciaFluida(texto: String): Long {
  * compridas dele de 01/01/2027, as pausas em que a fala foi cortada tinham uns 2 s, de 0,7 a 3,2. A fala curta não muda. Passar de 3,5 s esbarra nos prazos do servidor (src/rascunho.js).
  */
 fun pacienciaDaFala(texto: String, retomadas: Int): Long {
-    val n = palavrasDaFala(texto).size
-    return maxOf(pacienciaFluida(texto), if (n >= 40) 3000 else if (n >= 15) 2400 else 0, if (retomadas >= 2) 3500 else if (retomadas == 1) 2400 else 0)
+    val n = palavrasDaFala(texto).size; val fechou = comPontoFinal(texto)
+    return maxOf(pacienciaFluida(texto), if (n >= 40) (if (fechou) 2600 else 3000) else if (n >= 15) 2400 else 0, if (retomadas >= 2) (if (fechou) 2600 else 3500) else if (retomadas == 1) 2400 else 0)
 }
+/** O reconhecedor do notebook põe o ponto pelo tom: nas pausas dele no meio das falas compridas, só 4 de 26 tinham ponto. */
+private fun comPontoFinal(t: String) = t.trim().let { (it.endsWith('.') || it.endsWith('?') || it.endsWith('!')) && !it.endsWith("...") }
+/** Quanto silêncio pede o próximo envio desta fala, tendo ido [enviados]. null = só quando ela acabar. Cada envio jogado fora relê a conversa inteira e fica na memória do Hermes. */
+fun esperaDoRascunho(texto: String, enviados: Int): Long? = if (enviados < 3) 180 else if (enviados < 5 && comPontoFinal(texto)) 1200 else null
 /** Vale mandar o rascunho com o texto assim? Só se parece inteiro. */
 fun pareceInteira(texto: String) = pacienciaFluida(texto) <= 1200 && texto.any { it.isLetterOrDigit() }
 /**
