@@ -271,7 +271,7 @@ class ConversaPorVoz(private val cs: Conversas, conversa: ConversaAberta) {
         val x = cima ?: return; val o = x.ouvido
         if (!x.respirou && detector.mudoHa >= 160) { x.respirou = true; o.respirou() }
         val continua = (!disse || x.junto) && perguntou.isNotBlank()
-        when (julgar(o.dito, o.ordem, o.emDia, detector.mudoHa, dela(), agora == Fase.PENSANDO, usando == QuemOuve.CELULAR)) {
+        when (julgar(o.dito, o.ordem, o.emDia, detector.mudoHa, dela(), agora == Fase.PENSANDO, usando == QuemOuve.CELULAR, x.junto)) {
             Juizo.ESPERA -> Unit
             Juizo.NADA -> { aparelho.marcar("não era fala"); if (o.dito.isNotBlank() && ehEco(o.dito, dela())) eco.eraEco(x.volumes); nadaDele(); detector.recomecar() }
             // cala já, e continua ouvindo: depois de "chega" pode vir um pedido. Se não vier, a ordem não vira pergunta

@@ -61,11 +61,11 @@ fun ehEco(ouvido: String, dela: String): Boolean {
 /** ESPERA: ainda não sei (a voz dela fica baixa). NADA: tosse, eco, "aham"; ela segue. PARE: quer silêncio. FALA: tem algo a dizer. */
 enum class Juizo { ESPERA, NADA, PARE, FALA }
 /**
- * Ele fez som com ela falando ou pensando. texto = o que se entendeu até agora, e emDia = todo o som já foi lido; ordem = o ouvido das ordens curtas reconheceu uma; mudo = há quantos ms parou; dela = o que ela disse por último.
+ * Ele fez som com ela falando ou pensando. texto = o que se entendeu até agora, e emDia = todo o som já foi lido; ouvidoDasOrdens = o ouvido das ordens curtas reconheceu uma; mudo = há quantos ms parou; dela = o que ela disse por último.
  * pensando = ela ainda não abriu a boca: quem continua a frase pode dizer uma palavra só ("açúcar"), e não há voz dela para confundir.
  */
-fun julgar(texto: String, ordem: Boolean, emDia: Boolean, mudo: Long, dela: String, pensando: Boolean, soPortugues: Boolean): Juizo {
-    val p = palavrasDaFala(texto); val calado = mudo >= 160
+fun julgar(texto: String, ouvidoDasOrdens: Boolean, emDia: Boolean, mudo: Long, dela: String, pensando: Boolean, soPortugues: Boolean, /** ela mal abriu a boca: ele deve estar continuando a frase */ junto: Boolean = false): Juizo {
+    val p = palavrasDaFala(texto); val calado = mudo >= 160; val ordem = ouvidoDasOrdens && (mudo >= 450 || !pensando && !junto) // o começo de uma frase comum pode soar como ordem
     if (p.size <= 3 && ordem || ehOrdemDeParar(texto) && (calado || p.size > 1)) return if (p.size <= 3 && ordem || !ehEco(texto, dela)) Juizo.PARE else Juizo.NADA
     val acabou = mudo >= 450 && emDia || mudo >= 2500
     if (p.isEmpty() || !pensando && ehEco(texto, dela) || ehAceno(p)) return if (acabou) Juizo.NADA else Juizo.ESPERA
