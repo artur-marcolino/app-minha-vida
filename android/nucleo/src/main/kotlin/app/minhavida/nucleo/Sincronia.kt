@@ -75,11 +75,16 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
     }
     fun recusas(): Map<String, String> = synchronized(trava) { mods.mapNotNull { (k, v) -> v.recusa?.let { k to it } }.toMap() }
 
+    /** Os que estão no disco e o aparelho não abriu. Não é o mesmo que não ter nada: até abrirem, o do servidor não entra por cima. */
+    private val porLer = HashSet<String>()
     /** Lê tudo do disco. Arquivo estragado não derruba o app: o módulo volta do servidor. */
-    fun carregar() = synchronized(trava) {
-        for (m in MODULOS) runCatching { armazem.ler(m)?.let { mods[m] = Guardado.de(it) } }
-        publicar()
+    fun carregar() = synchronized(trava) { for (m in MODULOS) ler(m); publicar() }
+    private fun ler(m: String) {
+        val t = try { armazem.ler(m) } catch (e: Exception) { porLer += m; return }
+        porLer -= m; if (t != null) runCatching { mods[m] = Guardado.de(t) }
     }
+    /** Tenta outra vez os que não abriram. Devolve true quando não falta nenhum. */
+    private fun lerOQueFaltou(): Boolean = synchronized(trava) { if (porLer.isNotEmpty()) { porLer.toList().forEach(::ler); publicar() }; porLer.isEmpty() }
 
     private fun publicar() {
         _docs.value = mods.mapNotNull { (k, v) -> v.atual?.let { k to it } }.toMap()
@@ -90,6 +95,7 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
     /** Muda um documento neste aparelho. Já está no disco quando volta; o envio vem depois, com enviar(). */
     fun mudar(mod: String, f: (JsonObject) -> JsonObject): JsonObject = synchronized(trava) {
         require(mod in MODULOS) { mod }
+        if (mod in porLer) ler(mod)
         val g = mods[mod] ?: Guardado()
         val antes = g.atual ?: buildJsonObject { putJsonArray("items") {} }
         val depois = f(antes)
@@ -107,10 +113,10 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
     suspend fun sincronizar(): Boolean = umaPorVez.withLock {
         _situacao.value = Situacao.ENVIANDO
         try {
-            enviarTudo(); buscar()
+            val leuTudo = lerOQueFaltou(); enviarTudo(); buscar()
             if (synchronized(trava) { mods.values.any { it.pendente && it.recusa == null } }) enviarTudo()
-            _situacao.value = Situacao.PARADA
-            true
+            _situacao.value = if (leuTudo) Situacao.PARADA else Situacao.ERRO
+            leuTudo
         } catch (e: CancellationException) { _situacao.value = Situacao.PARADA; throw e }
         catch (e: SemRede) { _situacao.value = Situacao.SEM_REDE; false }
         catch (e: SemSessao) { _situacao.value = Situacao.SEM_SESSAO; false }
@@ -164,7 +170,7 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
         val revs = r.corpo["revs"].obj() ?: return
         synchronized(trava) {
             for ((mod, d) in docs) {
-                if (mod !in MODULOS) continue
+                if (mod !in MODULOS || mod in porLer) continue
                 val de = d.obj() ?: continue
                 val g = mods[mod] ?: Guardado()
                 if (g.recusa != null) continue // o servidor recusou o que está aqui: não troca até salvar de novo
@@ -176,5 +182,5 @@ class Sincronia(private val rede: Rede, private val armazem: Armazem, private va
     fun esquecerRecusa(mod: String) = synchronized(trava) { mods[mod]?.let { por(mod, it.copy(recusa = null)) } }
 
     /** Sair da conta: apaga tudo deste aparelho. */
-    fun limpar() = synchronized(trava) { armazem.limpar(); mods.clear(); publicar(); _situacao.value = Situacao.PARADA }
+    fun limpar() = synchronized(trava) { armazem.limpar(); mods.clear(); porLer.clear(); publicar(); _situacao.value = Situacao.PARADA }
 }

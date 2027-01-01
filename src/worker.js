@@ -16,6 +16,7 @@
 //   /hooks/pluggy/...  aviso da Pluggy de que tem dado novo (o endereço tem um segredo)
 // E sozinho, a cada 4 horas (cron), sincroniza o banco.
 import { ditadoRoute } from './ditado.js';
+import { vozRoute } from './voz.js';
 import { HttpError } from './http.js';
 import { pcfg, syncBank, rates } from './bank.js';
 import { zzzConfigured, syncZzz, importZzzGacha, syncZzzChronicleGacha, refreshZzzNote } from './zzz.js';
@@ -329,6 +330,7 @@ async function apiRoute(req, env, url, sessHash, ctx) {
   if (p === '/api/controle' || p.startsWith('/api/controle/')) return await controleRoute(req, env, url);
   if (p.startsWith('/api/local/')) return await localRoute(req, env, url, ctx);
   if (p.startsWith('/api/ditado/')) return await ditadoRoute(req, env, url);
+  if (p === '/api/voz' || p.startsWith('/api/voz/')) return await vozRoute(req, env, url);
 
   if (p === '/api/docs' && m === 'GET') {
     // x-have: {"mod": rev} do que o aparelho já tem guardado. Módulo na mesma versão não vem de novo (vai em "same").

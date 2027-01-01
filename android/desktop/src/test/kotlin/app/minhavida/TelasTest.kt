@@ -1,5 +1,6 @@
 package app.minhavida
 
+import app.minhavida.dados.Sessao
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
@@ -16,7 +17,7 @@ class TelasTest {
     @Test fun `todas as areas no computador`() {
         soComFotos()
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo")); System.setProperty("mv.teste", "http://127.0.0.1:1") // ninguém atende: como sem conexão
-        val app = App(); app.getSharedPreferences("sessao", 0).edit().putString("t", "teste").commit(); CenaTelas.guardar(app, app.mv)
+        val app = App(); Sessao(app).token = "teste"; CenaTelas.guardar(app, app.mv)
         val ruins = CenaTelas.TODAS.filter { it.area != Area.ZZZ }.mapNotNull { r -> runCatching { foto(app, r) }.exceptionOrNull()?.let { "${CenaTelas.nome(r)}: ${it.message}" } }
         kotlin.test.assertEquals(emptyList(), ruins)
     }

@@ -62,8 +62,10 @@ internal class Seletores(val fotos: () -> Unit, val camera: () -> Unit, val arqu
         { val u = cs.anexador.lugarDaFoto(); if (u == null) cv.recado = Recado("Não consegui abrir a câmera.") else { foto = u.toString(); try { camera.launch(u) } catch (_: android.content.ActivityNotFoundException) { foto = null; e.launch { cs.anexador.fotoTirada(cv, u, false) }; cv.recado = Recado("Este aparelho não tem câmera.") } } },
         { tentar { arquivos.launch(arrayOf("*/*")) } })
 }
-internal fun folhaDeAnexar(c: Casca, cv: ConversaAberta, abrir: Seletores, gravar: () -> Unit) { c.folha("Anexar") { f ->
+internal fun folhaDeAnexar(c: Casca, cv: ConversaAberta, abrir: Seletores, colar: (() -> Unit)?, desfazer: Pair<String, () -> Unit>? = null, gravar: () -> Unit) { c.folha("Anexar") { f ->
     T("Anexar", Modifier.padding(bottom = 8.dp), Letra.t1); fun faz(g: () -> Unit) { f.fechar(); g() }
+    if (desfazer != null) LinhaIc("Desfazer: ${desfazer.first}", icone = Icone.arrowUUpLeft) { faz(desfazer.second) }
+    if (colar != null) LinhaIc("Colar imagem", icone = Icone.clipboardText) { faz(colar) }
     LinhaIc("Fotos e vídeos", icone = Icone.image) { faz(abrir.fotos) }; if (!NO_COMPUTADOR) LinhaIc("Tirar foto", icone = Icone.camera) { faz(abrir.camera) }; LinhaIc("Arquivos", icone = Icone.fileText) { faz(abrir.arquivos) }
     if (cv.anexos.none { it.voz }) LinhaIc("Gravar áudio", icone = Icone.microphone) { faz(gravar) }
 } }

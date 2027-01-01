@@ -62,7 +62,7 @@ private class Botao3(val icone: Ph?, val nome: String, val rosa: Boolean = false
         fase == Fase.OUVINDO -> if (v.disseAlgo) "Ouvindo" else "Pode falar"
         fase == Fase.PENSANDO -> c.execucao?.let { fazendoAgora(c.viva?.blocos.orEmpty()) } ?: "Terminando de escutar"
         fase == Fase.FALANDO -> "Falando"; fase == Fase.PAUSADA -> "Pausado"; fase == Fase.SEM_REDE -> "Sem conexão"; else -> "Não deu certo" }
-    val dele = c.texto.trim().ifEmpty { if (fase == Fase.PENSANDO || fase == Fase.SEM_REDE && !v.ouvindo) c.turnos.lastOrNull { it.dono }?.texto?.let(::semMarcadores).orEmpty() else "" }
+    val dele = c.texto.trim().ifEmpty { c.saindo?.texto?.trim().orEmpty() }.ifEmpty { if (fase == Fase.PENSANDO || fase == Fase.SEM_REDE && !v.ouvindo) c.turnos.lastOrNull { it.dono }?.texto?.let(::semMarcadores).orEmpty() else "" }
     val apoio = when (fase) { Fase.PAUSADA -> v.motivo; Fase.ERRO -> v.motivo; Fase.SEM_REDE -> if (dele.isNotEmpty() && !v.ouvindo) "" else if (v.ouvindo) "Pode falar. Eu guardo e mando quando voltar." else "Continuo quando voltar."; else -> "" }
     val escrever = Botao3(Icone.keyboard, "Escrever") { t.voltar("foca") }; val apagar = Botao3(Icone.trash, "Apagar o que falei", acao = v::cancelar)
     val (a, b) = when {
