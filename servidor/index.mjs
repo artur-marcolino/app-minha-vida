@@ -6,6 +6,7 @@
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { statfs } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -137,6 +138,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const { MV_ORIGEM: origem = '', MV_PORTA, MV_AGENDA, ...resto } = segredos;
   const porta = Number(process.env.MV_PORTA || MV_PORTA || 8795);
   const app = await montar({ dados, segredos: resto, origem, versao: basename(realpathSync(RAIZ)), ...(process.env.MV_DIST ? { dist: process.env.MV_DIST } : {}) });
+  app.env.discoLivre = () => statfs(dados).then(s => s.bavail * s.bsize).catch(() => undefined); // anexo novo não entra com o disco quase cheio (src/arquivos.js)
   app.servidor.listen(porta, '127.0.0.1', () => console.log(`Minha Vida em http://127.0.0.1:${porta}`));
   // Antes da virada a agenda fica desligada: dois servidores não podem sincronizar o banco e mandar avisos ao mesmo tempo.
   const parar = (process.env.MV_AGENDA ?? MV_AGENDA) === '1' ? agendar(app.rodarAgendado) : () => {};

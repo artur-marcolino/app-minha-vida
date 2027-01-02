@@ -15,7 +15,7 @@ E="${ESTADO:-$FILAS/madrugada}"; REG="$E/registro.log"; PASTA="${PASTA:-$HOME/An
 COMPLETO="${COMPLETO:-ferramentas/bancada.sh completo}"; WINDOWS="${WINDOWS:-windows}"; MEMORIA="${MEMORIA:-memoria_pc}" # trocáveis, para provar o caminho do aviso sem rodar a bateria
 MV="${MV:-python3 $HOME/.hermes/hub/minha_vida.py}"
 CONVERSA="${CONVERSA:-api_1798065114_02096cd4}" # "Oficina da Rami", onde se fala do app; se ela sumir, vale a do agente mais recente
-for d in "$HOME"/.hermes/tools/{node,npm}-*/bin; do [ -d "$d" ] && PATH="$d:$PATH"; done; export PATH MV_NOTA="${MV_NOTA:-madrugada}" # o Node vem com o Hermes e a pasta muda de nome a cada versão
+for d in "$HOME"/.hermes/tools/{node,npm}-*/bin; do [ -d "$d" ] && PATH="$d:$PATH"; done; export PATH MV_NOTA="${MV_NOTA:-madrugada}" DA_NOITE=1 # o Node vem com o Hermes e a pasta muda de nome a cada versão
 RAMO="${RAMO:-nativo}"; mkdir -p "$E"; hoje() { echo "${HOJE:-$(date +%F)}"; }; anota() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$REG"; }
 impede() { # diz o que impede de rodar agora; calado, pode
   local b=/sys/class/power_supply s; [ -z "${ENSAIO:-}" ] || return
@@ -32,8 +32,9 @@ impede() { # diz o que impede de rodar agora; calado, pode
   [ -z "$s" ] || echo "o código ainda está mudando ($s)"
 }
 agente() { # alguém de fora desta pasta usando a bancada? "ligar" não conta: esquecido em segundo plano, impediria para sempre
-  [ -z "${ENSAIO:-}" ] || return; local p c; for p in $(pgrep -f 'ferramentas/(bancada\.sh (rapido|mudanca|completo|compilar|usar)|ensaio-atualizacao\.sh|publicar-app\.sh)'); do
-    c=$(readlink "/proc/$p/cwd") || continue; case "$c" in "$PASTA"*) ;; *) echo "$c"; return ;; esac; done
+  # nem o que nasceu desta noite (DA_NOITE no ambiente): tools/test/noite.test.mjs abre bancadas de mentira em /tmp, e a noite cedia a vez a elas (1 e 2/01/2027)
+  [ -z "${ENSAIO:-}" ] || return; local p c e; for p in $(pgrep -f 'ferramentas/(bancada\.sh (rapido|mudanca|completo|compilar|usar)|ensaio-atualizacao\.sh|publicar-app\.sh)'); do
+    c=$(readlink "/proc/$p/cwd") || continue; case "$c" in "$PASTA"*) continue ;; esac; e=$(tr '\0' '\n' 2>/dev/null <"/proc/$p/environ"); case $'\n'"$e" in $'\n' | *$'\nDA_NOITE='*) continue ;; esac; echo "$c"; return; done # ambiente vazio: acabou enquanto eu olhava
 }
 desligar() { "$HOME/Android/Sdk/platform-tools/adb" -s emulator-5580 emu kill >/dev/null 2>&1 && for _ in $(seq 20); do pgrep qemu-system >/dev/null || break; sleep 1; done; }
 bateria() { # <registro> [opções do completo]: numa sessão só dela. Um agente pediu a bancada? Para tudo, desliga o emulador e sai: ninguém espera por ela

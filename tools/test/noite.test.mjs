@@ -37,7 +37,7 @@ for x in ('debug', 'prova'): os.makedirs(f'{p}/apk/{x}'); open(f'{p}/apk/{x}/nov
 sys.exit(1 if mal else 0)
 `);
   exe('bin/pgrep', '#!/bin/sh\nexit 1\n'); exe('bin/systemd-run', '#!/bin/sh\n'); exe('bin/npm', '#!/bin/sh\nmkdir -p node_modules\n'); exe('bin/curl', '#!/bin/sh\n'); exe('bin/avisador', '#!/bin/sh\ncase "$2" in criar) printf "%s\\n" "$@" >>"$CTRL/aviso" ;; esac; echo "{}"\n');
-  const amb = { ...process.env, HOME: join(d, 'casa'), PATH: `${d}/bin:${process.env.PATH}`, CTRL: join(d, 'ctrl'), GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'x', GIT_AUTHOR_EMAIL: 'x@x', GIT_COMMITTER_NAME: 'x', GIT_COMMITTER_EMAIL: 'x@x', ESTADO: join(d, 'estado'), PASTA: join(d, 'noite'), WINDOWS: 'true', MEMORIA: 'true', MV: 'avisador', CONVERSA: 'conversa_de_mentira', FOLGA: '0', QUIETO: '0' }; for (const k of Object.keys(amb)) if (/^(MV_|GITHUB_ACTIONS)/.test(k)) delete amb[k];
+  const amb = { ...process.env, HOME: join(d, 'casa'), PATH: `${d}/bin:${process.env.PATH}`, CTRL: join(d, 'ctrl'), GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'x', GIT_AUTHOR_EMAIL: 'x@x', GIT_COMMITTER_NAME: 'x', GIT_COMMITTER_EMAIL: 'x@x', ESTADO: join(d, 'estado'), PASTA: join(d, 'noite'), WINDOWS: 'true', MEMORIA: 'true', MV: 'avisador', CONVERSA: 'conversa_de_mentira', FOLGA: '0', QUIETO: '0', DA_NOITE: 'prova' }; for (const k of Object.keys(amb)) if (/^(MV_|GITHUB_ACTIONS|(COMPLETO|RAMO|ENSAIO|UM_SO|HOJE)$)/.test(k)) delete amb[k]; // os ajustes da noite que chamou esta prova não entram na de mentira
   const sh = (c, mais = {}) => new Promise(ok => execFile('bash', ['-c', c], { cwd: app, encoding: 'utf8', timeout: 170000, maxBuffer: 1 << 26, env: { ...amb, ...mais } }, (e, stdout, stderr) => ok({ status: e ? e.code ?? 1 : 0, stdout, stderr })).stdin.end());
   assert.equal((await sh('git init -q -b nativo . && git add -A && git commit -qm x')).status, 0);
   const pega = n => { const x = le(join(d, 'ctrl', n)).trim(); rmSync(join(d, 'ctrl', n), { force: true }); return x ? x.split('\n') : []; };
@@ -54,7 +54,7 @@ describe('a noite', { concurrency: 4 }, () => {
 so('noite comum: lá vai tudo o que pode, com o app encolhido; aqui, só a lista, o app antigo, a voz e o Linux', async t => {
   const c = await cena(t), r = await c.completo('--nuvem', '$CTRL/n1'); assert.equal(r.sai, 0, r.tudo); assert.match(r.tudo, /completo: passou/);
   assert.deepEqual(roteiros(r.aqui).filter(DELA), LISTA, r.tudo); assert.ok(r.aqui.includes('roteiro essencial') && r.aqui.includes('antigo voz novo_voz.py') && r.aqui.some(x => x.startsWith('linux ')));
-  assert.ok(!r.aqui.some(x => /^rapido|^servidor|:novo:/.test(x)), 'nem testes pequenos, nem servidor, nem o app novo se compila aqui: ' + r.aqui); assert.ok(!r.aqui.some(x => /linux novo_compressao/.test(x)), 'a que pede argumento não entra na noite');
+  assert.ok(!r.aqui.some(x => /^rapido|^servidor|:novo:/.test(x)), 'nem testes pequenos, nem servidor, nem o app novo se compila aqui: ' + r.aqui); assert.ok(!r.aqui.some(x => /linux (novo_compressao|ritmo|voz|voz_fluida)\./.test(x)), 'a que pede argumento ou leva 16 min não entra na noite: ' + r.aqui);
   const la = r.la.find(x => x.startsWith('rodar')); assert.match(la, / app servidor celular /); assert.match(la, /--de-novo --encolhido --inteiros/); assert.match(la, / trancado@11/); assert.doesNotMatch(la, /novo_pecas|fila|imagem|enviar_com_o_app_fechado|novo_voz|essencial/);
   assert.match(r.tudo, /^rapido: passou, 60 s \(nuvem\)$/m, 'é esta linha que solta o Windows'); assert.match(le(join(c.d, 'casa/Android/filas/medidas.jsonl')), /"estacao": "rapido".*"onde": "nuvem"/); assert.equal(le(join(c.app, 'android/novo/build/outputs/apk/prova/novo-prova.apk')), 'de-la');
 });
@@ -85,5 +85,11 @@ so('domingo pulado, interrompido ou com o código parado: a inteira fica para a 
   await c.muda(); r = await c.noite('2027-01-14'); assert.match(r.reg, /noite comum/);
   await c.muda(); r = await c.noite('2027-01-17', { COMPLETO: 'echo caiu' }); assert.match(r.reg, /noite inteira[^]*a bateria parou no meio/); const desde = c.estado('tipo').trim().split(' ')[2]; assert.match(c.estado('inteira'), /^2027-01-12/); r = await c.noite('2027-01-18'); assert.match(r.reg, /noite inteira[^]*fim: verde/); assert.equal(c.estado('tipo').trim(), `2027-01-18 inteira ${desde}`);
   await c.muda(); c.ctrl('sai', '75'); r = await c.noite('2027-01-24'); assert.match(r.reg, /sem comparação: a nuvem não rodou/); assert.match(r.reg, /fim: verde/); assert.equal(r.aviso, '');
+});
+so('a noite cede a vez a um agente, e não a uma bancada que ela mesma abriu', async t => {
+  const c = await cena(t); await c.sh('mkdir -p "$ESTADO"; echo "2027-01-03 x" >"$ESTADO/inteira"'); // o pgrep de mentira devolve o processo anotado em $CTRL/pid, que mora fora da pasta da noite
+  writeFileSync(join(c.d, 'bin/pgrep'), '#!/bin/sh\ncat "$CTRL/pid" 2>/dev/null\n'); writeFileSync(join(c.d, 'bateria'), '#!/bin/bash\n(cd / && exec $QUEM sleep 9) & echo $! >"$CTRL/pid"; wait; rm "$CTRL/pid"; echo "rapido: passou, 1 s"; echo "completo: passou, 0 min"\n'); chmodSync(join(c.d, 'bateria'), 0o755);
+  let r = await c.noite('2027-01-05', { COMPLETO: join(c.d, 'bateria'), QUEM: 'env' }); assert.doesNotMatch(r.reg, /cedi a vez/, 'é filho da própria noite'); assert.match(r.reg, /fim: verde/);
+  await c.muda(); r = await c.noite('2027-01-06', { COMPLETO: join(c.d, 'bateria'), QUEM: 'env -u DA_NOITE' }); assert.match(r.reg, /cedi a vez a \/$/m, 'é de outro agente'); assert.doesNotMatch(r.reg, /fim:/);
 });
 });

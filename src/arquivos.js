@@ -2,7 +2,7 @@
 //
 // O dono anexa fotos e documentos pelo app; o Hermes (no computador) baixa com o token do agente.
 // O Hermes manda arquivos que gerou (imagens, .md, PDF, planilhas...) e o app mostra como cartões na conversa.
-// Conteúdo no KV (binding ARQUIVOS, chave = id), dados na tabela hermes_arq (migração 0006).
+// Conteúdo no disco do notebook (servidor/arquivos.mjs, com a interface do KV de antes: binding ARQUIVOS, chave = id), dados na tabela hermes_arq (migração 0006).
 //
 // Na mensagem, um arquivo aparece como o marcador [[arquivo:arq_xxx]] no texto; o app troca pelo cartão.
 //
@@ -18,8 +18,10 @@
 //   POST   /api/agente/arquivos/:arq/transcricao      {texto}: transcrição de uma mensagem de voz (aparece embaixo do áudio)
 import { HttpError } from './http.js';
 
-export const MAX_ARQUIVO = 20 * 1024 * 1024;     // o KV aceita até 25 MiB por valor
-const MAX_TOTAL = 900 * 1024 * 1024;              // o plano grátis do KV tem 1 GB
+export const MAX_ARQUIVO = 20 * 1024 * 1024;     // a cópia fora de casa (servidor/fora.sh) aceita até 25 MiB por arquivo
+// O disco aguenta muito mais. Quem segura é a cópia fora de casa: o depósito grátis tem 1 GB, divide o lugar com o banco do dia e nunca apaga. Para subir, mude antes para onde ela vai (docs/nativo/OPERACAO.md)
+const MAX_TOTAL = 900 * 1024 * 1024;
+const DISCO_MINIMO = 50 * 1024 ** 3;              // o resto do notebook precisa deste espaço
 const LIMITE_HORA = 80;
 export const ID_ARQ = /^arq_[a-z0-9]{20}$/;
 export const MARCADOR = /\[\[arquivo:(arq_[a-z0-9]{20})\]\]/g;
@@ -97,7 +99,8 @@ async function guardar(env, convId, origem, nome, tipoInformado, buf) {
   const h = await env.DB.prepare('SELECT COUNT(*) AS n FROM hermes_arq WHERE criado > ?').bind(now - 3600e3).first();
   if ((h && h.n) >= LIMITE_HORA) throw new HttpError(429, 'rate_limited', 'Muitos arquivos em pouco tempo. Espere um pouco.');
   const s = await env.DB.prepare('SELECT COALESCE(SUM(tamanho), 0) AS t FROM hermes_arq').first();
-  if (((s && s.t) || 0) + buf.byteLength > MAX_TOTAL) throw new HttpError(507, 'sem_espaco', 'O espaço de arquivos está cheio. Apague conversas antigas.');
+  const livre = await env.discoLivre?.(); // só no servidor do notebook; sem resposta, não barra
+  if (((s && s.t) || 0) + buf.byteLength > MAX_TOTAL || livre < DISCO_MINIMO) throw new HttpError(507, 'sem_espaco', 'O espaço dos arquivos está cheio. Apague arquivos ou conversas antigas.');
   const n = limparNome(nome);
   const a = { id: novoId(), conv_id: convId, origem, nome: n, tipo: tipoDe(n, tipoInformado), tamanho: buf.byteLength, criado: now };
   await kv(env).put(a.id, buf);

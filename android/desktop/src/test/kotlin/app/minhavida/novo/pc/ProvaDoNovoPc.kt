@@ -49,7 +49,9 @@ abstract class ProvaDoNovoPc {
     protected fun ComposeUiTest.anda(ms: Long = 700) { mainClock.advanceTimeBy(ms); waitForIdle(); sossega(); waitForIdle() }
     protected fun ComposeUiTest.tecla(k: Key, ctrl: Boolean = false, alt: Boolean = false) { onRoot().performKeyInput { if (ctrl) keyDown(Key.CtrlLeft); if (alt) keyDown(Key.AltLeft); pressKey(k); if (alt) keyUp(Key.AltLeft); if (ctrl) keyUp(Key.CtrlLeft) }; waitForIdle() }
     protected fun ComposeUiTest.clica(nome: String) { onAllNodes(hasText(nome) or hasContentDescription(nome)).onFirst().performClick(); waitForIdle() }
-    protected fun ComposeUiTest.foto(nome: String) { val p = System.getenv("MV_FOTOS") ?: return; repeat(4) { anda(300); Thread.sleep(60) }; val f = File(p, "$nome.png").apply { parentFile.mkdirs() }; pintando { ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", f) } }
+    protected fun ComposeUiTest.foto(nome: String) { val p = System.getenv("MV_FOTOS") ?: return; repeat(4) { anda(300); Thread.sleep(60) }; val f = File(p, "$nome.png").apply { parentFile.mkdirs() }
+        pintando { val r = onAllNodes(isRoot()); val l = List(r.fetchSemanticsNodes().size) { r[it].captureToImage().toAwtImage() } // menu e folha abertos são outra raiz: onRoot() recusa, e a prova caía só quando havia foto
+            l[0].createGraphics().run { l.drop(1).forEach { drawImage(it, 0, 0, null) }; dispose() }; ImageIO.write(l[0], "png", f) } }
 
     companion object {
         val AGORA = java.time.Instant.now()
