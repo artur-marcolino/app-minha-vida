@@ -57,7 +57,7 @@ def porta():
 @bloco
 def mesa():
     teste('mesa?v=1')
-    for j in JEITOS: cena('mesa', j, lambda: (adb('shell', 'am', 'force-stop', PAC), reabrir(), ir_para('chat/mesa'), espera('Fale com a Rami', 12)), onde=lambda: ir_para('chat/mesa'))
+    for j in JEITOS: cena('mesa', j, lambda: (adb('shell', 'am', 'force-stop', PAC), reabrir(), ir_para('chat/mesa'), espera('Escreva ou fale', 12)), onde=lambda: ir_para('chat/mesa'))
     teste('mesa?v=0'); adb('shell', 'am', 'force-stop', PAC)
 @bloco
 def normal():
