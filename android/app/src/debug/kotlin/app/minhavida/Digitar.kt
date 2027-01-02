@@ -13,7 +13,7 @@ import java.io.File
  */
 class Digitar : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        microfoneDaVoz = { MicrofoneComFala(it) } // sem fala posta, passa o som de verdade
+        microfoneDaVoz = { a, _ -> MicrofoneComFala(a) } // sem fala posta, passa o som de verdade
         i.getStringExtra("reconhecedor")?.let { return c.getSharedPreferences("teste", 0).edit().putString("reconhecedor", it).apply() }
         i.getStringExtra("fala")?.let { return MicrofoneComFala.por(File(c.filesDir, it)) }
         i.getStringExtra("provar")?.let { return provar(c.applicationContext as App, it, i.getIntExtra("antes", 0), i.getIntExtra("depois", 0)) }

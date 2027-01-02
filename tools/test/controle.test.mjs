@@ -263,3 +263,11 @@ test('o pedido vence em um dia, e o valor sem sentido nem vira pedido', async t 
   assert.equal((await c.por('app.max_agentes', 12)).status, 200, 'o dono pode ir até 12'); assert.equal((await c.por('app.max_agentes', 13)).status, 400); await c.por('app.max_agentes', 3);
   assert.equal((await c.pedir('app.max_agentes', 99)).status, 400); assert.equal((await c.pedir('model.api_key', 'x')).status, 404); assert.equal((await c.pedir('app.max_agentes', 3)).j.estado, 'igual');
 });
+
+test('o Claude a postos: ela pede, ele deixa, e vai número para a chave do plugin; só 0 e 240', async t => {
+  const c = await cena(t), k = 'plugins.entries.claude-subscription-directsdk-experimental.settings.warm_next_seconds';
+  assert.equal(await c.valor('warm_next_seconds'), 0); assert.ok(permitida(k)); assert.ok(!permitida(k.replace('warm_next_seconds', 'max_concurrent')) && !permitida('plugins.entries.outro.settings.warm_next_seconds'));
+  const r = await c.pedir('warm_next_seconds', 240, { porque: 'a voz começa antes' }); assert.equal(r.j.estado, 'esperando'); assert.match(r.j.diz, /Claude a postos: .* para 240 segundos/); assert.equal(c.h.cfg.has(k), false, 'pedir não muda nada');
+  assert.equal((await c.por('warm_next_seconds', 240)).j.ajuste.texto, '240 segundos'); assert.equal(c.h.cfg.get(k), 240); await c.por('warm_next_seconds', 0); assert.equal(c.h.cfg.get(k), 0);
+  for (const v of [3600, 100, -1, true, 'x']) assert.equal((await c.por('warm_next_seconds', v)).status, 400, String(v));
+});

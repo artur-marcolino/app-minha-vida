@@ -29,16 +29,19 @@
 #   minha_vida.py agente listar [--conversa ID] | ver <id> | corrigir <id> --texto T [--modelo opus|sonnet] [--raciocinio muito-alto --porque MOTIVO] | parar <id>   (corrigir: ele segue com o modelo dele; --modelo troca dali em diante)
 #      (raciocínio: Alto sempre. muito-alto só pede: quem libera é o dono, no cartão do Controle, e o agente espera a resposta)
 #   minha_vida.py ideia guardar --titulo T --objetivo O [--porque P] [--conversa ID] | ideia listar   (fica na coluna Ideias do Quadro; nada trabalha até ele começar)
+#   minha_vida.py destaque listar [--conversa ID]                           (os que continuam na Mesa dele sem resposta; sem --conversa, a conversa em que você está)
+#   minha_vida.py destaque fechar <dq_... ou arq_...> [outro ...] [--conversa ID]   (ele já respondeu falando: some de todos os aparelhos, sem mensagem)
 #   minha_vida.py oficina [ver <id>]                                        (a oficina noturna: ligada?, ideias, placar; uma ideia inteira, com os crivos)
 #   minha_vida.py oficina ligar | desligar
 #   minha_vida.py oficina direcao [economia | problemas --porque T]          (o que o motor procura primeiro; sem nada, mostra a que vale e o histórico. Só a Rami muda, respondendo ao dono)
 #   minha_vida.py oficina no-ar <id> | medir <id> --resultado N --como T | desfeita <id> --porque T
 #   (nem o crivo da Rami nem o sim dele têm comando: vale o que é dito na conversa Oficina noturna. no-ar só registra, depois de publicado)
 # Módulos: tasks, notes, events, habits, bills, tx, lembretes
-import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import functools, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 CASA = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
 ENV = os.path.join(CASA, ".env")
+PUBLICO, DIRETO = "https://minha-vida.minha-vida-app.workers.dev", "http://127.0.0.1:8795"
 
 
 def cfg():
@@ -48,8 +51,21 @@ def cfg():
             m = re.match(r"^([A-Z0-9_]+)=(.*)$", linha.strip())
             if m:
                 vals[m.group(1)] = m.group(2).strip()
-    url = os.environ.get("MINHA_VIDA_URL") or vals.get("MINHA_VIDA_URL") or "https://minha-vida.minha-vida-app.workers.dev"
-    return url.rstrip("/"), vals["MINHA_VIDA_AGENT_TOKEN"]
+    url = os.environ.get("MINHA_VIDA_URL") or vals.get("MINHA_VIDA_URL") or PUBLICO
+    return perto(url.rstrip("/")), vals["MINHA_VIDA_AGENT_TOKEN"]
+
+
+@functools.lru_cache(maxsize=None)
+def perto(url):
+    """O servidor mora nesta máquina: falar direto com ele não gasta os pedidos do dia na Cloudflare e segue funcionando quando eles acabam. MINHA_VIDA_PUBLICO=1 obriga o endereço público."""
+    if url != PUBLICO or os.environ.get("MINHA_VIDA_PUBLICO") == "1":
+        return url
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(DIRETO + "/saude", timeout=2) as r:
+            o = json.loads(r.read(200))
+        return DIRETO if o.get("ok") is True and re.fullmatch(r"[0-9a-f]{7,40}", str(o.get("versao"))) else url
+    except Exception:  # noqa: BLE001 - em outra máquina, ou com o servidor parado: pelo endereço público
+        return url
 
 
 def chamar(metodo, caminho, corpo=None, query=None):
@@ -219,6 +235,19 @@ def ideia(a):
     return {"erro": "Uso: ideia guardar|listar ... Rode com --help."}
 
 
+def destaque(a):
+    acao = a.pop(0) if a else ""
+    conv = opt(a, "--conversa") or os.environ.get("HERMES_SESSION_ID") or ""
+    if not conv:
+        return {"erro": "Falta --conversa ID"}
+    if acao == "listar" and not a:
+        return chamar("GET", "/destaques", query={"conversa": conv})
+    if acao == "fechar" and a and all(re.match(r"^(?:dq|arq|pc|api)_[A-Za-z0-9_]+$", x) for x in a):
+        r = chamar("POST", "/destaques/fechar", {"conversa": conv, "ids": a})
+        return {**r, "erro": "Nenhum deles está aberto nesta conversa: veja com destaque listar."} if r.get("ok") and not r.get("fechados") else r
+    return {"erro": "Uso: destaque listar | destaque fechar <dq_... ou arq_...> [outro ...] [--conversa ID]"}
+
+
 def oficina(a):
     uso = {"erro": "Uso: oficina [ver <id>] | ligar | desligar | direcao [economia|problemas --porque T] | no-ar | medir | desfeita. Rode com --help."}
     acao = a.pop(0) if a else "ver"
@@ -350,6 +379,8 @@ def main():
         out = agente(a)
     elif cmd == "ideia":
         out = ideia(a)
+    elif cmd == "destaque":
+        out = destaque(a)
     elif cmd == "oficina":
         out = oficina(a)
     elif cmd == "anotar":

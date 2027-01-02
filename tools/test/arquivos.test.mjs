@@ -128,6 +128,14 @@ test('dono anexa foto, manda mensagem e o Hermes recebe marcador e instruções'
   assert.deepEqual([...new Uint8Array(await d.arrayBuffer())], [0xff, 0xd8, 0xff, 1, 2, 3]);
 });
 
+test('espaço: recusa no total de 900 MB ou com menos de 50 GB livres no disco, com a mesma mensagem, e volta a aceitar', async () => {
+  const { env, go, agente, conv, DB, ARQUIVOS } = await setup(), MB = 1024 ** 2, GB = 1024 ** 3, n = () => ARQUIVOS.m.size, tenta = async () => { const r = await sobe(go, conv, 'a.txt', 'x'.repeat(100)), j = await r.json(); return [r.status, j.error?.code, j.error?.message]; };
+  const cheio = [507, 'sem_espaco', 'O espaço dos arquivos está cheio. Apague arquivos ou conversas antigas.'];
+  DB.t.arq.set('velho', { id: 'velho', conv_id: conv, tamanho: 900 * MB - 100, criado: 1 }); assert.equal((await tenta())[0], 201, 'até o último byte cabe'); const era = n(); assert.deepEqual(await tenta(), cheio); assert.equal(n(), era, 'nada foi gravado');
+  DB.t.arq.delete('velho'); assert.equal((await tenta())[0], 201); env.discoLivre = async () => 50 * GB - 1; assert.deepEqual(await tenta(), cheio); assert.equal((await agente(`/api/agente/arquivos?conversa=${conv}&nome=r.md`, { method: 'POST', body: 'x' })).status, 507, 'o da Rami também');
+  env.discoLivre = async () => 50 * GB; assert.equal((await tenta())[0], 201); env.discoLivre = async () => undefined; assert.equal((await tenta())[0], 201, 'sem saber quanto há, não barra');
+});
+
 test('mensagem só com anexo vale; anexo de outra conversa ou do Hermes não', async () => {
   const { go, agente, conv, DB } = await setup();
   const a = await (await sobe(go, conv, 'nota.md', '# oi')).json();

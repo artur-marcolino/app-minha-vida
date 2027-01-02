@@ -30,6 +30,15 @@ class ChatFotosTest(escuro: Boolean) : FotoDoNovo(escuro) {
     @Test fun fila() = conversa("fila") { trabalhando(this); fila = listOf(NaFila("r2", "E de carro?")) }
     @Test fun erro() = conversa("erro", "extrato") { turnos = turnos.dropLast(1) + turnos.last().copy(texto = "", blocos = turnos.last().blocos.filter { it !is BlocoConversa.Texto }, erro = "O banco pediu login de novo e eu parei.", podeRepetir = true) }
     @Test fun parada() = conversa("parada") { turnos = turnos.dropLast(1) + turnos.last().copy(aviso = "Você parou aqui.", podeRepetir = true) }
+    /** A mensagem que não saiu do aparelho (dados/Envio.kt), em cada estado dela. */
+    private fun presa(f: Envio.() -> Envio = { this }) { cs.saindo = listOf(Envio("f_foto", "viagem", "", "E quanto fica se a gente for de carro, com o pedágio?", em = System.currentTimeMillis()).f()) }
+    @Test fun saindo() = conversa("saindo") { presa() }
+    @Test fun saindoSemRede() = conversa("saindo-sem-rede") { presa { copy(semRede = true) } }
+    @Test fun naoEnviada() = conversa("nao-enviada") { presa { copy(parada = true) } }
+    @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun naoEnviadaEstreita() = conversa("nao-enviada-360", letra = 1.3f) { presa { copy(parada = true, motivo = "O Hermes está fora do ar (o computador pode estar desligado ou sem internet).") } }
+    @Test fun naoEnviadaNoMeio() = conversa("nao-enviada-no-meio") { trabalhando(this); presa { copy(parada = true) } }
+    @Test fun naoEnviadaDeFora() = chat("inicio-nao-enviada", "chat/inicio") { presa { copy(parada = true) } }
+    @Test fun naoEnviadaSemConversa() = chat("inicio-presa", "chat/inicio") { presa { copy(conversa = "", parada = true) } }
     @Test fun agenteNaConversa() = conversa("agente", "internet")
     @Test fun conversas() = chat("conversas", "chat/conversas")
     @Test fun agentes() = chat("agentes", "chat/agentes")
@@ -39,6 +48,14 @@ class ChatFotosTest(escuro: Boolean) : FotoDoNovo(escuro) {
     @Test fun planos() = chat("planos", "chat/planos")
     @Test fun ajustes() = chat("ajustes", "chat/ajustes")
     @Test @Config(qualifiers = "w390dp-h1240dp-320dpi") fun versaoNova() = chat("versao-nova", "chat/ajustes") { c.trocar("chat/inicio"); anda(30); c.trocar("chat/ajustes") }
+    /** Ajustes, Voz da conversa: de fábrica, e com as duas chaves ligadas. E a conversa com o nome discreto de quem respondeu. */
+    private fun chaves(ligadas: Boolean) { cs.mudarBocaRapida(ligadas); cs.mudarAdiantada(ligadas) }
+    @Test fun vozDaConversa() = chat("voz-da-conversa", "chat/ajustes") { chaves(false); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    @Test fun vozDaConversaLigada() = chat("voz-da-conversa-ligada", "chat/ajustes") { chaves(true); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun vozDaConversaEstreita() = chat("voz-da-conversa-360", "chat/ajustes", letra = 1.3f) { chaves(true); app.minhavida.novo.chat.folhaDeQuemFala(c, cs) }
+    private fun faladas(t: Long) = listOf("Vale a pena levar casaco?" to ("Vale. De noite, perto do mar, esfria." to "opus"), "Show, valeu!" to ("Disponha. Agora vai arrumar essa mala." to "sonnet"))
+        .flatMapIndexed { n, (ele, ela) -> listOf(Turno("u$n", "dono", RAMI, ele, em = t + n * 60_000), Turno("r$n", "hermes", RAMI, ela.first, em = t + n * 60_000 + 3_000, quem = ela.second)) }
+    @Test fun quemRespondeu() = conversa("quem-respondeu") { turnos = faladas(turnos.last().em ?: 0) }
     @Test fun busca() = chat("busca", "chat/busca") { c.topo.escreve("viagem") }
     @Test fun letraGrande() = conversa("letra-grande", letra = 1.3f)
     @Test @Config(qualifiers = "w360dp-h740dp-320dpi") fun estreita() = conversa("360")

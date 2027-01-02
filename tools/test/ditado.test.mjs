@@ -14,6 +14,7 @@ test('ditado: o som vai ao motor e o texto volta', async () => {
   const r = await pedir(ID + '?de=1600&fim=1', { motor: async (c, o) => { visto.push([c, o.method, new Uint8Array(await new Response(o.body).arrayBuffer()).length]); return Response.json({ tem: 3200, base: 0, firmes: [], parcial: 'oi' }); } });
   assert.equal(r.status, 200); assert.deepEqual(await r.json(), { tem: 3200, base: 0, firmes: [], parcial: 'oi' });
   assert.deepEqual(visto, [['/s/abcdef1234567890?de=1600&fim=1', 'POST', 3200]]);
+  await pedir(ID + '?de=0&cima=1&x=2', { motor: async c => { visto.push(c); return Response.json({ ordem: 'chega' }); } }); assert.equal(visto[1], '/s/abcdef1234567890?de=0&cima=1', 'por cima da voz dela');
   assert.match(r.headers.get('cache-control'), /no-store/);
 });
 test('ditado: sem login, de outra origem ou com pedido torto, o motor não ouve nada', async () => {

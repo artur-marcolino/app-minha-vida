@@ -21,21 +21,25 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.work.*
 import app.minhavida.App
+import app.minhavida.BuildConfig
 
 /* O que muda de um sistema para o outro. A versão de computador tem o par em desktop/.../AparelhoPc.kt. */
 
 const val NO_COMPUTADOR = false
+/** Como o app se apresenta ao servidor, que conta os pedidos por aparelho (servidor/pedidos.mjs). */
+val QUEM_PEDE = "minha-vida/${BuildConfig.VERSION_NAME} (celular)"
+val SERVIDOR_PERTO: Perto? = null
 
 /** Chama f sempre que a internet volta. */
 fun aoVoltarARede(ctx: Context, f: () -> Unit) = ctx.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) = f() })
 
-/** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. */
-fun enviarDepois(app: App) {
-    WorkManager.getInstance(app).enqueueUniqueWork("enviar", ExistingWorkPolicy.REPLACE,
+/** O app saiu da frente com mudanças por enviar: o Android termina mesmo com ele fechado. Não desiste enquanto houver o que mandar: a espera dobra a cada falha até 5 horas, e desistir deixaria a mudança presa até ele abrir o app. garantia = o envio posto na lista já na primeira tentativa que falha, com o app na tela. Tem nome próprio porque ao sair do app o outro é trocado por um novo, para tentar na hora, e o app morto no meio da troca ficava sem nenhum. */
+fun enviarDepois(app: App, garantia: Boolean = false) {
+    WorkManager.getInstance(app).enqueueUniqueWork(if (garantia) "enviar-garantia" else "enviar", if (garantia) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<Enviar>().setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, java.time.Duration.ofSeconds(30)).build())
 }
 class Enviar(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
-    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else if (runAttemptCount < 8) Result.retry() else Result.failure()
+    override suspend fun doWork(): Result = if ((applicationContext as App).mv.rodarSincronia()) Result.success() else Result.retry()
 }
 
 /** Aviso do sistema com o app fora da frente. No Android quem avisa é o push do servidor (avisos/Avisos.kt), que chega até com o app fechado. */

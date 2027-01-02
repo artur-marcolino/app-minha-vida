@@ -76,5 +76,6 @@ class QuadroNoPcTest : ProvaDoNovoPc() {
     /** Só com MV_FOTOS: as irmãs de u-*.png e p-*.png da maquete. */
     @Test fun fotos() { if (System.getenv("MV_FOTOS") == null) return; cena(); for ((l, a) in listOf(1920 to 1080, 3440 to 1440)) for (e in listOf(false, true)) for (c in listOf("plantao", "muitos", "vazio")) { if (e && c != "plantao") continue
         sv.quadro = { m, p, _ -> if (m != "GET" || !p.startsWith("/api/hermes/agentes")) null else if (p.endsWith("/agentes")) 200 to CenaDoQuadro.lista(c) else CenaDoQuadro.ficha(p.substringAfterLast('/'))?.let { 200 to it } }
-        janela(l, a, e) { m -> runOnIdle { m.trocar("chat/agentes") }; ate("abriu") { cs.agentes.lista != null && ha("Pedir algo novo") }; anda(1500); foto("quadro-$c-$l${if (e) "-escuro" else ""}"); if (c == "plantao" && !e) { clica("Abrir Internet mais barata"); ate("ao lado") { m.painel != null }; anda(1500); foto("quadro-aberto-$l") } } } }
+        val quem = CenaDoQuadro.lista(c)["agentes"].lista()!!.map { it.obj()!!.id }.toSet() // a lista da cena de antes ainda está na memória: sem esperar a desta, a foto saía com a outra
+        janela(l, a, e) { m -> runOnIdle { m.trocar("chat/agentes") }; ate("abriu", 40) { cs.agentes.lista?.map { it.id }?.toSet() == quem && ha("Pedir algo novo") }; anda(1500); foto("quadro-$c-$l${if (e) "-escuro" else ""}"); if (c == "plantao" && !e) { clica("Abrir Internet mais barata"); ate("ao lado") { m.painel != null }; anda(1500); foto("quadro-aberto-$l") } } } }
 }

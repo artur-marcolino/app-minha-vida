@@ -4,8 +4,8 @@ import { esc } from './base.js';
 
 // Marcador de título que a Estela põe no fim da resposta ([[titulo: ...]]): o servidor usa como nome da
 // conversa e a tela nunca mostra. Também esconde o pedaço ainda incompleto enquanto a resposta chega.
-const TITULO_RE = /[ \t]*\[\[\s*t[íi]tulo\s*:[^\]\n]*\]\][ \t]*/gi;
-const TITULO_PARCIAL_RE = /\[\[(?:\s*t(?:[íi](?:t(?:u(?:l(?:o(?:\s*:[^\]\n]*\]?)?)?)?)?)?)?)?$/i;
+const TITULO_RE = /[ \t]*\[\[\s*(?:t[íi]tulo|assunto|destaque)\s*:[^\]\n]*\]\][ \t]*/gi;
+const TITULO_PARCIAL_RE = new RegExp('\\[\\[(?:\\s*(?:' + [['t', '[íi]', 't', 'u', 'l', 'o'], [...'assunto'], [...'destaque']].map(p => p.slice(0, -1).reduceRight((r, l) => `${l}(?:${r})?`, p.at(-1) + '(?:\\s*:[^\\]\\n]*\\]?)?')).join('|') + ')?)?$', 'i'); // letra por letra, enquanto a resposta chega
 export function semTitulo(texto) {
   return String(texto ?? '').replace(TITULO_RE, '').replace(TITULO_PARCIAL_RE, '').replace(/\s+$/, '');
 }
