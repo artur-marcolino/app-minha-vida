@@ -11,6 +11,7 @@ powershell.exe -NoProfile -Command 'Set-DisplayResolution -Width 1920 -Height 10
 foreach ($como in $(if ($env:MV_COMPARAR) { 'sem o teto', 'com o teto' } else { 'com o teto' })) {
   Fechar; [IO.File]::WriteAllText($cfg, $(if ($como -eq 'sem o teto') { $texto -replace '(?m)^.*(resourceCacheLimit|GCThreads).*\r?\n', '' } else { $texto }))
   Abrir; [void][Tela]::ShowWindow((Janela).MainWindowHandle, 3); Start-Sleep 4; [void](Medida "$como, aberto"); foreach ($v in 1..3) { Girar 4; $fim = Medida "$como, volta $v" }; Foto "memoria-$($como -replace ' ', '-')"
+  Clicar 88 360; Start-Sleep 4; Foto "quieto-$($como -replace ' ', '-')" # sempre em Controle, sem campo com cursor: sem placa de vídeo, só o cursor piscando numa conversa levava a conta a 3,8%, igual em versões velhas e novas (02/01/2027)
   $a = Medida 'começa a esperar'; Start-Sleep 60; $b = Medida 'um minuto quieto'; $parado = [Math]::Round(($b.cpu - $a.cpu) / 60 * 100, 1); Write-Host "       parado: $parado% de um núcleo"
 }
 Confere "memória reservada até $MAX_RESERVADA MB" ($fim.reservada -le $MAX_RESERVADA) "$($fim.reservada) MB"
