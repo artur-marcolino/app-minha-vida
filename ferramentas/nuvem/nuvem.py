@@ -41,6 +41,9 @@ def cancelar(pasta):
             if x['status'] != 'completed': subprocess.run(['gh', 'api', '-X', 'POST', f"repos/{REPO}/actions/runs/{x['id']}/cancel"], capture_output=True, timeout=60); diz(f"nuvem: parei a rodada {x['id']}")
         os.unlink(f'{pasta}/enviado')
     except (Nao, OSError, subprocess.TimeoutExpired) as e: diz(f'nuvem: não consegui parar a rodada ({e})')
+def comecou(run):
+    """Alguma máquina já pegou uma parte? Com mais partes que máquinas (29 para 20, a noite), a rodada inteira aparece como «na fila» enquanto sobra parte esperando, mesmo com 20 trabalhando. «plano» é só a divisão."""
+    return bool(run) and (run['status'] == 'in_progress' or any(j['name'] != 'plano' and j['status'] in ('in_progress', 'completed') for j in gh(f"actions/runs/{run['id']}/jobs?per_page=100")['jobs']))
 class Fora(Nao): pass               # o defeito é do lado de lá: não adianta insistir
 T = lambda s: datetime.datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp()
 def anotar(**d):
@@ -88,12 +91,12 @@ def rodar(pasta, servidor=False, app=False, roteiros=(), defeitos=(), defeitos_c
     finally: shutil.rmtree(remendos, ignore_errors=True); [os.unlink(x) for x in (f.name, f.name + '.revisao') if os.path.exists(x)]
     m = re.search(r'^enviado ([0-9a-f]{40})$', r.stdout, re.M)
     if not m: raise Nao(('a trava barrou o envio: ' if r.returncode == 4 else 'o envio não saiu: ') + (r.stdout + r.stderr).strip()[-600:])
-    sha = m[1]; open(f'{pasta}/enviado', 'w').write(sha); t1 = time.time(); diz(f'nuvem: enviado em {t1 - t0:.0f} s'); run = None; avisei = 0
+    sha = m[1]; open(f'{pasta}/enviado', 'w').write(sha); t1 = time.time(); diz(f'nuvem: enviado em {t1 - t0:.0f} s'); run = None; avisei = 0; viva = False
     while time.time() - t1 < LIMITE:
         l = [x for x in gh(f'actions/runs?head_sha={sha}&per_page=20')['workflow_runs'] if x['name'] == 'nuvem']
         if l: run = l[0]
         if run and run['status'] == 'completed': break
-        if (not run or run['status'] != 'in_progress') and time.time() - t1 > COMECAR: # são 20 máquinas ao mesmo tempo para todos os agentes: atrás de rodada nossa é fila, não é defeito do GitHub
+        if not viva and time.time() - t1 > COMECAR and not (viva := comecou(run)): # são 20 máquinas ao mesmo tempo para todos os agentes: atrás de rodada nossa é fila, não é defeito do GitHub
             nossas = [x for x in gh('actions/runs?status=in_progress&per_page=50')['workflow_runs'] if not run or x['id'] != run['id']]
             if not run or not nossas: cancelar(pasta); raise Fora(f'nenhuma máquina do GitHub começou em {COMECAR // 60} min')
             if not avisei: avisei = 1; diz(f'nuvem: na fila do GitHub, atrás de {len(nossas)} rodada(s) nossa(s)')

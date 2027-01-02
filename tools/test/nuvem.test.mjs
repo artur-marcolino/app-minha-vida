@@ -57,6 +57,22 @@ for ruim in ('novo_pecas', 'nao_existe', 'avisos:a;b'):
   assert.match(vai[0], /^novo_notas:/); assert.doesNotMatch(vai[0], /imagem/); assert.deepEqual(vai.slice(1), ['avisos', 'sistema:restaurar', 'trancado@11']); assert.deepEqual(fica, ['novo_notas:imagem', 'novo_notas:imagem']);
   assert.deepEqual(nomes, ['avisos-1', 'avisos-2', 'trancado-11', 'sistema']); assert.ok(todos, 'as duas metades somam o roteiro inteiro');
 });
+test('rodada com partes ainda na fila não é cancelada se alguma máquina já trabalha; sem nenhuma, volta para o notebook', () => {
+  const r = spawnSync('python3', ['-Ic', `import sys, tempfile, types; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import nuvem as n
+def cena(partes):
+    hora = [1000.0]; cancelou = []; n.time = types.SimpleNamespace(time=lambda: hora[0], sleep=lambda s: hora.__setitem__(0, hora[0] + s), strftime=lambda *a: ''); n.pode = lambda: None; n.anotar = lambda **d: None; n.diz = lambda *a: None
+    n.cancelar = lambda p: cancelou.append(p); n.subprocess = types.SimpleNamespace(run=lambda a, **k: types.SimpleNamespace(returncode=0, stdout='enviado ' + 'a' * 40, stderr=''), TimeoutExpired=TimeoutError)
+    def gh(c, prazo=60):
+        fim = hora[0] > 2000; quando = {'created_at': '2027-01-02T08:00:00Z', 'started_at': '2027-01-02T08:00:00Z', 'completed_at': '2027-01-02T08:01:00Z'}
+        if '/jobs' in c: return {'jobs': [dict(quando, name=x, status='completed' if fim else s, conclusion='success', steps=[]) for x, s in partes]}
+        return {'workflow_runs': [] if 'status=' in c else [dict(quando, id=1, name='nuvem', html_url='', status='completed' if fim else 'queued', conclusion='success')]}
+    n.gh = gh
+    try: return n.rodar(tempfile.mkdtemp() + '/r', servidor=True), len(cancelou)
+    except n.Fora as e: return str(e), len(cancelou)
+print(cena([('plano', 'completed'), ('servidor', 'in_progress'), ('celular avisos', 'queued')]))
+print(cena([('plano', 'completed'), ('servidor', 'queued')]))`, join(RAIZ, 'ferramentas/nuvem')], { encoding: 'utf8' });
+  assert.equal(r.stderr, ''); assert.deepEqual(r.stdout.trim().split('\n'), ['(0, 0)', "('nenhuma máquina do GitHub começou em 5 min', 1)"]);
+});
 
 /** Uma função da bancada, com nuvem, PC e Gradle de mentira: por onde tenta, e em que ordem. */
 function gradlear(t, { nuvem = 0, pc = 75, falta = '', ordem = 'nuvem pc', aqui = '' }, ...args) {
